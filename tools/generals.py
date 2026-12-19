@@ -100,16 +100,22 @@ def opportunity(program, captain):
     program.rule([*READY, isg(WAIT_FOR_POINT, 1), isg(WANT, 1), isg(ALLY, 0)], [setg(WANT, 0)])
 
 
-def detach(program):
+def detach(program, priority=None):
     program.section('Reserve at least three other soldiers. Count the actual eligible local results.')
     task = [*READY, test(WANT, '>', 0)]
     program.rule(task, [setg(FOUND, 0)])
-    for unit in DETACHMENTS:
+
+    def search(unit, extra=()):
         for band, cap in (('< 9', 3), ('>= 9', 6)):
-            facts = [*task, test(FOUND, '<', 3), f'(military-population {band})',
+            facts = [*task, *extra, test(FOUND, '<', 3), f'(military-population {band})',
                      f'(unit-type-count {unit} >= 3)']
             program.rule(facts, ['(up-full-reset-search)', f'(up-find-local c: {unit} c: {cap})',
                                  f'(up-get-search-state {FOUND})', setg(TROOP, int(unit))])
+
+    for unit in DETACHMENTS:
+        if unit == '24' and priority:
+            search('358', priority(program, task))
+        search(unit)
     for i in SLOTS:
         for option, who, conditions in ((1, TARGET, hostile(i)), (2, ALLY, allied(i))):
             facts = [*READY, isg(WANT, option), isg(who, i), *conditions, *valid(MOVE),
@@ -143,7 +149,7 @@ def advance(program):
                      ['(attack-now)', setg(SENT, 3), copy(TO, TARGET), *schedule(ATTACK_TIME, 75)])
 
 
-def render(captain, plan=None, *, emergency=False, program_factory=Program):
+def render(captain, plan=None, *, emergency=False, program_factory=Program, priority=None):
     program = program_factory()
     program.section(captain.name+' / experimental land maps')
     start(program)
@@ -160,7 +166,7 @@ def render(captain, plan=None, *, emergency=False, program_factory=Program):
     late_economy(program)
     ask(program, captain)
     opportunity(program, captain)
-    detach(program)
+    detach(program, priority)
     acknowledge(program, captain)
     advance(program)
     if captain.probe:

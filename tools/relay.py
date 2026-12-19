@@ -42,7 +42,7 @@ def early_call(program):
                      [f'(taunt {CALL})', f'(up-send-flare {HOME})', *schedule(ASK_NEXT, 180)])
 
 
-def early_help(program, captain):
+def early_help(program, captain, priority=None):
     if not captain.promise or captain.honor < 5:
         return
     program.section('Act on a complete, pledged request. Never train or attack on an interrupt.')
@@ -58,20 +58,20 @@ def early_help(program, captain):
     program.rule([FAST], [setg(g, 0) for g in (WANT, RAID, SENT, TO, TROOP, SIZE, REFUSED, FOUND, REMOTE)]
                  + [setg(MOVE, -1), setg(MOVE+1, -1)])
     program.rule([FAST, isg(VOW, 1), test(ALLY, '>', 0)], [setg(WANT, 2), *copy_xy(MOVE, HELP_POINT)])
-    detach(urgent)
+    detach(urgent, priority)
     acknowledge(urgent, captain)
     if captain.probe:
         program.rule([FAST, isg(SENT, 2)],
                      [f'(up-log-data 0 "ABP6 {k}=%d" g: {g})' for k, g in RELIEF_LOG])
 
 
-def render(captain, call=True, help_now=True):
-    base = commander(captain, Plan('BF'), emergency=True, program_factory=Edition)
+def render(captain, call=True, help_now=True, *, priority=None):
+    base = commander(captain, Plan('BF'), emergency=True, program_factory=Edition, priority=priority)
     if not call and not help_now:
         return base
     program = Program()
     if call:
         early_call(program)
     if help_now:
-        early_help(program, captain)
+        early_help(program, captain, priority)
     return base+'\n'+program.text()
