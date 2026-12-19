@@ -1,0 +1,7178 @@
+{
+  "n": 384,
+  "duration": 120,
+  "seeds": [
+    47000,
+    48000,
+    49000,
+    50000,
+    51000
+  ],
+  "total_pairs": 4608,
+  "outcomes": 46080,
+  "cells": [
+    {
+      "terrain": "open",
+      "reserve": false,
+      "road": "near",
+      "seed": 887100,
+      "worst": {
+        "index": 282,
+        "delta": -193.4,
+        "seen": [
+          52.0,
+          20.0,
+          0.0,
+          1.0,
+          4.0,
+          1.0,
+          0.4742857142857143,
+          1.0
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 18,
+          "average": 0,
+          "47000": 0,
+          "48000": 0,
+          "49000": 0,
+          "50000": 0,
+          "51000": 0,
+          "hindsight": 18
+        },
+        "payoffs": [
+          249.2,
+          271.8667,
+          341.5333,
+          423.6,
+          426.6,
+          429.6,
+          431.6,
+          434.6,
+          440.6,
+          442.6
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 158.2923,
+          "mine_idle": 43.3672,
+          "lumber_idle": 0.0,
+          "losses": 1.612,
+          "enemy_losses": 2.5599,
+          "own_damage": 266.2366,
+          "enemy_damage": 356.7867,
+          "trained": 7.0,
+          "gold_hold": 5.2161,
+          "idle_lanes": 167.4688,
+          "gold": 291.4974,
+          "own_income": 1132.9948,
+          "enemy_income": 1065.2526,
+          "villagers": 1.724,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 19.8177,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 209.5217,
+          "mine_idle": 60.4688,
+          "lumber_idle": 98.138,
+          "losses": 1.75,
+          "enemy_losses": 3.2656,
+          "own_damage": 284.2413,
+          "enemy_damage": 397.3333,
+          "trained": 7.0,
+          "gold_hold": 6.5885,
+          "idle_lanes": 167.7188,
+          "gold": 278.4818,
+          "own_income": 1125.8385,
+          "enemy_income": 1029.4089,
+          "villagers": 1.7682,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.8177,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 216.1659,
+          "mine_idle": 55.3568,
+          "lumber_idle": 102.362,
+          "losses": 1.7943,
+          "enemy_losses": 3.4609,
+          "own_damage": 293.8816,
+          "enemy_damage": 409.4303,
+          "trained": 7.0,
+          "gold_hold": 6.1068,
+          "idle_lanes": 167.6354,
+          "gold": 284.7266,
+          "own_income": 1128.2734,
+          "enemy_income": 1027.6562,
+          "villagers": 1.7396,
+          "wait": 12.1042,
+          "failed_to_arrive": 3,
+          "arrival_if_alive": 31.8688,
+          "wait_counts": [
+            50,
+            10,
+            23,
+            18,
+            23,
+            20,
+            25,
+            21,
+            21,
+            173
+          ]
+        },
+        "average": {
+          "utility": 210.0589,
+          "mine_idle": 48.974,
+          "lumber_idle": 90.5208,
+          "losses": 1.6823,
+          "enemy_losses": 3.1042,
+          "own_damage": 280.1852,
+          "enemy_damage": 391.4916,
+          "trained": 7.0,
+          "gold_hold": 5.5885,
+          "idle_lanes": 167.5312,
+          "gold": 288.4375,
+          "own_income": 1130.7083,
+          "enemy_income": 1031.9557,
+          "villagers": 1.724,
+          "wait": 8.6927,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.5104,
+          "wait_counts": [
+            83,
+            18,
+            36,
+            25,
+            42,
+            22,
+            34,
+            38,
+            18,
+            68
+          ]
+        },
+        "47000": {
+          "utility": 207.6989,
+          "mine_idle": 49.1927,
+          "lumber_idle": 89.4089,
+          "losses": 1.6979,
+          "enemy_losses": 3.0729,
+          "own_damage": 280.6889,
+          "enemy_damage": 389.9971,
+          "trained": 7.0,
+          "gold_hold": 5.5651,
+          "idle_lanes": 167.5417,
+          "gold": 288.6016,
+          "own_income": 1130.6536,
+          "enemy_income": 1032.263,
+          "villagers": 1.724,
+          "wait": 8.5573,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.375,
+          "wait_counts": [
+            81,
+            25,
+            38,
+            8,
+            45,
+            33,
+            48,
+            24,
+            21,
+            61
+          ]
+        },
+        "48000": {
+          "utility": 210.6227,
+          "mine_idle": 48.862,
+          "lumber_idle": 90.9844,
+          "losses": 1.6901,
+          "enemy_losses": 3.1068,
+          "own_damage": 279.9141,
+          "enemy_damage": 391.4951,
+          "trained": 7.0,
+          "gold_hold": 5.526,
+          "idle_lanes": 167.5208,
+          "gold": 288.6797,
+          "own_income": 1130.7812,
+          "enemy_income": 1031.7396,
+          "villagers": 1.724,
+          "wait": 8.724,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.5417,
+          "wait_counts": [
+            84,
+            15,
+            28,
+            34,
+            47,
+            29,
+            14,
+            52,
+            8,
+            73
+          ]
+        },
+        "49000": {
+          "utility": 209.6817,
+          "mine_idle": 49.3906,
+          "lumber_idle": 90.4219,
+          "losses": 1.6979,
+          "enemy_losses": 3.1172,
+          "own_damage": 281.0,
+          "enemy_damage": 392.1166,
+          "trained": 7.0,
+          "gold_hold": 5.599,
+          "idle_lanes": 167.5417,
+          "gold": 288.2005,
+          "own_income": 1130.513,
+          "enemy_income": 1031.9479,
+          "villagers": 1.724,
+          "wait": 8.7604,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.5781,
+          "wait_counts": [
+            91,
+            7,
+            44,
+            11,
+            44,
+            22,
+            34,
+            48,
+            19,
+            64
+          ]
+        },
+        "50000": {
+          "utility": 210.8867,
+          "mine_idle": 49.3568,
+          "lumber_idle": 91.0182,
+          "losses": 1.6849,
+          "enemy_losses": 3.1172,
+          "own_damage": 279.7708,
+          "enemy_damage": 391.7669,
+          "trained": 7.0,
+          "gold_hold": 5.6094,
+          "idle_lanes": 167.5312,
+          "gold": 288.7161,
+          "own_income": 1130.5938,
+          "enemy_income": 1031.7031,
+          "villagers": 1.7214,
+          "wait": 8.75,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.5677,
+          "wait_counts": [
+            81,
+            23,
+            27,
+            29,
+            46,
+            20,
+            38,
+            28,
+            20,
+            72
+          ]
+        },
+        "51000": {
+          "utility": 209.8464,
+          "mine_idle": 48.4479,
+          "lumber_idle": 89.8802,
+          "losses": 1.6771,
+          "enemy_losses": 3.1068,
+          "own_damage": 280.2863,
+          "enemy_damage": 391.3957,
+          "trained": 7.0,
+          "gold_hold": 5.4766,
+          "idle_lanes": 167.5104,
+          "gold": 289.1406,
+          "own_income": 1130.9453,
+          "enemy_income": 1032.2083,
+          "villagers": 1.724,
+          "wait": 8.7083,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.526,
+          "wait_counts": [
+            86,
+            18,
+            34,
+            37,
+            23,
+            17,
+            51,
+            21,
+            28,
+            69
+          ]
+        },
+        "hindsight": {
+          "utility": 261.4798,
+          "mine_idle": 49.9688,
+          "lumber_idle": 121.224,
+          "losses": 1.5885,
+          "enemy_losses": 3.6406,
+          "own_damage": 271.1575,
+          "enemy_damage": 422.8664,
+          "trained": 7.0,
+          "gold_hold": 5.5417,
+          "idle_lanes": 167.5938,
+          "gold": 285.3542,
+          "own_income": 1130.1927,
+          "enemy_income": 1020.4219,
+          "villagers": 1.7474,
+          "wait": 13.7448,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 33.5457,
+          "wait_counts": [
+            12,
+            9,
+            20,
+            16,
+            20,
+            35,
+            24,
+            29,
+            31,
+            188
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 51.76667,
+          "ci95": [
+            43.36007,
+            60.17327
+          ]
+        },
+        "ten": {
+          "delta": 0.53728,
+          "ci95": [
+            -7.91369,
+            8.98825
+          ]
+        },
+        "rule": {
+          "delta": -6.10694,
+          "ci95": [
+            -12.2839,
+            0.07001
+          ]
+        },
+        "47000": {
+          "delta": 2.36007,
+          "ci95": [
+            0.287,
+            4.43314
+          ]
+        },
+        "48000": {
+          "delta": -0.56372,
+          "ci95": [
+            -2.19932,
+            1.07189
+          ]
+        },
+        "49000": {
+          "delta": 0.37726,
+          "ci95": [
+            -1.48366,
+            2.23818
+          ]
+        },
+        "50000": {
+          "delta": -0.82778,
+          "ci95": [
+            -2.27616,
+            0.62061
+          ]
+        },
+        "51000": {
+          "delta": 0.2125,
+          "ci95": [
+            -1.80259,
+            2.22759
+          ]
+        },
+        "hindsight": {
+          "delta": -51.42083,
+          "ci95": [
+            -58.36002,
+            -44.48165
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -8.46701,
+          "ci95": [
+            -14.60287,
+            -2.33116
+          ]
+        },
+        "48000": {
+          "delta": -5.54323,
+          "ci95": [
+            -11.74466,
+            0.6582
+          ]
+        },
+        "49000": {
+          "delta": -6.4842,
+          "ci95": [
+            -12.76222,
+            -0.20618
+          ]
+        },
+        "50000": {
+          "delta": -5.27917,
+          "ci95": [
+            -11.57588,
+            1.01755
+          ]
+        },
+        "51000": {
+          "delta": -6.31944,
+          "ci95": [
+            -12.45272,
+            -0.18617
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "open",
+      "reserve": false,
+      "road": "far",
+      "seed": 887101,
+      "worst": {
+        "index": 261,
+        "delta": -263.666667,
+        "seen": [
+          30.0,
+          28.0,
+          0.0,
+          0.0,
+          9.0,
+          0.3333333333333333,
+          0.22285714285714286,
+          1.0
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 0,
+          "average": 2,
+          "47000": 2,
+          "48000": 2,
+          "49000": 2,
+          "50000": 2,
+          "51000": 4,
+          "hindsight": 18
+        },
+        "payoffs": [
+          427.6667,
+          164.0,
+          193.6,
+          225.7333,
+          263.6667,
+          306.2667,
+          349.0,
+          376.2667,
+          429.0,
+          442.8
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 129.2056,
+          "mine_idle": 62.8568,
+          "lumber_idle": 0.0,
+          "losses": 1.7396,
+          "enemy_losses": 2.5703,
+          "own_damage": 283.4497,
+          "enemy_damage": 361.1109,
+          "trained": 7.0,
+          "gold_hold": 6.4062,
+          "idle_lanes": 167.6849,
+          "gold": 276.6146,
+          "own_income": 1122.2031,
+          "enemy_income": 1070.6589,
+          "villagers": 1.8359,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 31.3646,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 154.1448,
+          "mine_idle": 91.4036,
+          "lumber_idle": 99.3021,
+          "losses": 2.0521,
+          "enemy_losses": 3.112,
+          "own_damage": 304.5314,
+          "enemy_damage": 382.5955,
+          "trained": 7.0,
+          "gold_hold": 8.3203,
+          "idle_lanes": 168.0938,
+          "gold": 259.4323,
+          "own_income": 1110.401,
+          "enemy_income": 1034.3203,
+          "villagers": 1.8906,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 41.3646,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 154.4133,
+          "mine_idle": 70.974,
+          "lumber_idle": 59.9766,
+          "losses": 1.8802,
+          "enemy_losses": 2.9792,
+          "own_damage": 300.7351,
+          "enemy_damage": 384.7708,
+          "trained": 7.0,
+          "gold_hold": 6.6979,
+          "idle_lanes": 167.7396,
+          "gold": 271.3099,
+          "own_income": 1118.6797,
+          "enemy_income": 1048.3021,
+          "villagers": 1.8411,
+          "wait": 6.6771,
+          "failed_to_arrive": 2,
+          "arrival_if_alive": 37.9921,
+          "wait_counts": [
+            170,
+            18,
+            14,
+            24,
+            15,
+            15,
+            23,
+            18,
+            18,
+            69
+          ]
+        },
+        "average": {
+          "utility": 156.4345,
+          "mine_idle": 66.8776,
+          "lumber_idle": 54.8333,
+          "losses": 1.8229,
+          "enemy_losses": 2.8464,
+          "own_damage": 292.3505,
+          "enemy_damage": 378.4986,
+          "trained": 7.0,
+          "gold_hold": 6.5078,
+          "idle_lanes": 167.737,
+          "gold": 274.1797,
+          "own_income": 1120.5677,
+          "enemy_income": 1050.2812,
+          "villagers": 1.8411,
+          "wait": 5.1198,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.4844,
+          "wait_counts": [
+            182,
+            15,
+            25,
+            31,
+            24,
+            14,
+            35,
+            27,
+            19,
+            12
+          ]
+        },
+        "47000": {
+          "utility": 156.1906,
+          "mine_idle": 66.6224,
+          "lumber_idle": 54.6224,
+          "losses": 1.8255,
+          "enemy_losses": 2.849,
+          "own_damage": 292.4946,
+          "enemy_damage": 378.3909,
+          "trained": 7.0,
+          "gold_hold": 6.5078,
+          "idle_lanes": 167.737,
+          "gold": 274.276,
+          "own_income": 1120.6641,
+          "enemy_income": 1050.3698,
+          "villagers": 1.8411,
+          "wait": 5.1354,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.5,
+          "wait_counts": [
+            183,
+            18,
+            24,
+            22,
+            18,
+            31,
+            35,
+            16,
+            28,
+            9
+          ]
+        },
+        "48000": {
+          "utility": 155.9925,
+          "mine_idle": 66.7526,
+          "lumber_idle": 55.4479,
+          "losses": 1.8229,
+          "enemy_losses": 2.8438,
+          "own_damage": 292.3043,
+          "enemy_damage": 377.7994,
+          "trained": 7.0,
+          "gold_hold": 6.5521,
+          "idle_lanes": 167.7474,
+          "gold": 273.9557,
+          "own_income": 1120.6042,
+          "enemy_income": 1050.1068,
+          "villagers": 1.8411,
+          "wait": 5.1719,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.5365,
+          "wait_counts": [
+            175,
+            21,
+            20,
+            35,
+            29,
+            17,
+            26,
+            31,
+            17,
+            13
+          ]
+        },
+        "49000": {
+          "utility": 156.7977,
+          "mine_idle": 66.5026,
+          "lumber_idle": 54.0208,
+          "losses": 1.8203,
+          "enemy_losses": 2.8464,
+          "own_damage": 292.2158,
+          "enemy_damage": 378.8781,
+          "trained": 7.0,
+          "gold_hold": 6.5078,
+          "idle_lanes": 167.737,
+          "gold": 274.3203,
+          "own_income": 1120.7083,
+          "enemy_income": 1050.5729,
+          "villagers": 1.8411,
+          "wait": 5.0469,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.4115,
+          "wait_counts": [
+            190,
+            6,
+            33,
+            23,
+            25,
+            14,
+            27,
+            44,
+            10,
+            12
+          ]
+        },
+        "50000": {
+          "utility": 155.7074,
+          "mine_idle": 67.6745,
+          "lumber_idle": 56.6172,
+          "losses": 1.8255,
+          "enemy_losses": 2.8542,
+          "own_damage": 293.1818,
+          "enemy_damage": 378.2251,
+          "trained": 7.0,
+          "gold_hold": 6.6302,
+          "idle_lanes": 167.7578,
+          "gold": 273.3724,
+          "own_income": 1120.2552,
+          "enemy_income": 1049.5911,
+          "villagers": 1.8438,
+          "wait": 5.2656,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.6302,
+          "wait_counts": [
+            173,
+            20,
+            22,
+            38,
+            25,
+            11,
+            34,
+            26,
+            23,
+            12
+          ]
+        },
+        "51000": {
+          "utility": 155.6258,
+          "mine_idle": 66.7266,
+          "lumber_idle": 54.4844,
+          "losses": 1.8333,
+          "enemy_losses": 2.8438,
+          "own_damage": 293.0967,
+          "enemy_damage": 378.4986,
+          "trained": 7.0,
+          "gold_hold": 6.5078,
+          "idle_lanes": 167.737,
+          "gold": 274.237,
+          "own_income": 1120.625,
+          "enemy_income": 1050.401,
+          "villagers": 1.8411,
+          "wait": 5.1354,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.5,
+          "wait_counts": [
+            183,
+            13,
+            25,
+            35,
+            19,
+            10,
+            44,
+            22,
+            23,
+            10
+          ]
+        },
+        "hindsight": {
+          "utility": 229.2095,
+          "mine_idle": 70.7891,
+          "lumber_idle": 108.0078,
+          "losses": 1.6432,
+          "enemy_losses": 3.4635,
+          "own_damage": 270.647,
+          "enemy_damage": 411.1352,
+          "trained": 7.0,
+          "gold_hold": 6.6536,
+          "idle_lanes": 167.8958,
+          "gold": 272.6094,
+          "own_income": 1119.0677,
+          "enemy_income": 1030.3464,
+          "villagers": 1.8516,
+          "wait": 12.026,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 43.3906,
+          "wait_counts": [
+            28,
+            29,
+            28,
+            23,
+            12,
+            34,
+            17,
+            24,
+            34,
+            155
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 27.22895,
+          "ci95": [
+            20.63908,
+            33.81881
+          ]
+        },
+        "ten": {
+          "delta": 2.28967,
+          "ci95": [
+            -10.13137,
+            14.71071
+          ]
+        },
+        "rule": {
+          "delta": 2.02118,
+          "ci95": [
+            -3.3368,
+            7.37916
+          ]
+        },
+        "47000": {
+          "delta": 0.24392,
+          "ci95": [
+            -1.48418,
+            1.97202
+          ]
+        },
+        "48000": {
+          "delta": 0.44201,
+          "ci95": [
+            -1.97683,
+            2.86085
+          ]
+        },
+        "49000": {
+          "delta": -0.36319,
+          "ci95": [
+            -2.05221,
+            1.32582
+          ]
+        },
+        "50000": {
+          "delta": 0.72708,
+          "ci95": [
+            -2.07728,
+            3.53145
+          ]
+        },
+        "51000": {
+          "delta": 0.80868,
+          "ci95": [
+            -0.05689,
+            1.67426
+          ]
+        },
+        "hindsight": {
+          "delta": -72.77504,
+          "ci95": [
+            -83.05126,
+            -62.49883
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": 1.77726,
+          "ci95": [
+            -3.38962,
+            6.94413
+          ]
+        },
+        "48000": {
+          "delta": 1.57917,
+          "ci95": [
+            -4.18156,
+            7.33989
+          ]
+        },
+        "49000": {
+          "delta": 2.38437,
+          "ci95": [
+            -3.21019,
+            7.97894
+          ]
+        },
+        "50000": {
+          "delta": 1.2941,
+          "ci95": [
+            -4.60436,
+            7.19255
+          ]
+        },
+        "51000": {
+          "delta": 1.2125,
+          "ci95": [
+            -4.25735,
+            6.68235
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "open",
+      "reserve": true,
+      "road": "near",
+      "seed": 887102,
+      "worst": {
+        "index": 71,
+        "delta": -345.466667,
+        "seen": [
+          22.0,
+          22.0,
+          0.0,
+          0.0,
+          12.0,
+          0.0,
+          0.02857142857142858,
+          0.5
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 0,
+          "average": 8,
+          "47000": 8,
+          "48000": 8,
+          "49000": 10,
+          "50000": 8,
+          "51000": 8,
+          "hindsight": 0
+        },
+        "payoffs": [
+          -135.1333,
+          -349.7333,
+          -548.4,
+          -517.8,
+          -480.6,
+          -628.8,
+          -584.4,
+          -555.8,
+          -527.2,
+          -498.6
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 251.9319,
+          "mine_idle": 13.4453,
+          "lumber_idle": 0.0,
+          "losses": 1.0781,
+          "enemy_losses": 2.7682,
+          "own_damage": 192.5679,
+          "enemy_damage": 376.5023,
+          "trained": 7.0,
+          "gold_hold": 3.2865,
+          "idle_lanes": 166.862,
+          "gold": 311.9375,
+          "own_income": 1137.0495,
+          "enemy_income": 1069.0521,
+          "villagers": 1.6432,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 19.5833,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 312.6059,
+          "mine_idle": 25.9167,
+          "lumber_idle": 103.0495,
+          "losses": 1.2656,
+          "enemy_losses": 3.5521,
+          "own_damage": 213.0929,
+          "enemy_damage": 424.8551,
+          "trained": 7.0,
+          "gold_hold": 3.8333,
+          "idle_lanes": 167.0156,
+          "gold": 303.2812,
+          "own_income": 1132.1042,
+          "enemy_income": 1031.2604,
+          "villagers": 1.6823,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.5833,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 309.7981,
+          "mine_idle": 22.0391,
+          "lumber_idle": 108.0339,
+          "losses": 1.3281,
+          "enemy_losses": 3.6224,
+          "own_damage": 224.3045,
+          "enemy_damage": 429.5948,
+          "trained": 7.0,
+          "gold_hold": 3.9714,
+          "idle_lanes": 166.9245,
+          "gold": 306.349,
+          "own_income": 1133.5443,
+          "enemy_income": 1029.0365,
+          "villagers": 1.6589,
+          "wait": 12.375,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 31.9399,
+          "wait_counts": [
+            44,
+            16,
+            18,
+            21,
+            26,
+            13,
+            23,
+            19,
+            15,
+            189
+          ]
+        },
+        "average": {
+          "utility": 308.3324,
+          "mine_idle": 19.2448,
+          "lumber_idle": 102.763,
+          "losses": 1.2604,
+          "enemy_losses": 3.3906,
+          "own_damage": 213.2347,
+          "enemy_damage": 417.8666,
+          "trained": 7.0,
+          "gold_hold": 3.6172,
+          "idle_lanes": 166.8828,
+          "gold": 308.1406,
+          "own_income": 1134.6484,
+          "enemy_income": 1030.9479,
+          "villagers": 1.651,
+          "wait": 9.9792,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.5625,
+          "wait_counts": [
+            59,
+            16,
+            21,
+            38,
+            32,
+            26,
+            47,
+            41,
+            19,
+            85
+          ]
+        },
+        "47000": {
+          "utility": 310.2468,
+          "mine_idle": 18.4688,
+          "lumber_idle": 102.388,
+          "losses": 1.237,
+          "enemy_losses": 3.3776,
+          "own_damage": 211.9106,
+          "enemy_damage": 418.1313,
+          "trained": 7.0,
+          "gold_hold": 3.5286,
+          "idle_lanes": 166.8724,
+          "gold": 308.7943,
+          "own_income": 1134.9974,
+          "enemy_income": 1030.9714,
+          "villagers": 1.6484,
+          "wait": 9.8594,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.4427,
+          "wait_counts": [
+            54,
+            22,
+            28,
+            21,
+            32,
+            43,
+            53,
+            35,
+            18,
+            78
+          ]
+        },
+        "48000": {
+          "utility": 309.3794,
+          "mine_idle": 19.2214,
+          "lumber_idle": 103.1641,
+          "losses": 1.2526,
+          "enemy_losses": 3.3958,
+          "own_damage": 213.2257,
+          "enemy_damage": 418.7223,
+          "trained": 7.0,
+          "gold_hold": 3.612,
+          "idle_lanes": 166.9141,
+          "gold": 308.0651,
+          "own_income": 1134.6875,
+          "enemy_income": 1030.8047,
+          "villagers": 1.651,
+          "wait": 9.9323,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.5156,
+          "wait_counts": [
+            54,
+            19,
+            19,
+            42,
+            45,
+            29,
+            25,
+            46,
+            18,
+            87
+          ]
+        },
+        "49000": {
+          "utility": 308.7628,
+          "mine_idle": 19.1797,
+          "lumber_idle": 102.8125,
+          "losses": 1.2552,
+          "enemy_losses": 3.401,
+          "own_damage": 213.3545,
+          "enemy_damage": 418.2475,
+          "trained": 7.0,
+          "gold_hold": 3.625,
+          "idle_lanes": 166.8932,
+          "gold": 308.3698,
+          "own_income": 1134.737,
+          "enemy_income": 1030.8672,
+          "villagers": 1.651,
+          "wait": 10.0104,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.5938,
+          "wait_counts": [
+            63,
+            8,
+            34,
+            28,
+            24,
+            38,
+            30,
+            57,
+            21,
+            81
+          ]
+        },
+        "50000": {
+          "utility": 308.6957,
+          "mine_idle": 19.5026,
+          "lumber_idle": 103.2812,
+          "losses": 1.2578,
+          "enemy_losses": 3.4062,
+          "own_damage": 212.9899,
+          "enemy_damage": 417.8029,
+          "trained": 7.0,
+          "gold_hold": 3.6432,
+          "idle_lanes": 166.8828,
+          "gold": 308.3359,
+          "own_income": 1134.5547,
+          "enemy_income": 1030.6719,
+          "villagers": 1.651,
+          "wait": 10.0365,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.6198,
+          "wait_counts": [
+            62,
+            11,
+            19,
+            46,
+            26,
+            32,
+            47,
+            28,
+            19,
+            94
+          ]
+        },
+        "51000": {
+          "utility": 308.9964,
+          "mine_idle": 19.3646,
+          "lumber_idle": 103.5885,
+          "losses": 1.2682,
+          "enemy_losses": 3.4115,
+          "own_damage": 214.2983,
+          "enemy_damage": 419.2661,
+          "trained": 7.0,
+          "gold_hold": 3.6302,
+          "idle_lanes": 166.8828,
+          "gold": 307.9896,
+          "own_income": 1134.6198,
+          "enemy_income": 1030.5911,
+          "villagers": 1.651,
+          "wait": 10.1458,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.7292,
+          "wait_counts": [
+            54,
+            22,
+            20,
+            43,
+            23,
+            12,
+            70,
+            21,
+            33,
+            86
+          ]
+        },
+        "hindsight": {
+          "utility": 355.9385,
+          "mine_idle": 19.0755,
+          "lumber_idle": 124.3385,
+          "losses": 1.0885,
+          "enemy_losses": 3.8411,
+          "own_damage": 199.2611,
+          "enemy_damage": 443.4991,
+          "trained": 7.0,
+          "gold_hold": 3.3255,
+          "idle_lanes": 166.9557,
+          "gold": 306.5703,
+          "own_income": 1134.5911,
+          "enemy_income": 1022.8906,
+          "villagers": 1.6745,
+          "wait": 13.7083,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.2917,
+          "wait_counts": [
+            11,
+            8,
+            18,
+            17,
+            26,
+            42,
+            26,
+            18,
+            21,
+            197
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 56.40052,
+          "ci95": [
+            47.38278,
+            65.41826
+          ]
+        },
+        "ten": {
+          "delta": -4.27357,
+          "ci95": [
+            -12.86316,
+            4.31602
+          ]
+        },
+        "rule": {
+          "delta": -1.46571,
+          "ci95": [
+            -9.11304,
+            6.18161
+          ]
+        },
+        "47000": {
+          "delta": -1.91441,
+          "ci95": [
+            -4.68698,
+            0.85816
+          ]
+        },
+        "48000": {
+          "delta": -1.04705,
+          "ci95": [
+            -2.94652,
+            0.85242
+          ]
+        },
+        "49000": {
+          "delta": -0.43038,
+          "ci95": [
+            -2.07832,
+            1.21755
+          ]
+        },
+        "50000": {
+          "delta": -0.36337,
+          "ci95": [
+            -1.90092,
+            1.17419
+          ]
+        },
+        "51000": {
+          "delta": -0.66406,
+          "ci95": [
+            -2.30688,
+            0.97876
+          ]
+        },
+        "hindsight": {
+          "delta": -47.60616,
+          "ci95": [
+            -56.13435,
+            -39.07798
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": 0.4487,
+          "ci95": [
+            -8.11528,
+            9.01268
+          ]
+        },
+        "48000": {
+          "delta": -0.41866,
+          "ci95": [
+            -7.96437,
+            7.12705
+          ]
+        },
+        "49000": {
+          "delta": -1.03533,
+          "ci95": [
+            -8.93102,
+            6.86036
+          ]
+        },
+        "50000": {
+          "delta": -1.10234,
+          "ci95": [
+            -8.91803,
+            6.71334
+          ]
+        },
+        "51000": {
+          "delta": -0.80165,
+          "ci95": [
+            -8.36347,
+            6.76017
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "open",
+      "reserve": true,
+      "road": "far",
+      "seed": 887103,
+      "worst": {
+        "index": 198,
+        "delta": -641.266667,
+        "seen": [
+          38.0,
+          27.0,
+          0.0,
+          0.0,
+          12.0,
+          0.0,
+          0.19999999999999996,
+          0.5
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 8,
+          "average": 12,
+          "47000": 12,
+          "48000": 12,
+          "49000": 12,
+          "50000": 12,
+          "51000": 12,
+          "hindsight": 8
+        },
+        "payoffs": [
+          -114.5333,
+          -84.5333,
+          -75.5333,
+          -66.5333,
+          -58.5333,
+          -182.0,
+          -699.8,
+          -779.2,
+          -772.2,
+          -689.6
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 240.6543,
+          "mine_idle": 28.1406,
+          "lumber_idle": 0.0,
+          "losses": 1.4271,
+          "enemy_losses": 2.9922,
+          "own_damage": 225.2358,
+          "enemy_damage": 408.6141,
+          "trained": 7.0,
+          "gold_hold": 3.4219,
+          "idle_lanes": 167.1302,
+          "gold": 305.8802,
+          "own_income": 1149.1354,
+          "enemy_income": 1091.8594,
+          "villagers": 1.7266,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 31.1198,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 230.3561,
+          "mine_idle": 59.7031,
+          "lumber_idle": 104.2786,
+          "losses": 2.2292,
+          "enemy_losses": 3.5156,
+          "own_damage": 286.1602,
+          "enemy_damage": 434.3106,
+          "trained": 7.0,
+          "gold_hold": 5.776,
+          "idle_lanes": 167.4766,
+          "gold": 285.6224,
+          "own_income": 1135.9062,
+          "enemy_income": 1053.7005,
+          "villagers": 1.7708,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 41.1198,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 266.691,
+          "mine_idle": 37.6562,
+          "lumber_idle": 69.5312,
+          "losses": 1.6797,
+          "enemy_losses": 3.4583,
+          "own_damage": 253.0189,
+          "enemy_damage": 440.4417,
+          "trained": 7.0,
+          "gold_hold": 3.9818,
+          "idle_lanes": 167.1927,
+          "gold": 300.0417,
+          "own_income": 1145.2396,
+          "enemy_income": 1065.9714,
+          "villagers": 1.7526,
+          "wait": 7.3177,
+          "failed_to_arrive": 2,
+          "arrival_if_alive": 38.377,
+          "wait_counts": [
+            137,
+            25,
+            23,
+            19,
+            27,
+            20,
+            23,
+            18,
+            23,
+            69
+          ]
+        },
+        "average": {
+          "utility": 261.1684,
+          "mine_idle": 38.1224,
+          "lumber_idle": 74.3333,
+          "losses": 1.6771,
+          "enemy_losses": 3.2865,
+          "own_damage": 247.6849,
+          "enemy_damage": 428.0564,
+          "trained": 7.0,
+          "gold_hold": 4.0703,
+          "idle_lanes": 167.1927,
+          "gold": 299.0026,
+          "own_income": 1144.987,
+          "enemy_income": 1064.1901,
+          "villagers": 1.75,
+          "wait": 6.3333,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.4531,
+          "wait_counts": [
+            130,
+            21,
+            34,
+            37,
+            25,
+            26,
+            46,
+            32,
+            11,
+            22
+          ]
+        },
+        "47000": {
+          "utility": 261.2172,
+          "mine_idle": 37.5469,
+          "lumber_idle": 73.7786,
+          "losses": 1.6667,
+          "enemy_losses": 3.2812,
+          "own_damage": 247.1788,
+          "enemy_damage": 427.6668,
+          "trained": 7.0,
+          "gold_hold": 4.013,
+          "idle_lanes": 167.1823,
+          "gold": 299.1667,
+          "own_income": 1145.1719,
+          "enemy_income": 1064.4427,
+          "villagers": 1.75,
+          "wait": 6.2969,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.4167,
+          "wait_counts": [
+            128,
+            28,
+            38,
+            16,
+            32,
+            40,
+            43,
+            21,
+            18,
+            20
+          ]
+        },
+        "48000": {
+          "utility": 261.6908,
+          "mine_idle": 38.4818,
+          "lumber_idle": 76.2031,
+          "losses": 1.6875,
+          "enemy_losses": 3.2812,
+          "own_damage": 247.8809,
+          "enemy_damage": 428.3712,
+          "trained": 7.0,
+          "gold_hold": 4.0833,
+          "idle_lanes": 167.2031,
+          "gold": 299.0156,
+          "own_income": 1144.8724,
+          "enemy_income": 1063.6719,
+          "villagers": 1.7474,
+          "wait": 6.3594,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.4792,
+          "wait_counts": [
+            116,
+            35,
+            29,
+            43,
+            30,
+            28,
+            38,
+            33,
+            8,
+            24
+          ]
+        },
+        "49000": {
+          "utility": 261.1104,
+          "mine_idle": 38.612,
+          "lumber_idle": 74.3854,
+          "losses": 1.6797,
+          "enemy_losses": 3.2995,
+          "own_damage": 248.5063,
+          "enemy_damage": 428.9526,
+          "trained": 7.0,
+          "gold_hold": 4.1432,
+          "idle_lanes": 167.1927,
+          "gold": 298.6875,
+          "own_income": 1144.7812,
+          "enemy_income": 1064.1172,
+          "villagers": 1.7526,
+          "wait": 6.3698,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.4896,
+          "wait_counts": [
+            131,
+            13,
+            54,
+            24,
+            24,
+            28,
+            28,
+            52,
+            8,
+            22
+          ]
+        },
+        "50000": {
+          "utility": 261.0125,
+          "mine_idle": 38.1615,
+          "lumber_idle": 75.8203,
+          "losses": 1.6875,
+          "enemy_losses": 3.2917,
+          "own_damage": 248.2273,
+          "enemy_damage": 427.9819,
+          "trained": 7.0,
+          "gold_hold": 4.0573,
+          "idle_lanes": 167.1927,
+          "gold": 298.9427,
+          "own_income": 1144.9766,
+          "enemy_income": 1063.7188,
+          "villagers": 1.75,
+          "wait": 6.3698,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.4896,
+          "wait_counts": [
+            124,
+            26,
+            29,
+            46,
+            29,
+            18,
+            53,
+            21,
+            12,
+            26
+          ]
+        },
+        "51000": {
+          "utility": 259.3962,
+          "mine_idle": 38.6432,
+          "lumber_idle": 74.6094,
+          "losses": 1.6953,
+          "enemy_losses": 3.2839,
+          "own_damage": 249.0939,
+          "enemy_damage": 427.7844,
+          "trained": 7.0,
+          "gold_hold": 4.1276,
+          "idle_lanes": 167.1927,
+          "gold": 298.5521,
+          "own_income": 1144.7266,
+          "enemy_income": 1064.0208,
+          "villagers": 1.7474,
+          "wait": 6.401,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.5208,
+          "wait_counts": [
+            125,
+            25,
+            33,
+            43,
+            17,
+            19,
+            66,
+            19,
+            16,
+            21
+          ]
+        },
+        "hindsight": {
+          "utility": 316.3264,
+          "mine_idle": 33.3125,
+          "lumber_idle": 99.5312,
+          "losses": 1.5234,
+          "enemy_losses": 3.8203,
+          "own_damage": 234.7828,
+          "enemy_damage": 458.8878,
+          "trained": 7.0,
+          "gold_hold": 3.8438,
+          "idle_lanes": 167.2266,
+          "gold": 302.4089,
+          "own_income": 1146.9505,
+          "enemy_income": 1054.7292,
+          "villagers": 1.7344,
+          "wait": 10.0052,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 41.0862,
+          "wait_counts": [
+            48,
+            31,
+            38,
+            25,
+            32,
+            38,
+            20,
+            23,
+            21,
+            108
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 20.51406,
+          "ci95": [
+            11.37038,
+            29.65774
+          ]
+        },
+        "ten": {
+          "delta": 30.81233,
+          "ci95": [
+            17.3147,
+            44.30995
+          ]
+        },
+        "rule": {
+          "delta": -5.52261,
+          "ci95": [
+            -12.23885,
+            1.19363
+          ]
+        },
+        "47000": {
+          "delta": -0.04878,
+          "ci95": [
+            -1.91339,
+            1.81582
+          ]
+        },
+        "48000": {
+          "delta": -0.5224,
+          "ci95": [
+            -2.76765,
+            1.72286
+          ]
+        },
+        "49000": {
+          "delta": 0.05799,
+          "ci95": [
+            -1.49131,
+            1.60728
+          ]
+        },
+        "50000": {
+          "delta": 0.1559,
+          "ci95": [
+            -1.21116,
+            1.52297
+          ]
+        },
+        "51000": {
+          "delta": 1.77222,
+          "ci95": [
+            0.05945,
+            3.48499
+          ]
+        },
+        "hindsight": {
+          "delta": -55.15799,
+          "ci95": [
+            -64.02343,
+            -46.29254
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -5.47383,
+          "ci95": [
+            -11.76705,
+            0.8194
+          ]
+        },
+        "48000": {
+          "delta": -5.00022,
+          "ci95": [
+            -11.51603,
+            1.5156
+          ]
+        },
+        "49000": {
+          "delta": -5.5806,
+          "ci95": [
+            -12.16241,
+            1.00121
+          ]
+        },
+        "50000": {
+          "delta": -5.67852,
+          "ci95": [
+            -12.43073,
+            1.0737
+          ]
+        },
+        "51000": {
+          "delta": -7.29484,
+          "ci95": [
+            -13.97584,
+            -0.61383
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "choke",
+      "reserve": false,
+      "road": "near",
+      "seed": 887104,
+      "worst": {
+        "index": 338,
+        "delta": -234.0,
+        "seen": [
+          55.0,
+          17.0,
+          1.0,
+          1.0,
+          8.0,
+          1.0,
+          0.4,
+          1.0
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 18,
+          "average": 8,
+          "47000": 12,
+          "48000": 8,
+          "49000": 8,
+          "50000": 8,
+          "51000": 6,
+          "hindsight": 18
+        },
+        "payoffs": [
+          -57.8,
+          -54.3333,
+          -68.4,
+          -35.7333,
+          -48.8,
+          51.2,
+          84.8667,
+          177.2,
+          181.2,
+          185.2
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 57.7519,
+          "mine_idle": 50.5286,
+          "lumber_idle": 0.0,
+          "losses": 1.974,
+          "enemy_losses": 2.1198,
+          "own_damage": 346.8045,
+          "enemy_damage": 330.1137,
+          "trained": 7.0,
+          "gold_hold": 4.474,
+          "idle_lanes": 167.5286,
+          "gold": 282.7995,
+          "own_income": 1141.6068,
+          "enemy_income": 1067.1641,
+          "villagers": 1.9193,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 25.375,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 94.216,
+          "mine_idle": 74.0495,
+          "lumber_idle": 100.849,
+          "losses": 2.2188,
+          "enemy_losses": 2.6406,
+          "own_damage": 366.695,
+          "enemy_damage": 359.4448,
+          "trained": 6.9974,
+          "gold_hold": 5.9583,
+          "idle_lanes": 167.8672,
+          "gold": 268.3021,
+          "own_income": 1131.8151,
+          "enemy_income": 1030.349,
+          "villagers": 1.9714,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.375,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 91.1636,
+          "mine_idle": 62.349,
+          "lumber_idle": 82.3177,
+          "losses": 2.1823,
+          "enemy_losses": 2.6276,
+          "own_damage": 374.1451,
+          "enemy_damage": 365.5822,
+          "trained": 6.9974,
+          "gold_hold": 5.2708,
+          "idle_lanes": 167.6693,
+          "gold": 273.9766,
+          "own_income": 1136.4349,
+          "enemy_income": 1036.7083,
+          "villagers": 1.9479,
+          "wait": 9.2917,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 34.6667,
+          "wait_counts": [
+            109,
+            22,
+            22,
+            17,
+            15,
+            14,
+            22,
+            19,
+            24,
+            120
+          ]
+        },
+        "average": {
+          "utility": 85.6457,
+          "mine_idle": 58.1068,
+          "lumber_idle": 76.8698,
+          "losses": 2.1667,
+          "enemy_losses": 2.401,
+          "own_damage": 366.5583,
+          "enemy_damage": 352.4853,
+          "trained": 6.9974,
+          "gold_hold": 5.0365,
+          "idle_lanes": 167.6484,
+          "gold": 276.9792,
+          "own_income": 1138.3073,
+          "enemy_income": 1038.5885,
+          "villagers": 1.9349,
+          "wait": 7.2969,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.6719,
+          "wait_counts": [
+            122,
+            20,
+            33,
+            15,
+            42,
+            17,
+            30,
+            46,
+            16,
+            43
+          ]
+        },
+        "47000": {
+          "utility": 88.4068,
+          "mine_idle": 57.5208,
+          "lumber_idle": 77.5964,
+          "losses": 2.151,
+          "enemy_losses": 2.4297,
+          "own_damage": 365.6906,
+          "enemy_damage": 353.9125,
+          "trained": 6.9974,
+          "gold_hold": 4.9479,
+          "idle_lanes": 167.638,
+          "gold": 277.3854,
+          "own_income": 1138.5052,
+          "enemy_income": 1038.3203,
+          "villagers": 1.9427,
+          "wait": 7.4323,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.8073,
+          "wait_counts": [
+            115,
+            35,
+            16,
+            21,
+            27,
+            29,
+            43,
+            33,
+            30,
+            35
+          ]
+        },
+        "48000": {
+          "utility": 83.7532,
+          "mine_idle": 58.5833,
+          "lumber_idle": 77.4505,
+          "losses": 2.1771,
+          "enemy_losses": 2.3854,
+          "own_damage": 367.522,
+          "enemy_damage": 351.632,
+          "trained": 6.9974,
+          "gold_hold": 5.0391,
+          "idle_lanes": 167.6589,
+          "gold": 276.6745,
+          "own_income": 1138.0964,
+          "enemy_income": 1038.4531,
+          "villagers": 1.9349,
+          "wait": 7.2344,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.6094,
+          "wait_counts": [
+            115,
+            26,
+            34,
+            14,
+            54,
+            15,
+            16,
+            56,
+            12,
+            42
+          ]
+        },
+        "49000": {
+          "utility": 84.3891,
+          "mine_idle": 58.3906,
+          "lumber_idle": 75.8568,
+          "losses": 2.1693,
+          "enemy_losses": 2.388,
+          "own_damage": 367.3755,
+          "enemy_damage": 352.6266,
+          "trained": 6.9974,
+          "gold_hold": 5.0781,
+          "idle_lanes": 167.6484,
+          "gold": 276.6562,
+          "own_income": 1138.1667,
+          "enemy_income": 1039.0286,
+          "villagers": 1.9375,
+          "wait": 7.2812,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.6562,
+          "wait_counts": [
+            126,
+            8,
+            41,
+            12,
+            44,
+            17,
+            31,
+            55,
+            10,
+            40
+          ]
+        },
+        "50000": {
+          "utility": 85.1365,
+          "mine_idle": 59.2891,
+          "lumber_idle": 78.0391,
+          "losses": 2.1823,
+          "enemy_losses": 2.4036,
+          "own_damage": 367.3002,
+          "enemy_damage": 352.7908,
+          "trained": 6.9974,
+          "gold_hold": 5.1276,
+          "idle_lanes": 167.6589,
+          "gold": 276.3177,
+          "own_income": 1137.8333,
+          "enemy_income": 1038.1875,
+          "villagers": 1.9375,
+          "wait": 7.4219,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.7969,
+          "wait_counts": [
+            118,
+            19,
+            35,
+            16,
+            53,
+            9,
+            26,
+            41,
+            15,
+            52
+          ]
+        },
+        "51000": {
+          "utility": 84.8608,
+          "mine_idle": 58.4401,
+          "lumber_idle": 76.4844,
+          "losses": 2.1693,
+          "enemy_losses": 2.4062,
+          "own_damage": 367.0637,
+          "enemy_damage": 352.4844,
+          "trained": 6.9974,
+          "gold_hold": 5.0286,
+          "idle_lanes": 167.6484,
+          "gold": 277.013,
+          "own_income": 1138.2109,
+          "enemy_income": 1038.7708,
+          "villagers": 1.9349,
+          "wait": 7.2812,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.6562,
+          "wait_counts": [
+            122,
+            24,
+            29,
+            30,
+            18,
+            21,
+            47,
+            24,
+            22,
+            47
+          ]
+        },
+        "hindsight": {
+          "utility": 141.5508,
+          "mine_idle": 62.3021,
+          "lumber_idle": 115.4661,
+          "losses": 2.0052,
+          "enemy_losses": 2.9661,
+          "own_damage": 346.6509,
+          "enemy_damage": 375.371,
+          "trained": 6.9974,
+          "gold_hold": 5.1562,
+          "idle_lanes": 167.8047,
+          "gold": 276.0026,
+          "own_income": 1136.862,
+          "enemy_income": 1024.0312,
+          "villagers": 1.9453,
+          "wait": 12.8802,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 38.2552,
+          "wait_counts": [
+            18,
+            19,
+            26,
+            27,
+            17,
+            28,
+            18,
+            25,
+            24,
+            182
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 27.89384,
+          "ci95": [
+            21.64478,
+            34.14289
+          ]
+        },
+        "ten": {
+          "delta": -8.57031,
+          "ci95": [
+            -15.90359,
+            -1.23703
+          ]
+        },
+        "rule": {
+          "delta": -5.51788,
+          "ci95": [
+            -9.70035,
+            -1.33541
+          ]
+        },
+        "47000": {
+          "delta": -2.76111,
+          "ci95": [
+            -4.8141,
+            -0.70812
+          ]
+        },
+        "48000": {
+          "delta": 1.89253,
+          "ci95": [
+            0.24221,
+            3.54286
+          ]
+        },
+        "49000": {
+          "delta": 1.2566,
+          "ci95": [
+            0.19306,
+            2.32014
+          ]
+        },
+        "50000": {
+          "delta": 0.5092,
+          "ci95": [
+            -1.09405,
+            2.11245
+          ]
+        },
+        "51000": {
+          "delta": 0.7849,
+          "ci95": [
+            -0.3077,
+            1.87749
+          ]
+        },
+        "hindsight": {
+          "delta": -55.90512,
+          "ci95": [
+            -62.64727,
+            -49.16297
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -2.75677,
+          "ci95": [
+            -6.55936,
+            1.04582
+          ]
+        },
+        "48000": {
+          "delta": -7.41042,
+          "ci95": [
+            -12.03203,
+            -2.7888
+          ]
+        },
+        "49000": {
+          "delta": -6.77448,
+          "ci95": [
+            -11.05871,
+            -2.49025
+          ]
+        },
+        "50000": {
+          "delta": -6.02708,
+          "ci95": [
+            -10.55602,
+            -1.49815
+          ]
+        },
+        "51000": {
+          "delta": -6.30278,
+          "ci95": [
+            -10.56508,
+            -2.04048
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "choke",
+      "reserve": false,
+      "road": "far",
+      "seed": 887105,
+      "worst": {
+        "index": 310,
+        "delta": -245.666667,
+        "seen": [
+          53.0,
+          27.0,
+          1.0,
+          1.0,
+          7.0,
+          1.0,
+          0.43999999999999995,
+          1.0
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 16,
+          "average": 8,
+          "47000": 10,
+          "48000": 8,
+          "49000": 8,
+          "50000": 8,
+          "51000": 6,
+          "hindsight": 18
+        },
+        "payoffs": [
+          472.1333,
+          453.0667,
+          434.0,
+          471.6667,
+          453.0667,
+          553.6,
+          582.2667,
+          695.7333,
+          698.7333,
+          700.7333
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 27.4845,
+          "mine_idle": 69.5104,
+          "lumber_idle": 0.0,
+          "losses": 1.8672,
+          "enemy_losses": 1.862,
+          "own_damage": 322.0267,
+          "enemy_damage": 299.6648,
+          "trained": 6.9974,
+          "gold_hold": 6.0104,
+          "idle_lanes": 167.8542,
+          "gold": 276.3385,
+          "own_income": 1125.6406,
+          "enemy_income": 1075.7943,
+          "villagers": 1.7891,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.7448,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 57.3078,
+          "mine_idle": 99.3698,
+          "lumber_idle": 105.5208,
+          "losses": 2.1042,
+          "enemy_losses": 2.25,
+          "own_damage": 332.7712,
+          "enemy_damage": 313.7899,
+          "trained": 6.9974,
+          "gold_hold": 8.1875,
+          "idle_lanes": 168.4167,
+          "gold": 257.1536,
+          "own_income": 1113.1484,
+          "enemy_income": 1036.8594,
+          "villagers": 1.8516,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 46.7448,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 41.6261,
+          "mine_idle": 76.9583,
+          "lumber_idle": 44.0703,
+          "losses": 1.9974,
+          "enemy_losses": 2.0729,
+          "own_damage": 336.8807,
+          "enemy_damage": 315.1214,
+          "trained": 6.9974,
+          "gold_hold": 6.1771,
+          "idle_lanes": 167.9271,
+          "gold": 272.8021,
+          "own_income": 1122.8073,
+          "enemy_income": 1059.4219,
+          "villagers": 1.7917,
+          "wait": 4.2865,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 41.0312,
+          "wait_counts": [
+            201,
+            24,
+            24,
+            23,
+            26,
+            26,
+            17,
+            14,
+            13,
+            16
+          ]
+        },
+        "average": {
+          "utility": 40.0169,
+          "mine_idle": 75.5469,
+          "lumber_idle": 43.4505,
+          "losses": 1.9557,
+          "enemy_losses": 1.9714,
+          "own_damage": 332.5642,
+          "enemy_damage": 308.7426,
+          "trained": 6.9974,
+          "gold_hold": 5.9844,
+          "idle_lanes": 167.8724,
+          "gold": 273.7943,
+          "own_income": 1123.362,
+          "enemy_income": 1059.5234,
+          "villagers": 1.7865,
+          "wait": 3.4688,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.2135,
+          "wait_counts": [
+            211,
+            23,
+            32,
+            27,
+            30,
+            19,
+            19,
+            16,
+            6,
+            1
+          ]
+        },
+        "47000": {
+          "utility": 41.5556,
+          "mine_idle": 75.3021,
+          "lumber_idle": 44.2448,
+          "losses": 1.9557,
+          "enemy_losses": 2.0,
+          "own_damage": 332.1292,
+          "enemy_damage": 309.427,
+          "trained": 6.9974,
+          "gold_hold": 6.013,
+          "idle_lanes": 167.9141,
+          "gold": 273.9141,
+          "own_income": 1123.4896,
+          "enemy_income": 1059.2318,
+          "villagers": 1.7891,
+          "wait": 3.5781,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.3229,
+          "wait_counts": [
+            205,
+            38,
+            16,
+            28,
+            25,
+            32,
+            19,
+            10,
+            10,
+            1
+          ]
+        },
+        "48000": {
+          "utility": 40.5982,
+          "mine_idle": 75.724,
+          "lumber_idle": 46.0547,
+          "losses": 1.9661,
+          "enemy_losses": 1.9609,
+          "own_damage": 333.1076,
+          "enemy_damage": 309.0391,
+          "trained": 6.9974,
+          "gold_hold": 6.112,
+          "idle_lanes": 167.8828,
+          "gold": 273.5312,
+          "own_income": 1123.2526,
+          "enemy_income": 1058.5859,
+          "villagers": 1.7891,
+          "wait": 3.5625,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.3073,
+          "wait_counts": [
+            193,
+            37,
+            36,
+            22,
+            40,
+            20,
+            11,
+            18,
+            6,
+            1
+          ]
+        },
+        "49000": {
+          "utility": 39.3112,
+          "mine_idle": 75.7344,
+          "lumber_idle": 43.1406,
+          "losses": 1.9609,
+          "enemy_losses": 1.9583,
+          "own_damage": 333.9903,
+          "enemy_damage": 309.627,
+          "trained": 6.9974,
+          "gold_hold": 6.0885,
+          "idle_lanes": 167.8932,
+          "gold": 273.8359,
+          "own_income": 1123.2786,
+          "enemy_income": 1059.6042,
+          "villagers": 1.7891,
+          "wait": 3.4583,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.2031,
+          "wait_counts": [
+            210,
+            8,
+            57,
+            18,
+            30,
+            22,
+            17,
+            21,
+            0,
+            1
+          ]
+        },
+        "50000": {
+          "utility": 41.0654,
+          "mine_idle": 75.6589,
+          "lumber_idle": 46.0443,
+          "losses": 1.9635,
+          "enemy_losses": 1.9688,
+          "own_damage": 332.5708,
+          "enemy_damage": 308.9904,
+          "trained": 6.9974,
+          "gold_hold": 6.0495,
+          "idle_lanes": 167.8828,
+          "gold": 273.513,
+          "own_income": 1123.2448,
+          "enemy_income": 1058.599,
+          "villagers": 1.7891,
+          "wait": 3.5885,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.3333,
+          "wait_counts": [
+            200,
+            26,
+            35,
+            28,
+            41,
+            10,
+            22,
+            14,
+            7,
+            1
+          ]
+        },
+        "51000": {
+          "utility": 40.2131,
+          "mine_idle": 74.763,
+          "lumber_idle": 43.4375,
+          "losses": 1.9531,
+          "enemy_losses": 1.9661,
+          "own_damage": 332.0052,
+          "enemy_damage": 308.1141,
+          "trained": 6.9974,
+          "gold_hold": 6.1042,
+          "idle_lanes": 167.8828,
+          "gold": 274.2135,
+          "own_income": 1123.6719,
+          "enemy_income": 1059.5677,
+          "villagers": 1.7891,
+          "wait": 3.4375,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.1823,
+          "wait_counts": [
+            211,
+            19,
+            36,
+            37,
+            18,
+            21,
+            22,
+            12,
+            7,
+            1
+          ]
+        },
+        "hindsight": {
+          "utility": 102.746,
+          "mine_idle": 85.9688,
+          "lumber_idle": 111.5078,
+          "losses": 1.8802,
+          "enemy_losses": 2.5312,
+          "own_damage": 307.1563,
+          "enemy_damage": 324.6601,
+          "trained": 6.9974,
+          "gold_hold": 7.4427,
+          "idle_lanes": 168.2057,
+          "gold": 268.1562,
+          "own_income": 1118.9583,
+          "enemy_income": 1033.7161,
+          "villagers": 1.8021,
+          "wait": 11.2812,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 48.026,
+          "wait_counts": [
+            35,
+            35,
+            18,
+            35,
+            17,
+            31,
+            23,
+            27,
+            27,
+            136
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 12.53247,
+          "ci95": [
+            8.11178,
+            16.95315
+          ]
+        },
+        "ten": {
+          "delta": -17.29084,
+          "ci95": [
+            -25.23894,
+            -9.34275
+          ]
+        },
+        "rule": {
+          "delta": -1.6092,
+          "ci95": [
+            -4.66513,
+            1.44673
+          ]
+        },
+        "47000": {
+          "delta": -1.53872,
+          "ci95": [
+            -2.94378,
+            -0.13365
+          ]
+        },
+        "48000": {
+          "delta": -0.58125,
+          "ci95": [
+            -1.73553,
+            0.57303
+          ]
+        },
+        "49000": {
+          "delta": 0.70573,
+          "ci95": [
+            -0.46355,
+            1.87501
+          ]
+        },
+        "50000": {
+          "delta": -1.04844,
+          "ci95": [
+            -2.44151,
+            0.34464
+          ]
+        },
+        "51000": {
+          "delta": -0.19618,
+          "ci95": [
+            -1.12853,
+            0.73617
+          ]
+        },
+        "hindsight": {
+          "delta": -62.72908,
+          "ci95": [
+            -69.40437,
+            -56.05379
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -0.07049,
+          "ci95": [
+            -2.69364,
+            2.55267
+          ]
+        },
+        "48000": {
+          "delta": -1.02795,
+          "ci95": [
+            -4.15503,
+            2.09913
+          ]
+        },
+        "49000": {
+          "delta": -2.31493,
+          "ci95": [
+            -5.41158,
+            0.78172
+          ]
+        },
+        "50000": {
+          "delta": -0.56076,
+          "ci95": [
+            -3.61447,
+            2.49294
+          ]
+        },
+        "51000": {
+          "delta": -1.41302,
+          "ci95": [
+            -4.40447,
+            1.57843
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "choke",
+      "reserve": true,
+      "road": "near",
+      "seed": 887106,
+      "worst": {
+        "index": 158,
+        "delta": -209.933333,
+        "seen": [
+          51.0,
+          13.0,
+          1.0,
+          1.0,
+          6.0,
+          1.0,
+          0.22285714285714286,
+          0.5
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 18,
+          "average": 4,
+          "47000": 6,
+          "48000": 2,
+          "49000": 4,
+          "50000": 6,
+          "51000": 2,
+          "hindsight": 18
+        },
+        "payoffs": [
+          -90.4,
+          -48.7333,
+          -65.3333,
+          -82.9333,
+          -52.2667,
+          27.6667,
+          43.2,
+          138.6,
+          141.6,
+          144.6
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 61.737,
+          "mine_idle": 17.3542,
+          "lumber_idle": 0.0,
+          "losses": 2.3203,
+          "enemy_losses": 2.0833,
+          "own_damage": 349.2615,
+          "enemy_damage": 328.725,
+          "trained": 7.0,
+          "gold_hold": 2.7526,
+          "idle_lanes": 166.9583,
+          "gold": 313.1849,
+          "own_income": 1147.7708,
+          "enemy_income": 1065.4974,
+          "villagers": 1.8333,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 25.1484,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 106.2227,
+          "mine_idle": 36.151,
+          "lumber_idle": 98.9557,
+          "losses": 2.6797,
+          "enemy_losses": 2.763,
+          "own_damage": 379.4262,
+          "enemy_damage": 374.8546,
+          "trained": 7.0,
+          "gold_hold": 3.7318,
+          "idle_lanes": 167.1484,
+          "gold": 300.8281,
+          "own_income": 1139.9349,
+          "enemy_income": 1029.1406,
+          "villagers": 1.875,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.1484,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 108.8337,
+          "mine_idle": 27.4245,
+          "lumber_idle": 86.1562,
+          "losses": 2.5885,
+          "enemy_losses": 2.8047,
+          "own_damage": 377.1618,
+          "enemy_damage": 375.8861,
+          "trained": 7.0,
+          "gold_hold": 2.9583,
+          "idle_lanes": 167.0417,
+          "gold": 307.9766,
+          "own_income": 1143.7135,
+          "enemy_income": 1033.6042,
+          "villagers": 1.849,
+          "wait": 10.1615,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 35.2846,
+          "wait_counts": [
+            88,
+            21,
+            16,
+            20,
+            31,
+            9,
+            19,
+            23,
+            19,
+            138
+          ]
+        },
+        "average": {
+          "utility": 99.6382,
+          "mine_idle": 25.3958,
+          "lumber_idle": 83.388,
+          "losses": 2.4896,
+          "enemy_losses": 2.4922,
+          "own_damage": 369.5467,
+          "enemy_damage": 359.1328,
+          "trained": 7.0,
+          "gold_hold": 3.0599,
+          "idle_lanes": 167.0286,
+          "gold": 308.599,
+          "own_income": 1144.4818,
+          "enemy_income": 1034.4297,
+          "villagers": 1.8438,
+          "wait": 7.8906,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.0391,
+          "wait_counts": [
+            87,
+            31,
+            29,
+            43,
+            36,
+            15,
+            44,
+            29,
+            19,
+            51
+          ]
+        },
+        "47000": {
+          "utility": 100.8753,
+          "mine_idle": 25.9115,
+          "lumber_idle": 84.3776,
+          "losses": 2.4948,
+          "enemy_losses": 2.5443,
+          "own_damage": 369.8161,
+          "enemy_damage": 360.4623,
+          "trained": 7.0,
+          "gold_hold": 3.0521,
+          "idle_lanes": 167.0078,
+          "gold": 308.5599,
+          "own_income": 1144.3333,
+          "enemy_income": 1034.1042,
+          "villagers": 1.8438,
+          "wait": 8.0521,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.2005,
+          "wait_counts": [
+            79,
+            40,
+            20,
+            40,
+            36,
+            31,
+            39,
+            28,
+            22,
+            49
+          ]
+        },
+        "48000": {
+          "utility": 97.3193,
+          "mine_idle": 25.7005,
+          "lumber_idle": 83.3932,
+          "losses": 2.4948,
+          "enemy_losses": 2.4635,
+          "own_damage": 371.2026,
+          "enemy_damage": 358.6599,
+          "trained": 7.0,
+          "gold_hold": 3.1068,
+          "idle_lanes": 167.0391,
+          "gold": 307.6302,
+          "own_income": 1144.3125,
+          "enemy_income": 1034.4505,
+          "villagers": 1.8464,
+          "wait": 7.8438,
+          "failed_to_arrive": 2,
+          "arrival_if_alive": 32.9267,
+          "wait_counts": [
+            84,
+            34,
+            25,
+            37,
+            61,
+            13,
+            27,
+            34,
+            19,
+            50
+          ]
+        },
+        "49000": {
+          "utility": 98.7099,
+          "mine_idle": 25.2266,
+          "lumber_idle": 81.9844,
+          "losses": 2.4922,
+          "enemy_losses": 2.4609,
+          "own_damage": 370.2182,
+          "enemy_damage": 359.2328,
+          "trained": 7.0,
+          "gold_hold": 3.0911,
+          "idle_lanes": 167.0391,
+          "gold": 308.7552,
+          "own_income": 1144.6354,
+          "enemy_income": 1034.9401,
+          "villagers": 1.8438,
+          "wait": 7.8177,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.9661,
+          "wait_counts": [
+            90,
+            15,
+            60,
+            26,
+            33,
+            21,
+            36,
+            39,
+            14,
+            50
+          ]
+        },
+        "50000": {
+          "utility": 99.8188,
+          "mine_idle": 25.5573,
+          "lumber_idle": 83.5443,
+          "losses": 2.4948,
+          "enemy_losses": 2.5078,
+          "own_damage": 369.779,
+          "enemy_damage": 359.5925,
+          "trained": 7.0,
+          "gold_hold": 3.1068,
+          "idle_lanes": 167.0391,
+          "gold": 308.375,
+          "own_income": 1144.4245,
+          "enemy_income": 1034.4193,
+          "villagers": 1.8438,
+          "wait": 7.9583,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.1068,
+          "wait_counts": [
+            92,
+            21,
+            35,
+            34,
+            46,
+            24,
+            29,
+            29,
+            12,
+            62
+          ]
+        },
+        "51000": {
+          "utility": 99.6771,
+          "mine_idle": 24.8385,
+          "lumber_idle": 82.6484,
+          "losses": 2.4844,
+          "enemy_losses": 2.4974,
+          "own_damage": 369.1663,
+          "enemy_damage": 358.7965,
+          "trained": 7.0,
+          "gold_hold": 3.013,
+          "idle_lanes": 167.0286,
+          "gold": 308.9974,
+          "own_income": 1144.7448,
+          "enemy_income": 1034.6979,
+          "villagers": 1.8438,
+          "wait": 7.8229,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.9714,
+          "wait_counts": [
+            83,
+            44,
+            20,
+            64,
+            11,
+            11,
+            57,
+            19,
+            23,
+            52
+          ]
+        },
+        "hindsight": {
+          "utility": 156.2033,
+          "mine_idle": 37.349,
+          "lumber_idle": 122.112,
+          "losses": 2.5,
+          "enemy_losses": 3.2318,
+          "own_damage": 357.1835,
+          "enemy_damage": 393.7436,
+          "trained": 7.0,
+          "gold_hold": 3.5807,
+          "idle_lanes": 167.1562,
+          "gold": 302.1224,
+          "own_income": 1139.5234,
+          "enemy_income": 1019.8802,
+          "villagers": 1.8802,
+          "wait": 13.8333,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 38.9818,
+          "wait_counts": [
+            11,
+            17,
+            18,
+            14,
+            18,
+            28,
+            19,
+            29,
+            38,
+            192
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 37.90122,
+          "ci95": [
+            31.51505,
+            44.28738
+          ]
+        },
+        "ten": {
+          "delta": -6.58446,
+          "ci95": [
+            -13.21858,
+            0.04966
+          ]
+        },
+        "rule": {
+          "delta": -9.19549,
+          "ci95": [
+            -14.03666,
+            -4.35432
+          ]
+        },
+        "47000": {
+          "delta": -1.23715,
+          "ci95": [
+            -2.76542,
+            0.29112
+          ]
+        },
+        "48000": {
+          "delta": 2.31892,
+          "ci95": [
+            0.60365,
+            4.03419
+          ]
+        },
+        "49000": {
+          "delta": 0.9283,
+          "ci95": [
+            -0.49782,
+            2.35442
+          ]
+        },
+        "50000": {
+          "delta": -0.18056,
+          "ci95": [
+            -1.46235,
+            1.10123
+          ]
+        },
+        "51000": {
+          "delta": -0.03889,
+          "ci95": [
+            -1.33153,
+            1.25375
+          ]
+        },
+        "hindsight": {
+          "delta": -56.5651,
+          "ci95": [
+            -62.66782,
+            -50.46239
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -7.95833,
+          "ci95": [
+            -12.55012,
+            -3.36654
+          ]
+        },
+        "48000": {
+          "delta": -11.51441,
+          "ci95": [
+            -16.68841,
+            -6.34041
+          ]
+        },
+        "49000": {
+          "delta": -10.12378,
+          "ci95": [
+            -15.135,
+            -5.11257
+          ]
+        },
+        "50000": {
+          "delta": -9.01493,
+          "ci95": [
+            -13.94847,
+            -4.08139
+          ]
+        },
+        "51000": {
+          "delta": -9.1566,
+          "ci95": [
+            -13.9659,
+            -4.3473
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "choke",
+      "reserve": true,
+      "road": "far",
+      "seed": 887107,
+      "worst": {
+        "index": 209,
+        "delta": -178.266667,
+        "seen": [
+          46.0,
+          25.0,
+          1.0,
+          1.0,
+          2.0,
+          0.6666666666666666,
+          0.52,
+          0.5
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 10,
+          "average": 0,
+          "47000": 2,
+          "48000": 0,
+          "49000": 4,
+          "50000": 0,
+          "51000": 0,
+          "hindsight": 18
+        },
+        "payoffs": [
+          -2.6667,
+          -19.2,
+          -40.8,
+          84.3333,
+          91.4,
+          175.6,
+          199.2,
+          178.6,
+          201.2,
+          220.6
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 44.7416,
+          "mine_idle": 38.9609,
+          "lumber_idle": 0.0,
+          "losses": 2.4818,
+          "enemy_losses": 2.1406,
+          "own_damage": 351.2939,
+          "enemy_damage": 326.809,
+          "trained": 7.0,
+          "gold_hold": 3.5234,
+          "idle_lanes": 167.3516,
+          "gold": 302.9062,
+          "own_income": 1144.612,
+          "enemy_income": 1075.3854,
+          "villagers": 1.849,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.3438,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 82.6286,
+          "mine_idle": 73.1224,
+          "lumber_idle": 101.1667,
+          "losses": 2.9818,
+          "enemy_losses": 2.8281,
+          "own_damage": 378.1477,
+          "enemy_damage": 368.818,
+          "trained": 7.0,
+          "gold_hold": 6.2578,
+          "idle_lanes": 167.7552,
+          "gold": 281.5938,
+          "own_income": 1130.3281,
+          "enemy_income": 1038.3698,
+          "villagers": 1.9089,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 46.3438,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 64.273,
+          "mine_idle": 44.5625,
+          "lumber_idle": 43.099,
+          "losses": 2.599,
+          "enemy_losses": 2.3958,
+          "own_damage": 364.0087,
+          "enemy_damage": 345.3572,
+          "trained": 7.0,
+          "gold_hold": 3.6719,
+          "idle_lanes": 167.3724,
+          "gold": 299.513,
+          "own_income": 1142.2578,
+          "enemy_income": 1059.3333,
+          "villagers": 1.8594,
+          "wait": 4.2292,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.5729,
+          "wait_counts": [
+            219,
+            15,
+            17,
+            18,
+            27,
+            24,
+            18,
+            13,
+            15,
+            18
+          ]
+        },
+        "average": {
+          "utility": 64.6811,
+          "mine_idle": 46.5104,
+          "lumber_idle": 51.8281,
+          "losses": 2.6172,
+          "enemy_losses": 2.3281,
+          "own_damage": 361.6024,
+          "enemy_damage": 341.0388,
+          "trained": 7.0,
+          "gold_hold": 3.7031,
+          "idle_lanes": 167.3724,
+          "gold": 298.9818,
+          "own_income": 1141.4844,
+          "enemy_income": 1056.2396,
+          "villagers": 1.8568,
+          "wait": 4.0885,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.4323,
+          "wait_counts": [
+            191,
+            26,
+            27,
+            37,
+            24,
+            18,
+            35,
+            15,
+            6,
+            5
+          ]
+        },
+        "47000": {
+          "utility": 66.7549,
+          "mine_idle": 46.237,
+          "lumber_idle": 52.9323,
+          "losses": 2.6042,
+          "enemy_losses": 2.3594,
+          "own_damage": 360.9066,
+          "enemy_damage": 341.8855,
+          "trained": 7.0,
+          "gold_hold": 3.7422,
+          "idle_lanes": 167.3724,
+          "gold": 298.8385,
+          "own_income": 1141.5547,
+          "enemy_income": 1055.7786,
+          "villagers": 1.8594,
+          "wait": 4.151,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.4948,
+          "wait_counts": [
+            186,
+            34,
+            19,
+            37,
+            24,
+            28,
+            30,
+            14,
+            8,
+            4
+          ]
+        },
+        "48000": {
+          "utility": 64.7888,
+          "mine_idle": 46.9141,
+          "lumber_idle": 54.4427,
+          "losses": 2.6328,
+          "enemy_losses": 2.3177,
+          "own_damage": 363.0115,
+          "enemy_damage": 341.7117,
+          "trained": 7.0,
+          "gold_hold": 3.6849,
+          "idle_lanes": 167.3724,
+          "gold": 298.5208,
+          "own_income": 1141.3229,
+          "enemy_income": 1055.2344,
+          "villagers": 1.8594,
+          "wait": 4.1771,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.5208,
+          "wait_counts": [
+            177,
+            33,
+            35,
+            30,
+            39,
+            12,
+            26,
+            22,
+            7,
+            3
+          ]
+        },
+        "49000": {
+          "utility": 64.4983,
+          "mine_idle": 46.849,
+          "lumber_idle": 52.7891,
+          "losses": 2.6406,
+          "enemy_losses": 2.3229,
+          "own_damage": 363.3951,
+          "enemy_damage": 342.3674,
+          "trained": 7.0,
+          "gold_hold": 3.6901,
+          "idle_lanes": 167.349,
+          "gold": 298.9349,
+          "own_income": 1141.3568,
+          "enemy_income": 1055.8307,
+          "villagers": 1.8594,
+          "wait": 4.1979,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.5417,
+          "wait_counts": [
+            189,
+            6,
+            61,
+            24,
+            20,
+            22,
+            29,
+            27,
+            1,
+            5
+          ]
+        },
+        "50000": {
+          "utility": 65.2978,
+          "mine_idle": 46.7396,
+          "lumber_idle": 53.7161,
+          "losses": 2.6224,
+          "enemy_losses": 2.3307,
+          "own_damage": 362.2365,
+          "enemy_damage": 341.6306,
+          "trained": 7.0,
+          "gold_hold": 3.7552,
+          "idle_lanes": 167.362,
+          "gold": 298.4479,
+          "own_income": 1141.3776,
+          "enemy_income": 1055.474,
+          "villagers": 1.8646,
+          "wait": 4.1979,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.5417,
+          "wait_counts": [
+            186,
+            24,
+            29,
+            34,
+            38,
+            12,
+            34,
+            15,
+            7,
+            5
+          ]
+        },
+        "51000": {
+          "utility": 63.6735,
+          "mine_idle": 46.5729,
+          "lumber_idle": 51.8464,
+          "losses": 2.6302,
+          "enemy_losses": 2.3281,
+          "own_damage": 362.384,
+          "enemy_damage": 340.7164,
+          "trained": 7.0,
+          "gold_hold": 3.7135,
+          "idle_lanes": 167.3724,
+          "gold": 298.9375,
+          "own_income": 1141.4583,
+          "enemy_income": 1056.1172,
+          "villagers": 1.8568,
+          "wait": 4.0573,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.401,
+          "wait_counts": [
+            188,
+            23,
+            34,
+            50,
+            5,
+            20,
+            47,
+            5,
+            7,
+            5
+          ]
+        },
+        "hindsight": {
+          "utility": 130.8104,
+          "mine_idle": 68.3047,
+          "lumber_idle": 111.8516,
+          "losses": 2.6953,
+          "enemy_losses": 3.1797,
+          "own_damage": 350.3441,
+          "enemy_damage": 382.0165,
+          "trained": 7.0,
+          "gold_hold": 5.3359,
+          "idle_lanes": 167.612,
+          "gold": 286.6641,
+          "own_income": 1132.6953,
+          "enemy_income": 1033.5573,
+          "villagers": 1.8932,
+          "wait": 12.0625,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 48.4062,
+          "wait_counts": [
+            21,
+            32,
+            31,
+            23,
+            24,
+            23,
+            17,
+            24,
+            29,
+            160
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 19.9395,
+          "ci95": [
+            15.1195,
+            24.75949
+          ]
+        },
+        "ten": {
+          "delta": -17.94748,
+          "ci95": [
+            -25.11096,
+            -10.78401
+          ]
+        },
+        "rule": {
+          "delta": 0.40816,
+          "ci95": [
+            -2.44194,
+            3.25826
+          ]
+        },
+        "47000": {
+          "delta": -2.07378,
+          "ci95": [
+            -3.56801,
+            -0.57956
+          ]
+        },
+        "48000": {
+          "delta": -0.10764,
+          "ci95": [
+            -1.47559,
+            1.26032
+          ]
+        },
+        "49000": {
+          "delta": 0.18281,
+          "ci95": [
+            -0.81314,
+            1.17876
+          ]
+        },
+        "50000": {
+          "delta": -0.61667,
+          "ci95": [
+            -1.85295,
+            0.61962
+          ]
+        },
+        "51000": {
+          "delta": 1.00764,
+          "ci95": [
+            -0.03309,
+            2.04837
+          ]
+        },
+        "hindsight": {
+          "delta": -66.1293,
+          "ci95": [
+            -72.44384,
+            -59.81476
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": 2.48194,
+          "ci95": [
+            -0.67071,
+            5.6346
+          ]
+        },
+        "48000": {
+          "delta": 0.5158,
+          "ci95": [
+            -2.47332,
+            3.50492
+          ]
+        },
+        "49000": {
+          "delta": 0.22535,
+          "ci95": [
+            -2.71617,
+            3.16687
+          ]
+        },
+        "50000": {
+          "delta": 1.02483,
+          "ci95": [
+            -2.04721,
+            4.09686
+          ]
+        },
+        "51000": {
+          "delta": -0.59948,
+          "ci95": [
+            -3.53078,
+            2.33182
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "poor",
+      "reserve": false,
+      "road": "near",
+      "seed": 887108,
+      "worst": {
+        "index": 335,
+        "delta": -204.0,
+        "seen": [
+          48.0,
+          12.0,
+          0.0,
+          1.0,
+          4.0,
+          1.0,
+          0.8914285714285715,
+          1.0
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 18,
+          "average": 0,
+          "47000": 0,
+          "48000": 0,
+          "49000": 0,
+          "50000": 0,
+          "51000": 2,
+          "hindsight": 18
+        },
+        "payoffs": [
+          332.8,
+          372.8,
+          389.4,
+          432.4,
+          474.4,
+          529.8,
+          532.8,
+          535.8,
+          533.8,
+          536.8
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 126.4839,
+          "mine_idle": 87.6901,
+          "lumber_idle": 0.0,
+          "losses": 2.0104,
+          "enemy_losses": 2.4583,
+          "own_damage": 286.8021,
+          "enemy_damage": 350.2547,
+          "trained": 7.0,
+          "gold_hold": 28.5911,
+          "idle_lanes": 171.5729,
+          "gold": 379.4714,
+          "own_income": 1129.0807,
+          "enemy_income": 1066.0495,
+          "villagers": 1.3359,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 19.3672,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 179.2313,
+          "mine_idle": 106.9193,
+          "lumber_idle": 100.2786,
+          "losses": 2.0443,
+          "enemy_losses": 2.9609,
+          "own_damage": 292.4512,
+          "enemy_damage": 379.495,
+          "trained": 7.0,
+          "gold_hold": 29.0781,
+          "idle_lanes": 171.5938,
+          "gold": 369.0026,
+          "own_income": 1121.4922,
+          "enemy_income": 1029.3047,
+          "villagers": 1.362,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.3672,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 173.3278,
+          "mine_idle": 105.0182,
+          "lumber_idle": 106.7708,
+          "losses": 2.224,
+          "enemy_losses": 3.151,
+          "own_damage": 312.3333,
+          "enemy_damage": 390.234,
+          "trained": 7.0,
+          "gold_hold": 28.9062,
+          "idle_lanes": 171.6146,
+          "gold": 370.3464,
+          "own_income": 1122.2344,
+          "enemy_income": 1026.8073,
+          "villagers": 1.3542,
+          "wait": 12.1042,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 31.4386,
+          "wait_counts": [
+            40,
+            14,
+            25,
+            24,
+            25,
+            25,
+            19,
+            24,
+            11,
+            177
+          ]
+        },
+        "average": {
+          "utility": 170.7452,
+          "mine_idle": 96.0521,
+          "lumber_idle": 95.1693,
+          "losses": 2.138,
+          "enemy_losses": 2.9245,
+          "own_damage": 303.516,
+          "enemy_damage": 379.4669,
+          "trained": 7.0,
+          "gold_hold": 28.7135,
+          "idle_lanes": 171.5833,
+          "gold": 374.6172,
+          "own_income": 1125.7031,
+          "enemy_income": 1030.9089,
+          "villagers": 1.3464,
+          "wait": 9.3021,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.6693,
+          "wait_counts": [
+            72,
+            22,
+            27,
+            28,
+            49,
+            24,
+            23,
+            27,
+            25,
+            87
+          ]
+        },
+        "47000": {
+          "utility": 170.7982,
+          "mine_idle": 95.6979,
+          "lumber_idle": 94.2292,
+          "losses": 2.1328,
+          "enemy_losses": 2.9062,
+          "own_damage": 302.5913,
+          "enemy_damage": 378.8401,
+          "trained": 7.0,
+          "gold_hold": 28.651,
+          "idle_lanes": 171.5833,
+          "gold": 374.75,
+          "own_income": 1125.8333,
+          "enemy_income": 1031.2839,
+          "villagers": 1.349,
+          "wait": 9.151,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.5182,
+          "wait_counts": [
+            69,
+            27,
+            34,
+            16,
+            37,
+            44,
+            27,
+            23,
+            40,
+            67
+          ]
+        },
+        "48000": {
+          "utility": 171.2906,
+          "mine_idle": 96.9896,
+          "lumber_idle": 96.1042,
+          "losses": 2.1354,
+          "enemy_losses": 2.9349,
+          "own_damage": 303.2024,
+          "enemy_damage": 379.8342,
+          "trained": 7.0,
+          "gold_hold": 28.7578,
+          "idle_lanes": 171.5938,
+          "gold": 373.9141,
+          "own_income": 1125.2891,
+          "enemy_income": 1030.6302,
+          "villagers": 1.3516,
+          "wait": 9.4167,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.7839,
+          "wait_counts": [
+            66,
+            14,
+            36,
+            31,
+            55,
+            24,
+            11,
+            44,
+            12,
+            91
+          ]
+        },
+        "49000": {
+          "utility": 169.7885,
+          "mine_idle": 97.5417,
+          "lumber_idle": 94.7031,
+          "losses": 2.1536,
+          "enemy_losses": 2.9245,
+          "own_damage": 303.85,
+          "enemy_damage": 379.6385,
+          "trained": 7.0,
+          "gold_hold": 28.7891,
+          "idle_lanes": 171.6146,
+          "gold": 373.7031,
+          "own_income": 1125.0859,
+          "enemy_income": 1031.0859,
+          "villagers": 1.3516,
+          "wait": 9.224,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.5911,
+          "wait_counts": [
+            77,
+            6,
+            45,
+            19,
+            50,
+            26,
+            21,
+            44,
+            10,
+            86
+          ]
+        },
+        "50000": {
+          "utility": 170.4316,
+          "mine_idle": 96.6693,
+          "lumber_idle": 95.763,
+          "losses": 2.1328,
+          "enemy_losses": 2.9219,
+          "own_damage": 303.4861,
+          "enemy_damage": 379.087,
+          "trained": 7.0,
+          "gold_hold": 28.7318,
+          "idle_lanes": 171.5833,
+          "gold": 374.026,
+          "own_income": 1125.4062,
+          "enemy_income": 1030.5755,
+          "villagers": 1.3464,
+          "wait": 9.3646,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.7318,
+          "wait_counts": [
+            64,
+            31,
+            21,
+            39,
+            53,
+            10,
+            29,
+            13,
+            35,
+            89
+          ]
+        },
+        "51000": {
+          "utility": 171.0503,
+          "mine_idle": 96.0,
+          "lumber_idle": 94.763,
+          "losses": 2.1328,
+          "enemy_losses": 2.9271,
+          "own_damage": 303.0545,
+          "enemy_damage": 379.4199,
+          "trained": 7.0,
+          "gold_hold": 28.7135,
+          "idle_lanes": 171.5833,
+          "gold": 374.763,
+          "own_income": 1125.7214,
+          "enemy_income": 1031.0365,
+          "villagers": 1.3438,
+          "wait": 9.3542,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.7214,
+          "wait_counts": [
+            73,
+            24,
+            28,
+            27,
+            40,
+            22,
+            33,
+            17,
+            32,
+            88
+          ]
+        },
+        "hindsight": {
+          "utility": 220.9327,
+          "mine_idle": 93.1458,
+          "lumber_idle": 122.6823,
+          "losses": 1.9219,
+          "enemy_losses": 3.2995,
+          "own_damage": 286.6936,
+          "enemy_damage": 400.7356,
+          "trained": 7.0,
+          "gold_hold": 28.3047,
+          "idle_lanes": 171.5104,
+          "gold": 377.4505,
+          "own_income": 1127.2031,
+          "enemy_income": 1020.3125,
+          "villagers": 1.3333,
+          "wait": 13.7552,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 33.1175,
+          "wait_counts": [
+            8,
+            8,
+            14,
+            17,
+            28,
+            54,
+            20,
+            20,
+            23,
+            192
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 44.26137,
+          "ci95": [
+            36.42182,
+            52.10092
+          ]
+        },
+        "ten": {
+          "delta": -8.48602,
+          "ci95": [
+            -17.18439,
+            0.21234
+          ]
+        },
+        "rule": {
+          "delta": -2.58255,
+          "ci95": [
+            -8.70638,
+            3.54128
+          ]
+        },
+        "47000": {
+          "delta": -0.05299,
+          "ci95": [
+            -2.03305,
+            1.92706
+          ]
+        },
+        "48000": {
+          "delta": -0.5454,
+          "ci95": [
+            -2.42168,
+            1.33088
+          ]
+        },
+        "49000": {
+          "delta": 0.95673,
+          "ci95": [
+            -1.26886,
+            3.18231
+          ]
+        },
+        "50000": {
+          "delta": 0.31359,
+          "ci95": [
+            -1.08554,
+            1.71271
+          ]
+        },
+        "51000": {
+          "delta": -0.30508,
+          "ci95": [
+            -2.30322,
+            1.69306
+          ]
+        },
+        "hindsight": {
+          "delta": -50.18746,
+          "ci95": [
+            -58.43252,
+            -41.94239
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -2.52956,
+          "ci95": [
+            -8.72362,
+            3.6645
+          ]
+        },
+        "48000": {
+          "delta": -2.03715,
+          "ci95": [
+            -8.02373,
+            3.94943
+          ]
+        },
+        "49000": {
+          "delta": -3.53928,
+          "ci95": [
+            -9.9821,
+            2.90354
+          ]
+        },
+        "50000": {
+          "delta": -2.89614,
+          "ci95": [
+            -9.184,
+            3.39173
+          ]
+        },
+        "51000": {
+          "delta": -2.27747,
+          "ci95": [
+            -8.38938,
+            3.83444
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "poor",
+      "reserve": false,
+      "road": "far",
+      "seed": 887109,
+      "worst": {
+        "index": 255,
+        "delta": -196.0,
+        "seen": [
+          43.0,
+          27.0,
+          0.0,
+          1.0,
+          3.0,
+          1.0,
+          0.9257142857142857,
+          1.0
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 10,
+          "average": 0,
+          "47000": 0,
+          "48000": 0,
+          "49000": 0,
+          "50000": 0,
+          "51000": 0,
+          "hindsight": 12
+        },
+        "payoffs": [
+          -277.05,
+          -216.7167,
+          -194.7333,
+          -139.4,
+          -83.05,
+          -81.05,
+          -79.05,
+          -295.0,
+          -269.05,
+          -239.1
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 108.4193,
+          "mine_idle": 112.6536,
+          "lumber_idle": 0.0,
+          "losses": 2.0573,
+          "enemy_losses": 2.2943,
+          "own_damage": 288.2326,
+          "enemy_damage": 331.1051,
+          "trained": 7.0,
+          "gold_hold": 29.237,
+          "idle_lanes": 171.6406,
+          "gold": 367.1641,
+          "own_income": 1129.4714,
+          "enemy_income": 1063.9245,
+          "villagers": 1.4714,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 30.8906,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 110.5579,
+          "mine_idle": 163.7917,
+          "lumber_idle": 99.8333,
+          "losses": 2.474,
+          "enemy_losses": 2.7344,
+          "own_damage": 313.4616,
+          "enemy_damage": 342.9076,
+          "trained": 7.0,
+          "gold_hold": 31.625,
+          "idle_lanes": 172.1354,
+          "gold": 335.2734,
+          "own_income": 1108.3802,
+          "enemy_income": 1027.2682,
+          "villagers": 1.5964,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.8906,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 129.0765,
+          "mine_idle": 128.7396,
+          "lumber_idle": 61.3125,
+          "losses": 2.2656,
+          "enemy_losses": 2.75,
+          "own_damage": 309.6491,
+          "enemy_damage": 357.1007,
+          "trained": 7.0,
+          "gold_hold": 29.6615,
+          "idle_lanes": 171.7396,
+          "gold": 357.987,
+          "own_income": 1123.0026,
+          "enemy_income": 1041.3776,
+          "villagers": 1.4948,
+          "wait": 6.8698,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.7604,
+          "wait_counts": [
+            166,
+            18,
+            16,
+            22,
+            15,
+            14,
+            22,
+            18,
+            22,
+            71
+          ]
+        },
+        "average": {
+          "utility": 130.4669,
+          "mine_idle": 120.5495,
+          "lumber_idle": 52.5417,
+          "losses": 2.1667,
+          "enemy_losses": 2.5833,
+          "own_damage": 300.0667,
+          "enemy_damage": 348.7758,
+          "trained": 7.0,
+          "gold_hold": 29.4844,
+          "idle_lanes": 171.7188,
+          "gold": 362.8151,
+          "own_income": 1126.3047,
+          "enemy_income": 1044.5469,
+          "villagers": 1.4792,
+          "wait": 5.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.8906,
+          "wait_counts": [
+            188,
+            12,
+            27,
+            21,
+            25,
+            22,
+            34,
+            32,
+            14,
+            9
+          ]
+        },
+        "47000": {
+          "utility": 131.1188,
+          "mine_idle": 119.7839,
+          "lumber_idle": 51.4297,
+          "losses": 2.1536,
+          "enemy_losses": 2.5651,
+          "own_damage": 298.7087,
+          "enemy_damage": 348.2129,
+          "trained": 7.0,
+          "gold_hold": 29.4844,
+          "idle_lanes": 171.7188,
+          "gold": 363.2396,
+          "own_income": 1126.5833,
+          "enemy_income": 1044.9688,
+          "villagers": 1.4766,
+          "wait": 4.8802,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.7708,
+          "wait_counts": [
+            191,
+            15,
+            28,
+            14,
+            13,
+            46,
+            29,
+            22,
+            20,
+            6
+          ]
+        },
+        "48000": {
+          "utility": 130.4204,
+          "mine_idle": 120.6745,
+          "lumber_idle": 53.987,
+          "losses": 2.1719,
+          "enemy_losses": 2.5781,
+          "own_damage": 300.5017,
+          "enemy_damage": 348.6018,
+          "trained": 7.0,
+          "gold_hold": 29.4714,
+          "idle_lanes": 171.7292,
+          "gold": 362.7188,
+          "own_income": 1126.263,
+          "enemy_income": 1043.9427,
+          "villagers": 1.4792,
+          "wait": 5.0729,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.9635,
+          "wait_counts": [
+            179,
+            18,
+            28,
+            20,
+            32,
+            20,
+            28,
+            40,
+            7,
+            12
+          ]
+        },
+        "49000": {
+          "utility": 129.9364,
+          "mine_idle": 121.4193,
+          "lumber_idle": 53.0365,
+          "losses": 2.1771,
+          "enemy_losses": 2.5911,
+          "own_damage": 300.9359,
+          "enemy_damage": 349.2421,
+          "trained": 7.0,
+          "gold_hold": 29.4922,
+          "idle_lanes": 171.7188,
+          "gold": 362.5052,
+          "own_income": 1125.9688,
+          "enemy_income": 1044.3385,
+          "villagers": 1.4792,
+          "wait": 5.0521,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.9427,
+          "wait_counts": [
+            191,
+            2,
+            38,
+            11,
+            30,
+            22,
+            29,
+            43,
+            8,
+            10
+          ]
+        },
+        "50000": {
+          "utility": 130.9174,
+          "mine_idle": 120.3568,
+          "lumber_idle": 53.3542,
+          "losses": 2.1693,
+          "enemy_losses": 2.5807,
+          "own_damage": 299.792,
+          "enemy_damage": 348.5531,
+          "trained": 7.0,
+          "gold_hold": 29.5026,
+          "idle_lanes": 171.7292,
+          "gold": 362.7891,
+          "own_income": 1126.3776,
+          "enemy_income": 1044.2214,
+          "villagers": 1.4792,
+          "wait": 4.9583,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.849,
+          "wait_counts": [
+            180,
+            22,
+            22,
+            25,
+            36,
+            14,
+            35,
+            20,
+            23,
+            7
+          ]
+        },
+        "51000": {
+          "utility": 131.9202,
+          "mine_idle": 119.2786,
+          "lumber_idle": 51.4531,
+          "losses": 2.1615,
+          "enemy_losses": 2.5911,
+          "own_damage": 299.4507,
+          "enemy_damage": 349.4829,
+          "trained": 7.0,
+          "gold_hold": 29.4844,
+          "idle_lanes": 171.7188,
+          "gold": 363.6302,
+          "own_income": 1126.8125,
+          "enemy_income": 1044.9245,
+          "villagers": 1.4766,
+          "wait": 4.9219,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.8125,
+          "wait_counts": [
+            195,
+            6,
+            27,
+            26,
+            21,
+            17,
+            43,
+            21,
+            19,
+            9
+          ]
+        },
+        "hindsight": {
+          "utility": 190.3176,
+          "mine_idle": 122.9974,
+          "lumber_idle": 100.7344,
+          "losses": 2.0078,
+          "enemy_losses": 3.0755,
+          "own_damage": 284.3241,
+          "enemy_damage": 375.66,
+          "trained": 7.0,
+          "gold_hold": 29.7292,
+          "idle_lanes": 171.8542,
+          "gold": 360.3776,
+          "own_income": 1125.349,
+          "enemy_income": 1026.3672,
+          "villagers": 1.5052,
+          "wait": 10.7969,
+          "failed_to_arrive": 2,
+          "arrival_if_alive": 41.6309,
+          "wait_counts": [
+            37,
+            33,
+            34,
+            34,
+            26,
+            24,
+            14,
+            23,
+            30,
+            129
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 22.04761,
+          "ci95": [
+            14.43938,
+            29.65584
+          ]
+        },
+        "ten": {
+          "delta": 19.90903,
+          "ci95": [
+            7.73597,
+            32.08208
+          ]
+        },
+        "rule": {
+          "delta": 1.39041,
+          "ci95": [
+            -4.39755,
+            7.17837
+          ]
+        },
+        "47000": {
+          "delta": -0.65191,
+          "ci95": [
+            -2.686,
+            1.38218
+          ]
+        },
+        "48000": {
+          "delta": 0.04653,
+          "ci95": [
+            -0.79889,
+            0.89195
+          ]
+        },
+        "49000": {
+          "delta": 0.53056,
+          "ci95": [
+            -1.39751,
+            2.45862
+          ]
+        },
+        "50000": {
+          "delta": -0.45043,
+          "ci95": [
+            -1.88369,
+            0.98282
+          ]
+        },
+        "51000": {
+          "delta": -1.45326,
+          "ci95": [
+            -3.22235,
+            0.31584
+          ]
+        },
+        "hindsight": {
+          "delta": -59.85069,
+          "ci95": [
+            -68.0228,
+            -51.67859
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": 2.04232,
+          "ci95": [
+            -3.83277,
+            7.9174
+          ]
+        },
+        "48000": {
+          "delta": 1.34388,
+          "ci95": [
+            -4.50284,
+            7.1906
+          ]
+        },
+        "49000": {
+          "delta": 0.85985,
+          "ci95": [
+            -4.81698,
+            6.53669
+          ]
+        },
+        "50000": {
+          "delta": 1.84084,
+          "ci95": [
+            -3.90053,
+            7.58222
+          ]
+        },
+        "51000": {
+          "delta": 2.84366,
+          "ci95": [
+            -3.10887,
+            8.7962
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "poor",
+      "reserve": true,
+      "road": "near",
+      "seed": 887110,
+      "worst": {
+        "index": 62,
+        "delta": -240.2,
+        "seen": [
+          37.0,
+          16.0,
+          0.0,
+          1.0,
+          2.0,
+          1.0,
+          0.9428571428571428,
+          0.5
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 16,
+          "average": 0,
+          "47000": 0,
+          "48000": 0,
+          "49000": 0,
+          "50000": 0,
+          "51000": 0,
+          "hindsight": 10
+        },
+        "payoffs": [
+          286.4,
+          379.6667,
+          447.3333,
+          517.6,
+          528.6,
+          530.6,
+          525.6,
+          526.6,
+          526.6,
+          512.7333
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 268.7747,
+          "mine_idle": 19.9479,
+          "lumber_idle": 0.0,
+          "losses": 1.1484,
+          "enemy_losses": 2.6823,
+          "own_damage": 192.0682,
+          "enemy_damage": 364.507,
+          "trained": 7.0,
+          "gold_hold": 24.6224,
+          "idle_lanes": 170.9062,
+          "gold": 415.737,
+          "own_income": 1157.4036,
+          "enemy_income": 1061.0677,
+          "villagers": 1.2135,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 19.2344,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 318.0248,
+          "mine_idle": 44.3438,
+          "lumber_idle": 100.1667,
+          "losses": 1.401,
+          "enemy_losses": 3.3672,
+          "own_damage": 212.7773,
+          "enemy_damage": 407.6614,
+          "trained": 7.0,
+          "gold_hold": 25.4974,
+          "idle_lanes": 171.0729,
+          "gold": 399.8411,
+          "own_income": 1147.526,
+          "enemy_income": 1024.3854,
+          "villagers": 1.2604,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.2344,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 325.4425,
+          "mine_idle": 38.151,
+          "lumber_idle": 112.2578,
+          "losses": 1.4271,
+          "enemy_losses": 3.5078,
+          "own_damage": 221.1833,
+          "enemy_damage": 416.4097,
+          "trained": 7.0,
+          "gold_hold": 25.1901,
+          "idle_lanes": 170.9375,
+          "gold": 404.7578,
+          "own_income": 1149.8359,
+          "enemy_income": 1019.6198,
+          "villagers": 1.2344,
+          "wait": 12.8542,
+          "failed_to_arrive": 4,
+          "arrival_if_alive": 32.0105,
+          "wait_counts": [
+            26,
+            20,
+            22,
+            20,
+            26,
+            19,
+            19,
+            19,
+            19,
+            194
+          ]
+        },
+        "average": {
+          "utility": 321.288,
+          "mine_idle": 30.0547,
+          "lumber_idle": 99.7005,
+          "losses": 1.2865,
+          "enemy_losses": 3.237,
+          "own_damage": 209.5997,
+          "enemy_damage": 401.5204,
+          "trained": 7.0,
+          "gold_hold": 24.8021,
+          "idle_lanes": 170.9479,
+          "gold": 410.1068,
+          "own_income": 1153.3177,
+          "enemy_income": 1023.9505,
+          "villagers": 1.224,
+          "wait": 9.9635,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.1979,
+          "wait_counts": [
+            61,
+            14,
+            31,
+            33,
+            33,
+            27,
+            31,
+            36,
+            29,
+            89
+          ]
+        },
+        "47000": {
+          "utility": 320.9163,
+          "mine_idle": 29.8203,
+          "lumber_idle": 98.7448,
+          "losses": 1.2969,
+          "enemy_losses": 3.2188,
+          "own_damage": 209.1514,
+          "enemy_damage": 400.9427,
+          "trained": 7.0,
+          "gold_hold": 24.8021,
+          "idle_lanes": 170.9479,
+          "gold": 410.2448,
+          "own_income": 1153.4062,
+          "enemy_income": 1024.2812,
+          "villagers": 1.224,
+          "wait": 9.7396,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.974,
+          "wait_counts": [
+            58,
+            14,
+            48,
+            17,
+            29,
+            44,
+            31,
+            35,
+            30,
+            78
+          ]
+        },
+        "48000": {
+          "utility": 323.1756,
+          "mine_idle": 29.4922,
+          "lumber_idle": 100.0026,
+          "losses": 1.2839,
+          "enemy_losses": 3.2552,
+          "own_damage": 208.7438,
+          "enemy_damage": 402.1928,
+          "trained": 7.0,
+          "gold_hold": 24.763,
+          "idle_lanes": 170.9688,
+          "gold": 410.6615,
+          "own_income": 1153.5885,
+          "enemy_income": 1023.862,
+          "villagers": 1.2214,
+          "wait": 9.9635,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.1979,
+          "wait_counts": [
+            56,
+            13,
+            27,
+            39,
+            52,
+            25,
+            12,
+            49,
+            18,
+            93
+          ]
+        },
+        "49000": {
+          "utility": 321.8637,
+          "mine_idle": 29.0599,
+          "lumber_idle": 100.0859,
+          "losses": 1.2839,
+          "enemy_losses": 3.2422,
+          "own_damage": 210.0901,
+          "enemy_damage": 402.0215,
+          "trained": 7.0,
+          "gold_hold": 24.8021,
+          "idle_lanes": 170.9688,
+          "gold": 410.8229,
+          "own_income": 1153.7422,
+          "enemy_income": 1023.8099,
+          "villagers": 1.2214,
+          "wait": 10.0469,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.2812,
+          "wait_counts": [
+            63,
+            11,
+            39,
+            23,
+            30,
+            25,
+            26,
+            53,
+            27,
+            87
+          ]
+        },
+        "50000": {
+          "utility": 322.1773,
+          "mine_idle": 30.0677,
+          "lumber_idle": 100.651,
+          "losses": 1.2865,
+          "enemy_losses": 3.2552,
+          "own_damage": 209.546,
+          "enemy_damage": 401.9187,
+          "trained": 7.0,
+          "gold_hold": 24.7969,
+          "idle_lanes": 170.9583,
+          "gold": 410.3984,
+          "own_income": 1153.362,
+          "enemy_income": 1023.5573,
+          "villagers": 1.2214,
+          "wait": 10.0729,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 29.2898,
+          "wait_counts": [
+            60,
+            20,
+            16,
+            49,
+            32,
+            20,
+            34,
+            19,
+            36,
+            98
+          ]
+        },
+        "51000": {
+          "utility": 318.5661,
+          "mine_idle": 31.6198,
+          "lumber_idle": 99.3724,
+          "losses": 1.3073,
+          "enemy_losses": 3.2344,
+          "own_damage": 211.2967,
+          "enemy_damage": 401.3029,
+          "trained": 7.0,
+          "gold_hold": 24.9193,
+          "idle_lanes": 170.9583,
+          "gold": 409.1641,
+          "own_income": 1152.6406,
+          "enemy_income": 1024.0807,
+          "villagers": 1.2266,
+          "wait": 9.9531,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 29.1875,
+          "wait_counts": [
+            59,
+            20,
+            25,
+            47,
+            18,
+            20,
+            51,
+            19,
+            36,
+            89
+          ]
+        },
+        "hindsight": {
+          "utility": 368.4,
+          "mine_idle": 24.7396,
+          "lumber_idle": 123.3177,
+          "losses": 1.1302,
+          "enemy_losses": 3.6719,
+          "own_damage": 198.0965,
+          "enemy_damage": 426.2648,
+          "trained": 7.0,
+          "gold_hold": 24.8698,
+          "idle_lanes": 170.9583,
+          "gold": 411.9896,
+          "own_income": 1155.4714,
+          "enemy_income": 1015.2396,
+          "villagers": 1.2266,
+          "wait": 13.9219,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.1562,
+          "wait_counts": [
+            11,
+            7,
+            16,
+            15,
+            32,
+            36,
+            25,
+            18,
+            11,
+            213
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 52.51324,
+          "ci95": [
+            43.41257,
+            61.61391
+          ]
+        },
+        "ten": {
+          "delta": 3.26319,
+          "ci95": [
+            -7.13017,
+            13.65656
+          ]
+        },
+        "rule": {
+          "delta": -4.15456,
+          "ci95": [
+            -10.78409,
+            2.47497
+          ]
+        },
+        "47000": {
+          "delta": 0.3717,
+          "ci95": [
+            -1.39282,
+            2.13623
+          ]
+        },
+        "48000": {
+          "delta": -1.88763,
+          "ci95": [
+            -5.60018,
+            1.82492
+          ]
+        },
+        "49000": {
+          "delta": -0.57569,
+          "ci95": [
+            -2.91263,
+            1.76124
+          ]
+        },
+        "50000": {
+          "delta": -0.88937,
+          "ci95": [
+            -5.45486,
+            3.67613
+          ]
+        },
+        "51000": {
+          "delta": 2.72187,
+          "ci95": [
+            0.09815,
+            5.3456
+          ]
+        },
+        "hindsight": {
+          "delta": -47.11207,
+          "ci95": [
+            -55.41125,
+            -38.81288
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -4.52626,
+          "ci95": [
+            -11.10071,
+            2.04819
+          ]
+        },
+        "48000": {
+          "delta": -2.26693,
+          "ci95": [
+            -10.00024,
+            5.46638
+          ]
+        },
+        "49000": {
+          "delta": -3.57886,
+          "ci95": [
+            -10.45181,
+            3.29409
+          ]
+        },
+        "50000": {
+          "delta": -3.26519,
+          "ci95": [
+            -10.7387,
+            4.20831
+          ]
+        },
+        "51000": {
+          "delta": -6.87643,
+          "ci95": [
+            -13.25754,
+            -0.49533
+          ]
+        }
+      }
+    },
+    {
+      "terrain": "poor",
+      "reserve": true,
+      "road": "far",
+      "seed": 887111,
+      "worst": {
+        "index": 331,
+        "delta": -257.533333,
+        "seen": [
+          38.0,
+          34.0,
+          0.0,
+          1.0,
+          12.0,
+          0.6666666666666666,
+          0.8742857142857143,
+          0.5
+        ],
+        "choices": {
+          "now": 0,
+          "ten": 10,
+          "rule": 0,
+          "average": 2,
+          "47000": 2,
+          "48000": 2,
+          "49000": 2,
+          "50000": 2,
+          "51000": 0,
+          "hindsight": 18
+        },
+        "payoffs": [
+          -589.1333,
+          -846.6667,
+          -680.1333,
+          -559.6,
+          -538.8,
+          -582.05,
+          -567.25,
+          -548.45,
+          -528.65,
+          -508.85
+        ]
+      },
+      "details": {
+        "now": {
+          "utility": 241.8171,
+          "mine_idle": 48.1432,
+          "lumber_idle": 0.0,
+          "losses": 1.4792,
+          "enemy_losses": 2.8307,
+          "own_damage": 222.2319,
+          "enemy_damage": 388.3746,
+          "trained": 7.0,
+          "gold_hold": 26.5573,
+          "idle_lanes": 171.2604,
+          "gold": 401.0651,
+          "own_income": 1150.375,
+          "enemy_income": 1074.7005,
+          "villagers": 1.2708,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 31.0521,
+          "wait_counts": [
+            384,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 212.9096,
+          "mine_idle": 96.1615,
+          "lumber_idle": 101.349,
+          "losses": 2.4427,
+          "enemy_losses": 3.3594,
+          "own_damage": 290.8408,
+          "enemy_damage": 410.1723,
+          "trained": 7.0,
+          "gold_hold": 28.375,
+          "idle_lanes": 171.5729,
+          "gold": 374.4766,
+          "own_income": 1131.1693,
+          "enemy_income": 1037.5911,
+          "villagers": 1.362,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 41.0521,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            384,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 268.3268,
+          "mine_idle": 58.7604,
+          "lumber_idle": 58.8932,
+          "losses": 1.724,
+          "enemy_losses": 3.3698,
+          "own_damage": 246.5076,
+          "enemy_damage": 421.7902,
+          "trained": 7.0,
+          "gold_hold": 26.7135,
+          "idle_lanes": 171.25,
+          "gold": 395.2422,
+          "own_income": 1146.112,
+          "enemy_income": 1053.0677,
+          "villagers": 1.2786,
+          "wait": 6.5469,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 37.599,
+          "wait_counts": [
+            158,
+            24,
+            23,
+            24,
+            16,
+            20,
+            26,
+            14,
+            14,
+            65
+          ]
+        },
+        "average": {
+          "utility": 266.2413,
+          "mine_idle": 55.9792,
+          "lumber_idle": 53.974,
+          "losses": 1.6406,
+          "enemy_losses": 3.1823,
+          "own_damage": 238.7184,
+          "enemy_damage": 412.5405,
+          "trained": 7.0,
+          "gold_hold": 26.7135,
+          "idle_lanes": 171.2812,
+          "gold": 396.4115,
+          "own_income": 1147.2292,
+          "enemy_income": 1054.8099,
+          "villagers": 1.2812,
+          "wait": 4.9479,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.0,
+          "wait_counts": [
+            169,
+            25,
+            32,
+            32,
+            29,
+            22,
+            20,
+            31,
+            14,
+            10
+          ]
+        },
+        "47000": {
+          "utility": 265.5575,
+          "mine_idle": 55.3698,
+          "lumber_idle": 53.0885,
+          "losses": 1.6302,
+          "enemy_losses": 3.1641,
+          "own_damage": 238.5052,
+          "enemy_damage": 411.8023,
+          "trained": 7.0,
+          "gold_hold": 26.7135,
+          "idle_lanes": 171.2812,
+          "gold": 396.6979,
+          "own_income": 1147.4661,
+          "enemy_income": 1055.2057,
+          "villagers": 1.2812,
+          "wait": 4.8542,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.9062,
+          "wait_counts": [
+            168,
+            34,
+            37,
+            13,
+            19,
+            44,
+            24,
+            21,
+            18,
+            6
+          ]
+        },
+        "48000": {
+          "utility": 265.6929,
+          "mine_idle": 57.3698,
+          "lumber_idle": 54.5938,
+          "losses": 1.6484,
+          "enemy_losses": 3.1875,
+          "own_damage": 239.5271,
+          "enemy_damage": 413.1862,
+          "trained": 7.0,
+          "gold_hold": 26.7135,
+          "idle_lanes": 171.2604,
+          "gold": 395.5495,
+          "own_income": 1146.6354,
+          "enemy_income": 1054.6016,
+          "villagers": 1.2839,
+          "wait": 4.9375,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.9896,
+          "wait_counts": [
+            163,
+            27,
+            32,
+            36,
+            37,
+            22,
+            8,
+            41,
+            6,
+            12
+          ]
+        },
+        "49000": {
+          "utility": 265.9061,
+          "mine_idle": 56.5521,
+          "lumber_idle": 54.8229,
+          "losses": 1.6536,
+          "enemy_losses": 3.1953,
+          "own_damage": 240.2226,
+          "enemy_damage": 413.6547,
+          "trained": 7.0,
+          "gold_hold": 26.7135,
+          "idle_lanes": 171.2604,
+          "gold": 396.1693,
+          "own_income": 1146.9792,
+          "enemy_income": 1054.5052,
+          "villagers": 1.2839,
+          "wait": 5.0729,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.125,
+          "wait_counts": [
+            166,
+            12,
+            54,
+            21,
+            32,
+            22,
+            16,
+            41,
+            10,
+            10
+          ]
+        },
+        "50000": {
+          "utility": 265.7651,
+          "mine_idle": 56.4766,
+          "lumber_idle": 54.3073,
+          "losses": 1.6406,
+          "enemy_losses": 3.1797,
+          "own_damage": 238.9712,
+          "enemy_damage": 412.429,
+          "trained": 7.0,
+          "gold_hold": 26.7135,
+          "idle_lanes": 171.2812,
+          "gold": 396.0234,
+          "own_income": 1147.0078,
+          "enemy_income": 1054.7005,
+          "villagers": 1.2812,
+          "wait": 4.9479,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.0,
+          "wait_counts": [
+            169,
+            24,
+            26,
+            41,
+            32,
+            17,
+            27,
+            17,
+            22,
+            9
+          ]
+        },
+        "51000": {
+          "utility": 265.5518,
+          "mine_idle": 56.8385,
+          "lumber_idle": 52.6927,
+          "losses": 1.6406,
+          "enemy_losses": 3.1823,
+          "own_damage": 238.9474,
+          "enemy_damage": 412.9809,
+          "trained": 7.0,
+          "gold_hold": 26.6745,
+          "idle_lanes": 171.2708,
+          "gold": 395.9661,
+          "own_income": 1146.849,
+          "enemy_income": 1055.3307,
+          "villagers": 1.2812,
+          "wait": 4.8906,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.9427,
+          "wait_counts": [
+            177,
+            14,
+            30,
+            44,
+            27,
+            13,
+            32,
+            17,
+            21,
+            9
+          ]
+        },
+        "hindsight": {
+          "utility": 316.277,
+          "mine_idle": 53.5547,
+          "lumber_idle": 90.8151,
+          "losses": 1.5651,
+          "enemy_losses": 3.6719,
+          "own_damage": 230.3036,
+          "enemy_damage": 439.3776,
+          "trained": 7.0,
+          "gold_hold": 26.7422,
+          "idle_lanes": 171.1979,
+          "gold": 397.849,
+          "own_income": 1148.2552,
+          "enemy_income": 1041.0521,
+          "villagers": 1.2865,
+          "wait": 9.5208,
+          "failed_to_arrive": 2,
+          "arrival_if_alive": 40.5262,
+          "wait_counts": [
+            57,
+            39,
+            39,
+            33,
+            21,
+            32,
+            12,
+            24,
+            15,
+            112
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 24.42418,
+          "ci95": [
+            16.55215,
+            32.2962
+          ]
+        },
+        "ten": {
+          "delta": 53.33168,
+          "ci95": [
+            36.31023,
+            70.35314
+          ]
+        },
+        "rule": {
+          "delta": -2.0855,
+          "ci95": [
+            -8.88579,
+            4.71478
+          ]
+        },
+        "47000": {
+          "delta": 0.68385,
+          "ci95": [
+            -1.48444,
+            2.85215
+          ]
+        },
+        "48000": {
+          "delta": 0.54839,
+          "ci95": [
+            -1.62507,
+            2.72185
+          ]
+        },
+        "49000": {
+          "delta": 0.33524,
+          "ci95": [
+            -1.46311,
+            2.1336
+          ]
+        },
+        "50000": {
+          "delta": 0.47622,
+          "ci95": [
+            -0.92198,
+            1.87441
+          ]
+        },
+        "51000": {
+          "delta": 0.68954,
+          "ci95": [
+            -3.25971,
+            4.63879
+          ]
+        },
+        "hindsight": {
+          "delta": -50.03572,
+          "ci95": [
+            -57.69743,
+            -42.37401
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -2.76936,
+          "ci95": [
+            -9.71365,
+            4.17494
+          ]
+        },
+        "48000": {
+          "delta": -2.6339,
+          "ci95": [
+            -9.52939,
+            4.2616
+          ]
+        },
+        "49000": {
+          "delta": -2.42075,
+          "ci95": [
+            -8.64704,
+            3.80554
+          ]
+        },
+        "50000": {
+          "delta": -2.56172,
+          "ci95": [
+            -9.39737,
+            4.27393
+          ]
+        },
+        "51000": {
+          "delta": -2.77504,
+          "ci95": [
+            -8.2173,
+            2.66721
+          ]
+        }
+      }
+    }
+  ],
+  "primary": {
+    "details": {
+      "now": {
+        "utility": 143.1078,
+        "mine_idle": 49.3832,
+        "lumber_idle": 0.0,
+        "losses": 1.7663,
+        "enemy_losses": 2.4468,
+        "own_damage": 277.1843,
+        "enemy_damage": 351.8807,
+        "trained": 6.9998,
+        "gold_hold": 12.0082,
+        "idle_lanes": 168.6849,
+        "gold": 327.0497,
+        "own_income": 1138.9453,
+        "enemy_income": 1070.5339,
+        "villagers": 1.6343,
+        "wait": 0.0,
+        "failed_to_arrive": 0,
+        "arrival_if_alive": 27.1701,
+        "wait_counts": [
+          4608,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "ten": {
+        "utility": 172.3106,
+        "mine_idle": 77.6168,
+        "lumber_idle": 101.074,
+        "losses": 2.1369,
+        "enemy_losses": 3.0291,
+        "own_damage": 304.5497,
+        "enemy_damage": 383.0198,
+        "trained": 6.9996,
+        "gold_hold": 13.6024,
+        "idle_lanes": 168.9889,
+        "gold": 309.4408,
+        "own_income": 1127.337,
+        "enemy_income": 1033.4965,
+        "villagers": 1.6916,
+        "wait": 10.0,
+        "failed_to_arrive": 0,
+        "arrival_if_alive": 37.1701,
+        "wait_counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          4608,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "rule": {
+        "utility": 179.0949,
+        "mine_idle": 60.6658,
+        "lumber_idle": 77.8984,
+        "losses": 1.9742,
+        "enemy_losses": 3.0167,
+        "own_damage": 301.1508,
+        "enemy_damage": 387.6433,
+        "trained": 6.9996,
+        "gold_hold": 12.4423,
+        "idle_lanes": 168.7537,
+        "gold": 320.4191,
+        "own_income": 1134.3446,
+        "enemy_income": 1041.7422,
+        "villagers": 1.6502,
+        "wait": 8.7348,
+        "failed_to_arrive": 14,
+        "arrival_if_alive": 35.8844,
+        "wait_counts": [
+          1408,
+          227,
+          243,
+          250,
+          272,
+          219,
+          256,
+          220,
+          214,
+          1299
+        ]
+      },
+      "average": {
+        "utility": 176.2265,
+        "mine_idle": 56.7845,
+        "lumber_idle": 73.281,
+        "losses": 1.9086,
+        "enemy_losses": 2.8123,
+        "own_damage": 292.969,
+        "enemy_damage": 376.6347,
+        "trained": 6.9996,
+        "gold_hold": 12.2734,
+        "idle_lanes": 168.7331,
+        "gold": 322.6721,
+        "own_income": 1135.9251,
+        "enemy_income": 1043.3644,
+        "villagers": 1.6432,
+        "wait": 6.8403,
+        "failed_to_arrive": 0,
+        "arrival_if_alive": 34.0104,
+        "wait_counts": [
+          1555,
+          243,
+          354,
+          367,
+          391,
+          252,
+          398,
+          370,
+          196,
+          482
+        ]
+      },
+      "47000": {
+        "utility": 176.7781,
+        "mine_idle": 56.4562,
+        "lumber_idle": 73.0701,
+        "losses": 1.9039,
+        "enemy_losses": 2.814,
+        "own_damage": 292.481,
+        "enemy_damage": 376.6393,
+        "trained": 6.9996,
+        "gold_hold": 12.2517,
+        "idle_lanes": 168.7331,
+        "gold": 322.8724,
+        "own_income": 1136.0549,
+        "enemy_income": 1043.4351,
+        "villagers": 1.6441,
+        "wait": 6.8073,
+        "failed_to_arrive": 0,
+        "arrival_if_alive": 33.9774,
+        "wait_counts": [
+          1517,
+          330,
+          346,
+          253,
+          337,
+          445,
+          421,
+          282,
+          263,
+          414
+        ]
+      },
+      "48000": {
+        "utility": 176.227,
+        "mine_idle": 57.0638,
+        "lumber_idle": 74.319,
+        "losses": 1.9136,
+        "enemy_losses": 2.8092,
+        "own_damage": 293.3453,
+        "enemy_damage": 376.7705,
+        "trained": 6.9996,
+        "gold_hold": 12.2852,
+        "idle_lanes": 168.7409,
+        "gold": 322.4097,
+        "own_income": 1135.8088,
+        "enemy_income": 1043.0069,
+        "villagers": 1.6441,
+        "wait": 6.8663,
+        "failed_to_arrive": 2,
+        "arrival_if_alive": 34.0315,
+        "wait_counts": [
+          1462,
+          292,
+          349,
+          383,
+          521,
+          254,
+          242,
+          466,
+          138,
+          501
+        ]
+      },
+      "49000": {
+        "utility": 175.8963,
+        "mine_idle": 57.0382,
+        "lumber_idle": 73.1717,
+        "losses": 1.9154,
+        "enemy_losses": 2.8123,
+        "own_damage": 293.7629,
+        "enemy_damage": 377.2171,
+        "trained": 6.9996,
+        "gold_hold": 12.3016,
+        "idle_lanes": 168.7381,
+        "gold": 322.5801,
+        "own_income": 1135.8294,
+        "enemy_income": 1043.3874,
+        "villagers": 1.6445,
+        "wait": 6.8615,
+        "failed_to_arrive": 0,
+        "arrival_if_alive": 34.0317,
+        "wait_counts": [
+          1587,
+          102,
+          560,
+          240,
+          386,
+          279,
+          324,
+          524,
+          138,
+          468
+        ]
+      },
+      "50000": {
+        "utility": 176.4094,
+        "mine_idle": 57.1259,
+        "lumber_idle": 74.3464,
+        "losses": 1.9123,
+        "enemy_losses": 2.8181,
+        "own_damage": 293.1543,
+        "enemy_damage": 376.7308,
+        "trained": 6.9996,
+        "gold_hold": 12.3103,
+        "idle_lanes": 168.7383,
+        "gold": 322.4382,
+        "own_income": 1135.7845,
+        "enemy_income": 1042.9516,
+        "villagers": 1.6441,
+        "wait": 6.911,
+        "failed_to_arrive": 1,
+        "arrival_if_alive": 34.0807,
+        "wait_counts": [
+          1509,
+          267,
+          316,
+          425,
+          457,
+          197,
+          408,
+          271,
+          231,
+          527
+        ]
+      },
+      "51000": {
+        "utility": 175.7815,
+        "mine_idle": 56.7945,
+        "lumber_idle": 72.9384,
+        "losses": 1.9128,
+        "enemy_losses": 2.8149,
+        "own_damage": 293.3453,
+        "enemy_damage": 376.6869,
+        "trained": 6.9996,
+        "gold_hold": 12.2828,
+        "idle_lanes": 168.7322,
+        "gold": 322.717,
+        "own_income": 1135.9188,
+        "enemy_income": 1043.4789,
+        "villagers": 1.643,
+        "wait": 6.8424,
+        "failed_to_arrive": 0,
+        "arrival_if_alive": 34.0126,
+        "wait_counts": [
+          1556,
+          252,
+          341,
+          483,
+          240,
+          203,
+          563,
+          217,
+          267,
+          486
+        ]
+      },
+      "hindsight": {
+        "utility": 232.516,
+        "mine_idle": 60.1257,
+        "lumber_idle": 112.6324,
+        "losses": 1.7958,
+        "enemy_losses": 3.3661,
+        "own_damage": 278.0501,
+        "enemy_damage": 404.5181,
+        "trained": 6.9996,
+        "gold_hold": 12.5438,
+        "idle_lanes": 168.8309,
+        "gold": 320.6296,
+        "own_income": 1134.5933,
+        "enemy_income": 1028.5454,
+        "villagers": 1.6567,
+        "wait": 12.2947,
+        "failed_to_arrive": 7,
+        "arrival_if_alive": 39.4521,
+        "wait_counts": [
+          297,
+          267,
+          300,
+          279,
+          273,
+          405,
+          235,
+          284,
+          304,
+          1964
+        ]
+      }
+    },
+    "contrasts": {
+      "now": {
+        "delta": 33.11863,
+        "ci95": [
+          30.96843,
+          35.26884
+        ]
+      },
+      "ten": {
+        "delta": 3.91587,
+        "ci95": [
+          0.89334,
+          6.93841
+        ]
+      },
+      "rule": {
+        "delta": -2.86839,
+        "ci95": [
+          -4.51418,
+          -1.22261
+        ]
+      },
+      "47000": {
+        "delta": -0.55161,
+        "ci95": [
+          -1.11111,
+          0.00789
+        ]
+      },
+      "48000": {
+        "delta": -0.00056,
+        "ci95": [
+          -0.58262,
+          0.5815
+        ]
+      },
+      "49000": {
+        "delta": 0.33016,
+        "ci95": [
+          -0.15805,
+          0.81837
+        ]
+      },
+      "50000": {
+        "delta": -0.18288,
+        "ci95": [
+          -0.76436,
+          0.39859
+        ]
+      },
+      "51000": {
+        "delta": 0.44499,
+        "ci95": [
+          -0.11317,
+          1.00315
+        ]
+      },
+      "hindsight": {
+        "delta": -56.28955,
+        "ci95": [
+          -58.5481,
+          -54.03099
+        ]
+      }
+    },
+    "seed_vs_rule": {
+      "47000": {
+        "delta": -2.31678,
+        "ci95": [
+          -3.97087,
+          -0.66269
+        ]
+      },
+      "48000": {
+        "delta": -2.86783,
+        "ci95": [
+          -4.56599,
+          -1.16968
+        ]
+      },
+      "49000": {
+        "delta": -3.19855,
+        "ci95": [
+          -4.86068,
+          -1.53643
+        ]
+      },
+      "50000": {
+        "delta": -2.68551,
+        "ci95": [
+          -4.39295,
+          -0.97807
+        ]
+      },
+      "51000": {
+        "delta": -3.31338,
+        "ci95": [
+          -4.91918,
+          -1.70759
+        ]
+      }
+    }
+  },
+  "by_terrain": {
+    "open": {
+      "details": {
+        "now": {
+          "utility": 195.021,
+          "mine_idle": 36.9525,
+          "lumber_idle": 0.0,
+          "losses": 1.4642,
+          "enemy_losses": 2.7227,
+          "own_damage": 241.8725,
+          "enemy_damage": 375.7535,
+          "trained": 7.0,
+          "gold_hold": 4.5827,
+          "idle_lanes": 167.2865,
+          "gold": 296.4824,
+          "own_income": 1135.3457,
+          "enemy_income": 1074.2057,
+          "villagers": 1.7324,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 25.4714,
+          "wait_counts": [
+            1536,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 226.6571,
+          "mine_idle": 59.373,
+          "lumber_idle": 101.1921,
+          "losses": 1.8242,
+          "enemy_losses": 3.3613,
+          "own_damage": 272.0065,
+          "enemy_damage": 409.7736,
+          "trained": 7.0,
+          "gold_hold": 6.1296,
+          "idle_lanes": 167.5762,
+          "gold": 281.7044,
+          "own_income": 1126.0625,
+          "enemy_income": 1037.1725,
+          "villagers": 1.778,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.4714,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1536,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 236.7671,
+          "mine_idle": 46.5065,
+          "lumber_idle": 84.9759,
+          "losses": 1.6706,
+          "enemy_losses": 3.3802,
+          "own_damage": 267.985,
+          "enemy_damage": 416.0594,
+          "trained": 7.0,
+          "gold_hold": 5.1895,
+          "idle_lanes": 167.373,
+          "gold": 290.6068,
+          "own_income": 1131.4342,
+          "enemy_income": 1042.7415,
+          "villagers": 1.748,
+          "wait": 9.6185,
+          "failed_to_arrive": 8,
+          "arrival_if_alive": 35.0445,
+          "wait_counts": [
+            401,
+            69,
+            78,
+            82,
+            91,
+            68,
+            94,
+            76,
+            77,
+            500
+          ]
+        },
+        "average": {
+          "utility": 233.9986,
+          "mine_idle": 43.3047,
+          "lumber_idle": 80.6126,
+          "losses": 1.6107,
+          "enemy_losses": 3.1569,
+          "own_damage": 258.3638,
+          "enemy_damage": 403.9783,
+          "trained": 7.0,
+          "gold_hold": 4.946,
+          "idle_lanes": 167.3359,
+          "gold": 292.4401,
+          "own_income": 1132.7279,
+          "enemy_income": 1044.3438,
+          "villagers": 1.7415,
+          "wait": 7.5312,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.0026,
+          "wait_counts": [
+            454,
+            70,
+            116,
+            131,
+            123,
+            88,
+            162,
+            138,
+            67,
+            187
+          ]
+        },
+        "47000": {
+          "utility": 233.8384,
+          "mine_idle": 42.9577,
+          "lumber_idle": 80.0495,
+          "losses": 1.6068,
+          "enemy_losses": 3.1452,
+          "own_damage": 258.0682,
+          "enemy_damage": 403.5466,
+          "trained": 7.0,
+          "gold_hold": 4.9036,
+          "idle_lanes": 167.3333,
+          "gold": 292.7096,
+          "own_income": 1132.8717,
+          "enemy_income": 1044.5117,
+          "villagers": 1.7409,
+          "wait": 7.4622,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.9336,
+          "wait_counts": [
+            446,
+            93,
+            128,
+            67,
+            127,
+            147,
+            179,
+            96,
+            85,
+            168
+          ]
+        },
+        "48000": {
+          "utility": 234.4213,
+          "mine_idle": 43.3294,
+          "lumber_idle": 81.4499,
+          "losses": 1.6133,
+          "enemy_losses": 3.1569,
+          "own_damage": 258.3313,
+          "enemy_damage": 404.097,
+          "trained": 7.0,
+          "gold_hold": 4.9434,
+          "idle_lanes": 167.3464,
+          "gold": 292.429,
+          "own_income": 1132.7363,
+          "enemy_income": 1044.0807,
+          "villagers": 1.7409,
+          "wait": 7.5469,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.0182,
+          "wait_counts": [
+            429,
+            90,
+            96,
+            154,
+            151,
+            103,
+            103,
+            162,
+            51,
+            197
+          ]
+        },
+        "49000": {
+          "utility": 234.0881,
+          "mine_idle": 43.4212,
+          "lumber_idle": 80.4102,
+          "losses": 1.6133,
+          "enemy_losses": 3.166,
+          "own_damage": 258.7691,
+          "enemy_damage": 404.5487,
+          "trained": 7.0,
+          "gold_hold": 4.9688,
+          "idle_lanes": 167.3411,
+          "gold": 292.3945,
+          "own_income": 1132.6849,
+          "enemy_income": 1044.3763,
+          "villagers": 1.7422,
+          "wait": 7.5469,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.0182,
+          "wait_counts": [
+            475,
+            34,
+            165,
+            86,
+            117,
+            102,
+            119,
+            201,
+            58,
+            179
+          ]
+        },
+        "50000": {
+          "utility": 234.0756,
+          "mine_idle": 43.6738,
+          "lumber_idle": 81.6842,
+          "losses": 1.6139,
+          "enemy_losses": 3.1673,
+          "own_damage": 258.5424,
+          "enemy_damage": 403.9442,
+          "trained": 7.0,
+          "gold_hold": 4.985,
+          "idle_lanes": 167.3411,
+          "gold": 292.3418,
+          "own_income": 1132.5951,
+          "enemy_income": 1043.9212,
+          "villagers": 1.7415,
+          "wait": 7.6055,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.0768,
+          "wait_counts": [
+            440,
+            80,
+            97,
+            159,
+            126,
+            81,
+            172,
+            103,
+            74,
+            204
+          ]
+        },
+        "51000": {
+          "utility": 233.4662,
+          "mine_idle": 43.2956,
+          "lumber_idle": 80.6406,
+          "losses": 1.6185,
+          "enemy_losses": 3.1615,
+          "own_damage": 259.1938,
+          "enemy_damage": 404.2362,
+          "trained": 7.0,
+          "gold_hold": 4.9355,
+          "idle_lanes": 167.3307,
+          "gold": 292.4798,
+          "own_income": 1132.7292,
+          "enemy_income": 1044.3053,
+          "villagers": 1.7409,
+          "wait": 7.5977,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 33.069,
+          "wait_counts": [
+            448,
+            78,
+            112,
+            158,
+            82,
+            58,
+            231,
+            83,
+            100,
+            186
+          ]
+        },
+        "hindsight": {
+          "utility": 290.7386,
+          "mine_idle": 43.2865,
+          "lumber_idle": 113.2754,
+          "losses": 1.4609,
+          "enemy_losses": 3.6914,
+          "own_damage": 243.9621,
+          "enemy_damage": 434.0972,
+          "trained": 7.0,
+          "gold_hold": 4.8411,
+          "idle_lanes": 167.418,
+          "gold": 291.7357,
+          "own_income": 1132.7005,
+          "enemy_income": 1032.097,
+          "villagers": 1.752,
+          "wait": 12.3711,
+          "failed_to_arrive": 2,
+          "arrival_if_alive": 37.8292,
+          "wait_counts": [
+            99,
+            77,
+            104,
+            81,
+            90,
+            149,
+            87,
+            94,
+            107,
+            648
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 38.97755,
+          "ci95": [
+            34.80155,
+            43.15355
+          ]
+        },
+        "ten": {
+          "delta": 7.34143,
+          "ci95": [
+            1.85469,
+            12.82816
+          ]
+        },
+        "rule": {
+          "delta": -2.76852,
+          "ci95": [
+            -6.03246,
+            0.49541
+          ]
+        },
+        "47000": {
+          "delta": 0.1602,
+          "ci95": [
+            -0.91357,
+            1.23397
+          ]
+        },
+        "48000": {
+          "delta": -0.42279,
+          "ci95": [
+            -1.45886,
+            0.61329
+          ]
+        },
+        "49000": {
+          "delta": -0.08958,
+          "ci95": [
+            -0.93486,
+            0.75569
+          ]
+        },
+        "50000": {
+          "delta": -0.07704,
+          "ci95": [
+            -1.01895,
+            0.86487
+          ]
+        },
+        "51000": {
+          "delta": 0.53234,
+          "ci95": [
+            -0.27553,
+            1.3402
+          ]
+        },
+        "hindsight": {
+          "delta": -56.74001,
+          "ci95": [
+            -61.10663,
+            -52.37338
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -2.92872,
+          "ci95": [
+            -6.25749,
+            0.40005
+          ]
+        },
+        "48000": {
+          "delta": -2.34574,
+          "ci95": [
+            -5.61527,
+            0.92379
+          ]
+        },
+        "49000": {
+          "delta": -2.67894,
+          "ci95": [
+            -5.99909,
+            0.64122
+          ]
+        },
+        "50000": {
+          "delta": -2.69148,
+          "ci95": [
+            -6.05598,
+            0.67302
+          ]
+        },
+        "51000": {
+          "delta": -3.30086,
+          "ci95": [
+            -6.55425,
+            -0.04746
+          ]
+        }
+      }
+    },
+    "choke": {
+      "details": {
+        "now": {
+          "utility": 47.9287,
+          "mine_idle": 44.0885,
+          "lumber_idle": 0.0,
+          "losses": 2.1608,
+          "enemy_losses": 2.0514,
+          "own_damage": 342.3467,
+          "enemy_damage": 321.3281,
+          "trained": 6.9993,
+          "gold_hold": 4.1901,
+          "idle_lanes": 167.4232,
+          "gold": 293.8073,
+          "own_income": 1139.9076,
+          "enemy_income": 1070.9603,
+          "villagers": 1.8477,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 30.903,
+          "wait_counts": [
+            1536,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 85.0938,
+          "mine_idle": 70.6732,
+          "lumber_idle": 101.623,
+          "losses": 2.4961,
+          "enemy_losses": 2.6204,
+          "own_damage": 364.26,
+          "enemy_damage": 354.2268,
+          "trained": 6.9987,
+          "gold_hold": 6.0339,
+          "idle_lanes": 167.7969,
+          "gold": 276.9694,
+          "own_income": 1128.8066,
+          "enemy_income": 1033.6797,
+          "villagers": 1.9017,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 40.903,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1536,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 76.4741,
+          "mine_idle": 52.8236,
+          "lumber_idle": 63.9108,
+          "losses": 2.3418,
+          "enemy_losses": 2.4753,
+          "own_damage": 363.0491,
+          "enemy_damage": 350.4867,
+          "trained": 6.9987,
+          "gold_hold": 4.5195,
+          "idle_lanes": 167.5026,
+          "gold": 288.5671,
+          "own_income": 1136.3034,
+          "enemy_income": 1047.2669,
+          "villagers": 1.862,
+          "wait": 6.9922,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 37.8906,
+          "wait_counts": [
+            617,
+            82,
+            79,
+            78,
+            99,
+            73,
+            76,
+            69,
+            71,
+            292
+          ]
+        },
+        "average": {
+          "utility": 72.4955,
+          "mine_idle": 51.39,
+          "lumber_idle": 63.8841,
+          "losses": 2.3073,
+          "enemy_losses": 2.2982,
+          "own_damage": 357.5679,
+          "enemy_damage": 340.3499,
+          "trained": 6.9987,
+          "gold_hold": 4.446,
+          "idle_lanes": 167.4805,
+          "gold": 289.5885,
+          "own_income": 1136.9089,
+          "enemy_income": 1047.1953,
+          "villagers": 1.8555,
+          "wait": 5.6862,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.5892,
+          "wait_counts": [
+            611,
+            100,
+            121,
+            122,
+            132,
+            69,
+            128,
+            106,
+            47,
+            100
+          ]
+        },
+        "47000": {
+          "utility": 74.3982,
+          "mine_idle": 51.2428,
+          "lumber_idle": 64.7878,
+          "losses": 2.3014,
+          "enemy_losses": 2.3333,
+          "own_damage": 357.1356,
+          "enemy_damage": 341.4218,
+          "trained": 6.9987,
+          "gold_hold": 4.4388,
+          "idle_lanes": 167.4831,
+          "gold": 289.6745,
+          "own_income": 1136.9707,
+          "enemy_income": 1046.8587,
+          "villagers": 1.8587,
+          "wait": 5.8034,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.7064,
+          "wait_counts": [
+            585,
+            147,
+            71,
+            126,
+            112,
+            120,
+            131,
+            85,
+            70,
+            89
+          ]
+        },
+        "48000": {
+          "utility": 71.6148,
+          "mine_idle": 51.7305,
+          "lumber_idle": 65.3353,
+          "losses": 2.3177,
+          "enemy_losses": 2.2819,
+          "own_damage": 358.7109,
+          "enemy_damage": 340.2607,
+          "trained": 6.9987,
+          "gold_hold": 4.4857,
+          "idle_lanes": 167.4883,
+          "gold": 289.0892,
+          "own_income": 1136.7461,
+          "enemy_income": 1046.681,
+          "villagers": 1.8574,
+          "wait": 5.7044,
+          "failed_to_arrive": 2,
+          "arrival_if_alive": 36.5958,
+          "wait_counts": [
+            569,
+            130,
+            130,
+            103,
+            194,
+            60,
+            80,
+            130,
+            44,
+            96
+          ]
+        },
+        "49000": {
+          "utility": 71.7271,
+          "mine_idle": 51.5501,
+          "lumber_idle": 63.4427,
+          "losses": 2.3158,
+          "enemy_losses": 2.2826,
+          "own_damage": 358.7448,
+          "enemy_damage": 340.9635,
+          "trained": 6.9987,
+          "gold_hold": 4.487,
+          "idle_lanes": 167.4824,
+          "gold": 289.5456,
+          "own_income": 1136.8594,
+          "enemy_income": 1047.3509,
+          "villagers": 1.8574,
+          "wait": 5.6888,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.5918,
+          "wait_counts": [
+            615,
+            37,
+            219,
+            80,
+            127,
+            82,
+            113,
+            142,
+            25,
+            96
+          ]
+        },
+        "50000": {
+          "utility": 72.8296,
+          "mine_idle": 51.8112,
+          "lumber_idle": 65.3359,
+          "losses": 2.3158,
+          "enemy_losses": 2.3027,
+          "own_damage": 357.9716,
+          "enemy_damage": 340.7511,
+          "trained": 6.9987,
+          "gold_hold": 4.5098,
+          "idle_lanes": 167.4857,
+          "gold": 289.1634,
+          "own_income": 1136.7201,
+          "enemy_income": 1046.6699,
+          "villagers": 1.8587,
+          "wait": 5.7917,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.6947,
+          "wait_counts": [
+            596,
+            90,
+            134,
+            112,
+            178,
+            55,
+            111,
+            99,
+            41,
+            120
+          ]
+        },
+        "51000": {
+          "utility": 72.1061,
+          "mine_idle": 51.1536,
+          "lumber_idle": 63.6042,
+          "losses": 2.3092,
+          "enemy_losses": 2.2995,
+          "own_damage": 357.6548,
+          "enemy_damage": 340.0279,
+          "trained": 6.9987,
+          "gold_hold": 4.4648,
+          "idle_lanes": 167.4831,
+          "gold": 289.7904,
+          "own_income": 1137.0215,
+          "enemy_income": 1047.2884,
+          "villagers": 1.8561,
+          "wait": 5.6497,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 36.5527,
+          "wait_counts": [
+            604,
+            110,
+            119,
+            181,
+            52,
+            73,
+            173,
+            60,
+            59,
+            105
+          ]
+        },
+        "hindsight": {
+          "utility": 132.8276,
+          "mine_idle": 63.4811,
+          "lumber_idle": 115.2344,
+          "losses": 2.2702,
+          "enemy_losses": 2.9772,
+          "own_damage": 340.3337,
+          "enemy_damage": 368.9478,
+          "trained": 6.9987,
+          "gold_hold": 5.3789,
+          "idle_lanes": 167.6947,
+          "gold": 283.2363,
+          "own_income": 1132.0098,
+          "enemy_income": 1027.7962,
+          "villagers": 1.8802,
+          "wait": 12.5143,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 43.4173,
+          "wait_counts": [
+            85,
+            103,
+            93,
+            99,
+            76,
+            110,
+            77,
+            105,
+            118,
+            670
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 24.56675,
+          "ci95": [
+            21.79853,
+            27.33497
+          ]
+        },
+        "ten": {
+          "delta": -12.59827,
+          "ci95": [
+            -16.2407,
+            -8.95585
+          ]
+        },
+        "rule": {
+          "delta": -3.9786,
+          "ci95": [
+            -5.88896,
+            -2.06824
+          ]
+        },
+        "47000": {
+          "delta": -1.90269,
+          "ci95": [
+            -2.72265,
+            -1.08273
+          ]
+        },
+        "48000": {
+          "delta": 0.88064,
+          "ci95": [
+            0.1361,
+            1.62518
+          ]
+        },
+        "49000": {
+          "delta": 0.76836,
+          "ci95": [
+            0.18078,
+            1.35594
+          ]
+        },
+        "50000": {
+          "delta": -0.33411,
+          "ci95": [
+            -1.02705,
+            0.35882
+          ]
+        },
+        "51000": {
+          "delta": 0.38937,
+          "ci95": [
+            -0.15933,
+            0.93806
+          ]
+        },
+        "hindsight": {
+          "delta": -60.33215,
+          "ci95": [
+            -63.56415,
+            -57.10016
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -2.07591,
+          "ci95": [
+            -3.88499,
+            -0.26683
+          ]
+        },
+        "48000": {
+          "delta": -4.85924,
+          "ci95": [
+            -6.90318,
+            -2.8153
+          ]
+        },
+        "49000": {
+          "delta": -4.74696,
+          "ci95": [
+            -6.71083,
+            -2.78309
+          ]
+        },
+        "50000": {
+          "delta": -3.64449,
+          "ci95": [
+            -5.63844,
+            -1.65053
+          ]
+        },
+        "51000": {
+          "delta": -4.36797,
+          "ci95": [
+            -6.28561,
+            -2.45032
+          ]
+        }
+      }
+    },
+    "poor": {
+      "details": {
+        "now": {
+          "utility": 186.3738,
+          "mine_idle": 67.1087,
+          "lumber_idle": 0.0,
+          "losses": 1.6738,
+          "enemy_losses": 2.5664,
+          "own_damage": 247.3337,
+          "enemy_damage": 358.5604,
+          "trained": 7.0,
+          "gold_hold": 27.252,
+          "idle_lanes": 171.3451,
+          "gold": 390.8594,
+          "own_income": 1141.5827,
+          "enemy_income": 1066.4355,
+          "villagers": 1.3229,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 25.1361,
+          "wait_counts": [
+            1536,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ten": {
+          "utility": 205.1809,
+          "mine_idle": 102.804,
+          "lumber_idle": 100.4069,
+          "losses": 2.0905,
+          "enemy_losses": 3.1055,
+          "own_damage": 277.3827,
+          "enemy_damage": 385.0591,
+          "trained": 7.0,
+          "gold_hold": 28.6439,
+          "idle_lanes": 171.5938,
+          "gold": 369.6484,
+          "own_income": 1127.1419,
+          "enemy_income": 1029.6374,
+          "villagers": 1.3952,
+          "wait": 10.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.1361,
+          "wait_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1536,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "rule": {
+          "utility": 224.0434,
+          "mine_idle": 82.6673,
+          "lumber_idle": 84.8086,
+          "losses": 1.9102,
+          "enemy_losses": 3.1947,
+          "own_damage": 272.4184,
+          "enemy_damage": 396.3836,
+          "trained": 7.0,
+          "gold_hold": 27.6178,
+          "idle_lanes": 171.3854,
+          "gold": 382.0833,
+          "own_income": 1135.2962,
+          "enemy_income": 1035.2181,
+          "villagers": 1.3405,
+          "wait": 9.5938,
+          "failed_to_arrive": 5,
+          "arrival_if_alive": 34.7113,
+          "wait_counts": [
+            390,
+            76,
+            86,
+            90,
+            82,
+            78,
+            86,
+            75,
+            66,
+            507
+          ]
+        },
+        "average": {
+          "utility": 222.1854,
+          "mine_idle": 75.6589,
+          "lumber_idle": 75.3464,
+          "losses": 1.8079,
+          "enemy_losses": 2.9818,
+          "own_damage": 262.9752,
+          "enemy_damage": 385.5759,
+          "trained": 7.0,
+          "gold_hold": 27.4284,
+          "idle_lanes": 171.3828,
+          "gold": 385.9876,
+          "own_income": 1138.1387,
+          "enemy_income": 1038.554,
+          "villagers": 1.3327,
+          "wait": 7.3034,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.4395,
+          "wait_counts": [
+            490,
+            73,
+            117,
+            114,
+            136,
+            95,
+            108,
+            126,
+            82,
+            195
+          ]
+        },
+        "47000": {
+          "utility": 222.0977,
+          "mine_idle": 75.168,
+          "lumber_idle": 74.373,
+          "losses": 1.8034,
+          "enemy_losses": 2.9635,
+          "own_damage": 262.2391,
+          "enemy_damage": 384.9495,
+          "trained": 7.0,
+          "gold_hold": 27.4128,
+          "idle_lanes": 171.3828,
+          "gold": 386.2331,
+          "own_income": 1138.3223,
+          "enemy_income": 1038.9349,
+          "villagers": 1.3327,
+          "wait": 7.1562,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.2923,
+          "wait_counts": [
+            486,
+            90,
+            147,
+            60,
+            98,
+            178,
+            111,
+            101,
+            108,
+            157
+          ]
+        },
+        "48000": {
+          "utility": 222.6449,
+          "mine_idle": 76.1315,
+          "lumber_idle": 76.1719,
+          "losses": 1.8099,
+          "enemy_losses": 2.9889,
+          "own_damage": 262.9938,
+          "enemy_damage": 385.9537,
+          "trained": 7.0,
+          "gold_hold": 27.4264,
+          "idle_lanes": 171.388,
+          "gold": 385.7109,
+          "own_income": 1137.944,
+          "enemy_income": 1038.2591,
+          "villagers": 1.334,
+          "wait": 7.3477,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.4837,
+          "wait_counts": [
+            464,
+            72,
+            123,
+            126,
+            176,
+            91,
+            59,
+            174,
+            43,
+            208
+          ]
+        },
+        "49000": {
+          "utility": 221.8737,
+          "mine_idle": 76.1432,
+          "lumber_idle": 75.6621,
+          "losses": 1.8171,
+          "enemy_losses": 2.9883,
+          "own_damage": 263.7747,
+          "enemy_damage": 386.1392,
+          "trained": 7.0,
+          "gold_hold": 27.4492,
+          "idle_lanes": 171.3906,
+          "gold": 385.8001,
+          "own_income": 1137.944,
+          "enemy_income": 1038.4349,
+          "villagers": 1.334,
+          "wait": 7.349,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.485,
+          "wait_counts": [
+            497,
+            31,
+            176,
+            74,
+            142,
+            95,
+            92,
+            181,
+            55,
+            193
+          ]
+        },
+        "50000": {
+          "utility": 222.3229,
+          "mine_idle": 75.8926,
+          "lumber_idle": 76.0189,
+          "losses": 1.8073,
+          "enemy_losses": 2.9844,
+          "own_damage": 262.9488,
+          "enemy_damage": 385.497,
+          "trained": 7.0,
+          "gold_hold": 27.4362,
+          "idle_lanes": 171.388,
+          "gold": 385.8092,
+          "own_income": 1138.0384,
+          "enemy_income": 1038.2637,
+          "villagers": 1.332,
+          "wait": 7.3359,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 32.4697,
+          "wait_counts": [
+            473,
+            97,
+            85,
+            154,
+            153,
+            61,
+            125,
+            69,
+            116,
+            203
+          ]
+        },
+        "51000": {
+          "utility": 221.7721,
+          "mine_idle": 75.9342,
+          "lumber_idle": 74.5703,
+          "losses": 1.8105,
+          "enemy_losses": 2.9837,
+          "own_damage": 263.1873,
+          "enemy_damage": 385.7967,
+          "trained": 7.0,
+          "gold_hold": 27.4479,
+          "idle_lanes": 171.3828,
+          "gold": 385.8809,
+          "own_income": 1138.0059,
+          "enemy_income": 1038.8431,
+          "villagers": 1.332,
+          "wait": 7.2799,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 32.416,
+          "wait_counts": [
+            504,
+            64,
+            110,
+            144,
+            106,
+            72,
+            159,
+            74,
+            108,
+            195
+          ]
+        },
+        "hindsight": {
+          "utility": 273.9818,
+          "mine_idle": 73.6094,
+          "lumber_idle": 109.3874,
+          "losses": 1.6562,
+          "enemy_losses": 3.4297,
+          "own_damage": 249.8545,
+          "enemy_damage": 410.5095,
+          "trained": 7.0,
+          "gold_hold": 27.4115,
+          "idle_lanes": 171.3802,
+          "gold": 386.9167,
+          "own_income": 1139.0697,
+          "enemy_income": 1025.7428,
+          "villagers": 1.3379,
+          "wait": 11.9987,
+          "failed_to_arrive": 5,
+          "arrival_if_alive": 37.0999,
+          "wait_counts": [
+            113,
+            87,
+            103,
+            99,
+            107,
+            146,
+            71,
+            85,
+            79,
+            646
+          ]
+        }
+      },
+      "contrasts": {
+        "now": {
+          "delta": 35.8116,
+          "ci95": [
+            31.74854,
+            39.87465
+          ]
+        },
+        "ten": {
+          "delta": 17.00447,
+          "ci95": [
+            10.77151,
+            23.23743
+          ]
+        },
+        "rule": {
+          "delta": -1.85805,
+          "ci95": [
+            -5.03213,
+            1.31603
+          ]
+        },
+        "47000": {
+          "delta": 0.08766,
+          "ci95": [
+            -0.90837,
+            1.08369
+          ]
+        },
+        "48000": {
+          "delta": -0.45953,
+          "ci95": [
+            -1.65174,
+            0.73269
+          ]
+        },
+        "49000": {
+          "delta": 0.31171,
+          "ci95": [
+            -0.73011,
+            1.35352
+          ]
+        },
+        "50000": {
+          "delta": -0.1375,
+          "ci95": [
+            -1.43197,
+            1.15697
+          ]
+        },
+        "51000": {
+          "delta": 0.41327,
+          "ci95": [
+            -0.94694,
+            1.77348
+          ]
+        },
+        "hindsight": {
+          "delta": -51.79648,
+          "ci95": [
+            -55.84573,
+            -47.74723
+          ]
+        }
+      },
+      "seed_vs_rule": {
+        "47000": {
+          "delta": -1.94571,
+          "ci95": [
+            -5.15049,
+            1.25906
+          ]
+        },
+        "48000": {
+          "delta": -1.39852,
+          "ci95": [
+            -4.72808,
+            1.93103
+          ]
+        },
+        "49000": {
+          "delta": -2.16976,
+          "ci95": [
+            -5.32947,
+            0.98995
+          ]
+        },
+        "50000": {
+          "delta": -1.72055,
+          "ci95": [
+            -5.0285,
+            1.58739
+          ]
+        },
+        "51000": {
+          "delta": -2.27132,
+          "ci95": [
+            -5.26219,
+            0.71955
+          ]
+        }
+      }
+    }
+  },
+  "passed": false
+}
