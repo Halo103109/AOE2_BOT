@@ -54,8 +54,18 @@ if not torch.cuda.is_available():
 print('GPU', torch.cuda.get_device_name(0), 'PyTorch', torch.__version__,
       'CUDA', torch.version.cuda, 'NumPy', numpy.__version__)
 '''
-subprocess.run([sys.executable, '-u', '-c', preflight + spec['entry']],
-               cwd=workspace, env=env, check=True)
+with subprocess.Popen([sys.executable, '-u', '-c', preflight + spec['entry']],
+                      cwd=workspace, env=env, stdout=subprocess.PIPE,
+                      stderr=subprocess.STDOUT, text=True, bufsize=1) as training:
+    try:
+        for line in training.stdout:
+            print(line, end='', flush=True)
+        if training.wait():
+            raise RuntimeError('Training stopped before verification. See output above.')
+    except BaseException:
+        if training.poll() is None:
+            training.terminate()
+        raise
 print('SHA256', hashlib.sha256(bundle.read_bytes()).hexdigest())
 """
 DOWNLOAD = """if study != spec['id'] or not bundle.is_file():

@@ -1,0 +1,2129 @@
+{
+  "n": 2048,
+  "seeds": [
+    8101,
+    8201,
+    8301,
+    8401,
+    8501
+  ],
+  "conditions": {
+    "normal": {
+      "duel": {
+        "seed": 851000,
+        "v3": {
+          "points": 0.2661133,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6943,
+            9.3398,
+            0.4868,
+            2.5259,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.6484,
+          "converted": 0.0,
+          "losses": 13.563,
+          "power": 318.2819
+        },
+        "warm": {
+          "points": 0.5146484,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.1128,
+            8.8784,
+            0.0327,
+            2.3721,
+            1.5449,
+            0.0459,
+            5.8076
+          ],
+          "upgrades": 0.6021,
+          "converted": 0.063,
+          "losses": 14.2715,
+          "power": 690.2769
+        },
+        "learned": {
+          "points": 0.7539062,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.667,
+            2.894,
+            0.5815,
+            2.1885,
+            8.1841,
+            0.0,
+            5.4839
+          ],
+          "upgrades": 0.0005,
+          "converted": 0.0015,
+          "losses": 13.4688,
+          "power": 833.0007
+        },
+        "vs_v3": {
+          "delta_pp": 48.7793,
+          "ci95_pp": [
+            46.7036,
+            50.855
+          ],
+          "wins": 1082,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 23.9258,
+          "ci95_pp": [
+            22.2328,
+            25.6187
+          ],
+          "wins": 700,
+          "regressions": 45,
+          "first_regression": 29
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 35.1562,
+          "ci95_pp": [
+            33.376,
+            36.9365
+          ],
+          "wins": 967,
+          "regressions": 1,
+          "first_regression": 1476
+        },
+        "by_seed_vs_v3_pp": [
+          48.0713,
+          48.9258,
+          47.7539,
+          47.9248,
+          48.4863
+        ]
+      },
+      "two_teams": {
+        "seed": 851001,
+        "v3": {
+          "points": 0.3127441,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6748,
+            9.2095,
+            0.5195,
+            2.3945,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.6572,
+          "converted": 0.0,
+          "losses": 10.937,
+          "power": 464.2952
+        },
+        "warm": {
+          "points": 0.4956055,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.0288,
+            8.7871,
+            0.0327,
+            2.3042,
+            1.5605,
+            0.063,
+            5.9609
+          ],
+          "upgrades": 0.6182,
+          "converted": 0.0693,
+          "losses": 14.1592,
+          "power": 676.1696
+        },
+        "learned": {
+          "points": 0.6203613,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.521,
+            2.6909,
+            0.7124,
+            2.085,
+            8.4111,
+            0.0,
+            5.5786
+          ],
+          "upgrades": 0.0005,
+          "converted": 0.0029,
+          "losses": 14.4219,
+          "power": 735.8819
+        },
+        "vs_v3": {
+          "delta_pp": 30.7617,
+          "ci95_pp": [
+            28.7983,
+            32.7252
+          ],
+          "wins": 661,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 12.4756,
+          "ci95_pp": [
+            10.9853,
+            13.9659
+          ],
+          "wins": 362,
+          "regressions": 45,
+          "first_regression": 1
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 23.877,
+          "ci95_pp": [
+            22.1532,
+            25.6007
+          ],
+          "wins": 597,
+          "regressions": 3,
+          "first_regression": 169
+        }
+      },
+      "outnumbered": {
+        "seed": 851002,
+        "v3": {
+          "points": 0.0,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6016,
+            9.2041,
+            0.4775,
+            2.3896,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.6562,
+          "converted": 0.0,
+          "losses": 18.1504,
+          "power": 0.0837
+        },
+        "warm": {
+          "points": 0.0,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.9097,
+            8.7383,
+            0.0352,
+            2.269,
+            1.6582,
+            0.0811,
+            6.0586
+          ],
+          "upgrades": 0.6201,
+          "converted": 0.0366,
+          "losses": 25.2153,
+          "power": 0.3906
+        },
+        "learned": {
+          "points": 0.0,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.4766,
+            2.6948,
+            0.5103,
+            2.0352,
+            8.4727,
+            0.0,
+            5.8096
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 26.4688,
+          "power": 0.2817
+        },
+        "vs_v3": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 2.5879,
+          "ci95_pp": [
+            1.9001,
+            3.2757
+          ],
+          "wins": 53,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "three_way": {
+        "seed": 851003,
+        "v3": {
+          "points": 0.4308268,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6416,
+            9.2798,
+            0.6348,
+            2.4106,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.6567,
+          "converted": 0.0,
+          "losses": 9.083,
+          "power": 604.1832
+        },
+        "warm": {
+          "points": 0.3349609,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.0229,
+            8.9058,
+            0.0454,
+            2.3208,
+            1.4565,
+            0.0503,
+            5.9395
+          ],
+          "upgrades": 0.6206,
+          "converted": 0.064,
+          "losses": 14.3223,
+          "power": 656.2596
+        },
+        "learned": {
+          "points": 0.2592773,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.4517,
+            2.7622,
+            0.7944,
+            2.1177,
+            8.3462,
+            0.0,
+            5.5278
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 15.7725,
+          "power": 635.9099
+        },
+        "vs_v3": {
+          "delta_pp": -17.1549,
+          "ci95_pp": [
+            -19.7908,
+            -14.5191
+          ],
+          "wins": 244,
+          "regressions": 608,
+          "first_regression": 15
+        },
+        "vs_warm": {
+          "delta_pp": -7.5684,
+          "ci95_pp": [
+            -9.8281,
+            -5.3086
+          ],
+          "wins": 228,
+          "regressions": 422,
+          "first_regression": 0
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 0.1953,
+          "ci95_pp": [
+            -2.397,
+            2.7876
+          ],
+          "wins": 400,
+          "regressions": 419,
+          "first_regression": 7
+        }
+      }
+    },
+    "short_gold": {
+      "duel": {
+        "seed": 851100,
+        "v3": {
+          "points": 0.0,
+          "first_order": 181.9922,
+          "no_order": 1030,
+          "no_recruits": 1030,
+          "recruits": [
+            0.0,
+            2.9238,
+            0.0029,
+            3.0059,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 8.4927,
+          "power": 45.8927
+        },
+        "warm": {
+          "points": 0.4936523,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            2.9238,
+            0.0,
+            3.0034,
+            8.8198,
+            0.0,
+            8.0894
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 14.0781,
+          "power": 682.1083
+        },
+        "learned": {
+          "points": 0.503418,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            2.9238,
+            0.0083,
+            2.8813,
+            8.9453,
+            0.0,
+            8.2285
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 13.9648,
+          "power": 698.6833
+        },
+        "vs_v3": {
+          "delta_pp": 50.3418,
+          "ci95_pp": [
+            48.3929,
+            52.2907
+          ],
+          "wins": 1226,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 0.9766,
+          "ci95_pp": [
+            0.3394,
+            1.6137
+          ],
+          "wins": 97,
+          "regressions": 63,
+          "first_regression": 10
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 49.2188,
+          "ci95_pp": [
+            47.3629,
+            51.0746
+          ],
+          "wins": 1280,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "by_seed_vs_v3_pp": [
+          48.9258,
+          51.8799,
+          51.8799,
+          51.9531,
+          48.9746
+        ]
+      },
+      "two_teams": {
+        "seed": 851101,
+        "v3": {
+          "points": 0.0117188,
+          "first_order": 179.0479,
+          "no_order": 1015,
+          "no_recruits": 1016,
+          "recruits": [
+            0.0,
+            3.1113,
+            0.0015,
+            2.918,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 5.8291,
+          "power": 228.0583
+        },
+        "warm": {
+          "points": 0.5114746,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            3.1113,
+            0.0,
+            2.9116,
+            8.6396,
+            0.0,
+            8.1528
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 13.8267,
+          "power": 690.9563
+        },
+        "learned": {
+          "points": 0.5322266,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            3.1113,
+            0.0112,
+            2.7974,
+            8.7568,
+            0.0,
+            8.3057
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 13.4775,
+          "power": 720.2886
+        },
+        "vs_v3": {
+          "delta_pp": 52.0508,
+          "ci95_pp": [
+            49.9675,
+            54.1341
+          ],
+          "wins": 1141,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 2.0752,
+          "ci95_pp": [
+            1.3661,
+            2.7843
+          ],
+          "wins": 75,
+          "regressions": 22,
+          "first_regression": 78
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 39.0869,
+          "ci95_pp": [
+            37.0873,
+            41.0866
+          ],
+          "wins": 903,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "outnumbered": {
+        "seed": 851102,
+        "v3": {
+          "points": 0.0,
+          "first_order": 184.5044,
+          "no_order": 1046,
+          "no_recruits": 1048,
+          "recruits": [
+            0.0,
+            2.9473,
+            0.001,
+            2.9004,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 9.3662,
+          "power": 0.0
+        },
+        "warm": {
+          "points": 0.0,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            2.9434,
+            0.0,
+            2.8701,
+            8.7798,
+            0.0,
+            8.1079
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 25.9004,
+          "power": 14.1407
+        },
+        "learned": {
+          "points": 0.0,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            2.9434,
+            0.0015,
+            2.7617,
+            8.9009,
+            0.0,
+            8.2637
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 26.1235,
+          "power": 11.8722
+        },
+        "vs_v3": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 30.5176,
+          "ci95_pp": [
+            28.5227,
+            32.5124
+          ],
+          "wins": 625,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "three_way": {
+        "seed": 851103,
+        "v3": {
+          "points": 0.4067383,
+          "first_order": 182.8857,
+          "no_order": 1028,
+          "no_recruits": 1030,
+          "recruits": [
+            0.0,
+            2.8418,
+            0.0059,
+            3.0527,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 2.8999,
+          "power": 425.6827
+        },
+        "warm": {
+          "points": 0.3520508,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            2.8403,
+            0.0,
+            3.0444,
+            8.896,
+            0.0,
+            8.0229
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 13.8408,
+          "power": 687.9249
+        },
+        "learned": {
+          "points": 0.3297526,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            2.8403,
+            0.0127,
+            2.9272,
+            9.02,
+            0.0,
+            8.1777
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 14.1206,
+          "power": 677.0341
+        },
+        "vs_v3": {
+          "delta_pp": -7.6986,
+          "ci95_pp": [
+            -10.3743,
+            -5.0228
+          ],
+          "wins": 359,
+          "regressions": 499,
+          "first_regression": 0
+        },
+        "vs_warm": {
+          "delta_pp": -2.2298,
+          "ci95_pp": [
+            -3.6801,
+            -0.7795
+          ],
+          "wins": 97,
+          "regressions": 170,
+          "first_regression": 3
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 37.8418,
+          "ci95_pp": [
+            35.1022,
+            40.5814
+          ],
+          "wins": 982,
+          "regressions": 221,
+          "first_regression": 0
+        }
+      }
+    },
+    "construction": {
+      "duel": {
+        "seed": 851200,
+        "v3": {
+          "points": 0.0,
+          "first_order": 90.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6284,
+            7.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 1.0,
+          "converted": 0.0,
+          "losses": 6.8931,
+          "power": 131.1563
+        },
+        "warm": {
+          "points": 0.5,
+          "first_order": 60.5273,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.8784,
+            6.1626,
+            0.0,
+            0.0,
+            0.9438,
+            0.0,
+            6.8135
+          ],
+          "upgrades": 0.8804,
+          "converted": 0.0,
+          "losses": 7.7979,
+          "power": 545.6728
+        },
+        "learned": {
+          "points": 0.9448242,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.9819,
+            0.0,
+            0.0,
+            0.0,
+            8.0649,
+            0.0,
+            7.9531
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 7.4326,
+          "power": 789.0319
+        },
+        "vs_v3": {
+          "delta_pp": 94.4824,
+          "ci95_pp": [
+            93.7644,
+            95.2005
+          ],
+          "wins": 2036,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 44.4824,
+          "ci95_pp": [
+            43.7644,
+            45.2005
+          ],
+          "wins": 1834,
+          "regressions": 12,
+          "first_regression": 217
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 50.0,
+          "ci95_pp": [
+            50.0,
+            50.0
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "by_seed_vs_v3_pp": [
+          94.4824,
+          94.4824,
+          94.4824,
+          94.4824,
+          94.4824
+        ]
+      },
+      "two_teams": {
+        "seed": 851201,
+        "v3": {
+          "points": 0.0,
+          "first_order": 90.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6357,
+            7.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 1.0,
+          "converted": 0.0,
+          "losses": 3.832,
+          "power": 367.5603
+        },
+        "warm": {
+          "points": 0.5,
+          "first_order": 59.6777,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.8506,
+            6.3301,
+            0.0,
+            0.0,
+            0.7515,
+            0.0,
+            6.8472
+          ],
+          "upgrades": 0.9043,
+          "converted": 0.0,
+          "losses": 7.791,
+          "power": 535.954
+        },
+        "learned": {
+          "points": 0.9523926,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.9814,
+            0.0,
+            0.0,
+            0.0,
+            8.0645,
+            0.0,
+            7.9541
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 9.2622,
+          "power": 618.3604
+        },
+        "vs_v3": {
+          "delta_pp": 95.2393,
+          "ci95_pp": [
+            94.5449,
+            95.9336
+          ],
+          "wins": 2031,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 45.2393,
+          "ci95_pp": [
+            44.5449,
+            45.9336
+          ],
+          "wins": 1870,
+          "regressions": 17,
+          "first_regression": 45
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 50.0,
+          "ci95_pp": [
+            50.0,
+            50.0
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "outnumbered": {
+        "seed": 851202,
+        "v3": {
+          "points": 0.0,
+          "first_order": 90.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.5522,
+            7.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 1.0,
+          "converted": 0.0,
+          "losses": 9.5522,
+          "power": 0.0
+        },
+        "warm": {
+          "points": 0.0,
+          "first_order": 60.791,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6113,
+            6.6787,
+            0.0,
+            0.0,
+            0.3672,
+            0.0,
+            7.0078
+          ],
+          "upgrades": 0.9541,
+          "converted": 0.0,
+          "losses": 16.665,
+          "power": 0.0
+        },
+        "learned": {
+          "points": 0.0,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.853,
+            0.0,
+            0.0,
+            0.0,
+            8.0723,
+            0.0,
+            8.0747
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 19.812,
+          "power": 3.3824
+        },
+        "vs_v3": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ],
+          "wins": 0,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 22.168,
+          "ci95_pp": [
+            20.3685,
+            23.9674
+          ],
+          "wins": 454,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "three_way": {
+        "seed": 851203,
+        "v3": {
+          "points": 0.3466797,
+          "first_order": 90.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.6646,
+            7.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 1.0,
+          "converted": 0.0,
+          "losses": 2.7915,
+          "power": 451.8619
+        },
+        "warm": {
+          "points": 0.3333333,
+          "first_order": 59.9927,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            2.8589,
+            6.2173,
+            0.0,
+            0.0,
+            0.8833,
+            0.0,
+            6.8311
+          ],
+          "upgrades": 0.8882,
+          "converted": 0.0,
+          "losses": 7.8271,
+          "power": 544.0603
+        },
+        "learned": {
+          "points": 0.7101237,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            3.958,
+            0.0,
+            0.0,
+            0.0,
+            8.0645,
+            0.0,
+            7.9775
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 11.3735,
+          "power": 488.9329
+        },
+        "vs_v3": {
+          "delta_pp": 36.3444,
+          "ci95_pp": [
+            34.2568,
+            38.432
+          ],
+          "wins": 900,
+          "regressions": 23,
+          "first_regression": 91
+        },
+        "vs_warm": {
+          "delta_pp": 37.679,
+          "ci95_pp": [
+            35.8195,
+            39.5386
+          ],
+          "wins": 1388,
+          "regressions": 461,
+          "first_regression": 1
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 66.6667,
+          "ci95_pp": [
+            66.6667,
+            66.6667
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        }
+      }
+    },
+    "range_only": {
+      "duel": {
+        "seed": 851300,
+        "v3": {
+          "points": 0.3244629,
+          "first_order": 360.0,
+          "no_order": 2048,
+          "no_recruits": 2048,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 0.0,
+          "power": 0.0
+        },
+        "warm": {
+          "points": 0.5,
+          "first_order": 236.1182,
+          "no_order": 1329,
+          "no_recruits": 1329,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            1.1064,
+            0.0,
+            0.0,
+            2.6558
+          ],
+          "upgrades": 0.1694,
+          "converted": 0.3843,
+          "losses": 2.1763,
+          "power": 86.9473
+        },
+        "learned": {
+          "points": 0.947998,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            12.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 1.9766,
+          "power": 594.9521
+        },
+        "vs_v3": {
+          "delta_pp": 62.3535,
+          "ci95_pp": [
+            61.4193,
+            63.2877
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 44.7998,
+          "ci95_pp": [
+            44.1386,
+            45.461
+          ],
+          "wins": 1835,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 50.0,
+          "ci95_pp": [
+            50.0,
+            50.0
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "by_seed_vs_v3_pp": [
+          62.3535,
+          62.3535,
+          62.3535,
+          62.3535,
+          62.3535
+        ]
+      },
+      "two_teams": {
+        "seed": 851301,
+        "v3": {
+          "points": 0.3261719,
+          "first_order": 360.0,
+          "no_order": 2048,
+          "no_recruits": 2048,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 0.0,
+          "power": 0.0
+        },
+        "warm": {
+          "points": 0.5,
+          "first_order": 236.8066,
+          "no_order": 1336,
+          "no_recruits": 1336,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.9023,
+            0.0,
+            0.0,
+            2.8066
+          ],
+          "upgrades": 0.1431,
+          "converted": 0.353,
+          "losses": 2.1719,
+          "power": 83.5017
+        },
+        "learned": {
+          "points": 0.9418945,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            12.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 2.3008,
+          "power": 571.6875
+        },
+        "vs_v3": {
+          "delta_pp": 61.5723,
+          "ci95_pp": [
+            60.6587,
+            62.4858
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 44.1895,
+          "ci95_pp": [
+            43.4953,
+            44.8836
+          ],
+          "wins": 1810,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 50.0,
+          "ci95_pp": [
+            50.0,
+            50.0
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "outnumbered": {
+        "seed": 851302,
+        "v3": {
+          "points": 0.3259277,
+          "first_order": 360.0,
+          "no_order": 2048,
+          "no_recruits": 2048,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 0.0,
+          "power": 0.0
+        },
+        "warm": {
+          "points": 0.3259277,
+          "first_order": 236.5356,
+          "no_order": 1335,
+          "no_recruits": 1335,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.1323,
+            0.0,
+            0.0,
+            2.3315
+          ],
+          "upgrades": 0.0244,
+          "converted": 0.0103,
+          "losses": 2.4639,
+          "power": 0.0
+        },
+        "learned": {
+          "points": 0.6538086,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            12.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 4.1543,
+          "power": 470.7422
+        },
+        "vs_v3": {
+          "delta_pp": 32.7881,
+          "ci95_pp": [
+            31.7501,
+            33.8261
+          ],
+          "wins": 1339,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 32.7881,
+          "ci95_pp": [
+            31.7501,
+            33.8261
+          ],
+          "wins": 1339,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 50.0,
+          "ci95_pp": [
+            50.0,
+            50.0
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "three_way": {
+        "seed": 851303,
+        "v3": {
+          "points": 0.2084961,
+          "first_order": 360.0,
+          "no_order": 2048,
+          "no_recruits": 2048,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 0.0,
+          "power": 0.0
+        },
+        "warm": {
+          "points": 0.3333333,
+          "first_order": 227.8564,
+          "no_order": 1281,
+          "no_recruits": 1281,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            1.2114,
+            0.0,
+            0.0,
+            2.7856
+          ],
+          "upgrades": 0.1865,
+          "converted": 0.4297,
+          "losses": 2.311,
+          "power": 92.416
+        },
+        "learned": {
+          "points": 0.7460938,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            12.0
+          ],
+          "upgrades": 0.0,
+          "converted": 0.0,
+          "losses": 2.6816,
+          "power": 542.7041
+        },
+        "vs_v3": {
+          "delta_pp": 53.7598,
+          "ci95_pp": [
+            52.481,
+            55.0385
+          ],
+          "wins": 1666,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 41.276,
+          "ci95_pp": [
+            39.5058,
+            43.0463
+          ],
+          "wins": 1459,
+          "regressions": 382,
+          "first_regression": 0
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 66.6667,
+          "ci95_pp": [
+            66.6667,
+            66.6667
+          ],
+          "wins": 2048,
+          "regressions": 0,
+          "first_regression": null
+        }
+      }
+    },
+    "missing_tech": {
+      "duel": {
+        "seed": 851400,
+        "v3": {
+          "points": 0.1904297,
+          "first_order": 42.7368,
+          "no_order": 235,
+          "no_recruits": 235,
+          "recruits": [
+            1.6221,
+            6.6143,
+            0.6763,
+            2.4907,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.6982,
+          "converted": 0.0,
+          "losses": 10.3613,
+          "power": 251.9311
+        },
+        "warm": {
+          "points": 0.5036621,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.7148,
+            6.3765,
+            0.0195,
+            1.9385,
+            4.3496,
+            0.3613,
+            6.6538
+          ],
+          "upgrades": 0.5049,
+          "converted": 0.2515,
+          "losses": 13.0884,
+          "power": 678.7334
+        },
+        "learned": {
+          "points": 0.6721191,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.8892,
+            2.0322,
+            0.3027,
+            1.6592,
+            9.5435,
+            0.0049,
+            7.5581
+          ],
+          "upgrades": 0.0044,
+          "converted": 0.002,
+          "losses": 12.8354,
+          "power": 792.3427
+        },
+        "vs_v3": {
+          "delta_pp": 48.1689,
+          "ci95_pp": [
+            46.0803,
+            50.2576
+          ],
+          "wins": 1057,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 16.8457,
+          "ci95_pp": [
+            15.3833,
+            18.3081
+          ],
+          "wins": 540,
+          "regressions": 38,
+          "first_regression": 123
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 38.0127,
+          "ci95_pp": [
+            36.1943,
+            39.831
+          ],
+          "wins": 1022,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "by_seed_vs_v3_pp": [
+          46.7041,
+          46.875,
+          47.0459,
+          47.7783,
+          47.1436
+        ]
+      },
+      "two_teams": {
+        "seed": 851401,
+        "v3": {
+          "points": 0.2353516,
+          "first_order": 43.2568,
+          "no_order": 238,
+          "no_recruits": 238,
+          "recruits": [
+            1.6201,
+            6.4927,
+            0.6401,
+            2.5205,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.688,
+          "converted": 0.0,
+          "losses": 8.1548,
+          "power": 387.9223
+        },
+        "warm": {
+          "points": 0.4958496,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.7109,
+            6.3291,
+            0.0181,
+            2.0601,
+            4.3745,
+            0.3491,
+            6.5396
+          ],
+          "upgrades": 0.5293,
+          "converted": 0.312,
+          "losses": 13.0557,
+          "power": 677.3199
+        },
+        "learned": {
+          "points": 0.5820312,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.8901,
+            1.917,
+            0.3525,
+            1.6772,
+            9.6401,
+            0.0034,
+            7.5083
+          ],
+          "upgrades": 0.0044,
+          "converted": 0.0024,
+          "losses": 13.7085,
+          "power": 733.4978
+        },
+        "vs_v3": {
+          "delta_pp": 34.668,
+          "ci95_pp": [
+            32.6253,
+            36.7107
+          ],
+          "wins": 732,
+          "regressions": 1,
+          "first_regression": 369
+        },
+        "vs_warm": {
+          "delta_pp": 8.6182,
+          "ci95_pp": [
+            7.3409,
+            9.8955
+          ],
+          "wins": 287,
+          "regressions": 45,
+          "first_regression": 2
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 31.5186,
+          "ci95_pp": [
+            29.6347,
+            33.4024
+          ],
+          "wins": 759,
+          "regressions": 2,
+          "first_regression": 157
+        }
+      },
+      "outnumbered": {
+        "seed": 851402,
+        "v3": {
+          "points": 0.0019531,
+          "first_order": 41.1328,
+          "no_order": 225,
+          "no_recruits": 225,
+          "recruits": [
+            1.561,
+            6.5493,
+            0.6069,
+            2.2812,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.7173,
+          "converted": 0.0,
+          "losses": 14.1079,
+          "power": 7.8008
+        },
+        "warm": {
+          "points": 0.0024414,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.6064,
+            6.3472,
+            0.0239,
+            1.7915,
+            4.3887,
+            0.5776,
+            6.4878
+          ],
+          "upgrades": 0.5044,
+          "converted": 0.1035,
+          "losses": 23.979,
+          "power": 24.9326
+        },
+        "learned": {
+          "points": 0.0053711,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.8398,
+            1.8076,
+            0.2744,
+            1.5825,
+            9.769,
+            0.0259,
+            7.6543
+          ],
+          "upgrades": 0.0161,
+          "converted": 0.0049,
+          "losses": 25.5679,
+          "power": 32.2316
+        },
+        "vs_v3": {
+          "delta_pp": 0.3418,
+          "ci95_pp": [
+            0.089,
+            0.5946
+          ],
+          "wins": 7,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_warm": {
+          "delta_pp": 0.293,
+          "ci95_pp": [
+            0.0588,
+            0.5271
+          ],
+          "wins": 6,
+          "regressions": 0,
+          "first_regression": null
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 15.4297,
+          "ci95_pp": [
+            13.8944,
+            16.965
+          ],
+          "wins": 336,
+          "regressions": 0,
+          "first_regression": null
+        }
+      },
+      "three_way": {
+        "seed": 851403,
+        "v3": {
+          "points": 0.3556315,
+          "first_order": 43.0078,
+          "no_order": 236,
+          "no_recruits": 236,
+          "recruits": [
+            1.686,
+            6.6675,
+            0.7261,
+            2.4424,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "upgrades": 0.7021,
+          "converted": 0.0,
+          "losses": 6.2793,
+          "power": 535.7955
+        },
+        "warm": {
+          "points": 0.3325195,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.7354,
+            6.481,
+            0.0195,
+            1.9604,
+            4.2339,
+            0.3345,
+            6.6074
+          ],
+          "upgrades": 0.5283,
+          "converted": 0.334,
+          "losses": 13.1079,
+          "power": 664.9155
+        },
+        "learned": {
+          "points": 0.3208008,
+          "first_order": 0.0,
+          "no_order": 0,
+          "no_recruits": 0,
+          "recruits": [
+            1.8901,
+            2.0669,
+            0.4004,
+            1.5439,
+            9.5063,
+            0.0024,
+            7.5869
+          ],
+          "upgrades": 0.0024,
+          "converted": 0.0,
+          "losses": 14.7842,
+          "power": 655.1132
+        },
+        "vs_v3": {
+          "delta_pp": -3.4831,
+          "ci95_pp": [
+            -6.0576,
+            -0.9086
+          ],
+          "wins": 339,
+          "regressions": 411,
+          "first_regression": 5
+        },
+        "vs_warm": {
+          "delta_pp": -1.1719,
+          "ci95_pp": [
+            -3.1807,
+            0.837
+          ],
+          "wins": 229,
+          "regressions": 302,
+          "first_regression": 3
+        },
+        "vs_v3_opponent_v3": {
+          "delta_pp": 22.0947,
+          "ci95_pp": [
+            19.5411,
+            24.6483
+          ],
+          "wins": 697,
+          "regressions": 233,
+          "first_regression": 5
+        }
+      }
+    }
+  },
+  "primary": {
+    "v3": 0.227691,
+    "warm": 0.4467394,
+    "learned": 0.6544813,
+    "vs_v3": {
+      "delta_pp": 42.679,
+      "ci95_pp": [
+        42.1879,
+        43.1702
+      ]
+    },
+    "vs_warm": {
+      "delta_pp": 20.7742,
+      "ci95_pp": [
+        20.412,
+        21.1364
+      ]
+    },
+    "vs_v3_opponent_v3": {
+      "delta_pp": 40.689,
+      "ci95_pp": [
+        40.2612,
+        41.1169
+      ]
+    }
+  },
+  "by_condition": {
+    "normal": {
+      "v3": 0.3365614,
+      "warm": 0.4484049,
+      "learned": 0.544515,
+      "vs_v3": {
+        "delta_pp": 20.7954,
+        "ci95_pp": [
+          19.4996,
+          22.0911
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 9.611,
+        "ci95_pp": [
+          8.5468,
+          10.6753
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 19.7428,
+        "ci95_pp": [
+          18.5475,
+          20.9382
+        ]
+      }
+    },
+    "short_gold": {
+      "v3": 0.1394857,
+      "warm": 0.4523926,
+      "learned": 0.4551324,
+      "vs_v3": {
+        "delta_pp": 31.5647,
+        "ci95_pp": [
+          30.2609,
+          32.8684
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 0.274,
+        "ci95_pp": [
+          -0.3045,
+          0.8525
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 42.0492,
+        "ci95_pp": [
+          40.7604,
+          43.3379
+        ]
+      }
+    },
+    "construction": {
+      "v3": 0.1155599,
+      "warm": 0.4444444,
+      "learned": 0.8691135,
+      "vs_v3": {
+        "delta_pp": 75.3554,
+        "ci95_pp": [
+          74.5839,
+          76.1268
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 42.4669,
+        "ci95_pp": [
+          41.7633,
+          43.1705
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 55.5556,
+        "ci95_pp": [
+          55.5556,
+          55.5556
+        ]
+      }
+    },
+    "range_only": {
+      "v3": 0.286377,
+      "warm": 0.4444444,
+      "learned": 0.8786621,
+      "vs_v3": {
+        "delta_pp": 59.2285,
+        "ci95_pp": [
+          58.6191,
+          59.8379
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 43.4218,
+        "ci95_pp": [
+          42.7507,
+          44.0928
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 55.5556,
+        "ci95_pp": [
+          55.5556,
+          55.5556
+        ]
+      }
+    },
+    "missing_tech": {
+      "v3": 0.2604709,
+      "warm": 0.4440104,
+      "learned": 0.5249837,
+      "vs_v3": {
+        "delta_pp": 26.4513,
+        "ci95_pp": [
+          25.1533,
+          27.7493
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 8.0973,
+        "ci95_pp": [
+          7.166,
+          9.0286
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 30.542,
+        "ci95_pp": [
+          29.3229,
+          31.7611
+        ]
+      }
+    }
+  },
+  "by_layout": {
+    "duel": {
+      "v3": 0.1562012,
+      "warm": 0.5023926,
+      "learned": 0.7644531,
+      "vs_v3": {
+        "delta_pp": 60.8252,
+        "ci95_pp": [
+          60.0807,
+          61.5697
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 26.2061,
+        "ci95_pp": [
+          25.7015,
+          26.7106
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 44.4775,
+        "ci95_pp": [
+          43.8476,
+          45.1075
+        ]
+      },
+      "by_seed_vs_v3_pp": [
+        60.1074,
+        60.9033,
+        60.7031,
+        60.8984,
+        60.2881
+      ]
+    },
+    "two_teams": {
+      "v3": 0.1771973,
+      "warm": 0.5005859,
+      "learned": 0.7257813,
+      "vs_v3": {
+        "delta_pp": 54.8584,
+        "ci95_pp": [
+          54.1185,
+          55.5983
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 22.5195,
+        "ci95_pp": [
+          22.0583,
+          22.9808
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 38.8965,
+        "ci95_pp": [
+          38.2478,
+          39.5451
+        ]
+      }
+    },
+    "outnumbered": {
+      "v3": 0.0655762,
+      "warm": 0.0656738,
+      "learned": 0.1318359,
+      "vs_v3": {
+        "delta_pp": 6.626,
+        "ci95_pp": [
+          6.4123,
+          6.8396
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 6.6162,
+        "ci95_pp": [
+          6.4034,
+          6.829
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 24.1406,
+        "ci95_pp": [
+          23.5067,
+          24.7746
+        ]
+      }
+    },
+    "three_way": {
+      "v3": 0.3496745,
+      "warm": 0.3372396,
+      "learned": 0.4732096,
+      "vs_v3": {
+        "delta_pp": 12.3535,
+        "ci95_pp": [
+          11.3195,
+          13.3875
+        ]
+      },
+      "vs_warm": {
+        "delta_pp": 13.597,
+        "ci95_pp": [
+          12.7523,
+          14.4417
+        ]
+      },
+      "vs_v3_opponent_v3": {
+        "delta_pp": 38.693,
+        "ci95_pp": [
+          37.7821,
+          39.604
+        ]
+      }
+    }
+  },
+  "passed": true
+}

@@ -1,0 +1,91 @@
+{
+  "job": "ppo-lines",
+  "phase": "completed",
+  "verified": 5,
+  "step": 1800,
+  "target": 1800,
+  "percent": 100.0,
+  "seeds": [
+    {
+      "seed": 8101,
+      "phase": "completed",
+      "step": 360,
+      "target": 360,
+      "updated": 1797710372.1869185,
+      "last": {
+        "step": 360,
+        "loss": 0.05300582945346832,
+        "entropy": 0.053478993475437164,
+        "sampled_margin": 0.3682088851928711,
+        "value_mse": 0.21553152799606323
+      },
+      "games_s": 23511.434288192435,
+      "peak_mib": 137
+    },
+    {
+      "seed": 8201,
+      "phase": "completed",
+      "step": 360,
+      "target": 360,
+      "updated": 1797710401.5295727,
+      "last": {
+        "step": 360,
+        "loss": 0.05455669015645981,
+        "entropy": 0.045454006642103195,
+        "sampled_margin": 0.3825068771839142,
+        "value_mse": 0.22059449553489685
+      },
+      "games_s": 25157.476084043537,
+      "peak_mib": 137
+    },
+    {
+      "seed": 8301,
+      "phase": "completed",
+      "step": 360,
+      "target": 360,
+      "updated": 1797710430.7016602,
+      "last": {
+        "step": 360,
+        "loss": 0.05314115434885025,
+        "entropy": 0.04396044462919235,
+        "sampled_margin": 0.40633755922317505,
+        "value_mse": 0.21505343914031982
+      },
+      "games_s": 25306.823644818694,
+      "peak_mib": 137
+    },
+    {
+      "seed": 8401,
+      "phase": "completed",
+      "step": 360,
+      "target": 360,
+      "updated": 1797710460.1859276,
+      "last": {
+        "step": 360,
+        "loss": 0.04993373528122902,
+        "entropy": 0.05617284029722214,
+        "sampled_margin": 0.37909671664237976,
+        "value_mse": 0.20226959884166718
+      },
+      "games_s": 25050.179325937755,
+      "peak_mib": 137
+    },
+    {
+      "seed": 8501,
+      "phase": "completed",
+      "step": 360,
+      "target": 360,
+      "updated": 1797710490.1966012,
+      "last": {
+        "step": 360,
+        "loss": 0.05264485999941826,
+        "entropy": 0.036041758954524994,
+        "sampled_margin": 0.3587411642074585,
+        "value_mse": 0.2121521681547165
+      },
+      "games_s": 24620.39949369242,
+      "peak_mib": 137
+    }
+  ],
+  "archive_sha256": "036a3c186c27c0c078ae73b9c6f95785c6e2ae8257e07bf1b93766a6e382936f"
+}
