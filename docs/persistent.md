@@ -20,10 +20,34 @@
 
 ## 已有工具
 
-在仓库根目录执行以下命令。第一条列出任务，第二条生成本次 GPU 复验笔记本。
+在同一个 GPU 会话中打开[复训笔记本](https://colab.research.google.com/github/Halo103109/AOE2_BOT/blob/main/training/selfplay.ipynb)。选择一组任务，按顺序执行。每次只跑这一组，五个种子串行。预检或恢复失败时停止，确认报错和摘要后再继续。切换任务时重跑第一格和准备格。无需连接云盘或本机游戏。
+
+| 任务 | 每种子预算 | 预检和后续评估 |
+|---|---:|---|
+| raid-confirm | 3,000 × 8,192 个局面 | 200 步试跑、断点恢复，[独立随机流](raid-protocol.md) |
+| raid-duration | 3,000 × 8,192 个局面 | 同上，[改变迟到惩罚时长](raid-robustness.md) |
+| ppo-production | 320 × 2,048 局 | 轨迹对照、恢复一致，[通用生产](production-results.md) |
+| ppo-crowd | 320 × 2,048 局 | 另加三种选敌条件，[多人混战](crowd-results.md) |
+
+每次运行从[清单](../training/studies.json)指定的 Git 版本读取所需文件，逐文件校验 SHA-256，保留独立临时目录。只有在同一个内核和任务目录还在时，才能直接续跑有效断点。笔记本不会开新窗口，不同时启动多组训练，也不会替用户开启付费。GPU 型号、PyTorch 和 NumPy 版本会影响数值复现。固定了代码、输入和种子，不保证不同设备的浮点结果逐位相等。
+
+在仓库根目录可生成预选某组的笔记本、检查训练包或监视可访问的运行目录。多种子状态会汇总计数、进度、最近指标和活动种子的剩余时间。训练包还会打印归档摘要。核对版本、来源指纹、种子、步数、训练端重载标记和目录项。仍需通过对应评估程序复核权重及独立表现。
 
 ```powershell
 python -m training.colab_jobs
+python -m training.colab_jobs --job ppo-crowd --prepare
+python -m training.colab_jobs --job ppo-crowd --status build/colab/ppo-crowd.zip
+python -m training.colab_jobs --job ppo-crowd --status <运行目录> --watch 30
+python -m tools.check_studies       # 使用本地 Git 历史复核依赖清单
+python -m tools.check_studies --cpu # 另需 NumPy 和 PyTorch，在全新目录中测试依赖与恢复
+python -m training.studies          # 修改清单后重新生成仓库内的复训笔记本
+```
+
+## 早期单种子复验
+
+早期探索样本不计入上面的正式比较。以下命令保留用于重现单种子实验。
+
+```powershell
 python -m training.colab_jobs --job raid-replication --prepare
 ```
 

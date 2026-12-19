@@ -1,0 +1,117 @@
+[
+  {
+    "id": "raid-confirm",
+    "question": "回防收益能否在独立随机流的五个种子上复现？",
+    "route": "colab",
+    "accept": "按 docs/raid-protocol.md 的冻结分组复核收益与尾部。",
+    "config": {
+      "version": "raid-v1",
+      "batch": 8192
+    },
+    "seeds": [
+      47000,
+      48000,
+      49000,
+      50000,
+      51000
+    ],
+    "target": 3000,
+    "revision": "6e760e83c40553e29ea6b7fbf45df658385e0ba2",
+    "files": {
+      "training/raid_gpu.py": "88f65099fd1c37d4d0aa261029fe7581feba92fd0927b2bd4ec9da7d328f3d76",
+      "training/raid_confirm.py": "e47ae92de10a3c636069516ce9feee7bfa396edd994f8ed6a26b1be134bcaf68"
+    },
+    "entry": "from training.raid_confirm import run\nrun('raid-confirm')"
+  },
+  {
+    "id": "raid-duration",
+    "question": "延长迟到惩罚后回防策略是否仍然稳健？",
+    "route": "colab",
+    "accept": "按 docs/raid-robustness.md 核对不同惩罚时长及代价。",
+    "config": {
+      "version": "raid-v2",
+      "batch": 8192
+    },
+    "seeds": [
+      47000,
+      48000,
+      49000,
+      50000,
+      51000
+    ],
+    "target": 3000,
+    "revision": "b762765682a65d6653870d657eacc01b52e2cc9e",
+    "files": {
+      "training/raid_gpu.py": "da776e423c3e4dc716fdb40c7a0741fcc94a1085e53d99686043011084d992e3",
+      "training/raid_confirm.py": "1d93207350dfd3a8ff763d40376c7bf13a6b26bdf642705293c3919feb46510c"
+    },
+    "entry": "from training.raid_confirm import run\nrun('raid-duration', mixed=True)"
+  },
+  {
+    "id": "ppo-production",
+    "question": "延迟情报和原生可见输入下，哪种生产与转型策略更稳健？",
+    "route": "colab",
+    "accept": "按 docs/production-protocol.md 做保留集和逐布局配对测试。",
+    "config": {
+      "version": "production-ppo-v3",
+      "batch": 2048,
+      "source": "8800d4c15181022a089af982c65997b894ad148e2c36400166135342d1b3218a"
+    },
+    "seeds": [
+      6101,
+      6201,
+      6301,
+      6401,
+      6501
+    ],
+    "target": 320,
+    "revision": "b77f5df8db9da359e9db24d5ed76d3d527a01919",
+    "files": {
+      "training/campaign.py": "53842c512048993c447cf42be0a36b9d5920359f0ff77218908b2e695bd676e8",
+      "training/train_campaign.py": "f18c24b0e1b6a37d0c7a5104ea30cf9f628f1911880389d7b2a15680ed272514",
+      "training/campaign_tensor.py": "a569aa2918faf452924662feee2a259b3cb1d41afde805c2fc611ebeb7b82e24",
+      "training/check_tensor.py": "bc24262dc9f35b64134870cc68dca9f54102e96942820d3f9ac6503f51f40aa5",
+      "training/ppo.py": "b1a32f819a8e58bc4e17adb89e1772fc64af71d19b6bfd72e1dbfe17ade48475",
+      "training/production.py": "08f235e854040127f86d4abc3424b4b787eedaca41bc6ba6b61a23c05ecb7820",
+      "experiments/campaign-v2/inputs.json": "c2dbc4e1a33728b03afddcc0f82a66c9a0c296f04d6dafe308e583b87c6c59ef",
+      "experiments/counters-v1/policy.json": "6f6b5eb855903d273e468b3cd9ed79c84ec5165babfcb5ee912428154741d9a3"
+    },
+    "entry": "from training.ppo import train_gpu\ntrain_gpu()"
+  },
+  {
+    "id": "ppo-crowd",
+    "question": "多人无盟友时能否改善通用生产策略的退步？",
+    "route": "colab",
+    "accept": "按 docs/crowd-protocol.md 检查三项下界。",
+    "config": {
+      "version": "crowd-ppo-v1",
+      "batch": 2048,
+      "source": "71486e55e5100c634ede61c2d2abd5e6cc3ba506c7bd785caf9b1ac3a0f2f643"
+    },
+    "seeds": [
+      7107,
+      7207,
+      7307,
+      7407,
+      7507
+    ],
+    "target": 320,
+    "revision": "7a23cb98ce5e46f4235987cca5b18171ca2dd983",
+    "files": {
+      "training/campaign.py": "53842c512048993c447cf42be0a36b9d5920359f0ff77218908b2e695bd676e8",
+      "training/train_campaign.py": "f18c24b0e1b6a37d0c7a5104ea30cf9f628f1911880389d7b2a15680ed272514",
+      "training/campaign_tensor.py": "a569aa2918faf452924662feee2a259b3cb1d41afde805c2fc611ebeb7b82e24",
+      "training/check_tensor.py": "bc24262dc9f35b64134870cc68dca9f54102e96942820d3f9ac6503f51f40aa5",
+      "training/ppo.py": "a67803f37e17db08d89d6806165c896c13775aa0f14f3e41c757420f484ad6a5",
+      "training/production.py": "08f235e854040127f86d4abc3424b4b787eedaca41bc6ba6b61a23c05ecb7820",
+      "experiments/campaign-v2/inputs.json": "c2dbc4e1a33728b03afddcc0f82a66c9a0c296f04d6dafe308e583b87c6c59ef",
+      "experiments/counters-v1/policy.json": "6f6b5eb855903d273e468b3cd9ed79c84ec5165babfcb5ee912428154741d9a3",
+      "training/crowd.py": "de04d9103c6cdb92cf254ebad37036fb274721050a8917f82ae1d87affbba6a7",
+      "training/crowd_ppo.py": "c6e137b6f290045120dce031c1b9bf63c621089bfd8a6ae10444e47b741eb820",
+      "experiments/campaign-v3/policy.json": "617453c9a2248060f06d188f5e710fc37a6fa16c9395343417d7fae1ee746673",
+      "training/matches.py": "d515ed80bc4a16662e293a2ffa69f987550b0ee449126fd8dd037f0b4df22a32",
+      "experiments/campaign-v2/policy.json": "9967a7e64b4b598be53aa7125d73d5a1038c2868aa4f66dbcabcb3aee90c7a28"
+    },
+    "entry": "from training.crowd_ppo import main\nmain()"
+  }
+]

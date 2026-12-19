@@ -7,13 +7,15 @@ import sys
 import time
 from zipfile import BadZipFile, ZipFile
 
+from training.studies import notebook, snapshot, studies
+
 ROOT = Path(__file__).resolve().parents[1]
 QUEUE = Path(__file__).with_name('jobs.json')
 ARTIFACTS = ('last.pt', 'best.pt', 'metrics.jsonl')
 
 
 def jobs():
-    items = json.loads(QUEUE.read_text(encoding='utf8'))
+    items = json.loads(QUEUE.read_text(encoding='utf8')) + studies()
     index = {j['id']: j for j in items}
     if len(index) != len(items):
         raise ValueError('duplicate job id')
@@ -22,6 +24,8 @@ def jobs():
 
 def prepare(job):
     """Create a notebook for the existing CUDA trainer, with matching pilot and resume settings."""
+    if 'seeds' in job:
+        return notebook(job['id'])
     if job['route'] != 'colab' or job['config']['version'] != 'raid-v1':
         raise ValueError('job has no supported GPU trainer yet')
     params = {key: job['config'][key] for key in ('seed', 'batch')}
@@ -118,14 +122,18 @@ def main():
             parser.error('choose a Colab job')
         while True:
             try:
-                state, artifacts = read_status(args.status)
-                info = progress(state, artifacts, job)
+                if job and 'seeds' in job:
+                    info = snapshot(job, args.status)
+                else:
+                    state, artifacts = read_status(args.status)
+                    info = progress(state, artifacts, job)
             except (OSError, BadZipFile, KeyError, ValueError, TypeError) as exc:
                 print(json.dumps({'phase': 'unavailable', 'error': str(exc)}), flush=True)
                 raise SystemExit(2)
             info['source'] = 'archive' if args.status.suffix == '.zip' else 'file'
             print(json.dumps(info, ensure_ascii=False), flush=True)
-            if not args.watch or info['phase'] not in ('starting', 'initializing', 'running'):
+            if not args.watch or info['phase'] not in ('starting', 'initializing', 'running', 'partial',
+                                                       'pending', 'pilot_complete'):
                 break
             time.sleep(args.watch)
     else:
