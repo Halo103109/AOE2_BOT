@@ -1,0 +1,123 @@
+{
+  "aoe2-archer-rush-build-order": {
+    "tc_idle": "00:00 (0.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "07:05",
+      "clicked advance_castle_age": null,
+      "completed train_archer x4": null,
+      "completed train_archer x8": null
+    },
+    "warnings": [
+      "HOUSED",
+      "INSUFFICIENT_RESOURCES",
+      "INSUFFICIENT_RESOURCES"
+    ]
+  },
+  "aoe2-fast-castle-classic": {
+    "tc_idle": "00:00 (0.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "09:35",
+      "clicked advance_castle_age": "12:35"
+    },
+    "warnings": [
+      "INSUFFICIENT_RESOURCES"
+    ]
+  },
+  "aoe2-fast-castle-deer": {
+    "tc_idle": "00:00 (0.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "08:45",
+      "clicked advance_castle_age": "11:45"
+    },
+    "warnings": [
+      "INSUFFICIENT_RESOURCES"
+    ]
+  },
+  "aoe2-maa-into-archer-old": {
+    "tc_idle": "00:03 (3.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "07:55",
+      "clicked advance_castle_age": "18:53",
+      "completed train_archer x4": "12:31",
+      "completed train_archer x20": null
+    },
+    "warnings": [
+      "NO_UNIT_AVAILABLE",
+      "INSUFFICIENT_RESOURCES",
+      "HOUSED",
+      "HOUSED",
+      "HOUSED"
+    ]
+  },
+  "aoe2-market-castle-rush": {
+    "tc_idle": "00:00 (0.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "06:40",
+      "completed advance_feudal_age": "08:50",
+      "clicked advance_castle_age": "09:40"
+    },
+    "warnings": [
+      "NO_UNIT_AVAILABLE",
+      "RESOURCE_FULL"
+    ]
+  },
+  "aoe2-mongol-scout-rush": {
+    "tc_idle": "01:20 (80.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "05:50",
+      "clicked advance_castle_age": null,
+      "completed train_scout_cavalry x3": null
+    },
+    "warnings": [
+      "NO_UNIT_AVAILABLE",
+      "INSUFFICIENT_RESOURCES",
+      "INSUFFICIENT_RESOURCES",
+      "HOUSED",
+      "INSUFFICIENT_RESOURCES",
+      "HOUSED"
+    ]
+  },
+  "aoe2-scout-build-order": {
+    "tc_idle": "00:00 (0.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "06:40",
+      "clicked advance_castle_age": null,
+      "completed train_scout_cavalry x3": "11:01"
+    },
+    "warnings": [
+      "NO_UNIT_AVAILABLE",
+      "NO_UNIT_AVAILABLE",
+      "INSUFFICIENT_RESOURCES",
+      "INSUFFICIENT_RESOURCES"
+    ]
+  },
+  "aoe2-water-fire-galley-open": {
+    "tc_idle": "00:00 (0.00s)",
+    "max_debt": 0.0,
+    "goals": {
+      "clicked advance_feudal_age": "07:05",
+      "clicked advance_castle_age": null,
+      "completed train_fire_galley x2": null,
+      "completed train_galley x5": null
+    },
+    "warnings": [
+      "INSUFFICIENT_RESOURCES",
+      "INSUFFICIENT_RESOURCES",
+      "INSUFFICIENT_RESOURCES",
+      "INSUFFICIENT_RESOURCES",
+      "RESOURCE_FULL",
+      "INSUFFICIENT_RESOURCES",
+      "INSUFFICIENT_RESOURCES",
+      "RESOURCE_FULL",
+      "RESOURCE_FULL",
+      "INSUFFICIENT_RESOURCES"
+    ]
+  }
+}

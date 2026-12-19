@@ -1,0 +1,252 @@
+{
+  "units": [
+    "knight",
+    "pikeman",
+    "crossbowman",
+    "elite_skirmisher"
+  ],
+  "n_static_signals": 100,
+  "n_source_rules": 87,
+  "n_duels": 192,
+  "data_patch": 188329,
+  "seed": 103109,
+  "episodes": 10000,
+  "rounds": 8,
+  "train_budgets": [
+    540,
+    675,
+    810,
+    945,
+    1080,
+    1215,
+    1350,
+    1485
+  ],
+  "test_budgets": [
+    600,
+    900,
+    1200,
+    1500
+  ],
+  "native_counts": null,
+  "repeats": 10,
+  "exact_matches_to_direct": {
+    "250": {
+      "cold_league": 1,
+      "self_play": 0,
+      "learned": 2
+    },
+    "10000": {
+      "cold_league": 10,
+      "self_play": 0,
+      "learned": 10
+    }
+  },
+  "policies": {
+    "initial": {
+      "reply": {
+        "knight": "pikeman",
+        "pikeman": "pikeman",
+        "crossbowman": "elite_skirmisher",
+        "elite_skirmisher": "elite_skirmisher"
+      },
+      "logits": [
+        [
+          0.0,
+          3.583519,
+          -0.693147,
+          -1.386294
+        ],
+        [
+          -2.639057,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          -2.302585,
+          -0.693147,
+          3.044522
+        ],
+        [
+          0.0,
+          0.0,
+          -2.397895,
+          0.693147
+        ]
+      ],
+      "mean_hp_margin": {
+        "prior": -0.00187,
+        "knight": 0.56559,
+        "pikeman": 0.05621,
+        "crossbowman": 0.6819,
+        "elite_skirmisher": 0.0129
+      }
+    },
+    "direct": {
+      "reply": {
+        "knight": "pikeman",
+        "pikeman": "crossbowman",
+        "crossbowman": "elite_skirmisher",
+        "elite_skirmisher": "knight"
+      },
+      "logits": [
+        [
+          0.0,
+          0.868339,
+          -0.822101,
+          -0.942104
+        ],
+        [
+          -0.868339,
+          0.0,
+          0.47205,
+          0.258427
+        ],
+        [
+          0.822101,
+          -0.47205,
+          0.0,
+          0.917263
+        ],
+        [
+          0.942104,
+          -0.258427,
+          -0.917263,
+          0.0
+        ]
+      ],
+      "mean_hp_margin": {
+        "prior": -0.00601,
+        "knight": 0.56961,
+        "pikeman": 0.32544,
+        "crossbowman": 0.72153,
+        "elite_skirmisher": 0.63059
+      }
+    },
+    "cold_league": {
+      "reply": {
+        "knight": "pikeman",
+        "pikeman": "crossbowman",
+        "crossbowman": "elite_skirmisher",
+        "elite_skirmisher": "knight"
+      },
+      "logits": [
+        [
+          -1.528748,
+          5.615716,
+          -2.011238,
+          -2.075729
+        ],
+        [
+          -3.134494,
+          0.262442,
+          3.626705,
+          -0.754653
+        ],
+        [
+          1.961376,
+          -2.753363,
+          -2.26913,
+          3.061117
+        ],
+        [
+          5.121131,
+          -1.053071,
+          -2.422889,
+          -1.645172
+        ]
+      ],
+      "mean_hp_margin": {
+        "prior": -0.00601,
+        "knight": 0.56961,
+        "pikeman": 0.32544,
+        "crossbowman": 0.72153,
+        "elite_skirmisher": 0.63059
+      }
+    },
+    "self_play": {
+      "reply": {
+        "knight": "pikeman",
+        "pikeman": "pikeman",
+        "crossbowman": "elite_skirmisher",
+        "elite_skirmisher": "knight"
+      },
+      "logits": [
+        [
+          -0.890988,
+          5.701545,
+          -1.610822,
+          -1.695658
+        ],
+        [
+          -4.466512,
+          1.172385,
+          -0.055882,
+          0.710953
+        ],
+        [
+          -0.275307,
+          -2.373926,
+          -1.22113,
+          3.919155
+        ],
+        [
+          4.163458,
+          -1.678366,
+          -3.306249,
+          -0.883591
+        ]
+      ],
+      "mean_hp_margin": {
+        "prior": -0.00183,
+        "knight": 0.62112,
+        "pikeman": 0.03471,
+        "crossbowman": 0.6978,
+        "elite_skirmisher": 0.64603
+      }
+    },
+    "learned": {
+      "reply": {
+        "knight": "pikeman",
+        "pikeman": "crossbowman",
+        "crossbowman": "elite_skirmisher",
+        "elite_skirmisher": "knight"
+      },
+      "logits": [
+        [
+          -0.783152,
+          5.947428,
+          -1.668547,
+          -1.991652
+        ],
+        [
+          -4.186693,
+          -0.741597,
+          1.568686,
+          0.720545
+        ],
+        [
+          0.538781,
+          -2.739409,
+          -1.697629,
+          3.947048
+        ],
+        [
+          5.076044,
+          -2.017279,
+          -3.283381,
+          -1.480132
+        ]
+      ],
+      "mean_hp_margin": {
+        "prior": -0.00601,
+        "knight": 0.56961,
+        "pikeman": 0.32544,
+        "crossbowman": 0.72153,
+        "elite_skirmisher": 0.63059
+      }
+    }
+  }
+}
