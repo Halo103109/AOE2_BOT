@@ -24,6 +24,8 @@
 
 [Persistent 训练流程](docs/persistent.md)说明如何判断训练需求、使用用户提供的 Colab GPU 和跟踪训练进度。
 
+[实机日志与极难基准](docs/native-benchmark.md)区分脚本请求、游戏接单和完成，提供换边试跑与正式评测表。默认目标为本机简体中文的极难 Hardest。极限 Extreme 另测。
+
 ```powershell
 python -m unittest discover -s tests -v
 python -m tools.training_report   # 从已提交的索引、曲线和普通包再生离线看板

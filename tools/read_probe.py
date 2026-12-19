@@ -62,7 +62,7 @@ def valid_roster(data):
     return data['mode'] == (2 if seven else 1 if mutual == others >= 4 else 0)
 
 
-def read_records(lines, urgent=False):
+def packets(lines):
     """Fail closed on truncated or interleaved packets rather than guessing a sender."""
     values, fields, version = [], (), None
     for i, line in enumerate(lines, 1):
@@ -87,8 +87,7 @@ def read_records(lines, urgent=False):
                         and 3 <= record['usize'] <= 6 and record['uunit'] in (38, 24, 358, 93, 4, 6, 7)
                         and min(record['utime'], record['ux'], record['uy']) >= 0):
                     raise ValueError(f'log line {i}: inconsistent relief packet')
-                if urgent:
-                    yield record
+                yield record
                 values = []
                 continue
             codes = CODES
@@ -107,11 +106,16 @@ def read_records(lines, urgent=False):
                     and valid_mode and record['time'] >= 0 and record['sent'] in codes
                     and codes[record['sent']] == record['choice']):
                 raise ValueError(f'log line {i}: inconsistent {version} packet')
-            if not urgent:
-                yield record
+            yield record
             values = []
     if values:
         raise ValueError('log ended mid-packet')
+
+
+def read_records(lines, urgent=False):
+    for record in packets(lines):
+        if ('urgent' in record) == urgent:
+            yield record
 
 
 if __name__ == '__main__':

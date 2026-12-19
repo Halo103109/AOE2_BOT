@@ -2,6 +2,8 @@
 
 当前所有结果来自离线模拟和生成文件的读回。此清单没有已完成的游戏实测。开始前确认有使用游戏前台的授权，不影响用户当前对局。先选[静态候选](sentry-results.md)的一个版本并固定 ZIP 摘要、游戏 Build ID 和模组加载顺序。
 
+[日志核对与极难基准工具](native-benchmark.md)可生成逐命令观察表和换边评测表。按本机语言资源，“极难”为 Hardest，“极限”为 Extreme。两组不能混算。
+
 ## 第一步，加载和回退
 
 1. 从游戏的模组管理打开本机模组目录。在 `mods/local` 新建独立目录并解压。预期结构形如 `mods/local/AOE2_BOT-Commanders/resources/_common/ai/AB-Khan.per`，同目录有同名空白 `.ai`。不要覆盖 Steam 的游戏文件。游戏实际搜索目录和下拉菜单仍待核实。

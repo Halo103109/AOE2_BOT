@@ -9,6 +9,7 @@ from league import ARMIES, NAMES, ROOT, save
 CLOCK, NEXT, OBS = 15841, 15842, 15843
 FIELDS = ["start", "seconds", "target", "enemy_id"] + NAMES + ["end"]
 IDS = {name: uid for name, _, _, uid in ARMIES}
+DIFFICULTIES = {"hardest": "DIFFICULTY-HARDEST", "extreme": "DIFFICULTY-EXTREME"}
 
 
 def rule(facts, actions):
@@ -46,7 +47,9 @@ def overlay(reply=None):
     return "\n".join(rules)
 
 
-def wrapper(game, extra):
+def wrapper(game, extra, difficulty="hardest"):
+    if difficulty not in DIFFICULTIES:
+        raise ValueError("Choose hardest or extreme")
     common = game / "resources/_common"
     entry = (common / "drs/gamedata_x2/PromiDE.per2").read_text(encoding="utf-8-sig")
     # Only reference the installed modules. Keep outputs local.
@@ -63,22 +66,22 @@ def wrapper(game, extra):
             body = ref.read_text(encoding="utf8", errors="replace")
             if re.search(r"\b1584[123]\b", body):
                 raise ValueError(f"Possible Goal collision: {ref.name}")
-    return entry.replace(marker, marker + "\n#load-if-defined DIFFICULTY-EXTREME\n"
+    return entry.replace(marker, marker + f"\n#load-if-defined {DIFFICULTIES[difficulty]}\n"
                           + extra + "#end-if\n")
 
 
-def generate(game, out, policy):
+def generate(game, out, policy, difficulty="hardest"):
     dest = out / "AoeBotLab/resources/_common/ai"
     dest.mkdir(parents=True, exist_ok=True)
     variants = {"ABTeacher": None, "ABPrior": policy["initial"]["reply"],
                 "ABStudent": policy["learned"]["reply"]}
     for name, reply in variants.items():
-        script = wrapper(game, overlay(reply))
+        script = wrapper(game, overlay(reply), difficulty)
         if script.count("(") != script.count(")") or max(map(len, script.splitlines())) > 255:
             raise ValueError("Invalid script layout")
         (dest / (name + ".per")).write_text(script, encoding="ascii")
         (dest / (name + ".ai")).write_bytes(b"")
-    print(dest)
+    print(dest, DIFFICULTIES[difficulty])
 
 
 def parse_log(lines):
@@ -118,16 +121,19 @@ def main():
     source.add_argument("--game", type=Path)
     source.add_argument("--log", type=Path, help="Parse labelled DE log lines only")
     parser.add_argument("--out", type=Path, default=ROOT / "build")
+    parser.add_argument("--difficulty", choices=DIFFICULTIES,
+                        help="Hardest by default when generating. Log annotations must be explicitly supplied.")
     args = parser.parse_args()
     if args.game:
         policy = json.loads((args.out / "policy.json").read_text(encoding="utf8"))
-        generate(args.game, args.out, policy["policies"])
+        generate(args.game, args.out, policy["policies"], args.difficulty or "hardest")
     else:
         with args.log.open(encoding="utf8", errors="replace") as handle:
             rows, dropped = parse_log(handle)
         if not rows:
             parser.error("No complete ABTeacher samples found")
         save(args.out / "native-intents.json", dict(source="ABTeacher goal snapshots",
+             reported_difficulty=args.difficulty or "unknown",
              dropped_fragments=dropped, rows=rows))
         print(len(rows), "snapshots,", dropped, "invalid fragments")
 

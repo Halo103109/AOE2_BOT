@@ -95,6 +95,14 @@ class LabTest(unittest.TestCase):
             self.assertEqual(len(list(files.glob("*.ai"))), 3)
             self.assertEqual(len(list(files.glob("*.per"))), 3)
             self.assertIn("(goal 15843 358)", (files / "ABStudent.per").read_text())
+            for file in files.glob("*.per"):
+                script = file.read_text()
+                self.assertIn("#load-if-defined DIFFICULTY-HARDEST\n", script)
+                self.assertNotIn("DIFFICULTY-EXTREME", script)
+            alternate = generate.wrapper(base / "game", generate.overlay(), "extreme")
+            self.assertIn("DIFFICULTY-EXTREME", alternate)
+            self.assertNotIn("DIFFICULTY-HARDEST", alternate)
+            self.assertRaises(ValueError, generate.wrapper, base / "game", "", "hard")
             self.assertEqual(loader.read_text(), entry)
             (common / "ai/Promisory/units.per").write_text("(set-goal 15842 1)")
             with self.assertRaises(ValueError):
