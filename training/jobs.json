@@ -7,26 +7,27 @@
     "config": {"version": "raid-v1", "seed": 20261220, "batch": 8192},
     "target": 3000,
     "baseline": "training/raid-v1.csv",
-    "accept": "断点恢复校验通过，test.gain 和 stress.gain 均大于零。仅作为复现证据。"
+    "accept": "断点恢复校验通过，test.gain 和 stress.gain 均大于零。已完成的单种子探索与后续五种子试验分开，勿计入正式总量。"
   },
   {
     "id": "mixed-teams",
     "question": "单挑策略在 2v1、混编和自由混战里是否需要学习选敌或协防？",
     "route": "evaluate",
-    "baseline": "experiments/campaign-v2/policy.json",
-    "accept": "先按阵营和人数分开换位评测。已有环境只能自动选敌，先补可控动作与观测，再决定是否安排 GPU 自博弈。"
+    "baseline": "experiments/sentry-v1/zip-battle.json",
+    "accept": "已比较换位、三类选敌和多队布局。先在真实引擎核对短警报、真假接触和两路同时到场，未校准前保留现有模型。"
   },
   {
     "id": "production",
     "question": "经济和兵种转型是否需要更复杂的策略？",
     "route": "evaluate",
-    "baseline": "experiments/campaign-v2/results.json",
-    "accept": "先用 CPU 复跑五种子基准，按骑士对局、生产闲置和资源结余定位问题。只有新增问题、数据和评价标准明确时才扩展训练。"
+    "baseline": "experiments/sentry-v1/tempo.json",
+    "accept": "已验证四种 PPO 训练入口。增加决策频率仍未扭转两路同时进攻。下一步先检查实机接受、队列占用和防御建筑，取得新观察后再决定是否复训。"
   },
   {
     "id": "personality",
     "question": "如何保留名将差异和履约底线？",
     "route": "rules",
-    "accept": "以显式规则保留人格约束，配对测试其代价。只有行动后果估计纳入学习。"
+    "baseline": "experiments/pending-v1/identity.json",
+    "accept": "保留显式履约底线和已学到的队列判断。模型分类只衡量脚本差异，下一步用隐藏姓名、台词和文明的真人盲辨核对。"
   }
 ]

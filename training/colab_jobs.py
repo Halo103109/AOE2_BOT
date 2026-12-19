@@ -104,12 +104,19 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--prepare', action='store_true')
     group.add_argument('--status', type=Path)
+    group.add_argument('--overview', nargs='?', type=Path, const=ROOT/'build/colab',
+                       help='compare all verified runs with accessible job folders and ZIPs')
     parser.add_argument('--watch', type=int, default=0, help='seconds between live directory reads')
     args = parser.parse_args()
     job = index.get(args.job)
     if args.watch and (args.watch < 1 or not args.status or args.status.suffix == '.zip'):
         parser.error('watch requires a live directory or status.json')
-    if args.prepare:
+    if args.overview is not None:
+        if args.job:
+            parser.error('overview includes all multi-seed jobs')
+        from training.run_inventory import inventory
+        print(json.dumps(inventory(args.overview), ensure_ascii=False, indent=2))
+    elif args.prepare:
         if not job:
             parser.error('choose a job to prepare')
         book = prepare(job)

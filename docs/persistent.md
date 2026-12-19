@@ -38,8 +38,14 @@
 
 在仓库根目录可生成预选某组的笔记本、检查训练包或监视可访问的运行目录。多种子状态会汇总计数、进度、最近指标和活动种子的剩余时间。训练包还会打印归档摘要。核对版本、来源指纹、种子、步数、训练端重载标记和目录项。仍需通过对应评估程序复核权重及独立表现。
 
+优先用 `--overview` 核对七项任务。可指定一个父目录，下面按任务编号放置同名 ZIP 或运行文件夹，每份运行文件夹下再按种子编号分目录。默认查看 `build/colab`。历史记录、手头实际匹配的归档和可访问的运行中种子分开统计。新克隆的仓库可以有 35 条历史记录和 0 份本地训练包。结果中的 `observed_running` 只描述可见目录，不能证明云端 GPU 是否仍在使用。
+
+若出现 `inspect_overlap`，先核对重复的心跳与实际会话。遇到 `inspect_runtime` 或 `review_archive`，核对已有任务和新归档，不重复启动。若为 `evaluate_before_retraining`，先看[下一步评估任务](../training/jobs.json)，确认需要新数据或新决策。总览命令本身不会启动训练、购买算力或写入文件。
+
 ```powershell
 python -m training.colab_jobs
+python -m training.colab_jobs --overview
+python -m training.colab_jobs --overview <包含各任务目录或归档的父目录>
 python -m training.colab_jobs --job ppo-crowd --prepare
 python -m training.colab_jobs --job ppo-crowd --status build/colab/ppo-crowd.zip
 python -m training.colab_jobs --job ppo-crowd --status <运行目录> --watch 30
