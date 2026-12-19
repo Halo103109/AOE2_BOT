@@ -1,0 +1,2040 @@
+{
+  "dataset": "5d6cda1536e3c62681cb234a67561ff16d31a8926861908442ca4b2c83dfef07",
+  "outcomes_sha256": "68a4108bbc2cae8beea6770d7478b55604d08425ea60d548f09485bec351c8a0",
+  "min_leaf": 96,
+  "depth": 6,
+  "trees": {
+    "eight": {
+      "n": 49152,
+      "key": "contact",
+      "cut": 0,
+      "left": {
+        "n": 30717,
+        "key": "margin",
+        "cut": 17,
+        "left": {
+          "n": 21361,
+          "key": "margin",
+          "cut": 7,
+          "left": {
+            "n": 13358,
+            "key": "road",
+            "cut": 28,
+            "left": {
+              "n": 8243,
+              "key": "road",
+              "cut": 17,
+              "left": {
+                "n": 1781,
+                "key": "choke",
+                "cut": 0,
+                "left": {
+                  "n": 946,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 835,
+                  "wait": 2
+                }
+              },
+              "right": {
+                "n": 6462,
+                "key": "woodcutters",
+                "cut": 3,
+                "left": {
+                  "n": 1196,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 5266,
+                  "wait": 2
+                }
+              }
+            },
+            "right": {
+              "n": 5115,
+              "key": "choke",
+              "cut": 0,
+              "left": {
+                "n": 3192,
+                "key": "margin",
+                "cut": 3,
+                "left": {
+                  "n": 2660,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 532,
+                  "wait": 2
+                }
+              },
+              "right": {
+                "n": 1923,
+                "key": "guards",
+                "cut": 1,
+                "left": {
+                  "n": 1177,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 746,
+                  "wait": 2
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 8003,
+            "key": "guards",
+            "cut": 0,
+            "left": {
+              "n": 3237,
+              "key": "choke",
+              "cut": 0,
+              "left": {
+                "n": 2131,
+                "key": "margin",
+                "cut": 11,
+                "left": {
+                  "n": 842,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 1289,
+                  "wait": 10
+                }
+              },
+              "right": {
+                "n": 1106,
+                "key": "woodcutters",
+                "cut": 4,
+                "left": {
+                  "n": 294,
+                  "wait": 8
+                },
+                "right": {
+                  "n": 812,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 4766,
+              "key": "choke",
+              "cut": 0,
+              "left": {
+                "n": 3220,
+                "key": "guards",
+                "cut": 1,
+                "left": {
+                  "n": 1074,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 2146,
+                  "wait": 4
+                }
+              },
+              "right": {
+                "n": 1546,
+                "key": "guards",
+                "cut": 1,
+                "left": {
+                  "n": 509,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 1037,
+                  "wait": 2
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "n": 9356,
+          "key": "guards",
+          "cut": 2,
+          "left": {
+            "n": 7525,
+            "key": "margin",
+            "cut": 22,
+            "left": {
+              "n": 2917,
+              "key": "choke",
+              "cut": 0,
+              "left": {
+                "n": 2106,
+                "key": "guards",
+                "cut": 0,
+                "left": {
+                  "n": 1064,
+                  "wait": 14
+                },
+                "right": {
+                  "n": 1042,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 811,
+                "key": "guards",
+                "cut": 1,
+                "left": {
+                  "n": 622,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 189,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 4608,
+              "key": "eta",
+              "cut": 41,
+              "left": {
+                "n": 261,
+                "key": "margin",
+                "cut": 24,
+                "left": {
+                  "n": 143,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 118,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 4347,
+                "key": "woodcutters",
+                "cut": 6,
+                "left": {
+                  "n": 1997,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 2350,
+                  "wait": 18
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 1831,
+            "key": "choke",
+            "cut": 0,
+            "left": {
+              "n": 1391,
+              "key": "woodcutters",
+              "cut": 5,
+              "left": {
+                "n": 508,
+                "key": "gold",
+                "cut": 98,
+                "left": {
+                  "n": 357,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 151,
+                  "wait": 4
+                }
+              },
+              "right": {
+                "n": 883,
+                "key": "reserve",
+                "cut": 0,
+                "left": {
+                  "n": 433,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 450,
+                  "wait": 4
+                }
+              }
+            },
+            "right": {
+              "n": 440,
+              "key": "woodcutters",
+              "cut": 4,
+              "left": {
+                "n": 110,
+                "wait": 0
+              },
+              "right": {
+                "n": 330,
+                "key": "woodcutters",
+                "cut": 8,
+                "left": {
+                  "n": 176,
+                  "wait": 2
+                },
+                "right": {
+                  "n": 154,
+                  "wait": 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "right": {
+        "n": 18435,
+        "key": "choke",
+        "cut": 0,
+        "left": {
+          "n": 12284,
+          "key": "guards",
+          "cut": 1,
+          "left": {
+            "n": 4181,
+            "key": "margin",
+            "cut": 19,
+            "left": {
+              "n": 3285,
+              "key": "margin",
+              "cut": 5,
+              "left": {
+                "n": 1788,
+                "key": "margin",
+                "cut": -11,
+                "left": {
+                  "n": 317,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 1471,
+                  "wait": 4
+                }
+              },
+              "right": {
+                "n": 1497,
+                "key": "margin",
+                "cut": 14,
+                "left": {
+                  "n": 1008,
+                  "wait": 6
+                },
+                "right": {
+                  "n": 489,
+                  "wait": 12
+                }
+              }
+            },
+            "right": {
+              "n": 896,
+              "key": "margin",
+              "cut": 22,
+              "left": {
+                "n": 251,
+                "key": "woodcutters",
+                "cut": 7,
+                "left": {
+                  "n": 135,
+                  "wait": 14
+                },
+                "right": {
+                  "n": 116,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 645,
+                "key": "woodcutters",
+                "cut": 7,
+                "left": {
+                  "n": 338,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 307,
+                  "wait": 18
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 8103,
+            "key": "margin",
+            "cut": -3,
+            "left": {
+              "n": 1657,
+              "key": "road",
+              "cut": 22,
+              "left": {
+                "n": 261,
+                "key": "reserve",
+                "cut": 0,
+                "left": {
+                  "n": 135,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 126,
+                  "wait": 6
+                }
+              },
+              "right": {
+                "n": 1396,
+                "key": "reserve",
+                "cut": 0,
+                "left": {
+                  "n": 714,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 682,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 6446,
+              "key": "margin",
+              "cut": 7,
+              "left": {
+                "n": 2129,
+                "key": "reserve",
+                "cut": 0,
+                "left": {
+                  "n": 1040,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 1089,
+                  "wait": 6
+                }
+              },
+              "right": {
+                "n": 4317,
+                "key": "margin",
+                "cut": 19,
+                "left": {
+                  "n": 2522,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 1795,
+                  "wait": 16
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "n": 6151,
+          "key": "guards",
+          "cut": 1,
+          "left": {
+            "n": 2137,
+            "key": "margin",
+            "cut": 12,
+            "left": {
+              "n": 1541,
+              "key": "woodcutters",
+              "cut": 6,
+              "left": {
+                "n": 721,
+                "key": "woodcutters",
+                "cut": 3,
+                "left": {
+                  "n": 274,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 447,
+                  "wait": 10
+                }
+              },
+              "right": {
+                "n": 820,
+                "key": "margin",
+                "cut": 7,
+                "left": {
+                  "n": 690,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 130,
+                  "wait": 12
+                }
+              }
+            },
+            "right": {
+              "n": 596,
+              "key": "woodcutters",
+              "cut": 4,
+              "left": {
+                "n": 170,
+                "wait": 10
+              },
+              "right": {
+                "n": 426,
+                "key": "reserve",
+                "cut": 0,
+                "left": {
+                  "n": 219,
+                  "wait": 12
+                },
+                "right": {
+                  "n": 207,
+                  "wait": 18
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 4014,
+            "key": "guards",
+            "cut": 2,
+            "left": {
+              "n": 2047,
+              "key": "woodcutters",
+              "cut": 4,
+              "left": {
+                "n": 556,
+                "key": "margin",
+                "cut": 13,
+                "left": {
+                  "n": 424,
+                  "wait": 14
+                },
+                "right": {
+                  "n": 132,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 1491,
+                "key": "margin",
+                "cut": -11,
+                "left": {
+                  "n": 242,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 1249,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 1967,
+              "key": "woodcutters",
+              "cut": 6,
+              "left": {
+                "n": 886,
+                "key": "margin",
+                "cut": 8,
+                "left": {
+                  "n": 558,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 328,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 1081,
+                "key": "margin",
+                "cut": 10,
+                "left": {
+                  "n": 735,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 346,
+                  "wait": 18
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "full": {
+      "n": 49152,
+      "key": "contact",
+      "cut": 0,
+      "left": {
+        "n": 30717,
+        "key": "margin",
+        "cut": 17,
+        "left": {
+          "n": 21361,
+          "key": "margin",
+          "cut": 7,
+          "left": {
+            "n": 13358,
+            "key": "road",
+            "cut": 28,
+            "left": {
+              "n": 8243,
+              "key": "road",
+              "cut": 17,
+              "left": {
+                "n": 1781,
+                "key": "choke",
+                "cut": 0,
+                "left": {
+                  "n": 946,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 835,
+                  "wait": 2
+                }
+              },
+              "right": {
+                "n": 6462,
+                "key": "woodcutters",
+                "cut": 3,
+                "left": {
+                  "n": 1196,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 5266,
+                  "wait": 2
+                }
+              }
+            },
+            "right": {
+              "n": 5115,
+              "key": "choke",
+              "cut": 0,
+              "left": {
+                "n": 3192,
+                "key": "balance",
+                "cut": -2,
+                "left": {
+                  "n": 299,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 2893,
+                  "wait": 0
+                }
+              },
+              "right": {
+                "n": 1923,
+                "key": "guards",
+                "cut": 1,
+                "left": {
+                  "n": 1177,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 746,
+                  "wait": 2
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 8003,
+            "key": "balance",
+            "cut": 2,
+            "left": {
+              "n": 6233,
+              "key": "guards",
+              "cut": 0,
+              "left": {
+                "n": 2550,
+                "key": "choke",
+                "cut": 0,
+                "left": {
+                  "n": 1679,
+                  "wait": 8
+                },
+                "right": {
+                  "n": 871,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 3683,
+                "key": "choke",
+                "cut": 0,
+                "left": {
+                  "n": 2495,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 1188,
+                  "wait": 2
+                }
+              }
+            },
+            "right": {
+              "n": 1770,
+              "key": "guards",
+              "cut": 0,
+              "left": {
+                "n": 687,
+                "key": "choke",
+                "cut": 0,
+                "left": {
+                  "n": 452,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 235,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 1083,
+                "key": "choke",
+                "cut": 0,
+                "left": {
+                  "n": 725,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 358,
+                  "wait": 18
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "n": 9356,
+          "key": "raiders",
+          "cut": 2,
+          "left": {
+            "n": 2338,
+            "key": "guards",
+            "cut": 1,
+            "left": {
+              "n": 1427,
+              "key": "margin",
+              "cut": 19,
+              "left": {
+                "n": 258,
+                "key": "incoming",
+                "cut": 3,
+                "left": {
+                  "n": 138,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 120,
+                  "wait": 10
+                }
+              },
+              "right": {
+                "n": 1169,
+                "key": "eta",
+                "cut": 41,
+                "left": {
+                  "n": 159,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 1010,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 911,
+              "key": "choke",
+              "cut": 0,
+              "left": {
+                "n": 693,
+                "key": "guards",
+                "cut": 2,
+                "left": {
+                  "n": 347,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 346,
+                  "wait": 4
+                }
+              },
+              "right": {
+                "n": 218,
+                "key": "guards",
+                "cut": 2,
+                "left": {
+                  "n": 107,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 111,
+                  "wait": 2
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 7018,
+            "key": "balance",
+            "cut": -2,
+            "left": {
+              "n": 286,
+              "key": "guards",
+              "cut": 1,
+              "left": {
+                "n": 170,
+                "wait": 16
+              },
+              "right": {
+                "n": 116,
+                "wait": 4
+              }
+            },
+            "right": {
+              "n": 6732,
+              "key": "margin",
+              "cut": 20,
+              "left": {
+                "n": 1527,
+                "key": "choke",
+                "cut": 0,
+                "left": {
+                  "n": 1079,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 448,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 5205,
+                "key": "eta",
+                "cut": 40,
+                "left": {
+                  "n": 388,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 4817,
+                  "wait": 18
+                }
+              }
+            }
+          }
+        }
+      },
+      "right": {
+        "n": 18435,
+        "key": "choke",
+        "cut": 0,
+        "left": {
+          "n": 12284,
+          "key": "edge",
+          "cut": 1,
+          "left": {
+            "n": 6056,
+            "key": "edge",
+            "cut": -1,
+            "left": {
+              "n": 952,
+              "key": "balance",
+              "cut": -3,
+              "left": {
+                "n": 124,
+                "wait": 18
+              },
+              "right": {
+                "n": 828,
+                "key": "eta",
+                "cut": 26,
+                "left": {
+                  "n": 203,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 625,
+                  "wait": 0
+                }
+              }
+            },
+            "right": {
+              "n": 5104,
+              "key": "margin",
+              "cut": -2,
+              "left": {
+                "n": 1159,
+                "key": "balance",
+                "cut": 1,
+                "left": {
+                  "n": 872,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 287,
+                  "wait": 10
+                }
+              },
+              "right": {
+                "n": 3945,
+                "key": "margin",
+                "cut": 19,
+                "left": {
+                  "n": 2815,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 1130,
+                  "wait": 16
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 6228,
+            "key": "margin",
+            "cut": 17,
+            "left": {
+              "n": 4601,
+              "key": "edge",
+              "cut": 3,
+              "left": {
+                "n": 3804,
+                "key": "margin",
+                "cut": -10,
+                "left": {
+                  "n": 442,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 3362,
+                  "wait": 6
+                }
+              },
+              "right": {
+                "n": 797,
+                "key": "margin",
+                "cut": 8,
+                "left": {
+                  "n": 554,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 243,
+                  "wait": 4
+                }
+              }
+            },
+            "right": {
+              "n": 1627,
+              "key": "margin",
+              "cut": 21,
+              "left": {
+                "n": 562,
+                "key": "incoming",
+                "cut": 3,
+                "left": {
+                  "n": 276,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 286,
+                  "wait": 12
+                }
+              },
+              "right": {
+                "n": 1065,
+                "key": "margin",
+                "cut": 24,
+                "left": {
+                  "n": 319,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 746,
+                  "wait": 18
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "n": 6151,
+          "key": "guards",
+          "cut": 1,
+          "left": {
+            "n": 2137,
+            "key": "margin",
+            "cut": 12,
+            "left": {
+              "n": 1541,
+              "key": "woodcutters",
+              "cut": 6,
+              "left": {
+                "n": 721,
+                "key": "woodcutters",
+                "cut": 3,
+                "left": {
+                  "n": 274,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 447,
+                  "wait": 10
+                }
+              },
+              "right": {
+                "n": 820,
+                "key": "margin",
+                "cut": 7,
+                "left": {
+                  "n": 690,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 130,
+                  "wait": 12
+                }
+              }
+            },
+            "right": {
+              "n": 596,
+              "key": "woodcutters",
+              "cut": 4,
+              "left": {
+                "n": 170,
+                "wait": 10
+              },
+              "right": {
+                "n": 426,
+                "key": "reserve",
+                "cut": 0,
+                "left": {
+                  "n": 219,
+                  "wait": 12
+                },
+                "right": {
+                  "n": 207,
+                  "wait": 18
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 4014,
+            "key": "edge",
+            "cut": 2,
+            "left": {
+              "n": 3503,
+              "key": "guards",
+              "cut": 2,
+              "left": {
+                "n": 1536,
+                "key": "raiders",
+                "cut": 3,
+                "left": {
+                  "n": 1010,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 526,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 1967,
+                "key": "raiders",
+                "cut": 2,
+                "left": {
+                  "n": 497,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 1470,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 511,
+              "key": "margin",
+              "cut": 9,
+              "left": {
+                "n": 340,
+                "key": "margin",
+                "cut": -10,
+                "left": {
+                  "n": 103,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 237,
+                  "wait": 14
+                }
+              },
+              "right": {
+                "n": 171,
+                "wait": 16
+              }
+            }
+          }
+        }
+      }
+    },
+    "local": {
+      "n": 49152,
+      "key": "melee",
+      "cut": 0,
+      "left": {
+        "n": 30717,
+        "key": "balance",
+        "cut": 3,
+        "left": {
+          "n": 27916,
+          "key": "incoming",
+          "cut": 2,
+          "left": {
+            "n": 5787,
+            "key": "balance",
+            "cut": 2,
+            "left": {
+              "n": 3839,
+              "key": "raiders",
+              "cut": 3,
+              "left": {
+                "n": 2872,
+                "key": "balance",
+                "cut": 0,
+                "left": {
+                  "n": 949,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 1923,
+                  "wait": 4
+                }
+              },
+              "right": {
+                "n": 967,
+                "key": "gold",
+                "cut": 55,
+                "left": {
+                  "n": 316,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 651,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 1948,
+              "key": "gold",
+              "cut": 24,
+              "left": {
+                "n": 633,
+                "key": "raiders",
+                "cut": 3,
+                "left": {
+                  "n": 331,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 302,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 1315,
+                "key": "gold",
+                "cut": 131,
+                "left": {
+                  "n": 839,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 476,
+                  "wait": 18
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 22129,
+            "key": "balance",
+            "cut": -3,
+            "left": {
+              "n": 958,
+              "key": "gold",
+              "cut": 72,
+              "left": {
+                "n": 408,
+                "key": "gold",
+                "cut": 10,
+                "left": {
+                  "n": 132,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 276,
+                  "wait": 4
+                }
+              },
+              "right": {
+                "n": 550,
+                "key": "gold",
+                "cut": 156,
+                "left": {
+                  "n": 452,
+                  "wait": 2
+                },
+                "right": {
+                  "n": 98,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 21171,
+              "key": "gold",
+              "cut": 24,
+              "left": {
+                "n": 7043,
+                "key": "balance",
+                "cut": -2,
+                "left": {
+                  "n": 640,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 6403,
+                  "wait": 2
+                }
+              },
+              "right": {
+                "n": 14128,
+                "key": "incoming",
+                "cut": 4,
+                "left": {
+                  "n": 9609,
+                  "wait": 2
+                },
+                "right": {
+                  "n": 4519,
+                  "wait": 2
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "n": 2801,
+          "key": "gold",
+          "cut": 55,
+          "left": {
+            "n": 979,
+            "key": "incoming",
+            "cut": 2,
+            "left": {
+              "n": 647,
+              "key": "raiders",
+              "cut": 4,
+              "left": {
+                "n": 330,
+                "key": "gold",
+                "cut": 14,
+                "left": {
+                  "n": 160,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 170,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 317,
+                "key": "gold",
+                "cut": 12,
+                "left": {
+                  "n": 172,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 145,
+                  "wait": 16
+                }
+              }
+            },
+            "right": {
+              "n": 332,
+              "key": "gold",
+              "cut": 11,
+              "left": {
+                "n": 159,
+                "wait": 2
+              },
+              "right": {
+                "n": 173,
+                "wait": 16
+              }
+            }
+          },
+          "right": {
+            "n": 1822,
+            "key": "gold",
+            "cut": 144,
+            "left": {
+              "n": 1358,
+              "key": "balance",
+              "cut": 4,
+              "left": {
+                "n": 905,
+                "key": "raiders",
+                "cut": 4,
+                "left": {
+                  "n": 462,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 443,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 453,
+                "key": "gold",
+                "cut": 96,
+                "left": {
+                  "n": 207,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 246,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 464,
+              "key": "balance",
+              "cut": 4,
+              "left": {
+                "n": 328,
+                "key": "gold",
+                "cut": 164,
+                "left": {
+                  "n": 206,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 122,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 136,
+                "wait": 18
+              }
+            }
+          }
+        }
+      },
+      "right": {
+        "n": 18435,
+        "key": "edge",
+        "cut": -1,
+        "left": {
+          "n": 1449,
+          "key": "balance",
+          "cut": -2,
+          "left": {
+            "n": 369,
+            "key": "incoming",
+            "cut": 4,
+            "left": {
+              "n": 187,
+              "wait": 18
+            },
+            "right": {
+              "n": 182,
+              "wait": 18
+            }
+          },
+          "right": {
+            "n": 1080,
+            "key": "gold",
+            "cut": 159,
+            "left": {
+              "n": 984,
+              "key": "gold",
+              "cut": 55,
+              "left": {
+                "n": 368,
+                "key": "balance",
+                "cut": -1,
+                "left": {
+                  "n": 106,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 262,
+                  "wait": 0
+                }
+              },
+              "right": {
+                "n": 616,
+                "key": "balance",
+                "cut": 1,
+                "left": {
+                  "n": 517,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 99,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 96,
+              "wait": 18
+            }
+          }
+        },
+        "right": {
+          "n": 16986,
+          "key": "melee",
+          "cut": 2,
+          "left": {
+            "n": 12486,
+            "key": "gold",
+            "cut": 24,
+            "left": {
+              "n": 4149,
+              "key": "edge",
+              "cut": 1,
+              "left": {
+                "n": 1567,
+                "key": "balance",
+                "cut": -2,
+                "left": {
+                  "n": 318,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 1249,
+                  "wait": 10
+                }
+              },
+              "right": {
+                "n": 2582,
+                "key": "edge",
+                "cut": 3,
+                "left": {
+                  "n": 2049,
+                  "wait": 6
+                },
+                "right": {
+                  "n": 533,
+                  "wait": 4
+                }
+              }
+            },
+            "right": {
+              "n": 8337,
+              "key": "melee",
+              "cut": 1,
+              "left": {
+                "n": 4248,
+                "key": "raiders",
+                "cut": 3,
+                "left": {
+                  "n": 2103,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 2145,
+                  "wait": 6
+                }
+              },
+              "right": {
+                "n": 4089,
+                "key": "balance",
+                "cut": -1,
+                "left": {
+                  "n": 897,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 3192,
+                  "wait": 14
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 4500,
+            "key": "gold",
+            "cut": 24,
+            "left": {
+              "n": 1521,
+              "key": "raiders",
+              "cut": 4,
+              "left": {
+                "n": 1046,
+                "key": "raiders",
+                "cut": 3,
+                "left": {
+                  "n": 531,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 515,
+                  "wait": 10
+                }
+              },
+              "right": {
+                "n": 475,
+                "key": "incoming",
+                "cut": 4,
+                "left": {
+                  "n": 360,
+                  "wait": 8
+                },
+                "right": {
+                  "n": 115,
+                  "wait": 6
+                }
+              }
+            },
+            "right": {
+              "n": 2979,
+              "key": "raiders",
+              "cut": 4,
+              "left": {
+                "n": 1951,
+                "key": "raiders",
+                "cut": 3,
+                "left": {
+                  "n": 952,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 999,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 1028,
+                "key": "balance",
+                "cut": 4,
+                "left": {
+                  "n": 904,
+                  "wait": 14
+                },
+                "right": {
+                  "n": 124,
+                  "wait": 16
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "direct": {
+      "n": 49152,
+      "key": "melee",
+      "cut": 0,
+      "left": {
+        "n": 30796,
+        "key": "balance",
+        "cut": 3,
+        "left": {
+          "n": 27883,
+          "key": "incoming",
+          "cut": 2,
+          "left": {
+            "n": 5854,
+            "key": "balance",
+            "cut": 2,
+            "left": {
+              "n": 3906,
+              "key": "raiders",
+              "cut": 3,
+              "left": {
+                "n": 2888,
+                "key": "gold",
+                "cut": 164,
+                "left": {
+                  "n": 2717,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 171,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 1018,
+                "key": "gold",
+                "cut": 59,
+                "left": {
+                  "n": 375,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 643,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 1948,
+              "key": "gold",
+              "cut": 22,
+              "left": {
+                "n": 605,
+                "key": "raiders",
+                "cut": 3,
+                "left": {
+                  "n": 303,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 302,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 1343,
+                "key": "gold",
+                "cut": 104,
+                "left": {
+                  "n": 595,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 748,
+                  "wait": 18
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 22029,
+            "key": "gold",
+            "cut": 166,
+            "left": {
+              "n": 20884,
+              "key": "gold",
+              "cut": 165,
+              "left": {
+                "n": 20762,
+                "key": "gold",
+                "cut": 0,
+                "left": {
+                  "n": 312,
+                  "wait": 4
+                },
+                "right": {
+                  "n": 20450,
+                  "wait": 2
+                }
+              },
+              "right": {
+                "n": 122,
+                "wait": 18
+              }
+            },
+            "right": {
+              "n": 1145,
+              "key": "raiders",
+              "cut": 2,
+              "left": {
+                "n": 279,
+                "key": "balance",
+                "cut": -2,
+                "left": {
+                  "n": 96,
+                  "wait": 8
+                },
+                "right": {
+                  "n": 183,
+                  "wait": 4
+                }
+              },
+              "right": {
+                "n": 866,
+                "key": "incoming",
+                "cut": 3,
+                "left": {
+                  "n": 243,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 623,
+                  "wait": 2
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "n": 2913,
+          "key": "gold",
+          "cut": 24,
+          "left": {
+            "n": 952,
+            "key": "incoming",
+            "cut": 2,
+            "left": {
+              "n": 647,
+              "key": "gold",
+              "cut": 8,
+              "left": {
+                "n": 230,
+                "key": "raiders",
+                "cut": 4,
+                "left": {
+                  "n": 115,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 115,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 417,
+                "key": "gold",
+                "cut": 15,
+                "left": {
+                  "n": 174,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 243,
+                  "wait": 16
+                }
+              }
+            },
+            "right": {
+              "n": 305,
+              "key": "gold",
+              "cut": 12,
+              "left": {
+                "n": 151,
+                "wait": 14
+              },
+              "right": {
+                "n": 154,
+                "wait": 16
+              }
+            }
+          },
+          "right": {
+            "n": 1961,
+            "key": "incoming",
+            "cut": 2,
+            "left": {
+              "n": 1315,
+              "key": "gold",
+              "cut": 133,
+              "left": {
+                "n": 847,
+                "key": "raiders",
+                "cut": 4,
+                "left": {
+                  "n": 426,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 421,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 468,
+                "key": "gold",
+                "cut": 155,
+                "left": {
+                  "n": 238,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 230,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 646,
+              "key": "gold",
+              "cut": 141,
+              "left": {
+                "n": 467,
+                "key": "gold",
+                "cut": 69,
+                "left": {
+                  "n": 96,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 371,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 179,
+                "wait": 2
+              }
+            }
+          }
+        }
+      },
+      "right": {
+        "n": 18356,
+        "key": "gold",
+        "cut": 24,
+        "left": {
+          "n": 6099,
+          "key": "edge",
+          "cut": -1,
+          "left": {
+            "n": 539,
+            "key": "balance",
+            "cut": -2,
+            "left": {
+              "n": 132,
+              "wait": 18
+            },
+            "right": {
+              "n": 407,
+              "key": "balance",
+              "cut": -1,
+              "left": {
+                "n": 133,
+                "wait": 0
+              },
+              "right": {
+                "n": 274,
+                "key": "incoming",
+                "cut": 2,
+                "left": {
+                  "n": 142,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 132,
+                  "wait": 0
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 5560,
+            "key": "edge",
+            "cut": 0,
+            "left": {
+              "n": 1028,
+              "key": "balance",
+              "cut": -2,
+              "left": {
+                "n": 204,
+                "key": "gold",
+                "cut": 12,
+                "left": {
+                  "n": 104,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 100,
+                  "wait": 16
+                }
+              },
+              "right": {
+                "n": 824,
+                "key": "raiders",
+                "cut": 2,
+                "left": {
+                  "n": 383,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 441,
+                  "wait": 10
+                }
+              }
+            },
+            "right": {
+              "n": 4532,
+              "key": "melee",
+              "cut": 2,
+              "left": {
+                "n": 3555,
+                "key": "edge",
+                "cut": 3,
+                "left": {
+                  "n": 3039,
+                  "wait": 6
+                },
+                "right": {
+                  "n": 516,
+                  "wait": 2
+                }
+              },
+              "right": {
+                "n": 977,
+                "key": "raiders",
+                "cut": 4,
+                "left": {
+                  "n": 468,
+                  "wait": 8
+                },
+                "right": {
+                  "n": 509,
+                  "wait": 6
+                }
+              }
+            }
+          }
+        },
+        "right": {
+          "n": 12257,
+          "key": "melee",
+          "cut": 2,
+          "left": {
+            "n": 8234,
+            "key": "balance",
+            "cut": -1,
+            "left": {
+              "n": 1840,
+              "key": "edge",
+              "cut": 2,
+              "left": {
+                "n": 1708,
+                "key": "gold",
+                "cut": 147,
+                "left": {
+                  "n": 1293,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 415,
+                  "wait": 14
+                }
+              },
+              "right": {
+                "n": 132,
+                "wait": 8
+              }
+            },
+            "right": {
+              "n": 6394,
+              "key": "melee",
+              "cut": 1,
+              "left": {
+                "n": 3205,
+                "key": "incoming",
+                "cut": 2,
+                "left": {
+                  "n": 1064,
+                  "wait": 8
+                },
+                "right": {
+                  "n": 2141,
+                  "wait": 6
+                }
+              },
+              "right": {
+                "n": 3189,
+                "key": "gold",
+                "cut": 170,
+                "left": {
+                  "n": 3045,
+                  "wait": 10
+                },
+                "right": {
+                  "n": 144,
+                  "wait": 16
+                }
+              }
+            }
+          },
+          "right": {
+            "n": 4023,
+            "key": "raiders",
+            "cut": 2,
+            "left": {
+              "n": 1034,
+              "key": "balance",
+              "cut": -2,
+              "left": {
+                "n": 244,
+                "key": "incoming",
+                "cut": 4,
+                "left": {
+                  "n": 125,
+                  "wait": 18
+                },
+                "right": {
+                  "n": 119,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 790,
+                "key": "gold",
+                "cut": 146,
+                "left": {
+                  "n": 607,
+                  "wait": 0
+                },
+                "right": {
+                  "n": 183,
+                  "wait": 18
+                }
+              }
+            },
+            "right": {
+              "n": 2989,
+              "key": "balance",
+              "cut": -1,
+              "left": {
+                "n": 353,
+                "key": "gold",
+                "cut": 115,
+                "left": {
+                  "n": 176,
+                  "wait": 16
+                },
+                "right": {
+                  "n": 177,
+                  "wait": 18
+                }
+              },
+              "right": {
+                "n": 2636,
+                "key": "balance",
+                "cut": 4,
+                "left": {
+                  "n": 2499,
+                  "wait": 14
+                },
+                "right": {
+                  "n": 137,
+                  "wait": 16
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -24,8 +24,8 @@ ARMS = ('plan', 'stop')
 LABELS = BASES+ARMS+('hindsight',)
 
 
-def scenario(split, i, n=N):
-    seed = SPLITS[split]+i
+def scenario(split, i, n=N, starts=SPLITS):
+    seed = starts[split]+i
     scene = draw(n, seed, *CELLS[i])
     if split == 'pressure':
         rng = np.random.default_rng([seed, 449])

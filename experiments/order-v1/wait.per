@@ -1,0 +1,530 @@
+; AOE2_BOT offline candidate. No external scripts or runtime services.
+
+; Lab fixture only. Populate all inputs from one report before evaluating.
+
+; Goal 301 = raiders
+
+; Goal 302 = melee
+
+; Goal 303 = incoming
+
+; Goal 304 = gold
+
+; Goal 305 = reserve
+
+; Goal 306 = balance
+
+; Goal 307 = edge
+
+; Goal 310 = chosen wait in seconds. This fragment issues no movement orders.
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:<= 2)
+    (up-compare-goal 301 c:<= 3)
+    (up-compare-goal 306 c:<= 0)
+    =>
+    (set-goal 310 4)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:<= 2)
+    (up-compare-goal 301 c:<= 3)
+    (up-compare-goal 306 c:> 0)
+    =>
+    (set-goal 310 4)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:<= 2)
+    (up-compare-goal 301 c:> 3)
+    (up-compare-goal 304 c:<= 55)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:<= 2)
+    (up-compare-goal 301 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:> 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 301 c:<= 3)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:> 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 301 c:> 3)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:> 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 304 c:<= 131)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 306 c:> 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 304 c:> 131)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:<= -3)
+    (up-compare-goal 304 c:<= 72)
+    (up-compare-goal 304 c:<= 10)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:<= -3)
+    (up-compare-goal 304 c:<= 72)
+    (up-compare-goal 304 c:> 10)
+    =>
+    (set-goal 310 4)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:<= -3)
+    (up-compare-goal 304 c:> 72)
+    (up-compare-goal 304 c:<= 156)
+    =>
+    (set-goal 310 2)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:<= -3)
+    (up-compare-goal 304 c:> 72)
+    (up-compare-goal 304 c:> 156)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:> -3)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 306 c:<= -2)
+    =>
+    (set-goal 310 4)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:> -3)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 306 c:> -2)
+    =>
+    (set-goal 310 2)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:> -3)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 303 c:<= 4)
+    =>
+    (set-goal 310 2)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:<= 3)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 306 c:> -3)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 303 c:> 4)
+    =>
+    (set-goal 310 2)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 301 c:<= 4)
+    (up-compare-goal 304 c:<= 14)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 301 c:<= 4)
+    (up-compare-goal 304 c:> 14)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 301 c:> 4)
+    (up-compare-goal 304 c:<= 12)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 303 c:<= 2)
+    (up-compare-goal 301 c:> 4)
+    (up-compare-goal 304 c:> 12)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 304 c:<= 11)
+    =>
+    (set-goal 310 2)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 303 c:> 2)
+    (up-compare-goal 304 c:> 11)
+    =>
+    (set-goal 310 16)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 304 c:<= 144)
+    (up-compare-goal 306 c:<= 4)
+    (up-compare-goal 301 c:<= 4)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 304 c:<= 144)
+    (up-compare-goal 306 c:<= 4)
+    (up-compare-goal 301 c:> 4)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 304 c:<= 144)
+    (up-compare-goal 306 c:> 4)
+    (up-compare-goal 304 c:<= 96)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 304 c:<= 144)
+    (up-compare-goal 306 c:> 4)
+    (up-compare-goal 304 c:> 96)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 304 c:> 144)
+    (up-compare-goal 306 c:<= 4)
+    (up-compare-goal 304 c:<= 164)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 304 c:> 144)
+    (up-compare-goal 306 c:<= 4)
+    (up-compare-goal 304 c:> 164)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:<= 0)
+    (up-compare-goal 306 c:> 3)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 304 c:> 144)
+    (up-compare-goal 306 c:> 4)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:<= -1)
+    (up-compare-goal 306 c:<= -2)
+    (up-compare-goal 303 c:<= 4)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:<= -1)
+    (up-compare-goal 306 c:<= -2)
+    (up-compare-goal 303 c:> 4)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:<= -1)
+    (up-compare-goal 306 c:> -2)
+    (up-compare-goal 304 c:<= 159)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 306 c:<= -1)
+    =>
+    (set-goal 310 0)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:<= -1)
+    (up-compare-goal 306 c:> -2)
+    (up-compare-goal 304 c:<= 159)
+    (up-compare-goal 304 c:<= 55)
+    (up-compare-goal 306 c:> -1)
+    =>
+    (set-goal 310 0)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:<= -1)
+    (up-compare-goal 306 c:> -2)
+    (up-compare-goal 304 c:<= 159)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 306 c:<= 1)
+    =>
+    (set-goal 310 0)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:<= -1)
+    (up-compare-goal 306 c:> -2)
+    (up-compare-goal 304 c:<= 159)
+    (up-compare-goal 304 c:> 55)
+    (up-compare-goal 306 c:> 1)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:<= -1)
+    (up-compare-goal 306 c:> -2)
+    (up-compare-goal 304 c:> 159)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 307 c:<= 1)
+    (up-compare-goal 306 c:<= -2)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 307 c:<= 1)
+    (up-compare-goal 306 c:> -2)
+    =>
+    (set-goal 310 10)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 307 c:> 1)
+    (up-compare-goal 307 c:<= 3)
+    =>
+    (set-goal 310 6)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 307 c:> 1)
+    (up-compare-goal 307 c:> 3)
+    =>
+    (set-goal 310 4)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 302 c:<= 1)
+    (up-compare-goal 301 c:<= 3)
+    =>
+    (set-goal 310 10)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 302 c:<= 1)
+    (up-compare-goal 301 c:> 3)
+    =>
+    (set-goal 310 6)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 302 c:> 1)
+    (up-compare-goal 306 c:<= -1)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:<= 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 302 c:> 1)
+    (up-compare-goal 306 c:> -1)
+    =>
+    (set-goal 310 14)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 301 c:<= 4)
+    (up-compare-goal 301 c:<= 3)
+    =>
+    (set-goal 310 10)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 301 c:<= 4)
+    (up-compare-goal 301 c:> 3)
+    =>
+    (set-goal 310 10)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 301 c:> 4)
+    (up-compare-goal 303 c:<= 4)
+    =>
+    (set-goal 310 8)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:<= 24)
+    (up-compare-goal 301 c:> 4)
+    (up-compare-goal 303 c:> 4)
+    =>
+    (set-goal 310 6)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 301 c:<= 4)
+    (up-compare-goal 301 c:<= 3)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 301 c:<= 4)
+    (up-compare-goal 301 c:> 3)
+    =>
+    (set-goal 310 18)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 301 c:> 4)
+    (up-compare-goal 306 c:<= 4)
+    =>
+    (set-goal 310 14)
+)
+(defrule
+    (up-compare-goal 302 c:> 0)
+    (up-compare-goal 307 c:> -1)
+    (up-compare-goal 302 c:> 2)
+    (up-compare-goal 304 c:> 24)
+    (up-compare-goal 301 c:> 4)
+    (up-compare-goal 306 c:> 4)
+    =>
+    (set-goal 310 16)
+)

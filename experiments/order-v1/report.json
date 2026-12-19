@@ -1,0 +1,3418 @@
+{
+  "per_cell": 256,
+  "verified": 12288,
+  "outcomes": 122880,
+  "checks": {
+    "over_rule": true,
+    "over_old": true,
+    "matched_target": false,
+    "other_groups": true,
+    "rule_count": true,
+    "exact": true
+  },
+  "passed": false,
+  "script": {
+    "rules": 52,
+    "max_clauses": 7,
+    "goals": 7,
+    "first": 301,
+    "last": 310,
+    "strategic_numbers": 0
+  },
+  "splits": {
+    "standard": {
+      "eight": {
+        "stats": {
+          "utility": 202.9658,
+          "mine_idle": 63.734,
+          "lumber_idle": 93.8493,
+          "losses": 1.9258,
+          "enemy_losses": 3.2376,
+          "own_damage": 288.3154,
+          "enemy_damage": 397.1295,
+          "trained": 7.0,
+          "gold_hold": 12.7493,
+          "idle_lanes": 168.8187,
+          "gold": 317.2106,
+          "own_income": 1133.7965,
+          "enemy_income": 1039.6449,
+          "villagers": 1.7064,
+          "wait": 9.6947,
+          "failed_to_arrive": 12,
+          "arrival_if_alive": 36.8964,
+          "wait_counts": [
+            249,
+            522,
+            431,
+            126,
+            13,
+            496,
+            54,
+            68,
+            220,
+            893
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 23.22375,
+            "ci95": [
+              20.35127,
+              26.09624
+            ],
+            "worse_200": 21,
+            "lower_5_mean": -131.3096
+          },
+          "average": {
+            "delta": 24.73942,
+            "ci95": [
+              22.03627,
+              27.44256
+            ],
+            "worse_200": 28,
+            "lower_5_mean": -138.0004
+          },
+          "plan": {
+            "delta": -11.01874,
+            "ci95": [
+              -13.0018,
+              -9.03569
+            ],
+            "worse_200": 55,
+            "lower_5_mean": -196.6015
+          },
+          "direct": {
+            "delta": 9.64231,
+            "ci95": [
+              7.50894,
+              11.77569
+            ],
+            "worse_200": 33,
+            "lower_5_mean": -143.1682
+          }
+        }
+      },
+      "full": {
+        "stats": {
+          "utility": 207.2486,
+          "mine_idle": 61.7832,
+          "lumber_idle": 95.8711,
+          "losses": 1.9176,
+          "enemy_losses": 3.3057,
+          "own_damage": 290.0446,
+          "enemy_damage": 401.6754,
+          "trained": 7.0,
+          "gold_hold": 12.5993,
+          "idle_lanes": 168.7992,
+          "gold": 318.2497,
+          "own_income": 1134.5622,
+          "enemy_income": 1038.9443,
+          "villagers": 1.7048,
+          "wait": 9.7637,
+          "failed_to_arrive": 6,
+          "arrival_if_alive": 37.0091,
+          "wait_counts": [
+            321,
+            490,
+            312,
+            215,
+            108,
+            341,
+            49,
+            14,
+            289,
+            933
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 27.50657,
+            "ci95": [
+              24.49636,
+              30.51678
+            ],
+            "worse_200": 18,
+            "lower_5_mean": -109.2276
+          },
+          "average": {
+            "delta": 29.02223,
+            "ci95": [
+              26.26777,
+              31.77669
+            ],
+            "worse_200": 19,
+            "lower_5_mean": -109.7481
+          },
+          "plan": {
+            "delta": -6.73593,
+            "ci95": [
+              -8.38586,
+              -5.08599
+            ],
+            "worse_200": 32,
+            "lower_5_mean": -149.0083
+          },
+          "direct": {
+            "delta": 13.92513,
+            "ci95": [
+              12.0385,
+              15.81176
+            ],
+            "worse_200": 11,
+            "lower_5_mean": -94.104
+          }
+        }
+      },
+      "local": {
+        "stats": {
+          "utility": 191.7882,
+          "mine_idle": 64.8053,
+          "lumber_idle": 81.3079,
+          "losses": 1.9622,
+          "enemy_losses": 3.193,
+          "own_damage": 291.0216,
+          "enemy_damage": 393.843,
+          "trained": 7.0,
+          "gold_hold": 12.7803,
+          "idle_lanes": 168.8525,
+          "gold": 316.3258,
+          "own_income": 1133.3717,
+          "enemy_income": 1044.4049,
+          "villagers": 1.7126,
+          "wait": 7.306,
+          "failed_to_arrive": 16,
+          "arrival_if_alive": 34.5079,
+          "wait_counts": [
+            73,
+            1299,
+            257,
+            277,
+            21,
+            291,
+            0,
+            258,
+            131,
+            465
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 12.04613,
+            "ci95": [
+              8.6219,
+              15.47035
+            ],
+            "worse_200": 43,
+            "lower_5_mean": -188.7109
+          },
+          "average": {
+            "delta": 13.56179,
+            "ci95": [
+              10.38865,
+              16.73493
+            ],
+            "worse_200": 42,
+            "lower_5_mean": -187.014
+          },
+          "plan": {
+            "delta": -22.19637,
+            "ci95": [
+              -24.29517,
+              -20.09758
+            ],
+            "worse_200": 55,
+            "lower_5_mean": -208.4268
+          },
+          "direct": {
+            "delta": -1.53531,
+            "ci95": [
+              -2.7505,
+              -0.32013
+            ],
+            "worse_200": 14,
+            "lower_5_mean": -89.2383
+          }
+        }
+      },
+      "direct": {
+        "stats": {
+          "utility": 193.3235,
+          "mine_idle": 63.5576,
+          "lumber_idle": 79.0677,
+          "losses": 1.9541,
+          "enemy_losses": 3.208,
+          "own_damage": 290.8262,
+          "enemy_damage": 395.5491,
+          "trained": 7.0,
+          "gold_hold": 12.6354,
+          "idle_lanes": 168.8187,
+          "gold": 317.2559,
+          "own_income": 1133.8955,
+          "enemy_income": 1045.2949,
+          "villagers": 1.7077,
+          "wait": 6.8991,
+          "failed_to_arrive": 16,
+          "arrival_if_alive": 34.0982,
+          "wait_counts": [
+            73,
+            1328,
+            209,
+            372,
+            119,
+            245,
+            0,
+            175,
+            150,
+            401
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 13.58144,
+            "ci95": [
+              10.234,
+              16.92888
+            ],
+            "worse_200": 37,
+            "lower_5_mean": -173.6597
+          },
+          "average": {
+            "delta": 15.0971,
+            "ci95": [
+              12.02933,
+              18.16488
+            ],
+            "worse_200": 35,
+            "lower_5_mean": -171.2225
+          },
+          "plan": {
+            "delta": -20.66106,
+            "ci95": [
+              -22.64643,
+              -18.67568
+            ],
+            "worse_200": 45,
+            "lower_5_mean": -193.2654
+          }
+        }
+      },
+      "rule": {
+        "stats": {
+          "utility": 179.7421,
+          "mine_idle": 58.0273,
+          "lumber_idle": 78.8695,
+          "losses": 1.9808,
+          "enemy_losses": 3.0475,
+          "own_damage": 303.1757,
+          "enemy_damage": 391.8637,
+          "trained": 7.0,
+          "gold_hold": 12.237,
+          "idle_lanes": 168.7012,
+          "gold": 320.8486,
+          "own_income": 1136.2158,
+          "enemy_income": 1045.1618,
+          "villagers": 1.6924,
+          "wait": 8.6771,
+          "failed_to_arrive": 12,
+          "arrival_if_alive": 35.9075,
+          "wait_counts": [
+            957,
+            157,
+            180,
+            142,
+            153,
+            161,
+            156,
+            161,
+            140,
+            865
+          ]
+        },
+        "vs": {
+          "average": {
+            "delta": 1.51566,
+            "ci95": [
+              -0.55221,
+              3.58354
+            ],
+            "worse_200": 32,
+            "lower_5_mean": -159.3573
+          },
+          "plan": {
+            "delta": -34.2425,
+            "ci95": [
+              -37.21518,
+              -31.26982
+            ],
+            "worse_200": 139,
+            "lower_5_mean": -300.7313
+          },
+          "direct": {
+            "delta": -13.58144,
+            "ci95": [
+              -16.92888,
+              -10.234
+            ],
+            "worse_200": 113,
+            "lower_5_mean": -281.3011
+          }
+        }
+      },
+      "average": {
+        "stats": {
+          "utility": 178.2264,
+          "mine_idle": 53.7985,
+          "lumber_idle": 74.8584,
+          "losses": 1.9056,
+          "enemy_losses": 2.8623,
+          "own_damage": 294.6449,
+          "enemy_damage": 381.6486,
+          "trained": 7.0,
+          "gold_hold": 12.0182,
+          "idle_lanes": 168.6777,
+          "gold": 323.2467,
+          "own_income": 1137.8656,
+          "enemy_income": 1046.6429,
+          "villagers": 1.6852,
+          "wait": 6.9049,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 34.1647,
+          "wait_counts": [
+            1033,
+            155,
+            219,
+            247,
+            268,
+            173,
+            294,
+            219,
+            138,
+            326
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -1.51566,
+            "ci95": [
+              -3.58354,
+              0.55221
+            ],
+            "worse_200": 17,
+            "lower_5_mean": -133.3063
+          },
+          "plan": {
+            "delta": -35.75816,
+            "ci95": [
+              -38.43773,
+              -33.07859
+            ],
+            "worse_200": 118,
+            "lower_5_mean": -257.586
+          },
+          "direct": {
+            "delta": -15.0971,
+            "ci95": [
+              -18.16488,
+              -12.02933
+            ],
+            "worse_200": 92,
+            "lower_5_mean": -240.3279
+          }
+        }
+      },
+      "plan": {
+        "stats": {
+          "utility": 213.9846,
+          "mine_idle": 60.8984,
+          "lumber_idle": 101.8551,
+          "losses": 1.8838,
+          "enemy_losses": 3.32,
+          "own_damage": 286.4735,
+          "enemy_damage": 402.1947,
+          "trained": 7.0,
+          "gold_hold": 12.5124,
+          "idle_lanes": 168.8109,
+          "gold": 318.7077,
+          "own_income": 1134.9434,
+          "enemy_income": 1036.68,
+          "villagers": 1.7038,
+          "wait": 10.2487,
+          "failed_to_arrive": 12,
+          "arrival_if_alive": 37.4742,
+          "wait_counts": [
+            337,
+            402,
+            313,
+            160,
+            118,
+            293,
+            104,
+            107,
+            218,
+            1020
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 34.2425,
+            "ci95": [
+              31.26982,
+              37.21518
+            ],
+            "worse_200": 9,
+            "lower_5_mean": -73.9609
+          },
+          "average": {
+            "delta": 35.75816,
+            "ci95": [
+              33.07859,
+              38.43773
+            ],
+            "worse_200": 9,
+            "lower_5_mean": -72.492
+          },
+          "direct": {
+            "delta": 20.66106,
+            "ci95": [
+              18.67568,
+              22.64643
+            ],
+            "worse_200": 8,
+            "lower_5_mean": -69.6647
+          }
+        }
+      },
+      "now": {
+        "stats": {
+          "utility": 144.9534,
+          "mine_idle": 46.6123,
+          "lumber_idle": 0.0,
+          "losses": 1.7546,
+          "enemy_losses": 2.5013,
+          "own_damage": 278.4278,
+          "enemy_damage": 357.1022,
+          "trained": 7.0,
+          "gold_hold": 11.6738,
+          "idle_lanes": 168.6185,
+          "gold": 327.6393,
+          "own_income": 1140.7982,
+          "enemy_income": 1074.5192,
+          "villagers": 1.6732,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 27.2598,
+          "wait_counts": [
+            3072,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -34.78862,
+            "ci95": [
+              -38.01584,
+              -31.5614
+            ],
+            "worse_200": 133,
+            "lower_5_mean": -229.8196
+          },
+          "average": {
+            "delta": -33.27296,
+            "ci95": [
+              -35.88929,
+              -30.65663
+            ],
+            "worse_200": 92,
+            "lower_5_mean": -213.8079
+          },
+          "plan": {
+            "delta": -69.03112,
+            "ci95": [
+              -71.79977,
+              -66.26247
+            ],
+            "worse_200": 212,
+            "lower_5_mean": -259.61
+          },
+          "direct": {
+            "delta": -48.37006,
+            "ci95": [
+              -51.53939,
+              -45.20074
+            ],
+            "worse_200": 170,
+            "lower_5_mean": -246.405
+          }
+        }
+      }
+    },
+    "pressure": {
+      "eight": {
+        "stats": {
+          "utility": 143.0609,
+          "mine_idle": 74.9652,
+          "lumber_idle": 91.3031,
+          "losses": 2.1423,
+          "enemy_losses": 2.887,
+          "own_damage": 299.1301,
+          "enemy_damage": 349.8957,
+          "trained": 7.0,
+          "gold_hold": 14.0667,
+          "idle_lanes": 169.0941,
+          "gold": 309.6852,
+          "own_income": 1127.7067,
+          "enemy_income": 1035.4115,
+          "villagers": 1.7367,
+          "wait": 9.6217,
+          "failed_to_arrive": 8,
+          "arrival_if_alive": 38.4497,
+          "wait_counts": [
+            251,
+            540,
+            425,
+            137,
+            20,
+            454,
+            49,
+            106,
+            218,
+            872
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 26.85303,
+            "ci95": [
+              23.2676,
+              30.43845
+            ],
+            "worse_200": 21,
+            "lower_5_mean": -164.0055
+          },
+          "average": {
+            "delta": 30.56308,
+            "ci95": [
+              27.08621,
+              34.03994
+            ],
+            "worse_200": 23,
+            "lower_5_mean": -159.2074
+          },
+          "plan": {
+            "delta": -11.92235,
+            "ci95": [
+              -14.41163,
+              -9.43308
+            ],
+            "worse_200": 69,
+            "lower_5_mean": -239.6879
+          },
+          "direct": {
+            "delta": 8.97892,
+            "ci95": [
+              6.54561,
+              11.41224
+            ],
+            "worse_200": 41,
+            "lower_5_mean": -168.939
+          }
+        }
+      },
+      "full": {
+        "stats": {
+          "utility": 145.901,
+          "mine_idle": 74.4528,
+          "lumber_idle": 93.6693,
+          "losses": 2.1449,
+          "enemy_losses": 2.9502,
+          "own_damage": 300.2454,
+          "enemy_damage": 352.9106,
+          "trained": 7.0,
+          "gold_hold": 14.012,
+          "idle_lanes": 169.0905,
+          "gold": 309.6035,
+          "own_income": 1127.8522,
+          "enemy_income": 1034.6165,
+          "villagers": 1.7373,
+          "wait": 9.9186,
+          "failed_to_arrive": 12,
+          "arrival_if_alive": 38.7418,
+          "wait_counts": [
+            275,
+            519,
+            319,
+            217,
+            111,
+            304,
+            51,
+            16,
+            295,
+            965
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 29.6931,
+            "ci95": [
+              26.0693,
+              33.3169
+            ],
+            "worse_200": 21,
+            "lower_5_mean": -153.594
+          },
+          "average": {
+            "delta": 33.40315,
+            "ci95": [
+              29.90114,
+              36.90516
+            ],
+            "worse_200": 24,
+            "lower_5_mean": -153.2253
+          },
+          "plan": {
+            "delta": -9.08228,
+            "ci95": [
+              -11.50576,
+              -6.65879
+            ],
+            "worse_200": 56,
+            "lower_5_mean": -221.8811
+          },
+          "direct": {
+            "delta": 11.819,
+            "ci95": [
+              9.30145,
+              14.33655
+            ],
+            "worse_200": 34,
+            "lower_5_mean": -159.1715
+          }
+        }
+      },
+      "local": {
+        "stats": {
+          "utility": 133.042,
+          "mine_idle": 70.9206,
+          "lumber_idle": 71.6136,
+          "losses": 2.1087,
+          "enemy_losses": 2.7611,
+          "own_damage": 295.3205,
+          "enemy_damage": 341.6672,
+          "trained": 7.0,
+          "gold_hold": 13.7969,
+          "idle_lanes": 169.0553,
+          "gold": 312.1445,
+          "own_income": 1129.4053,
+          "enemy_income": 1042.71,
+          "villagers": 1.7318,
+          "wait": 6.2318,
+          "failed_to_arrive": 23,
+          "arrival_if_alive": 34.9925,
+          "wait_counts": [
+            39,
+            1694,
+            150,
+            282,
+            18,
+            222,
+            0,
+            220,
+            13,
+            434
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 16.83416,
+            "ci95": [
+              12.53352,
+              21.1348
+            ],
+            "worse_200": 44,
+            "lower_5_mean": -219.8023
+          },
+          "average": {
+            "delta": 20.54421,
+            "ci95": [
+              16.4057,
+              24.68272
+            ],
+            "worse_200": 43,
+            "lower_5_mean": -216.8413
+          },
+          "plan": {
+            "delta": -21.94122,
+            "ci95": [
+              -24.72814,
+              -19.1543
+            ],
+            "worse_200": 69,
+            "lower_5_mean": -252.6684
+          },
+          "direct": {
+            "delta": -1.03995,
+            "ci95": [
+              -2.66466,
+              0.58477
+            ],
+            "worse_200": 22,
+            "lower_5_mean": -111.9129
+          }
+        }
+      },
+      "direct": {
+        "stats": {
+          "utility": 134.082,
+          "mine_idle": 70.2207,
+          "lumber_idle": 68.1279,
+          "losses": 2.1055,
+          "enemy_losses": 2.7754,
+          "own_damage": 295.1095,
+          "enemy_damage": 343.4929,
+          "trained": 7.0,
+          "gold_hold": 13.7637,
+          "idle_lanes": 169.0462,
+          "gold": 312.4255,
+          "own_income": 1129.6953,
+          "enemy_income": 1043.9967,
+          "villagers": 1.7311,
+          "wait": 5.6576,
+          "failed_to_arrive": 24,
+          "arrival_if_alive": 34.4078,
+          "wait_counts": [
+            34,
+            1815,
+            34,
+            378,
+            83,
+            192,
+            0,
+            187,
+            69,
+            280
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 17.8741,
+            "ci95": [
+              13.71675,
+              22.03146
+            ],
+            "worse_200": 35,
+            "lower_5_mean": -200.136
+          },
+          "average": {
+            "delta": 21.58415,
+            "ci95": [
+              17.61835,
+              25.54996
+            ],
+            "worse_200": 34,
+            "lower_5_mean": -194.4801
+          },
+          "plan": {
+            "delta": -20.90127,
+            "ci95": [
+              -23.56645,
+              -18.2361
+            ],
+            "worse_200": 60,
+            "lower_5_mean": -235.705
+          }
+        }
+      },
+      "rule": {
+        "stats": {
+          "utility": 116.2079,
+          "mine_idle": 74.0505,
+          "lumber_idle": 77.6696,
+          "losses": 2.2507,
+          "enemy_losses": 2.7428,
+          "own_damage": 316.2872,
+          "enemy_damage": 344.8235,
+          "trained": 7.0,
+          "gold_hold": 13.7871,
+          "idle_lanes": 169.0212,
+          "gold": 310.6611,
+          "own_income": 1128.1504,
+          "enemy_income": 1040.4788,
+          "villagers": 1.7269,
+          "wait": 8.8073,
+          "failed_to_arrive": 12,
+          "arrival_if_alive": 37.6516,
+          "wait_counts": [
+            920,
+            152,
+            184,
+            160,
+            170,
+            146,
+            164,
+            157,
+            136,
+            883
+          ]
+        },
+        "vs": {
+          "average": {
+            "delta": 3.71005,
+            "ci95": [
+              1.40424,
+              6.01585
+            ],
+            "worse_200": 35,
+            "lower_5_mean": -165.4187
+          },
+          "plan": {
+            "delta": -38.77538,
+            "ci95": [
+              -42.3206,
+              -35.23016
+            ],
+            "worse_200": 198,
+            "lower_5_mean": -359.0
+          },
+          "direct": {
+            "delta": -17.8741,
+            "ci95": [
+              -22.03146,
+              -13.71675
+            ],
+            "worse_200": 174,
+            "lower_5_mean": -356.0499
+          }
+        }
+      },
+      "average": {
+        "stats": {
+          "utility": 112.4978,
+          "mine_idle": 70.5094,
+          "lumber_idle": 72.959,
+          "losses": 2.1927,
+          "enemy_losses": 2.5436,
+          "own_damage": 309.8215,
+          "enemy_damage": 334.9557,
+          "trained": 7.0,
+          "gold_hold": 13.6709,
+          "idle_lanes": 169.0049,
+          "gold": 312.3138,
+          "own_income": 1129.5146,
+          "enemy_income": 1042.151,
+          "villagers": 1.7243,
+          "wait": 6.9199,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 35.7845,
+          "wait_counts": [
+            1040,
+            160,
+            254,
+            210,
+            251,
+            161,
+            267,
+            249,
+            143,
+            337
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -3.71005,
+            "ci95": [
+              -6.01585,
+              -1.40424
+            ],
+            "worse_200": 30,
+            "lower_5_mean": -162.1235
+          },
+          "plan": {
+            "delta": -42.48543,
+            "ci95": [
+              -45.84067,
+              -39.13019
+            ],
+            "worse_200": 197,
+            "lower_5_mean": -329.2202
+          },
+          "direct": {
+            "delta": -21.58415,
+            "ci95": [
+              -25.54996,
+              -17.61835
+            ],
+            "worse_200": 177,
+            "lower_5_mean": -322.9653
+          }
+        }
+      },
+      "plan": {
+        "stats": {
+          "utility": 154.9832,
+          "mine_idle": 71.9225,
+          "lumber_idle": 97.4186,
+          "losses": 2.0817,
+          "enemy_losses": 2.9469,
+          "own_damage": 294.0562,
+          "enemy_damage": 353.2393,
+          "trained": 7.0,
+          "gold_hold": 13.7712,
+          "idle_lanes": 169.0645,
+          "gold": 311.4144,
+          "own_income": 1128.8923,
+          "enemy_income": 1033.0921,
+          "villagers": 1.7318,
+          "wait": 10.1374,
+          "failed_to_arrive": 18,
+          "arrival_if_alive": 38.9348,
+          "wait_counts": [
+            363,
+            395,
+            331,
+            165,
+            126,
+            229,
+            116,
+            128,
+            193,
+            1026
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 38.77538,
+            "ci95": [
+              35.23016,
+              42.3206
+            ],
+            "worse_200": 6,
+            "lower_5_mean": -102.0605
+          },
+          "average": {
+            "delta": 42.48543,
+            "ci95": [
+              39.13019,
+              45.84067
+            ],
+            "worse_200": 5,
+            "lower_5_mean": -91.5114
+          },
+          "direct": {
+            "delta": 20.90127,
+            "ci95": [
+              18.2361,
+              23.56645
+            ],
+            "worse_200": 17,
+            "lower_5_mean": -118.3464
+          }
+        }
+      },
+      "now": {
+        "stats": {
+          "utility": 86.9606,
+          "mine_idle": 60.028,
+          "lumber_idle": 0.0,
+          "losses": 1.9801,
+          "enemy_losses": 2.1217,
+          "own_damage": 286.9725,
+          "enemy_damage": 309.3315,
+          "trained": 7.0,
+          "gold_hold": 13.0485,
+          "idle_lanes": 168.917,
+          "gold": 318.5882,
+          "own_income": 1133.8216,
+          "enemy_income": 1069.2201,
+          "villagers": 1.7116,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 28.8646,
+          "wait_counts": [
+            3072,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -29.24731,
+            "ci95": [
+              -33.16776,
+              -25.32686
+            ],
+            "worse_200": 120,
+            "lower_5_mean": -228.7221
+          },
+          "average": {
+            "delta": -25.53726,
+            "ci95": [
+              -28.95788,
+              -22.11664
+            ],
+            "worse_200": 83,
+            "lower_5_mean": -211.2074
+          },
+          "plan": {
+            "delta": -68.02269,
+            "ci95": [
+              -71.28668,
+              -64.75869
+            ],
+            "worse_200": 254,
+            "lower_5_mean": -284.0021
+          },
+          "direct": {
+            "delta": -47.12141,
+            "ci95": [
+              -50.68219,
+              -43.56064
+            ],
+            "worse_200": 204,
+            "lower_5_mean": -264.1619
+          }
+        }
+      }
+    },
+    "spears": {
+      "eight": {
+        "stats": {
+          "utility": 184.5436,
+          "mine_idle": 67.8994,
+          "lumber_idle": 90.8613,
+          "losses": 1.9782,
+          "enemy_losses": 3.2373,
+          "own_damage": 290.4698,
+          "enemy_damage": 396.8578,
+          "trained": 7.0,
+          "gold_hold": 13.4531,
+          "idle_lanes": 168.8949,
+          "gold": 314.3831,
+          "own_income": 1126.9476,
+          "enemy_income": 1048.792,
+          "villagers": 1.6992,
+          "wait": 9.3555,
+          "failed_to_arrive": 11,
+          "arrival_if_alive": 36.4744,
+          "wait_counts": [
+            241,
+            588,
+            425,
+            158,
+            21,
+            470,
+            35,
+            102,
+            188,
+            844
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 25.11268,
+            "ci95": [
+              21.91429,
+              28.31108
+            ],
+            "worse_200": 24,
+            "lower_5_mean": -137.8595
+          },
+          "average": {
+            "delta": 28.22735,
+            "ci95": [
+              25.20754,
+              31.24716
+            ],
+            "worse_200": 28,
+            "lower_5_mean": -136.52
+          },
+          "plan": {
+            "delta": -12.06342,
+            "ci95": [
+              -14.0033,
+              -10.12354
+            ],
+            "worse_200": 48,
+            "lower_5_mean": -195.1549
+          },
+          "direct": {
+            "delta": 10.51007,
+            "ci95": [
+              8.36604,
+              12.65411
+            ],
+            "worse_200": 22,
+            "lower_5_mean": -134.3819
+          }
+        }
+      },
+      "full": {
+        "stats": {
+          "utility": 187.8851,
+          "mine_idle": 66.5033,
+          "lumber_idle": 92.8177,
+          "losses": 1.9886,
+          "enemy_losses": 3.3167,
+          "own_damage": 293.7204,
+          "enemy_damage": 402.0957,
+          "trained": 7.0,
+          "gold_hold": 13.3571,
+          "idle_lanes": 168.8802,
+          "gold": 315.0824,
+          "own_income": 1127.516,
+          "enemy_income": 1048.0062,
+          "villagers": 1.6976,
+          "wait": 9.5443,
+          "failed_to_arrive": 5,
+          "arrival_if_alive": 36.7069,
+          "wait_counts": [
+            320,
+            544,
+            314,
+            214,
+            99,
+            343,
+            25,
+            10,
+            312,
+            891
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 28.45421,
+            "ci95": [
+              25.1149,
+              31.79352
+            ],
+            "worse_200": 21,
+            "lower_5_mean": -125.1667
+          },
+          "average": {
+            "delta": 31.56888,
+            "ci95": [
+              28.45217,
+              34.68559
+            ],
+            "worse_200": 22,
+            "lower_5_mean": -121.5977
+          },
+          "plan": {
+            "delta": -8.7219,
+            "ci95": [
+              -10.41928,
+              -7.02451
+            ],
+            "worse_200": 32,
+            "lower_5_mean": -159.3064
+          },
+          "direct": {
+            "delta": 13.8516,
+            "ci95": [
+              11.82786,
+              15.87534
+            ],
+            "worse_200": 12,
+            "lower_5_mean": -103.1325
+          }
+        }
+      },
+      "local": {
+        "stats": {
+          "utility": 173.3037,
+          "mine_idle": 68.7396,
+          "lumber_idle": 80.3122,
+          "losses": 2.0583,
+          "enemy_losses": 3.2132,
+          "own_damage": 296.7154,
+          "enemy_damage": 396.1506,
+          "trained": 7.0,
+          "gold_hold": 13.4912,
+          "idle_lanes": 168.9316,
+          "gold": 313.679,
+          "own_income": 1126.6637,
+          "enemy_income": 1052.7952,
+          "villagers": 1.7044,
+          "wait": 7.4499,
+          "failed_to_arrive": 20,
+          "arrival_if_alive": 34.5442,
+          "wait_counts": [
+            56,
+            1338,
+            242,
+            249,
+            25,
+            256,
+            0,
+            266,
+            128,
+            512
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 13.87279,
+            "ci95": [
+              10.21328,
+              17.53229
+            ],
+            "worse_200": 44,
+            "lower_5_mean": -194.8536
+          },
+          "average": {
+            "delta": 16.98746,
+            "ci95": [
+              13.57484,
+              20.40007
+            ],
+            "worse_200": 44,
+            "lower_5_mean": -190.1872
+          },
+          "plan": {
+            "delta": -23.30332,
+            "ci95": [
+              -25.48433,
+              -21.12231
+            ],
+            "worse_200": 62,
+            "lower_5_mean": -217.964
+          },
+          "direct": {
+            "delta": -0.72982,
+            "ci95": [
+              -1.85004,
+              0.3904
+            ],
+            "worse_200": 11,
+            "lower_5_mean": -80.3402
+          }
+        }
+      },
+      "direct": {
+        "stats": {
+          "utility": 174.0335,
+          "mine_idle": 67.2171,
+          "lumber_idle": 77.3776,
+          "losses": 2.0492,
+          "enemy_losses": 3.2207,
+          "own_damage": 296.4222,
+          "enemy_damage": 397.1032,
+          "trained": 7.0,
+          "gold_hold": 13.3835,
+          "idle_lanes": 168.9108,
+          "gold": 314.7721,
+          "own_income": 1127.3151,
+          "enemy_income": 1053.9626,
+          "villagers": 1.6982,
+          "wait": 6.9056,
+          "failed_to_arrive": 20,
+          "arrival_if_alive": 33.9964,
+          "wait_counts": [
+            59,
+            1385,
+            180,
+            352,
+            105,
+            245,
+            0,
+            206,
+            141,
+            399
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 14.60261,
+            "ci95": [
+              10.97353,
+              18.23169
+            ],
+            "worse_200": 40,
+            "lower_5_mean": -191.3317
+          },
+          "average": {
+            "delta": 17.71728,
+            "ci95": [
+              14.28446,
+              21.1501
+            ],
+            "worse_200": 44,
+            "lower_5_mean": -191.467
+          },
+          "plan": {
+            "delta": -22.5735,
+            "ci95": [
+              -24.77306,
+              -20.37394
+            ],
+            "worse_200": 61,
+            "lower_5_mean": -216.447
+          }
+        }
+      },
+      "rule": {
+        "stats": {
+          "utility": 159.4309,
+          "mine_idle": 62.5264,
+          "lumber_idle": 75.9736,
+          "losses": 2.0492,
+          "enemy_losses": 3.0475,
+          "own_damage": 307.8304,
+          "enemy_damage": 392.1549,
+          "trained": 7.0,
+          "gold_hold": 12.9059,
+          "idle_lanes": 168.7559,
+          "gold": 318.0286,
+          "own_income": 1129.1934,
+          "enemy_income": 1054.0869,
+          "villagers": 1.6768,
+          "wait": 8.4818,
+          "failed_to_arrive": 15,
+          "arrival_if_alive": 35.631,
+          "wait_counts": [
+            973,
+            168,
+            162,
+            166,
+            161,
+            157,
+            156,
+            167,
+            154,
+            808
+          ]
+        },
+        "vs": {
+          "average": {
+            "delta": 3.11467,
+            "ci95": [
+              0.83066,
+              5.39868
+            ],
+            "worse_200": 37,
+            "lower_5_mean": -165.0492
+          },
+          "plan": {
+            "delta": -37.17611,
+            "ci95": [
+              -40.30441,
+              -34.04781
+            ],
+            "worse_200": 159,
+            "lower_5_mean": -320.0485
+          },
+          "direct": {
+            "delta": -14.60261,
+            "ci95": [
+              -18.23169,
+              -10.97353
+            ],
+            "worse_200": 139,
+            "lower_5_mean": -298.1706
+          }
+        }
+      },
+      "average": {
+        "stats": {
+          "utility": 156.3162,
+          "mine_idle": 57.7819,
+          "lumber_idle": 71.334,
+          "losses": 1.972,
+          "enemy_losses": 2.8353,
+          "own_damage": 299.2507,
+          "enemy_damage": 380.371,
+          "trained": 7.0,
+          "gold_hold": 12.6969,
+          "idle_lanes": 168.7402,
+          "gold": 320.3219,
+          "own_income": 1131.0257,
+          "enemy_income": 1055.8298,
+          "villagers": 1.6715,
+          "wait": 6.5612,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 33.7327,
+          "wait_counts": [
+            1109,
+            148,
+            248,
+            216,
+            273,
+            155,
+            269,
+            224,
+            133,
+            297
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -3.11467,
+            "ci95": [
+              -5.39868,
+              -0.83066
+            ],
+            "worse_200": 30,
+            "lower_5_mean": -158.8205
+          },
+          "plan": {
+            "delta": -40.29078,
+            "ci95": [
+              -43.19865,
+              -37.38291
+            ],
+            "worse_200": 148,
+            "lower_5_mean": -286.8137
+          },
+          "direct": {
+            "delta": -17.71728,
+            "ci95": [
+              -21.1501,
+              -14.28446
+            ],
+            "worse_200": 122,
+            "lower_5_mean": -264.1866
+          }
+        }
+      },
+      "plan": {
+        "stats": {
+          "utility": 196.607,
+          "mine_idle": 64.8154,
+          "lumber_idle": 98.6904,
+          "losses": 1.9505,
+          "enemy_losses": 3.3366,
+          "own_damage": 290.6904,
+          "enemy_damage": 404.6369,
+          "trained": 7.0,
+          "gold_hold": 13.265,
+          "idle_lanes": 168.8779,
+          "gold": 315.86,
+          "own_income": 1128.2067,
+          "enemy_income": 1045.5462,
+          "villagers": 1.6979,
+          "wait": 10.0098,
+          "failed_to_arrive": 9,
+          "arrival_if_alive": 37.1531,
+          "wait_counts": [
+            345,
+            426,
+            321,
+            181,
+            114,
+            282,
+            83,
+            123,
+            234,
+            963
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 37.17611,
+            "ci95": [
+              34.04781,
+              40.30441
+            ],
+            "worse_200": 3,
+            "lower_5_mean": -65.4642
+          },
+          "average": {
+            "delta": 40.29078,
+            "ci95": [
+              37.38291,
+              43.19865
+            ],
+            "worse_200": 3,
+            "lower_5_mean": -61.7384
+          },
+          "direct": {
+            "delta": 22.5735,
+            "ci95": [
+              20.37394,
+              24.77306
+            ],
+            "worse_200": 3,
+            "lower_5_mean": -68.1294
+          }
+        }
+      },
+      "now": {
+        "stats": {
+          "utility": 128.2591,
+          "mine_idle": 49.4531,
+          "lumber_idle": 0.0,
+          "losses": 1.8034,
+          "enemy_losses": 2.4951,
+          "own_damage": 281.3938,
+          "enemy_damage": 357.728,
+          "trained": 7.0,
+          "gold_hold": 12.3571,
+          "idle_lanes": 168.6784,
+          "gold": 325.5996,
+          "own_income": 1134.4785,
+          "enemy_income": 1082.5537,
+          "villagers": 1.6582,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 27.1755,
+          "wait_counts": [
+            3072,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -31.17186,
+            "ci95": [
+              -34.51197,
+              -27.83175
+            ],
+            "worse_200": 105,
+            "lower_5_mean": -224.0732
+          },
+          "average": {
+            "delta": -28.05719,
+            "ci95": [
+              -30.82865,
+              -25.28573
+            ],
+            "worse_200": 68,
+            "lower_5_mean": -206.0863
+          },
+          "plan": {
+            "delta": -68.34797,
+            "ci95": [
+              -71.15672,
+              -65.53921
+            ],
+            "worse_200": 221,
+            "lower_5_mean": -265.9544
+          },
+          "direct": {
+            "delta": -45.77447,
+            "ci95": [
+              -49.15202,
+              -42.39692
+            ],
+            "worse_200": 180,
+            "lower_5_mean": -250.5902
+          }
+        }
+      }
+    },
+    "noise": {
+      "eight": {
+        "stats": {
+          "utility": 202.6548,
+          "mine_idle": 61.8451,
+          "lumber_idle": 91.9733,
+          "losses": 1.8809,
+          "enemy_losses": 3.2148,
+          "own_damage": 284.5719,
+          "enemy_damage": 395.1876,
+          "trained": 6.9997,
+          "gold_hold": 12.6784,
+          "idle_lanes": 168.7689,
+          "gold": 317.7956,
+          "own_income": 1132.4567,
+          "enemy_income": 1040.4176,
+          "villagers": 1.6748,
+          "wait": 9.5384,
+          "failed_to_arrive": 7,
+          "arrival_if_alive": 36.5357,
+          "wait_counts": [
+            250,
+            582,
+            401,
+            124,
+            17,
+            482,
+            41,
+            90,
+            224,
+            861
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 19.5345,
+            "ci95": [
+              16.83597,
+              22.23303
+            ],
+            "worse_200": 21,
+            "lower_5_mean": -124.7648
+          },
+          "average": {
+            "delta": 24.6029,
+            "ci95": [
+              21.89379,
+              27.312
+            ],
+            "worse_200": 23,
+            "lower_5_mean": -125.0324
+          },
+          "plan": {
+            "delta": -8.04041,
+            "ci95": [
+              -9.92618,
+              -6.15464
+            ],
+            "worse_200": 43,
+            "lower_5_mean": -175.031
+          },
+          "direct": {
+            "delta": 14.31441,
+            "ci95": [
+              12.07545,
+              16.55337
+            ],
+            "worse_200": 28,
+            "lower_5_mean": -130.8363
+          }
+        }
+      },
+      "full": {
+        "stats": {
+          "utility": 204.7617,
+          "mine_idle": 60.4049,
+          "lumber_idle": 92.4092,
+          "losses": 1.8864,
+          "enemy_losses": 3.276,
+          "own_damage": 286.5641,
+          "enemy_damage": 398.527,
+          "trained": 6.9997,
+          "gold_hold": 12.5583,
+          "idle_lanes": 168.7467,
+          "gold": 318.4508,
+          "own_income": 1133.0221,
+          "enemy_income": 1040.2233,
+          "villagers": 1.6715,
+          "wait": 9.6048,
+          "failed_to_arrive": 6,
+          "arrival_if_alive": 36.6213,
+          "wait_counts": [
+            312,
+            553,
+            333,
+            190,
+            99,
+            313,
+            32,
+            19,
+            311,
+            910
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 21.64141,
+            "ci95": [
+              18.80694,
+              24.47587
+            ],
+            "worse_200": 24,
+            "lower_5_mean": -126.4385
+          },
+          "average": {
+            "delta": 26.7098,
+            "ci95": [
+              23.95741,
+              29.4622
+            ],
+            "worse_200": 20,
+            "lower_5_mean": -120.6616
+          },
+          "plan": {
+            "delta": -5.9335,
+            "ci95": [
+              -7.6851,
+              -4.18191
+            ],
+            "worse_200": 31,
+            "lower_5_mean": -152.563
+          },
+          "direct": {
+            "delta": 16.42132,
+            "ci95": [
+              14.33039,
+              18.51225
+            ],
+            "worse_200": 16,
+            "lower_5_mean": -99.6069
+          }
+        }
+      },
+      "local": {
+        "stats": {
+          "utility": 189.2193,
+          "mine_idle": 63.0501,
+          "lumber_idle": 80.0365,
+          "losses": 1.9661,
+          "enemy_losses": 3.1546,
+          "own_damage": 289.4411,
+          "enemy_damage": 391.5188,
+          "trained": 6.9997,
+          "gold_hold": 12.6663,
+          "idle_lanes": 168.7998,
+          "gold": 317.1169,
+          "own_income": 1131.9704,
+          "enemy_income": 1044.8288,
+          "villagers": 1.6803,
+          "wait": 7.3789,
+          "failed_to_arrive": 23,
+          "arrival_if_alive": 34.3358,
+          "wait_counts": [
+            56,
+            1390,
+            255,
+            199,
+            24,
+            232,
+            0,
+            261,
+            141,
+            514
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 6.09895,
+            "ci95": [
+              2.73994,
+              9.45796
+            ],
+            "worse_200": 46,
+            "lower_5_mean": -203.0289
+          },
+          "average": {
+            "delta": 11.16735,
+            "ci95": [
+              7.91905,
+              14.41566
+            ],
+            "worse_200": 42,
+            "lower_5_mean": -196.4402
+          },
+          "plan": {
+            "delta": -21.47595,
+            "ci95": [
+              -23.83413,
+              -19.11778
+            ],
+            "worse_200": 54,
+            "lower_5_mean": -215.5183
+          },
+          "direct": {
+            "delta": 0.87886,
+            "ci95": [
+              -0.35525,
+              2.11297
+            ],
+            "worse_200": 6,
+            "lower_5_mean": -79.1848
+          }
+        }
+      },
+      "direct": {
+        "stats": {
+          "utility": 188.3404,
+          "mine_idle": 62.2786,
+          "lumber_idle": 77.57,
+          "losses": 1.9727,
+          "enemy_losses": 3.1553,
+          "own_damage": 290.7423,
+          "enemy_damage": 392.5255,
+          "trained": 6.9997,
+          "gold_hold": 12.5902,
+          "idle_lanes": 168.779,
+          "gold": 317.7725,
+          "own_income": 1132.3112,
+          "enemy_income": 1045.7539,
+          "villagers": 1.6758,
+          "wait": 7.0078,
+          "failed_to_arrive": 18,
+          "arrival_if_alive": 33.9731,
+          "wait_counts": [
+            48,
+            1432,
+            187,
+            301,
+            89,
+            219,
+            0,
+            202,
+            156,
+            438
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 5.22009,
+            "ci95": [
+              1.98783,
+              8.45235
+            ],
+            "worse_200": 44,
+            "lower_5_mean": -193.8008
+          },
+          "average": {
+            "delta": 10.28849,
+            "ci95": [
+              7.16491,
+              13.41207
+            ],
+            "worse_200": 40,
+            "lower_5_mean": -188.2223
+          },
+          "plan": {
+            "delta": -22.35482,
+            "ci95": [
+              -24.64235,
+              -20.06728
+            ],
+            "worse_200": 55,
+            "lower_5_mean": -209.7598
+          }
+        }
+      },
+      "rule": {
+        "stats": {
+          "utility": 183.1203,
+          "mine_idle": 56.641,
+          "lumber_idle": 79.3105,
+          "losses": 1.9242,
+          "enemy_losses": 3.057,
+          "own_damage": 297.8719,
+          "enemy_damage": 391.3845,
+          "trained": 6.9993,
+          "gold_hold": 12.0866,
+          "idle_lanes": 168.637,
+          "gold": 321.2204,
+          "own_income": 1134.6598,
+          "enemy_income": 1045.0521,
+          "villagers": 1.6556,
+          "wait": 8.8366,
+          "failed_to_arrive": 12,
+          "arrival_if_alive": 35.8562,
+          "wait_counts": [
+            886,
+            165,
+            171,
+            174,
+            170,
+            175,
+            173,
+            159,
+            153,
+            846
+          ]
+        },
+        "vs": {
+          "average": {
+            "delta": 5.0684,
+            "ci95": [
+              3.0479,
+              7.08889
+            ],
+            "worse_200": 28,
+            "lower_5_mean": -134.2397
+          },
+          "plan": {
+            "delta": -27.57491,
+            "ci95": [
+              -30.39946,
+              -24.75035
+            ],
+            "worse_200": 123,
+            "lower_5_mean": -274.3698
+          },
+          "direct": {
+            "delta": -5.22009,
+            "ci95": [
+              -8.45235,
+              -1.98783
+            ],
+            "worse_200": 96,
+            "lower_5_mean": -255.757
+          }
+        }
+      },
+      "average": {
+        "stats": {
+          "utility": 178.0519,
+          "mine_idle": 53.0342,
+          "lumber_idle": 73.8317,
+          "losses": 1.8669,
+          "enemy_losses": 2.8516,
+          "own_damage": 290.8852,
+          "enemy_damage": 379.9189,
+          "trained": 6.9993,
+          "gold_hold": 11.9437,
+          "idle_lanes": 168.6266,
+          "gold": 323.2689,
+          "own_income": 1136.0898,
+          "enemy_income": 1047.0716,
+          "villagers": 1.6501,
+          "wait": 6.8802,
+          "failed_to_arrive": 1,
+          "arrival_if_alive": 33.9118,
+          "wait_counts": [
+            1002,
+            145,
+            289,
+            247,
+            248,
+            169,
+            289,
+            235,
+            144,
+            304
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -5.0684,
+            "ci95": [
+              -7.08889,
+              -3.0479
+            ],
+            "worse_200": 36,
+            "lower_5_mean": -159.3279
+          },
+          "plan": {
+            "delta": -32.64331,
+            "ci95": [
+              -35.41816,
+              -29.86845
+            ],
+            "worse_200": 128,
+            "lower_5_mean": -258.184
+          },
+          "direct": {
+            "delta": -10.28849,
+            "ci95": [
+              -13.41207,
+              -7.16491
+            ],
+            "worse_200": 101,
+            "lower_5_mean": -237.0827
+          }
+        }
+      },
+      "plan": {
+        "stats": {
+          "utility": 210.6952,
+          "mine_idle": 61.6123,
+          "lumber_idle": 99.9827,
+          "losses": 1.8721,
+          "enemy_losses": 3.2939,
+          "own_damage": 284.3734,
+          "enemy_damage": 399.9199,
+          "trained": 6.9993,
+          "gold_hold": 12.6178,
+          "idle_lanes": 168.7754,
+          "gold": 317.9974,
+          "own_income": 1132.5518,
+          "enemy_income": 1037.403,
+          "villagers": 1.6771,
+          "wait": 10.3555,
+          "failed_to_arrive": 15,
+          "arrival_if_alive": 37.3526,
+          "wait_counts": [
+            325,
+            441,
+            283,
+            146,
+            122,
+            264,
+            89,
+            127,
+            245,
+            1030
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": 27.57491,
+            "ci95": [
+              24.75035,
+              30.39946
+            ],
+            "worse_200": 10,
+            "lower_5_mean": -93.1633
+          },
+          "average": {
+            "delta": 32.64331,
+            "ci95": [
+              29.86845,
+              35.41816
+            ],
+            "worse_200": 11,
+            "lower_5_mean": -91.9253
+          },
+          "direct": {
+            "delta": 22.35482,
+            "ci95": [
+              20.06728,
+              24.64235
+            ],
+            "worse_200": 11,
+            "lower_5_mean": -86.2294
+          }
+        }
+      },
+      "now": {
+        "stats": {
+          "utility": 144.5747,
+          "mine_idle": 45.8831,
+          "lumber_idle": 0.0,
+          "losses": 1.7139,
+          "enemy_losses": 2.4717,
+          "own_damage": 274.4868,
+          "enemy_damage": 354.5635,
+          "trained": 6.9993,
+          "gold_hold": 11.6895,
+          "idle_lanes": 168.5827,
+          "gold": 327.0658,
+          "own_income": 1138.9495,
+          "enemy_income": 1074.4515,
+          "villagers": 1.6429,
+          "wait": 0.0,
+          "failed_to_arrive": 0,
+          "arrival_if_alive": 27.0339,
+          "wait_counts": [
+            3072,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "vs": {
+          "rule": {
+            "delta": -38.5456,
+            "ci95": [
+              -41.6385,
+              -35.4527
+            ],
+            "worse_200": 132,
+            "lower_5_mean": -234.2222
+          },
+          "average": {
+            "delta": -33.4772,
+            "ci95": [
+              -36.10699,
+              -30.84742
+            ],
+            "worse_200": 87,
+            "lower_5_mean": -215.993
+          },
+          "plan": {
+            "delta": -66.12051,
+            "ci95": [
+              -69.07907,
+              -63.16194
+            ],
+            "worse_200": 209,
+            "lower_5_mean": -260.3521
+          },
+          "direct": {
+            "delta": -43.76569,
+            "ci95": [
+              -46.98506,
+              -40.54632
+            ],
+            "worse_200": 158,
+            "lower_5_mean": -244.1692
+          }
+        }
+      }
+    }
+  },
+  "by_cell": {
+    "standard": [
+      {
+        "cell": [
+          "open",
+          false,
+          "near"
+        ],
+        "seed": 916100,
+        "local_vs_rule": {
+          "delta": 10.69707,
+          "ci95": [
+            -0.39777,
+            21.79191
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -146.7333
+        },
+        "local_vs_plan": {
+          "delta": -27.49401,
+          "ci95": [
+            -34.13304,
+            -20.85498
+          ],
+          "worse_200": 7,
+          "lower_5_mean": -211.6667
+        }
+      },
+      {
+        "cell": [
+          "open",
+          false,
+          "far"
+        ],
+        "seed": 916101,
+        "local_vs_rule": {
+          "delta": 4.04486,
+          "ci95": [
+            -9.60515,
+            17.69487
+          ],
+          "worse_200": 8,
+          "lower_5_mean": -244.85
+        },
+        "local_vs_plan": {
+          "delta": -34.41354,
+          "ci95": [
+            -43.14129,
+            -25.68579
+          ],
+          "worse_200": 11,
+          "lower_5_mean": -246.6359
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "near"
+        ],
+        "seed": 916102,
+        "local_vs_rule": {
+          "delta": -13.26973,
+          "ci95": [
+            -25.96218,
+            -0.57728
+          ],
+          "worse_200": 5,
+          "lower_5_mean": -263.5526
+        },
+        "local_vs_plan": {
+          "delta": -30.24889,
+          "ci95": [
+            -41.0542,
+            -19.44358
+          ],
+          "worse_200": 5,
+          "lower_5_mean": -297.4449
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "far"
+        ],
+        "seed": 916103,
+        "local_vs_rule": {
+          "delta": -8.8013,
+          "ci95": [
+            -21.85771,
+            4.2551
+          ],
+          "worse_200": 9,
+          "lower_5_mean": -255.6449
+        },
+        "local_vs_plan": {
+          "delta": -31.9377,
+          "ci95": [
+            -41.99318,
+            -21.88221
+          ],
+          "worse_200": 10,
+          "lower_5_mean": -298.3833
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "near"
+        ],
+        "seed": 916104,
+        "local_vs_rule": {
+          "delta": 23.20827,
+          "ci95": [
+            14.60067,
+            31.81587
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -83.2154
+        },
+        "local_vs_plan": {
+          "delta": -11.15286,
+          "ci95": [
+            -14.56299,
+            -7.74274
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -84.9846
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "far"
+        ],
+        "seed": 916105,
+        "local_vs_rule": {
+          "delta": 45.85254,
+          "ci95": [
+            36.70335,
+            55.00172
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -63.8462
+        },
+        "local_vs_plan": {
+          "delta": -7.05449,
+          "ci95": [
+            -10.80007,
+            -3.30891
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -88.7692
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "near"
+        ],
+        "seed": 916106,
+        "local_vs_rule": {
+          "delta": 12.39323,
+          "ci95": [
+            4.53134,
+            20.25512
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -103.2205
+        },
+        "local_vs_plan": {
+          "delta": -19.6043,
+          "ci95": [
+            -24.10343,
+            -15.10517
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -136.5897
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "far"
+        ],
+        "seed": 916107,
+        "local_vs_rule": {
+          "delta": 41.98008,
+          "ci95": [
+            33.14054,
+            50.81962
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -63.0308
+        },
+        "local_vs_plan": {
+          "delta": -14.95176,
+          "ci95": [
+            -19.49151,
+            -10.412
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -128.3385
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "near"
+        ],
+        "seed": 916108,
+        "local_vs_rule": {
+          "delta": 17.86087,
+          "ci95": [
+            4.34214,
+            31.3796
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -130.6269
+        },
+        "local_vs_plan": {
+          "delta": -16.79486,
+          "ci95": [
+            -21.50447,
+            -12.08525
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -124.1885
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "far"
+        ],
+        "seed": 916109,
+        "local_vs_rule": {
+          "delta": 11.85677,
+          "ci95": [
+            -1.52721,
+            25.24075
+          ],
+          "worse_200": 4,
+          "lower_5_mean": -210.7167
+        },
+        "local_vs_plan": {
+          "delta": -20.94805,
+          "ci95": [
+            -28.3653,
+            -13.5308
+          ],
+          "worse_200": 5,
+          "lower_5_mean": -208.5833
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "near"
+        ],
+        "seed": 916110,
+        "local_vs_rule": {
+          "delta": 1.60703,
+          "ci95": [
+            -10.73621,
+            13.95027
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -164.9923
+        },
+        "local_vs_plan": {
+          "delta": -22.33398,
+          "ci95": [
+            -28.73042,
+            -15.93755
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -174.1205
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "far"
+        ],
+        "seed": 916111,
+        "local_vs_rule": {
+          "delta": -2.87617,
+          "ci95": [
+            -18.22115,
+            12.4688
+          ],
+          "worse_200": 12,
+          "lower_5_mean": -311.0577
+        },
+        "local_vs_plan": {
+          "delta": -29.42201,
+          "ci95": [
+            -39.98484,
+            -18.85918
+          ],
+          "worse_200": 12,
+          "lower_5_mean": -318.3244
+        }
+      }
+    ],
+    "pressure": [
+      {
+        "cell": [
+          "open",
+          false,
+          "near"
+        ],
+        "seed": 917100,
+        "local_vs_rule": {
+          "delta": -2.4638,
+          "ci95": [
+            -14.29487,
+            9.36726
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -158.6667
+        },
+        "local_vs_plan": {
+          "delta": -23.80775,
+          "ci95": [
+            -32.08684,
+            -15.52865
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -185.05
+        }
+      },
+      {
+        "cell": [
+          "open",
+          false,
+          "far"
+        ],
+        "seed": 917101,
+        "local_vs_rule": {
+          "delta": 46.17858,
+          "ci95": [
+            29.33707,
+            63.02009
+          ],
+          "worse_200": 3,
+          "lower_5_mean": -181.4769
+        },
+        "local_vs_plan": {
+          "delta": -27.46094,
+          "ci95": [
+            -36.79224,
+            -18.12963
+          ],
+          "worse_200": 13,
+          "lower_5_mean": -257.3179
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "near"
+        ],
+        "seed": 917102,
+        "local_vs_rule": {
+          "delta": 2.90547,
+          "ci95": [
+            -20.10404,
+            25.91498
+          ],
+          "worse_200": 17,
+          "lower_5_mean": -489.8103
+        },
+        "local_vs_plan": {
+          "delta": -43.10521,
+          "ci95": [
+            -59.93125,
+            -26.27917
+          ],
+          "worse_200": 17,
+          "lower_5_mean": -523.4256
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "far"
+        ],
+        "seed": 917103,
+        "local_vs_rule": {
+          "delta": 25.80983,
+          "ci95": [
+            8.35007,
+            43.26959
+          ],
+          "worse_200": 6,
+          "lower_5_mean": -241.8615
+        },
+        "local_vs_plan": {
+          "delta": -22.78906,
+          "ci95": [
+            -34.28196,
+            -11.29617
+          ],
+          "worse_200": 13,
+          "lower_5_mean": -319.7385
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "near"
+        ],
+        "seed": 917104,
+        "local_vs_rule": {
+          "delta": 0.68405,
+          "ci95": [
+            -7.12768,
+            8.49578
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -124.7436
+        },
+        "local_vs_plan": {
+          "delta": -15.14219,
+          "ci95": [
+            -19.18594,
+            -11.09844
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -118.3077
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "far"
+        ],
+        "seed": 917105,
+        "local_vs_rule": {
+          "delta": 39.75697,
+          "ci95": [
+            29.8586,
+            49.65533
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -105.2103
+        },
+        "local_vs_plan": {
+          "delta": -13.5446,
+          "ci95": [
+            -18.03316,
+            -9.05604
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -135.6872
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "near"
+        ],
+        "seed": 917106,
+        "local_vs_rule": {
+          "delta": 10.56999,
+          "ci95": [
+            1.17295,
+            19.96703
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -139.2974
+        },
+        "local_vs_plan": {
+          "delta": -21.92943,
+          "ci95": [
+            -26.89276,
+            -16.96609
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -138.2462
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "far"
+        ],
+        "seed": 917107,
+        "local_vs_rule": {
+          "delta": 37.81966,
+          "ci95": [
+            27.76885,
+            47.87047
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -92.8103
+        },
+        "local_vs_plan": {
+          "delta": -15.50964,
+          "ci95": [
+            -20.01487,
+            -11.0044
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -121.9641
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "near"
+        ],
+        "seed": 917108,
+        "local_vs_rule": {
+          "delta": 9.02708,
+          "ci95": [
+            -3.16921,
+            21.22338
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -133.2641
+        },
+        "local_vs_plan": {
+          "delta": -17.90697,
+          "ci95": [
+            -24.66483,
+            -11.1491
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -160.4654
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "far"
+        ],
+        "seed": 917109,
+        "local_vs_rule": {
+          "delta": 22.45703,
+          "ci95": [
+            7.76826,
+            37.1458
+          ],
+          "worse_200": 7,
+          "lower_5_mean": -253.9949
+        },
+        "local_vs_plan": {
+          "delta": -22.29219,
+          "ci95": [
+            -31.88533,
+            -12.69905
+          ],
+          "worse_200": 7,
+          "lower_5_mean": -273.5295
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "near"
+        ],
+        "seed": 917110,
+        "local_vs_rule": {
+          "delta": -0.37409,
+          "ci95": [
+            -18.97786,
+            18.22969
+          ],
+          "worse_200": 4,
+          "lower_5_mean": -230.5244
+        },
+        "local_vs_plan": {
+          "delta": -22.54564,
+          "ci95": [
+            -33.72465,
+            -11.36662
+          ],
+          "worse_200": 4,
+          "lower_5_mean": -226.3167
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "far"
+        ],
+        "seed": 917111,
+        "local_vs_rule": {
+          "delta": 9.63913,
+          "ci95": [
+            -8.9761,
+            28.25436
+          ],
+          "worse_200": 6,
+          "lower_5_mean": -340.4154
+        },
+        "local_vs_plan": {
+          "delta": -17.26107,
+          "ci95": [
+            -31.52716,
+            -2.99497
+          ],
+          "worse_200": 10,
+          "lower_5_mean": -354.8077
+        }
+      }
+    ],
+    "spears": [
+      {
+        "cell": [
+          "open",
+          false,
+          "near"
+        ],
+        "seed": 918100,
+        "local_vs_rule": {
+          "delta": 0.51549,
+          "ci95": [
+            -11.13235,
+            12.16334
+          ],
+          "worse_200": 4,
+          "lower_5_mean": -178.8897
+        },
+        "local_vs_plan": {
+          "delta": -30.30423,
+          "ci95": [
+            -38.28429,
+            -22.32418
+          ],
+          "worse_200": 7,
+          "lower_5_mean": -234.791
+        }
+      },
+      {
+        "cell": [
+          "open",
+          false,
+          "far"
+        ],
+        "seed": 918101,
+        "local_vs_rule": {
+          "delta": 32.93854,
+          "ci95": [
+            18.87855,
+            46.99853
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -142.9846
+        },
+        "local_vs_plan": {
+          "delta": -20.11823,
+          "ci95": [
+            -27.06095,
+            -13.1755
+          ],
+          "worse_200": 4,
+          "lower_5_mean": -192.7949
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "near"
+        ],
+        "seed": 918102,
+        "local_vs_rule": {
+          "delta": -0.39987,
+          "ci95": [
+            -16.21614,
+            15.4164
+          ],
+          "worse_200": 6,
+          "lower_5_mean": -234.2192
+        },
+        "local_vs_plan": {
+          "delta": -30.24733,
+          "ci95": [
+            -39.89402,
+            -20.60064
+          ],
+          "worse_200": 9,
+          "lower_5_mean": -280.7474
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "far"
+        ],
+        "seed": 918103,
+        "local_vs_rule": {
+          "delta": -18.7974,
+          "ci95": [
+            -33.20379,
+            -4.391
+          ],
+          "worse_200": 12,
+          "lower_5_mean": -332.1487
+        },
+        "local_vs_plan": {
+          "delta": -40.3474,
+          "ci95": [
+            -51.49643,
+            -29.19836
+          ],
+          "worse_200": 14,
+          "lower_5_mean": -334.841
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "near"
+        ],
+        "seed": 918104,
+        "local_vs_rule": {
+          "delta": 19.23464,
+          "ci95": [
+            10.56591,
+            27.90336
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -93.1538
+        },
+        "local_vs_plan": {
+          "delta": -12.98776,
+          "ci95": [
+            -16.92956,
+            -9.04596
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -105.2205
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "far"
+        ],
+        "seed": 918105,
+        "local_vs_rule": {
+          "delta": 45.93991,
+          "ci95": [
+            35.70564,
+            56.17418
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -96.5128
+        },
+        "local_vs_plan": {
+          "delta": -12.06283,
+          "ci95": [
+            -16.34764,
+            -7.77802
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -120.8718
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "near"
+        ],
+        "seed": 918106,
+        "local_vs_rule": {
+          "delta": 20.82266,
+          "ci95": [
+            11.89322,
+            29.75209
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -94.6974
+        },
+        "local_vs_plan": {
+          "delta": -16.09115,
+          "ci95": [
+            -20.02801,
+            -12.15428
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -99.641
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "far"
+        ],
+        "seed": 918107,
+        "local_vs_rule": {
+          "delta": 41.32038,
+          "ci95": [
+            32.0987,
+            50.54206
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -83.0615
+        },
+        "local_vs_plan": {
+          "delta": -11.5153,
+          "ci95": [
+            -16.31729,
+            -6.71331
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -140.8
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "near"
+        ],
+        "seed": 918108,
+        "local_vs_rule": {
+          "delta": 16.89453,
+          "ci95": [
+            3.45424,
+            30.33483
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -129.5179
+        },
+        "local_vs_plan": {
+          "delta": -17.37227,
+          "ci95": [
+            -23.19829,
+            -11.54624
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -131.2154
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "far"
+        ],
+        "seed": 918109,
+        "local_vs_rule": {
+          "delta": 14.04727,
+          "ci95": [
+            -0.20908,
+            28.30361
+          ],
+          "worse_200": 8,
+          "lower_5_mean": -250.5718
+        },
+        "local_vs_plan": {
+          "delta": -27.3668,
+          "ci95": [
+            -35.69991,
+            -19.03368
+          ],
+          "worse_200": 10,
+          "lower_5_mean": -251.9756
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "near"
+        ],
+        "seed": 918110,
+        "local_vs_rule": {
+          "delta": 1.96133,
+          "ci95": [
+            -11.06802,
+            14.99068
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -172.6769
+        },
+        "local_vs_plan": {
+          "delta": -25.43893,
+          "ci95": [
+            -31.94293,
+            -18.93494
+          ],
+          "worse_200": 3,
+          "lower_5_mean": -185.5154
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "far"
+        ],
+        "seed": 918111,
+        "local_vs_rule": {
+          "delta": -8.00404,
+          "ci95": [
+            -23.46617,
+            7.4581
+          ],
+          "worse_200": 9,
+          "lower_5_mean": -341.8038
+        },
+        "local_vs_plan": {
+          "delta": -35.78763,
+          "ci95": [
+            -47.51772,
+            -24.05754
+          ],
+          "worse_200": 10,
+          "lower_5_mean": -345.5064
+        }
+      }
+    ],
+    "noise": [
+      {
+        "cell": [
+          "open",
+          false,
+          "near"
+        ],
+        "seed": 919100,
+        "local_vs_rule": {
+          "delta": -4.73099,
+          "ci95": [
+            -14.7698,
+            5.30782
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -143.1026
+        },
+        "local_vs_plan": {
+          "delta": -23.50052,
+          "ci95": [
+            -29.50189,
+            -17.49915
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -154.1128
+        }
+      },
+      {
+        "cell": [
+          "open",
+          false,
+          "far"
+        ],
+        "seed": 919101,
+        "local_vs_rule": {
+          "delta": 11.73118,
+          "ci95": [
+            0.54728,
+            22.91509
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -172.5436
+        },
+        "local_vs_plan": {
+          "delta": -17.71406,
+          "ci95": [
+            -26.75921,
+            -8.66892
+          ],
+          "worse_200": 7,
+          "lower_5_mean": -228.2974
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "near"
+        ],
+        "seed": 919102,
+        "local_vs_rule": {
+          "delta": -23.71432,
+          "ci95": [
+            -36.73321,
+            -10.69544
+          ],
+          "worse_200": 8,
+          "lower_5_mean": -314.1897
+        },
+        "local_vs_plan": {
+          "delta": -34.01589,
+          "ci95": [
+            -45.92076,
+            -22.11101
+          ],
+          "worse_200": 6,
+          "lower_5_mean": -319.7077
+        }
+      },
+      {
+        "cell": [
+          "open",
+          true,
+          "far"
+        ],
+        "seed": 919103,
+        "local_vs_rule": {
+          "delta": -20.63138,
+          "ci95": [
+            -35.99977,
+            -5.26299
+          ],
+          "worse_200": 12,
+          "lower_5_mean": -352.1051
+        },
+        "local_vs_plan": {
+          "delta": -35.86426,
+          "ci95": [
+            -49.02169,
+            -22.70683
+          ],
+          "worse_200": 14,
+          "lower_5_mean": -367.5846
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "near"
+        ],
+        "seed": 919104,
+        "local_vs_rule": {
+          "delta": 14.1737,
+          "ci95": [
+            5.49479,
+            22.85261
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -110.8769
+        },
+        "local_vs_plan": {
+          "delta": -12.54193,
+          "ci95": [
+            -16.95076,
+            -8.13309
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -108.4923
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          false,
+          "far"
+        ],
+        "seed": 919105,
+        "local_vs_rule": {
+          "delta": 33.8457,
+          "ci95": [
+            25.62685,
+            42.06456
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -73.3795
+        },
+        "local_vs_plan": {
+          "delta": -10.43633,
+          "ci95": [
+            -15.81509,
+            -5.05757
+          ],
+          "worse_200": 2,
+          "lower_5_mean": -125.4462
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "near"
+        ],
+        "seed": 919106,
+        "local_vs_rule": {
+          "delta": 19.98021,
+          "ci95": [
+            11.67449,
+            28.28593
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -90.4513
+        },
+        "local_vs_plan": {
+          "delta": -15.10339,
+          "ci95": [
+            -19.82336,
+            -10.38341
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -122.8154
+        }
+      },
+      {
+        "cell": [
+          "choke",
+          true,
+          "far"
+        ],
+        "seed": 919107,
+        "local_vs_rule": {
+          "delta": 41.17448,
+          "ci95": [
+            31.61324,
+            50.73572
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -102.1231
+        },
+        "local_vs_plan": {
+          "delta": -18.5987,
+          "ci95": [
+            -23.60786,
+            -13.58954
+          ],
+          "worse_200": 1,
+          "lower_5_mean": -141.2923
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "near"
+        ],
+        "seed": 919108,
+        "local_vs_rule": {
+          "delta": 3.94974,
+          "ci95": [
+            -6.20435,
+            14.10383
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -110.4705
+        },
+        "local_vs_plan": {
+          "delta": -13.35111,
+          "ci95": [
+            -19.79706,
+            -6.90515
+          ],
+          "worse_200": 0,
+          "lower_5_mean": -109.3115
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          false,
+          "far"
+        ],
+        "seed": 919109,
+        "local_vs_rule": {
+          "delta": 10.45332,
+          "ci95": [
+            -2.50283,
+            23.40947
+          ],
+          "worse_200": 6,
+          "lower_5_mean": -214.7269
+        },
+        "local_vs_plan": {
+          "delta": -19.38333,
+          "ci95": [
+            -26.72245,
+            -12.04422
+          ],
+          "worse_200": 7,
+          "lower_5_mean": -203.7359
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "near"
+        ],
+        "seed": 919110,
+        "local_vs_rule": {
+          "delta": -0.86341,
+          "ci95": [
+            -13.73354,
+            12.00672
+          ],
+          "worse_200": 3,
+          "lower_5_mean": -195.5167
+        },
+        "local_vs_plan": {
+          "delta": -22.95853,
+          "ci95": [
+            -30.53287,
+            -15.38418
+          ],
+          "worse_200": 3,
+          "lower_5_mean": -198.9641
+        }
+      },
+      {
+        "cell": [
+          "poor",
+          true,
+          "far"
+        ],
+        "seed": 919111,
+        "local_vs_rule": {
+          "delta": -12.18079,
+          "ci95": [
+            -28.09703,
+            3.73544
+          ],
+          "worse_200": 14,
+          "lower_5_mean": -353.8295
+        },
+        "local_vs_plan": {
+          "delta": -34.24342,
+          "ci95": [
+            -45.17894,
+            -23.30791
+          ],
+          "worse_200": 13,
+          "lower_5_mean": -343.2333
+        }
+      }
+    ]
+  }
+}
