@@ -1,0 +1,3631 @@
+{
+  "protocol": "89278ebef30d6b03ce41530f7761a5e695866526",
+  "identity": "1fd17d34c52407422b9394f375357d0b3c57baf8e4057eb6351a627391dc3c1c",
+  "archives": [
+    "87dd975717ce3f12f33204b1c944757d884da92d8c2f0552b4a521e8bf24ccf8",
+    "ecaa67d21be8dd8a112e9639baa7461f925c08357bf8c5d24eb8d65532cffa16",
+    "44ff62d2d8c983f882bf73553e5e4b3fafbe5a943cda8e998cdc53adc79fd27e"
+  ],
+  "checks_passed": true,
+  "delta_sha256": "2ffa2b5968547293e5e558f0ec9587ea0dcdb7760fd25e42c83f0090714140fd",
+  "totals": {
+    "instant": {
+      "after_contact": 1597440,
+      "alerts": 240932,
+      "decisions": 1916928,
+      "other_move": 20647,
+      "other_target": 976263,
+      "recalled": 0,
+      "research": 46329,
+      "scans": 27635712,
+      "train": 1121073,
+      "wait": 749526
+    },
+    "latch": {
+      "after_contact": 1597440,
+      "alerts": 242523,
+      "decisions": 1916928,
+      "other_move": 21005,
+      "other_target": 975971,
+      "recalled": 282379,
+      "research": 46167,
+      "scans": 27635712,
+      "train": 1256218,
+      "wait": 614543
+    },
+    "once": {
+      "after_contact": 1597440,
+      "alerts": 241310,
+      "decisions": 1916928,
+      "other_move": 20498,
+      "other_target": 976100,
+      "recalled": 184482,
+      "research": 46458,
+      "scans": 27635712,
+      "train": 1226513,
+      "wait": 643957
+    }
+  },
+  "sustained_order_differences": 0,
+  "sustained_result_differences": 0,
+  "sustained_orders": 294912,
+  "blocks": [
+    {
+      "cell": 0,
+      "spec": {
+        "seed": 1941000,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "together",
+        "defender": 0
+      },
+      "opponent": "rush",
+      "actor": 0,
+      "changed": {
+        "instant": 873,
+        "latch": 323
+      },
+      "archive": "c384c5b7570330ee9d822748549b24ff2b9def093b935acdb72d0c936f866938"
+    },
+    {
+      "cell": 0,
+      "spec": {
+        "seed": 1941000,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "together",
+        "defender": 0
+      },
+      "opponent": "counter",
+      "actor": 1,
+      "changed": {
+        "instant": 941,
+        "latch": 357
+      },
+      "archive": "fc0757d9844da5a6cad5294d79a2cd2ce2318a85ca7cd95bccbcf2a66191daab"
+    },
+    {
+      "cell": 0,
+      "spec": {
+        "seed": 1941000,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "together",
+        "defender": 0
+      },
+      "opponent": "trained",
+      "actor": 2,
+      "changed": {
+        "instant": 934,
+        "latch": 329
+      },
+      "archive": "b2537052c99b61dd3fa19b2bd6148bb2d8291b916bc904de7bcb81833f6b59a5"
+    },
+    {
+      "cell": 1,
+      "spec": {
+        "seed": 1941001,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "relay",
+        "defender": 1
+      },
+      "opponent": "rush",
+      "actor": 3,
+      "changed": {
+        "instant": 960,
+        "latch": 379
+      },
+      "archive": "e94d74e6e7e607af72bfacff7aa0ff02927e26251a4fa3144ce7bbffd691a9ca"
+    },
+    {
+      "cell": 1,
+      "spec": {
+        "seed": 1941001,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "relay",
+        "defender": 1
+      },
+      "opponent": "counter",
+      "actor": 4,
+      "changed": {
+        "instant": 942,
+        "latch": 373
+      },
+      "archive": "9fc6562204f4fd2ec500b2a7a3e1fb97642b639b3c2bec8d18d6c0f69cf7def1"
+    },
+    {
+      "cell": 1,
+      "spec": {
+        "seed": 1941001,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "relay",
+        "defender": 1
+      },
+      "opponent": "trained",
+      "actor": 5,
+      "changed": {
+        "instant": 951,
+        "latch": 400
+      },
+      "archive": "e872ae46f3c084bc9f999d158df6fc52e5a8a04bc4bd27639a989b39b1a9444d"
+    },
+    {
+      "cell": 2,
+      "spec": {
+        "seed": 1941002,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "late",
+        "defender": 2
+      },
+      "opponent": "rush",
+      "actor": 6,
+      "changed": {
+        "instant": 953,
+        "latch": 381
+      },
+      "archive": "8705ed4d0bb05a01a0b374c72711a6e9139468ef83ceab9c6dc6a0a8622da447"
+    },
+    {
+      "cell": 2,
+      "spec": {
+        "seed": 1941002,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "late",
+        "defender": 2
+      },
+      "opponent": "counter",
+      "actor": 0,
+      "changed": {
+        "instant": 905,
+        "latch": 444
+      },
+      "archive": "37267836df2a9878515e3a175d7fe9627089d865f608eec9abcf5fee78076163"
+    },
+    {
+      "cell": 2,
+      "spec": {
+        "seed": 1941002,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "late",
+        "defender": 2
+      },
+      "opponent": "trained",
+      "actor": 1,
+      "changed": {
+        "instant": 927,
+        "latch": 392
+      },
+      "archive": "494e2859ae32104aace54ec33f29bc360e6e008c57b95215018e0b61f727b171"
+    },
+    {
+      "cell": 3,
+      "spec": {
+        "seed": 1941003,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "mixed",
+        "defender": 0
+      },
+      "opponent": "rush",
+      "actor": 2,
+      "changed": {
+        "instant": 918,
+        "latch": 346
+      },
+      "archive": "ff0cf341b4b3da14ff236c569dae1d55092592e392cc31025a307f0c0443e52d"
+    },
+    {
+      "cell": 3,
+      "spec": {
+        "seed": 1941003,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "mixed",
+        "defender": 0
+      },
+      "opponent": "counter",
+      "actor": 3,
+      "changed": {
+        "instant": 953,
+        "latch": 397
+      },
+      "archive": "febf729ac58a6f966bbbc3fe614226a90274b76c5013891142d2731a27c25544"
+    },
+    {
+      "cell": 3,
+      "spec": {
+        "seed": 1941003,
+        "n": 512,
+        "scenario": "short",
+        "group": "normal",
+        "mode": "mixed",
+        "defender": 0
+      },
+      "opponent": "trained",
+      "actor": 4,
+      "changed": {
+        "instant": 961,
+        "latch": 369
+      },
+      "archive": "b3fe2a2e7c3dc6fc3098c37fd244b52afa55a2a065ffa27e5dfad1ed99db75a8"
+    },
+    {
+      "cell": 4,
+      "spec": {
+        "seed": 1941010,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "together",
+        "defender": 1
+      },
+      "opponent": "rush",
+      "actor": 5,
+      "changed": {
+        "instant": 1700,
+        "latch": 439
+      },
+      "archive": "45059a543e945b4ca201c445d414df7b4c000749386f636c91e55f7ca666e11a"
+    },
+    {
+      "cell": 4,
+      "spec": {
+        "seed": 1941010,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "together",
+        "defender": 1
+      },
+      "opponent": "counter",
+      "actor": 6,
+      "changed": {
+        "instant": 1700,
+        "latch": 439
+      },
+      "archive": "82b50fbc774530d2e89e4cef64c169b22d69e79bed00db15fa9f7a57506213db"
+    },
+    {
+      "cell": 4,
+      "spec": {
+        "seed": 1941010,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "together",
+        "defender": 1
+      },
+      "opponent": "trained",
+      "actor": 0,
+      "changed": {
+        "instant": 1700,
+        "latch": 437
+      },
+      "archive": "2fc9ebe130f9f98b26cd4c2fd6aeb9518b2b35022d995af684b4c74c78e17dcd"
+    },
+    {
+      "cell": 5,
+      "spec": {
+        "seed": 1941011,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "relay",
+        "defender": 2
+      },
+      "opponent": "rush",
+      "actor": 1,
+      "changed": {
+        "instant": 1712,
+        "latch": 430
+      },
+      "archive": "a08026049a11a7711e23694de041f68045ca0c296442acc2907b1617129b6ea2"
+    },
+    {
+      "cell": 5,
+      "spec": {
+        "seed": 1941011,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "relay",
+        "defender": 2
+      },
+      "opponent": "counter",
+      "actor": 2,
+      "changed": {
+        "instant": 1716,
+        "latch": 430
+      },
+      "archive": "1aa09d1a2c5a1f5253159b01e0f24d13636765a5f0180b967f7c3342ccd018b6"
+    },
+    {
+      "cell": 5,
+      "spec": {
+        "seed": 1941011,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "relay",
+        "defender": 2
+      },
+      "opponent": "trained",
+      "actor": 3,
+      "changed": {
+        "instant": 1710,
+        "latch": 429
+      },
+      "archive": "c531d686e1484334b36c92d3a8846d5e9b63218b07cb214108202aae1d9b14ec"
+    },
+    {
+      "cell": 6,
+      "spec": {
+        "seed": 1941012,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "late",
+        "defender": 0
+      },
+      "opponent": "rush",
+      "actor": 4,
+      "changed": {
+        "instant": 1669,
+        "latch": 450
+      },
+      "archive": "7d2ba4b525089425f7f6609533f999ca52da79bf7ba6774e497b38c9e6b4379c"
+    },
+    {
+      "cell": 6,
+      "spec": {
+        "seed": 1941012,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "late",
+        "defender": 0
+      },
+      "opponent": "counter",
+      "actor": 5,
+      "changed": {
+        "instant": 1659,
+        "latch": 451
+      },
+      "archive": "ca5d4dfea31de8cb846506e2add588fdff351ac4a190876c628fcdf96d72e09a"
+    },
+    {
+      "cell": 6,
+      "spec": {
+        "seed": 1941012,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "late",
+        "defender": 0
+      },
+      "opponent": "trained",
+      "actor": 6,
+      "changed": {
+        "instant": 1659,
+        "latch": 451
+      },
+      "archive": "aafe714bf67ff6fe483f29a5437bdda45d32b523bc0c5442d5f78e7564864dfa"
+    },
+    {
+      "cell": 7,
+      "spec": {
+        "seed": 1941013,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "mixed",
+        "defender": 1
+      },
+      "opponent": "rush",
+      "actor": 0,
+      "changed": {
+        "instant": 1659,
+        "latch": 460
+      },
+      "archive": "09f9e82d204e74b5e58a918d57d68d2592a600d4359c5d8d218703833d61fc6a"
+    },
+    {
+      "cell": 7,
+      "spec": {
+        "seed": 1941013,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "mixed",
+        "defender": 1
+      },
+      "opponent": "counter",
+      "actor": 1,
+      "changed": {
+        "instant": 1656,
+        "latch": 460
+      },
+      "archive": "13fd1f04bfa5092464ea33ca68e47b62c5e759c5e961de18d1ee87162c2b43a8"
+    },
+    {
+      "cell": 7,
+      "spec": {
+        "seed": 1941013,
+        "n": 512,
+        "scenario": "short",
+        "group": "short_gold",
+        "mode": "mixed",
+        "defender": 1
+      },
+      "opponent": "trained",
+      "actor": 2,
+      "changed": {
+        "instant": 1656,
+        "latch": 460
+      },
+      "archive": "7a8cc204e5ab52e81dea58f4e0496042073de2914eb0037577e4c2bc9a8fc88f"
+    },
+    {
+      "cell": 8,
+      "spec": {
+        "seed": 1941020,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "together",
+        "defender": 2
+      },
+      "opponent": "rush",
+      "actor": 3,
+      "changed": {
+        "instant": 1264,
+        "latch": 535
+      },
+      "archive": "63b7cd75213751c0c54301ed3486d61d5b990a1cf170a506039a4a25c6560f2e"
+    },
+    {
+      "cell": 8,
+      "spec": {
+        "seed": 1941020,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "together",
+        "defender": 2
+      },
+      "opponent": "counter",
+      "actor": 4,
+      "changed": {
+        "instant": 1283,
+        "latch": 470
+      },
+      "archive": "ad6bbbf00848028c0696286573b05289064bdc7d2e6714efd2d0a244ab2425bd"
+    },
+    {
+      "cell": 8,
+      "spec": {
+        "seed": 1941020,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "together",
+        "defender": 2
+      },
+      "opponent": "trained",
+      "actor": 5,
+      "changed": {
+        "instant": 1264,
+        "latch": 535
+      },
+      "archive": "cc9a72be5ff5d977a78ce6b5118a925e3a89da90d68174a89385dcfa39a75ed0"
+    },
+    {
+      "cell": 9,
+      "spec": {
+        "seed": 1941021,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "relay",
+        "defender": 0
+      },
+      "opponent": "rush",
+      "actor": 6,
+      "changed": {
+        "instant": 1282,
+        "latch": 598
+      },
+      "archive": "642a235eeccc2b4c49d36970255430d5c8467beb4c26435e7b38bfef54960d92"
+    },
+    {
+      "cell": 9,
+      "spec": {
+        "seed": 1941021,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "relay",
+        "defender": 0
+      },
+      "opponent": "counter",
+      "actor": 0,
+      "changed": {
+        "instant": 1410,
+        "latch": 553
+      },
+      "archive": "b312d915ef1299d1e6768637d66055b919d1e30b7e75891535debb222fdb1912"
+    },
+    {
+      "cell": 9,
+      "spec": {
+        "seed": 1941021,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "relay",
+        "defender": 0
+      },
+      "opponent": "trained",
+      "actor": 1,
+      "changed": {
+        "instant": 1282,
+        "latch": 598
+      },
+      "archive": "f9559aa37b6931b5e88dc24bf648e05e3ba3203090cd160b6626888138de5350"
+    },
+    {
+      "cell": 10,
+      "spec": {
+        "seed": 1941022,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "late",
+        "defender": 1
+      },
+      "opponent": "rush",
+      "actor": 2,
+      "changed": {
+        "instant": 1409,
+        "latch": 791
+      },
+      "archive": "54992c12649ab3c74ba55193fe8f7f14180e3251bc3a3a0bd60cdd296a0158ab"
+    },
+    {
+      "cell": 10,
+      "spec": {
+        "seed": 1941022,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "late",
+        "defender": 1
+      },
+      "opponent": "counter",
+      "actor": 3,
+      "changed": {
+        "instant": 1434,
+        "latch": 656
+      },
+      "archive": "190a640454d9e0907cb43e58455e78be27bc5b2a692120286e91dd96e31ea188"
+    },
+    {
+      "cell": 10,
+      "spec": {
+        "seed": 1941022,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "late",
+        "defender": 1
+      },
+      "opponent": "trained",
+      "actor": 4,
+      "changed": {
+        "instant": 1375,
+        "latch": 791
+      },
+      "archive": "a422fba3747c173a793da88368cc28aea682d0741f89a8909d4e7a5f0ec939d5"
+    },
+    {
+      "cell": 11,
+      "spec": {
+        "seed": 1941023,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "mixed",
+        "defender": 2
+      },
+      "opponent": "rush",
+      "actor": 5,
+      "changed": {
+        "instant": 1362,
+        "latch": 665
+      },
+      "archive": "a3692d5fff2dfc614056355f291913b87c2a7bf55973574adfa5cdca3ee7fba4"
+    },
+    {
+      "cell": 11,
+      "spec": {
+        "seed": 1941023,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "mixed",
+        "defender": 2
+      },
+      "opponent": "counter",
+      "actor": 6,
+      "changed": {
+        "instant": 1420,
+        "latch": 591
+      },
+      "archive": "d72150ba231ac0990b73aa3f45e966f69700ca70706a56a509adc0af13c1f658"
+    },
+    {
+      "cell": 11,
+      "spec": {
+        "seed": 1941023,
+        "n": 512,
+        "scenario": "short",
+        "group": "construction",
+        "mode": "mixed",
+        "defender": 2
+      },
+      "opponent": "trained",
+      "actor": 0,
+      "changed": {
+        "instant": 1356,
+        "latch": 665
+      },
+      "archive": "937dcb406f8c8bb8ef7eb18acd20d782ef7cf9e1c82f1ccdb1490adcb83649c5"
+    },
+    {
+      "cell": 12,
+      "spec": {
+        "seed": 1941030,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "together",
+        "defender": 0
+      },
+      "opponent": "rush",
+      "actor": 1,
+      "changed": {
+        "instant": 1626,
+        "latch": 0
+      },
+      "archive": "214c31b275eaffe7b8da4a6b4bd459f70d4ecb4700a137a34b394f9dbf1897db"
+    },
+    {
+      "cell": 12,
+      "spec": {
+        "seed": 1941030,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "together",
+        "defender": 0
+      },
+      "opponent": "counter",
+      "actor": 2,
+      "changed": {
+        "instant": 1626,
+        "latch": 0
+      },
+      "archive": "154f4bf2b12e8919ba56cbf43615c54f715a3b49d3ed608a06317fc5188bb48f"
+    },
+    {
+      "cell": 12,
+      "spec": {
+        "seed": 1941030,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "together",
+        "defender": 0
+      },
+      "opponent": "trained",
+      "actor": 3,
+      "changed": {
+        "instant": 1626,
+        "latch": 0
+      },
+      "archive": "149c6ccf5d296ced5f535e04b932e68836e644aa23219e21029fea248e75671b"
+    },
+    {
+      "cell": 13,
+      "spec": {
+        "seed": 1941031,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "relay",
+        "defender": 1
+      },
+      "opponent": "rush",
+      "actor": 4,
+      "changed": {
+        "instant": 1617,
+        "latch": 0
+      },
+      "archive": "04c1dace3d722fa1bc1634c1eb5fb8149039ec555c7cd26bf0aff60702e72d70"
+    },
+    {
+      "cell": 13,
+      "spec": {
+        "seed": 1941031,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "relay",
+        "defender": 1
+      },
+      "opponent": "counter",
+      "actor": 5,
+      "changed": {
+        "instant": 1617,
+        "latch": 0
+      },
+      "archive": "26cf6b6bd83922a3f0ade99a40729ff288d2a5ac8821e7b371ef8ca4ca39ac34"
+    },
+    {
+      "cell": 13,
+      "spec": {
+        "seed": 1941031,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "relay",
+        "defender": 1
+      },
+      "opponent": "trained",
+      "actor": 6,
+      "changed": {
+        "instant": 1617,
+        "latch": 0
+      },
+      "archive": "d5f498b61e73926b8cb6ce0efef743527a65b55ae9026cc4d79dc69fdb2aa041"
+    },
+    {
+      "cell": 14,
+      "spec": {
+        "seed": 1941032,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "late",
+        "defender": 2
+      },
+      "opponent": "rush",
+      "actor": 0,
+      "changed": {
+        "instant": 1616,
+        "latch": 0
+      },
+      "archive": "147baa42118ba746fb56f2114e9ea8b93a69549eebfb1dc1432ce110f16e0ac8"
+    },
+    {
+      "cell": 14,
+      "spec": {
+        "seed": 1941032,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "late",
+        "defender": 2
+      },
+      "opponent": "counter",
+      "actor": 1,
+      "changed": {
+        "instant": 1616,
+        "latch": 0
+      },
+      "archive": "f0d588fcd788382a4a5732d665fb56f08aded54e439e06de484273c030f270a0"
+    },
+    {
+      "cell": 14,
+      "spec": {
+        "seed": 1941032,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "late",
+        "defender": 2
+      },
+      "opponent": "trained",
+      "actor": 2,
+      "changed": {
+        "instant": 1616,
+        "latch": 0
+      },
+      "archive": "a8be82e421fe8f1f1b72d8120f84ee7161bde776c30253a06bc2d31f49ea4d8b"
+    },
+    {
+      "cell": 15,
+      "spec": {
+        "seed": 1941033,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "mixed",
+        "defender": 0
+      },
+      "opponent": "rush",
+      "actor": 3,
+      "changed": {
+        "instant": 1659,
+        "latch": 0
+      },
+      "archive": "fc092cb90d4b9cb9ec447e7a368383c635e835f8a74255e922794186cd376e9c"
+    },
+    {
+      "cell": 15,
+      "spec": {
+        "seed": 1941033,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "mixed",
+        "defender": 0
+      },
+      "opponent": "counter",
+      "actor": 4,
+      "changed": {
+        "instant": 1659,
+        "latch": 0
+      },
+      "archive": "d7a22a66e5df5eb8ef6fcfb19c8a4f0753f13f59604135bac4971999aa14f8f6"
+    },
+    {
+      "cell": 15,
+      "spec": {
+        "seed": 1941033,
+        "n": 512,
+        "scenario": "short",
+        "group": "range_only",
+        "mode": "mixed",
+        "defender": 0
+      },
+      "opponent": "trained",
+      "actor": 5,
+      "changed": {
+        "instant": 1659,
+        "latch": 0
+      },
+      "archive": "8e240ef6f6c2277d75c55723e4179af0df516dd0156e4b57306f87757489a38c"
+    },
+    {
+      "cell": 16,
+      "spec": {
+        "seed": 1941040,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "together",
+        "defender": 1
+      },
+      "opponent": "rush",
+      "actor": 6,
+      "changed": {
+        "instant": 1164,
+        "latch": 410
+      },
+      "archive": "b902c1e0b2149f9d4fae369ac5c4b6511fc2b7f4ac15ad0a26b84bde3fd9c7ad"
+    },
+    {
+      "cell": 16,
+      "spec": {
+        "seed": 1941040,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "together",
+        "defender": 1
+      },
+      "opponent": "counter",
+      "actor": 0,
+      "changed": {
+        "instant": 1146,
+        "latch": 437
+      },
+      "archive": "30d04462d219efef83874a41731f8f71d29994408447e7ccdb30bf3d2bceab14"
+    },
+    {
+      "cell": 16,
+      "spec": {
+        "seed": 1941040,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "together",
+        "defender": 1
+      },
+      "opponent": "trained",
+      "actor": 1,
+      "changed": {
+        "instant": 1164,
+        "latch": 410
+      },
+      "archive": "4fcba0068b785616374aabf11f04bcb157fab5eca5a0ed441798326178ede486"
+    },
+    {
+      "cell": 17,
+      "spec": {
+        "seed": 1941041,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "relay",
+        "defender": 2
+      },
+      "opponent": "rush",
+      "actor": 2,
+      "changed": {
+        "instant": 1171,
+        "latch": 398
+      },
+      "archive": "e73fdc0688a40a861a832a19f95ace3b4956a881a80e5ac1940513221dc8f273"
+    },
+    {
+      "cell": 17,
+      "spec": {
+        "seed": 1941041,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "relay",
+        "defender": 2
+      },
+      "opponent": "counter",
+      "actor": 3,
+      "changed": {
+        "instant": 1135,
+        "latch": 406
+      },
+      "archive": "cc3130026e7578102713256185bf0514864619fd7a50b03259c9233f7e5d6411"
+    },
+    {
+      "cell": 17,
+      "spec": {
+        "seed": 1941041,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "relay",
+        "defender": 2
+      },
+      "opponent": "trained",
+      "actor": 4,
+      "changed": {
+        "instant": 1163,
+        "latch": 422
+      },
+      "archive": "8026ce2ef35ec322752ed47d61da3a15349ffc8862b515689654a4ebdf3e7a16"
+    },
+    {
+      "cell": 18,
+      "spec": {
+        "seed": 1941042,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "late",
+        "defender": 0
+      },
+      "opponent": "rush",
+      "actor": 5,
+      "changed": {
+        "instant": 1147,
+        "latch": 414
+      },
+      "archive": "c743dd7a14753d0350173ebac5d103a014d8b887fd80902fc4e488690bcae5e4"
+    },
+    {
+      "cell": 18,
+      "spec": {
+        "seed": 1941042,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "late",
+        "defender": 0
+      },
+      "opponent": "counter",
+      "actor": 6,
+      "changed": {
+        "instant": 1141,
+        "latch": 399
+      },
+      "archive": "49490d246879d3a2eb3d1bcaf5aecdcc863f81aeb4a98c58788643c643b8bf4d"
+    },
+    {
+      "cell": 18,
+      "spec": {
+        "seed": 1941042,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "late",
+        "defender": 0
+      },
+      "opponent": "trained",
+      "actor": 0,
+      "changed": {
+        "instant": 1124,
+        "latch": 461
+      },
+      "archive": "2a36808beb6cf9b5e3265ce9cdd345d6419fdd8fde45f8311d1cff82e6a0f814"
+    },
+    {
+      "cell": 19,
+      "spec": {
+        "seed": 1941043,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "mixed",
+        "defender": 1
+      },
+      "opponent": "rush",
+      "actor": 1,
+      "changed": {
+        "instant": 1212,
+        "latch": 400
+      },
+      "archive": "e9a5f6eb65bb3592d0baa23092e716a09c80c3893e461417261f73e2e74daaef"
+    },
+    {
+      "cell": 19,
+      "spec": {
+        "seed": 1941043,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "mixed",
+        "defender": 1
+      },
+      "opponent": "counter",
+      "actor": 2,
+      "changed": {
+        "instant": 1196,
+        "latch": 390
+      },
+      "archive": "8aaad9b72e7c3b947f3e4a6246bea9cef1058874b78da29f9eaf5f2329e4f86c"
+    },
+    {
+      "cell": 19,
+      "spec": {
+        "seed": 1941043,
+        "n": 512,
+        "scenario": "short",
+        "group": "missing_tech",
+        "mode": "mixed",
+        "defender": 1
+      },
+      "opponent": "trained",
+      "actor": 3,
+      "changed": {
+        "instant": 1211,
+        "latch": 400
+      },
+      "archive": "06a39b8c606213629fa2942b8c6aefe0b822ae8a93330efa4968edf0846ccb79"
+    },
+    {
+      "cell": 20,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "strongest"
+      },
+      "opponent": "rush",
+      "actor": 0,
+      "changed": {
+        "instant": 4135,
+        "latch": 1453
+      },
+      "archive": "972ac50cdbb59a4bf49f3884a207a5943ad742bdb353dacc5c4f6efc1572a7cf"
+    },
+    {
+      "cell": 20,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "strongest"
+      },
+      "opponent": "counter",
+      "actor": 1,
+      "changed": {
+        "instant": 4305,
+        "latch": 1562
+      },
+      "archive": "35627446663d58f2f14172b7a6ae1bbde54fc87ceec6f7ab2d4052e96186d78e"
+    },
+    {
+      "cell": 20,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "strongest"
+      },
+      "opponent": "trained",
+      "actor": 2,
+      "changed": {
+        "instant": 4160,
+        "latch": 1458
+      },
+      "archive": "851b69d2b3200ba56ab9b2abcaca8ab9d519f9a5d4ba1d420d0bb5863df9fbac"
+    },
+    {
+      "cell": 21,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "ring"
+      },
+      "opponent": "rush",
+      "actor": 3,
+      "changed": {
+        "instant": 7881,
+        "latch": 2986
+      },
+      "archive": "6215abf5029090ec3b494a57f798632af7dc219032ad60ff70d4d49d03c4218e"
+    },
+    {
+      "cell": 21,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "ring"
+      },
+      "opponent": "counter",
+      "actor": 4,
+      "changed": {
+        "instant": 7944,
+        "latch": 3068
+      },
+      "archive": "f7528548f7e1ac593066beb14d69a800e84ceba500c9e5d9f76c250278c4289f"
+    },
+    {
+      "cell": 21,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "ring"
+      },
+      "opponent": "trained",
+      "actor": 5,
+      "changed": {
+        "instant": 7924,
+        "latch": 2996
+      },
+      "archive": "8d4e5e0bb7d5427319e4dd7195b5dd86a9f09a44bc535ce44f4afbf24aa656e1"
+    },
+    {
+      "cell": 22,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "random"
+      },
+      "opponent": "rush",
+      "actor": 6,
+      "changed": {
+        "instant": 6148,
+        "latch": 2286
+      },
+      "archive": "34e7dd2bbbfab1114bcfce5c1f71d2a73bf0e0ba48ef6bae5ffdfa7dbc20975c"
+    },
+    {
+      "cell": 22,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "random"
+      },
+      "opponent": "counter",
+      "actor": 0,
+      "changed": {
+        "instant": 6226,
+        "latch": 2246
+      },
+      "archive": "67981b8688dfd4e285e99f082131d00dba2741673eb498438b969cc382251994"
+    },
+    {
+      "cell": 22,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "short",
+        "selection": "random"
+      },
+      "opponent": "trained",
+      "actor": 1,
+      "changed": {
+        "instant": 6154,
+        "latch": 2246
+      },
+      "archive": "70d039a4a3244c3d2b9fa51fa078ad576261b927384d9db6e9dc336b17319ae4"
+    },
+    {
+      "cell": 23,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "sustained",
+        "selection": "strongest"
+      },
+      "opponent": "rush",
+      "actor": 0,
+      "changed": {
+        "instant": 0,
+        "latch": 2001
+      },
+      "archive": "9628d90a3e8f53d41ba59a81ab4a8357bbd6ea0e15f4a7b27653c97678a7c367"
+    },
+    {
+      "cell": 23,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "sustained",
+        "selection": "strongest"
+      },
+      "opponent": "counter",
+      "actor": 1,
+      "changed": {
+        "instant": 0,
+        "latch": 2170
+      },
+      "archive": "617f4d5cb5b8596043c66ea6bacd23c8d90f999bbcc9e9a67b0fd237b565bac7"
+    },
+    {
+      "cell": 23,
+      "spec": {
+        "seed": 1942000,
+        "n": 4096,
+        "scenario": "sustained",
+        "selection": "strongest"
+      },
+      "opponent": "trained",
+      "actor": 2,
+      "changed": {
+        "instant": 0,
+        "latch": 2253
+      },
+      "archive": "5e93522b3b70b7d129c563592dc89fac9145fc22ab3fc28be435bd46cbadd937"
+    }
+  ],
+  "defense": {
+    "overall": {
+      "means": {
+        "instant": {
+          "gap": -1116.955202,
+          "incoming": 1184.283042,
+          "exposed": 0.636502,
+          "losses": 11.217969,
+          "orders": 10.259049,
+          "points": 0.006901,
+          "contacts": 5.0,
+          "detected": 1.840723,
+          "used": 1.840723,
+          "extra": 0.0,
+          "spurious": 0.0,
+          "coverage": 0.368145
+        },
+        "latch": {
+          "gap": -1080.155328,
+          "incoming": 1163.786288,
+          "exposed": 0.574582,
+          "losses": 13.752018,
+          "orders": 13.031868,
+          "points": 0.007943,
+          "contacts": 5.0,
+          "detected": 5.0,
+          "used": 6.514062,
+          "extra": 4.67334,
+          "spurious": 0.0,
+          "coverage": 1.0
+        },
+        "once": {
+          "gap": -1087.18422,
+          "incoming": 1167.94736,
+          "exposed": 0.591086,
+          "losses": 13.342448,
+          "orders": 12.597331,
+          "points": 0.007552,
+          "contacts": 5.0,
+          "detected": 5.0,
+          "used": 5.0,
+          "extra": 3.159277,
+          "spurious": 0.0,
+          "coverage": 1.0
+        }
+      },
+      "delta": {
+        "latch": {
+          "gap": {
+            "delta": 36.79987,
+            "ci95": [
+              36.10458,
+              37.49516
+            ]
+          },
+          "incoming": {
+            "delta": -20.49675,
+            "ci95": [
+              -20.85924,
+              -20.13427
+            ]
+          },
+          "exposed": {
+            "delta": -0.06192,
+            "ci95": [
+              -0.06368,
+              -0.06016
+            ]
+          },
+          "losses": {
+            "delta": 2.53405,
+            "ci95": [
+              2.50501,
+              2.56309
+            ]
+          },
+          "orders": {
+            "delta": 2.77282,
+            "ci95": [
+              2.74418,
+              2.80146
+            ]
+          },
+          "points": {
+            "delta": 0.00104,
+            "ci95": [
+              0.00053,
+              0.00155
+            ]
+          },
+          "contacts": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "detected": {
+            "delta": 3.15928,
+            "ci95": [
+              3.13831,
+              3.18024
+            ]
+          },
+          "used": {
+            "delta": 4.67334,
+            "ci95": [
+              4.66263,
+              4.68405
+            ]
+          },
+          "extra": {
+            "delta": 4.67334,
+            "ci95": [
+              4.66263,
+              4.68405
+            ]
+          },
+          "spurious": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "points_pp": {
+            "delta_pp": 0.1042,
+            "ci95_pp": [
+              0.0532,
+              0.1551
+            ]
+          }
+        },
+        "once": {
+          "gap": {
+            "delta": 29.77098,
+            "ci95": [
+              29.08628,
+              30.45568
+            ]
+          },
+          "incoming": {
+            "delta": -16.33568,
+            "ci95": [
+              -16.67876,
+              -15.9926
+            ]
+          },
+          "exposed": {
+            "delta": -0.04542,
+            "ci95": [
+              -0.04692,
+              -0.04391
+            ]
+          },
+          "losses": {
+            "delta": 2.12448,
+            "ci95": [
+              2.09786,
+              2.15109
+            ]
+          },
+          "orders": {
+            "delta": 2.33828,
+            "ci95": [
+              2.31146,
+              2.3651
+            ]
+          },
+          "points": {
+            "delta": 0.00065,
+            "ci95": [
+              0.00023,
+              0.00107
+            ]
+          },
+          "contacts": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "detected": {
+            "delta": 3.15928,
+            "ci95": [
+              3.13831,
+              3.18024
+            ]
+          },
+          "used": {
+            "delta": 3.15928,
+            "ci95": [
+              3.13831,
+              3.18024
+            ]
+          },
+          "extra": {
+            "delta": 3.15928,
+            "ci95": [
+              3.13831,
+              3.18024
+            ]
+          },
+          "spurious": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "points_pp": {
+            "delta_pp": 0.0651,
+            "ci95_pp": [
+              0.0228,
+              0.1074
+            ]
+          }
+        }
+      }
+    },
+    "modes": {
+      "together": {
+        "means": {
+          "instant": {
+            "gap": -1633.730073,
+            "incoming": 1654.851895,
+            "exposed": 0.820009,
+            "losses": 11.508073,
+            "orders": 10.190234,
+            "points": 0.0,
+            "contacts": 5.0,
+            "detected": 1.820703,
+            "used": 1.820703,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 0.364141
+          },
+          "latch": {
+            "gap": -1610.908387,
+            "incoming": 1635.771529,
+            "exposed": 0.781337,
+            "losses": 14.330599,
+            "orders": 12.996094,
+            "points": 0.0,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 6.500781,
+            "extra": 4.680078,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "gap": -1615.092358,
+            "incoming": 1639.332111,
+            "exposed": 0.791059,
+            "losses": 13.876172,
+            "orders": 12.551693,
+            "points": 0.0,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 5.0,
+            "extra": 3.179297,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "latch": {
+            "gap": {
+              "delta": 22.82169,
+              "ci95": [
+                21.98161,
+                23.66176
+              ]
+            },
+            "incoming": {
+              "delta": -19.08037,
+              "ci95": [
+                -19.77725,
+                -18.38348
+              ]
+            },
+            "exposed": {
+              "delta": -0.03867,
+              "ci95": [
+                -0.04147,
+                -0.03588
+              ]
+            },
+            "losses": {
+              "delta": 2.82253,
+              "ci95": [
+                2.76618,
+                2.87887
+              ]
+            },
+            "orders": {
+              "delta": 2.80586,
+              "ci95": [
+                2.74809,
+                2.86362
+              ]
+            },
+            "points": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.1793,
+              "ci95": [
+                3.1378,
+                3.2208
+              ]
+            },
+            "used": {
+              "delta": 4.68008,
+              "ci95": [
+                4.65881,
+                4.70135
+              ]
+            },
+            "extra": {
+              "delta": 4.68008,
+              "ci95": [
+                4.65881,
+                4.70135
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.0,
+              "ci95_pp": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "once": {
+            "gap": {
+              "delta": 18.63771,
+              "ci95": [
+                17.827,
+                19.44843
+              ]
+            },
+            "incoming": {
+              "delta": -15.51978,
+              "ci95": [
+                -16.18188,
+                -14.85769
+              ]
+            },
+            "exposed": {
+              "delta": -0.02895,
+              "ci95": [
+                -0.03126,
+                -0.02664
+              ]
+            },
+            "losses": {
+              "delta": 2.3681,
+              "ci95": [
+                2.31393,
+                2.42227
+              ]
+            },
+            "orders": {
+              "delta": 2.36146,
+              "ci95": [
+                2.30734,
+                2.41558
+              ]
+            },
+            "points": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.1793,
+              "ci95": [
+                3.1378,
+                3.2208
+              ]
+            },
+            "used": {
+              "delta": 3.1793,
+              "ci95": [
+                3.1378,
+                3.2208
+              ]
+            },
+            "extra": {
+              "delta": 3.1793,
+              "ci95": [
+                3.1378,
+                3.2208
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.0,
+              "ci95_pp": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      },
+      "relay": {
+        "means": {
+          "instant": {
+            "gap": -655.41084,
+            "incoming": 758.337727,
+            "exposed": 0.479123,
+            "losses": 10.738802,
+            "orders": 10.347917,
+            "points": 0.005208,
+            "contacts": 5.0,
+            "detected": 1.858594,
+            "used": 1.858594,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 0.371719
+          },
+          "latch": {
+            "gap": -607.258744,
+            "incoming": 739.90114,
+            "exposed": 0.397352,
+            "losses": 12.774609,
+            "orders": 13.120182,
+            "points": 0.006771,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 6.525781,
+            "extra": 4.667187,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "gap": -615.512352,
+            "incoming": 743.497874,
+            "exposed": 0.419119,
+            "losses": 12.430078,
+            "orders": 12.694271,
+            "points": 0.005859,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 5.0,
+            "extra": 3.141406,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "latch": {
+            "gap": {
+              "delta": 48.1521,
+              "ci95": [
+                46.48707,
+                49.81712
+              ]
+            },
+            "incoming": {
+              "delta": -18.43659,
+              "ci95": [
+                -19.01879,
+                -17.85439
+              ]
+            },
+            "exposed": {
+              "delta": -0.08177,
+              "ci95": [
+                -0.08562,
+                -0.07793
+              ]
+            },
+            "losses": {
+              "delta": 2.03581,
+              "ci95": [
+                1.97404,
+                2.09757
+              ]
+            },
+            "orders": {
+              "delta": 2.77227,
+              "ci95": [
+                2.71588,
+                2.82865
+              ]
+            },
+            "points": {
+              "delta": 0.00156,
+              "ci95": [
+                0.00037,
+                0.00276
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.14141,
+              "ci95": [
+                3.09855,
+                3.18427
+              ]
+            },
+            "used": {
+              "delta": 4.66719,
+              "ci95": [
+                4.64563,
+                4.68874
+              ]
+            },
+            "extra": {
+              "delta": 4.66719,
+              "ci95": [
+                4.64563,
+                4.68874
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.1562,
+              "ci95_pp": [
+                0.0368,
+                0.2757
+              ]
+            }
+          },
+          "once": {
+            "gap": {
+              "delta": 39.89849,
+              "ci95": [
+                38.208,
+                41.58898
+              ]
+            },
+            "incoming": {
+              "delta": -14.83985,
+              "ci95": [
+                -15.40193,
+                -14.27778
+              ]
+            },
+            "exposed": {
+              "delta": -0.06,
+              "ci95": [
+                -0.06326,
+                -0.05675
+              ]
+            },
+            "losses": {
+              "delta": 1.69128,
+              "ci95": [
+                1.63841,
+                1.74414
+              ]
+            },
+            "orders": {
+              "delta": 2.34635,
+              "ci95": [
+                2.29296,
+                2.39974
+              ]
+            },
+            "points": {
+              "delta": 0.00065,
+              "ci95": [
+                -0.00019,
+                0.0015
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.14141,
+              "ci95": [
+                3.09855,
+                3.18427
+              ]
+            },
+            "used": {
+              "delta": 3.14141,
+              "ci95": [
+                3.09855,
+                3.18427
+              ]
+            },
+            "extra": {
+              "delta": 3.14141,
+              "ci95": [
+                3.09855,
+                3.18427
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.0651,
+              "ci95_pp": [
+                -0.0194,
+                0.1496
+              ]
+            }
+          }
+        }
+      },
+      "late": {
+        "means": {
+          "instant": {
+            "gap": -1094.161167,
+            "incoming": 1187.827171,
+            "exposed": 0.58316,
+            "losses": 11.441276,
+            "orders": 10.404036,
+            "points": 0.022135,
+            "contacts": 5.0,
+            "detected": 1.854297,
+            "used": 1.854297,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 0.370859
+          },
+          "latch": {
+            "gap": -1049.126432,
+            "incoming": 1161.71218,
+            "exposed": 0.519661,
+            "losses": 14.037109,
+            "orders": 13.108724,
+            "points": 0.024089,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 6.529297,
+            "extra": 4.675,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "gap": -1058.853556,
+            "incoming": 1167.608391,
+            "exposed": 0.539822,
+            "losses": 13.61862,
+            "orders": 12.673828,
+            "points": 0.023698,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 5.0,
+            "extra": 3.145703,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "latch": {
+            "gap": {
+              "delta": 45.03474,
+              "ci95": [
+                43.37759,
+                46.69188
+              ]
+            },
+            "incoming": {
+              "delta": -26.11499,
+              "ci95": [
+                -27.02267,
+                -25.20731
+              ]
+            },
+            "exposed": {
+              "delta": -0.0635,
+              "ci95": [
+                -0.06685,
+                -0.06015
+              ]
+            },
+            "losses": {
+              "delta": 2.59583,
+              "ci95": [
+                2.53963,
+                2.65204
+              ]
+            },
+            "orders": {
+              "delta": 2.70469,
+              "ci95": [
+                2.64839,
+                2.76098
+              ]
+            },
+            "points": {
+              "delta": 0.00195,
+              "ci95": [
+                0.00045,
+                0.00346
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.1457,
+              "ci95": [
+                3.10414,
+                3.18727
+              ]
+            },
+            "used": {
+              "delta": 4.675,
+              "ci95": [
+                4.65362,
+                4.69638
+              ]
+            },
+            "extra": {
+              "delta": 4.675,
+              "ci95": [
+                4.65362,
+                4.69638
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.1953,
+              "ci95_pp": [
+                0.0447,
+                0.346
+              ]
+            }
+          },
+          "once": {
+            "gap": {
+              "delta": 35.30761,
+              "ci95": [
+                33.68982,
+                36.9254
+              ]
+            },
+            "incoming": {
+              "delta": -20.21878,
+              "ci95": [
+                -21.06997,
+                -19.36759
+              ]
+            },
+            "exposed": {
+              "delta": -0.04334,
+              "ci95": [
+                -0.04606,
+                -0.04061
+              ]
+            },
+            "losses": {
+              "delta": 2.17734,
+              "ci95": [
+                2.12535,
+                2.22934
+              ]
+            },
+            "orders": {
+              "delta": 2.26979,
+              "ci95": [
+                2.21732,
+                2.32227
+              ]
+            },
+            "points": {
+              "delta": 0.00156,
+              "ci95": [
+                0.00017,
+                0.00296
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.1457,
+              "ci95": [
+                3.10414,
+                3.18727
+              ]
+            },
+            "used": {
+              "delta": 3.1457,
+              "ci95": [
+                3.10414,
+                3.18727
+              ]
+            },
+            "extra": {
+              "delta": 3.1457,
+              "ci95": [
+                3.10414,
+                3.18727
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.1562,
+              "ci95_pp": [
+                0.0167,
+                0.2958
+              ]
+            }
+          }
+        }
+      },
+      "mixed": {
+        "means": {
+          "instant": {
+            "gap": -1084.518726,
+            "incoming": 1136.115374,
+            "exposed": 0.663715,
+            "losses": 11.183724,
+            "orders": 10.09401,
+            "points": 0.00026,
+            "contacts": 5.0,
+            "detected": 1.829297,
+            "used": 1.829297,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 0.365859
+          },
+          "latch": {
+            "gap": -1053.327749,
+            "incoming": 1117.7603,
+            "exposed": 0.599978,
+            "losses": 13.865755,
+            "orders": 12.902474,
+            "points": 0.000911,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 6.500391,
+            "extra": 4.671094,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "gap": -1059.278613,
+            "incoming": 1121.351065,
+            "exposed": 0.614345,
+            "losses": 13.444922,
+            "orders": 12.469531,
+            "points": 0.000651,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 5.0,
+            "extra": 3.170703,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "latch": {
+            "gap": {
+              "delta": 31.19098,
+              "ci95": [
+                29.96187,
+                32.42009
+              ]
+            },
+            "incoming": {
+              "delta": -18.35507,
+              "ci95": [
+                -19.02873,
+                -17.68142
+              ]
+            },
+            "exposed": {
+              "delta": -0.06374,
+              "ci95": [
+                -0.06769,
+                -0.05979
+              ]
+            },
+            "losses": {
+              "delta": 2.68203,
+              "ci95": [
+                2.62424,
+                2.73982
+              ]
+            },
+            "orders": {
+              "delta": 2.80846,
+              "ci95": [
+                2.74982,
+                2.86711
+              ]
+            },
+            "points": {
+              "delta": 0.00065,
+              "ci95": [
+                -2e-05,
+                0.00133
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.1707,
+              "ci95": [
+                3.12891,
+                3.2125
+              ]
+            },
+            "used": {
+              "delta": 4.67109,
+              "ci95": [
+                4.64959,
+                4.69259
+              ]
+            },
+            "extra": {
+              "delta": 4.67109,
+              "ci95": [
+                4.64959,
+                4.69259
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.0651,
+              "ci95_pp": [
+                -0.0023,
+                0.1325
+              ]
+            }
+          },
+          "once": {
+            "gap": {
+              "delta": 25.24011,
+              "ci95": [
+                24.07016,
+                26.41007
+              ]
+            },
+            "incoming": {
+              "delta": -14.76431,
+              "ci95": [
+                -15.40028,
+                -14.12834
+              ]
+            },
+            "exposed": {
+              "delta": -0.04937,
+              "ci95": [
+                -0.05296,
+                -0.04578
+              ]
+            },
+            "losses": {
+              "delta": 2.2612,
+              "ci95": [
+                2.20734,
+                2.31505
+              ]
+            },
+            "orders": {
+              "delta": 2.37552,
+              "ci95": [
+                2.32097,
+                2.43007
+              ]
+            },
+            "points": {
+              "delta": 0.00039,
+              "ci95": [
+                -5e-05,
+                0.00083
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.1707,
+              "ci95": [
+                3.12891,
+                3.2125
+              ]
+            },
+            "used": {
+              "delta": 3.1707,
+              "ci95": [
+                3.12891,
+                3.2125
+              ]
+            },
+            "extra": {
+              "delta": 3.1707,
+              "ci95": [
+                3.12891,
+                3.2125
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.0391,
+              "ci95_pp": [
+                -0.0051,
+                0.0832
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "vs_previous": {
+    "means": {
+      "instant": {
+        "gap": -1080.155328,
+        "incoming": 1163.786288,
+        "exposed": 0.574582,
+        "losses": 13.752018,
+        "orders": 13.031868,
+        "points": 0.007943,
+        "contacts": 5.0,
+        "detected": 5.0,
+        "used": 6.514062,
+        "extra": 4.67334,
+        "spurious": 0.0,
+        "coverage": 1.0
+      },
+      "once": {
+        "gap": -1087.18422,
+        "incoming": 1167.94736,
+        "exposed": 0.591086,
+        "losses": 13.342448,
+        "orders": 12.597331,
+        "points": 0.007552,
+        "contacts": 5.0,
+        "detected": 5.0,
+        "used": 5.0,
+        "extra": 3.159277,
+        "spurious": 0.0,
+        "coverage": 1.0
+      }
+    },
+    "delta": {
+      "once": {
+        "gap": {
+          "delta": -7.02889,
+          "ci95": [
+            -7.39737,
+            -6.66041
+          ]
+        },
+        "incoming": {
+          "delta": 4.16107,
+          "ci95": [
+            3.9408,
+            4.38135
+          ]
+        },
+        "exposed": {
+          "delta": 0.0165,
+          "ci95": [
+            0.01537,
+            0.01764
+          ]
+        },
+        "losses": {
+          "delta": -0.40957,
+          "ci95": [
+            -0.42442,
+            -0.39472
+          ]
+        },
+        "orders": {
+          "delta": -0.43454,
+          "ci95": [
+            -0.45031,
+            -0.41877
+          ]
+        },
+        "points": {
+          "delta": -0.00039,
+          "ci95": [
+            -0.00068,
+            -0.00011
+          ]
+        },
+        "contacts": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "detected": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "used": {
+          "delta": -1.51406,
+          "ci95": [
+            -1.53406,
+            -1.49406
+          ]
+        },
+        "extra": {
+          "delta": -1.51406,
+          "ci95": [
+            -1.53406,
+            -1.49406
+          ]
+        },
+        "spurious": {
+          "delta": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        },
+        "points_pp": {
+          "delta_pp": -0.0391,
+          "ci95_pp": [
+            -0.0676,
+            -0.0106
+          ]
+        }
+      }
+    }
+  },
+  "ffa": {
+    "short_strongest": {
+      "vs_instant": {
+        "means": {
+          "instant": {
+            "losses": 9.2771,
+            "orders": 16.428385,
+            "points": 0.50651,
+            "contacts": 2.393962,
+            "detected": 0.877523,
+            "used": 0.877523,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 0.366557
+          },
+          "once": {
+            "losses": 9.642415,
+            "orders": 16.991862,
+            "points": 0.51359,
+            "contacts": 2.466146,
+            "detected": 2.466146,
+            "used": 2.466146,
+            "extra": 1.557861,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": 0.36532,
+              "ci95": [
+                0.33904,
+                0.39159
+              ]
+            },
+            "orders": {
+              "delta": 0.56348,
+              "ci95": [
+                0.53688,
+                0.59007
+              ]
+            },
+            "points": {
+              "delta": 0.00708,
+              "ci95": [
+                0.0009,
+                0.01326
+              ]
+            },
+            "contacts": {
+              "delta": 0.07218,
+              "ci95": [
+                0.06468,
+                0.07969
+              ]
+            },
+            "detected": {
+              "delta": 1.58862,
+              "ci95": [
+                1.55911,
+                1.61814
+              ]
+            },
+            "used": {
+              "delta": 1.58862,
+              "ci95": [
+                1.55911,
+                1.61814
+              ]
+            },
+            "extra": {
+              "delta": 1.55786,
+              "ci95": [
+                1.52882,
+                1.58691
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.708,
+              "ci95_pp": [
+                0.0899,
+                1.3261
+              ]
+            }
+          }
+        }
+      },
+      "vs_latch": {
+        "means": {
+          "instant": {
+            "losses": 9.786214,
+            "orders": 17.195068,
+            "points": 0.518636,
+            "contacts": 2.487061,
+            "detected": 2.487061,
+            "used": 3.241943,
+            "extra": 2.32609,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "losses": 9.642415,
+            "orders": 16.991862,
+            "points": 0.51359,
+            "contacts": 2.466146,
+            "detected": 2.466146,
+            "used": 2.466146,
+            "extra": 1.557861,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": -0.1438,
+              "ci95": [
+                -0.16127,
+                -0.12633
+              ]
+            },
+            "orders": {
+              "delta": -0.20321,
+              "ci95": [
+                -0.21762,
+                -0.18879
+              ]
+            },
+            "points": {
+              "delta": -0.00505,
+              "ci95": [
+                -0.00918,
+                -0.00091
+              ]
+            },
+            "contacts": {
+              "delta": -0.02091,
+              "ci95": [
+                -0.02573,
+                -0.0161
+              ]
+            },
+            "detected": {
+              "delta": -0.02091,
+              "ci95": [
+                -0.02573,
+                -0.0161
+              ]
+            },
+            "used": {
+              "delta": -0.7758,
+              "ci95": [
+                -0.8,
+                -0.7516
+              ]
+            },
+            "extra": {
+              "delta": -0.76823,
+              "ci95": [
+                -0.79189,
+                -0.74457
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": -0.5046,
+              "ci95_pp": [
+                -0.9184,
+                -0.0907
+              ]
+            }
+          }
+        }
+      }
+    },
+    "short_ring": {
+      "vs_instant": {
+        "means": {
+          "instant": {
+            "losses": 12.768229,
+            "orders": 16.776774,
+            "points": 0.055257,
+            "contacts": 5.0,
+            "detected": 1.834961,
+            "used": 1.834961,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 0.366992
+          },
+          "once": {
+            "losses": 13.083089,
+            "orders": 18.019287,
+            "points": 0.074707,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 5.0,
+            "extra": 3.165039,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": 0.31486,
+              "ci95": [
+                0.28928,
+                0.34044
+              ]
+            },
+            "orders": {
+              "delta": 1.24251,
+              "ci95": [
+                1.1951,
+                1.28993
+              ]
+            },
+            "points": {
+              "delta": 0.01945,
+              "ci95": [
+                0.01622,
+                0.02268
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 3.16504,
+              "ci95": [
+                3.13178,
+                3.19829
+              ]
+            },
+            "used": {
+              "delta": 3.16504,
+              "ci95": [
+                3.13178,
+                3.19829
+              ]
+            },
+            "extra": {
+              "delta": 3.16504,
+              "ci95": [
+                3.13178,
+                3.19829
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 1.945,
+              "ci95_pp": [
+                1.6216,
+                2.2684
+              ]
+            }
+          }
+        }
+      },
+      "vs_latch": {
+        "means": {
+          "instant": {
+            "losses": 13.17863,
+            "orders": 18.489421,
+            "points": 0.077962,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 6.503906,
+            "extra": 4.668945,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "losses": 13.083089,
+            "orders": 18.019287,
+            "points": 0.074707,
+            "contacts": 5.0,
+            "detected": 5.0,
+            "used": 5.0,
+            "extra": 3.165039,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": -0.09554,
+              "ci95": [
+                -0.10811,
+                -0.08297
+              ]
+            },
+            "orders": {
+              "delta": -0.47013,
+              "ci95": [
+                -0.49377,
+                -0.4465
+              ]
+            },
+            "points": {
+              "delta": -0.00326,
+              "ci95": [
+                -0.00453,
+                -0.00198
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "used": {
+              "delta": -1.50391,
+              "ci95": [
+                -1.53534,
+                -1.47247
+              ]
+            },
+            "extra": {
+              "delta": -1.50391,
+              "ci95": [
+                -1.53534,
+                -1.47247
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": -0.3255,
+              "ci95_pp": [
+                -0.4528,
+                -0.1983
+              ]
+            }
+          }
+        }
+      }
+    },
+    "short_random": {
+      "vs_instant": {
+        "means": {
+          "instant": {
+            "losses": 12.887939,
+            "orders": 16.586833,
+            "points": 0.120117,
+            "contacts": 3.758789,
+            "detected": 1.366699,
+            "used": 1.366699,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 0.363601
+          },
+          "once": {
+            "losses": 13.273437,
+            "orders": 17.526367,
+            "points": 0.132812,
+            "contacts": 3.758789,
+            "detected": 3.758789,
+            "used": 3.758789,
+            "extra": 2.39209,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": 0.3855,
+              "ci95": [
+                0.35588,
+                0.41512
+              ]
+            },
+            "orders": {
+              "delta": 0.93953,
+              "ci95": [
+                0.90088,
+                0.97819
+              ]
+            },
+            "points": {
+              "delta": 0.0127,
+              "ci95": [
+                0.00987,
+                0.01552
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 2.39209,
+              "ci95": [
+                2.35752,
+                2.42666
+              ]
+            },
+            "used": {
+              "delta": 2.39209,
+              "ci95": [
+                2.35752,
+                2.42666
+              ]
+            },
+            "extra": {
+              "delta": 2.39209,
+              "ci95": [
+                2.35752,
+                2.42666
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 1.2695,
+              "ci95_pp": [
+                0.9868,
+                1.5522
+              ]
+            }
+          }
+        }
+      },
+      "vs_latch": {
+        "means": {
+          "instant": {
+            "losses": 13.395101,
+            "orders": 17.867432,
+            "points": 0.136149,
+            "contacts": 3.758789,
+            "detected": 3.758789,
+            "used": 4.875977,
+            "extra": 3.509277,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "losses": 13.273437,
+            "orders": 17.526367,
+            "points": 0.132812,
+            "contacts": 3.758789,
+            "detected": 3.758789,
+            "used": 3.758789,
+            "extra": 2.39209,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": -0.12166,
+              "ci95": [
+                -0.1359,
+                -0.10742
+              ]
+            },
+            "orders": {
+              "delta": -0.34106,
+              "ci95": [
+                -0.36082,
+                -0.32131
+              ]
+            },
+            "points": {
+              "delta": -0.00334,
+              "ci95": [
+                -0.00475,
+                -0.00192
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "used": {
+              "delta": -1.11719,
+              "ci95": [
+                -1.14592,
+                -1.08846
+              ]
+            },
+            "extra": {
+              "delta": -1.11719,
+              "ci95": [
+                -1.14592,
+                -1.08846
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": -0.3337,
+              "ci95_pp": [
+                -0.4751,
+                -0.1922
+              ]
+            }
+          }
+        }
+      }
+    },
+    "sustained_strongest": {
+      "vs_instant": {
+        "means": {
+          "instant": {
+            "losses": 11.197835,
+            "orders": 19.563802,
+            "points": 0.513265,
+            "contacts": 2.731527,
+            "detected": 2.731527,
+            "used": 10.926107,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "losses": 11.197835,
+            "orders": 19.563802,
+            "points": 0.513265,
+            "contacts": 2.731527,
+            "detected": 2.731527,
+            "used": 10.926107,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "orders": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "contacts": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "detected": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "used": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "extra": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 0.0,
+              "ci95_pp": [
+                0.0,
+                0.0
+              ]
+            }
+          }
+        }
+      },
+      "vs_latch": {
+        "means": {
+          "instant": {
+            "losses": 11.426676,
+            "orders": 19.856771,
+            "points": 0.499512,
+            "contacts": 2.754313,
+            "detected": 2.754313,
+            "used": 11.809652,
+            "extra": 0.792399,
+            "spurious": 0.0,
+            "coverage": 1.0
+          },
+          "once": {
+            "losses": 11.197835,
+            "orders": 19.563802,
+            "points": 0.513265,
+            "contacts": 2.731527,
+            "detected": 2.731527,
+            "used": 10.926107,
+            "extra": 0.0,
+            "spurious": 0.0,
+            "coverage": 1.0
+          }
+        },
+        "delta": {
+          "once": {
+            "losses": {
+              "delta": -0.22884,
+              "ci95": [
+                -0.24968,
+                -0.20801
+              ]
+            },
+            "orders": {
+              "delta": -0.29297,
+              "ci95": [
+                -0.30959,
+                -0.27634
+              ]
+            },
+            "points": {
+              "delta": 0.01375,
+              "ci95": [
+                0.00895,
+                0.01856
+              ]
+            },
+            "contacts": {
+              "delta": -0.02279,
+              "ci95": [
+                -0.02667,
+                -0.0189
+              ]
+            },
+            "detected": {
+              "delta": -0.02279,
+              "ci95": [
+                -0.02667,
+                -0.0189
+              ]
+            },
+            "used": {
+              "delta": -0.88354,
+              "ci95": [
+                -0.90527,
+                -0.86182
+              ]
+            },
+            "extra": {
+              "delta": -0.7924,
+              "ci95": [
+                -0.80671,
+                -0.77809
+              ]
+            },
+            "spurious": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "points_pp": {
+              "delta_pp": 1.3753,
+              "ci95_pp": [
+                0.8946,
+                1.856
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "decision": {
+    "gates": {
+      "defense": true,
+      "schedules": true,
+      "exposed": true,
+      "short_ffa": true,
+      "retain_defense": false,
+      "retain_ffa": true,
+      "exact_recovery": true,
+      "verified": true
+    },
+    "passed": false
+  },
+  "review": {
+    "defense_instant": {
+      "gap": {
+        "mean": 29.770982,
+        "normal": [
+          29.08628,
+          30.455684
+        ],
+        "bootstrap": [
+          29.087452,
+          30.444972
+        ],
+        "quantiles": [
+          0.0,
+          14.893392,
+          116.474945
+        ],
+        "lower": 118,
+        "equal": 1968,
+        "higher": 8154
+      },
+      "exposed": {
+        "mean": -0.045416,
+        "normal": [
+          -0.046921,
+          -0.043911
+        ],
+        "bootstrap": [
+          -0.046875,
+          -0.043891
+        ],
+        "quantiles": [
+          -0.166667,
+          0.0,
+          0.0
+        ],
+        "lower": 3467,
+        "equal": 6644,
+        "higher": 129
+      },
+      "points": {
+        "mean": 0.000651,
+        "normal": [
+          0.000228,
+          0.001074
+        ],
+        "bootstrap": [
+          0.00026,
+          0.001107
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lower": 1,
+        "equal": 10224,
+        "higher": 15
+      },
+      "losses": {
+        "mean": 2.124479,
+        "normal": [
+          2.097864,
+          2.151094
+        ],
+        "bootstrap": [
+          2.09729,
+          2.150484
+        ],
+        "quantiles": [
+          0.0,
+          2.0,
+          5.0
+        ],
+        "lower": 133,
+        "equal": 2257,
+        "higher": 7850
+      }
+    },
+    "ffa_instant": {
+      "short_strongest": {
+        "mean": 0.708008,
+        "normal": [
+          0.089934,
+          1.326081
+        ],
+        "bootstrap": [
+          0.08138,
+          1.342773
+        ],
+        "quantiles": [
+          -33.333333,
+          0.0,
+          33.333333
+        ],
+        "lower": 336,
+        "equal": 3378,
+        "higher": 382
+      },
+      "short_ring": {
+        "mean": 1.944987,
+        "normal": [
+          1.621559,
+          2.268415
+        ],
+        "bootstrap": [
+          1.630656,
+          2.278646
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lower": 1,
+        "equal": 3925,
+        "higher": 170
+      },
+      "short_random": {
+        "mean": 1.269531,
+        "normal": [
+          0.986826,
+          1.552236
+        ],
+        "bootstrap": [
+          0.992839,
+          1.559448
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lower": 2,
+        "equal": 3999,
+        "higher": 95
+      },
+      "sustained_strongest": {
+        "mean": 0.0,
+        "normal": [
+          0.0,
+          0.0
+        ],
+        "bootstrap": [
+          0.0,
+          0.0
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lower": 0,
+        "equal": 4096,
+        "higher": 0
+      }
+    },
+    "defense_latch": {
+      "gap": {
+        "mean": -7.028892,
+        "normal": [
+          -7.397371,
+          -6.660413
+        ],
+        "bootstrap": [
+          -7.404333,
+          -6.660224
+        ],
+        "quantiles": [
+          -45.591775,
+          0.0,
+          0.0
+        ],
+        "lower": 3330,
+        "equal": 6764,
+        "higher": 146
+      },
+      "exposed": {
+        "mean": 0.016504,
+        "normal": [
+          0.015366,
+          0.017642
+        ],
+        "bootstrap": [
+          0.015372,
+          0.017668
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.166667
+        ],
+        "lower": 58,
+        "equal": 9097,
+        "higher": 1085
+      },
+      "points": {
+        "mean": -0.000391,
+        "normal": [
+          -0.000676,
+          -0.000106
+        ],
+        "bootstrap": [
+          -0.000684,
+          -0.00013
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lower": 8,
+        "equal": 10232,
+        "higher": 0
+      },
+      "losses": {
+        "mean": -0.40957,
+        "normal": [
+          -0.424421,
+          -0.39472
+        ],
+        "bootstrap": [
+          -0.424577,
+          -0.394629
+        ],
+        "quantiles": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "lower": 3006,
+        "equal": 7033,
+        "higher": 201
+      }
+    },
+    "ffa_latch": {
+      "short_strongest": {
+        "mean": -0.504557,
+        "normal": [
+          -0.918419,
+          -0.090696
+        ],
+        "bootstrap": [
+          -0.919596,
+          -0.089518
+        ],
+        "quantiles": [
+          -33.333333,
+          0.0,
+          0.0
+        ],
+        "lower": 207,
+        "equal": 3734,
+        "higher": 155
+      },
+      "short_ring": {
+        "mean": -0.325521,
+        "normal": [
+          -0.452751,
+          -0.198291
+        ],
+        "bootstrap": [
+          -0.455729,
+          -0.203451
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lower": 43,
+        "equal": 4046,
+        "higher": 7
+      },
+      "short_random": {
+        "mean": -0.333659,
+        "normal": [
+          -0.475079,
+          -0.192239
+        ],
+        "bootstrap": [
+          -0.472005,
+          -0.203451
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "lower": 32,
+        "equal": 4060,
+        "higher": 4
+      },
+      "sustained_strongest": {
+        "mean": 1.375326,
+        "normal": [
+          0.894622,
+          1.856029
+        ],
+        "bootstrap": [
+          0.881958,
+          1.871745
+        ],
+        "quantiles": [
+          0.0,
+          0.0,
+          33.333333
+        ],
+        "lower": 185,
+        "equal": 3628,
+        "higher": 283
+      }
+    }
+  }
+}

@@ -64,6 +64,22 @@ class TrainingReport(unittest.TestCase):
                 for one in series:
                     self.assertEqual(len(one), len(study['ticks']))
 
+    def test_defense_groups_preserve_the_reference_arm(self):
+        result = self.payload['defense']
+        self.assertFalse(result['approved'])
+        self.assertEqual(result['chosen'], '0.5.6')
+        self.assertEqual([g['n'] for g in result['groups']], [10240]+[2560]*4+[4096]*4)
+        for g in result['groups']:
+            first, second, third = g['rows']
+            if g['kind'] == 'gap':
+                expected = [x['gap']-first['gap'] for x in (second, third)]
+            else:
+                expected = [(third['points']-x['points'])*100 for x in (first, second)]
+            for delta, value in zip(g['delta'], expected, strict=True):
+                self.assertAlmostEqual(delta['delta'], value, delta=.00016)
+                self.assertLessEqual(delta['ci95'][0], delta['delta'])
+                self.assertGreaterEqual(delta['ci95'][1], delta['delta'])
+
     def test_no_invented_call_or_raid(self):
         scenes = self.payload['stories']['orders']
         self.assertEqual(len(scenes), 128)

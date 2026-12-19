@@ -2,11 +2,11 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线，也能在 128 种局势中对照七个脚本的军令。
+**首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线、在 128 种局势中对照七个脚本的军令，或切换九种防守对照。
 
 **当前进度**　[0.5.6 静态离线候选](docs/sentry-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-056.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-056-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。尚未在游戏里验证加载、联机或对官方极难的胜率。
 
-在[短警报试验](docs/sentry-results.md)中，只有两名对手时，脚本能补记两轮生产之间的受袭信号。相对 [0.5.5](docs/pending-results.md)，无人防守的波次从 63.38% 降至 57.37%，代价是更多兵力损失。两敌持续同时到场时首位得分仍为零。三方整分钟警报下，集火最强组有退步。
+在[三版本配对复验](docs/receipt-results.md)中，0.5.6 记住了两轮生产之间的短警报。相对 [0.5.5](docs/pending-results.md)，一对二无人防守的波次从 63.65% 降至 57.46%，每局多阵亡 2.53 人。两敌持续同时到场时首位得分仍为零。0.5.7 消除了三方整分钟集火时的退步，但短警报的防守损失超过预定上限，保留为实验。
 
 [从两份 ZIP 实际读取生产指令](docs/zip-battle-results.md)，在新开局上复现了防守收益和持续警报时的退步。另做的[生产频率试验](docs/tempo-results.md)表明，增加补单次数无法单独解决两路持续施压的问题。
 

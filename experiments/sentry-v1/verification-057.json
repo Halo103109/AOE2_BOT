@@ -1,0 +1,87 @@
+{
+  "archives": [
+    "44ff62d2d8c983f882bf73553e5e4b3fafbe5a943cda8e998cdc53adc79fd27e",
+    "8fcbe60620131847ce26fad4aa0a80cc5f554868ef1035f60e2fda36e8349513"
+  ],
+  "exhaustive": {
+    "spacing": 1,
+    "cases": 65536,
+    "live": 32768,
+    "recalled": 32752,
+    "renewed": 16369
+  },
+  "sparse": [
+    {
+      "spacing": 3,
+      "cases": 64,
+      "live": 32,
+      "recalled": 26,
+      "renewed": 11
+    },
+    {
+      "spacing": 5,
+      "cases": 16,
+      "live": 8,
+      "recalled": 4,
+      "renewed": 1
+    },
+    {
+      "spacing": 15,
+      "cases": 4,
+      "live": 2,
+      "recalled": 0,
+      "renewed": 0
+    }
+  ],
+  "private_slots": 98,
+  "matched_rooms": 1152,
+  "random": {
+    "n": 2048,
+    "seed": 992401,
+    "orders": {
+      "AB-Khan": [
+        870,
+        440,
+        485,
+        253
+      ],
+      "AB-Saladin": [
+        931,
+        277,
+        650,
+        190
+      ],
+      "AB-Richard": [
+        990,
+        0,
+        695,
+        363
+      ],
+      "AB-SunTzu": [
+        1136,
+        310,
+        565,
+        37
+      ],
+      "AB-Sundiata": [
+        956,
+        256,
+        670,
+        166
+      ],
+      "AB-Pachacuti": [
+        929,
+        287,
+        639,
+        193
+      ],
+      "AB-Control": [
+        848,
+        433,
+        519,
+        248
+      ]
+    }
+  },
+  "passed": true
+}

@@ -16,8 +16,8 @@ START = 1200
 
 class NativeSeat:
     def __init__(self, reader, memory):
-        if memory not in (0, STEP):
-            raise ValueError('only instant and one-pulse scripts are supported')
+        if memory not in (0, STEP, 'once'):
+            raise ValueError('unsupported alarm memory')
         self.reader, self.memory = reader, memory
 
     def start(self, seed, game, focus):

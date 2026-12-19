@@ -66,6 +66,13 @@ main,header>.inner,footer{padding-left:16px;padding-right:16px}.layout{grid-temp
 }
 @media(max-width:380px){.numbers strong{font-size:18px}main,header>.inner,footer{padding-left:11px;padding-right:11px}nav button{font-size:15px}.job strong{font-size:14px}.rate-cell{display:none}}
 @media print{nav,aside,select,#inspect,.links{display:none}.layout{display:block}article{border:0}header{color:var(--ink);background:none}header .numbers span,header .meta,header .meta strong,header .brand span{color:var(--ink)}}
+#comparison{border-collapse:collapse;width:100%;margin:12px 0 18px;font-size:15px}
+#comparison th,#comparison td{padding:9px 4px;text-align:right;border-bottom:1px solid var(--line)}
+#comparison th:first-child{text-align:left;font-weight:500}
+#comparison [data-chosen]{background:var(--tint);color:var(--green);font-weight:650}
+#defEffect{padding:12px;background:var(--tint);color:var(--green);border-radius:8px;font-size:14px}
+#defSummary{font-size:14px;margin:12px 0 0;line-height:1.75}
+@media(max-width:480px){#comparison{font-size:13px}#comparison th,#comparison td{padding:9px 2px}#defCase{font-size:14px}}
 </style>
 </head>
 <body>
@@ -73,14 +80,14 @@ main,header>.inner,footer{padding-left:16px;padding-right:16px}.layout{grid-temp
 <div class="mast">
 <div class="brand">
 <svg width="45" height="54" viewBox="0 0 48 56" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 6l20-3 20 3v21q0 14-20 25Q4 41 4 27z"/><path fill="currentColor" d="M13 35h21l2 4H11zM15 14h3v4h4v-4h4v4h4v-4h3v9l-3 2 2 8h-6v-5a2 2 0 0 0-4 0v5h-6l2-8-3-2z"/></svg>
-<div><span>AOE2_BOT　/　0.5.5</span><h1>名将训练记录</h1></div>
+<div><span>AOE2_BOT　/　离线</span><h1>名将训练记录</h1></div>
 </div>
 <div class="meta"><strong id="verified"></strong><br><span id="updated"></span></div>
 </div>
 <div class="numbers" id="numbers"></div>
 </div></header>
 <main>
-<nav aria-label="查看内容"><button type="button" id="showTraining" aria-pressed="true" aria-controls="training">训练与取舍</button><button type="button" id="showScene" aria-pressed="false" aria-controls="scene">同一局面，谁会出兵</button></nav>
+<nav aria-label="查看内容"><button type="button" id="showTraining" aria-pressed="true" aria-controls="training">训练记录</button><button type="button" id="showScene" aria-pressed="false" aria-controls="scene">名将军令</button><button type="button" id="showDefense" aria-pressed="false" aria-controls="defense">防守复验</button></nav>
 <section id="training" aria-label="训练归档">
 <select id="small-job" class="small-selector" aria-label="选择训练实验"></select>
 <div class="layout">
@@ -126,7 +133,25 @@ main,header>.inner,footer{padding-left:16px;padding-right:16px}.layout{grid-temp
 <div class="links"><a href="https://github.com/Halo103109/AOE2_BOT/blob/main/docs/commanders-053.md">六位名将与信号约定</a><a href="https://github.com/Halo103109/AOE2_BOT/blob/main/docs/pending-results.md">萨拉丁的等待决策</a></div>
 </article>
 </div>
-<p class="notes">以上 128 种组合均由普通包读回。每次从同一段短历史开始，基地当前安全，单个敌人，其他军人没有成组派遣条件。指定工地和盟友标记分别距本镇 52 格和 48 格。三名骑士已训练完成。选择有约时会先发送 231，对照组不会承诺。发出军令不代表部队已经到达。</p>
+<p class="notes">以上 128 种组合均由 0.5.5 普通包读回。每次从同一段短历史开始，基地当前安全，单个敌人，其他军人没有成组派遣条件。指定工地和盟友标记分别距本镇 52 格和 48 格。三名骑士已训练完成。选择有约时会先发送 231，对照组不会承诺。发出军令不代表部队已经到达。</p>
+</section>
+<section id="defense" aria-label="对照防守表现" hidden>
+<div class="layout">
+<aside>
+<h3>同一批开局，三份脚本</h3>
+<label class="field">敌人如何来袭<select id="defCase"></select></label>
+<p id="defSummary"></p>
+<p class="aside-note">0.5.5 只看决策当下的警报。0.5.6 记住最近 15 秒内的警报。0.5.7 只补记还没响应的警报。三个版本在持续遇袭时都可以连续响应。</p>
+</aside>
+<article aria-live="polite">
+<h2 id="defTitle"></h2>
+<p class="statement" id="defN"></p>
+<table id="comparison" aria-labelledby="defTitle"></table>
+<div id="defEffect"></div>
+<div class="links"><a href="https://github.com/Halo103109/AOE2_BOT/blob/main/docs/receipt-results.md">查看完整复验</a><a href="https://github.com/Halo103109/AOE2_BOT/blob/main/docs/receipt-protocol.md">预先设定的采用条件</a></div>
+</article>
+</div>
+<p class="notes">每个开局先对三种对手求平均，再计算配对差和 95% 区间。战力差以资源折算，越高越好。首位并列时均分，列出的百分比是模拟终局得分。每局只有 24 次生产决策，无法推算实机胜率。</p>
 </section>
 </main>
 <footer>离线实验　·　未启动游戏验证　·　<a href="https://github.com/Halo103109/AOE2_BOT">项目仓库</a></footer>
@@ -254,12 +279,38 @@ function point(e){
 el('graph').onpointermove=point;el('graph').onpointerdown=point;
 el('metric').onchange=refresh;el('run').onchange=redraw;el('inspect').oninput=showPoint;
 window.addEventListener('resize',()=>{if(!el('training').hidden)redraw()});
-function panel(scene){
- el('training').hidden=scene;el('scene').hidden=!scene;
- el('showScene').setAttribute('aria-pressed',String(scene));el('showTraining').setAttribute('aria-pressed',String(!scene));
- if(scene)respond();else redraw();
+function panel(scene,defense=false){
+ el('training').hidden=scene||defense;el('scene').hidden=!scene;el('defense').hidden=!defense;
+ el('showDefense').setAttribute('aria-pressed',String(defense));
+ el('showScene').setAttribute('aria-pressed',String(scene));el('showTraining').setAttribute('aria-pressed',String(!scene&&!defense));
+ if(defense)renderDefense();else if(scene)respond();else redraw();
 }
 el('showScene').onclick=()=>panel(true);el('showTraining').onclick=()=>panel(false);
+el('showDefense').onclick=()=>panel(false,true);
+const review=state.defense;
+for(const g of review.groups)el('defCase').add(new Option(g.name));
+el('defCase').onchange=renderDefense;
+function renderDefense(){
+ const g=review.groups[el('defCase').selectedIndex],gap=g.kind==='gap';
+ el('defTitle').textContent=g.name;
+ el('defN').textContent=fmt(g.n)+' 个配对开局　·　绿色列为首选实测版本';
+ el('defSummary').textContent='建议先测 '+review.chosen+'。'+(review.approved?'新规则通过全部预定条件。':'新规则没有通过全部预定条件。')+
+  '一对二总体战力差从 0.5.6 到 0.5.7 变化 '+sig(review.relative.delta,2)+' 资源。';
+ const table=el('comparison');table.textContent='';
+ function line(label,values,header=false){
+  const tr=node('tr'),th=node('th',label);th.scope=header?'col':'row';tr.append(th);
+  values.forEach((v,i)=>{const td=node(header?'th':'td',v);if(header)td.scope='col';
+   if(review.versions[i]===review.chosen)td.setAttribute('data-chosen','');tr.append(td)});
+  table.append(tr);
+ }
+ line('每局均值',review.versions,true);
+ const keys=gap?[['战力差','gap'],['有敌无守','exposed',true]]:[];
+ keys.push(['首位得分','points',true],['己方阵亡','losses'],['生产请求','orders'],['补记次数','extra']);
+ for(const [name,k,pct] of keys)line(name,g.rows.map(row=>pct?(row[k]*100).toFixed(2)+'%':row[k].toFixed(2)));
+ const box=el('defEffect');box.textContent='';
+ box.append(node('strong',gap?'相对 0.5.5 的战力差变化（资源）':'0.5.7 的首位得分变化（百分点）'));
+ g.delta.forEach((d,i)=>box.append(node('p',(gap?review.versions[i+1]:'相对 '+review.versions[i])+'　'+sig(d.delta,2)+'　['+d.ci95.map(v=>sig(v,2)).join(', ')+']')));
+}
 function respond(){
  const key=[el('call').selectedIndex,el('enemy').selectedIndex,el('army').value,Number(el('queue').checked),Number(el('attacked').checked)].join('');
  const observations=state.stories.orders[key];

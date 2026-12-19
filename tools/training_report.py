@@ -234,6 +234,35 @@ def vignettes():
                 orders={''.join(map(str, key)): list(v) for key, v in zip(cases, zip(*outputs))})
 
 
+def defense_data():
+    """Report the last three-way comparison without pooling it with the earlier evaluation."""
+    from training.receipt_eval import FFA, PAIRS, REPORT, gates
+    report = read(REPORT)
+    if (report['decision'] != gates(report) or not report['checks_passed']
+            or sha256(PAIRS.read_bytes()).hexdigest() != report['delta_sha256']):
+        raise ValueError('three-version review no longer matches')
+    labels = ('总体', '两路同时到达', '轮流到达', '一方迟到', '混合来袭')
+    threats = ('短警报 · 集火最强', '短警报 · 固定环形', '短警报 · 随机选敌', '整分钟警报 · 集火最强')
+    comparison = report['defense']
+    sections = [comparison['overall']]+[comparison['modes'][k] for k in ('together', 'relay', 'late', 'mixed')]
+    groups = []
+    for label, field in zip(labels, sections, strict=True):
+        groups.append(dict(name='一对二 · '+label, n=10240 if label == labels[0] else 2560,
+                           rows=[field['means'][k] for k in ('instant', 'latch', 'once')],
+                           delta=[field['delta'][k]['gap'] for k in ('latch', 'once')], kind='gap'))
+    for k, label in zip(FFA, threats, strict=True):
+        field = report['ffa'][k]
+        groups.append(dict(name='三方 · '+label, n=4096,
+                           rows=[field[q]['means'][s] for q, s in (
+                               ('vs_instant', 'instant'), ('vs_latch', 'instant'), ('vs_instant', 'once'))],
+                           delta=[dict(delta=v['delta']['once']['points_pp']['delta_pp'],
+                                       ci95=v['delta']['once']['points_pp']['ci95_pp'])
+                                  for v in (field['vs_instant'], field['vs_latch'])], kind='points'))
+    diff = report['vs_previous']['delta']['once']['gap']
+    return dict(groups=groups, approved=report['decision']['passed'], relative=diff,
+                versions=['0.5.5', '0.5.6', '0.5.7'], chosen='0.5.7' if report['decision']['passed'] else '0.5.6')
+
+
 def data():
     rows = studies_data()
     ppo = sum(r['total'] for r in rows if r['key'].startswith('ppo'))
@@ -241,7 +270,7 @@ def data():
     details = read(POLICY.with_name('verification-055.json'))
     if not details['passed'] or sha256(archive.read_bytes()).hexdigest() != details['archives'][0]:
         raise ValueError('unverified candidate')
-    return dict(studies=rows, labels=METRICS, stories=vignettes(),
+    return dict(studies=rows, labels=METRICS, stories=vignettes(), defense=defense_data(),
                 summary=dict(jobs=len(rows), checkpoints=sum(len(r['progress']) for r in rows),
                              finished=max(p['utc'] for r in rows for p in r['progress']),
                              games=ppo, decisions=24*ppo, local=read(POLICY)['starts'],

@@ -65,9 +65,9 @@ def early_help(program, captain, priority=None, *, tag='ABP6'):
                      [f'(up-log-data 0 "{tag} {k}=%d" g: {g})' for k, g in RELIEF_LOG])
 
 
-def render(captain, call=True, help_now=True, *, priority=None, sentry=False):
+def render(captain, call=True, help_now=True, *, priority=None, sentry=False, once=False):
     base = commander(captain, Plan('BF'), emergency=True, program_factory=Edition, priority=priority,
-                     sentry=sentry)
+                     sentry=sentry, once=once)
     if not call and not help_now:
         return base
     program = Program()

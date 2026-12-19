@@ -1,0 +1,175 @@
+{
+  "version": "0.5.7",
+  "evidence": {
+    "muster": "bd1e93dc92a92a4430605acadebcd6177a5e6d7534398ada6152d741d333c90c",
+    "farms": "a3f5732dc60762c60149c478adf6a2408e4f16edc5c496c934fa961f6d053c30",
+    "waves": "bbb7a83126ed4227bf8f68a36c709c3309f3bc924c07388198aa2fa5a7b52139",
+    "relay": "2f8db7c3b4692ea5618afb007e58d08792a0f19cb8689df4fd9af964803b75d0"
+  },
+  "play": {
+    "scripts": {
+      "AB-Khan": {
+        "rules": 806,
+        "max_clauses": 23,
+        "goals": 214,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "980136df31c3c54b46d180245f839f21f0997bfd0ea9f3e723e6ccb63a3c883e",
+        "size": 211683,
+        "longest_line": 89
+      },
+      "AB-Saladin": {
+        "rules": 1020,
+        "max_clauses": 23,
+        "goals": 224,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "4a1412eb4b0e4d32d12d4f8ee4c9dc3bc5087844cd6a624f1ec6a071c05a0af2",
+        "size": 281418,
+        "longest_line": 90
+      },
+      "AB-Richard": {
+        "rules": 799,
+        "max_clauses": 23,
+        "goals": 214,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "f877d6b3ca03ba3782da60113aa724dc48433cd4126adc0f14c6b7177966f4f0",
+        "size": 210367,
+        "longest_line": 87
+      },
+      "AB-SunTzu": {
+        "rules": 806,
+        "max_clauses": 23,
+        "goals": 214,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "a6c29be4730b5a983d8301cb21b928043d818c75544ed661033592d5bdb61ab8",
+        "size": 211575,
+        "longest_line": 87
+      },
+      "AB-Sundiata": {
+        "rules": 974,
+        "max_clauses": 23,
+        "goals": 217,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "46246edd2ecab4a0de526483c38a2ac658faf222a7825338c768664ff4d9bf51",
+        "size": 269060,
+        "longest_line": 89
+      },
+      "AB-Pachacuti": {
+        "rules": 1024,
+        "max_clauses": 23,
+        "goals": 245,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "f9c8242873f9b78ce20200c3e82abf0e8cb587d51abbcbdd276767abd41beb29",
+        "size": 277016,
+        "longest_line": 87
+      },
+      "AB-Control": {
+        "rules": 758,
+        "max_clauses": 23,
+        "goals": 206,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "f6ce4fde7f87749fd60b62fc8acf1308279fce00d6a1c33d769363959ba7406c",
+        "size": 198013,
+        "longest_line": 87
+      }
+    },
+    "archive_sha256": "44ff62d2d8c983f882bf73553e5e4b3fafbe5a943cda8e998cdc53adc79fd27e",
+    "previous_sha256": "ecaa67d21be8dd8a112e9639baa7461f925c08357bf8c5d24eb8d65532cffa16"
+  },
+  "probes": {
+    "scripts": {
+      "AB-KhanLog": {
+        "rules": 807,
+        "max_clauses": 32,
+        "goals": 214,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "776fa985e0c35f8092137ecb67fbe4bdf782335be9c095dc040f39ab9815c92a",
+        "size": 213074,
+        "longest_line": 89
+      },
+      "AB-SaladinLog": {
+        "rules": 1022,
+        "max_clauses": 32,
+        "goals": 224,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "14a940fb947aa99df77cdc0418743d987ac40e9d9ac75f3717555624459b5b2c",
+        "size": 283211,
+        "longest_line": 90
+      },
+      "AB-RichardLog": {
+        "rules": 800,
+        "max_clauses": 32,
+        "goals": 214,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "7ad84d103c79f24322acd2e338d2ccb48b23ab71f0ba50df3fe11519036a08ad",
+        "size": 211758,
+        "longest_line": 87
+      },
+      "AB-SunTzuLog": {
+        "rules": 807,
+        "max_clauses": 32,
+        "goals": 214,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "19355ec6cee8caf5a030ad42050b634d9de23de3effcaaa8836483da8ee5bc90",
+        "size": 212966,
+        "longest_line": 87
+      },
+      "AB-SundiataLog": {
+        "rules": 976,
+        "max_clauses": 32,
+        "goals": 217,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "04fddc35616f96aa0ce04e41efd3333ea8456c7d291cea92fa8a5227525c39ca",
+        "size": 270853,
+        "longest_line": 89
+      },
+      "AB-PachacutiLog": {
+        "rules": 1026,
+        "max_clauses": 32,
+        "goals": 245,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "116c8d52de51d7558953aefeb9a05b587f21096e2a61e90fc58695c804946f37",
+        "size": 278809,
+        "longest_line": 87
+      },
+      "AB-ControlLog": {
+        "rules": 759,
+        "max_clauses": 32,
+        "goals": 206,
+        "first": 101,
+        "last": 394,
+        "strategic_numbers": 25,
+        "sha256": "e8e94978034040ef2a4dab1fb9e3396b0995b3b8c9dfa8745f802f8ca445ee81",
+        "size": 199404,
+        "longest_line": 87
+      }
+    },
+    "archive_sha256": "8fcbe60620131847ce26fad4aa0a80cc5f554868ef1035f60e2fda36e8349513",
+    "previous_sha256": "b7d7441b36ce988eaeca23b96cd7cd3845a0a1c5f812f09c341e5384a8be5f27"
+  }
+}

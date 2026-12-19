@@ -26,6 +26,12 @@ def pulse(begin, width):
 
 def sampled(history, when, memory, spacing):
     """The current scan is always visible. The left boundary of memory is open."""
+    if memory == 'once':
+        if not 0 <= when < len(history) or spacing <= 0 or when % STEP or STEP % spacing:
+            raise ValueError('bad receipt clock')
+        window = history[max(0, when-STEP):when+1:spacing]
+        # A still-live signal is actionable. Only a fresh rising edge can otherwise justify recall.
+        return window[-1] | (window[1:] & ~window[:-1]).any(axis=0)
     if memory < 0 or not 0 <= when < len(history) or spacing <= 0 or when % spacing:
         raise ValueError('bad clock')
     return history[:when+1][-max(1, memory):][::-spacing].any(axis=0)
