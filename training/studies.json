@@ -148,5 +148,45 @@
       "experiments/lines-v1/kernel.json": "39ab8eb654c03aa5e4504ef58d74a916ff6969fcd82823906935d68705f21d6c"
     },
     "entry": "from training.lines_ppo import main\nmain()"
+  },
+  {
+    "id": "field-stop",
+    "question": "联动回防里，每两秒重估是否优于报警时一次决定？",
+    "route": "colab",
+    "accept": "按 docs/stopping-protocol.md 比较五种对照、两种策略和独立压力局面。",
+    "config": {
+      "version": "stopping-v1",
+      "batch": 2048,
+      "source": "03fd25b50fa8b0868936599d4a26f5fedd01cfdfa9f6fa0cef93ebf89b9ed373",
+      "warm_steps": 100,
+      "starts": 49152
+    },
+    "seeds": [
+      9121,
+      9221,
+      9321,
+      9421,
+      9521
+    ],
+    "target": 1600,
+    "revision": "602e7fd27afcd401e8b3c41d43424ed1ca54f4f5",
+    "files": {
+      "training/campaign.py": "53842c512048993c447cf42be0a36b9d5920359f0ff77218908b2e695bd676e8",
+      "training/production.py": "08f235e854040127f86d4abc3424b4b787eedaca41bc6ba6b61a23c05ecb7820",
+      "training/lines.py": "6be934a9251499f5ade54eba2ef32a6d48a0009512d3262ab6a50bef42fc5215",
+      "training/field_economy.py": "7e4962df50d28721093ff403696db2b7baa9ae11c083aab9bbf48c77f0b9a43e",
+      "training/raid_world.py": "9fa7d9f205df13b8207e875dc0b386d7e55c44542a9942bcf27dfaa26fe53fff",
+      "training/raid_confirm.py": "1d93207350dfd3a8ff763d40376c7bf13a6b26bdf642705293c3919feb46510c",
+      "training/raid_eval.py": "c03a3ff00d7fe72d5c4b02453cb6b3371ae7af69f0fcaae9976c7339e4b97dda",
+      "training/raid_pack.py": "b42ef90748ef77454d2dd40f1f4d8f94c733d7fdf5188396b1767baacf954129",
+      "training/stopping.py": "ce72c5f4a5e5e2c70ffa2414d918c30f587ea3761bf697489a2c59186d0b84ec",
+      "training/stopping_gpu.py": "6e0af88aa5d560ae5f6909fb6498857217036e7efcb48251c271b042003a7e30",
+      "experiments/campaign-v2/inputs.json": "c2dbc4e1a33728b03afddcc0f82a66c9a0c296f04d6dafe308e583b87c6c59ef",
+      "experiments/counters-v1/policy.json": "6f6b5eb855903d273e468b3cd9ed79c84ec5165babfcb5ee912428154741d9a3",
+      "experiments/lines-v1/kernel.json": "39ab8eb654c03aa5e4504ef58d74a916ff6969fcd82823906935d68705f21d6c",
+      "experiments/lines-v1/policy.json": "0487543b2b0ca9ea6fc54e9f5a059b089b7a44c04d5eed94c937ae6b162dbeb4",
+      "experiments/raid-duration/inference.npz": "0a067802823ef1b3aa45126dc183420b37d3b8ef8948abf3f777e9f3ba7e9051"
+    },
+    "entry": "from training.stopping_gpu import main\nmain()"
   }
 ]

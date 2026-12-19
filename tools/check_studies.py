@@ -28,6 +28,9 @@ def verify(job, cpu=False):
             if job['id'].startswith('raid-'):
                 code += ['from training import raid_gpu as r',
                          'assert r.RaidQ()(r.sample(8, torch.Generator().manual_seed(1))).shape == (8, 10)']
+            elif job['id'] == 'field-stop':
+                code += ['from training.stopping_gpu import smoke, fingerprint',
+                         'smoke("cpu")', 'assert fingerprint() == ' + repr(job['config']['source'])]
             elif job['id'] == 'ppo-lines':
                 code += ['from training.lines_ppo import verify, smoke, LineLearner',
                          'verify("cpu")', 'smoke("cpu", LineLearner)',

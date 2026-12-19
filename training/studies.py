@@ -77,7 +77,7 @@ files.download(str(bundle))
 
 def notebook(selected=None):
     plans = {j['id']: j for j in studies()}
-    selected = selected or 'ppo-lines'
+    selected = selected or 'field-stop'
     if selected not in plans:
         raise ValueError('unknown study')
     # Parameter selection is a UI convenience. The checked commit and hashes are embedded.
@@ -96,7 +96,8 @@ def notebook(selected=None):
     cell('markdown', 'intro', '# AOE2_BOT · 单会话复训\n\n'
          '请在同一个 GPU 会话里选择一个任务。每次只会串行运行该任务的五个种子。'
          '从固定的 Git 提交读取必需文件并核对摘要，仅写入临时目录。无需挂载云盘。\n\n'
-         'PPO 先核对模拟轨迹并测试断点恢复。回防任务先试跑 200 步，再恢复到 3,000 步。'
+         'PPO 先核对模拟轨迹并测试断点恢复。单步回防先试跑 200 步，再恢复到 3,000 步。'
+         '联动回防先测试恢复与数值读回，再生成一份共享数据，依次训练五对模型。'
          '任何一项失败都要先核实原因。同一次运行时里重跑相同任务会尝试从该任务的断点继续。'
          '运行时回收会丢失未下载的文件。训练完仍需在本地运行独立评估。')
     cell('code', 'study', source)
@@ -120,7 +121,7 @@ def _phase(job, seed, state, present, now):
     if target != job['target'] and not pilot:
         return 'wrong_target'
     if phase == 'completed':
-        total = state.get('examples' if raid else 'games')
+        total = state.get('examples' if raid else 'samples' if job['id'] == 'field-stop' else 'games')
         if (not present or step != target or state.get('checkpoint_verified') is not True
                 or total != job['config']['batch']*target):
             return 'unverified'
@@ -140,6 +141,8 @@ def _read(job, getsize, read, now):
     status = 'status.json' if raid else 'progress.json'
     required = (('best.pt', 'last.pt', 'metrics.jsonl', 'weights.npz') if raid
                 else ('checkpoint.pt', 'actor.json', 'metrics.json'))
+    if job['id'] == 'field-stop':
+        required += ('weights.npz',)
     results = []
     for seed in job['seeds']:
         base = str(seed) + '/'
@@ -153,7 +156,7 @@ def _read(job, getsize, read, now):
         needs = required[:-1] if raid and state['target'] == 200 else required
         phase = _phase(job, seed, state, all(getsize(base+a) for a in needs), now)
         rows = {k: state[k] for k in ('step', 'target', 'updated', 'last', 'games_s', 'samples_s',
-                                        'best_step', 'loss', 'error', 'peak_mib') if k in state}
+                                        'best_step', 'loss', 'error', 'peak_mib', 'samples', 'max_error') if k in state}
         if phase == 'running':
             rows['eta_s'] = state.get('eta_s')
         results.append(dict(seed=seed, phase=phase, **rows))
