@@ -44,6 +44,8 @@
 
 ## 怎么核对
 
+[独立脚本复验](zip-battle-results.md)将 0.5.5 和 0.5.6 普通包接回生产队列，在新开局上检查了 3,833,856 次决策。同样观察到短警报收益和持续警报退步。另见[生产频率对照](tempo-results.md)。
+
 [完整配对结果](../experiments/sentry-v1/results.json)含五种经济场景和三类对手的明细。警报时长、相位、扫描频率和假警报概率都是用于压力测试的假设。参见[社区命令参考](https://github.com/airef/airef.github.io/blob/2ebcdc2cabd8a21a0abaee9f0c8960e3aa2492ac/js/commands.js#L14101)。模拟生产模型只使用上次接触的观察。游戏脚本另有选敌与逐槽情报。模拟未验证原生引擎的采样时刻、指令是否成功、路径或最终胜负。
 
 - [打包清单](../experiments/sentry-v1/package-056.json)与[独立解析报告](../experiments/commanders-v1/parser-056.json)覆盖 14 个入口，零报错、零警告。每个普通脚本相对旧版只增加四条规则。所有新状态均为每个 AI 的私有 Goal。

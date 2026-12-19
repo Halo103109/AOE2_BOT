@@ -1,0 +1,162 @@
+{
+  "replicates": 4096,
+  "initial_stream": 174301,
+  "defense": {
+    "gap": {
+      "mean": 36.570474,
+      "normal": [
+        35.881584,
+        37.259363
+      ],
+      "bootstrap": [
+        35.893285,
+        37.279285
+      ],
+      "quantiles": [
+        0.0,
+        20.952381,
+        122.214764
+      ],
+      "lower": 175,
+      "equal": 936,
+      "higher": 9129
+    },
+    "exposed": {
+      "mean": -0.059022,
+      "normal": [
+        -0.060725,
+        -0.05732
+      ],
+      "bootstrap": [
+        -0.060789,
+        -0.057303
+      ],
+      "quantiles": [
+        -0.222222,
+        0.0,
+        0.0
+      ],
+      "lower": 4221,
+      "equal": 5863,
+      "higher": 156
+    },
+    "points": {
+      "mean": 0.0014,
+      "normal": [
+        0.000881,
+        0.001919
+      ],
+      "bootstrap": [
+        0.000911,
+        0.001953
+      ],
+      "quantiles": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lower": 0,
+      "equal": 10208,
+      "higher": 32
+    },
+    "losses": {
+      "mean": 2.52819,
+      "normal": [
+        2.499106,
+        2.557274
+      ],
+      "bootstrap": [
+        2.499345,
+        2.557715
+      ],
+      "quantiles": [
+        0.0,
+        3.0,
+        5.0
+      ],
+      "lower": 237,
+      "equal": 1371,
+      "higher": 8632
+    }
+  },
+  "ffa": {
+    "short_strongest": {
+      "mean": 1.806641,
+      "normal": [
+        1.071793,
+        2.541488
+      ],
+      "bootstrap": [
+        1.090495,
+        2.544149
+      ],
+      "quantiles": [
+        -33.333333,
+        0.0,
+        33.333333
+      ],
+      "lower": 436,
+      "equal": 3075,
+      "higher": 585
+    },
+    "short_ring": {
+      "mean": 2.441406,
+      "normal": [
+        2.059203,
+        2.823609
+      ],
+      "bootstrap": [
+        2.058919,
+        2.840169
+      ],
+      "quantiles": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lower": 3,
+      "equal": 3898,
+      "higher": 195
+    },
+    "short_random": {
+      "mean": 1.269531,
+      "normal": [
+        0.997843,
+        1.541219
+      ],
+      "bootstrap": [
+        1.009115,
+        1.546224
+      ],
+      "quantiles": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "lower": 3,
+      "equal": 3986,
+      "higher": 107
+    },
+    "sustained_strongest": {
+      "mean": -0.976562,
+      "normal": [
+        -1.449381,
+        -0.503744
+      ],
+      "bootstrap": [
+        -1.44043,
+        -0.504557
+      ],
+      "quantiles": [
+        -33.333333,
+        0.0,
+        0.0
+      ],
+      "lower": 263,
+      "equal": 3656,
+      "higher": 177
+    }
+  },
+  "paired_sha256": "ad4f366a66b60619944b73579e7ac0ac1d06c810ec41d02e8549c592d548cf86",
+  "source_sha256": "5c4ca88b203f26ba77ea3171b33270906dbca58a87c08bce479d75dfadf8f680"
+}

@@ -90,17 +90,21 @@ class Windows:
         return self.count, self.detected, self.used, self.extra, self.spurious
 
 
-def contact(env, focus, nonempty):
+def incoming_armies(env, focus, nonempty):
     """Filter absent armies. An army destroyed by this volley still made contact."""
     participated = nonempty
     if isinstance(env, Waves):
         participated = nonempty & env.present[env.turn//PERIOD-1]
     sights = env.contacts.reshape(env.players, env.n) == (focus//env.n)[None, :]
-    return (sights & participated.reshape(env.players, env.n)).any(axis=0)
+    return sights & participated.reshape(env.players, env.n)
+
+
+def contact(env, focus, nonempty):
+    return incoming_armies(env, focus, nonempty).any(axis=0)
 
 
 def play(seed, n, opponent, scenario, memory, *, group='normal', mode=None, defender=None,
-         selection=None, trace=None):
+         selection=None, trace=None, controller=None):
     """One paired arm. Defense uses Waves and FFA uses the unmodified Lines winner calculation."""
     options = dict(group=group, source=RESERVE, traces=tuple(RESERVE))
     defense = mode is not None
@@ -115,11 +119,17 @@ def play(seed, n, opponent, scenario, memory, *, group='normal', mode=None, defe
         ring = np.where(env._hostile[:, :, None], env.priority, env.players).argmin(1).ravel()
         rng = np.random.default_rng([seed, 202])
     clock = Windows(seed, n, scenario)
+    if controller is not None:
+        controller.start(seed, env, focus)
     orders = np.zeros(n)
     waves = []
     for t in range(STEPS):
         alarm = clock.decide(t, memory)
         action = moves(env, opponent, TRAINED, focus, alarm)
+        if controller is not None:
+            # The receiver sees only elapsed seconds, never the end of an ongoing signal.
+            history = clock.raw[max(0, (t-1)*STEP+1):t*STEP+1]
+            action[focus] = controller.production(env, history, alarm, action[focus])
         orders += action[focus] != IDLE
         meets = (t+1) % PERIOD == 0
         if trace is not None:
@@ -142,7 +152,10 @@ def play(seed, n, opponent, scenario, memory, *, group='normal', mode=None, defe
         if meets:
             if t+1 != STEPS:
                 nonempty = prior+env.trained.sum(1)-recruited > 0
-                clock.observe(t+1, contact(env, focus, nonempty), memory)
+                present = incoming_armies(env, focus, nonempty)
+                clock.observe(t+1, present.any(axis=0), memory)
+                if controller is not None:
+                    controller.observe(env, present)
             if defense:
                 own = env.front[focus]
                 gap = env.gap[focus]
