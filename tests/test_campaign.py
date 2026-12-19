@@ -110,6 +110,45 @@ class CampaignTest(unittest.TestCase):
         self.assertEqual(scores['learned'], scores['v1'])
         self.assertEqual(scores['v1']['v1']['margin'], 0)
 
+    def test_two_against_one(self):
+        env = Campaign(1, 3, teams=('family', 'solo', 'family'))
+        env.hp.fill(0)
+        env.hp[:, 0] = [1100, 1000, 1000]
+        np.testing.assert_array_equal(env.enemy, [1, 0, 1])
+        for _ in range(4):
+            reward = env.step([WAIT, WAIT, WAIT])
+        # Both allies fire. The solo army attacks just the larger one.
+        np.testing.assert_array_equal(env.hp[:, 0], [892, 504, 1000])
+        self.assertGreater(reward[0], 0)
+        self.assertEqual(reward[0], reward[2])
+        self.assertEqual(reward[1], -reward[0])
+        env.hp[0] = 0
+        self.assertEqual(env.enemy[1], 2)
+
+    def test_layouts_and_batch_isolation(self):
+        for layout in [(None,)*3, (1, 2, 1, 2), (1, 2, 3, 1, 2), (None,)*8]:
+            with self.subTest(layout=layout):
+                env = Campaign(6, 71, teams=layout)
+                rng = np.random.default_rng(12)
+                rows = np.arange(env.size)
+                for _ in range(STEPS):
+                    enemy = env.enemy
+                    np.testing.assert_array_equal(enemy % env.n, rows % env.n)
+                    for i, j in zip(rows // env.n, enemy // env.n):
+                        self.assertNotEqual(i, j)
+                        if layout[i] is not None:
+                            self.assertNotEqual(layout[i], layout[j])
+                    x, prior, mask = observe(env)
+                    actions, _ = sample(x @ BASE + prior, mask, rng)
+                    reward = env.step(actions)
+                    self.assertEqual(reward.shape, (env.size,))
+                    self.assertTrue(np.isfinite(reward).all())
+
+    def test_layout_requires_opposition(self):
+        for layout in [(), (None,), ('a', 'a')]:
+            with self.assertRaises(ValueError):
+                Campaign(1, 3, teams=layout)
+
     def test_exported_actors(self):
         for folder in (DATA, DATA / 'bias'):
             spec = json.loads((folder / 'policy.json').read_text())
