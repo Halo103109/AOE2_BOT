@@ -19,6 +19,8 @@
 
 详见[人物设计与验证计划](docs/design.md)和[原生 AI 引擎能力研究](docs/native-ai.md)。后者包含 `.per` 与 XS 的分工、算法选型、官方 AI 脚本统计和联机验证步骤。
 
+[自博弈训练环境方案](docs/training-environment.md)说明如何用 AI 互打生成样本，复用战术微操，在真实引擎中验证策略并导出静态模组。训练和验收均不依赖真人录像。
+
 ## 许可
 
 [MIT](LICENSE)
