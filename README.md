@@ -2,6 +2,8 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
+**首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线，也能在 128 种局势中对照七个脚本的军令。
+
 **当前进度**　[0.5.5 静态离线候选](docs/pending-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-055.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-055-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。尚未在游戏里验证加载、联机或对官方极难的胜率。
 
 本次更新在离线环境验证了[开局和升城后动员](docs/muster-results.md)、[一对二受袭应对](docs/waves-results.md)和[盟友求援时延](docs/relay-results.md)。九种模拟房间覆盖 2 至 8 个席位，包括两个真人组队挑战一个 AI 的配置。游戏兼容性、到场率和胜负须按[实测清单](docs/playtest.md)确认。
@@ -20,6 +22,7 @@
 
 ```powershell
 python -m unittest discover -s tests -v
+python -m tools.training_report   # 从已提交的索引、曲线和普通包再生离线看板
 python -m tools.package_pending   # 重建 0.5.5 静态和诊断包
 python -m tools.package_roster    # 生成 0.5.3 六人和对照组的普通包与诊断包
 python -m training.roster_eval    # 人格辨识和履约代价

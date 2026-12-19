@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>名将研究室 · AOE2_BOT</title>
+<style>
+:root{--canvas:#f2f4f1;--paper:#fff;--ink:#142d2c;--quiet:#536963;--line:#dce4df;--green:#00685c;--tint:#e4f4ee;--amber:#89511e;--warm:#fff1df;--banner:#102f2c;--hero:#f5fcf7;--sub:#bad3cb;--gold:#f0c78b;--grid:#e3e9e6;--shade:#cde7dc;--focus:#c55019}
+@media(prefers-color-scheme:dark){
+:root{--canvas:#0d191a;--paper:#142626;--ink:#edf7f3;--quiet:#adc4be;--line:#324945;--green:#82dfc7;--tint:#1c3935;--amber:#ffc582;--warm:#3d2e20;--banner:#102f2c;--grid:#334944;--shade:#285850;--focus:#ffc47a}
+}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.56 system-ui,"Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+a{color:var(--green);text-underline-offset:3px}button,input,select{font:inherit;color:inherit;accent-color:var(--green)}button,select{cursor:pointer}button{background:transparent;border:0}
+button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(22px,3.4vw,32px);font-weight:650;letter-spacing:.04em}h2{font-size:22px;line-height:1.38}h3{font-size:16px}small,.small{font-size:13px;color:var(--quiet)}
+main,header>.inner,footer{max-width:1190px;margin:auto;padding:0 28px}header{background:var(--banner);color:var(--hero)}
+header>.inner{padding-top:22px;padding-bottom:22px}.row,.mast,.links,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.mast{justify-content:space-between}.brand{display:flex;align-items:center;gap:14px}.brand svg{color:var(--gold);flex:none}.brand span{display:block;letter-spacing:.17em;font-size:11px;color:var(--gold);font-weight:650}
+.meta{font-size:13px;color:var(--sub);text-align:right}.meta strong{color:var(--hero);font-weight:550}.numbers{display:grid;grid-template-columns:1fr 1.35fr 1.35fr 1fr;gap:14px;margin-top:18px;padding-top:15px;border-top:1px solid #ffffff36}
+.numbers strong{font-size:clamp(21px,2.6vw,30px);display:block;font-weight:570;line-height:1.2}.numbers span{display:block;font-size:13px;color:var(--sub);margin-top:4px}
+nav{display:flex;gap:24px;border-bottom:1px solid var(--line);margin:8px 0 20px}nav button{border-bottom:3px solid transparent;font-size:16px;padding:14px 0 10px;color:var(--quiet)}
+nav button[aria-pressed=true]{color:var(--green);font-weight:650;border-bottom-color:var(--green)}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:22px;align-items:start}
+aside,article{background:var(--paper);border-radius:15px;border:1px solid var(--line);min-width:0}
+aside{padding:14px}article{padding:24px 26px}
+.eyebrow{font-size:12px;font-weight:650;letter-spacing:.09em;color:var(--quiet);margin:4px 7px 8px}
+.group{display:grid;gap:3px}.group+.eyebrow{margin-top:18px}
+.small-selector{display:none}
+.job{padding:10px 11px;display:block;text-align:left;border-radius:9px;line-height:1.4;min-width:0}
+.job:hover{background:var(--canvas)}.job[aria-pressed=true]{background:var(--tint);color:var(--green);box-shadow:inset 3px 0 var(--green)}
+.job strong{display:block;font-weight:600}.job small{display:block;margin-top:4px;font-size:12px}
+.aside-note{font-size:13px;color:var(--quiet);margin:15px 7px 5px;border-top:1px solid var(--line);padding-top:14px}
+.pill{padding:4px 9px;border-radius:7px;font-size:12px;background:var(--tint);color:var(--green);font-weight:650}.pill[data-hold=true]{background:var(--warm);color:var(--amber)}
+.result{margin:19px 0 8px}.delta{font-size:32px;line-height:1.2;color:var(--green);font-weight:610;white-space:nowrap}
+.delta[data-negative=true]{color:var(--amber)}.delta i{font-size:14px;font-weight:500;font-style:normal;margin-left:5px}
+.explain{line-height:1.7}.bounds{font-size:13px;color:var(--quiet)}.controls{justify-content:space-between;margin-bottom:10px;align-items:center;gap:8px}
+select{min-height:36px;max-width:100%;background:var(--paper);padding:5px 8px;border-radius:7px;border:1px solid var(--line);font-size:14px}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+figure{margin:8px 0 2px}#graph{display:block;width:100%;height:218px;touch-action:pan-y;cursor:crosshair;overflow:visible}
+#graph text{font:12px system-ui,sans-serif;fill:var(--quiet)}#inspect{width:100%;display:block;margin:4px 0 9px;cursor:ew-resize}
+#legend{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;font-size:14px}
+#keyline{color:var(--green);font-weight:650}#extent{color:var(--quiet);font-size:13px}.foot{margin-top:9px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:9px 0}td,th{border-bottom:1px solid var(--line);text-align:right;padding:7px 3px}th{font-weight:500;color:var(--quiet)}th:first-child,td:first-child{text-align:left}
+.hash{overflow-wrap:anywhere}.links{font-size:14px;margin-top:18px;gap:8px 22px}.notes{padding:21px 2px 5px;line-height:1.8;color:var(--quiet);font-size:13px}
+#sceneform{padding:20px}.field{margin-top:16px;display:block;font-size:14px;font-weight:550}.field select{display:block;width:100%;margin-top:5px;font-weight:400}.check{display:flex;gap:9px;align-items:flex-start;padding:8px 0;font-size:14px;cursor:pointer}.check input{flex:none;width:17px;height:17px;margin:3px 0}
+#roster .agent{display:grid;grid-template-columns:1.1fr .95fr 1.35fr;gap:14px;align-items:center;border-top:1px solid var(--line);padding:12px 0}
+#roster .agent div{min-width:0}#roster strong{font-weight:600}#roster small{display:block;font-size:12px;overflow-wrap:anywhere}
+.action{padding:4px 8px;width:fit-content;font-weight:600;font-size:14px;border-radius:6px;background:var(--canvas)}
+.action[data-group=attack]{color:var(--amber);background:var(--warm)}.action[data-group=aid]{color:var(--green);background:var(--tint)}
+.agent p{font-size:14px;color:var(--quiet)}.statement{padding:14px 0;color:var(--quiet);font-size:14px}
+footer{color:var(--quiet);font-size:13px;padding-top:14px;padding-bottom:32px}
+[hidden]{display:none!important}
+@media(max-width:850px){
+main,header>.inner,footer{padding-left:16px;padding-right:16px}.layout{grid-template-columns:210px minmax(0,1fr);gap:14px}article{padding:19px}
+.numbers{grid-template-columns:1fr 1fr;gap:15px 24px}.meta{text-align:left}.controls{align-items:flex-start}.agent p{grid-column:1/-1}
+#roster .agent{grid-template-columns:1fr 1fr;gap:8px}
+}
+@media(max-width:680px){
+.small-selector{display:block;margin-bottom:12px;width:100%;font-size:16px}#training aside{display:none}
+.layout{display:block}aside{margin-bottom:14px;padding:11px}.group{grid-template-columns:repeat(2,minmax(0,1fr))}.job{padding:9px}.job small{font-size:11px}.eyebrow{margin-top:4px}.group+.eyebrow{margin-top:10px}
+.aside-note{margin:10px 5px 2px;padding-top:9px}nav{gap:18px;margin-bottom:14px}.brand{gap:10px}.brand svg{width:34px}
+.numbers strong{font-size:21px}.numbers span{font-size:12px}.numbers{column-gap:12px}.meta{font-size:12px}.delta{font-size:26px}
+.titlebar .small{width:100%}td,th{font-size:12px}article{padding:15px}.controls>.row{gap:6px}
+#graph{height:190px}#graph text{font-size:11px}.field,.check{font-size:15px}select{min-height:42px}.controls select{max-width:100%}
+}
+@media(max-width:380px){.numbers strong{font-size:18px}main,header>.inner,footer{padding-left:11px;padding-right:11px}nav button{font-size:15px}.job strong{font-size:14px}.rate-cell{display:none}}
+@media print{nav,aside,select,#inspect,.links{display:none}.layout{display:block}article{border:0}header{color:var(--ink);background:none}header .numbers span,header .meta,header .meta strong,header .brand span{color:var(--ink)}}
+</style>
+</head>
+<body>
+<header><div class="inner">
+<div class="mast">
+<div class="brand">
+<svg width="45" height="54" viewBox="0 0 48 56" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 6l20-3 20 3v21q0 14-20 25Q4 41 4 27z"/><path fill="currentColor" d="M13 35h21l2 4H11zM15 14h3v4h4v-4h4v4h4v-4h3v9l-3 2 2 8h-6v-5a2 2 0 0 0-4 0v5h-6l2-8-3-2z"/></svg>
+<div><span>AOE2_BOT　/　0.5.5</span><h1>名将训练记录</h1></div>
+</div>
+<div class="meta"><strong id="verified"></strong><br><span id="updated"></span></div>
+</div>
+<div class="numbers" id="numbers"></div>
+</div></header>
+<main>
+<nav aria-label="查看内容"><button type="button" id="showTraining" aria-pressed="true" aria-controls="training">训练与取舍</button><button type="button" id="showScene" aria-pressed="false" aria-controls="scene">同一局面，谁会出兵</button></nav>
+<section id="training" aria-label="训练归档">
+<select id="small-job" class="small-selector" aria-label="选择训练实验"></select>
+<div class="layout">
+<aside aria-label="选择实验">
+<div class="eyebrow">多步生产　/　24 步</div><div class="group" id="production"></div>
+<div class="eyebrow">战术撤离　/　独立计量</div><div class="group" id="tactics"></div>
+<p class="aside-note">每项任务五个种子串行训练。任务完成后，再根据留出评测决定是否写入模组。</p>
+</aside>
+<article>
+<div id="detail" aria-live="polite">
+<div class="row titlebar"><h2 id="name"></h2><span id="verdict" class="pill"></span><span class="small" id="budget"></span></div>
+<div class="row result"><div id="delta" class="delta"></div><div><strong id="resultTitle"></strong><div id="bounds" class="bounds"></div></div></div>
+<p id="meaning" class="explain"></p>
+</div>
+<hr>
+<div class="controls"><h3>训练曲线</h3><div class="row"><select id="metric" aria-label="训练指标"></select><select id="run" aria-label="训练种子"></select></div></div>
+<figure>
+<svg id="graph" role="img" aria-labelledby="graphTitle graphDesc"></svg>
+<input aria-label="检查记录点" type="range" min="0" value="0" id="inspect">
+<figcaption><div id="legend"><strong id="step"></strong><span id="keyline"></span><span id="extent"></span></div><p class="small foot" id="hint"></p></figcaption>
+</figure>
+<details id="evidence"><summary>五份训练记录与校验摘要</summary><div id="rows"></div><p id="digest" class="small hash"></p></details>
+<div class="links"><a id="source">阅读评测</a><a id="revision">训练源码</a><a href="https://github.com/Halo103109/AOE2_BOT/blob/main/docs/persistent.md">复训与进度命令</a></div>
+</article>
+</div>
+<p class="notes">上方得分来自独立的模拟评测，不能解释成对官方极难的胜率。采样局面分差受训练对手和人数影响。单步样本、多步对局与双战场反复抽样分别计量。所有曲线均为已下载归档的记录点，页面不连接 Colab。</p>
+</section>
+<section id="scene" aria-label="将领响应" hidden>
+<div class="layout">
+<aside id="sceneform">
+<h3>选择城堡时代局面</h3>
+<label class="field">盟友信号<select id="call"><option>没有盟友</option><option>盟友未呼救</option><option>无约呼救</option><option selected>有约呼救</option></select></label>
+<label class="field">敌方工地<select id="enemy"><option>未发现工人</option><option selected>看见工人，无守军</option><option>三名长矛兵守卫</option><option>四名长矛兵守卫</option></select></label>
+<label class="field">本方军人<select id="army"><option value="8">8 人，含 3 名骑士</option><option value="12">12 人，含 3 名骑士</option></select></label>
+<hr>
+<label class="check"><input type="checkbox" id="queue">另有一名骑士在训练</label>
+<label class="check"><input type="checkbox" id="attacked">15 秒前本镇曾遇袭</label>
+</aside>
+<article>
+<h2>这一轮的实际军令</h2>
+<p class="statement" id="position"></p>
+<div id="roster" aria-live="polite"></div>
+<div class="links"><a href="https://github.com/Halo103109/AOE2_BOT/blob/main/docs/commanders-053.md">六位名将与信号约定</a><a href="https://github.com/Halo103109/AOE2_BOT/blob/main/docs/pending-results.md">萨拉丁的等待决策</a></div>
+</article>
+</div>
+<p class="notes">以上 128 种组合均由普通包读回。每次从同一段短历史开始，基地当前安全，单个敌人，其他军人没有成组派遣条件。指定工地和盟友标记分别距本镇 52 格和 48 格。三名骑士已训练完成。选择有约时会先发送 231，对照组不会承诺。发出军令不代表部队已经到达。</p>
+</section>
+</main>
+<footer>离线实验　·　未启动游戏验证　·　<a href="https://github.com/Halo103109/AOE2_BOT">项目仓库</a></footer>
+<script id="records" type="application/json"><!--REPORT_DATA--></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const state=JSON.parse(el('records').textContent);
+const fmt=n=>n.toLocaleString('zh-CN');
+const sig=(n,p)=>(n>0?'+':n<0?'−':'')+Math.abs(n).toFixed(p);
+const utc=s=>s.slice(5,10)+' '+s.slice(11,19);
+const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+const summary=state.summary;
+el('verified').textContent=summary.jobs+' 项 Colab 训练完成　·　'+summary.checkpoints+' 份种子记录已核验';
+el('updated').textContent='最后一份归档记录　'+summary.finished.slice(0,10)+' '+summary.finished.slice(11,19)+' UTC';
+for(const [k,l] of [['games','多步自博弈局数'],['decisions','学习方决策次数'],['single','单步回防样本'],['local','本机等兵训练开局']]){
+ const d=node('div');d.append(node('strong',fmt(summary[k])),node('span',l));el('numbers').append(d);
+}
+let job,plot;
+const jobs=[];
+state.studies.forEach((item,i)=>{
+ const b=node('button');b.type='button';b.className='job';b.append(node('strong',item.label),node('small','完成　5 × '+fmt(item.target)+' 轮'));
+ b.onclick=()=>select(i);jobs.push(b);el(item.key.startsWith('ppo')?'production':'tactics').append(b);
+ el('small-job').add(new Option(item.label+'　·　完成 5 × '+fmt(item.target)+' 轮',String(i)));
+});
+el('small-job').onchange=()=>select(el('small-job').selectedIndex);
+function select(index){
+ job=state.studies[index];
+ el('small-job').selectedIndex=index;
+ jobs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+ const output=job.conclusion;
+ el('name').textContent=job.label;
+ el('verdict').textContent=job.verdict;
+ el('verdict').dataset.hold=String(['未替换','未采用','仅用于研究'].includes(job.verdict));
+ el('budget').textContent=fmt(job.total)+' '+job.unit+' · 每批 '+fmt(job.batch);
+ el('delta').textContent=sig(output.value,output.precision);
+ el('delta').append(node('i',output.unit));el('delta').dataset.negative=String(output.value<0);
+ el('resultTitle').textContent=output.title;
+ el('bounds').textContent='配对 95% 区间　['+output.bounds.map(x=>sig(x,output.precision)).join(', ')+']';
+ el('meaning').textContent=job.note;
+ const metric=el('metric');metric.textContent='';
+ Object.keys(job.series).forEach(k=>metric.add(new Option(state.labels[k],k)));
+ if(job.key.startsWith('raid'))metric.value='validation_policy';
+ const run=el('run');run.textContent='';run.add(new Option('五个种子均值','all'));
+ job.progress.forEach((p,i)=>run.add(new Option('种子 '+p.seed,String(i))));
+ const tab=node('table'),header=node('tr');
+ const label=job.unit==='局'?'局/秒':'样本/秒';
+ ['种子','轮次','末次损失',label,'完成记录 UTC'].forEach((text,i)=>{let th=node('th',text);if(i===3)th.className='rate-cell';header.append(th)});
+ tab.append(header);
+ for(const d of job.progress){
+   const r=node('tr');[d.seed,fmt(d.step),d.loss.toFixed(5),fmt(d.throughput),utc(d.utc)].forEach((v,k)=>{const td=node('td',v);if(k===3)td.className='rate-cell';r.append(td)});tab.append(r);
+ }
+ el('rows').textContent='';el('rows').append(tab);el('digest').textContent='归档 SHA-256　'+job.archive_sha256;
+ el('source').href='https://github.com/Halo103109/AOE2_BOT/blob/main/docs/'+job.docs+'.md';
+ el('revision').href='https://github.com/Halo103109/AOE2_BOT/tree/'+job.revision;
+ el('revision').textContent='训练源码 '+job.revision.slice(0,7);
+ refresh();
+}
+function refresh(){
+ const metric=el('metric').value;
+ el('hint').textContent=job.key==='field-stop'?'前 100 轮是教师热启动。虚线后为双战场训练，两个阶段的损失量级不可直接比较。':metric==='sampled_margin'?'该指标来自变化的对手池和队伍布局，不能作为胜率。':'阴影标出五个种子的最小值到最大值。折线连接实际记录点，末次指标不等同于最终对战表现。';
+ el('inspect').max=job.ticks.length-1;el('inspect').value=job.ticks.length-1;
+ redraw();
+}
+function redraw(){
+ const graph=el('graph');if(!graph.clientWidth)return;
+ const w=graph.clientWidth,h=graph.clientHeight;
+ const xvalues=job.ticks, samples=job.series[el('metric').value];
+ const group=el('run').value;
+ const mean=xvalues.map((_,i)=>samples.reduce((t,series)=>t+series[i],0)/samples.length);
+ const min=xvalues.map((_,i)=>Math.min(...samples.map(s=>s[i])));
+ const max=xvalues.map((_,i)=>Math.max(...samples.map(s=>s[i])));
+ const series=group==='all'?mean:samples[+group];
+ const low=Math.min(...min),high=Math.max(...max),pad=(high-low||.1)*.08,extent=high-low+2*pad;
+ const precision=Math.min(6,Math.max(2,2-Math.floor(Math.log10(extent))));
+ const left=Math.min(78,Math.max(46,12+Math.max(Math.abs(low),Math.abs(high)).toFixed(precision).length*7));
+ const right=w-15,top=12,bottom=h-29;
+ const x=i=>left+(right-left)*(xvalues[i]-xvalues[0])/(job.target-xvalues[0]);
+ const y=v=>top+(high+pad-v)/extent*(bottom-top);
+ graph.textContent='';graph.setAttribute('viewBox',[0,0,w,h].join(' '));
+ const add=(tag,attr,txt)=>{const q=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attr)q.setAttribute(k,attr[k]);if(txt!==undefined)q.textContent=txt;graph.append(q);return q};
+ add('title',{id:'graphTitle'},job.label+' · '+state.labels[el('metric').value]);
+ add('desc',{id:'graphDesc'},'共 '+xvalues.length+' 个采样时刻，从第 1 轮至第 '+job.target+' 轮。区间表示各训练种子的跨度。');
+ for(let i=0;i<=4;i++){
+  const v=low-pad+i*extent/4;
+  add('line',{x1:left,x2:right,y1:y(v),y2:y(v),stroke:'var(--grid)'});
+  add('text',{x:left-7,y:y(v)+4,'text-anchor':'end'},v.toFixed(precision));
+ }
+ const steps=w>520?5:3;
+ for(let k=0;k<=steps;k++){
+  const i=Math.round(k*(xvalues.length-1)/steps);
+  add('text',{x:x(i),y:h-8,'text-anchor':k===steps?'end':'middle'},fmt(xvalues[i]));
+ }
+ const pts=(arr,indices)=>indices.map(i=>x(i)+','+y(arr[i])).join(' ');
+ const all=xvalues.map((v,i)=>i);
+ const bands=job.key==='field-stop'?['teacher','field'].map(p=>all.filter(i=>job.phases[i]===p)):[all];
+ for(const band of bands){
+  add('polygon',{points:pts(max,band)+' '+pts(min,band.slice().reverse()),fill:'var(--shade)'});
+  add('polyline',{points:pts(series,band),fill:'none',stroke:'var(--green)','stroke-width':2.3,'stroke-linejoin':'round'});
+ }
+ if(bands.length>1){
+  const xx=(x(bands[0].length-1)+x(bands[0].length))/2;
+  add('line',{x1:xx,x2:xx,y1:top,y2:bottom,stroke:'var(--amber)','stroke-dasharray':'3 3'});
+ }
+ const line=add('line',{stroke:'var(--quiet)','stroke-dasharray':'4 3',y1:top,y2:bottom});
+ const dot=add('circle',{r:4.2,fill:'var(--green)'});
+ plot={x,y,series,max,min,line,dot,group};showPoint();
+}
+function showPoint(){
+ if(!plot)return;
+ const i=+el('inspect').value,tick=job.ticks[i],point=plot.x(i),v=plot.series[i];
+ for(const a of ['x1','x2'])plot.line.setAttribute(a,point);
+ plot.dot.setAttribute('cx',point);plot.dot.setAttribute('cy',plot.y(v));
+ el('step').textContent='第 '+fmt(tick)+' 轮'+(job.key==='field-stop'?(tick<=100?' · 教师':' · 双战场'):'');
+ el('keyline').textContent=state.labels[el('metric').value]+'　'+v.toFixed(5);
+ el('extent').textContent='种子范围　'+plot.min[i].toFixed(5)+' 至 '+plot.max[i].toFixed(5);
+ el('inspect').setAttribute('aria-valuetext',el('step').textContent+'，'+el('keyline').textContent);
+}
+function point(e){
+ if(!plot)return;const local=e.clientX-el('graph').getBoundingClientRect().left;
+ let best=0;
+ for(let i=1;i<job.ticks.length;i++)if(Math.abs(local-plot.x(i))<Math.abs(local-plot.x(best)))best=i;
+ el('inspect').value=best;showPoint();
+}
+el('graph').onpointermove=point;el('graph').onpointerdown=point;
+el('metric').onchange=refresh;el('run').onchange=redraw;el('inspect').oninput=showPoint;
+window.addEventListener('resize',()=>{if(!el('training').hidden)redraw()});
+function panel(scene){
+ el('training').hidden=scene;el('scene').hidden=!scene;
+ el('showScene').setAttribute('aria-pressed',String(scene));el('showTraining').setAttribute('aria-pressed',String(!scene));
+ if(scene)respond();else redraw();
+}
+el('showScene').onclick=()=>panel(true);el('showTraining').onclick=()=>panel(false);
+function respond(){
+ const key=[el('call').selectedIndex,el('enemy').selectedIndex,el('army').value,Number(el('queue').checked),Number(el('attacked').checked)].join('');
+ const observations=state.stories.orders[key];
+ const actions=['暂不出兵','主力进攻','袭扰工地','派兵救援','前沿巡逻'];
+ const descr=['本轮没有发出进军令','请原生 AI 集结攻击组','3 名骑士前往敌方工地','3 名骑士前往盟友标记','派 3 名骑士向 12 格外的可见点巡逻'];
+ const tone=['wait','attack','attack','aid','aid'];
+ el('position').textContent=el('call').selectedOptions[0].text+'　·　'+el('enemy').selectedOptions[0].text+'　·　'+el('army').value+' 名军人';
+ el('roster').textContent='';
+ observations.forEach((event,i)=>{
+  const r=node('div');r.className='agent';const tag=node('div');tag.append(node('strong',state.stories.names[i]),node('small',state.stories.scripts[i]));
+  const choice=node('span',actions[event]);choice.className='action';choice.dataset.group=tone[event];
+  r.append(tag,choice,node('p',descr[event]));el('roster').append(r);
+ });
+}
+for(const id of ['call','enemy','army','queue','attacked'])el(id).onchange=respond;
+select(0);
+</script>
+</body>
+</html>

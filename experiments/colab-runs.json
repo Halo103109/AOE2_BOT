@@ -1,0 +1,380 @@
+{
+  "raid-confirm": {
+    "archive_sha256": "9518eee12d1eadcbdd54350f4d537da927f5f0f436de5a6ac46835281876a3c1",
+    "revision": "6e760e83c40553e29ea6b7fbf45df658385e0ba2",
+    "phase": "completed",
+    "progress": [
+      {
+        "seed": 47000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T18:59:46+00:00",
+        "loss": 0.020286397933959963,
+        "throughput": 8535486,
+        "best_step": 3000
+      },
+      {
+        "seed": 48000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T18:59:48+00:00",
+        "loss": 0.02032942295074463,
+        "throughput": 9033368,
+        "best_step": 2800
+      },
+      {
+        "seed": 49000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T18:59:51+00:00",
+        "loss": 0.02038433313369751,
+        "throughput": 9081791,
+        "best_step": 3000
+      },
+      {
+        "seed": 50000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T18:59:54+00:00",
+        "loss": 0.020252883434295654,
+        "throughput": 9111921,
+        "best_step": 2800
+      },
+      {
+        "seed": 51000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T18:59:56+00:00",
+        "loss": 0.0202968168258667,
+        "throughput": 9111519,
+        "best_step": 2600
+      }
+    ],
+    "log_rows": 85,
+    "log_sha256": "85a500d32b31cff507a83000e934a9ab4b35ba4f0dd21242eb7493311805ca89"
+  },
+  "raid-duration": {
+    "archive_sha256": "17cc36e79da95ab40fe718821bcd36b97a98a15feecdf66e23a2f09fd39eb754",
+    "revision": "b762765682a65d6653870d657eacc01b52e2cc9e",
+    "phase": "completed",
+    "progress": [
+      {
+        "seed": 47000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T19:03:34+00:00",
+        "loss": 0.021356794834136963,
+        "throughput": 8374006,
+        "best_step": 2600
+      },
+      {
+        "seed": 48000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T19:03:37+00:00",
+        "loss": 0.02138493776321411,
+        "throughput": 8648295,
+        "best_step": 3000
+      },
+      {
+        "seed": 49000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T19:03:40+00:00",
+        "loss": 0.021422407627105712,
+        "throughput": 9112548,
+        "best_step": 3000
+      },
+      {
+        "seed": 50000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T19:03:43+00:00",
+        "loss": 0.021282556056976317,
+        "throughput": 9115468,
+        "best_step": 2600
+      },
+      {
+        "seed": 51000,
+        "step": 3000,
+        "target": 3000,
+        "utc": "2026-12-19T19:03:45+00:00",
+        "loss": 0.021383922100067138,
+        "throughput": 9120971,
+        "best_step": 2400
+      }
+    ],
+    "log_rows": 85,
+    "log_sha256": "027ba78932383fa04aaae2554566f03e18848ff12b58672de4cbe815f451533e"
+  },
+  "ppo-production": {
+    "archive_sha256": "ad2b13eb517d7926cd84167fc5b547d46392802cef9ad94a0e7945e7abdb4e1d",
+    "revision": "b77f5df8db9da359e9db24d5ed76d3d527a01919",
+    "phase": "completed",
+    "progress": [
+      {
+        "seed": 6101,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:15:27+00:00",
+        "loss": 0.32055115699768066,
+        "throughput": 95027,
+        "best_step": null
+      },
+      {
+        "seed": 6201,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:15:34+00:00",
+        "loss": 0.35832536220550537,
+        "throughput": 94791,
+        "best_step": null
+      },
+      {
+        "seed": 6301,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:15:41+00:00",
+        "loss": 0.31967177987098694,
+        "throughput": 93519,
+        "best_step": null
+      },
+      {
+        "seed": 6401,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:15:48+00:00",
+        "loss": 0.3179948031902313,
+        "throughput": 92734,
+        "best_step": null
+      },
+      {
+        "seed": 6501,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:15:55+00:00",
+        "loss": 0.3171215057373047,
+        "throughput": 92712,
+        "best_step": null
+      }
+    ],
+    "log_rows": 165,
+    "log_sha256": "486b59c757debb6a685668156ecca3dedbd7b6deec47aa84dfd47c3433b9016e"
+  },
+  "ppo-crowd": {
+    "archive_sha256": "37ea0f294c14b5693cc3a0447df185d15ee461b9b53b2c3c4142c62cc2afd16d",
+    "revision": "7a23cb98ce5e46f4235987cca5b18171ca2dd983",
+    "phase": "completed",
+    "progress": [
+      {
+        "seed": 7107,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:25:01+00:00",
+        "loss": 0.014656338840723038,
+        "throughput": 80374,
+        "best_step": null
+      },
+      {
+        "seed": 7207,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:25:09+00:00",
+        "loss": 0.013849297538399696,
+        "throughput": 80079,
+        "best_step": null
+      },
+      {
+        "seed": 7307,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:25:17+00:00",
+        "loss": 0.013990343548357487,
+        "throughput": 80124,
+        "best_step": null
+      },
+      {
+        "seed": 7407,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:25:25+00:00",
+        "loss": 0.01483541913330555,
+        "throughput": 80122,
+        "best_step": null
+      },
+      {
+        "seed": 7507,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T19:25:33+00:00",
+        "loss": 0.014778061769902706,
+        "throughput": 80610,
+        "best_step": null
+      }
+    ],
+    "log_rows": 165,
+    "log_sha256": "5fc89fdb8f4546ecada7879cc13172c1459e9f2064e22d4adc459f5750271233"
+  },
+  "ppo-lines": {
+    "archive_sha256": "036a3c186c27c0c078ae73b9c6f95785c6e2ae8257e07bf1b93766a6e382936f",
+    "revision": "ce1f1ab0707700f2da0bc53f7e43637966cb38d0",
+    "phase": "completed",
+    "progress": [
+      {
+        "seed": 8101,
+        "step": 360,
+        "target": 360,
+        "utc": "2026-12-19T19:59:32+00:00",
+        "loss": 0.05300582945346832,
+        "throughput": 23511,
+        "best_step": null
+      },
+      {
+        "seed": 8201,
+        "step": 360,
+        "target": 360,
+        "utc": "2026-12-19T20:00:01+00:00",
+        "loss": 0.05455669015645981,
+        "throughput": 25157,
+        "best_step": null
+      },
+      {
+        "seed": 8301,
+        "step": 360,
+        "target": 360,
+        "utc": "2026-12-19T20:00:30+00:00",
+        "loss": 0.05314115434885025,
+        "throughput": 25307,
+        "best_step": null
+      },
+      {
+        "seed": 8401,
+        "step": 360,
+        "target": 360,
+        "utc": "2026-12-19T20:01:00+00:00",
+        "loss": 0.04993373528122902,
+        "throughput": 25050,
+        "best_step": null
+      },
+      {
+        "seed": 8501,
+        "step": 360,
+        "target": 360,
+        "utc": "2026-12-19T20:01:30+00:00",
+        "loss": 0.05264485999941826,
+        "throughput": 24620,
+        "best_step": null
+      }
+    ],
+    "log_rows": 185,
+    "log_sha256": "ce0406597b0d5297292601f1ddc0557685889dda44b996dfb9add13a91a5079a"
+  },
+  "field-stop": {
+    "archive_sha256": "3d5013930300a83ec2845b1c4adef1eeff8266ba3b2a40292a3c3b385e30657c",
+    "revision": "602e7fd27afcd401e8b3c41d43424ed1ca54f4f5",
+    "phase": "completed",
+    "progress": [
+      {
+        "seed": 9121,
+        "step": 1600,
+        "target": 1600,
+        "utc": "2026-12-19T20:30:25+00:00",
+        "loss": 0.8804010152816772,
+        "throughput": 440217,
+        "best_step": null
+      },
+      {
+        "seed": 9221,
+        "step": 1600,
+        "target": 1600,
+        "utc": "2026-12-19T20:30:32+00:00",
+        "loss": 0.8110523819923401,
+        "throughput": 470440,
+        "best_step": null
+      },
+      {
+        "seed": 9321,
+        "step": 1600,
+        "target": 1600,
+        "utc": "2026-12-19T20:30:39+00:00",
+        "loss": 0.8203703165054321,
+        "throughput": 437019,
+        "best_step": null
+      },
+      {
+        "seed": 9421,
+        "step": 1600,
+        "target": 1600,
+        "utc": "2026-12-19T20:30:47+00:00",
+        "loss": 0.7397509813308716,
+        "throughput": 441298,
+        "best_step": null
+      },
+      {
+        "seed": 9521,
+        "step": 1600,
+        "target": 1600,
+        "utc": "2026-12-19T20:30:55+00:00",
+        "loss": 0.862493634223938,
+        "throughput": 431539,
+        "best_step": null
+      }
+    ],
+    "log_rows": 405,
+    "log_sha256": "3956716eb59218c220b36638a163c431e366813651cb1562c8cb5eb0af02ed7d"
+  },
+  "ppo-waves": {
+    "archive_sha256": "0f3ca2ce1892553e0ad7cba65549e76ffa3c503131c7ddd2be50046a5c152066",
+    "revision": "911ae78ecbbb7e7576be6e30fda3815dbbfd8cc2",
+    "phase": "completed",
+    "progress": [
+      {
+        "seed": 9101,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T21:31:03+00:00",
+        "loss": 0.07790924608707428,
+        "throughput": 22084,
+        "best_step": null
+      },
+      {
+        "seed": 9201,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T21:31:32+00:00",
+        "loss": 0.07784470170736313,
+        "throughput": 22628,
+        "best_step": null
+      },
+      {
+        "seed": 9301,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T21:32:01+00:00",
+        "loss": 0.07716874778270721,
+        "throughput": 22622,
+        "best_step": null
+      },
+      {
+        "seed": 9401,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T21:32:30+00:00",
+        "loss": 0.07889043539762497,
+        "throughput": 22393,
+        "best_step": null
+      },
+      {
+        "seed": 9501,
+        "step": 320,
+        "target": 320,
+        "utc": "2026-12-19T21:32:59+00:00",
+        "loss": 0.07577340304851532,
+        "throughput": 22695,
+        "best_step": null
+      }
+    ],
+    "log_rows": 165,
+    "log_sha256": "08c20a4375e5f15d6e0eb522a8692b450cbbc49cdff1d3157ee4e18923a6d2e9"
+  }
+}
