@@ -1,0 +1,2534 @@
+{
+  "scripts": {
+    "AB-Guard": {
+      "rules": 209,
+      "max_clauses": 22,
+      "goals": 21,
+      "first": 101,
+      "last": 124,
+      "strategic_numbers": 25,
+      "sha256": "436b4b56a51292ce850829423b097d06ea9d8b85e22d8c125bf769052e7a7ffb",
+      "size": 50650,
+      "longest_line": 80
+    }
+  },
+  "archive_sha256": "c3fa2f2cb972df8e44f9a0c1c046e20aec95921d19fe5efe753514436a6d4a14",
+  "first_order_by_pulse": [
+    [
+      100,
+      0,
+      20,
+      0
+    ],
+    [
+      104,
+      0,
+      16,
+      0
+    ]
+  ],
+  "n": 2048,
+  "results": {
+    "normal": {
+      "duel": {
+        "seed": 841000,
+        "base": {
+          "points": 0.5021973,
+          "first_s": 0.0,
+          "no_order": 0,
+          "active_waits": 2.4917,
+          "interventions": 0,
+          "trained_cost": 483.965,
+          "tech_cost": 162.778,
+          "units_lost": 6.046
+        },
+        "candidate": {
+          "points": 0.5048828,
+          "first_s": 0.0,
+          "no_order": 0,
+          "active_waits": 1.8159,
+          "interventions": 234,
+          "trained_cost": 486.812,
+          "tech_cost": 184.751,
+          "units_lost": 6.092
+        },
+        "delta": {
+          "delta_pp": 0.2686,
+          "ci95_pp": [
+            -0.0062,
+            0.5433
+          ]
+        },
+        "improved": 10,
+        "regressions": 2,
+        "first_regression": 1534
+      },
+      "outnumbered": {
+        "seed": 841001,
+        "base": {
+          "points": 0.012207,
+          "first_s": 0.0,
+          "no_order": 0,
+          "active_waits": 2.8213,
+          "interventions": 0,
+          "trained_cost": 473.228,
+          "tech_cost": 156.416,
+          "units_lost": 9.189
+        },
+        "candidate": {
+          "points": 0.012207,
+          "first_s": 0.0,
+          "no_order": 0,
+          "active_waits": 1.2212,
+          "interventions": 699,
+          "trained_cost": 483.889,
+          "tech_cost": 206.689,
+          "units_lost": 9.375
+        },
+        "delta": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "improved": 0,
+        "regressions": 0,
+        "first_regression": null
+      },
+      "five_way": {
+        "seed": 841002,
+        "base": {
+          "points": 0.2408203,
+          "first_s": 0.0,
+          "no_order": 0,
+          "active_waits": 5.7544,
+          "interventions": 0,
+          "trained_cost": 532.317,
+          "tech_cost": 48.706,
+          "units_lost": 6.999
+        },
+        "candidate": {
+          "points": 0.24375,
+          "first_s": 0.0,
+          "no_order": 0,
+          "active_waits": 4.7129,
+          "interventions": 495,
+          "trained_cost": 539.504,
+          "tech_cost": 92.598,
+          "units_lost": 7.04
+        },
+        "delta": {
+          "delta_pp": 0.293,
+          "ci95_pp": [
+            -0.113,
+            0.6989
+          ]
+        },
+        "improved": 12,
+        "regressions": 6,
+        "first_regression": 56
+      }
+    },
+    "limited": {
+      "duel": {
+        "seed": 841100,
+        "base": {
+          "points": 0.0,
+          "first_s": 262.9395,
+          "no_order": 1352,
+          "active_waits": 17.5542,
+          "interventions": 0,
+          "trained_cost": 166.582,
+          "tech_cost": 54.817,
+          "units_lost": 2.49
+        },
+        "candidate": {
+          "points": 0.0,
+          "first_s": 30.0,
+          "no_order": 0,
+          "active_waits": 4.7627,
+          "interventions": 4752,
+          "trained_cost": 490.854,
+          "tech_cost": 251.543,
+          "units_lost": 7.565
+        },
+        "delta": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "improved": 0,
+        "regressions": 0,
+        "first_regression": null
+      },
+      "outnumbered": {
+        "seed": 841101,
+        "base": {
+          "points": 0.0,
+          "first_s": 236.3965,
+          "no_order": 1168,
+          "active_waits": 17.0015,
+          "interventions": 0,
+          "trained_cost": 173.589,
+          "tech_cost": 69.922,
+          "units_lost": 2.712
+        },
+        "candidate": {
+          "points": 0.0,
+          "first_s": 30.0,
+          "no_order": 0,
+          "active_waits": 4.9521,
+          "interventions": 4932,
+          "trained_cost": 480.186,
+          "tech_cost": 257.695,
+          "units_lost": 7.91
+        },
+        "delta": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "improved": 0,
+        "regressions": 0,
+        "first_regression": null
+      },
+      "five_way": {
+        "seed": 841102,
+        "base": {
+          "points": 0.0019531,
+          "first_s": 271.2305,
+          "no_order": 1543,
+          "active_waits": 18.2617,
+          "interventions": 0,
+          "trained_cost": 172.148,
+          "tech_cost": 0.0,
+          "units_lost": 2.123
+        },
+        "candidate": {
+          "points": 0.0029297,
+          "first_s": 22.6025,
+          "no_order": 0,
+          "active_waits": 1.8242,
+          "interventions": 1791,
+          "trained_cost": 574.863,
+          "tech_cost": 271.23,
+          "units_lost": 6.712
+        },
+        "delta": {
+          "delta_pp": 0.0977,
+          "ci95_pp": [
+            -0.0377,
+            0.233
+          ]
+        },
+        "improved": 2,
+        "regressions": 0,
+        "first_regression": null
+      }
+    },
+    "temporary": {
+      "duel": {
+        "seed": 841200,
+        "base": {
+          "points": 0.1572266,
+          "first_s": 80.0977,
+          "no_order": 0,
+          "active_waits": 5.7891,
+          "interventions": 0,
+          "trained_cost": 668.662,
+          "tech_cost": 235.601,
+          "units_lost": 5.325
+        },
+        "candidate": {
+          "points": 0.081543,
+          "first_s": 30.0,
+          "no_order": 0,
+          "active_waits": 2.7319,
+          "interventions": 2061,
+          "trained_cost": 712.644,
+          "tech_cost": 372.173,
+          "units_lost": 6.862
+        },
+        "delta": {
+          "delta_pp": -7.5684,
+          "ci95_pp": [
+            -8.7221,
+            -6.4146
+          ]
+        },
+        "improved": 1,
+        "regressions": 156,
+        "first_regression": 53
+      },
+      "outnumbered": {
+        "seed": 841201,
+        "base": {
+          "points": 0.0,
+          "first_s": 79.0137,
+          "no_order": 0,
+          "active_waits": 6.1523,
+          "interventions": 0,
+          "trained_cost": 662.766,
+          "tech_cost": 232.732,
+          "units_lost": 7.76
+        },
+        "candidate": {
+          "points": 0.0,
+          "first_s": 30.0,
+          "no_order": 0,
+          "active_waits": 2.8701,
+          "interventions": 2199,
+          "trained_cost": 708.918,
+          "tech_cost": 371.401,
+          "units_lost": 9.5
+        },
+        "delta": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "improved": 0,
+        "regressions": 0,
+        "first_regression": null
+      },
+      "five_way": {
+        "seed": 841202,
+        "base": {
+          "points": 0.0395508,
+          "first_s": 68.6426,
+          "no_order": 0,
+          "active_waits": 6.9946,
+          "interventions": 0,
+          "trained_cost": 780.417,
+          "tech_cost": 129.272,
+          "units_lost": 5.983
+        },
+        "candidate": {
+          "points": 0.0327148,
+          "first_s": 22.8809,
+          "no_order": 0,
+          "active_waits": 1.6157,
+          "interventions": 1564,
+          "trained_cost": 896.294,
+          "tech_cost": 274.57,
+          "units_lost": 8.221
+        },
+        "delta": {
+          "delta_pp": -0.6836,
+          "ci95_pp": [
+            -1.678,
+            0.3108
+          ]
+        },
+        "improved": 47,
+        "regressions": 61,
+        "first_regression": 106
+      }
+    },
+    "gold_shortage": {
+      "duel": {
+        "seed": 841300,
+        "base": {
+          "points": 0.1147461,
+          "first_s": 184.4458,
+          "no_order": 1025,
+          "active_waits": 0.1304,
+          "interventions": 0,
+          "trained_cost": 291.948,
+          "tech_cost": 0.0,
+          "units_lost": 6.826
+        },
+        "candidate": {
+          "points": 0.1147461,
+          "first_s": 183.23,
+          "no_order": 986,
+          "active_waits": 0.0493,
+          "interventions": 39,
+          "trained_cost": 293.247,
+          "tech_cost": 0.0,
+          "units_lost": 6.845
+        },
+        "delta": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "improved": 0,
+        "regressions": 0,
+        "first_regression": null
+      },
+      "outnumbered": {
+        "seed": 841301,
+        "base": {
+          "points": 0.0029297,
+          "first_s": 175.5981,
+          "no_order": 980,
+          "active_waits": 0.1558,
+          "interventions": 0,
+          "trained_cost": 308.032,
+          "tech_cost": 0.0,
+          "units_lost": 8.628
+        },
+        "candidate": {
+          "points": 0.0029297,
+          "first_s": 174.2139,
+          "no_order": 927,
+          "active_waits": 0.0635,
+          "interventions": 53,
+          "trained_cost": 309.468,
+          "tech_cost": 0.0,
+          "units_lost": 8.648
+        },
+        "delta": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "improved": 0,
+        "regressions": 0,
+        "first_regression": null
+      },
+      "five_way": {
+        "seed": 841302,
+        "base": {
+          "points": 0.1381836,
+          "first_s": 182.0874,
+          "no_order": 1029,
+          "active_waits": 0.228,
+          "interventions": 0,
+          "trained_cost": 294.058,
+          "tech_cost": 0.0,
+          "units_lost": 5.824
+        },
+        "candidate": {
+          "points": 0.1381836,
+          "first_s": 181.6626,
+          "no_order": 1004,
+          "active_waits": 0.1997,
+          "interventions": 25,
+          "trained_cost": 294.81,
+          "tech_cost": 0.0,
+          "units_lost": 5.836
+        },
+        "delta": {
+          "delta_pp": 0.0,
+          "ci95_pp": [
+            0.0,
+            0.0
+          ]
+        },
+        "improved": 0,
+        "regressions": 0,
+        "first_regression": null
+      }
+    }
+  },
+  "checked_commands": 589824,
+  "restricted": {
+    "delta_pp": -1.359,
+    "ci95_pp": [
+      -1.6139,
+      -1.1042
+    ]
+  },
+  "control": {
+    "delta_pp": 0.0936,
+    "ci95_pp": [
+      0.0119,
+      0.1753
+    ]
+  },
+  "temporary_duel_example": {
+    "group": "temporary",
+    "layout": "duel",
+    "seed": 841200,
+    "n": 2048,
+    "index": 53,
+    "base": {
+      "points": 1.0,
+      "steps": [
+        {
+          "time": 0,
+          "stock": [
+            380.0,
+            390.0,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.0
+        },
+        {
+          "time": 15,
+          "stock": [
+            389.0,
+            416.5,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.0
+        },
+        {
+          "time": 30,
+          "stock": [
+            397.5,
+            443.0,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.0
+        },
+        {
+          "time": 45,
+          "stock": [
+            406.5,
+            469.5,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 60,
+          "stock": [
+            415.5,
+            496.0,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 75,
+          "stock": [
+            423.31,
+            519.0,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 90,
+          "stock": [
+            431.12,
+            541.99,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "action": 0,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 105,
+          "stock": [
+            378.93,
+            564.99,
+            175.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            true,
+            true,
+            true
+          ],
+          "action": 1,
+          "op": "upgrade",
+          "skips": 0,
+          "after_hp": [
+            52.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.621177
+        },
+        {
+          "time": 120,
+          "stock": [
+            226.74,
+            587.98,
+            85.0
+          ],
+          "hp": [
+            52.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            true,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 0,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            52.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.621177
+        },
+        {
+          "time": 135,
+          "stock": [
+            174.3,
+            611.54,
+            10.0
+          ],
+          "hp": [
+            52.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            152.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.621177
+        },
+        {
+          "time": 150,
+          "stock": [
+            182.3,
+            635.1,
+            10.0
+          ],
+          "hp": [
+            152.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            152.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.621177
+        },
+        {
+          "time": 165,
+          "stock": [
+            155.3,
+            633.66,
+            10.0
+          ],
+          "hp": [
+            152.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            55.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.574876
+        },
+        {
+          "time": 180,
+          "stock": [
+            163.3,
+            657.22,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            55.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            55.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.574876
+        },
+        {
+          "time": 195,
+          "stock": [
+            128.8,
+            653.72,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            55.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            110.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.574876
+        },
+        {
+          "time": 210,
+          "stock": [
+            128.8,
+            666.72,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            110.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            110.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.574876
+        },
+        {
+          "time": 225,
+          "stock": [
+            93.8,
+            655.22,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            110.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            131.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.825573
+        },
+        {
+          "time": 240,
+          "stock": [
+            93.8,
+            668.72,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            131.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            131.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.825573
+        },
+        {
+          "time": 255,
+          "stock": [
+            58.8,
+            656.72,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            131.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            186.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.825573
+        },
+        {
+          "time": 270,
+          "stock": [
+            58.8,
+            670.22,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            186.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            186.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.825573
+        },
+        {
+          "time": 285,
+          "stock": [
+            23.8,
+            658.22,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            186.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.053429
+        },
+        {
+          "time": 300,
+          "stock": [
+            23.8,
+            671.72,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.053429
+        },
+        {
+          "time": 315,
+          "stock": [
+            23.8,
+            685.22,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.053429
+        },
+        {
+          "time": 330,
+          "stock": [
+            23.8,
+            698.22,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.053429
+        },
+        {
+          "time": 345,
+          "stock": [
+            23.8,
+            711.72,
+            10.0
+          ],
+          "hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            110.0,
+            241.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.932432
+        }
+      ]
+    },
+    "guard": {
+      "points": 0.0,
+      "steps": [
+        {
+          "time": 0,
+          "stock": [
+            380.0,
+            390.0,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 1,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.0
+        },
+        {
+          "time": 15,
+          "stock": [
+            389.0,
+            416.5,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 2,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.0
+        },
+        {
+          "time": 30,
+          "stock": [
+            397.5,
+            443.0,
+            250.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            true,
+            true,
+            true
+          ],
+          "action": 3,
+          "op": "upgrade",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": 0.0
+        },
+        {
+          "time": 45,
+          "stock": [
+            406.5,
+            239.5,
+            120.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 60,
+          "stock": [
+            415.5,
+            266.0,
+            120.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 75,
+          "stock": [
+            423.31,
+            289.0,
+            120.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            false
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 90,
+          "stock": [
+            431.12,
+            311.99,
+            120.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "action": 1,
+          "op": "upgrade",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -0.881695
+        },
+        {
+          "time": 105,
+          "stock": [
+            278.93,
+            334.99,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            true,
+            true
+          ],
+          "action": 3,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "score": -1.763391
+        },
+        {
+          "time": 120,
+          "stock": [
+            261.74,
+            322.98,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tech": [
+            true,
+            false,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            35.0
+          ],
+          "score": -1.763391
+        },
+        {
+          "time": 135,
+          "stock": [
+            269.11,
+            345.98,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            35.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            true,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            0.0,
+            0.0,
+            35.0
+          ],
+          "score": -1.763391
+        },
+        {
+          "time": 150,
+          "stock": [
+            241.92,
+            343.97,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            0.0,
+            0.0,
+            35.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            true,
+            true
+          ],
+          "action": 3,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            55.0,
+            0.0,
+            35.0
+          ],
+          "score": -1.763391
+        },
+        {
+          "time": 165,
+          "stock": [
+            224.73,
+            331.97,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            55.0,
+            0.0,
+            35.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            55.0,
+            0.0,
+            32.0
+          ],
+          "score": -2.404748
+        },
+        {
+          "time": 180,
+          "stock": [
+            197.54,
+            329.96,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            55.0,
+            0.0,
+            32.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            true,
+            true
+          ],
+          "action": 3,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            110.0,
+            0.0,
+            32.0
+          ],
+          "score": -2.404748
+        },
+        {
+          "time": 195,
+          "stock": [
+            173.0,
+            314.39,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            110.0,
+            0.0,
+            32.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            110.0,
+            0.0,
+            67.0
+          ],
+          "score": -2.404748
+        },
+        {
+          "time": 210,
+          "stock": [
+            138.0,
+            301.14,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            110.0,
+            0.0,
+            67.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            true,
+            true
+          ],
+          "action": 3,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            165.0,
+            0.0,
+            67.0
+          ],
+          "score": -2.404748
+        },
+        {
+          "time": 225,
+          "stock": [
+            113.0,
+            278.34,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            165.0,
+            0.0,
+            67.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            4.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            131.0,
+            0.0,
+            79.0
+          ],
+          "score": -2.183985
+        },
+        {
+          "time": 240,
+          "stock": [
+            78.0,
+            265.55,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            131.0,
+            0.0,
+            79.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            3.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            true,
+            true
+          ],
+          "action": 3,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            186.0,
+            0.0,
+            79.0
+          ],
+          "score": -2.183985
+        },
+        {
+          "time": 255,
+          "stock": [
+            53.0,
+            243.55,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            186.0,
+            0.0,
+            79.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            3.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            true,
+            false,
+            false,
+            true
+          ],
+          "action": 1,
+          "op": "train",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            186.0,
+            0.0,
+            114.0
+          ],
+          "score": -2.183985
+        },
+        {
+          "time": 270,
+          "stock": [
+            18.0,
+            232.05,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            186.0,
+            0.0,
+            114.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            3.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            241.0,
+            0.0,
+            114.0
+          ],
+          "score": -2.183985
+        },
+        {
+          "time": 285,
+          "stock": [
+            18.0,
+            245.05,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            241.0,
+            0.0,
+            114.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            3.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "score": -1.304143
+        },
+        {
+          "time": 300,
+          "stock": [
+            18.0,
+            258.55,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "score": -1.304143
+        },
+        {
+          "time": 315,
+          "stock": [
+            18.0,
+            272.05,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "score": -1.304143
+        },
+        {
+          "time": 330,
+          "stock": [
+            18.0,
+            285.05,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "score": -1.304143
+        },
+        {
+          "time": 345,
+          "stock": [
+            18.0,
+            298.55,
+            30.0
+          ],
+          "hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "tech": [
+            true,
+            true,
+            false,
+            true
+          ],
+          "seen": [
+            1.0,
+            0.0,
+            2.0,
+            0.0
+          ],
+          "legal": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ],
+          "action": 4,
+          "op": "wait",
+          "skips": 0,
+          "after_hp": [
+            0.0,
+            199.0,
+            0.0,
+            114.0
+          ],
+          "score": -0.424302
+        }
+      ]
+    }
+  },
+  "passed": false
+}

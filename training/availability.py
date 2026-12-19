@@ -10,11 +10,16 @@ from training.production import ACTIONS, from_file, pick, quantize
 OUT = EXP/'per-v3/availability.json'
 
 
-def audit():
+def cases():
     ready = np.array(list(itertools.product([0, 1], repeat=3)))
     allowed = np.array(list(itertools.product([0, 1], repeat=4)))[1:]
     mask = np.repeat(np.column_stack((allowed, np.ones(15))), 8, axis=0).astype(bool)
     raw = np.column_stack((np.full((120, 3), 999), np.zeros((120, 8)), np.tile(ready, (15, 1))))
+    return raw, mask, allowed
+
+
+def audit():
+    raw, mask, allowed = cases()
     result = dict(n=len(raw), stock=999, per_subset=8, options=[
         [k for k, v in zip(ACTIONS, bits) if v] for bits in allowed])
     for name in ('campaign-v3', 'crowd-v1'):

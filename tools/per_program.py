@@ -10,7 +10,7 @@ SLOTS = range(1, 9)
 CLOCK, PULSE, NEXT, OWNER, OTHERS, FOES, MUTUAL, TARGET, MODE = range(101, 110)
 PICK, BEST, ISSUED = range(110, 113)
 SCORES = tuple(range(113, 118))
-HOUSE_COUNT, FARM_TIME, ATTACK_TIME = range(121, 124)
+HOUSE_COUNT, FARM_TIME, ATTACK_TIME, SKIPS = range(121, 125)
 UNITS = dict(knight='38', pikeman='358', crossbowman='24', elite_skirmisher='6')
 TECHS = dict(pikeman='ri-pikeman', crossbowman='ri-crossbow', elite_skirmisher='ri-elite-skirmisher')
 AGE = '(current-age >= castle-age)'
@@ -24,6 +24,7 @@ class Variant:
     name: str
     prior: bool = False
     probe: bool = False
+    guard: bool = False
 
 
 VARIANTS = (Variant('AB-General'), Variant('AB-Counter', prior=True), Variant('AB-Probe', probe=True))
@@ -144,8 +145,19 @@ def production(program, variant):
             compile_weights(program, index, from_file(STRATEGIES[name]))
     program.section('Stable argmax over feasible orders. Wait is always legal.')
     for i, labels, _, _ in options():
+        if variant.guard and i == WAIT:
+            program.section('Break a third consecutive avoidable wait if military population is below four.')
+            for reset in ('(military-population >= 4)', f'(goal {BEST} {-2**30})',
+                          f'(up-compare-goal {SCORES[WAIT]} g:<= {BEST})'):
+                program.rule([*DECIDE, reset], [setg(SKIPS, 0)])
+            program.rule([*DECIDE, '(military-population < 4)',
+                          f'(up-compare-goal {BEST} c:> {-2**30})',
+                          f'(up-compare-goal {SCORES[WAIT]} g:> {BEST})'], [increment(SKIPS)])
+            labels = [f'(up-compare-goal {SKIPS} c:< 3)']
         program.rule([*DECIDE, *labels, f'(up-compare-goal {SCORES[i]} g:> {BEST})'],
                      [f'(up-modify-goal {BEST} g:= {SCORES[i]})', setg(PICK, i)])
+    if variant.guard:
+        program.rule([*DECIDE, f'(up-compare-goal {SKIPS} c:>= 3)'], [setg(SKIPS, 0)])
     for i, labels, command, code in options():
         if command:
             program.rule([*DECIDE, f'(goal {PICK} {i})', f'(goal {ISSUED} 0)', *labels],
