@@ -83,9 +83,9 @@ def effect(delta):
                 paired_ci95_pp=np.round(100*np.array([delta.mean()-radius, delta.mean()+radius]), 3).tolist())
 
 
-def run(layout, seed, n, actor, opponent=legacy, traces=TEST, record=None):
+def run(layout, seed, n, actor, opponent=legacy, traces=TEST, record=None, source=None):
     teams, seats = LAYOUTS[layout]
-    env = Campaign(n, seed, traces, teams=teams)
+    env = Campaign(n, seed, traces, teams=teams, source=source)
     if record is not None and not 0 <= record < n:
         raise ValueError('record index outside batch')
     focus = np.resize(seats, n)*n + np.arange(n)

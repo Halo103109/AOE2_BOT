@@ -1,0 +1,414 @@
+{
+  "stage": "development",
+  "n": 512,
+  "seeds": [
+    6101,
+    6201,
+    6301,
+    6401,
+    6501
+  ],
+  "scenes": {
+    "fast-castle-deer": {
+      "duel": {
+        "seed": 821000,
+        "old": 0.514648,
+        "new": 0.507812,
+        "improved": 24,
+        "regressed": 28,
+        "first_regression": 4,
+        "delta_pp": -0.6836,
+        "ci95_pp": [
+          -2.9417,
+          1.5745
+        ],
+        "by_seed_pp": [
+          0.1953,
+          -0.9766,
+          -1.0742,
+          0.1953,
+          0.1953
+        ],
+        "vs_v2": {
+          "delta_pp": 1.4648,
+          "ci95_pp": [
+            -1.0954,
+            4.025
+          ]
+        }
+      },
+      "outnumbered": {
+        "seed": 821001,
+        "old": 0.011719,
+        "new": 0.009766,
+        "improved": 0,
+        "regressed": 1,
+        "first_regression": 380,
+        "delta_pp": -0.1953,
+        "ci95_pp": [
+          -0.5781,
+          0.1875
+        ]
+      },
+      "paired": {
+        "seed": 821002,
+        "old": 0.994141,
+        "new": 0.992188,
+        "improved": 1,
+        "regressed": 2,
+        "first_regression": 32,
+        "delta_pp": -0.1953,
+        "ci95_pp": [
+          -0.8588,
+          0.4682
+        ]
+      },
+      "two_teams": {
+        "seed": 821003,
+        "old": 0.485352,
+        "new": 0.490234,
+        "improved": 20,
+        "regressed": 17,
+        "first_regression": 12,
+        "delta_pp": 0.4883,
+        "ci95_pp": [
+          -1.4557,
+          2.4323
+        ],
+        "by_seed_pp": [
+          1.6602,
+          -0.0977,
+          0.293,
+          0.4883,
+          0.0977
+        ],
+        "vs_v2": {
+          "delta_pp": 1.6602,
+          "ci95_pp": [
+            -0.1619,
+            3.4822
+          ]
+        }
+      },
+      "three_way": {
+        "seed": 821004,
+        "old": 0.411458,
+        "new": 0.429036,
+        "improved": 28,
+        "regressed": 19,
+        "first_regression": 42,
+        "delta_pp": 1.7578,
+        "ci95_pp": [
+          -0.8082,
+          4.3238
+        ],
+        "by_seed_pp": [
+          0.7813,
+          0.9115,
+          1.9531,
+          0.3906,
+          3.6458
+        ],
+        "vs_v2": {
+          "delta_pp": 0.9115,
+          "ci95_pp": [
+            -1.8447,
+            3.6676
+          ]
+        }
+      },
+      "five_way": {
+        "seed": 821005,
+        "old": 0.237109,
+        "new": 0.239063,
+        "improved": 34,
+        "regressed": 33,
+        "first_regression": 0,
+        "delta_pp": 0.1953,
+        "ci95_pp": [
+          -2.9412,
+          3.3318
+        ]
+      },
+      "full": {
+        "seed": 821006,
+        "old": 0.160156,
+        "new": 0.144531,
+        "improved": 18,
+        "regressed": 26,
+        "first_regression": 9,
+        "delta_pp": -1.5625,
+        "ci95_pp": [
+          -4.1007,
+          0.9757
+        ]
+      }
+    },
+    "market-castle-rush": {
+      "duel": {
+        "seed": 821100,
+        "old": 0.53418,
+        "new": 0.548828,
+        "improved": 31,
+        "regressed": 18,
+        "first_regression": 29,
+        "delta_pp": 1.4648,
+        "ci95_pp": [
+          -0.5858,
+          3.5155
+        ],
+        "by_seed_pp": [
+          1.0742,
+          1.3672,
+          2.2461,
+          1.3672,
+          1.8555
+        ],
+        "vs_v2": {
+          "delta_pp": 1.6602,
+          "ci95_pp": [
+            -0.4072,
+            3.7276
+          ]
+        }
+      },
+      "outnumbered": {
+        "seed": 821101,
+        "old": 0.015625,
+        "new": 0.023438,
+        "improved": 4,
+        "regressed": 0,
+        "first_regression": null,
+        "delta_pp": 0.7812,
+        "ci95_pp": [
+          0.0179,
+          1.5446
+        ]
+      },
+      "paired": {
+        "seed": 821102,
+        "old": 0.996094,
+        "new": 0.992188,
+        "improved": 0,
+        "regressed": 2,
+        "first_regression": 203,
+        "delta_pp": -0.3906,
+        "ci95_pp": [
+          -0.9315,
+          0.1502
+        ]
+      },
+      "two_teams": {
+        "seed": 821103,
+        "old": 0.514648,
+        "new": 0.536133,
+        "improved": 19,
+        "regressed": 5,
+        "first_regression": 63,
+        "delta_pp": 2.1484,
+        "ci95_pp": [
+          0.7529,
+          3.544
+        ],
+        "by_seed_pp": [
+          2.4414,
+          1.6602,
+          1.3672,
+          2.2461,
+          2.3438
+        ],
+        "vs_v2": {
+          "delta_pp": 1.9531,
+          "ci95_pp": [
+            0.3823,
+            3.5239
+          ]
+        }
+      },
+      "three_way": {
+        "seed": 821104,
+        "old": 0.386719,
+        "new": 0.391927,
+        "improved": 32,
+        "regressed": 31,
+        "first_regression": 5,
+        "delta_pp": 0.5208,
+        "ci95_pp": [
+          -2.3406,
+          3.3823
+        ],
+        "by_seed_pp": [
+          1.1719,
+          0.5208,
+          0.7161,
+          1.237,
+          1.0417
+        ],
+        "vs_v2": {
+          "delta_pp": 2.7995,
+          "ci95_pp": [
+            0.1775,
+            5.4215
+          ]
+        }
+      },
+      "five_way": {
+        "seed": 821105,
+        "old": 0.219141,
+        "new": 0.217188,
+        "improved": 24,
+        "regressed": 25,
+        "first_regression": 16,
+        "delta_pp": -0.1953,
+        "ci95_pp": [
+          -2.8776,
+          2.4869
+        ]
+      },
+      "full": {
+        "seed": 821106,
+        "old": 0.17513,
+        "new": 0.151042,
+        "improved": 13,
+        "regressed": 25,
+        "first_regression": 74,
+        "delta_pp": -2.4089,
+        "ci95_pp": [
+          -4.648,
+          -0.1697
+        ]
+      }
+    }
+  },
+  "by_layout": {
+    "duel": {
+      "old": 0.524414,
+      "new": 0.52832,
+      "delta_pp": 0.3906,
+      "ci95_pp": [
+        -1.1345,
+        1.9158
+      ],
+      "vs_v2": {
+        "delta_pp": 1.5625,
+        "ci95_pp": [
+          -0.0829,
+          3.2079
+        ]
+      },
+      "by_seed_pp": [
+        0.6348,
+        0.1953,
+        0.586,
+        0.7812,
+        1.0254
+      ]
+    },
+    "outnumbered": {
+      "old": 0.013672,
+      "new": 0.016602,
+      "delta_pp": 0.293,
+      "ci95_pp": [
+        -0.134,
+        0.72
+      ]
+    },
+    "paired": {
+      "old": 0.995117,
+      "new": 0.992188,
+      "delta_pp": -0.293,
+      "ci95_pp": [
+        -0.721,
+        0.135
+      ]
+    },
+    "two_teams": {
+      "old": 0.5,
+      "new": 0.513184,
+      "delta_pp": 1.3184,
+      "ci95_pp": [
+        0.1218,
+        2.5149
+      ],
+      "vs_v2": {
+        "delta_pp": 1.8066,
+        "ci95_pp": [
+          0.6038,
+          3.0095
+        ]
+      },
+      "by_seed_pp": [
+        2.0508,
+        0.7812,
+        0.8301,
+        1.3672,
+        1.2208
+      ]
+    },
+    "three_way": {
+      "old": 0.399089,
+      "new": 0.410482,
+      "delta_pp": 1.1393,
+      "ci95_pp": [
+        -0.7824,
+        3.0611
+      ],
+      "vs_v2": {
+        "delta_pp": 1.8555,
+        "ci95_pp": [
+          -0.0466,
+          3.7575
+        ]
+      },
+      "by_seed_pp": [
+        0.9766,
+        0.7162,
+        1.3346,
+        0.8138,
+        2.3438
+      ]
+    },
+    "five_way": {
+      "old": 0.228125,
+      "new": 0.228125,
+      "delta_pp": 0.0,
+      "ci95_pp": [
+        -2.0635,
+        2.0635
+      ]
+    },
+    "full": {
+      "old": 0.167643,
+      "new": 0.147786,
+      "delta_pp": -1.9857,
+      "ci95_pp": [
+        -3.678,
+        -0.2933
+      ]
+    }
+  },
+  "primary": {
+    "old": 0.474501,
+    "new": 0.483995,
+    "delta_pp": 0.9494,
+    "ci95_pp": [
+      0.0396,
+      1.8593
+    ],
+    "vs_v2": {
+      "delta_pp": 1.7415,
+      "ci95_pp": [
+        0.8123,
+        2.6708
+      ]
+    },
+    "by_seed_pp": [
+      1.2207,
+      0.5642,
+      0.9169,
+      0.9874,
+      1.53
+    ]
+  },
+  "actors_sha256": "f9c5adeed845baebd20e69408f2a22f3fcfeaabe22bf5ec1b8a186b9eddcd3c2"
+}
