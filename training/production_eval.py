@@ -31,19 +31,19 @@ def save(path, data):
     path.write_text(json.dumps(data, indent=2, allow_nan=False)+'\n')
 
 
-def unpack(archive, dest):
+def unpack(archive, dest, *, seeds=SEEDS, fingerprint=FINGERPRINT, version='production-ppo-v3'):
     """Use the JSON exports only. Never deserialize executable checkpoint contents."""
     models, history = [], []
     with ZipFile(archive) as z:
         if z.testzip() is not None:
             raise ValueError('invalid archive')
-        for seed in SEEDS:
+        for seed in seeds:
             config = json.loads(z.read(f'{seed}/actor.json'))
             progress = json.loads(z.read(f'{seed}/progress.json'))
             metrics = json.loads(z.read(f'{seed}/metrics.json'))
             setup = config['config']
             if (progress['config'] != setup or setup['seed'] != seed
-                    or setup['version'] != 'production-ppo-v3' or setup['source'] != FINGERPRINT
+                    or setup['version'] != version or setup['source'] != fingerprint
                     or setup['batch'] != BATCH or progress['step'] != STEPS
                     or not progress.get('checkpoint_verified') or progress['phase'] != 'completed'
                     or progress['games'] != STEPS*BATCH or progress['target'] != STEPS
@@ -64,8 +64,8 @@ def unpack(archive, dest):
         writer = csv.writer(f, lineterminator='\n')
         writer.writerow(('seed', 'step', 'loss', 'entropy', 'sampled_margin', 'value_mse'))
         writer.writerows(history)
-    spec = dict(source=FINGERPRINT, archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
-                seeds=SEEDS, batch=BATCH, updates=STEPS, games=BATCH*STEPS*len(SEEDS),
+    spec = dict(source=fingerprint, archive_sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+                seeds=seeds, batch=BATCH, updates=STEPS, games=BATCH*STEPS*len(seeds),
                 scale=SCALE, actions=ACTIONS, features=LABELS)
     save(dest/'actors.json', dict(spec, weights=[w.tolist() for w in models]))
     save(dest/'policy.json', dict(spec, weights=np.mean(models, axis=0).tolist()))
