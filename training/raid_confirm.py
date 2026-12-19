@@ -9,7 +9,7 @@ STEPS = 3000
 BATCH = 8192
 
 
-def run(root):
+def run(root, mixed=False):
     import numpy as np
     import torch
     if __package__:
@@ -22,13 +22,15 @@ def run(root):
     for index, seed in enumerate(SEEDS, 1):
         print('REPLICA', index, 'of', len(SEEDS), 'seed', seed, flush=True)
         dst = root / str(seed)
-        config = dict(seed=seed, batch=BATCH, interval=200)
+        config = dict(seed=seed, batch=BATCH, interval=200, mixed=mixed)
         if not (dst / 'status.json').exists():
             pilot = raid.train(dst, steps=200, **config)
             if pilot['step'] != 200 or not pilot['checkpoint_verified']:
                 raise RuntimeError('pilot failed')
         saved = torch.load(dst / 'last.pt', weights_only=True, map_location='cpu')
-        if any(saved['config'][k] != config[k] for k in ('batch', 'seed')):
+        version = raid.MIXED if mixed else raid.VERSION
+        if (any(saved['config'][k] != config[k] for k in ('batch', 'seed'))
+                or saved['config']['version'] != version):
             raise RuntimeError('mismatched checkpoint')
         if saved['step'] < STEPS:
             raid.train(dst, steps=STEPS, resume=True, **config)

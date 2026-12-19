@@ -12,6 +12,8 @@ from torch import nn
 
 
 VERSION = "raid-v1"
+MIXED = "raid-v2"
+CAPS = (16, 24, 32, 64)
 WAIT = list(range(0, 20, 2))
 FEATURES = ["enemy_eta_s", "return_s", "narrow", "engaged", "workers",
             "spear_pressure", "gold_urgency", "home_exposure"]
@@ -33,7 +35,7 @@ def sample(n, rng, shift=False):
                         2 + (u[:, 4]*11).floor(), u[:, 5], u[:, 6], u[:, 7]), 1)
 
 
-def returns(x, waits, rng, draws=4):
+def returns(x, waits, rng, draws=4, caps=None):
     """[batch, actions] expected utility estimate. Same shocks across evaluation arms."""
     eta, road, narrow, engaged, workers, spears, urgency, exposed = (
         v[:, None, None] for v in x.unbind(1))
@@ -41,7 +43,10 @@ def returns(x, waits, rng, draws=4):
     z = torch.rand(4, x.shape[0], 1, draws, device=x.device, generator=rng)
     delay = (1 + 5*narrow + 3*engaged) * (0.35 + z[0])
     arrival = eta + (z[1]-0.5)*8
-    late = (t + road + delay - arrival).clamp(min=0, max=16)
+    late = (t + road + delay - arrival).clamp(min=0)
+    # Stratify the unobserved duration of damage across draws. Every action
+    # receives identical shocks, and no horizon is exposed to the agent.
+    late = late.clamp(max=16) if caps is None else torch.minimum(late, caps)
     blocked = (z[2] < (0.04 + 0.5*narrow*spears)).float()
     lost = (z[3] < (t/18)*spears*(0.25 + 0.3*engaged + 0.3*blocked)).float()
     denial = workers * (t - 0.023*t*t) / 110
@@ -62,11 +67,11 @@ class RaidQ(nn.Module):
 
 
 @torch.no_grad()
-def evaluation_set(seed, n, device, shift=False):
+def evaluation_set(seed, n, device, shift=False, caps=None):
     rng = torch.Generator(device=device).manual_seed(seed)
     x = sample(n, rng, shift)
     waits = torch.tensor(WAIT, device=device).expand(n, -1)
-    return x, returns(x, waits, rng, draws=64)
+    return x, returns(x, waits, rng, draws=64, caps=None if caps is None else caps.repeat(16))
 
 
 @torch.no_grad()
@@ -94,7 +99,7 @@ def replace(path, value, binary=False):
     os.replace(tmp, path)
 
 
-def train(folder, steps=3000, batch=8192, seed=20261219, interval=200, resume=False):
+def train(folder, steps=3000, batch=8192, seed=20261219, interval=200, resume=False, mixed=False):
     """Run a bounded contextual bandit job. Resume only from your own checkpoint."""
     if min(steps, batch, interval) <= 0:
         raise ValueError("steps, batch and interval must be positive")
@@ -103,6 +108,8 @@ def train(folder, steps=3000, batch=8192, seed=20261219, interval=200, resume=Fa
     state, ckpt, weights = root/"status.json", root/"last.pt", root/"best.pt"
     history = root/"metrics.jsonl"
     config = dict(version=VERSION, seed=seed, batch=batch, actions=WAIT, features=FEATURES)
+    if mixed:
+        config.update(version=MIXED, caps=list(CAPS))
     if not resume and any(p.exists() for p in (state, ckpt, weights, history)):
         raise FileExistsError("Set resume=True or choose an empty run directory")
     if resume and not (ckpt.is_file() and weights.is_file()):
@@ -123,7 +130,7 @@ def train(folder, steps=3000, batch=8192, seed=20261219, interval=200, resume=Fa
         gpu = torch.cuda.get_device_properties(device)
         publish("initializing", torch=str(torch.__version__), gpu=gpu.name,
                 cuda=torch.version.cuda, vram_mib=gpu.total_memory//2**20)
-        print("AOE2", VERSION, gpu.name, "CUDA", torch.version.cuda, "PyTorch",
+        print("AOE2", config["version"], gpu.name, "CUDA", torch.version.cuda, "PyTorch",
               torch.__version__, "run", root, flush=True)
         model = RaidQ().to(device)
         optim = torch.optim.AdamW(model.parameters(), lr=0.002)
@@ -139,7 +146,8 @@ def train(folder, steps=3000, batch=8192, seed=20261219, interval=200, resume=Fa
             rng.set_state(saved["rng"])
             start, best, best_step = saved["step"], saved["best"], saved["best_step"]
             print("RESUMED", start, flush=True)
-        valid = evaluation_set(seed+1, 4096, device)
+        caps = torch.tensor(CAPS, device=device, dtype=torch.float32) if mixed else None
+        valid = evaluation_set(seed+1, 4096, device, caps=caps)
         torch.cuda.reset_peak_memory_stats(device)
         torch.cuda.synchronize()
         began, last = time.monotonic(), start
@@ -152,7 +160,7 @@ def train(folder, steps=3000, batch=8192, seed=20261219, interval=200, resume=Fa
             explore = torch.rand(batch, device=device, generator=rng) < 0.6
             a = torch.where(explore, torch.randint(len(WAIT), (batch,), device=device,
                                                    generator=rng), q.detach().argmax(1))
-            y = returns(x, waits[a, None], rng)
+            y = returns(x, waits[a, None], rng, caps=caps)
             loss = (q.gather(1, a[:, None])-y).square().mean()
             optim.zero_grad(set_to_none=True)
             loss.backward()
@@ -189,8 +197,8 @@ def train(folder, steps=3000, batch=8192, seed=20261219, interval=200, resume=Fa
             raise ValueError("checkpoint mismatch")
         if abs(evaluate(model, valid)["policy"]-best) > 1e-5:
             raise ValueError("best checkpoint validation mismatch")
-        test = evaluate(model, evaluation_set(seed+2, 8192, device))
-        stress = evaluate(model, evaluation_set(seed+3, 8192, device, True))
+        test = evaluate(model, evaluation_set(seed+2, 8192, device, caps=caps))
+        stress = evaluate(model, evaluation_set(seed+3, 8192, device, True, caps=caps))
         publish("completed", test=test, stress=stress, checkpoint_verified=True,
                 session_s=round(time.monotonic()-began, 2))
         print("TEST", json.dumps(test), flush=True)

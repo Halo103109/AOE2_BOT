@@ -1,0 +1,193 @@
+{
+  "archive_sha256": "9518eee12d1eadcbdd54350f4d537da927f5f0f436de5a6ac46835281876a3c1",
+  "train_steps": 3000,
+  "batch": 8192,
+  "runs": [
+    {
+      "seed": 47000,
+      "best_step": 3000,
+      "max_export_error": 5.960464477539062e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.5
+    },
+    {
+      "seed": 48000,
+      "best_step": 2800,
+      "max_export_error": 7.152557373046875e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.5
+    },
+    {
+      "seed": 49000,
+      "best_step": 3000,
+      "max_export_error": 7.152557373046875e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.5
+    },
+    {
+      "seed": 50000,
+      "best_step": 2800,
+      "max_export_error": 9.5367431640625e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.5
+    },
+    {
+      "seed": 51000,
+      "best_step": 2600,
+      "max_export_error": 7.152557373046875e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.5
+    }
+  ],
+  "standard": {
+    "seed": 811901,
+    "n": 32768,
+    "caps": {
+      "16": {
+        "mean": {
+          "rule": 0.0487573,
+          "mean_delay": 0.0800301,
+          "now": -0.157543,
+          "wait10": -0.1337476,
+          "learned": 0.0855721,
+          "oracle": 0.0889057
+        },
+        "gain_vs_rule": {
+          "mean": 0.0368148,
+          "ci95": [
+            0.0358184,
+            0.0378111
+          ]
+        },
+        "gain_vs_mean_delay": {
+          "mean": 0.005542,
+          "ci95": [
+            0.0053467,
+            0.0057373
+          ]
+        },
+        "gain_per_seed": [
+          0.0369985,
+          0.036489,
+          0.0368239,
+          0.0369575,
+          0.036805
+        ],
+        "pass_vs_rule": true
+      },
+      "32": {
+        "mean": {
+          "rule": 0.0455635,
+          "mean_delay": 0.0262274,
+          "now": -0.1607368,
+          "wait10": -0.1914178,
+          "learned": 0.0321541,
+          "oracle": 0.0732428
+        },
+        "gain_vs_rule": {
+          "mean": -0.0134094,
+          "ci95": [
+            -0.0155871,
+            -0.0112317
+          ]
+        },
+        "gain_vs_mean_delay": {
+          "mean": 0.0059267,
+          "ci95": [
+            0.0053271,
+            0.0065262
+          ]
+        },
+        "gain_per_seed": [
+          -0.0093517,
+          -0.0145554,
+          -0.0205208,
+          -0.0113454,
+          -0.0112736
+        ],
+        "pass_vs_rule": false
+      }
+    }
+  },
+  "contact_in_choke": {
+    "seed": 811902,
+    "n": 32768,
+    "caps": {
+      "16": {
+        "mean": {
+          "rule": -0.1589244,
+          "mean_delay": -0.109863,
+          "now": -0.2687903,
+          "wait10": -0.3720697,
+          "learned": -0.102823,
+          "oracle": -0.0992186
+        },
+        "gain_vs_rule": {
+          "mean": 0.0561013,
+          "ci95": [
+            0.0547797,
+            0.0574229
+          ]
+        },
+        "gain_vs_mean_delay": {
+          "mean": 0.00704,
+          "ci95": [
+            0.006781,
+            0.0072989
+          ]
+        },
+        "gain_per_seed": [
+          0.0567688,
+          0.0556048,
+          0.056606,
+          0.0560544,
+          0.0554727
+        ],
+        "pass_vs_rule": true
+      },
+      "32": {
+        "mean": {
+          "rule": -0.1735631,
+          "mean_delay": -0.208061,
+          "now": -0.283429,
+          "wait10": -0.4940956,
+          "learned": -0.203402,
+          "oracle": -0.1353795
+        },
+        "gain_vs_rule": {
+          "mean": -0.0298389,
+          "ci95": [
+            -0.0326456,
+            -0.0270323
+          ]
+        },
+        "gain_vs_mean_delay": {
+          "mean": 0.004659,
+          "ci95": [
+            0.0037399,
+            0.0055781
+          ]
+        },
+        "gain_per_seed": [
+          -0.0220994,
+          -0.0417411,
+          -0.0342421,
+          -0.0273699,
+          -0.0237422
+        ],
+        "pass_vs_rule": false
+      }
+    }
+  },
+  "passed": true
+}
