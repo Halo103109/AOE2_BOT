@@ -1,0 +1,216 @@
+{
+  "play": {
+    "scripts": {
+      "AB-Khan": {
+        "rules": 778,
+        "max_clauses": 23,
+        "goals": 206,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "a212766f525ccc68d1de7d148cf55aa38755ea91ed2ba4f2b890d6e5edb865b2",
+        "size": 205414,
+        "longest_line": 89
+      },
+      "AB-Saladin": {
+        "rules": 778,
+        "max_clauses": 23,
+        "goals": 206,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "2f82f8af93fbd467303bc93f478f7d91e4df6e739310422e02e1d33470037084",
+        "size": 205656,
+        "longest_line": 90
+      },
+      "AB-Control": {
+        "rules": 730,
+        "max_clauses": 23,
+        "goals": 198,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "c9ee81b6dfe2aa7d72e0cdca47fb5d31d80f606e5428bd50b783981daea319ec",
+        "size": 191744,
+        "longest_line": 86
+      }
+    },
+    "archive_sha256": "8108756ee98664ccdca65c18b421738738a833e250c0700dc8566b3b73281b0d"
+  },
+  "probes": {
+    "scripts": {
+      "AB-KhanLog": {
+        "rules": 779,
+        "max_clauses": 29,
+        "goals": 206,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "a6a2603fb3c400e9afad641c7f9eec346a4463549ee6819d7b1da99c513ec827",
+        "size": 206669,
+        "longest_line": 89
+      },
+      "AB-SaladinLog": {
+        "rules": 779,
+        "max_clauses": 29,
+        "goals": 206,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "30000619e66ebed97318abca15e5cdbd41c9f25fcd2e5f33b78e748f543203c8",
+        "size": 206911,
+        "longest_line": 90
+      },
+      "AB-ControlLog": {
+        "rules": 731,
+        "max_clauses": 29,
+        "goals": 198,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "6804d1f09debc2ad8f56219750cfe9dbb2392cefe1c7ebf8d7095c8d4d602315",
+        "size": 192999,
+        "longest_line": 86
+      }
+    },
+    "archive_sha256": "591355e0fd5e376dbe6c307da3edbbbfbc96330e8825e03987c93dd7d99d867b"
+  },
+  "random": {
+    "n": 4096,
+    "seed": 930080,
+    "AB-Khan": {
+      "mission": {
+        "0": 1833,
+        "1": 796,
+        "2": 973,
+        "3": 494
+      },
+      "size": {
+        "0": 2327,
+        "3": 662,
+        "4": 352,
+        "5": 353,
+        "6": 402
+      },
+      "vow": {
+        "0": 2615,
+        "1": 1481
+      },
+      "mode": {
+        "0": 3979,
+        "1": 37,
+        "2": 80
+      },
+      "others": {
+        "0": 1,
+        "1": 32,
+        "2": 174,
+        "3": 561,
+        "4": 1114,
+        "5": 1204,
+        "6": 763,
+        "7": 247
+      },
+      "declined": {
+        "0": 3706,
+        "1": 59,
+        "2": 44,
+        "3": 48,
+        "4": 44,
+        "5": 51,
+        "6": 43,
+        "7": 42,
+        "8": 59
+      }
+    },
+    "AB-Saladin": {
+      "mission": {
+        "0": 1855,
+        "1": 491,
+        "2": 1277,
+        "3": 473
+      },
+      "size": {
+        "0": 2328,
+        "3": 657,
+        "4": 350,
+        "5": 356,
+        "6": 405
+      },
+      "vow": {
+        "0": 2598,
+        "1": 1498
+      },
+      "mode": {
+        "0": 3979,
+        "1": 37,
+        "2": 80
+      },
+      "others": {
+        "0": 1,
+        "1": 32,
+        "2": 174,
+        "3": 561,
+        "4": 1114,
+        "5": 1204,
+        "6": 763,
+        "7": 247
+      },
+      "declined": {
+        "0": 4010,
+        "1": 12,
+        "2": 6,
+        "3": 12,
+        "4": 10,
+        "5": 8,
+        "6": 16,
+        "7": 10,
+        "8": 12
+      }
+    },
+    "AB-Control": {
+      "mission": {
+        "0": 1789,
+        "1": 791,
+        "2": 1040,
+        "3": 476
+      },
+      "size": {
+        "0": 2265,
+        "3": 677,
+        "4": 365,
+        "5": 370,
+        "6": 419
+      },
+      "vow": {
+        "0": 4096
+      },
+      "mode": {
+        "0": 3979,
+        "1": 37,
+        "2": 80
+      },
+      "others": {
+        "0": 1,
+        "1": 32,
+        "2": 174,
+        "3": 561,
+        "4": 1114,
+        "5": 1204,
+        "6": 763,
+        "7": 247
+      },
+      "declined": {
+        "0": 3773,
+        "1": 52,
+        "2": 39,
+        "3": 39,
+        "4": 36,
+        "5": 39,
+        "6": 39,
+        "7": 35,
+        "8": 44
+      }
+    }
+  }
+}

@@ -8,6 +8,7 @@ import operator
 import re
 
 import numpy as np
+from tools import per_signals
 
 
 Rule = namedtuple('Rule', 'facts orders')
@@ -21,6 +22,7 @@ QUANTITIES = {'unit-type-count-total', 'unit-type-count', 'building-type-count-t
               'military-population', 'housing-headroom', 'population-headroom',
               'current-age', 'strategic-number', 'players-unit-type-count'}
 FACTS = {
+    **per_signals.CHECKS,
     'true': 0, 'player-number': 1, 'player-in-game': 1, 'stance-toward': 2, 'players-stance': 2,
     'players-unit-type-count': 4, 'goal': 2, 'up-compare-goal': 3, 'current-age': 2,
     'unit-type-count': 3, 'unit-type-count-total': 3, 'building-type-count': 3,
@@ -30,11 +32,12 @@ FACTS = {
     'strategic-number': 3, 'not': 1,
 }
 ACTIONS = {
+    **per_signals.ORDERS,
     'set-goal': 2, 'up-get-fact': 3, 'up-modify-goal': 3, 'set-strategic-number': 2,
     'up-log-data': 4, 'disable-self': 0, 'train': 1, 'research': 1, 'build': 1, 'attack-now': 0,
 }
 STANCES = {'enemy': 1, 'ally': 2, 'neutral': 3}
-UNITS = {'villager', 'spearman', 'battering-ram', '38', '358', '24', '6', '93', '4', '7'}
+UNITS = {'villager', 'spearman', 'battering-ram', '38', '358', '24', '6', '93', '4', '7', '274'}
 BUILDINGS = {'town-center', 'mill', 'house', 'farm', 'barracks', 'market', 'lumber-camp',
              'mining-camp', 'archery-range', 'stable', 'blacksmith', 'monastery', 'siege-workshop'}
 TECH = {'feudal-age', 'castle-age', 'imperial-age', 'ri-loom', 'ri-wheel-barrow', 'ri-fletching',
@@ -88,6 +91,7 @@ class Reader:
         self.sns = set()
         self.rules = []
         self.max_length = 0
+        self.signals = False
         for node in read_tree(body):
             if not isinstance(node, tuple) or node[0] != 'defrule' or node.count('=>') != 1:
                 raise ValueError('expected defrule')
@@ -118,6 +122,10 @@ class Reader:
             return 1+self.validate(args[0], FACTS)
         if any(not isinstance(x, str) for x in args):
             raise ValueError('unexpected expression')
+        if op in per_signals.SIGNALS:
+            self.signals = True
+            per_signals.validate(op, args, number, self.goal)
+            return 1
         if op in ('train', 'can-train', 'unit-type-count', 'unit-type-count-total') and args[0] not in UNITS:
             raise ValueError('unmapped unit')
         if op == 'players-unit-type-count' and args[1] not in UNITS:
@@ -150,7 +158,7 @@ class Reader:
                 raise ValueError('unmapped fact ID')
             self.goal(args[2])
         if op == 'up-log-data':
-            if args[0] != '0' or not re.fullmatch(r'"ABP[34] [a-z0-9_]+=%d"', args[1]) or args[2] != 'g:':
+            if args[0] != '0' or not re.fullmatch(r'"ABP[345] [a-z0-9_]+=%d"', args[1]) or args[2] != 'g:':
                 raise ValueError('invalid decision log')
             self.goal(args[3])
         if op in ('player-number', 'player-in-game', 'players-stance', 'stance-toward',
@@ -179,6 +187,7 @@ class Machine:
         self.orders = defaultdict(self.zeros)
         self.logs = {}
         self.commands = []
+        self.signals = per_signals.Signals(self) if reader.signals else None
 
     def zeros(self):
         return np.zeros(self.n, dtype=np.int64)
@@ -196,6 +205,8 @@ class Machine:
 
     def test(self, node):
         k, args = node[0], node[1:]
+        if k in per_signals.CHECKS:
+            return self.signals.fact(k, args)
         if k == 'not':
             return np.logical_not(self.test(args[0]))
         if k == 'true':
@@ -227,6 +238,8 @@ class Machine:
 
     def apply(self, key, cmd, mask):
         k, args = cmd[0], cmd[1:]
+        if k in per_signals.ORDERS and not self.signals.apply(k, args, mask):
+            return
         if k == 'set-goal':
             self.write(self.goals[int(args[0])], mask, int(args[1]))
         elif k == 'up-get-fact':
@@ -250,6 +263,8 @@ class Machine:
 
     def scan(self, values):
         self.values = values
+        if self.signals is not None:
+            self.signals.begin(values)
         self.commands.clear()
         self.orders.clear()
         self.logs.clear()
