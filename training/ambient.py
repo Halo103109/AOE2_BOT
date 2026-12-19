@@ -143,7 +143,7 @@ def probabilities(train, public):
     return model/model.sum(axis=1, keepdims=True)
 
 
-def identify(model, observations, seed, shuffle=False):
+def identify(model, observations, seed, shuffle=False, *, paired=False):
     sample, context = observations
     rng = np.random.default_rng(seed)
     n, actors, length = sample.shape
@@ -168,6 +168,8 @@ def identify(model, observations, seed, shuffle=False):
         out[str(length)] = dict(accuracy=round(p, 6), confusion=matrix.tolist(),
                                 bounds=np.round([max(0, p-half), min(1, p+half)], 6).tolist(),
                                 recalls=np.round(matrix.diagonal()/n, 6).tolist())
+    if paired:
+        return out, (predicted == truth).mean(axis=1)
     return out
 
 

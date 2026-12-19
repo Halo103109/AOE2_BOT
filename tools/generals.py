@@ -28,6 +28,7 @@ class Tactics:
     gratitude: int = 1
     choose: Callable[[Program], None] | None = None
     record: Callable[[Program], None] | None = None
+    finish: Callable[[Program], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -185,6 +186,8 @@ def render(captain, plan=None, *, emergency=False, program_factory=Program, prio
         captain.tactics.record(program)
     acknowledge(program, captain)
     advance(program, captain.tactics)
+    if captain.tactics.finish:
+        captain.tactics.finish(program)
     if captain.probe:
         prefix, fields = ('ABP6', LOG6) if emergency else ('ABP5', LOG)
         program.rule(DECIDE, [f'(up-log-data 0 "{prefix} {label}=%d" g: {g})' for label, g in fields])

@@ -173,12 +173,12 @@ def random_decisions(plain, diagnostic, seed=992401, n=2048):
     return dict(n=n, seed=seed, orders=result)
 
 
-def integrity():
-    inventory = json.loads(PACKING.read_text())
-    checked = json.loads((FOLDER/'parser-053.json').read_text())
+def integrity(packing=PACKING, parser='parser-053.json', paths=None):
+    inventory = json.loads(packing.read_text())
+    checked = json.loads((FOLDER/parser).read_text())
     if len(checked) != 2:
         raise ValueError('both packages need independent parsing')
-    for path, role, audit in zip(bundles(), ('play', 'probes'), checked):
+    for path, role, audit in zip(paths or bundles(), ('play', 'probes'), checked, strict=True):
         digest = sha256(path.read_bytes()).hexdigest()
         if (digest != inventory[role]['archive_sha256'] or digest != audit['sha256']
                 or audit['totals']['finding_count'] or audit['suppressed']

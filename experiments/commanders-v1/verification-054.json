@@ -1,0 +1,78 @@
+{
+  "archives": [
+    "7784e6a58d39638da2ceac4c590214e03b077497640e01075f3e11b4a6f2f60d",
+    "f6058ae646a778abfd884070f08e27c187d08a9182daa97643dfdb6f8e0054c0"
+  ],
+  "matched_rooms": 1152,
+  "repeated_aid": 3072,
+  "matched_defense": {
+    "n": 192,
+    "seed": 992601,
+    "steps": 4608,
+    "issued": {
+      "0": 563,
+      "1": 960,
+      "2": 31,
+      "3": 203,
+      "4": 540,
+      "5": 132,
+      "6": 802,
+      "7": 1377
+    }
+  },
+  "random": {
+    "n": 2048,
+    "seed": 992401,
+    "orders": {
+      "AB-Khan": [
+        870,
+        440,
+        485,
+        253
+      ],
+      "AB-Saladin": [
+        946,
+        262,
+        650,
+        190
+      ],
+      "AB-Richard": [
+        990,
+        0,
+        695,
+        363
+      ],
+      "AB-SunTzu": [
+        1136,
+        310,
+        565,
+        37
+      ],
+      "AB-Sundiata": [
+        956,
+        256,
+        670,
+        166
+      ],
+      "AB-Pachacuti": [
+        929,
+        287,
+        639,
+        193
+      ],
+      "AB-Control": [
+        848,
+        433,
+        519,
+        248
+      ]
+    }
+  },
+  "gates": {
+    "duel": true,
+    "individual": true,
+    "mixed": true,
+    "losses": true
+  },
+  "passed": true
+}

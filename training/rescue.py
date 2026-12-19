@@ -130,7 +130,7 @@ def remaining(hit_points, unit):
     return (hit_points+HP[unit]-1)//HP[unit]
 
 
-def run(battle, mission, trace=None):
+def run(battle, mission, trace=None, *, horizon=T):
     """Simultaneous damage. A team cannot redirect the same soldiers to the other front."""
     n = len(battle)
     a, u = mission.aid, UNIT[mission.unit]
@@ -150,7 +150,7 @@ def run(battle, mission, trace=None):
     interval = battle.cycle.T.reshape(-1)
     economy = Gathering(idle, interval, np.repeat([2, 1], n))
     stock = np.zeros((n*2, 3), int)
-    for t in range(T):
+    for t in range(horizon):
         force = remaining(our, u)*(t >= eta)
         help_here, at_wood = force*a, force*~a
         soldiers = remaining(raid, 0)*(t < battle.duration)
@@ -188,7 +188,7 @@ def run(battle, mission, trace=None):
     if np.minimum.reduce([our, friendly, defence, raid]).min() < 0:
         raise AssertionError('negative strength')
     # A shadow ledger measures only complete loads that would have been available by T.
-    potential = (idle*RATES*((T//interval)*interval)[:, None])//100
+    potential = (idle*RATES*((horizon//interval)*interval)[:, None])//100
     loss = (potential-stock).sum(axis=1)
     if loss.min() < 0 or loss[n:][a].any() or (dealt[~a] != 0).any():
         raise AssertionError('inconsistent accounting across fronts')
@@ -202,8 +202,8 @@ def run(battle, mission, trace=None):
     np.testing.assert_allclose(team, raid_damage*VALUE[0]+guard_damage+loss[n:]-loss[:n]-paid-ally_damage,
                                atol=1e-8)
     return dict(aid=a.astype(int), broken=mission.broken.astype(int), promised=mission.promised.astype(int),
-                sent=mission.count, arrived=(a & (eta < T)).astype(int), caught=caught.astype(int),
-                transit=(eta >= T).astype(int), travel=eta, died=mission.count-remaining(our, u),
+                sent=mission.count, arrived=(a & (eta < horizon)).astype(int), caught=caught.astype(int),
+                transit=(eta >= horizon).astype(int), travel=eta, died=mission.count-remaining(our, u),
                 damage=paid, dealt=dealt*VALUE[0]+guard_damage, ally_damage=ally_damage,
                 mine_idle=economy.idle[:n], wood_idle=economy.idle[n:],
                 gold_loss=loss[:n], wood_loss=loss[n:], personal=personal, ally=other, team=team)

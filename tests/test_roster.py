@@ -8,6 +8,7 @@ from dataclasses import replace
 import numpy as np
 
 from tools.generals import SALADIN
+from tools.marshal import GUARD, MUSTER_END, MUSTER_FOE, NAME as MARSHAL, assemble as marshal_pack
 from tools.package_roster import FOLDER, PACKING, SHELF, assemble, bundles
 from tools.per_vm import Machine, Reader
 from tools.relations import book
@@ -48,7 +49,7 @@ def contact(t, *, visible=True, point=(80, 20), mid=(32, 20), enemy=5, army=12, 
 class SixCommanders(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.readers = {c: Reader(render(c)) for c in PLAY}
+        cls.readers = {c: Reader(render(c)) for c in (*PLAY, GUARD)}
 
     def vm(self, c):
         return Machine(self.readers[c], 1)
@@ -60,6 +61,38 @@ class SixCommanders(unittest.TestCase):
         vm.scan(contact(915, army=10, guards=3))
         self.assertEqual(vm.orders['attack-now',][0], 1)
         self.assertEqual(vm.signals.troops[0], 0)
+
+    def test_guard_waits_at_most_45_seconds(self):
+        for sight, escort in ((False, 0), (True, 3)):
+            vm = self.vm(GUARD)
+            for t in range(900, 946, 15):
+                vm.scan(contact(t, visible=sight, army=9, guards=escort))
+                self.assertEqual(vm.orders['attack-now',][0], int(t == 945 and not sight))
+                self.assertEqual(vm.signals.troops[0], 6 if t == 945 and sight else 0)
+                self.assertEqual(vm.goals[MUSTER_END][0], 945 if t < 945 else 0)
+
+    def test_more_troops_or_an_ally_end_waiting(self):
+        for kw in ({'army': 12}, {'army': 10, 'ally': (3,)},
+                   {'army': 9, 'ally': (3,), 'request': True, 'call': True}):
+            vm = self.vm(GUARD).scan(contact(900, army=10, guards=3))
+            vm.scan(contact(915, guards=3, **kw))
+            np.testing.assert_equal(vm.signals.point[0], [20, 80] if kw.get('call') else [80, 20])
+            self.assertFalse(vm.goals[MUSTER_FOE][0])
+        vm = self.vm(GUARD).scan(contact(900, army=10, visible=False))
+        vm.scan(contact(915, army=10))
+        self.assertEqual(vm.signals.troops[0], 6)
+
+    def test_switch_alarm_and_missing_soldiers_do_not_rearm_for_same_foe(self):
+        vm = self.vm(GUARD).scan(contact(900, enemy=5, army=9, guards=3))
+        for t in (915, 930, 945, 960, 975):
+            vm.scan(contact(t, enemy=6, army=10, guards=4, danger=t in (930, 945),
+                            count=2 if t == 960 else 5))
+            if t < 975:
+                self.assertEqual(vm.goals[MUSTER_END][0], 960)
+                self.assertEqual(vm.signals.troops[0], 0)
+            else:
+                self.assertEqual(vm.signals.troops[0], 5)
+                self.assertEqual(vm.goals[MUSTER_END][0], 0)
 
     def test_sun_rechecks_after_cover_expires(self):
         vm = self.vm(SUN).scan(contact(900, guards=3))
@@ -181,3 +214,14 @@ class SixCommanders(unittest.TestCase):
             self.assertEqual(hashes[0], report['archive_sha256'])
             if item == 'identification':
                 self.assertTrue(report['passed'] and all(report['gate'].values()))
+
+    def test_marshal_is_the_single_tested_change(self):
+        with TemporaryDirectory() as tmp:
+            built = marshal_pack(Path(tmp))
+            hashes = [built[k]['archive_sha256'] for k in ('play', 'probes')]
+            for path, candidate in zip(bundles(tmp, MARSHAL), bundles(SHELF, MARSHAL)):
+                self.assertEqual(path.read_bytes(), candidate.read_bytes())
+        result = json.loads((FOLDER/'verification-054.json').read_text())
+        self.assertEqual(result['archives'], hashes)
+        self.assertTrue(result['passed'] and all(result['gates'].values()))
+        self.assertEqual(json.loads((FOLDER/'marshal.json').read_text())['archives'][1], hashes[0])

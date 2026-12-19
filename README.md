@@ -8,6 +8,8 @@
 
 在[六人行动辨识与履约代价试验](docs/roster-results.md)里，观察 12 个指定场景能区分六位将领，去掉盟友后辨识率降至 53.29%。在 3,072 个新开局中，一份承诺让萨拉丁 1,149 次改派援军，其中 1,021 次放弃了个人收益。理查没有承诺也会优先救援。[改派长枪兵的试验](docs/escort-results.md)未达到预设标准。
 
+[随机片段补测](docs/ambient-results.md)发现成吉思汗和萨拉丁在单挑时军令类别完全相同。[0.5.4 集结对照包](docs/marshal-results.md)只改萨拉丁的单独出击时机，提高了行动辨识率，也削弱了对敌方采木的压制。
+
 训练记录包括[通用生产策略 v3](docs/production-results.md)、[自由混战专项](docs/crowd-results.md)、[七兵种生产与升级](docs/lines-results.md)、[多时长回防](docs/raid-robustness.md)。[强制补兵](docs/guard-results.md)未通过，保留负向结果。[长时压力复验](docs/lines-validation.md)记录了为什么暂不在三方启用七兵种。
 
 [0.4 联动经济和双战场](docs/field-raid.md)复现了旧回防模型迁移失败。[重新训练的两种回防策略](docs/stopping-results.md)通过离线对照，保留一次决策。回防模型还未接管实机指令。
