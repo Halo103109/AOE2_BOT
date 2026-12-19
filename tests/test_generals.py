@@ -1,8 +1,13 @@
+import hashlib
+import json
+from pathlib import Path
 import unittest
+from zipfile import ZipFile
 
 import numpy as np
 
-from tools.generals import CAPTAINS, CONTROL, KHAN, LOG, SALADIN, render
+from tools.export_per import AI
+from tools.generals import CAPTAINS, CONTROL, KHAN, LOG, PROBES, SALADIN, render
 from tools.per_vm import Machine, Reader
 from tools.read_probe import read_records
 from tools.relations import book
@@ -38,6 +43,24 @@ class GeneralTests(unittest.TestCase):
 
     def agent(self, kind=SALADIN):
         return Machine(self.scripts[kind], 1)
+
+    def test_candidate_archives_match_source_and_checked_report(self):
+        root = Path(__file__).resolve().parents[1]
+        summary = json.loads((root/'experiments/commanders-v1/validation.json').read_text())
+        for category, suffix, items in (('play', '', CAPTAINS), ('probes', '-Probe', PROBES)):
+            archive = root/f'candidates/AOE2_BOT-Commanders{suffix}.zip'
+            self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), summary[category]['archive_sha256'])
+            with ZipFile(archive) as z:
+                self.assertIsNone(z.testzip())
+                self.assertEqual(len(z.namelist()), len(items)*2)
+                for item in items:
+                    self.assertEqual(z.read((AI/(item.name+'.ai')).as_posix()), b'')
+                    expected = render(item).replace('\n', '\r\n').encode('ascii')
+                    body = z.read((AI/(item.name+'.per')).as_posix())
+                    self.assertEqual(body, expected)
+                    self.assertNotIn(b'(load ', body)
+                    self.assertNotIn(b'(set-stance ', body)
+                    self.assertEqual(b'(up-log-data ' in body, item.probe)
 
     def test_comparison_on_real_text(self):
         fixture = random_fixture(137, 9010)
