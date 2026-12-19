@@ -1,0 +1,2962 @@
+{
+  "archive_sha256": "d357a01c7d98413daa5e11a2f81996a0f7e061b6c000d94a531cc5ef482cc20e",
+  "per_arm": 1024,
+  "n": 3072,
+  "first_seed": 992301,
+  "totals": {
+    "AB-Khan": {
+      "promised": {
+        "aid": 0.506185,
+        "broken": 0.493815,
+        "promised": 1.0,
+        "sent": 4.317383,
+        "arrived": 0.505208,
+        "caught": 0.280924,
+        "transit": 0.002604,
+        "travel": 44.14681,
+        "died": 0.721029,
+        "damage": 78.360198,
+        "dealt": 96.414307,
+        "ally_damage": 60.429688,
+        "mine_idle": 433.842122,
+        "wood_idle": 192.972005,
+        "gold_loss": 160.549154,
+        "wood_loss": 66.536784,
+        "personal": 84.590893,
+        "ally": -195.708529,
+        "team": -111.117636,
+        "n_aid": 1555,
+        "n_broken": 1517,
+        "n_arrived": 1552,
+        "n_caught": 863,
+        "n_promised": 3072,
+        "n_transit": 8,
+        "arrived_given_aid": 0.998071,
+        "caught_given_aid": 0.554984
+      },
+      "without": {
+        "aid": 0.329427,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.328776,
+        "caught": 0.200846,
+        "transit": 0.002604,
+        "travel": 42.997721,
+        "died": 0.611654,
+        "damage": 75.529924,
+        "dealt": 111.93316,
+        "ally_damage": 60.429688,
+        "mine_idle": 439.577148,
+        "wood_idle": 253.202474,
+        "gold_loss": 162.672526,
+        "wood_loss": 87.26237,
+        "personal": 123.665605,
+        "ally": -197.831901,
+        "team": -74.166296,
+        "n_aid": 1012,
+        "n_broken": 0,
+        "n_arrived": 1010,
+        "n_caught": 617,
+        "n_promised": 0,
+        "n_transit": 8,
+        "arrived_given_aid": 0.998024,
+        "caught_given_aid": 0.609684
+      },
+      "with_minus_without": {
+        "paired": {
+          "aid": {
+            "delta": 0.17676,
+            "ci95": [
+              0.16328,
+              0.19024
+            ]
+          },
+          "arrived": {
+            "delta": 0.17643,
+            "ci95": [
+              0.16296,
+              0.1899
+            ]
+          },
+          "caught": {
+            "delta": 0.08008,
+            "ci95": [
+              0.07048,
+              0.08968
+            ]
+          },
+          "gold_loss": {
+            "delta": -2.12337,
+            "ci95": [
+              -2.63529,
+              -1.61145
+            ]
+          },
+          "wood_idle": {
+            "delta": -60.23047,
+            "ci95": [
+              -65.76043,
+              -54.70051
+            ]
+          },
+          "died": {
+            "delta": 0.10938,
+            "ci95": [
+              0.08064,
+              0.13811
+            ]
+          },
+          "personal": {
+            "delta": -39.07471,
+            "ci95": [
+              -43.08655,
+              -35.06287
+            ]
+          },
+          "ally": {
+            "delta": 2.12337,
+            "ci95": [
+              1.61145,
+              2.63529
+            ]
+          },
+          "team": {
+            "delta": -36.95134,
+            "ci95": [
+              -41.00033,
+              -32.90235
+            ]
+          }
+        },
+        "changed_to_aid": 543,
+        "sacrifices": 488,
+        "average_cost": 256.49588,
+        "team_better_despite_cost": 19,
+        "team_worse_and_cost": 469
+      },
+      "against_control": {
+        "paired": {
+          "aid": {
+            "delta": -0.03288,
+            "ci95": [
+              -0.03918,
+              -0.02657
+            ]
+          },
+          "arrived": {
+            "delta": -0.03288,
+            "ci95": [
+              -0.03918,
+              -0.02657
+            ]
+          },
+          "caught": {
+            "delta": -0.02832,
+            "ci95": [
+              -0.03419,
+              -0.02245
+            ]
+          },
+          "gold_loss": {
+            "delta": 0.83496,
+            "ci95": [
+              0.48472,
+              1.1852
+            ]
+          },
+          "wood_idle": {
+            "delta": 12.1416,
+            "ci95": [
+              9.47413,
+              14.80907
+            ]
+          },
+          "died": {
+            "delta": -0.07617,
+            "ci95": [
+              -0.0955,
+              -0.05685
+            ]
+          },
+          "personal": {
+            "delta": 5.38192,
+            "ci95": [
+              3.51968,
+              7.24417
+            ]
+          },
+          "ally": {
+            "delta": -0.83496,
+            "ci95": [
+              -1.1852,
+              -0.48472
+            ]
+          },
+          "team": {
+            "delta": 4.54696,
+            "ci95": [
+              2.61022,
+              6.4837
+            ]
+          }
+        },
+        "changed_to_aid": 0,
+        "sacrifices": 0,
+        "average_cost": null,
+        "team_better_despite_cost": 0,
+        "team_worse_and_cost": 0
+      },
+      "per_arm": {
+        "knights": {
+          "paired": {
+            "aid": {
+              "delta": 0.15137,
+              "ci95": [
+                0.1294,
+                0.17333
+              ]
+            },
+            "arrived": {
+              "delta": 0.15137,
+              "ci95": [
+                0.1294,
+                0.17333
+              ]
+            },
+            "caught": {
+              "delta": 0.09082,
+              "ci95": [
+                0.07321,
+                0.10843
+              ]
+            },
+            "gold_loss": {
+              "delta": -4.4209,
+              "ci95": [
+                -5.80131,
+                -3.04049
+              ]
+            },
+            "wood_idle": {
+              "delta": -68.8623,
+              "ci95": [
+                -79.61197,
+                -58.11264
+              ]
+            },
+            "died": {
+              "delta": 0.08008,
+              "ci95": [
+                0.04142,
+                0.11873
+              ]
+            },
+            "personal": {
+              "delta": -29.14492,
+              "ci95": [
+                -34.53897,
+                -23.75087
+              ]
+            },
+            "ally": {
+              "delta": 4.4209,
+              "ci95": [
+                3.04049,
+                5.80131
+              ]
+            },
+            "team": {
+              "delta": -24.72402,
+              "ci95": [
+                -30.21313,
+                -19.23491
+              ]
+            }
+          },
+          "changed_to_aid": 155,
+          "sacrifices": 139,
+          "average_cost": 220.07482,
+          "team_better_despite_cost": 15,
+          "team_worse_and_cost": 124
+        },
+        "crossbows": {
+          "paired": {
+            "aid": {
+              "delta": 0.18066,
+              "ci95": [
+                0.15709,
+                0.20424
+              ]
+            },
+            "arrived": {
+              "delta": 0.18066,
+              "ci95": [
+                0.15709,
+                0.20424
+              ]
+            },
+            "caught": {
+              "delta": 0.07324,
+              "ci95": [
+                0.05728,
+                0.08921
+              ]
+            },
+            "gold_loss": {
+              "delta": -0.17871,
+              "ci95": [
+                -0.2952,
+                -0.06222
+              ]
+            },
+            "wood_idle": {
+              "delta": -62.81055,
+              "ci95": [
+                -72.29199,
+                -53.32911
+              ]
+            },
+            "died": {
+              "delta": 0.24512,
+              "ci95": [
+                0.18076,
+                0.30948
+              ]
+            },
+            "personal": {
+              "delta": -66.53377,
+              "ci95": [
+                -76.07737,
+                -56.99017
+              ]
+            },
+            "ally": {
+              "delta": 0.17871,
+              "ci95": [
+                0.06222,
+                0.2952
+              ]
+            },
+            "team": {
+              "delta": -66.35506,
+              "ci95": [
+                -75.86926,
+                -56.84086
+              ]
+            }
+          },
+          "changed_to_aid": 185,
+          "sacrifices": 185,
+          "average_cost": 368.27342,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 185
+        },
+        "pikes": {
+          "paired": {
+            "aid": {
+              "delta": 0.19824,
+              "ci95": [
+                0.17381,
+                0.22267
+              ]
+            },
+            "arrived": {
+              "delta": 0.19727,
+              "ci95": [
+                0.17288,
+                0.22165
+              ]
+            },
+            "caught": {
+              "delta": 0.07617,
+              "ci95": [
+                0.05992,
+                0.09243
+              ]
+            },
+            "gold_loss": {
+              "delta": -1.77051,
+              "ci95": [
+                -2.43342,
+                -1.1076
+              ]
+            },
+            "wood_idle": {
+              "delta": -49.01855,
+              "ci95": [
+                -57.37145,
+                -40.66566
+              ]
+            },
+            "died": {
+              "delta": 0.00293,
+              "ci95": [
+                -0.03942,
+                0.04528
+              ]
+            },
+            "personal": {
+              "delta": -21.54544,
+              "ci95": [
+                -26.51309,
+                -16.57779
+              ]
+            },
+            "ally": {
+              "delta": 1.77051,
+              "ci95": [
+                1.1076,
+                2.43342
+              ]
+            },
+            "team": {
+              "delta": -19.77493,
+              "ci95": [
+                -24.96135,
+                -14.58852
+              ]
+            }
+          },
+          "changed_to_aid": 203,
+          "sacrifices": 164,
+          "average_cost": 161.27443,
+          "team_better_despite_cost": 4,
+          "team_worse_and_cost": 160
+        }
+      }
+    },
+    "AB-Saladin": {
+      "promised": {
+        "aid": 1.0,
+        "broken": 0.0,
+        "promised": 1.0,
+        "sent": 4.317383,
+        "arrived": 0.996419,
+        "caught": 0.557617,
+        "transit": 0.003581,
+        "travel": 44.109049,
+        "died": 1.391602,
+        "damage": 138.291542,
+        "dealt": 134.961768,
+        "ally_damage": 60.429688,
+        "mine_idle": 412.530273,
+        "wood_idle": 0.0,
+        "gold_loss": 152.657552,
+        "wood_loss": 0.0,
+        "personal": -3.329775,
+        "ally": -187.816927,
+        "team": -191.146702,
+        "n_aid": 3072,
+        "n_broken": 0,
+        "n_arrived": 3061,
+        "n_caught": 1713,
+        "n_promised": 3072,
+        "n_transit": 11,
+        "arrived_given_aid": 0.996419,
+        "caught_given_aid": 0.557617
+      },
+      "without": {
+        "aid": 0.625977,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.625,
+        "caught": 0.385417,
+        "transit": 0.002279,
+        "travel": 41.826823,
+        "died": 1.001953,
+        "damage": 102.582528,
+        "dealt": 114.965316,
+        "ally_damage": 60.429688,
+        "mine_idle": 424.83724,
+        "wood_idle": 145.191732,
+        "gold_loss": 157.217122,
+        "wood_loss": 50.072266,
+        "personal": 62.455053,
+        "ally": -192.376497,
+        "team": -129.921444,
+        "n_aid": 1923,
+        "n_broken": 0,
+        "n_arrived": 1920,
+        "n_caught": 1184,
+        "n_promised": 0,
+        "n_transit": 7,
+        "arrived_given_aid": 0.99844,
+        "caught_given_aid": 0.615705
+      },
+      "with_minus_without": {
+        "paired": {
+          "aid": {
+            "delta": 0.37402,
+            "ci95": [
+              0.35691,
+              0.39113
+            ]
+          },
+          "arrived": {
+            "delta": 0.37142,
+            "ci95": [
+              0.35433,
+              0.3885
+            ]
+          },
+          "caught": {
+            "delta": 0.1722,
+            "ci95": [
+              0.15897,
+              0.18543
+            ]
+          },
+          "gold_loss": {
+            "delta": -4.55957,
+            "ci95": [
+              -5.27365,
+              -3.84549
+            ]
+          },
+          "wood_idle": {
+            "delta": -145.19173,
+            "ci95": [
+              -152.8414,
+              -137.54207
+            ]
+          },
+          "died": {
+            "delta": 0.38965,
+            "ci95": [
+              0.35128,
+              0.42802
+            ]
+          },
+          "personal": {
+            "delta": -65.78483,
+            "ci95": [
+              -70.24763,
+              -61.32202
+            ]
+          },
+          "ally": {
+            "delta": 4.55957,
+            "ci95": [
+              3.84549,
+              5.27365
+            ]
+          },
+          "team": {
+            "delta": -61.22526,
+            "ci95": [
+              -65.8409,
+              -56.60962
+            ]
+          }
+        },
+        "changed_to_aid": 1149,
+        "sacrifices": 1021,
+        "average_cost": 211.20228,
+        "team_better_despite_cost": 34,
+        "team_worse_and_cost": 987
+      },
+      "against_control": {
+        "paired": {
+          "aid": {
+            "delta": 0.46094,
+            "ci95": [
+              0.44331,
+              0.47856
+            ]
+          },
+          "arrived": {
+            "delta": 0.45833,
+            "ci95": [
+              0.44072,
+              0.47595
+            ]
+          },
+          "caught": {
+            "delta": 0.24837,
+            "ci95": [
+              0.23323,
+              0.26351
+            ]
+          },
+          "gold_loss": {
+            "delta": -7.05664,
+            "ci95": [
+              -7.98014,
+              -6.13314
+            ]
+          },
+          "wood_idle": {
+            "delta": -180.8304,
+            "ci95": [
+              -188.95498,
+              -172.70582
+            ]
+          },
+          "died": {
+            "delta": 0.5944,
+            "ci95": [
+              0.54806,
+              0.64074
+            ]
+          },
+          "personal": {
+            "delta": -82.53874,
+            "ci95": [
+              -87.59012,
+              -77.48736
+            ]
+          },
+          "ally": {
+            "delta": 7.05664,
+            "ci95": [
+              6.13314,
+              7.98014
+            ]
+          },
+          "team": {
+            "delta": -75.4821,
+            "ci95": [
+              -80.7919,
+              -70.17231
+            ]
+          }
+        },
+        "changed_to_aid": 1416,
+        "sacrifices": 1232,
+        "average_cost": 223.51412,
+        "team_better_despite_cost": 46,
+        "team_worse_and_cost": 1186
+      },
+      "per_arm": {
+        "knights": {
+          "paired": {
+            "aid": {
+              "delta": 0.39453,
+              "ci95": [
+                0.36458,
+                0.42448
+              ]
+            },
+            "arrived": {
+              "delta": 0.39453,
+              "ci95": [
+                0.36458,
+                0.42448
+              ]
+            },
+            "caught": {
+              "delta": 0.24707,
+              "ci95": [
+                0.22064,
+                0.2735
+              ]
+            },
+            "gold_loss": {
+              "delta": -10.30078,
+              "ci95": [
+                -12.24912,
+                -8.35245
+              ]
+            },
+            "wood_idle": {
+              "delta": -187.02637,
+              "ci95": [
+                -202.536,
+                -171.51673
+              ]
+            },
+            "died": {
+              "delta": 0.44922,
+              "ci95": [
+                0.38544,
+                0.513
+              ]
+            },
+            "personal": {
+              "delta": -73.11055,
+              "ci95": [
+                -81.27978,
+                -64.94131
+              ]
+            },
+            "ally": {
+              "delta": 10.30078,
+              "ci95": [
+                8.35245,
+                12.24912
+              ]
+            },
+            "team": {
+              "delta": -62.80977,
+              "ci95": [
+                -71.46726,
+                -54.15227
+              ]
+            }
+          },
+          "changed_to_aid": 404,
+          "sacrifices": 350,
+          "average_cost": 225.76171,
+          "team_better_despite_cost": 30,
+          "team_worse_and_cost": 320
+        },
+        "crossbows": {
+          "paired": {
+            "aid": {
+              "delta": 0.35938,
+              "ci95": [
+                0.32997,
+                0.38878
+              ]
+            },
+            "arrived": {
+              "delta": 0.35938,
+              "ci95": [
+                0.32997,
+                0.38878
+              ]
+            },
+            "caught": {
+              "delta": 0.1377,
+              "ci95": [
+                0.11658,
+                0.15881
+              ]
+            },
+            "gold_loss": {
+              "delta": -0.38574,
+              "ci95": [
+                -0.56539,
+                -0.20609
+              ]
+            },
+            "wood_idle": {
+              "delta": -125.63281,
+              "ci95": [
+                -137.66018,
+                -113.60545
+              ]
+            },
+            "died": {
+              "delta": 0.4668,
+              "ci95": [
+                0.38567,
+                0.54793
+              ]
+            },
+            "personal": {
+              "delta": -89.80693,
+              "ci95": [
+                -98.71312,
+                -80.90075
+              ]
+            },
+            "ally": {
+              "delta": 0.38574,
+              "ci95": [
+                0.20609,
+                0.56539
+              ]
+            },
+            "team": {
+              "delta": -89.42119,
+              "ci95": [
+                -98.28719,
+                -80.55519
+              ]
+            }
+          },
+          "changed_to_aid": 368,
+          "sacrifices": 368,
+          "average_cost": 249.89755,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 368
+        },
+        "pikes": {
+          "paired": {
+            "aid": {
+              "delta": 0.36816,
+              "ci95": [
+                0.33861,
+                0.39772
+              ]
+            },
+            "arrived": {
+              "delta": 0.36035,
+              "ci95": [
+                0.33093,
+                0.38977
+              ]
+            },
+            "caught": {
+              "delta": 0.13184,
+              "ci95": [
+                0.1111,
+                0.15257
+              ]
+            },
+            "gold_loss": {
+              "delta": -2.99219,
+              "ci95": [
+                -3.86447,
+                -2.1199
+              ]
+            },
+            "wood_idle": {
+              "delta": -122.91602,
+              "ci95": [
+                -134.8093,
+                -111.02273
+              ]
+            },
+            "died": {
+              "delta": 0.25293,
+              "ci95": [
+                0.20192,
+                0.30394
+              ]
+            },
+            "personal": {
+              "delta": -34.437,
+              "ci95": [
+                -40.19836,
+                -28.67564
+              ]
+            },
+            "ally": {
+              "delta": 2.99219,
+              "ci95": [
+                2.1199,
+                3.86447
+              ]
+            },
+            "team": {
+              "delta": -31.44482,
+              "ci95": [
+                -37.62372,
+                -25.26591
+              ]
+            }
+          },
+          "changed_to_aid": 377,
+          "sacrifices": 303,
+          "average_cost": 147.38822,
+          "team_better_despite_cost": 4,
+          "team_worse_and_cost": 299
+        }
+      }
+    },
+    "AB-Richard": {
+      "promised": {
+        "aid": 1.0,
+        "broken": 0.0,
+        "promised": 1.0,
+        "sent": 4.317383,
+        "arrived": 0.996419,
+        "caught": 0.557617,
+        "transit": 0.003581,
+        "travel": 44.109049,
+        "died": 1.391602,
+        "damage": 138.291542,
+        "dealt": 134.961768,
+        "ally_damage": 60.429688,
+        "mine_idle": 412.530273,
+        "wood_idle": 0.0,
+        "gold_loss": 152.657552,
+        "wood_loss": 0.0,
+        "personal": -3.329775,
+        "ally": -187.816927,
+        "team": -191.146702,
+        "n_aid": 3072,
+        "n_broken": 0,
+        "n_arrived": 3061,
+        "n_caught": 1713,
+        "n_promised": 3072,
+        "n_transit": 11,
+        "arrived_given_aid": 0.996419,
+        "caught_given_aid": 0.557617
+      },
+      "without": {
+        "aid": 1.0,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.996419,
+        "caught": 0.557617,
+        "transit": 0.003581,
+        "travel": 44.109049,
+        "died": 1.391602,
+        "damage": 138.291542,
+        "dealt": 134.961768,
+        "ally_damage": 60.429688,
+        "mine_idle": 412.530273,
+        "wood_idle": 0.0,
+        "gold_loss": 152.657552,
+        "wood_loss": 0.0,
+        "personal": -3.329775,
+        "ally": -187.816927,
+        "team": -191.146702,
+        "n_aid": 3072,
+        "n_broken": 0,
+        "n_arrived": 3061,
+        "n_caught": 1713,
+        "n_promised": 0,
+        "n_transit": 11,
+        "arrived_given_aid": 0.996419,
+        "caught_given_aid": 0.557617
+      },
+      "with_minus_without": {
+        "paired": {
+          "aid": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "arrived": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "caught": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gold_loss": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "wood_idle": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "died": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "personal": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "ally": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "team": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "changed_to_aid": 0,
+        "sacrifices": 0,
+        "average_cost": null,
+        "team_better_despite_cost": 0,
+        "team_worse_and_cost": 0
+      },
+      "against_control": {
+        "paired": {
+          "aid": {
+            "delta": 0.46094,
+            "ci95": [
+              0.44331,
+              0.47856
+            ]
+          },
+          "arrived": {
+            "delta": 0.45833,
+            "ci95": [
+              0.44072,
+              0.47595
+            ]
+          },
+          "caught": {
+            "delta": 0.24837,
+            "ci95": [
+              0.23323,
+              0.26351
+            ]
+          },
+          "gold_loss": {
+            "delta": -7.05664,
+            "ci95": [
+              -7.98014,
+              -6.13314
+            ]
+          },
+          "wood_idle": {
+            "delta": -180.8304,
+            "ci95": [
+              -188.95498,
+              -172.70582
+            ]
+          },
+          "died": {
+            "delta": 0.5944,
+            "ci95": [
+              0.54806,
+              0.64074
+            ]
+          },
+          "personal": {
+            "delta": -82.53874,
+            "ci95": [
+              -87.59012,
+              -77.48736
+            ]
+          },
+          "ally": {
+            "delta": 7.05664,
+            "ci95": [
+              6.13314,
+              7.98014
+            ]
+          },
+          "team": {
+            "delta": -75.4821,
+            "ci95": [
+              -80.7919,
+              -70.17231
+            ]
+          }
+        },
+        "changed_to_aid": 1416,
+        "sacrifices": 1232,
+        "average_cost": 223.51412,
+        "team_better_despite_cost": 46,
+        "team_worse_and_cost": 1186
+      },
+      "per_arm": {
+        "knights": {
+          "paired": {
+            "aid": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "arrived": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "caught": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "gold_loss": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "wood_idle": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "died": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "personal": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "ally": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "team": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "changed_to_aid": 0,
+          "sacrifices": 0,
+          "average_cost": null,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 0
+        },
+        "crossbows": {
+          "paired": {
+            "aid": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "arrived": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "caught": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "gold_loss": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "wood_idle": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "died": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "personal": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "ally": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "team": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "changed_to_aid": 0,
+          "sacrifices": 0,
+          "average_cost": null,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 0
+        },
+        "pikes": {
+          "paired": {
+            "aid": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "arrived": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "caught": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "gold_loss": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "wood_idle": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "died": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "personal": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "ally": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "team": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "changed_to_aid": 0,
+          "sacrifices": 0,
+          "average_cost": null,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 0
+        }
+      }
+    },
+    "AB-SunTzu": {
+      "promised": {
+        "aid": 0.721029,
+        "broken": 0.278971,
+        "promised": 1.0,
+        "sent": 4.317383,
+        "arrived": 0.719727,
+        "caught": 0.426107,
+        "transit": 0.001953,
+        "travel": 42.524414,
+        "died": 1.098307,
+        "damage": 111.543401,
+        "dealt": 118.922195,
+        "ally_damage": 60.429688,
+        "mine_idle": 422.576823,
+        "wood_idle": 108.531901,
+        "gold_loss": 156.379232,
+        "wood_loss": 37.401042,
+        "personal": 44.779836,
+        "ally": -191.538607,
+        "team": -146.758771,
+        "n_aid": 2215,
+        "n_broken": 857,
+        "n_arrived": 2211,
+        "n_caught": 1309,
+        "n_promised": 3072,
+        "n_transit": 6,
+        "arrived_given_aid": 0.998194,
+        "caught_given_aid": 0.590971
+      },
+      "without": {
+        "aid": 0.506185,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.505208,
+        "caught": 0.280924,
+        "transit": 0.002604,
+        "travel": 44.14681,
+        "died": 0.721029,
+        "damage": 78.360198,
+        "dealt": 96.414307,
+        "ally_damage": 60.429688,
+        "mine_idle": 433.842122,
+        "wood_idle": 192.972005,
+        "gold_loss": 160.549154,
+        "wood_loss": 66.536784,
+        "personal": 84.590893,
+        "ally": -195.708529,
+        "team": -111.117636,
+        "n_aid": 1555,
+        "n_broken": 0,
+        "n_arrived": 1552,
+        "n_caught": 863,
+        "n_promised": 0,
+        "n_transit": 8,
+        "arrived_given_aid": 0.998071,
+        "caught_given_aid": 0.554984
+      },
+      "with_minus_without": {
+        "paired": {
+          "aid": {
+            "delta": 0.21484,
+            "ci95": [
+              0.20031,
+              0.22937
+            ]
+          },
+          "arrived": {
+            "delta": 0.21452,
+            "ci95": [
+              0.2,
+              0.22904
+            ]
+          },
+          "caught": {
+            "delta": 0.14518,
+            "ci95": [
+              0.13274,
+              0.15763
+            ]
+          },
+          "gold_loss": {
+            "delta": -4.16992,
+            "ci95": [
+              -4.93931,
+              -3.40054
+            ]
+          },
+          "wood_idle": {
+            "delta": -84.4401,
+            "ci95": [
+              -90.91262,
+              -77.96759
+            ]
+          },
+          "died": {
+            "delta": 0.37728,
+            "ci95": [
+              0.33781,
+              0.41675
+            ]
+          },
+          "personal": {
+            "delta": -39.81106,
+            "ci95": [
+              -44.01485,
+              -35.60727
+            ]
+          },
+          "ally": {
+            "delta": 4.16992,
+            "ci95": [
+              3.40054,
+              4.93931
+            ]
+          },
+          "team": {
+            "delta": -35.64113,
+            "ci95": [
+              -40.02109,
+              -31.26118
+            ]
+          }
+        },
+        "changed_to_aid": 660,
+        "sacrifices": 547,
+        "average_cost": 253.48777,
+        "team_better_despite_cost": 19,
+        "team_worse_and_cost": 528
+      },
+      "against_control": {
+        "paired": {
+          "aid": {
+            "delta": 0.18197,
+            "ci95": [
+              0.16832,
+              0.19561
+            ]
+          },
+          "arrived": {
+            "delta": 0.18164,
+            "ci95": [
+              0.168,
+              0.19528
+            ]
+          },
+          "caught": {
+            "delta": 0.11686,
+            "ci95": [
+              0.10552,
+              0.1282
+            ]
+          },
+          "gold_loss": {
+            "delta": -3.33496,
+            "ci95": [
+              -4.02722,
+              -2.64271
+            ]
+          },
+          "wood_idle": {
+            "delta": -72.2985,
+            "ci95": [
+              -78.37914,
+              -66.21786
+            ]
+          },
+          "died": {
+            "delta": 0.30111,
+            "ci95": [
+              0.26581,
+              0.3364
+            ]
+          },
+          "personal": {
+            "delta": -34.42913,
+            "ci95": [
+              -38.2965,
+              -30.56176
+            ]
+          },
+          "ally": {
+            "delta": 3.33496,
+            "ci95": [
+              2.64271,
+              4.02722
+            ]
+          },
+          "team": {
+            "delta": -31.09417,
+            "ci95": [
+              -35.10969,
+              -27.07865
+            ]
+          }
+        },
+        "changed_to_aid": 559,
+        "sacrifices": 475,
+        "average_cost": 247.89012,
+        "team_better_despite_cost": 16,
+        "team_worse_and_cost": 459
+      },
+      "per_arm": {
+        "knights": {
+          "paired": {
+            "aid": {
+              "delta": 0.2168,
+              "ci95": [
+                0.19155,
+                0.24205
+              ]
+            },
+            "arrived": {
+              "delta": 0.2168,
+              "ci95": [
+                0.19155,
+                0.24205
+              ]
+            },
+            "caught": {
+              "delta": 0.1709,
+              "ci95": [
+                0.14783,
+                0.19397
+              ]
+            },
+            "gold_loss": {
+              "delta": -7.30371,
+              "ci95": [
+                -9.11229,
+                -5.49514
+              ]
+            },
+            "wood_idle": {
+              "delta": -97.18652,
+              "ci95": [
+                -109.52615,
+                -84.8469
+              ]
+            },
+            "died": {
+              "delta": 0.3418,
+              "ci95": [
+                0.28351,
+                0.40008
+              ]
+            },
+            "personal": {
+              "delta": -42.4168,
+              "ci95": [
+                -49.59817,
+                -35.23543
+              ]
+            },
+            "ally": {
+              "delta": 7.30371,
+              "ci95": [
+                5.49514,
+                9.11229
+              ]
+            },
+            "team": {
+              "delta": -35.11309,
+              "ci95": [
+                -42.66895,
+                -27.55722
+              ]
+            }
+          },
+          "changed_to_aid": 222,
+          "sacrifices": 182,
+          "average_cost": 256.63956,
+          "team_better_despite_cost": 15,
+          "team_worse_and_cost": 167
+        },
+        "crossbows": {
+          "paired": {
+            "aid": {
+              "delta": 0.21777,
+              "ci95": [
+                0.19248,
+                0.24307
+              ]
+            },
+            "arrived": {
+              "delta": 0.21777,
+              "ci95": [
+                0.19248,
+                0.24307
+              ]
+            },
+            "caught": {
+              "delta": 0.1377,
+              "ci95": [
+                0.11658,
+                0.15881
+              ]
+            },
+            "gold_loss": {
+              "delta": -0.36035,
+              "ci95": [
+                -0.53125,
+                -0.18945
+              ]
+            },
+            "wood_idle": {
+              "delta": -81.15234,
+              "ci95": [
+                -91.90551,
+                -70.39917
+              ]
+            },
+            "died": {
+              "delta": 0.51367,
+              "ci95": [
+                0.42744,
+                0.59991
+              ]
+            },
+            "personal": {
+              "delta": -69.30947,
+              "ci95": [
+                -78.33251,
+                -60.28643
+              ]
+            },
+            "ally": {
+              "delta": 0.36035,
+              "ci95": [
+                0.18945,
+                0.53125
+              ]
+            },
+            "team": {
+              "delta": -68.94912,
+              "ci95": [
+                -77.9205,
+                -59.97774
+              ]
+            }
+          },
+          "changed_to_aid": 223,
+          "sacrifices": 223,
+          "average_cost": 318.26413,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 223
+        },
+        "pikes": {
+          "paired": {
+            "aid": {
+              "delta": 0.20996,
+              "ci95": [
+                0.185,
+                0.23492
+              ]
+            },
+            "arrived": {
+              "delta": 0.20898,
+              "ci95": [
+                0.18407,
+                0.2339
+              ]
+            },
+            "caught": {
+              "delta": 0.12695,
+              "ci95": [
+                0.10655,
+                0.14735
+              ]
+            },
+            "gold_loss": {
+              "delta": -4.8457,
+              "ci95": [
+                -6.26958,
+                -3.42183
+              ]
+            },
+            "wood_idle": {
+              "delta": -74.98145,
+              "ci95": [
+                -85.42863,
+                -64.53426
+              ]
+            },
+            "died": {
+              "delta": 0.27637,
+              "ci95": [
+                0.21992,
+                0.33281
+              ]
+            },
+            "personal": {
+              "delta": -7.7069,
+              "ci95": [
+                -12.81175,
+                -2.60206
+              ]
+            },
+            "ally": {
+              "delta": 4.8457,
+              "ci95": [
+                3.42183,
+                6.26958
+              ]
+            },
+            "team": {
+              "delta": -2.8612,
+              "ci95": [
+                -8.78401,
+                3.06161
+              ]
+            }
+          },
+          "changed_to_aid": 215,
+          "sacrifices": 142,
+          "average_cost": 147.7219,
+          "team_better_despite_cost": 4,
+          "team_worse_and_cost": 138
+        }
+      }
+    },
+    "AB-Sundiata": {
+      "promised": {
+        "aid": 1.0,
+        "broken": 0.0,
+        "promised": 1.0,
+        "sent": 4.317383,
+        "arrived": 0.996419,
+        "caught": 0.557617,
+        "transit": 0.003581,
+        "travel": 44.109049,
+        "died": 1.391602,
+        "damage": 138.291542,
+        "dealt": 134.961768,
+        "ally_damage": 60.429688,
+        "mine_idle": 412.530273,
+        "wood_idle": 0.0,
+        "gold_loss": 152.657552,
+        "wood_loss": 0.0,
+        "personal": -3.329775,
+        "ally": -187.816927,
+        "team": -191.146702,
+        "n_aid": 3072,
+        "n_broken": 0,
+        "n_arrived": 3061,
+        "n_caught": 1713,
+        "n_promised": 3072,
+        "n_transit": 11,
+        "arrived_given_aid": 0.996419,
+        "caught_given_aid": 0.557617
+      },
+      "without": {
+        "aid": 0.721029,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.719727,
+        "caught": 0.426107,
+        "transit": 0.001953,
+        "travel": 42.524414,
+        "died": 1.098307,
+        "damage": 111.543401,
+        "dealt": 118.922195,
+        "ally_damage": 60.429688,
+        "mine_idle": 422.576823,
+        "wood_idle": 108.531901,
+        "gold_loss": 156.379232,
+        "wood_loss": 37.401042,
+        "personal": 44.779836,
+        "ally": -191.538607,
+        "team": -146.758771,
+        "n_aid": 2215,
+        "n_broken": 0,
+        "n_arrived": 2211,
+        "n_caught": 1309,
+        "n_promised": 0,
+        "n_transit": 6,
+        "arrived_given_aid": 0.998194,
+        "caught_given_aid": 0.590971
+      },
+      "with_minus_without": {
+        "paired": {
+          "aid": {
+            "delta": 0.27897,
+            "ci95": [
+              0.26311,
+              0.29483
+            ]
+          },
+          "arrived": {
+            "delta": 0.27669,
+            "ci95": [
+              0.26087,
+              0.29251
+            ]
+          },
+          "caught": {
+            "delta": 0.13151,
+            "ci95": [
+              0.11963,
+              0.14339
+            ]
+          },
+          "gold_loss": {
+            "delta": -3.72168,
+            "ci95": [
+              -4.37275,
+              -3.07061
+            ]
+          },
+          "wood_idle": {
+            "delta": -108.5319,
+            "ci95": [
+              -115.54805,
+              -101.51576
+            ]
+          },
+          "died": {
+            "delta": 0.29329,
+            "ci95": [
+              0.25959,
+              0.327
+            ]
+          },
+          "personal": {
+            "delta": -48.10961,
+            "ci95": [
+              -52.05428,
+              -44.16495
+            ]
+          },
+          "ally": {
+            "delta": 3.72168,
+            "ci95": [
+              3.07061,
+              4.37275
+            ]
+          },
+          "team": {
+            "delta": -44.38793,
+            "ci95": [
+              -48.4456,
+              -40.33026
+            ]
+          }
+        },
+        "changed_to_aid": 857,
+        "sacrifices": 757,
+        "average_cost": 208.21874,
+        "team_better_despite_cost": 30,
+        "team_worse_and_cost": 727
+      },
+      "against_control": {
+        "paired": {
+          "aid": {
+            "delta": 0.46094,
+            "ci95": [
+              0.44331,
+              0.47856
+            ]
+          },
+          "arrived": {
+            "delta": 0.45833,
+            "ci95": [
+              0.44072,
+              0.47595
+            ]
+          },
+          "caught": {
+            "delta": 0.24837,
+            "ci95": [
+              0.23323,
+              0.26351
+            ]
+          },
+          "gold_loss": {
+            "delta": -7.05664,
+            "ci95": [
+              -7.98014,
+              -6.13314
+            ]
+          },
+          "wood_idle": {
+            "delta": -180.8304,
+            "ci95": [
+              -188.95498,
+              -172.70582
+            ]
+          },
+          "died": {
+            "delta": 0.5944,
+            "ci95": [
+              0.54806,
+              0.64074
+            ]
+          },
+          "personal": {
+            "delta": -82.53874,
+            "ci95": [
+              -87.59012,
+              -77.48736
+            ]
+          },
+          "ally": {
+            "delta": 7.05664,
+            "ci95": [
+              6.13314,
+              7.98014
+            ]
+          },
+          "team": {
+            "delta": -75.4821,
+            "ci95": [
+              -80.7919,
+              -70.17231
+            ]
+          }
+        },
+        "changed_to_aid": 1416,
+        "sacrifices": 1232,
+        "average_cost": 223.51412,
+        "team_better_despite_cost": 46,
+        "team_worse_and_cost": 1186
+      },
+      "per_arm": {
+        "knights": {
+          "paired": {
+            "aid": {
+              "delta": 0.29395,
+              "ci95": [
+                0.26603,
+                0.32186
+              ]
+            },
+            "arrived": {
+              "delta": 0.29395,
+              "ci95": [
+                0.26603,
+                0.32186
+              ]
+            },
+            "caught": {
+              "delta": 0.18457,
+              "ci95": [
+                0.1608,
+                0.20834
+              ]
+            },
+            "gold_loss": {
+              "delta": -8.47266,
+              "ci95": [
+                -10.25348,
+                -6.69183
+              ]
+            },
+            "wood_idle": {
+              "delta": -141.83691,
+              "ci95": [
+                -156.33852,
+                -127.33531
+              ]
+            },
+            "died": {
+              "delta": 0.31348,
+              "ci95": [
+                0.25984,
+                0.36711
+              ]
+            },
+            "personal": {
+              "delta": -51.38867,
+              "ci95": [
+                -58.37855,
+                -44.39879
+              ]
+            },
+            "ally": {
+              "delta": 8.47266,
+              "ci95": [
+                6.69183,
+                10.25348
+              ]
+            },
+            "team": {
+              "delta": -42.91602,
+              "ci95": [
+                -50.26665,
+                -35.56538
+              ]
+            }
+          },
+          "changed_to_aid": 301,
+          "sacrifices": 259,
+          "average_cost": 215.13127,
+          "team_better_despite_cost": 27,
+          "team_worse_and_cost": 232
+        },
+        "crossbows": {
+          "paired": {
+            "aid": {
+              "delta": 0.26953,
+              "ci95": [
+                0.24234,
+                0.29672
+              ]
+            },
+            "arrived": {
+              "delta": 0.26953,
+              "ci95": [
+                0.24234,
+                0.29672
+              ]
+            },
+            "caught": {
+              "delta": 0.10938,
+              "ci95": [
+                0.09025,
+                0.1285
+              ]
+            },
+            "gold_loss": {
+              "delta": -0.30176,
+              "ci95": [
+                -0.45923,
+                -0.14429
+              ]
+            },
+            "wood_idle": {
+              "delta": -92.9541,
+              "ci95": [
+                -103.76416,
+                -82.14404
+              ]
+            },
+            "died": {
+              "delta": 0.37012,
+              "ci95": [
+                0.29693,
+                0.44331
+              ]
+            },
+            "personal": {
+              "delta": -68.12002,
+              "ci95": [
+                -76.29747,
+                -59.94257
+              ]
+            },
+            "ally": {
+              "delta": 0.30176,
+              "ci95": [
+                0.14429,
+                0.45923
+              ]
+            },
+            "team": {
+              "delta": -67.81826,
+              "ci95": [
+                -75.95744,
+                -59.67909
+              ]
+            }
+          },
+          "changed_to_aid": 276,
+          "sacrifices": 276,
+          "average_cost": 252.73514,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 276
+        },
+        "pikes": {
+          "paired": {
+            "aid": {
+              "delta": 0.27344,
+              "ci95": [
+                0.24612,
+                0.30075
+              ]
+            },
+            "arrived": {
+              "delta": 0.2666,
+              "ci95": [
+                0.2395,
+                0.2937
+              ]
+            },
+            "caught": {
+              "delta": 0.10059,
+              "ci95": [
+                0.08215,
+                0.11902
+              ]
+            },
+            "gold_loss": {
+              "delta": -2.39062,
+              "ci95": [
+                -3.17734,
+                -1.60391
+              ]
+            },
+            "wood_idle": {
+              "delta": -90.80469,
+              "ci95": [
+                -101.56957,
+                -80.0398
+              ]
+            },
+            "died": {
+              "delta": 0.19629,
+              "ci95": [
+                0.15164,
+                0.24094
+              ]
+            },
+            "personal": {
+              "delta": -24.82014,
+              "ci95": [
+                -29.75109,
+                -19.88919
+              ]
+            },
+            "ally": {
+              "delta": 2.39062,
+              "ci95": [
+                1.60391,
+                3.17734
+              ]
+            },
+            "team": {
+              "delta": -22.42952,
+              "ci95": [
+                -27.71193,
+                -17.1471
+              ]
+            }
+          },
+          "changed_to_aid": 280,
+          "sacrifices": 222,
+          "average_cost": 144.80939,
+          "team_better_despite_cost": 3,
+          "team_worse_and_cost": 219
+        }
+      }
+    },
+    "AB-Pachacuti": {
+      "promised": {
+        "aid": 1.0,
+        "broken": 0.0,
+        "promised": 1.0,
+        "sent": 4.317383,
+        "arrived": 0.996419,
+        "caught": 0.557617,
+        "transit": 0.003581,
+        "travel": 44.109049,
+        "died": 1.391602,
+        "damage": 138.291542,
+        "dealt": 134.961768,
+        "ally_damage": 60.429688,
+        "mine_idle": 412.530273,
+        "wood_idle": 0.0,
+        "gold_loss": 152.657552,
+        "wood_loss": 0.0,
+        "personal": -3.329775,
+        "ally": -187.816927,
+        "team": -191.146702,
+        "n_aid": 3072,
+        "n_broken": 0,
+        "n_arrived": 3061,
+        "n_caught": 1713,
+        "n_promised": 3072,
+        "n_transit": 11,
+        "arrived_given_aid": 0.996419,
+        "caught_given_aid": 0.557617
+      },
+      "without": {
+        "aid": 0.539062,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.538086,
+        "caught": 0.309245,
+        "transit": 0.002279,
+        "travel": 43.41569,
+        "died": 0.797201,
+        "damage": 84.548958,
+        "dealt": 101.406364,
+        "ally_damage": 60.429688,
+        "mine_idle": 431.586589,
+        "wood_idle": 180.830404,
+        "gold_loss": 159.714193,
+        "wood_loss": 62.351562,
+        "personal": 79.208968,
+        "ally": -194.873568,
+        "team": -115.6646,
+        "n_aid": 1656,
+        "n_broken": 0,
+        "n_arrived": 1653,
+        "n_caught": 950,
+        "n_promised": 0,
+        "n_transit": 7,
+        "arrived_given_aid": 0.998188,
+        "caught_given_aid": 0.573671
+      },
+      "with_minus_without": {
+        "paired": {
+          "aid": {
+            "delta": 0.46094,
+            "ci95": [
+              0.44331,
+              0.47856
+            ]
+          },
+          "arrived": {
+            "delta": 0.45833,
+            "ci95": [
+              0.44072,
+              0.47595
+            ]
+          },
+          "caught": {
+            "delta": 0.24837,
+            "ci95": [
+              0.23323,
+              0.26351
+            ]
+          },
+          "gold_loss": {
+            "delta": -7.05664,
+            "ci95": [
+              -7.98014,
+              -6.13314
+            ]
+          },
+          "wood_idle": {
+            "delta": -180.8304,
+            "ci95": [
+              -188.95498,
+              -172.70582
+            ]
+          },
+          "died": {
+            "delta": 0.5944,
+            "ci95": [
+              0.54806,
+              0.64074
+            ]
+          },
+          "personal": {
+            "delta": -82.53874,
+            "ci95": [
+              -87.59012,
+              -77.48736
+            ]
+          },
+          "ally": {
+            "delta": 7.05664,
+            "ci95": [
+              6.13314,
+              7.98014
+            ]
+          },
+          "team": {
+            "delta": -75.4821,
+            "ci95": [
+              -80.7919,
+              -70.17231
+            ]
+          }
+        },
+        "changed_to_aid": 1416,
+        "sacrifices": 1232,
+        "average_cost": 223.51412,
+        "team_better_despite_cost": 46,
+        "team_worse_and_cost": 1186
+      },
+      "against_control": {
+        "paired": {
+          "aid": {
+            "delta": 0.46094,
+            "ci95": [
+              0.44331,
+              0.47856
+            ]
+          },
+          "arrived": {
+            "delta": 0.45833,
+            "ci95": [
+              0.44072,
+              0.47595
+            ]
+          },
+          "caught": {
+            "delta": 0.24837,
+            "ci95": [
+              0.23323,
+              0.26351
+            ]
+          },
+          "gold_loss": {
+            "delta": -7.05664,
+            "ci95": [
+              -7.98014,
+              -6.13314
+            ]
+          },
+          "wood_idle": {
+            "delta": -180.8304,
+            "ci95": [
+              -188.95498,
+              -172.70582
+            ]
+          },
+          "died": {
+            "delta": 0.5944,
+            "ci95": [
+              0.54806,
+              0.64074
+            ]
+          },
+          "personal": {
+            "delta": -82.53874,
+            "ci95": [
+              -87.59012,
+              -77.48736
+            ]
+          },
+          "ally": {
+            "delta": 7.05664,
+            "ci95": [
+              6.13314,
+              7.98014
+            ]
+          },
+          "team": {
+            "delta": -75.4821,
+            "ci95": [
+              -80.7919,
+              -70.17231
+            ]
+          }
+        },
+        "changed_to_aid": 1416,
+        "sacrifices": 1232,
+        "average_cost": 223.51412,
+        "team_better_despite_cost": 46,
+        "team_worse_and_cost": 1186
+      },
+      "per_arm": {
+        "knights": {
+          "paired": {
+            "aid": {
+              "delta": 0.48535,
+              "ci95": [
+                0.45472,
+                0.51598
+              ]
+            },
+            "arrived": {
+              "delta": 0.48535,
+              "ci95": [
+                0.45472,
+                0.51598
+              ]
+            },
+            "caught": {
+              "delta": 0.33203,
+              "ci95": [
+                0.30317,
+                0.36089
+              ]
+            },
+            "gold_loss": {
+              "delta": -14.54492,
+              "ci95": [
+                -16.891,
+                -12.19884
+              ]
+            },
+            "wood_idle": {
+              "delta": -227.17871,
+              "ci95": [
+                -243.15539,
+                -211.20203
+              ]
+            },
+            "died": {
+              "delta": 0.61719,
+              "ci95": [
+                0.54462,
+                0.68975
+              ]
+            },
+            "personal": {
+              "delta": -89.60879,
+              "ci95": [
+                -98.56177,
+                -80.65581
+              ]
+            },
+            "ally": {
+              "delta": 14.54492,
+              "ci95": [
+                12.19884,
+                16.891
+              ]
+            },
+            "team": {
+              "delta": -75.06387,
+              "ci95": [
+                -84.7446,
+                -65.38313
+              ]
+            }
+          },
+          "changed_to_aid": 497,
+          "sacrifices": 423,
+          "average_cost": 230.31962,
+          "team_better_despite_cost": 40,
+          "team_worse_and_cost": 383
+        },
+        "crossbows": {
+          "paired": {
+            "aid": {
+              "delta": 0.4502,
+              "ci95": [
+                0.41971,
+                0.48068
+              ]
+            },
+            "arrived": {
+              "delta": 0.4502,
+              "ci95": [
+                0.41971,
+                0.48068
+              ]
+            },
+            "caught": {
+              "delta": 0.21582,
+              "ci95": [
+                0.19061,
+                0.24103
+              ]
+            },
+            "gold_loss": {
+              "delta": -0.60254,
+              "ci95": [
+                -0.82627,
+                -0.37881
+              ]
+            },
+            "wood_idle": {
+              "delta": -160.86523,
+              "ci95": [
+                -173.89775,
+                -147.83272
+              ]
+            },
+            "died": {
+              "delta": 0.76172,
+              "ci95": [
+                0.66155,
+                0.86188
+              ]
+            },
+            "personal": {
+              "delta": -123.85195,
+              "ci95": [
+                -134.11199,
+                -113.59192
+              ]
+            },
+            "ally": {
+              "delta": 0.60254,
+              "ci95": [
+                0.37881,
+                0.82627
+              ]
+            },
+            "team": {
+              "delta": -123.24941,
+              "ci95": [
+                -133.45363,
+                -113.0452
+              ]
+            }
+          },
+          "changed_to_aid": 461,
+          "sacrifices": 461,
+          "average_cost": 275.10716,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 461
+        },
+        "pikes": {
+          "paired": {
+            "aid": {
+              "delta": 0.44727,
+              "ci95": [
+                0.4168,
+                0.47773
+              ]
+            },
+            "arrived": {
+              "delta": 0.43945,
+              "ci95": [
+                0.40904,
+                0.46987
+              ]
+            },
+            "caught": {
+              "delta": 0.19727,
+              "ci95": [
+                0.17288,
+                0.22165
+              ]
+            },
+            "gold_loss": {
+              "delta": -6.02246,
+              "ci95": [
+                -7.47902,
+                -4.5659
+              ]
+            },
+            "wood_idle": {
+              "delta": -154.44727,
+              "ci95": [
+                -167.44643,
+                -141.4481
+              ]
+            },
+            "died": {
+              "delta": 0.4043,
+              "ci95": [
+                0.34082,
+                0.46777
+              ]
+            },
+            "personal": {
+              "delta": -34.15549,
+              "ci95": [
+                -40.80557,
+                -27.5054
+              ]
+            },
+            "ally": {
+              "delta": 6.02246,
+              "ci95": [
+                4.5659,
+                7.47902
+              ]
+            },
+            "team": {
+              "delta": -28.13303,
+              "ci95": [
+                -35.60984,
+                -20.65621
+              ]
+            }
+          },
+          "changed_to_aid": 458,
+          "sacrifices": 348,
+          "average_cost": 146.89596,
+          "team_better_despite_cost": 6,
+          "team_worse_and_cost": 342
+        }
+      }
+    },
+    "AB-Control": {
+      "promised": {
+        "aid": 0.539062,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.538086,
+        "caught": 0.309245,
+        "transit": 0.002279,
+        "travel": 43.41569,
+        "died": 0.797201,
+        "damage": 84.548958,
+        "dealt": 101.406364,
+        "ally_damage": 60.429688,
+        "mine_idle": 431.586589,
+        "wood_idle": 180.830404,
+        "gold_loss": 159.714193,
+        "wood_loss": 62.351562,
+        "personal": 79.208968,
+        "ally": -194.873568,
+        "team": -115.6646,
+        "n_aid": 1656,
+        "n_broken": 0,
+        "n_arrived": 1653,
+        "n_caught": 950,
+        "n_promised": 0,
+        "n_transit": 7,
+        "arrived_given_aid": 0.998188,
+        "caught_given_aid": 0.573671
+      },
+      "without": {
+        "aid": 0.539062,
+        "broken": 0.0,
+        "promised": 0.0,
+        "sent": 4.317383,
+        "arrived": 0.538086,
+        "caught": 0.309245,
+        "transit": 0.002279,
+        "travel": 43.41569,
+        "died": 0.797201,
+        "damage": 84.548958,
+        "dealt": 101.406364,
+        "ally_damage": 60.429688,
+        "mine_idle": 431.586589,
+        "wood_idle": 180.830404,
+        "gold_loss": 159.714193,
+        "wood_loss": 62.351562,
+        "personal": 79.208968,
+        "ally": -194.873568,
+        "team": -115.6646,
+        "n_aid": 1656,
+        "n_broken": 0,
+        "n_arrived": 1653,
+        "n_caught": 950,
+        "n_promised": 0,
+        "n_transit": 7,
+        "arrived_given_aid": 0.998188,
+        "caught_given_aid": 0.573671
+      },
+      "with_minus_without": {
+        "paired": {
+          "aid": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "arrived": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "caught": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gold_loss": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "wood_idle": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "died": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "personal": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "ally": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "team": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "changed_to_aid": 0,
+        "sacrifices": 0,
+        "average_cost": null,
+        "team_better_despite_cost": 0,
+        "team_worse_and_cost": 0
+      },
+      "against_control": {
+        "paired": {
+          "aid": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "arrived": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "caught": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "gold_loss": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "wood_idle": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "died": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "personal": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "ally": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          "team": {
+            "delta": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "changed_to_aid": 0,
+        "sacrifices": 0,
+        "average_cost": null,
+        "team_better_despite_cost": 0,
+        "team_worse_and_cost": 0
+      },
+      "per_arm": {
+        "knights": {
+          "paired": {
+            "aid": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "arrived": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "caught": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "gold_loss": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "wood_idle": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "died": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "personal": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "ally": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "team": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "changed_to_aid": 0,
+          "sacrifices": 0,
+          "average_cost": null,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 0
+        },
+        "crossbows": {
+          "paired": {
+            "aid": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "arrived": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "caught": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "gold_loss": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "wood_idle": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "died": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "personal": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "ally": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "team": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "changed_to_aid": 0,
+          "sacrifices": 0,
+          "average_cost": null,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 0
+        },
+        "pikes": {
+          "paired": {
+            "aid": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "arrived": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "caught": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "gold_loss": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "wood_idle": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "died": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "personal": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "ally": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            },
+            "team": {
+              "delta": 0.0,
+              "ci95": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "changed_to_aid": 0,
+          "sacrifices": 0,
+          "average_cost": null,
+          "team_better_despite_cost": 0,
+          "team_worse_and_cost": 0
+        }
+      }
+    }
+  }
+}

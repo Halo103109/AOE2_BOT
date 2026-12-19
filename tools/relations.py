@@ -196,7 +196,8 @@ def select_ally(program, captain):
         tie_break(program, facts, i)
         program.rule([*facts, test(DISTANCE, '<=', 28)], [increment(POWER, 2*STRIDE)])
         for trust in (1, 2):
-            program.rule([*facts, isg(m.trust, trust)], [increment(POWER, trust*STRIDE)])
+            program.rule([*facts, isg(m.trust, trust)],
+                         [increment(POWER, trust*STRIDE*captain.tactics.gratitude)])
         if captain.honor:
             program.rule([*facts, live(m.oath)], [increment(POWER, captain.honor*STRIDE)])
         program.rule([*facts, compare(POWER, '>', AID)],

@@ -1,0 +1,411 @@
+{
+  "archives": [
+    "d357a01c7d98413daa5e11a2f81996a0f7e061b6c000d94a531cc5ef482cc20e",
+    "381180b01cf75ab0f5f34b5b0ecd775d486ffa357e3ba2df1142e2ab19fce93b"
+  ],
+  "random": {
+    "n": 2048,
+    "seed": 992401,
+    "orders": {
+      "AB-Khan": [
+        870,
+        440,
+        485,
+        253
+      ],
+      "AB-Saladin": [
+        886,
+        277,
+        650,
+        235
+      ],
+      "AB-Richard": [
+        990,
+        0,
+        695,
+        363
+      ],
+      "AB-SunTzu": [
+        1136,
+        310,
+        565,
+        37
+      ],
+      "AB-Sundiata": [
+        956,
+        256,
+        670,
+        166
+      ],
+      "AB-Pachacuti": [
+        929,
+        287,
+        639,
+        193
+      ],
+      "AB-Control": [
+        848,
+        433,
+        519,
+        248
+      ]
+    }
+  },
+  "rooms": {
+    "duel": {
+      "seed": 992501,
+      "n": 128,
+      "teams": [
+        0,
+        1
+      ],
+      "external": [
+        0
+      ],
+      "attacked": [
+        1
+      ],
+      "commanders": {
+        "1": "AB-Saladin"
+      },
+      "probes": 896,
+      "alarms": 0,
+      "orders": 0,
+      "between": 0
+    },
+    "two_vs_one": {
+      "seed": 992502,
+      "n": 128,
+      "teams": [
+        0,
+        0,
+        1
+      ],
+      "external": [
+        0,
+        1
+      ],
+      "attacked": [
+        2
+      ],
+      "commanders": {
+        "2": "AB-SunTzu"
+      },
+      "probes": 896,
+      "alarms": 0,
+      "orders": 0,
+      "between": 0
+    },
+    "partner": {
+      "seed": 992503,
+      "n": 128,
+      "teams": [
+        0,
+        1,
+        0
+      ],
+      "external": [
+        0
+      ],
+      "attacked": [
+        0
+      ],
+      "commanders": {
+        "1": "AB-SunTzu",
+        "2": "AB-Sundiata"
+      },
+      "probes": 1792,
+      "alarms": 128,
+      "orders": 128,
+      "between": 128
+    },
+    "two_pairs": {
+      "seed": 992504,
+      "n": 128,
+      "teams": [
+        0,
+        1,
+        0,
+        1
+      ],
+      "external": [],
+      "attacked": [
+        1,
+        2
+      ],
+      "commanders": {
+        "0": "AB-SunTzu",
+        "1": "AB-Sundiata",
+        "2": "AB-Pachacuti",
+        "3": "AB-Khan"
+      },
+      "probes": 3584,
+      "alarms": 256,
+      "orders": 256,
+      "between": 0
+    },
+    "unequal": {
+      "seed": 992505,
+      "n": 128,
+      "teams": [
+        0,
+        1,
+        1,
+        0,
+        1
+      ],
+      "external": [
+        2
+      ],
+      "attacked": [
+        2,
+        3
+      ],
+      "commanders": {
+        "0": "AB-Sundiata",
+        "1": "AB-Pachacuti",
+        "3": "AB-Saladin",
+        "4": "AB-Richard"
+      },
+      "probes": 3584,
+      "alarms": 256,
+      "orders": 384,
+      "between": 256
+    },
+    "three_sides": {
+      "seed": 992506,
+      "n": 128,
+      "teams": [
+        0,
+        2,
+        1,
+        1,
+        0,
+        0
+      ],
+      "external": [],
+      "attacked": [
+        1,
+        2,
+        4
+      ],
+      "commanders": {
+        "0": "AB-Pachacuti",
+        "1": "AB-Khan",
+        "2": "AB-Saladin",
+        "3": "AB-Richard",
+        "4": "AB-SunTzu",
+        "5": "AB-Sundiata"
+      },
+      "probes": 5376,
+      "alarms": 256,
+      "orders": 384,
+      "between": 256
+    },
+    "seven_free": {
+      "seed": 992507,
+      "n": 128,
+      "teams": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "external": [],
+      "attacked": [
+        0,
+        2
+      ],
+      "commanders": {
+        "0": "AB-Khan",
+        "1": "AB-Saladin",
+        "2": "AB-Richard",
+        "3": "AB-SunTzu",
+        "4": "AB-Sundiata",
+        "5": "AB-Pachacuti",
+        "6": "AB-Khan"
+      },
+      "probes": 6272,
+      "alarms": 0,
+      "orders": 0,
+      "between": 0
+    },
+    "eight_free": {
+      "seed": 992508,
+      "n": 128,
+      "teams": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "external": [],
+      "attacked": [
+        0
+      ],
+      "commanders": {
+        "0": "AB-Saladin",
+        "1": "AB-Richard",
+        "2": "AB-SunTzu",
+        "3": "AB-Sundiata",
+        "4": "AB-Pachacuti",
+        "5": "AB-Khan",
+        "6": "AB-Saladin",
+        "7": "AB-Richard"
+      },
+      "probes": 7168,
+      "alarms": 0,
+      "orders": 0,
+      "between": 0
+    },
+    "eight_teams": {
+      "seed": 992509,
+      "n": 128,
+      "teams": [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "external": [],
+      "attacked": [
+        0,
+        2,
+        3,
+        5
+      ],
+      "commanders": {
+        "0": "AB-Richard",
+        "1": "AB-SunTzu",
+        "2": "AB-Sundiata",
+        "3": "AB-Pachacuti",
+        "4": "AB-Khan",
+        "5": "AB-Saladin",
+        "6": "AB-Richard",
+        "7": "AB-SunTzu"
+      },
+      "probes": 7168,
+      "alarms": 512,
+      "orders": 512,
+      "between": 0
+    }
+  },
+  "two_attackers": {
+    "AB-Khan": {
+      "n": 192,
+      "seed": 992601,
+      "steps": 4608,
+      "issued": {
+        "0": 563,
+        "1": 960,
+        "2": 31,
+        "3": 203,
+        "4": 540,
+        "5": 132,
+        "6": 802,
+        "7": 1377
+      }
+    },
+    "AB-Saladin": {
+      "n": 192,
+      "seed": 992601,
+      "steps": 4608,
+      "issued": {
+        "0": 563,
+        "1": 960,
+        "2": 31,
+        "3": 203,
+        "4": 540,
+        "5": 132,
+        "6": 802,
+        "7": 1377
+      }
+    },
+    "AB-Richard": {
+      "n": 192,
+      "seed": 992601,
+      "steps": 4608,
+      "issued": {
+        "0": 561,
+        "1": 962,
+        "2": 34,
+        "3": 199,
+        "4": 541,
+        "5": 135,
+        "6": 800,
+        "7": 1376
+      }
+    },
+    "AB-SunTzu": {
+      "n": 192,
+      "seed": 992601,
+      "steps": 4608,
+      "issued": {
+        "0": 563,
+        "1": 960,
+        "2": 31,
+        "3": 203,
+        "4": 540,
+        "5": 132,
+        "6": 802,
+        "7": 1377
+      }
+    },
+    "AB-Sundiata": {
+      "n": 192,
+      "seed": 992601,
+      "steps": 4608,
+      "issued": {
+        "0": 563,
+        "1": 960,
+        "2": 31,
+        "3": 203,
+        "4": 540,
+        "5": 132,
+        "6": 802,
+        "7": 1377
+      }
+    },
+    "AB-Pachacuti": {
+      "n": 192,
+      "seed": 992601,
+      "steps": 4608,
+      "issued": {
+        "0": 563,
+        "1": 960,
+        "2": 31,
+        "3": 203,
+        "4": 540,
+        "5": 132,
+        "6": 802,
+        "7": 1377
+      }
+    },
+    "AB-Control": {
+      "n": 192,
+      "seed": 992601,
+      "steps": 4608,
+      "issued": {
+        "0": 563,
+        "1": 960,
+        "2": 31,
+        "3": 203,
+        "4": 540,
+        "5": 132,
+        "6": 802,
+        "7": 1377
+      }
+    }
+  }
+}

@@ -10,6 +10,7 @@ ORDERS = {
     'acknowledge-taunt': 2, 'chat-to-player': 2, 'taunt': 1,
     'clear-tribute-memory': 2, 'up-get-threat-data': 4, 'up-find-player-flare': 2,
     'up-send-flare': 1, 'up-get-point': 2, 'up-get-point-distance': 3,
+    'up-lerp-tiles': 4, 'up-bound-point': 2,
     'up-full-reset-search': 0, 'up-find-local': 4, 'up-find-remote': 4,
     'up-get-search-state': 1, 'up-set-target-object': 3, 'up-target-point': 4,
 }
@@ -58,6 +59,11 @@ def validate(op, args, number, goal):
         span(args[0])
         span(args[1])
         goal(args[2])
+    if op in ('up-lerp-tiles', 'up-bound-point'):
+        span(args[0])
+        span(args[1])
+        if op == 'up-lerp-tiles':
+            require(args[0] != args[1] and args[2:] == ('c:', '12'))
     if op == 'up-get-search-state':
         span(args[0], 4)
     if op == 'up-set-target-object':
@@ -124,7 +130,12 @@ class Signals:
         if op == 'up-point-explored':
             seen = vm.values.get(('worker-visible',), self.hidden)[self.selected()]
             xy = self.point_at(args[0])
-            return seen & (xy >= 0).all(axis=1) & (xy == self.worker()).all(axis=1)
+            here = seen & (xy == self.worker()).all(axis=1)
+            # Additional currently visible tiles, supplied separately from remembered positions.
+            tiles = vm.values.get(('visible-xy',))
+            if tiles is not None:
+                here |= (xy[:, None, :] == tiles).all(axis=-1).any(axis=1)
+            return here & (xy >= 0).all(axis=1)
         raise ValueError(op)
 
     def apply(self, op, args, mask):
@@ -146,6 +157,21 @@ class Signals:
         elif op == 'up-get-point-distance':
             delta = self.point_at(args[0])-self.point_at(args[1])
             vm.write(vm.goals[int(args[2])], mask, np.sqrt((delta**2).sum(axis=1)).astype(int))
+        elif op == 'up-lerp-tiles':
+            origin = self.point_at(args[0])
+            delta = self.point_at(args[1])-origin
+            length = np.linalg.norm(delta, axis=1)
+            if (length[mask] < int(args[3])).any():
+                raise ValueError('fixture expects an interior waypoint')
+            shift = delta*int(args[3])/np.maximum(1, length[:, None])
+            self.set_point(args[0], np.rint(origin+shift).astype(int), mask)
+        elif op == 'up-bound-point':
+            # A segment between two valid map points remains in bounds. Explicit map
+            # sizes are available for edge-case tests. Native rounding needs a playtest.
+            xy = np.maximum(0, self.point_at(args[1]))
+            if ('map-size',) in vm.values:
+                xy = np.minimum(xy, np.asarray(vm.values['map-size',])-1)
+            self.set_point(args[0], xy, mask)
         elif op == 'up-full-reset-search':
             self.pool[mask] = 0
             self.unit[mask] = 0

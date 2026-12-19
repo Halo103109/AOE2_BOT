@@ -1,6 +1,7 @@
 """Original, standalone two-personality PER candidates and an unpledged control."""
 from dataclasses import dataclass, replace
 import json
+from typing import Callable
 
 from tools.export_per import build
 from tools.field import ALLIES, classify, dispatch
@@ -20,6 +21,16 @@ LAB = EXP.parent/'build/AOE2_BOT-Commanders-Probe'
 
 
 @dataclass(frozen=True)
+class Tactics:
+    # Open and defended targets may require different numbers in the main army.
+    thresholds: tuple[int, int] = (8, 13)
+    gate: tuple[str, ...] = ()
+    gratitude: int = 1
+    choose: Callable[[Program], None] | None = None
+    record: Callable[[Program], None] | None = None
+
+
+@dataclass(frozen=True)
 class Captain:
     name: str
     raid: int
@@ -33,6 +44,7 @@ class Captain:
     aid: str
     broken: str
     probe: bool = False
+    tactics: Tactics = Tactics()
 
 
 KHAN = Captain('AB-Khan', 8, 5, 3, 2, 2, 79,
@@ -141,11 +153,11 @@ def acknowledge(program, captain):
         program.rule(denied, [setg(REFUSED, i), *done])
 
 
-def advance(program):
+def advance(program, tactics):
     program.section('No direct mission. Let the engine assemble a regular attack.')
-    for cover, troops in ((0, 8), (1, 13)):
+    for cover, troops in enumerate(tactics.thresholds):
         program.rule([*READY, *ENEMY, isg(WANT, 0), isg(SENT, 0), isg(BUSY, 0),
-                      isg(COVERED, cover), f'(military-population >= {troops})'],
+                      *tactics.gate, isg(COVERED, cover), f'(military-population >= {troops})'],
                      ['(attack-now)', setg(SENT, 3), copy(TO, TARGET), *schedule(ATTACK_TIME, 75)])
 
 
@@ -166,9 +178,13 @@ def render(captain, plan=None, *, emergency=False, program_factory=Program, prio
     late_economy(program)
     ask(program, captain)
     opportunity(program, captain)
+    if captain.tactics.choose:
+        captain.tactics.choose(program)
     detach(program, priority)
+    if captain.tactics.record:
+        captain.tactics.record(program)
     acknowledge(program, captain)
-    advance(program)
+    advance(program, captain.tactics)
     if captain.probe:
         prefix, fields = ('ABP6', LOG6) if emergency else ('ABP5', LOG)
         program.rule(DECIDE, [f'(up-log-data 0 "{prefix} {label}=%d" g: {g})' for label, g in fields])
