@@ -6,6 +6,8 @@
 
 [开发路线与版本验收](docs/roadmap.md)列出从离线复训、静态脚本到不同人数与队伍配置下联机的交付顺序，以及需要实机验证的环节。
 
+[Persistent 训练流程](docs/persistent.md)说明如何判断训练需求、使用用户提供的 Colab GPU 和跟踪训练进度。
+
 ```powershell
 python -m unittest discover -s tests -v
 python tools/league.py --repeats 10

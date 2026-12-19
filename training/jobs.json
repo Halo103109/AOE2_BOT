@@ -1,0 +1,32 @@
+[
+  {
+    "id": "raid-replication",
+    "question": "回防模型换一个训练种子后，常规与窄路两组收益能否都超过手写规则？",
+    "route": "colab",
+    "notebook": "training/raid.ipynb",
+    "config": {"version": "raid-v1", "seed": 20261220, "batch": 8192},
+    "target": 3000,
+    "baseline": "training/raid-v1.csv",
+    "accept": "断点恢复校验通过，test.gain 和 stress.gain 均大于零。仅作为复现证据。"
+  },
+  {
+    "id": "mixed-teams",
+    "question": "单挑策略在 2v1、混编和自由混战里是否需要学习选敌或协防？",
+    "route": "evaluate",
+    "baseline": "experiments/campaign-v2/policy.json",
+    "accept": "先按阵营和人数分开换位评测。已有环境只能自动选敌，先补可控动作与观测，再决定是否安排 GPU 自博弈。"
+  },
+  {
+    "id": "production",
+    "question": "经济和兵种转型是否需要更复杂的策略？",
+    "route": "evaluate",
+    "baseline": "experiments/campaign-v2/results.json",
+    "accept": "先用 CPU 复跑五种子基准，按骑士对局、生产闲置和资源结余定位问题。只有新增问题、数据和评价标准明确时才扩展训练。"
+  },
+  {
+    "id": "personality",
+    "question": "如何保留名将差异和履约底线？",
+    "route": "rules",
+    "accept": "以显式规则保留人格约束，配对测试其代价。只有行动后果估计纳入学习。"
+  }
+]
