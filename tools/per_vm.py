@@ -34,7 +34,7 @@ ACTIONS = {
     'up-log-data': 4, 'disable-self': 0, 'train': 1, 'research': 1, 'build': 1, 'attack-now': 0,
 }
 STANCES = {'enemy': 1, 'ally': 2, 'neutral': 3}
-UNITS = {'villager', 'spearman', 'battering-ram', '38', '358', '24', '6'}
+UNITS = {'villager', 'spearman', 'battering-ram', '38', '358', '24', '6', '93', '4', '7'}
 BUILDINGS = {'town-center', 'mill', 'house', 'farm', 'barracks', 'market', 'lumber-camp',
              'mining-camp', 'archery-range', 'stable', 'blacksmith', 'monastery', 'siege-workshop'}
 TECH = {'feudal-age', 'castle-age', 'imperial-age', 'ri-loom', 'ri-wheel-barrow', 'ri-fletching',
@@ -150,7 +150,7 @@ class Reader:
                 raise ValueError('unmapped fact ID')
             self.goal(args[2])
         if op == 'up-log-data':
-            if args[0] != '0' or not re.fullmatch(r'"ABP3 [a-z0-9_]+=%d"', args[1]) or args[2] != 'g:':
+            if args[0] != '0' or not re.fullmatch(r'"ABP[34] [a-z0-9_]+=%d"', args[1]) or args[2] != 'g:':
                 raise ValueError('invalid decision log')
             self.goal(args[3])
         if op in ('player-number', 'player-in-game', 'players-stance', 'stance-toward',

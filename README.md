@@ -2,7 +2,9 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**当前进度**　[0.3 静态候选](docs/per-results.md)已把[通用生产策略 v3](docs/production-results.md)和[自由混战专项](docs/crowd-results.md)导出为独立的纯 PER 脚本，附对照、日志探针与离线一致性检查。尚未启动游戏验证，暂无实战胜率。另有[多时长回防实验](docs/raid-robustness.md)。
+**当前进度**　[0.3.1 静态候选](docs/field.md)会根据活跃席位与阵营选择生产模型，附日志探针和离线一致性检查。尚未启动游戏验证，暂无实战胜率。
+
+训练记录包括[通用生产策略 v3](docs/production-results.md)、[自由混战专项](docs/crowd-results.md)、[七兵种生产与升级](docs/lines-results.md)、[多时长回防](docs/raid-robustness.md)。[强制补兵](docs/guard-results.md)未通过，保留负向结果。[长时压力复验](docs/lines-validation.md)记录了为什么暂不在三方启用七兵种。
 
 [开发路线与版本验收](docs/roadmap.md)列出从离线复训、静态脚本到不同人数与队伍配置下联机的交付顺序，以及需要实机验证的环节。
 
@@ -10,6 +12,7 @@
 
 ```powershell
 python -m unittest discover -s tests -v
+python -m training.field_eval   # 生成并验证 0.3.1 按布局切换的候选
 python -m tools.export_per       # 生成 0.3 候选，需 NumPy
 python -m training.per_eval     # 读取并验证生成文件
 python tools/league.py --repeats 10

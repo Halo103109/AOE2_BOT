@@ -1,0 +1,126 @@
+{
+  "scripts": {
+    "AB-Field": {
+      "rules": 313,
+      "max_clauses": 22,
+      "goals": 29,
+      "first": 101,
+      "last": 138,
+      "strategic_numbers": 25,
+      "sha256": "dcd571fcf00e9af6888dd149f74ff29d693fe34483829d023d52ac588bb209d6",
+      "size": 91719,
+      "longest_line": 79
+    },
+    "AB-FieldProbe": {
+      "rules": 314,
+      "max_clauses": 22,
+      "goals": 29,
+      "first": 101,
+      "last": 138,
+      "strategic_numbers": 25,
+      "sha256": "309b45e178deb2ca9050992c7d42466ecb881901f5d6b0c7cfe2126bd1f9f842",
+      "size": 92275,
+      "longest_line": 79
+    }
+  },
+  "archive_sha256": "59af5ac907e9d33b606ec55ed5f222388669bffe264cc295100255d54de75c0e",
+  "random": {
+    "seed": 784412,
+    "n": 24576,
+    "floating_changed": 1,
+    "float_to_integer": 0.99995931,
+    "integer_to_per": 1,
+    "illegal": 0,
+    "duplicate": 0,
+    "upgrades": 305,
+    "only_wait": 4096,
+    "counts": {
+      "knight": 7236,
+      "pikeman": 3065,
+      "crossbowman": 686,
+      "elite_skirmisher": 1780,
+      "spearman": 4205,
+      "archer": 881,
+      "skirmisher": 2622,
+      "wait": 4101
+    },
+    "float_changed_by_action": {
+      "knight": 0,
+      "pikeman": 0,
+      "crossbowman": 0,
+      "elite_skirmisher": 0,
+      "spearman": 1,
+      "archer": 0,
+      "skirmisher": 0,
+      "wait": 0
+    }
+  },
+  "continuous": {
+    "duel": {
+      "seed": 784521,
+      "games": 384,
+      "n": 9216,
+      "floating_changed": 0,
+      "float_to_integer": 1.0,
+      "integer_to_per": 1,
+      "illegal": 0,
+      "duplicate": 0,
+      "upgrades": 8,
+      "only_wait": 1740,
+      "counts": {
+        "knight": 1387,
+        "pikeman": 584,
+        "crossbowman": 114,
+        "elite_skirmisher": 248,
+        "spearman": 2628,
+        "archer": 341,
+        "skirmisher": 2173,
+        "wait": 1741
+      },
+      "float_changed_by_action": {
+        "knight": 0,
+        "pikeman": 0,
+        "crossbowman": 0,
+        "elite_skirmisher": 0,
+        "spearman": 0,
+        "archer": 0,
+        "skirmisher": 0,
+        "wait": 0
+      }
+    },
+    "two_teams": {
+      "seed": 784522,
+      "games": 384,
+      "n": 9216,
+      "floating_changed": 0,
+      "float_to_integer": 1.0,
+      "integer_to_per": 1,
+      "illegal": 0,
+      "duplicate": 0,
+      "upgrades": 23,
+      "only_wait": 1870,
+      "counts": {
+        "knight": 1222,
+        "pikeman": 494,
+        "crossbowman": 190,
+        "elite_skirmisher": 230,
+        "spearman": 2556,
+        "archer": 289,
+        "skirmisher": 2365,
+        "wait": 1870
+      },
+      "float_changed_by_action": {
+        "knight": 0,
+        "pikeman": 0,
+        "crossbowman": 0,
+        "elite_skirmisher": 0,
+        "spearman": 0,
+        "archer": 0,
+        "skirmisher": 0,
+        "wait": 0
+      }
+    }
+  },
+  "older_branch_checks": 32768,
+  "passed": true
+}
