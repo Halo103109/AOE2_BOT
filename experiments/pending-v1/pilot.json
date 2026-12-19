@@ -1,0 +1,18 @@
+{
+  "parity": 4608,
+  "starts": 11520,
+  "sources": {
+    "training/pending_fit.py": "1a4197ac51d2adaee35de0093188349c85852a07438ce637b814a96805a505f4",
+    "training/pending_world.py": "45f38cc92275289398f58df0e07ec9256d34f97e06c4099aec8a3fe048f37517",
+    "training/rescue.py": "c080387dc969ba791c7fab37ba844de706e207263c2c5a82ef3e784331e90b31",
+    "training/field_economy.py": "7e4962df50d28721093ff403696db2b7baa9ae11c083aab9bbf48c77f0b9a43e",
+    "experiments/lines-v1/kernel.json": "39ab8eb654c03aa5e4504ef58d74a916ff6969fcd82823906935d68705f21d6c"
+  },
+  "continuous": "1769f4d5e086dcb60c8af7f646648feba2d3ea94ab91d30d4867f92b5f7ceaf6",
+  "restored": "1769f4d5e086dcb60c8af7f646648feba2d3ea94ab91d30d4867f92b5f7ceaf6",
+  "stops": [
+    3,
+    7
+  ],
+  "rejects_wrong_spec": true
+}

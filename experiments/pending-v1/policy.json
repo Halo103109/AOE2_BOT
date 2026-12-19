@@ -1,0 +1,310 @@
+{
+  "config": {
+    "version": 1,
+    "seeds": [
+      995001,
+      995002,
+      995003,
+      995004,
+      995005
+    ],
+    "per_line": 4608,
+    "horizon": 180,
+    "risk": 60,
+    "interval": 15,
+    "arrival_currency": "previously_paid",
+    "observation": "regular_woodline",
+    "arms": [
+      "knights",
+      "crossbows",
+      "pikes"
+    ],
+    "native": [
+      38,
+      24,
+      358
+    ],
+    "loss": 0.12,
+    "sources": {
+      "training/pending_fit.py": "1a4197ac51d2adaee35de0093188349c85852a07438ce637b814a96805a505f4",
+      "training/pending_world.py": "45f38cc92275289398f58df0e07ec9256d34f97e06c4099aec8a3fe048f37517",
+      "training/rescue.py": "c080387dc969ba791c7fab37ba844de706e207263c2c5a82ef3e784331e90b31",
+      "training/field_economy.py": "7e4962df50d28721093ff403696db2b7baa9ae11c083aab9bbf48c77f0b9a43e",
+      "experiments/lines-v1/kernel.json": "39ab8eb654c03aa5e4504ef58d74a916ff6969fcd82823906935d68705f21d6c"
+    },
+    "numpy": "1.24.3"
+  },
+  "complete": 10,
+  "starts": 69120,
+  "checkpoint": "cea0a48f27640c563b3538e69b15eb565245b3ba512c6f821b38852d3b5ea29d",
+  "policy": {
+    "0": {
+      "knights": {
+        "gain": [
+          -92.719271,
+          225.086111,
+          -89.508333,
+          233.353056,
+          -79.267292,
+          497.071007,
+          -80.060104,
+          200.524479,
+          -74.864687,
+          533.710625,
+          -107.495625,
+          -65.719271
+        ],
+        "votes": [
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          0
+        ],
+        "wait": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "crossbows": {
+        "gain": [
+          -94.325521,
+          146.113021,
+          -92.76875,
+          145.792188,
+          -93.823958,
+          168.628125,
+          -104.579167,
+          -79.261979,
+          -86.473437,
+          219.604688,
+          -101.691667,
+          -88.655208
+        ],
+        "votes": [
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          0,
+          0,
+          5,
+          0,
+          0
+        ],
+        "wait": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "pikes": {
+        "gain": [
+          -19.755066,
+          236.35655,
+          -10.276042,
+          247.516572,
+          -9.20161,
+          479.681313,
+          -90.17964,
+          179.08982,
+          3.074858,
+          574.553977,
+          -103.772396,
+          -12.678409
+        ],
+        "votes": [
+          0,
+          5,
+          1,
+          5,
+          1,
+          5,
+          0,
+          5,
+          2,
+          5,
+          0,
+          1
+        ],
+        "wait": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    "1": {
+      "knights": {
+        "gain": [
+          -81.352319,
+          223.068411,
+          -81.485633,
+          234.678446,
+          -41.656013,
+          515.608874,
+          -54.315518,
+          226.007451,
+          -43.602131,
+          555.926061,
+          -100.031809,
+          -41.415887
+        ],
+        "votes": [
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          0
+        ],
+        "wait": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "crossbows": {
+        "gain": [
+          -82.421039,
+          171.178157,
+          -73.017809,
+          176.632247,
+          -67.598923,
+          190.892078,
+          -93.367443,
+          -47.363053,
+          -72.539468,
+          241.690757,
+          -85.678692,
+          -55.763048
+        ],
+        "votes": [
+          0,
+          5,
+          0,
+          5,
+          0,
+          5,
+          0,
+          0,
+          0,
+          5,
+          0,
+          0
+        ],
+        "wait": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "pikes": {
+        "gain": [
+          8.489573,
+          235.22216,
+          14.788803,
+          231.880859,
+          27.275012,
+          459.360877,
+          -90.592008,
+          207.54756,
+          43.583375,
+          563.661704,
+          -80.62148,
+          27.17237
+        ],
+        "votes": [
+          4,
+          5,
+          5,
+          5,
+          5,
+          5,
+          0,
+          5,
+          5,
+          5,
+          0,
+          5
+        ],
+        "wait": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true
+        ]
+      }
+    }
+  }
+}

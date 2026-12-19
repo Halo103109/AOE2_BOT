@@ -2,13 +2,13 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**当前进度**　[0.5.3 静态离线候选](docs/commanders-053.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-053.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-053-Probe.zip)。尚未在游戏里验证加载、联机或对官方极难的胜率。
+**当前进度**　[0.5.5 静态离线候选](docs/pending-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-055.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-055-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。尚未在游戏里验证加载、联机或对官方极难的胜率。
 
 本次更新在离线环境验证了[开局和升城后动员](docs/muster-results.md)、[一对二受袭应对](docs/waves-results.md)和[盟友求援时延](docs/relay-results.md)。九种模拟房间覆盖 2 至 8 个席位，包括两个真人组队挑战一个 AI 的配置。游戏兼容性、到场率和胜负须按[实测清单](docs/playtest.md)确认。
 
 在[六人行动辨识与履约代价试验](docs/roster-results.md)里，观察 12 个指定场景能区分六位将领，去掉盟友后辨识率降至 53.29%。在 3,072 个新开局中，一份承诺让萨拉丁 1,149 次改派援军，其中 1,021 次放弃了个人收益。理查没有承诺也会优先救援。[改派长枪兵的试验](docs/escort-results.md)未达到预设标准。
 
-[随机片段补测](docs/ambient-results.md)发现成吉思汗和萨拉丁在单挑时军令类别完全相同。[0.5.4 集结对照包](docs/marshal-results.md)只改萨拉丁的单独出击时机，提高了行动辨识率，也削弱了对敌方采木的压制。
+[随机片段补测](docs/ambient-results.md)发现 0.5.3 成吉思汗和萨拉丁在单挑时军令类别完全相同。[0.5.4 集结对照包](docs/marshal-results.md)只改萨拉丁的单独出击时机，提高了行动辨识率，也削弱了对敌方采木的压制。[0.5.5 按训练队列等待](docs/pending-results.md)在 69,120 个开局学习出发时机。对照原版，单挑 24 段军令与局势辨识率由 82.85% 升至 92.19%。
 
 训练记录包括[通用生产策略 v3](docs/production-results.md)、[自由混战专项](docs/crowd-results.md)、[七兵种生产与升级](docs/lines-results.md)、[多时长回防](docs/raid-robustness.md)。[强制补兵](docs/guard-results.md)未通过，保留负向结果。[长时压力复验](docs/lines-validation.md)记录了为什么暂不在三方启用七兵种。
 
@@ -20,6 +20,7 @@
 
 ```powershell
 python -m unittest discover -s tests -v
+python -m tools.package_pending   # 重建 0.5.5 静态和诊断包
 python -m tools.package_roster    # 生成 0.5.3 六人和对照组的普通包与诊断包
 python -m training.roster_eval    # 人格辨识和履约代价
 python -m training.roster_check   # 多人房间与生产回归

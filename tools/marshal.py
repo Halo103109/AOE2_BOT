@@ -14,13 +14,14 @@ PACKING = FOLDER/'package-054.json'
 MUSTER_FOE, MUSTER_END, CONSIDER, HOLD = range(384, 388)
 
 
-def pause(program):
+def pause(program, *, guarded=True):
     program.section('Alone and short of troops. Delay a guarded raid or a blind attack only once.')
     program.rule([DUE], [setg(CONSIDER, 0), setg(HOLD, 0)])
     for reset in (compare(TARGET, '!=', MUSTER_FOE), test(ALLIES, '>', 0)):
         program.rule([DUE, test(MUSTER_FOE, '>', 0), reset], [setg(MUSTER_FOE, 0), setg(MUSTER_END, 0)])
     limited = [*READY, *ENEMY, isg(ALLIES, 0), isg(BUSY, 0), '(military-population < 12)']
-    program.rule([*limited, isg(COVERED, 1), isg(WANT, 1)], [setg(CONSIDER, 1)])
+    if guarded:
+        program.rule([*limited, isg(COVERED, 1), isg(WANT, 1)], [setg(CONSIDER, 1)])
     program.rule([*limited, isg(COVERED, 0), isg(WANT, 0), '(military-population >= 8)'],
                  [setg(CONSIDER, 1)])
     wait = [DUE, isg(CONSIDER, 1)]
