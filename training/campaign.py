@@ -46,7 +46,7 @@ class Campaign:
     but resources, armies, production and research belong to individual seats.
     """
 
-    def __init__(self, n, seed, traces=TRAIN, swap=False, *, teams=(None, None)):
+    def __init__(self, n, seed, traces=TRAIN, swap=False, *, teams=(None, None), source=None):
         rng = np.random.default_rng(seed)
         self.n = n
         self.teams = tuple(teams)
@@ -68,7 +68,10 @@ class Campaign:
             for allies in self.sides:
                 self._hostile[np.ix_(allies, allies)] = False
         self.turn = 0
-        flows = np.array([TABLE['traces'][t]['income'] for t in traces])
+        trace_source = TABLE['traces'] if source is None else source
+        flows = np.array([trace_source[t]['income'] for t in traces])
+        if flows.shape != (len(traces), STEPS, COST.shape[1]) or not np.isfinite(flows).all() or (flows < 0).any():
+            raise ValueError('invalid income stream')
         self.trace = rng.integers(len(traces), size=n)
         # Split gross gathering with an abstract civilian sector.
         self.flow = flows[np.tile(self.trace, self.players)] * 0.5
@@ -92,6 +95,13 @@ class Campaign:
         self.investment = np.zeros_like(self.stock)
         self.researches = np.zeros(self.size, dtype=int)
         self.score = np.zeros(self.size)
+        self.last_seen = np.zeros_like(self.hp)
+        self.contacts = np.zeros(self.size, dtype=int)
+        if not self._duel:
+            # Give each game a random circular order. Equal armies in an FFA
+            # then each receive exactly one attack instead of all targeting P1.
+            ranks = rng.random((self.players, n)).argsort(axis=0)
+            self.priority = (ranks[None, :, :] - ranks[:, None, :]) % self.players
 
     @property
     def enemy(self):
@@ -100,8 +110,22 @@ class Campaign:
             return self._rival
         power = (self.hp * VALUE).sum(axis=1).reshape(self.players, self.n)
         choices = np.where(self._hostile[:, :, None], power[None, :, :], -np.inf)
-        seats = choices.argmax(axis=1)
+        tied = choices == choices.max(axis=1, keepdims=True)
+        seats = np.where(tied, self.priority, self.players).argmin(axis=1)
         return (seats * self.n + np.arange(self.n)).ravel()
+
+    def target_rows(self, seats):
+        """An order specifies a seat, never a packed row in another game."""
+        seats = np.asarray(seats)
+        if (seats.shape != (self.size,) or seats.dtype.kind not in 'iu'
+                or np.any(seats >= self.players) or np.any(seats < 0)):
+            raise ValueError('invalid target seat')
+        rows = np.arange(self.size)
+        own = rows // self.n
+        legal = seats != own if self._duel else self._hostile[own, seats]
+        if not legal.all():
+            raise ValueError('allied or own target')
+        return seats.astype(int)*self.n + rows % self.n
 
     def _margin(self, power):
         if self._duel:
@@ -118,7 +142,7 @@ class Campaign:
         ready = (self.eta[:, SLOT] == 0) & (self.stock[:, None, :] >= prices).all(axis=2)
         return np.column_stack((ready, np.ones(self.size, dtype=bool)))
 
-    def step(self, actions):
+    def step(self, actions, target_seats=None):
         if self.turn >= STEPS:
             raise RuntimeError('episode complete')
         actions = np.asarray(actions)
@@ -126,6 +150,11 @@ class Campaign:
                 or np.any(actions > WAIT) or np.any(actions < 0)
                 or not self.legal()[np.arange(self.size), actions].all()):
             raise ValueError('invalid, unaffordable or busy order')
+        targets = None
+        if target_seats is not None:
+            if (self.turn+1) % PERIOD:
+                raise ValueError('target orders are accepted on contact turns only')
+            targets = self.target_rows(target_seats)
 
         rows, = np.where(actions != WAIT)
         unit = actions[rows].astype(int)
@@ -151,7 +180,11 @@ class Campaign:
         if self.turn % PERIOD:
             return np.zeros(self.size)
         before = np.ceil(self.hp / HP)
-        clash(self.hp, self.enemy)
+        if targets is None:
+            targets = self.enemy
+        self.last_seen = before[targets].copy()
+        self.contacts = targets // self.n
+        clash(self.hp, targets)
         self.losses += before - np.ceil(self.hp / HP)
         power = (self.hp * VALUE).sum(axis=1)
         reward = np.tanh(self._margin(power) / 300)

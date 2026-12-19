@@ -12,6 +12,7 @@ START = {'fast-castle-classic': 930, 'fast-castle-deer': 900,
          'maa-into-archer-old': 1320, 'market-castle-rush': 750}
 STEP = 15
 STEPS = 24
+RESERVE = {'archer-rush-build-order': 960, 'mongol-scout-rush': 930, 'scout-build-order': 990}
 
 
 def extract(bun, workbench, name, start):
@@ -37,7 +38,15 @@ def main():
     p.add_argument('workbench', type=Path)
     p.add_argument('kernel', type=Path)
     p.add_argument('--bun', default='bun')
+    p.add_argument('--reserve', action='store_true', help='only build the external income stress set')
     args = p.parse_args()
+    if args.reserve:
+        flows = {name: extract(args.bun, args.workbench, name, start)
+                 for name, start in RESERVE.items()}
+        dst = ROOT / 'experiments' / 'campaign-v3'
+        dst.mkdir(exist_ok=True, parents=True)
+        (dst / 'reserve.json').write_text(json.dumps(flows, indent=2)+'\n', encoding='utf8')
+        return
     table = json.loads(subprocess.check_output([
         'node', Path(__file__).with_name('campaign_kernel.cjs'), args.kernel]))
     table.update(step=STEP, steps=STEPS, traces={

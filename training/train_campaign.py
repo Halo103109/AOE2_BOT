@@ -10,7 +10,7 @@ if __name__ == '__main__':
 
 import numpy as np
 
-from training.campaign import (Campaign, NAMES, VALUE, SLOT, STEPS, STEP, PERIOD,
+from training.campaign import (Campaign, NAMES, HP, VALUE, SLOT, STEPS, STEP, PERIOD,
                                TRAIN, TEST, DATA, WAIT, COUNTER, RESEARCH, TIME)
 
 FEATURES = (['bias', 'remaining', 'until_contact', 'efficiency', 'food', 'wood', 'gold']
@@ -21,9 +21,9 @@ BASE = np.zeros((len(FEATURES), WAIT + 1))
 OPPONENTS = ['v1'] + NAMES + ['selective']
 
 
-def observe(env):
+def observe(env, *, remembered=False):
     army = env.hp * VALUE
-    seen = army[env.enemy]
+    seen = env.last_seen * HP * VALUE if remembered else army[env.enemy]
     targets = COUNTER[seen.argmax(axis=1)]
     prior = EYE[targets] * (seen.max(axis=1, keepdims=True) > 0) * 3.
     prior[:, :WAIT] += env.tech * 0.8

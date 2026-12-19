@@ -149,6 +149,34 @@ class CampaignTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Campaign(1, 3, teams=layout)
 
+    def test_ties_do_not_focus_first_slot(self):
+        for players in (3, 4, 5, 8):
+            env = Campaign(9, 41, teams=(None,)*players)
+            env.hp[:] = [300, 0, 0, 0]
+            np.testing.assert_array_equal(np.sort(env.enemy), np.arange(env.size))
+            for _ in range(4):
+                env.step(np.full(env.size, WAIT))
+            self.assertTrue(np.all(env.score == 0))
+            self.assertEqual(np.unique(env.hp[:, 0]).size, 1)
+
+    def test_explicit_targets_and_last_observation(self):
+        env = Campaign(2, 53, teams=(1, 1, 2))
+        env.hp[:] = [100, 0, 0, 0]
+        env.hp[2:4] = [200, 0, 0, 0]
+        order = [WAIT]*6
+        with self.assertRaises(ValueError):
+            env.step(order, [2, 2, 2, 2, 0, 0])
+        for _ in range(3):
+            env.step(order)
+        self.assertFalse(env.last_seen.any())
+        with self.assertRaises(ValueError):
+            env.step(order, [1, 1, 2, 2, 0, 0])
+        self.assertEqual(env.turn, 3)
+        env.step(order, [2, 2, 2, 2, 0, 1])
+        np.testing.assert_array_equal(env.last_seen[4:, 0], [1, 2])
+        self.assertEqual(env.hp[2, 0], 200)
+        self.assertLess(env.hp[3, 0], 200)
+
     def test_exported_actors(self):
         for folder in (DATA, DATA / 'bias'):
             spec = json.loads((folder / 'policy.json').read_text())
