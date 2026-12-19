@@ -28,6 +28,7 @@
 | raid-duration | 3,000 × 8,192 个局面 | 同上，[改变迟到惩罚时长](raid-robustness.md) |
 | ppo-production | 320 × 2,048 局 | 轨迹对照、恢复一致，[通用生产](production-results.md) |
 | ppo-crowd | 320 × 2,048 局 | 另加三种选敌条件，[多人混战](crowd-results.md) |
+| ppo-lines | 360 × 2,048 局 | 七种兵、可见建筑状态与整线升级，[双基线比较](lines-protocol.md) |
 
 每次运行从[清单](../training/studies.json)指定的 Git 版本读取所需文件，逐文件校验 SHA-256，保留独立临时目录。只有在同一个内核和任务目录还在时，才能直接续跑有效断点。笔记本不会开新窗口，不同时启动多组训练，也不会替用户开启付费。GPU 型号、PyTorch 和 NumPy 版本会影响数值复现。固定了代码、输入和种子，不保证不同设备的浮点结果逐位相等。
 

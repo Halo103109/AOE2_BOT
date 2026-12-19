@@ -67,7 +67,7 @@ files.download(str(bundle))
 
 def notebook(selected=None):
     plans = {j['id']: j for j in studies()}
-    selected = selected or 'ppo-production'
+    selected = selected or 'ppo-lines'
     if selected not in plans:
         raise ValueError('unknown study')
     # Parameter selection is a UI convenience. The checked commit and hashes are embedded.
@@ -143,7 +143,7 @@ def _read(job, getsize, read, now):
         needs = required[:-1] if raid and state['target'] == 200 else required
         phase = _phase(job, seed, state, all(getsize(base+a) for a in needs), now)
         rows = {k: state[k] for k in ('step', 'target', 'updated', 'last', 'games_s', 'samples_s',
-                                        'best_step', 'loss', 'error') if k in state}
+                                        'best_step', 'loss', 'error', 'peak_mib') if k in state}
         if phase == 'running':
             rows['eta_s'] = state.get('eta_s')
         results.append(dict(seed=seed, phase=phase, **rows))
