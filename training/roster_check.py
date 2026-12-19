@@ -137,7 +137,7 @@ def room(readers, layout, n, seed, offset=0):
                 alarms=int(send.sum()), orders=int(received.sum()), between=fast)
 
 
-def random_decisions(plain, diagnostic, seed=992401, n=2048):
+def random_decisions(plain, diagnostic, seed=992401, n=2048, *, fields=LOG6, tag='ABP6'):
     history, state = random_fixture(n, seed)
     result = {}
     rows = np.arange(n)
@@ -153,9 +153,11 @@ def random_decisions(plain, diagnostic, seed=992401, n=2048):
             for k in set(left.goals) | set(right.goals):
                 np.testing.assert_equal(left.goals[k], right.goals[k])
             np.testing.assert_equal(left.signals.point, right.signals.point)
-        for key, g in LOG6:
+        if set(right.logs) != {key for key, _ in fields}:
+            raise AssertionError('unexpected diagnostic fields')
+        for key, g in fields:
             np.testing.assert_equal(right.logs[key], left.goals[g])
-        stream = (f'ABP6 {k}={right.logs[k][j]}' for j in range(n) for k, _ in LOG6)
+        stream = (f'{tag} {k}={right.logs[k][j]}' for j in range(n) for k, _ in fields)
         if sum(1 for _ in read_records(stream)) != n:
             raise AssertionError('incomplete diagnostic stream')
         to, kind = right.logs['to'], right.logs['mission']

@@ -7,7 +7,7 @@ from tools.export_per import build
 from tools.field import ALLIES, classify, dispatch
 from tools.per_economy import economy, late_economy
 from tools.per_program import (AGE, ATTACK_TIME, BEST, CLOCK, DECIDE, DUE, FOES, ISSUED, MODE, MUTUAL,
-                               OTHERS, OWNER, PICK, SLOTS, TARGET, Program, increment, roster,
+                               OTHERS, OWNER, PICK, PULSE, SLOTS, TARGET, Program, increment, roster,
                                schedule, set_target, setg, sn, start)
 from tools.relations import (AID, ALLY, ASK_NEXT, BUSY, CALL, CHANGED, COVERED, FOUND,
                              HELP_POINT, HOME, MOVE, PAST_DUE, RAID, REFUSED, REMOTE, SENT,
@@ -74,14 +74,23 @@ LOG = (('start', OWNER), ('time', CLOCK), ('target', TARGET), ('others', OTHERS)
        ('end', OWNER))
 ALARM = 186
 LOG6 = (*LOG[:-1], ('alarm', ALARM), ('mutual', MUTUAL), LOG[-1])
+SENTRY_UNTIL, RECALLED = 392, 393
+LOG7 = (*LOG6[:-1], ('recalled', RECALLED), LOG6[-1])
 
 
-def emergency_line(program):
+def emergency_line(program, *, sentry=False):
     program.section('Two mutual foes and no other players. Use basic troops while the town is attacked.')
     program.rule([DUE], [setg(ALARM, 0)])
     program.rule([*DECIDE, '(town-under-attack)'], [setg(ALARM, 1)])
-    program.rule([*DECIDE, isg(ALARM, 1), isg(OTHERS, 2), isg(FOES, 2),
-                  isg(MUTUAL, 2), isg(ALLIES, 0)], [setg(MODE, 2)])
+    alone = [isg(OTHERS, 2), isg(FOES, 2), isg(MUTUAL, 2), isg(ALLIES, 0)]
+    program.rule([*DECIDE, isg(ALARM, 1), *alone], [setg(MODE, 2)])
+    if sentry:
+        program.section('Remember only a missed alert. Recheck the roster before using it once for production.')
+        program.rule([isg(PULSE, 0), AGE, '(town-under-attack)', *alone], schedule(SENTRY_UNTIL, 15))
+        program.rule([DUE], [setg(RECALLED, 0)])
+        program.rule([*DECIDE, isg(ALARM, 0), *alone, live(SENTRY_UNTIL)],
+                     [setg(RECALLED, 1), setg(MODE, 2)])
+        program.rule([DUE], [setg(SENTRY_UNTIL, 0)])
 
 
 def ask(program, captain):
@@ -162,14 +171,16 @@ def advance(program, tactics):
                      ['(attack-now)', setg(SENT, 3), copy(TO, TARGET), *schedule(ATTACK_TIME, 75)])
 
 
-def render(captain, plan=None, *, emergency=False, program_factory=Program, priority=None):
+def render(captain, plan=None, *, emergency=False, program_factory=Program, priority=None, sentry=False):
+    if sentry and not emergency:
+        raise ValueError('sentry needs the emergency production branch')
     program = program_factory()
     program.section(captain.name+' / experimental land maps')
     start(program)
     roster(program)
     classify(program)
     if emergency:
-        emergency_line(program)
+        emergency_line(program, sentry=sentry)
     record(program, captain)
     select_foe(program, captain)
     set_target(program)
@@ -190,6 +201,8 @@ def render(captain, plan=None, *, emergency=False, program_factory=Program, prio
         captain.tactics.finish(program)
     if captain.probe:
         prefix, fields = ('ABP6', LOG6) if emergency else ('ABP5', LOG)
+        if sentry:
+            prefix, fields = 'ABP7', LOG7
         program.rule(DECIDE, [f'(up-log-data 0 "{prefix} {label}=%d" g: {g})' for label, g in fields])
     return program.text()
 

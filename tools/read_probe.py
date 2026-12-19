@@ -11,8 +11,10 @@ FIELD4 = ('start', 'time', 'target', 'others', 'enemies', 'allies', 'mode', 'bes
 FIELD5 = FIELD4[:-1]+('ally', 'vow', 'trust', 'covered', 'raid', 'aid', 'prefer', 'mission', 'to',
                       'unit', 'size', 'x', 'y', 'declined', 'expired', 'switch', 'end')
 FIELD6 = (*FIELD5[:-1], 'alarm', 'mutual', 'end')
+FIELD7 = (*FIELD6[:-1], 'recalled', 'end')
+FORMATS = {'ABP3': FIELDS, 'ABP4': FIELD4, 'ABP5': FIELD5, 'ABP6': FIELD6, 'ABP7': FIELD7}
 URGENT = ('urgent', 'utime', 'uto', 'uunit', 'usize', 'ux', 'uy', 'udone')
-LINE = re.compile(r'\b(ABP[3456]) ([a-z0-9_]+)=(-?\d+)\b')
+LINE = re.compile(r'\b(ABP[34567]) ([a-z0-9_]+)=(-?\d+)\b')
 CODES = {0: 4, 1: 0, 2: 1, 3: 2, 4: 3, 11: 1, 12: 2, 13: 3}
 
 
@@ -53,7 +55,10 @@ def valid_roster(data):
         return False
     if bool(enemies) != bool(data['target']):
         return False
-    seven = (others, mutual, allies) in ((1, 1, 0), (3, 2, 1)) or (alarm and others == mutual == 2)
+    recalled = data.get('recalled', 0)
+    if recalled not in (0, 1) or (recalled and (alarm or (others, mutual, allies) != (2, 2, 0))):
+        return False
+    seven = (others, mutual, allies) in ((1, 1, 0), (3, 2, 1)) or ((alarm or recalled) and others == mutual == 2)
     return data['mode'] == (2 if seven else 1 if mutual == others >= 4 else 0)
 
 
@@ -68,8 +73,8 @@ def read_records(lines, urgent=False):
         if version is None:
             version = tag
         if not values:
-            fields = {'ABP3': FIELDS, 'ABP4': FIELD4, 'ABP5': FIELD5, 'ABP6': FIELD6}[tag]
-            if tag == 'ABP6' and label == 'urgent':
+            fields = FORMATS[tag]
+            if tag in ('ABP6', 'ABP7') and label == 'urgent':
                 fields = URGENT
         if tag != version or label != fields[len(values)]:
             raise ValueError(f'log line {i}: mixed, missing or out-of-order probe field')
@@ -89,16 +94,16 @@ def read_records(lines, urgent=False):
             codes = CODES
             valid_mode = record['mode'] == 0 or (record['mode'] == 1 and
                                                   record['enemies'] == record['others'] >= 4)
-            if version in ('ABP4', 'ABP5', 'ABP6') and record['mode'] == 2:
+            if version != 'ABP3' and record['mode'] == 2:
                 codes = {**CODES, 0: 7, 5: 4, 6: 5, 7: 6}
-                valid_mode = (version == 'ABP6' or
+                valid_mode = (version in ('ABP6', 'ABP7') or
                               (record['others'], record['enemies'], record['allies']) in ((1, 1, 0), (3, 2, 1)))
             if not (1 <= record['start'] <= 8 and record['start'] == record['end']
                     and 0 <= record['target'] <= 8 and record['start'] != record['target']
                     and 0 <= record['enemies'] <= record['others'] <= 7
                     and 0 <= record.get('allies', 0) <= record['others']-record['enemies']
-                    and (version not in ('ABP5', 'ABP6') or valid_mission(record))
-                    and (version != 'ABP6' or valid_roster(record))
+                    and ('mission' not in record or valid_mission(record))
+                    and ('alarm' not in record or valid_roster(record))
                     and valid_mode and record['time'] >= 0 and record['sent'] in codes
                     and codes[record['sent']] == record['choice']):
                 raise ValueError(f'log line {i}: inconsistent {version} packet')

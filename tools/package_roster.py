@@ -20,14 +20,14 @@ def bundles(dest=OUT, name=NAME):
     return tuple(Path(dest)/(name+tag+'.zip') for tag in ('', '-Probe'))
 
 
-def edition(dest, version, name, sets, base, revised=()):
+def edition(dest, version, name, sets, base, revised=(), *, producer=render):
     report = dict(version=version, evidence=evidence())
     for key, items, target, previous in zip(('play', 'probes'), sets,
                                             bundles(dest, name), bundles(SHELF, base)):
         names = [item.name.lower() for item in items]
         if len(set(names)) != len(names):
             raise ValueError('ambiguous entry')
-        report[key] = build(target.with_suffix(''), items, render)
+        report[key] = build(target.with_suffix(''), items, producer)
         with ZipFile(previous) as old, ZipFile(target) as current:
             for k in old.namelist():
                 allowed = Path(k).name in revised
@@ -41,8 +41,8 @@ def assemble(dest=OUT):
     return edition(dest, '0.5.3', NAME, (PLAY, LOGGERS), PREVIOUS)
 
 
-def read(dest=OUT, name=NAME, sets=(PLAY, LOGGERS)):
-    return tuple(verify(path, items, render) for path, items in zip(bundles(dest, name), sets))
+def read(dest=OUT, name=NAME, sets=(PLAY, LOGGERS), *, producer=render):
+    return tuple(verify(path, items, producer) for path, items in zip(bundles(dest, name), sets))
 
 
 if __name__ == '__main__':

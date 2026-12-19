@@ -4,7 +4,9 @@
 
 **首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线，也能在 128 种局势中对照七个脚本的军令。
 
-**当前进度**　[0.5.5 静态离线候选](docs/pending-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-055.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-055-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。尚未在游戏里验证加载、联机或对官方极难的胜率。
+**当前进度**　[0.5.6 静态离线候选](docs/sentry-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-056.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-056-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。尚未在游戏里验证加载、联机或对官方极难的胜率。
+
+在[短警报试验](docs/sentry-results.md)中，只有两名对手时，脚本能补记两轮生产之间的受袭信号。相对 [0.5.5](docs/pending-results.md)，无人防守的波次从 63.38% 降至 57.37%，代价是更多兵力损失。两敌持续同时到场时首位得分仍为零。三方整分钟警报下，集火最强组有退步。
 
 本次更新在离线环境验证了[开局和升城后动员](docs/muster-results.md)、[一对二受袭应对](docs/waves-results.md)和[盟友求援时延](docs/relay-results.md)。九种模拟房间覆盖 2 至 8 个席位，包括两个真人组队挑战一个 AI 的配置。游戏兼容性、到场率和胜负须按[实测清单](docs/playtest.md)确认。
 
@@ -23,6 +25,8 @@
 ```powershell
 python -m unittest discover -s tests -v
 python -m tools.training_report   # 从已提交的索引、曲线和普通包再生离线看板
+python -m tools.package_sentry    # 重建 0.5.6 静态包和 ABP7 诊断包
+python -m training.sentry_check   # 复查实际军令与外交变化
 python -m tools.package_pending   # 重建 0.5.5 静态和诊断包
 python -m tools.package_roster    # 生成 0.5.3 六人和对照组的普通包与诊断包
 python -m training.roster_eval    # 人格辨识和履约代价

@@ -1,0 +1,84 @@
+[
+  {
+    "archive": "AOE2_BOT-Commanders-056.zip",
+    "sha256": "ecaa67d21be8dd8a112e9639baa7461f925c08357bf8c5d24eb8d65532cffa16",
+    "revision": "3dfa2583b7c2ec36b85ccb421ebd0abe9ff276ba",
+    "python": "3.14.11",
+    "roots": [
+      "AB-Control",
+      "AB-Khan",
+      "AB-Pachacuti",
+      "AB-Richard",
+      "AB-Saladin",
+      "AB-SunTzu",
+      "AB-Sundiata"
+    ],
+    "totals": {
+      "code_counts": {},
+      "conditional_error_count": 0,
+      "confidence_counts": {},
+      "definite_error_count": 0,
+      "duplicate_ai_name_count": 0,
+      "duplicate_load_target_count": 0,
+      "duplicate_per_name_count": 0,
+      "duplicate_root_target_count": 0,
+      "failed_root_count": 0,
+      "file_confidence_counts": {
+        "definite": 7
+      },
+      "finding_count": 0,
+      "integrity_code_counts": {},
+      "integrity_severity_counts": {},
+      "reachable_file_count": 7,
+      "severity_counts": {},
+      "stale_ai_root_count": 0,
+      "unreachable_per_file_count": 0,
+      "xs_file_count": 0
+    },
+    "profile": "default",
+    "fail_level": "warning",
+    "fail_confidence": "conditional",
+    "suppressed": []
+  },
+  {
+    "archive": "AOE2_BOT-Commanders-056-Probe.zip",
+    "sha256": "b7d7441b36ce988eaeca23b96cd7cd3845a0a1c5f812f09c341e5384a8be5f27",
+    "revision": "3dfa2583b7c2ec36b85ccb421ebd0abe9ff276ba",
+    "python": "3.14.11",
+    "roots": [
+      "AB-ControlLog",
+      "AB-KhanLog",
+      "AB-PachacutiLog",
+      "AB-RichardLog",
+      "AB-SaladinLog",
+      "AB-SunTzuLog",
+      "AB-SundiataLog"
+    ],
+    "totals": {
+      "code_counts": {},
+      "conditional_error_count": 0,
+      "confidence_counts": {},
+      "definite_error_count": 0,
+      "duplicate_ai_name_count": 0,
+      "duplicate_load_target_count": 0,
+      "duplicate_per_name_count": 0,
+      "duplicate_root_target_count": 0,
+      "failed_root_count": 0,
+      "file_confidence_counts": {
+        "definite": 7
+      },
+      "finding_count": 0,
+      "integrity_code_counts": {},
+      "integrity_severity_counts": {},
+      "reachable_file_count": 7,
+      "severity_counts": {},
+      "stale_ai_root_count": 0,
+      "unreachable_per_file_count": 0,
+      "xs_file_count": 0
+    },
+    "profile": "default",
+    "fail_level": "warning",
+    "fail_confidence": "conditional",
+    "suppressed": []
+  }
+]

@@ -6,7 +6,7 @@
 
 ## 已有工作
 
-首轮离线工作已推进到 [0.5.5 六位名将和无人格对照](pending-results.md)。[七组 GPU 训练](batch-report.md)已核验，覆盖四种多步生产任务和三种回防任务。[多席位对照](roster-results.md)检验了履约代价和 2 至 8 席房间。优先进行 [0.6 单机与联机检查](playtest.md)，再校准 [一对二受袭](waves-results.md)的到场压力和[双战场撤离](stopping-results.md)的执行条件。实机尚未验证。
+首轮离线工作已推进到 [0.5.6 两名对手下的短警报记忆](sentry-results.md)。[七组 GPU 训练](batch-report.md)已核验，覆盖四种多步生产任务和三种回防任务。[多席位对照](roster-results.md)检验了履约代价和 2 至 8 席房间。优先进行 [0.6 单机与联机检查](playtest.md)，再校准 [一对二受袭](waves-results.md)的到场压力和[双战场撤离](stopping-results.md)的执行条件。实机尚未验证。
 
 已完成的前序工作包括[纯 PER 与按阵营切换](field.md)、[0.4 双线战场](field-raid.md)、[静态压缩的负结果](order-results.md)、[0.5 两位名将](generals.md)和[3,072 个援救开局](rescue-results.md)。下方早期实验的限制保留为历史说明。
 

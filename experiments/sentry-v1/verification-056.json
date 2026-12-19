@@ -1,0 +1,125 @@
+{
+  "archives": [
+    "ecaa67d21be8dd8a112e9639baa7461f925c08357bf8c5d24eb8d65532cffa16",
+    "b7d7441b36ce988eaeca23b96cd7cd3845a0a1c5f812f09c341e5384a8be5f27"
+  ],
+  "timing": {
+    "AB-Khan": {
+      "seed": 1638017,
+      "cases": 150,
+      "scans": 4650,
+      "decisions": 450,
+      "recalled": 140,
+      "inactive": 255,
+      "changed_orders": 49
+    },
+    "AB-Saladin": {
+      "seed": 1638017,
+      "cases": 150,
+      "scans": 4650,
+      "decisions": 450,
+      "recalled": 140,
+      "inactive": 255,
+      "changed_orders": 49
+    },
+    "AB-Richard": {
+      "seed": 1638017,
+      "cases": 150,
+      "scans": 4650,
+      "decisions": 450,
+      "recalled": 140,
+      "inactive": 255,
+      "changed_orders": 49
+    },
+    "AB-SunTzu": {
+      "seed": 1638017,
+      "cases": 150,
+      "scans": 4650,
+      "decisions": 450,
+      "recalled": 140,
+      "inactive": 255,
+      "changed_orders": 49
+    },
+    "AB-Sundiata": {
+      "seed": 1638017,
+      "cases": 150,
+      "scans": 4650,
+      "decisions": 450,
+      "recalled": 140,
+      "inactive": 255,
+      "changed_orders": 49
+    },
+    "AB-Pachacuti": {
+      "seed": 1638017,
+      "cases": 150,
+      "scans": 4650,
+      "decisions": 450,
+      "recalled": 140,
+      "inactive": 255,
+      "changed_orders": 49
+    },
+    "AB-Control": {
+      "seed": 1638017,
+      "cases": 150,
+      "scans": 4650,
+      "decisions": 450,
+      "recalled": 140,
+      "inactive": 255,
+      "changed_orders": 49
+    }
+  },
+  "both_versions_scans": 65100,
+  "roster_checks": 98,
+  "matched_rooms": 1152,
+  "repeated_queue": 2304,
+  "repeated_aid": 3072,
+  "random": {
+    "n": 2048,
+    "seed": 992401,
+    "orders": {
+      "AB-Khan": [
+        870,
+        440,
+        485,
+        253
+      ],
+      "AB-Saladin": [
+        931,
+        277,
+        650,
+        190
+      ],
+      "AB-Richard": [
+        990,
+        0,
+        695,
+        363
+      ],
+      "AB-SunTzu": [
+        1136,
+        310,
+        565,
+        37
+      ],
+      "AB-Sundiata": [
+        956,
+        256,
+        670,
+        166
+      ],
+      "AB-Pachacuti": [
+        929,
+        287,
+        639,
+        193
+      ],
+      "AB-Control": [
+        848,
+        433,
+        519,
+        248
+      ]
+    }
+  },
+  "passed": true
+}
