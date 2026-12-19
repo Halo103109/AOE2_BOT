@@ -1,0 +1,3127 @@
+{
+  "revision": "d6da5f85a3be0cf9a38b0eb37d3d7ff3389eef86",
+  "fingerprint": "f246978237101a4fb54ae8d23bb90b7d2884755bc84c5739b6384d908785039a",
+  "order": [
+    "knight",
+    "pikeman",
+    "crossbowman",
+    "elite_skirmisher",
+    "spearman",
+    "archer",
+    "skirmisher"
+  ],
+  "earlier": 142.4,
+  "gates": {
+    "early": true,
+    "value_1320": true,
+    "value_1500": true,
+    "unseen": true,
+    "knights": true,
+    "coalition": true
+  },
+  "passed": true,
+  "tables": {
+    "base": {
+      "unseen": {
+        "1320": {
+          "six": 1261,
+          "eight": 1291,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 34.8,
+          "total": 9.4,
+          "value": 924,
+          "rams": 0,
+          "idle": 207,
+          "depleted": 9,
+          "fallback": 169.6,
+          "food": 123.108,
+          "wood": 1578.138,
+          "gold": 824.28
+        },
+        "1500": {
+          "six": 1261,
+          "eight": 1291,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 40,
+          "total": 18.4,
+          "value": 1564,
+          "rams": 0.8,
+          "idle": 260,
+          "depleted": 10.8,
+          "fallback": 314,
+          "food": 45.776,
+          "wood": 2463.266,
+          "gold": 1092.18
+        }
+      },
+      "knights": {
+        "1320": {
+          "six": 1261,
+          "eight": 1291,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 34.8,
+          "total": 9.4,
+          "value": 924,
+          "rams": 0,
+          "idle": 207,
+          "depleted": 9,
+          "fallback": 169.6,
+          "food": 123.108,
+          "wood": 1578.138,
+          "gold": 824.28
+        },
+        "1500": {
+          "six": 1261,
+          "eight": 1291,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 40,
+          "total": 18.4,
+          "value": 1564,
+          "rams": 0.8,
+          "idle": 260,
+          "depleted": 10.8,
+          "fallback": 314,
+          "food": 45.776,
+          "wood": 2463.266,
+          "gold": 1092.18
+        }
+      },
+      "coalition": {
+        "1320": {
+          "six": 1291,
+          "eight": 1459.4,
+          "no_six": 0,
+          "no_eight": 4,
+          "people": 35,
+          "total": 6.8,
+          "value": 753,
+          "rams": 0,
+          "idle": 204,
+          "depleted": 9,
+          "fallback": 170.4,
+          "food": 73.108,
+          "wood": 1671.798,
+          "gold": 720.86
+        },
+        "1500": {
+          "six": 1291,
+          "eight": 1339,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 40.4,
+          "total": 12.6,
+          "value": 1236,
+          "rams": 0.4,
+          "idle": 250,
+          "depleted": 10.8,
+          "fallback": 320.2,
+          "food": 49.776,
+          "wood": 2727.764,
+          "gold": 1040.36
+        }
+      },
+      "all": {
+        "1320": {
+          "six": 1271,
+          "eight": 1347.133,
+          "no_six": 0,
+          "no_eight": 4,
+          "people": 34.867,
+          "total": 8.533,
+          "value": 867,
+          "rams": 0,
+          "idle": 206,
+          "depleted": 9,
+          "fallback": 169.867,
+          "food": 106.441,
+          "wood": 1609.358,
+          "gold": 789.807
+        },
+        "1500": {
+          "six": 1271,
+          "eight": 1307,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 40.133,
+          "total": 16.467,
+          "value": 1454.667,
+          "rams": 0.667,
+          "idle": 256.667,
+          "depleted": 10.8,
+          "fallback": 316.067,
+          "food": 47.109,
+          "wood": 2551.432,
+          "gold": 1074.907
+        }
+      }
+    },
+    "BF": {
+      "unseen": {
+        "1320": {
+          "six": 1118.6,
+          "eight": 1148.6,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 38.4,
+          "total": 18,
+          "value": 1765,
+          "rams": 0,
+          "idle": 111.4,
+          "depleted": 6.8,
+          "fallback": 156,
+          "food": 74.42,
+          "wood": 1093.676,
+          "gold": 742.772
+        },
+        "1500": {
+          "six": 1118.6,
+          "eight": 1148.6,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 44.2,
+          "total": 27.2,
+          "value": 2669,
+          "rams": 2.4,
+          "idle": 145,
+          "depleted": 7.8,
+          "fallback": 302.8,
+          "food": 48.396,
+          "wood": 2027.334,
+          "gold": 672.572
+        }
+      },
+      "knights": {
+        "1320": {
+          "six": 1118.6,
+          "eight": 1148.6,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 38.4,
+          "total": 18.2,
+          "value": 1779,
+          "rams": 0,
+          "idle": 108.4,
+          "depleted": 6.8,
+          "fallback": 156.2,
+          "food": 74.42,
+          "wood": 1092.688,
+          "gold": 748.772
+        },
+        "1500": {
+          "six": 1118.6,
+          "eight": 1148.6,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 44.2,
+          "total": 27.4,
+          "value": 2683,
+          "rams": 2.4,
+          "idle": 146,
+          "depleted": 7.8,
+          "fallback": 303.6,
+          "food": 54.396,
+          "wood": 2034.946,
+          "gold": 664.712
+        }
+      },
+      "coalition": {
+        "1320": {
+          "six": 1148.6,
+          "eight": 1189,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 38.4,
+          "total": 14.2,
+          "value": 1482,
+          "rams": 0,
+          "idle": 109.4,
+          "depleted": 6.8,
+          "fallback": 162.8,
+          "food": 72.568,
+          "wood": 1249.634,
+          "gold": 747.272
+        },
+        "1500": {
+          "six": 1148.6,
+          "eight": 1189,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 44.4,
+          "total": 20.2,
+          "value": 2157,
+          "rams": 2.6,
+          "idle": 141,
+          "depleted": 7.8,
+          "fallback": 311.6,
+          "food": 60.488,
+          "wood": 2249.126,
+          "gold": 773.072
+        }
+      },
+      "all": {
+        "1320": {
+          "six": 1128.6,
+          "eight": 1162.067,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 38.4,
+          "total": 16.8,
+          "value": 1675.333,
+          "rams": 0,
+          "idle": 109.733,
+          "depleted": 6.8,
+          "fallback": 158.333,
+          "food": 73.803,
+          "wood": 1145.333,
+          "gold": 746.272
+        },
+        "1500": {
+          "six": 1128.6,
+          "eight": 1162.067,
+          "no_six": 0,
+          "no_eight": 0,
+          "people": 44.267,
+          "total": 24.933,
+          "value": 2503,
+          "rams": 2.467,
+          "idle": 144,
+          "depleted": 7.8,
+          "fallback": 306,
+          "food": 54.427,
+          "wood": 2103.802,
+          "gold": 703.452
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "code": "base",
+      "index": 0,
+      "step": 5,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 59.14,
+            "wood": 1753.28,
+            "gold": 834.6,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 36,
+          "rams": 0,
+          "army": [
+            6,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0
+          ],
+          "total": 11,
+          "value": 1110,
+          "six": 1237,
+          "eight": 1267,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 170,
+          "fallback": 185,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 39.4,
+            "wood": 2696.11,
+            "gold": 1071.9,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 41,
+          "rams": 2,
+          "army": [
+            7,
+            0,
+            0,
+            0,
+            10,
+            1,
+            2
+          ],
+          "total": 20,
+          "value": 1735,
+          "six": 1237,
+          "eight": 1267,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 235,
+          "fallback": 343,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "9c0fa820b625dbeab526e0c370341ae9ec412b7e4d8d7499edbf95be865e14c4",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "f64ae363bf0ed89690c613734a3025cc299438a4ff4235a742571d9b082ae838",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 0,
+      "step": 5,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 59.14,
+            "wood": 1753.28,
+            "gold": 834.6,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 36,
+          "rams": 0,
+          "army": [
+            6,
+            0,
+            0,
+            0,
+            5,
+            0,
+            0
+          ],
+          "total": 11,
+          "value": 1110,
+          "six": 1237,
+          "eight": 1267,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 170,
+          "fallback": 185,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 39.4,
+            "wood": 2696.11,
+            "gold": 1071.9,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 41,
+          "rams": 2,
+          "army": [
+            7,
+            0,
+            0,
+            0,
+            10,
+            1,
+            2
+          ],
+          "total": 20,
+          "value": 1735,
+          "six": 1237,
+          "eight": 1267,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 235,
+          "fallback": 343,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "9c0fa820b625dbeab526e0c370341ae9ec412b7e4d8d7499edbf95be865e14c4",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "f64ae363bf0ed89690c613734a3025cc299438a4ff4235a742571d9b082ae838",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 0,
+      "step": 5,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 54.14,
+            "wood": 1868.74,
+            "gold": 716.1,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 36,
+          "rams": 0,
+          "army": [
+            5,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 8,
+          "value": 855,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 180,
+          "fallback": 194,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 34.4,
+            "wood": 2940.72,
+            "gold": 1073.4,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 42,
+          "rams": 1,
+          "army": [
+            6,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 13,
+          "value": 1230,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 210,
+          "fallback": 356,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "9c0fa820b625dbeab526e0c370341ae9ec412b7e4d8d7499edbf95be865e14c4",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "632c06eba653299b6110a389a667378e7e8d87b02998a58548df717b3bd03cfb",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 0,
+      "step": 5,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 28.6,
+            "wood": 1390.81,
+            "gold": 617.1,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 41,
+          "rams": 0,
+          "army": [
+            9,
+            0,
+            0,
+            0,
+            7,
+            3,
+            0
+          ],
+          "total": 19,
+          "value": 1845,
+          "six": 1072,
+          "eight": 1102,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 50,
+          "fallback": 208,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 55.6,
+            "wood": 2474.81,
+            "gold": 590.7,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 47,
+          "rams": 3,
+          "army": [
+            13,
+            0,
+            0,
+            0,
+            9,
+            5,
+            1
+          ],
+          "total": 28,
+          "value": 2705,
+          "six": 1072,
+          "eight": 1102,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 85,
+          "fallback": 370,
+          "depleted": 7,
+          "built": 18
+        }
+      },
+      "opening": "074fdd925939d6e2d3957b9aebd4d4134798a989d699c90349ab1bb20cc57f29",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "73e298d1392b465a74bc57c5bbe1304853f6a1d1613b7d1d8bcc99c6671c575f",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 0,
+      "step": 5,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 28.6,
+            "wood": 1390.81,
+            "gold": 617.1,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 41,
+          "rams": 0,
+          "army": [
+            9,
+            0,
+            0,
+            0,
+            7,
+            3,
+            0
+          ],
+          "total": 19,
+          "value": 1845,
+          "six": 1072,
+          "eight": 1102,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 50,
+          "fallback": 208,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 55.6,
+            "wood": 2474.81,
+            "gold": 590.7,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 47,
+          "rams": 3,
+          "army": [
+            13,
+            0,
+            0,
+            0,
+            9,
+            5,
+            1
+          ],
+          "total": 28,
+          "value": 2705,
+          "six": 1072,
+          "eight": 1102,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 85,
+          "fallback": 370,
+          "depleted": 7,
+          "built": 18
+        }
+      },
+      "opening": "074fdd925939d6e2d3957b9aebd4d4134798a989d699c90349ab1bb20cc57f29",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "73e298d1392b465a74bc57c5bbe1304853f6a1d1613b7d1d8bcc99c6671c575f",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 0,
+      "step": 5,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 61.7,
+            "wood": 1590.51,
+            "gold": 616.5,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 40,
+          "rams": 0,
+          "army": [
+            9,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 13,
+          "value": 1455,
+          "six": 1125,
+          "eight": 1177,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 80,
+          "fallback": 216,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 63.7,
+            "wood": 2833.61,
+            "gold": 719.4,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 46,
+          "rams": 3,
+          "army": [
+            13,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 19,
+          "value": 2115,
+          "six": 1125,
+          "eight": 1177,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 110,
+          "fallback": 372,
+          "depleted": 7,
+          "built": 17
+        }
+      },
+      "opening": "074fdd925939d6e2d3957b9aebd4d4134798a989d699c90349ab1bb20cc57f29",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "49912ecbe2d55f24b77f9f383c4fc7b52acb5520808a6e055bb87e66e769b7b4",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 1,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 2,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 173.69,
+            "wood": 1296.3,
+            "gold": 797.5,
+            "stone": 200,
+            "pop": 3
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "total": 9,
+          "value": 915,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 200,
+          "fallback": 134,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 42.79,
+            "wood": 1985.34,
+            "gold": 988.3,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 41,
+          "rams": 1,
+          "army": [
+            7,
+            0,
+            0,
+            0,
+            9,
+            1,
+            2
+          ],
+          "total": 19,
+          "value": 1675,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 235,
+          "fallback": 275,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "773db3755e74718d6ac6a17c7aeb0a664310c22e8b9eab99e4e21ca9e601317b",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "9a5fcdd40ff4b93b49085b90d08d113e482c2550d2639f72e2abb350f133052b",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 1,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 2,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 173.69,
+            "wood": 1296.3,
+            "gold": 797.5,
+            "stone": 200,
+            "pop": 3
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "total": 9,
+          "value": 915,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 200,
+          "fallback": 134,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 42.79,
+            "wood": 1985.34,
+            "gold": 988.3,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 41,
+          "rams": 1,
+          "army": [
+            7,
+            0,
+            0,
+            0,
+            9,
+            1,
+            2
+          ],
+          "total": 19,
+          "value": 1675,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 235,
+          "fallback": 275,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "773db3755e74718d6ac6a17c7aeb0a664310c22e8b9eab99e4e21ca9e601317b",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "9a5fcdd40ff4b93b49085b90d08d113e482c2550d2639f72e2abb350f133052b",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 1,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 2,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 83.69,
+            "wood": 1370.1,
+            "gold": 713.2,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            5,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 7,
+          "value": 795,
+          "six": 1297,
+          "eight": null,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 200,
+          "fallback": 132,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 62.79,
+            "wood": 2351.57,
+            "gold": 1047.7,
+            "stone": 200,
+            "pop": 8
+          },
+          "people": 41,
+          "rams": 1,
+          "army": [
+            6,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 14,
+          "value": 1290,
+          "six": 1297,
+          "eight": 1327,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 235,
+          "fallback": 284,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "773db3755e74718d6ac6a17c7aeb0a664310c22e8b9eab99e4e21ca9e601317b",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "40ebe3f43bd132d4eaeec047d94186404901b7065b4fd439092e841ffbfe9a68",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 1,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 2,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 58.46,
+            "wood": 724.6,
+            "gold": 528.8,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 40,
+          "rams": 0,
+          "army": [
+            10,
+            5,
+            0,
+            0,
+            0,
+            1,
+            2
+          ],
+          "total": 18,
+          "value": 1840,
+          "six": 1125,
+          "eight": 1155,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 80,
+          "fallback": 131,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 22.34,
+            "wood": 1751.02,
+            "gold": 566.0,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 46,
+          "rams": 3,
+          "army": [
+            14,
+            7,
+            0,
+            0,
+            0,
+            4,
+            2
+          ],
+          "total": 27,
+          "value": 2710,
+          "six": 1125,
+          "eight": 1155,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 105,
+          "fallback": 292,
+          "depleted": 9,
+          "built": 17
+        }
+      },
+      "opening": "91152be55d9041c1caed39594142eb29d447268e06dc3ac95b72fedc0632f417",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "90221c90cae18b6bb72f8fc17a6424bfe78148b7c0c76729cfe007e8a5d1389f",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 1,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 2,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 58.46,
+            "wood": 719.66,
+            "gold": 558.8,
+            "stone": 200,
+            "pop": 3
+          },
+          "people": 40,
+          "rams": 0,
+          "army": [
+            10,
+            6,
+            0,
+            0,
+            0,
+            2,
+            1
+          ],
+          "total": 19,
+          "value": 1910,
+          "six": 1125,
+          "eight": 1155,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 65,
+          "fallback": 132,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 52.34,
+            "wood": 1789.08,
+            "gold": 526.7,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 46,
+          "rams": 3,
+          "army": [
+            14,
+            8,
+            0,
+            0,
+            0,
+            5,
+            1
+          ],
+          "total": 28,
+          "value": 2780,
+          "six": 1125,
+          "eight": 1155,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 110,
+          "fallback": 296,
+          "depleted": 9,
+          "built": 17
+        }
+      },
+      "opening": "91152be55d9041c1caed39594142eb29d447268e06dc3ac95b72fedc0632f417",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "4e9906fe163bbe2823b450e9d5204d4b5c698666ee678b66bcbb3d702680f717",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 1,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 2,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 76.68,
+            "wood": 759.71,
+            "gold": 677.3,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 40,
+          "rams": 0,
+          "army": [
+            10,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 17,
+          "value": 1770,
+          "six": 1132,
+          "eight": 1162,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 60,
+          "fallback": 119,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 47.9,
+            "wood": 1940.46,
+            "gold": 705.2,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 46,
+          "rams": 3,
+          "army": [
+            15,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 23,
+          "value": 2505,
+          "six": 1132,
+          "eight": 1162,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 95,
+          "fallback": 282,
+          "depleted": 9,
+          "built": 17
+        }
+      },
+      "opening": "91152be55d9041c1caed39594142eb29d447268e06dc3ac95b72fedc0632f417",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "c6c1bc0204e75de671fbe510c266867d14e4ca6e07b91655bd42b1eed123e5d4",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 2,
+      "step": 3,
+      "setting": "normal",
+      "boars": 2,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 237.78,
+            "wood": 1488.47,
+            "gold": 795.6,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "total": 9,
+          "value": 915,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 205,
+          "fallback": 144,
+          "depleted": 9,
+          "built": 16
+        },
+        "1500": {
+          "stock": {
+            "food": 40.42,
+            "wood": 2409.7,
+            "gold": 963.6,
+            "stone": 200,
+            "pop": 7
+          },
+          "people": 40,
+          "rams": 1,
+          "army": [
+            8,
+            0,
+            0,
+            0,
+            9,
+            0,
+            2
+          ],
+          "total": 19,
+          "value": 1740,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 260,
+          "fallback": 283,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "7c0d41b2d9c4fd3181b615c1be11824a59351021658f804abe49acb3c4866383",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "3373bbd260409a8fbaced4356adf252aa1a0ed1da020df3caf191dc2dc3cf60c",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 2,
+      "step": 3,
+      "setting": "normal",
+      "boars": 2,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 237.78,
+            "wood": 1488.47,
+            "gold": 795.6,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "total": 9,
+          "value": 915,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 205,
+          "fallback": 144,
+          "depleted": 9,
+          "built": 16
+        },
+        "1500": {
+          "stock": {
+            "food": 40.42,
+            "wood": 2409.7,
+            "gold": 963.6,
+            "stone": 200,
+            "pop": 7
+          },
+          "people": 40,
+          "rams": 1,
+          "army": [
+            8,
+            0,
+            0,
+            0,
+            9,
+            0,
+            2
+          ],
+          "total": 19,
+          "value": 1740,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 260,
+          "fallback": 283,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "7c0d41b2d9c4fd3181b615c1be11824a59351021658f804abe49acb3c4866383",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "3373bbd260409a8fbaced4356adf252aa1a0ed1da020df3caf191dc2dc3cf60c",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 2,
+      "step": 3,
+      "setting": "normal",
+      "boars": 2,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 147.78,
+            "wood": 1562.19,
+            "gold": 711.3,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            5,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 7,
+          "value": 795,
+          "six": 1297,
+          "eight": null,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 205,
+          "fallback": 141,
+          "depleted": 9,
+          "built": 16
+        },
+        "1500": {
+          "stock": {
+            "food": 35.42,
+            "wood": 2628.55,
+            "gold": 907.2,
+            "stone": 200,
+            "pop": 3
+          },
+          "people": 40,
+          "rams": 0,
+          "army": [
+            8,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 14,
+          "value": 1440,
+          "six": 1297,
+          "eight": 1327,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "research_forging",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 260,
+          "fallback": 287,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "7c0d41b2d9c4fd3181b615c1be11824a59351021658f804abe49acb3c4866383",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "15b8a61f70c071d59431e33b3c75cc74fa79adf0ce4472f1cadab88df9698f42",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 2,
+      "step": 3,
+      "setting": "normal",
+      "boars": 2,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 136.31,
+            "wood": 791.06,
+            "gold": 847.86,
+            "stone": 200,
+            "pop": 2
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            11,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0
+          ],
+          "total": 21,
+          "value": 2085,
+          "six": 1087,
+          "eight": 1117,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 87,
+          "fallback": 83,
+          "depleted": 6,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 55.01,
+            "wood": 1685.5,
+            "gold": 716.46,
+            "stone": 200,
+            "pop": 3
+          },
+          "people": 45,
+          "rams": 3,
+          "army": [
+            16,
+            0,
+            0,
+            0,
+            13,
+            1,
+            1
+          ],
+          "total": 31,
+          "value": 3070,
+          "six": 1087,
+          "eight": 1117,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 120,
+          "fallback": 232,
+          "depleted": 7,
+          "built": 17
+        }
+      },
+      "opening": "fb8a186b9480deada2c6861f38ddbd4173a539e6138af2a7617b1f8cf279faa7",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "e91801d0d5ad0f45a34dd5215642d45306bbd4bb8568f9794305ee2861293a97",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 2,
+      "step": 3,
+      "setting": "normal",
+      "boars": 2,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 136.31,
+            "wood": 791.06,
+            "gold": 847.86,
+            "stone": 200,
+            "pop": 2
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            11,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0
+          ],
+          "total": 21,
+          "value": 2085,
+          "six": 1087,
+          "eight": 1117,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 87,
+          "fallback": 83,
+          "depleted": 6,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 55.01,
+            "wood": 1685.5,
+            "gold": 716.46,
+            "stone": 200,
+            "pop": 3
+          },
+          "people": 45,
+          "rams": 3,
+          "army": [
+            16,
+            0,
+            0,
+            0,
+            13,
+            1,
+            1
+          ],
+          "total": 31,
+          "value": 3070,
+          "six": 1087,
+          "eight": 1117,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 120,
+          "fallback": 232,
+          "depleted": 7,
+          "built": 17
+        }
+      },
+      "opening": "fb8a186b9480deada2c6861f38ddbd4173a539e6138af2a7617b1f8cf279faa7",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "e91801d0d5ad0f45a34dd5215642d45306bbd4bb8568f9794305ee2861293a97",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 2,
+      "step": 3,
+      "setting": "normal",
+      "boars": 2,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 81.31,
+            "wood": 993.7,
+            "gold": 678.06,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            11,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 19,
+          "value": 1965,
+          "six": 1117,
+          "eight": 1147,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 87,
+          "fallback": 102,
+          "depleted": 6,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 60.01,
+            "wood": 2036.34,
+            "gold": 625.26,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 45,
+          "rams": 3,
+          "army": [
+            16,
+            9,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 25,
+          "value": 2700,
+          "six": 1117,
+          "eight": 1147,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 120,
+          "fallback": 256,
+          "depleted": 7,
+          "built": 17
+        }
+      },
+      "opening": "fb8a186b9480deada2c6861f38ddbd4173a539e6138af2a7617b1f8cf279faa7",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "d158c81e9b91bf45467871da333578418ffdbeed8132dc2f61bd24ec97b9e398",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 3,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 0,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 59.01,
+            "wood": 1796.4,
+            "gold": 938.0,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 34,
+          "rams": 0,
+          "army": [
+            3,
+            0,
+            0,
+            0,
+            4,
+            0,
+            2
+          ],
+          "total": 9,
+          "value": 765,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 230,
+          "fallback": 236,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 49.81,
+            "wood": 2808.24,
+            "gold": 1315.4,
+            "stone": 200,
+            "pop": 7
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            3,
+            0,
+            0,
+            0,
+            9,
+            2,
+            3
+          ],
+          "total": 17,
+          "value": 1265,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 285,
+          "fallback": 378,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "62eeee9508e565fb1272e5a66427f9865ea7b1d582137b29f86504c911fc33c8",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "25c0f3c1af4d37035716c5ca1cf39cb148182f74cdf402c18be0ca2c1775640a",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 3,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 0,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 59.01,
+            "wood": 1796.4,
+            "gold": 938.0,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 34,
+          "rams": 0,
+          "army": [
+            3,
+            0,
+            0,
+            0,
+            4,
+            0,
+            2
+          ],
+          "total": 9,
+          "value": 765,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 230,
+          "fallback": 236,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 49.81,
+            "wood": 2808.24,
+            "gold": 1315.4,
+            "stone": 200,
+            "pop": 7
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            3,
+            0,
+            0,
+            0,
+            9,
+            2,
+            3
+          ],
+          "total": 17,
+          "value": 1265,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 285,
+          "fallback": 378,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "62eeee9508e565fb1272e5a66427f9865ea7b1d582137b29f86504c911fc33c8",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "25c0f3c1af4d37035716c5ca1cf39cb148182f74cdf402c18be0ca2c1775640a",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 3,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 0,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 49.01,
+            "wood": 1907.55,
+            "gold": 809.4,
+            "stone": 200,
+            "pop": 7
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            4,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 6,
+          "value": 660,
+          "six": 1297,
+          "eight": null,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw"
+          ],
+          "pending": [],
+          "idle": 205,
+          "fallback": 233,
+          "depleted": 9,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 64.81,
+            "wood": 2976.88,
+            "gold": 1138.2,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 40,
+          "rams": 0,
+          "army": [
+            6,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 12,
+          "value": 1170,
+          "six": 1297,
+          "eight": 1342,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw"
+          ],
+          "pending": [],
+          "idle": 260,
+          "fallback": 381,
+          "depleted": 11,
+          "built": 17
+        }
+      },
+      "opening": "62eeee9508e565fb1272e5a66427f9865ea7b1d582137b29f86504c911fc33c8",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "117cc1a4caadc34451492b44b2ea6b9c0d65960de86386a56ad19806e6fd97dc",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 3,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 0,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 80.12,
+            "wood": 1584.55,
+            "gold": 936.8,
+            "stone": 200,
+            "pop": 7
+          },
+          "people": 37,
+          "rams": 0,
+          "army": [
+            7,
+            0,
+            0,
+            0,
+            5,
+            1,
+            1
+          ],
+          "total": 14,
+          "value": 1375,
+          "six": 1192,
+          "eight": 1222,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 135,
+          "fallback": 229,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 54.74,
+            "wood": 2285.89,
+            "gold": 726.2,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 43,
+          "rams": 2,
+          "army": [
+            12,
+            0,
+            0,
+            0,
+            6,
+            4,
+            1
+          ],
+          "total": 23,
+          "value": 2320,
+          "six": 1192,
+          "eight": 1222,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 170,
+          "fallback": 370,
+          "depleted": 8,
+          "built": 17
+        }
+      },
+      "opening": "4f733a862b3b7efaa09c635dcb695e479b020754a9ec5a6e750d14ca9903204c",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "7f0847feaa236fff177d510d7fd0bee05dea546ced941b03cc6d93cad92dca40",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 3,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 0,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 80.12,
+            "wood": 1584.55,
+            "gold": 936.8,
+            "stone": 200,
+            "pop": 7
+          },
+          "people": 37,
+          "rams": 0,
+          "army": [
+            7,
+            0,
+            0,
+            0,
+            5,
+            1,
+            1
+          ],
+          "total": 14,
+          "value": 1375,
+          "six": 1192,
+          "eight": 1222,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 135,
+          "fallback": 229,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 54.74,
+            "wood": 2285.89,
+            "gold": 726.2,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 43,
+          "rams": 2,
+          "army": [
+            12,
+            0,
+            0,
+            0,
+            6,
+            4,
+            1
+          ],
+          "total": 23,
+          "value": 2320,
+          "six": 1192,
+          "eight": 1222,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 170,
+          "fallback": 370,
+          "depleted": 8,
+          "built": 17
+        }
+      },
+      "opening": "4f733a862b3b7efaa09c635dcb695e479b020754a9ec5a6e750d14ca9903204c",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "7f0847feaa236fff177d510d7fd0bee05dea546ced941b03cc6d93cad92dca40",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 3,
+      "step": 5,
+      "setting": "conservative",
+      "boars": 0,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 65.12,
+            "wood": 1695.71,
+            "gold": 1024.7,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 38,
+          "rams": 0,
+          "army": [
+            5,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 9,
+          "value": 915,
+          "six": 1222,
+          "eight": 1282,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 130,
+          "fallback": 234,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 64.74,
+            "wood": 2331.27,
+            "gold": 1024.1,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 44,
+          "rams": 3,
+          "army": [
+            8,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 15,
+          "value": 1500,
+          "six": 1222,
+          "eight": 1282,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 160,
+          "fallback": 381,
+          "depleted": 8,
+          "built": 17
+        }
+      },
+      "opening": "4f733a862b3b7efaa09c635dcb695e479b020754a9ec5a6e750d14ca9903204c",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "118a8306ec0da35108bb178df47a534583f647a0e706df52a0795b4d8fc3ac6b",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 4,
+      "step": 15,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 85.92,
+            "wood": 1556.24,
+            "gold": 755.7,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 34,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "total": 9,
+          "value": 915,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 230,
+          "fallback": 149,
+          "depleted": 9,
+          "built": 14
+        },
+        "1500": {
+          "stock": {
+            "food": 56.46,
+            "wood": 2416.94,
+            "gold": 1121.7,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            8,
+            1,
+            3
+          ],
+          "total": 17,
+          "value": 1405,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 285,
+          "fallback": 291,
+          "depleted": 10,
+          "built": 17
+        }
+      },
+      "opening": "13910d693fbc77df6c51e1cfac1adfacbd826e4468399e1a8adf13980d10149a",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "0efddfcdc6312588abbf369f217eef4720c534a85dc7fa76f39dc9ece375d299",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 4,
+      "step": 15,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 85.92,
+            "wood": 1556.24,
+            "gold": 755.7,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 34,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            4,
+            0,
+            0
+          ],
+          "total": 9,
+          "value": 915,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 230,
+          "fallback": 149,
+          "depleted": 9,
+          "built": 14
+        },
+        "1500": {
+          "stock": {
+            "food": 56.46,
+            "wood": 2416.94,
+            "gold": 1121.7,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            5,
+            0,
+            0,
+            0,
+            8,
+            1,
+            3
+          ],
+          "total": 17,
+          "value": 1405,
+          "six": 1267,
+          "eight": 1297,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 285,
+          "fallback": 291,
+          "depleted": 10,
+          "built": 17
+        }
+      },
+      "opening": "13910d693fbc77df6c51e1cfac1adfacbd826e4468399e1a8adf13980d10149a",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "0efddfcdc6312588abbf369f217eef4720c534a85dc7fa76f39dc9ece375d299",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "base",
+      "index": 4,
+      "step": 15,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 30.92,
+            "wood": 1650.41,
+            "gold": 654.3,
+            "stone": 200,
+            "pop": 3
+          },
+          "people": 34,
+          "rams": 0,
+          "army": [
+            4,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 6,
+          "value": 660,
+          "six": 1297,
+          "eight": null,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 230,
+          "fallback": 152,
+          "depleted": 9,
+          "built": 14
+        },
+        "1500": {
+          "stock": {
+            "food": 51.46,
+            "wood": 2741.1,
+            "gold": 1035.3,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 39,
+          "rams": 0,
+          "army": [
+            6,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 10,
+          "value": 1050,
+          "six": 1297,
+          "eight": 1402,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar",
+            "research_fletching",
+            "ab_bow_saw",
+            "ab_bodkin"
+          ],
+          "pending": [],
+          "idle": 285,
+          "fallback": 293,
+          "depleted": 10,
+          "built": 17
+        }
+      },
+      "opening": "13910d693fbc77df6c51e1cfac1adfacbd826e4468399e1a8adf13980d10149a",
+      "script": "57a86a4721b5f2a130e61d6db3187dbe8c59c490ba9614dc9796c6f9f8752e0f",
+      "dsl_sha256": "3dd66d9b093acdf2d2776f974a1daa8bad12e93757144113886ba04dacb4fa1e",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 4,
+      "step": 15,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "unseen",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 68.61,
+            "wood": 977.36,
+            "gold": 783.3,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            8,
+            0,
+            0,
+            0,
+            9,
+            0,
+            1
+          ],
+          "total": 18,
+          "value": 1680,
+          "six": 1117,
+          "eight": 1147,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 205,
+          "fallback": 129,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 54.29,
+            "wood": 1939.45,
+            "gold": 763.5,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 40,
+          "rams": 1,
+          "army": [
+            12,
+            0,
+            0,
+            0,
+            11,
+            2,
+            2
+          ],
+          "total": 27,
+          "value": 2540,
+          "six": 1117,
+          "eight": 1147,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 245,
+          "fallback": 250,
+          "depleted": 8,
+          "built": 17
+        }
+      },
+      "opening": "a5486d01964a54f591706ac2e5b2742588e3f48bbc78f729c28daff4d5e43cde",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "fd3107969df1cf5cdc2af26d583972d4dc593b6fba5ca7159e3be6e8d14c2e2b",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 4,
+      "step": 15,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "knights",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 68.61,
+            "wood": 977.36,
+            "gold": 783.3,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            8,
+            0,
+            0,
+            0,
+            9,
+            0,
+            1
+          ],
+          "total": 18,
+          "value": 1680,
+          "six": 1117,
+          "eight": 1147,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 205,
+          "fallback": 129,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 54.29,
+            "wood": 1939.45,
+            "gold": 763.5,
+            "stone": 200,
+            "pop": 4
+          },
+          "people": 40,
+          "rams": 1,
+          "army": [
+            12,
+            0,
+            0,
+            0,
+            11,
+            2,
+            2
+          ],
+          "total": 27,
+          "value": 2540,
+          "six": 1117,
+          "eight": 1147,
+          "researched": [
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 245,
+          "fallback": 250,
+          "depleted": 8,
+          "built": 17
+        }
+      },
+      "opening": "a5486d01964a54f591706ac2e5b2742588e3f48bbc78f729c28daff4d5e43cde",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "fd3107969df1cf5cdc2af26d583972d4dc593b6fba5ca7159e3be6e8d14c2e2b",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    },
+    {
+      "code": "BF",
+      "index": 4,
+      "step": 15,
+      "setting": "normal",
+      "boars": 1,
+      "sight": "coalition",
+      "military": {
+        "1320": {
+          "stock": {
+            "food": 78.03,
+            "wood": 1208.54,
+            "gold": 739.8,
+            "stone": 200,
+            "pop": 5
+          },
+          "people": 35,
+          "rams": 0,
+          "army": [
+            7,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 13,
+          "value": 1305,
+          "six": 1147,
+          "eight": 1177,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 190,
+          "fallback": 143,
+          "depleted": 7,
+          "built": 17
+        },
+        "1500": {
+          "stock": {
+            "food": 66.09,
+            "wood": 2103.95,
+            "gold": 791.4,
+            "stone": 200,
+            "pop": 6
+          },
+          "people": 41,
+          "rams": 1,
+          "army": [
+            11,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "total": 19,
+          "value": 1965,
+          "six": 1147,
+          "eight": 1177,
+          "researched": [
+            "ab_research_pikeman",
+            "research_loom",
+            "advance_feudal_age",
+            "advance_castle_age",
+            "research_double_bit_axe",
+            "research_horse_collar"
+          ],
+          "pending": [],
+          "idle": 220,
+          "fallback": 267,
+          "depleted": 8,
+          "built": 17
+        }
+      },
+      "opening": "a5486d01964a54f591706ac2e5b2742588e3f48bbc78f729c28daff4d5e43cde",
+      "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+      "dsl_sha256": "41c5230b1ebca8c4a6c3680b54d43a496f6fdbd7e532491b2fb157efd60ff8dd",
+      "late": 0,
+      "warnings": {},
+      "debt": 0,
+      "missing": {},
+      "cli": true
+    }
+  ]
+}
