@@ -1,0 +1,378 @@
+{
+  "old_sha256": "9518eee12d1eadcbdd54350f4d537da927f5f0f436de5a6ac46835281876a3c1",
+  "new_sha256": "17cc36e79da95ab40fe718821bcd36b97a98a15feecdf66e23a2f09fd39eb754",
+  "runs": [
+    {
+      "seed": 47000,
+      "best_step": 2600,
+      "max_export_error": 7.152557373046875e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.7
+    },
+    {
+      "seed": 48000,
+      "best_step": 3000,
+      "max_export_error": 7.152557373046875e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.7
+    },
+    {
+      "seed": 49000,
+      "best_step": 3000,
+      "max_export_error": 7.152557373046875e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.7
+    },
+    {
+      "seed": 50000,
+      "best_step": 2600,
+      "max_export_error": 7.152557373046875e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.7
+    },
+    {
+      "seed": 51000,
+      "best_step": 2400,
+      "max_export_error": 9.5367431640625e-07,
+      "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "peak_mib": 89.7
+    }
+  ],
+  "standard": {
+    "seed": 915701,
+    "n": 32768,
+    "caps": {
+      "16": {
+        "mean": {
+          "rule": 0.0401321,
+          "mean_delay": 0.0592242,
+          "fixed": 0.077128,
+          "mixed": 0.066275,
+          "optimal": 0.0804843
+        },
+        "mixed_minus_rule": {
+          "mean": 0.0261428,
+          "ci95": [
+            0.0254096,
+            0.0268761
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": -0.010853,
+          "ci95": [
+            -0.0114941,
+            -0.0102119
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.0070507,
+          "ci95": [
+            0.00672,
+            0.0073814
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0260869,
+          0.0264728,
+          0.0260527,
+          0.0262595,
+          0.0258423
+        ],
+        "pass_rule": true
+      },
+      "24": {
+        "mean": {
+          "rule": 0.0369143,
+          "mean_delay": 0.0552769,
+          "fixed": 0.0421662,
+          "mixed": 0.0603735,
+          "optimal": 0.0649674
+        },
+        "mixed_minus_rule": {
+          "mean": 0.0234593,
+          "ci95": [
+            0.0228442,
+            0.0240743
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": 0.0182074,
+          "ci95": [
+            0.0171048,
+            0.01931
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.0050966,
+          "ci95": [
+            0.0048852,
+            0.005308
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0235645,
+          0.0236355,
+          0.0234983,
+          0.0235427,
+          0.0230553
+        ],
+        "pass_rule": true
+      },
+      "32": {
+        "mean": {
+          "rule": 0.0369022,
+          "mean_delay": 0.0551902,
+          "fixed": 0.0203269,
+          "mixed": 0.0593313,
+          "optimal": 0.0640092
+        },
+        "mixed_minus_rule": {
+          "mean": 0.022429,
+          "ci95": [
+            0.0218256,
+            0.0230325
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": 0.0390044,
+          "ci95": [
+            0.0368814,
+            0.0411273
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.004141,
+          "ci95": [
+            0.0039222,
+            0.0043599
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0222498,
+          0.0227648,
+          0.0224798,
+          0.0227287,
+          0.0219221
+        ],
+        "pass_rule": true
+      },
+      "64": {
+        "mean": {
+          "rule": 0.0369022,
+          "mean_delay": 0.05519,
+          "fixed": 0.0173778,
+          "mixed": 0.0592265,
+          "optimal": 0.0640022
+        },
+        "mixed_minus_rule": {
+          "mean": 0.0223243,
+          "ci95": [
+            0.0217198,
+            0.0229289
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": 0.0418487,
+          "ci95": [
+            0.0395815,
+            0.044116
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.0040365,
+          "ci95": [
+            0.0038106,
+            0.0042624
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0220908,
+          0.0226623,
+          0.0223288,
+          0.0226763,
+          0.0218634
+        ],
+        "pass_rule": true
+      }
+    },
+    "already_late_n": 1171,
+    "mean_wait_if_already_late": {
+      "fixed": 11.576,
+      "mixed": 1.504
+    }
+  },
+  "contact_in_choke": {
+    "seed": 915702,
+    "n": 32768,
+    "caps": {
+      "16": {
+        "mean": {
+          "rule": -0.1584467,
+          "mean_delay": -0.1298066,
+          "fixed": -0.1024409,
+          "mixed": -0.1165197,
+          "optimal": -0.098965
+        },
+        "mixed_minus_rule": {
+          "mean": 0.041927,
+          "ci95": [
+            0.0409216,
+            0.0429323
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": -0.0140788,
+          "ci95": [
+            -0.0148036,
+            -0.013354
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.0132869,
+          "ci95": [
+            0.0127991,
+            0.0137746
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0420425,
+          0.0426428,
+          0.0409349,
+          0.0418159,
+          0.0421987
+        ],
+        "pass_rule": true
+      },
+      "24": {
+        "mean": {
+          "rule": -0.1721852,
+          "mean_delay": -0.1446917,
+          "fixed": -0.1639019,
+          "mixed": -0.1367783,
+          "optimal": -0.131784
+        },
+        "mixed_minus_rule": {
+          "mean": 0.0354069,
+          "ci95": [
+            0.0345423,
+            0.0362715
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": 0.0271236,
+          "ci95": [
+            0.0258049,
+            0.0284423
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.0079134,
+          "ci95": [
+            0.0076089,
+            0.0082179
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0350262,
+          0.0351826,
+          0.03515,
+          0.0361662,
+          0.0355097
+        ],
+        "pass_rule": true
+      },
+      "32": {
+        "mean": {
+          "rule": -0.1726641,
+          "mean_delay": -0.1453981,
+          "fixed": -0.2028133,
+          "mixed": -0.1405502,
+          "optimal": -0.1349637
+        },
+        "mixed_minus_rule": {
+          "mean": 0.0321139,
+          "ci95": [
+            0.0312512,
+            0.0329765
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": 0.0622631,
+          "ci95": [
+            0.0596977,
+            0.0648285
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.0048479,
+          "ci95": [
+            0.0045115,
+            0.0051843
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0307498,
+          0.032172,
+          0.0325226,
+          0.0331305,
+          0.0319944
+        ],
+        "pass_rule": true
+      },
+      "64": {
+        "mean": {
+          "rule": -0.1726641,
+          "mean_delay": -0.1454066,
+          "fixed": -0.2111753,
+          "mixed": -0.1410278,
+          "optimal": -0.135038
+        },
+        "mixed_minus_rule": {
+          "mean": 0.0316362,
+          "ci95": [
+            0.0307676,
+            0.0325048
+          ]
+        },
+        "mixed_minus_fixed": {
+          "mean": 0.0701475,
+          "ci95": [
+            0.0673038,
+            0.0729911
+          ]
+        },
+        "mixed_minus_mean_delay": {
+          "mean": 0.0043788,
+          "ci95": [
+            0.0040217,
+            0.0047359
+          ]
+        },
+        "mixed_minus_rule_per_seed": [
+          0.0300294,
+          0.0316734,
+          0.0320249,
+          0.0328415,
+          0.031612
+        ],
+        "pass_rule": true
+      }
+    },
+    "already_late_n": 2658,
+    "mean_wait_if_already_late": {
+      "fixed": 10.282,
+      "mixed": 1.718
+    }
+  },
+  "passed": true
+}

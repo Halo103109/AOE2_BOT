@@ -1,5 +1,7 @@
 # 在 Colab 训练骑士回防模型
 
+**后续复验**　[五个种子的时长敏感性分析](../docs/raid-robustness.md)发现固定 16 秒的代价假设会改变策略优劣。原笔记本保留供复现，后续实验加入多种损失时长。
+
 [打开 Colab 笔记本](https://colab.research.google.com/github/Halo103109/AOE2_BOT/blob/main/training/raid.ipynb) · [训练代码](raid_gpu.py) · [首轮训练记录](raid-v1.csv)
 
 选择 GPU 后点「全部运行」。笔记本会校验脚本、试跑 200 步、从断点恢复到 3,000 步，最后画出学习曲线并下载 ZIP。使用 Colab 自带的 PyTorch，无需安装本地 CUDA、挂载网盘或配置密钥。没有 CUDA 时会明确停止。笔记本固定使用已验证的 [8902a29](https://github.com/Halo103109/AOE2_BOT/blob/8902a2919a0ddca652313a7a73664b97f000fe34/training/raid_gpu.py) 和对应的 SHA-256。
