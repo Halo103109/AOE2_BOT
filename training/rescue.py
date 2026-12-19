@@ -45,8 +45,8 @@ class Encounter:
         return Encounter(*(getattr(self, f.name)[indices].copy() for f in fields(self)))
 
 
-def sample(layer, n=N):
-    rng = np.random.default_rng(SEED+layer)
+def sample(layer, n=N, *, seed=None):
+    rng = np.random.default_rng(SEED+layer if seed is None else seed)
     role = rng.random((n, 8)).argsort(axis=1)[:, :3]+1
     distances = rng.integers(16, 71, (n, 2))
     allied = np.column_stack((64+distances[:, 0], np.full(n, 64)))

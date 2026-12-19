@@ -2,7 +2,9 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**当前进度**　[0.5 静态离线候选](docs/generals.md)提供成吉思汗、萨拉丁和一名无人格对照。每人独立记录承诺、信任、侦察和仇怨。打开[普通包](candidates/AOE2_BOT-Commanders.zip)可下载生成文件。尚未在游戏里验证加载、联机或对官方极难的胜率。
+**当前进度**　[0.5.2 静态离线候选](docs/commanders-052.md)提供成吉思汗、萨拉丁和一名无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-052.zip)或[单机日志包](candidates/AOE2_BOT-Commanders-052-Probe.zip)。尚未在游戏里验证加载、联机或对官方极难的胜率。
+
+本次更新验证了[开局和升城后动员](docs/muster-results.md)、[一对二受袭应对](docs/waves-results.md)和[盟友求援时延](docs/relay-results.md)。两个真人可组队挑战一个 AI。实际房间兼容性、到场率和胜负须按[实测清单](docs/playtest.md)确认。
 
 在[3,072 个相同开局的援救实验](docs/rescue-results.md)里，一份承诺让萨拉丁 1,119 次改派援军，其中 1,002 次放弃了个人收益。[实机测试清单](docs/playtest.md)区分发令、部队到场和实际救到盟友。
 

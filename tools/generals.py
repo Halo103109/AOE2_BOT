@@ -143,8 +143,8 @@ def advance(program):
                      ['(attack-now)', setg(SENT, 3), copy(TO, TARGET), *schedule(ATTACK_TIME, 75)])
 
 
-def render(captain, plan=None, *, emergency=False):
-    program = Program()
+def render(captain, plan=None, *, emergency=False, program_factory=Program):
+    program = program_factory()
     program.section(captain.name+' / experimental land maps')
     start(program)
     roster(program)
