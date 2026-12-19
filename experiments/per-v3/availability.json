@@ -1,0 +1,109 @@
+{
+  "n": 120,
+  "stock": 999,
+  "per_subset": 8,
+  "options": [
+    [
+      "elite_skirmisher"
+    ],
+    [
+      "crossbowman"
+    ],
+    [
+      "crossbowman",
+      "elite_skirmisher"
+    ],
+    [
+      "pikeman"
+    ],
+    [
+      "pikeman",
+      "elite_skirmisher"
+    ],
+    [
+      "pikeman",
+      "crossbowman"
+    ],
+    [
+      "pikeman",
+      "crossbowman",
+      "elite_skirmisher"
+    ],
+    [
+      "knight"
+    ],
+    [
+      "knight",
+      "elite_skirmisher"
+    ],
+    [
+      "knight",
+      "crossbowman"
+    ],
+    [
+      "knight",
+      "crossbowman",
+      "elite_skirmisher"
+    ],
+    [
+      "knight",
+      "pikeman"
+    ],
+    [
+      "knight",
+      "pikeman",
+      "elite_skirmisher"
+    ],
+    [
+      "knight",
+      "pikeman",
+      "crossbowman"
+    ],
+    [
+      "knight",
+      "pikeman",
+      "crossbowman",
+      "elite_skirmisher"
+    ]
+  ],
+  "campaign-v3": {
+    "waits": 20,
+    "waits_by_subset": [
+      6,
+      8,
+      6,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "crowd-v1": {
+    "waits": 16,
+    "waits_by_subset": [
+      4,
+      8,
+      4,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

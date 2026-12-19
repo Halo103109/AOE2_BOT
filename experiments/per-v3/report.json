@@ -1,0 +1,394 @@
+{
+  "scripts": {
+    "AB-General": {
+      "rules": 204,
+      "max_clauses": 22,
+      "goals": 20,
+      "first": 101,
+      "last": 123,
+      "strategic_numbers": 25,
+      "sha256": "9091e770a67934042bbbc6c9f5df671fecdf2018f28d037bceb32a364ef988fd",
+      "size": 49814,
+      "longest_line": 70
+    },
+    "AB-Counter": {
+      "rules": 132,
+      "max_clauses": 22,
+      "goals": 20,
+      "first": 101,
+      "last": 123,
+      "strategic_numbers": 25,
+      "sha256": "610e4aa979bf19a0787f6b90557036dd55336ab5ace766945a6265a007df5d2b",
+      "size": 26014,
+      "longest_line": 70
+    },
+    "AB-Probe": {
+      "rules": 205,
+      "max_clauses": 22,
+      "goals": 20,
+      "first": 101,
+      "last": 123,
+      "strategic_numbers": 25,
+      "sha256": "f626391fd53c6a98905eb407af847958ed71cb4bb26fa6b985899fdc933bd81f",
+      "size": 50566,
+      "longest_line": 75
+    }
+  },
+  "archive_sha256": "dad49501b12b91cd44eb1e52376470553ab708bc093ae4ad2756321f3de173db",
+  "seed": 830617,
+  "random": {
+    "prior": {
+      "n": 16384,
+      "float_to_integer": 1.0,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 1078,
+      "no_intel": 3280,
+      "wait_only": 3474,
+      "actions": {
+        "knight": {
+          "float_count": 5368,
+          "integer_count": 5368,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 3203,
+          "integer_count": 3203,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 2336,
+          "integer_count": 2336,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 2003,
+          "integer_count": 2003,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 3474,
+          "integer_count": 3474,
+          "float_changed": 0,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    },
+    "general": {
+      "n": 16384,
+      "float_to_integer": 0.99981689,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 1335,
+      "no_intel": 3280,
+      "wait_only": 3474,
+      "actions": {
+        "knight": {
+          "float_count": 5719,
+          "integer_count": 5719,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 4625,
+          "integer_count": 4625,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 683,
+          "integer_count": 685,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 1512,
+          "integer_count": 1513,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 3845,
+          "integer_count": 3842,
+          "float_changed": 3,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    },
+    "crowd": {
+      "n": 16384,
+      "float_to_integer": 0.99981689,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 291,
+      "no_intel": 3280,
+      "wait_only": 3474,
+      "actions": {
+        "knight": {
+          "float_count": 1267,
+          "integer_count": 1267,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 2457,
+          "integer_count": 2459,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 76,
+          "integer_count": 76,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 2171,
+          "integer_count": 2172,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 10413,
+          "integer_count": 10410,
+          "float_changed": 3,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    },
+    "probe_general": {
+      "n": 16384,
+      "float_to_integer": 0.99981689,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 1335,
+      "no_intel": 3280,
+      "wait_only": 3474,
+      "actions": {
+        "knight": {
+          "float_count": 5719,
+          "integer_count": 5719,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 4625,
+          "integer_count": 4625,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 683,
+          "integer_count": 685,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 1512,
+          "integer_count": 1513,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 3845,
+          "integer_count": 3842,
+          "float_changed": 3,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    },
+    "probe_crowd": {
+      "n": 16384,
+      "float_to_integer": 0.99981689,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 291,
+      "no_intel": 3280,
+      "wait_only": 3474,
+      "actions": {
+        "knight": {
+          "float_count": 1267,
+          "integer_count": 1267,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 2457,
+          "integer_count": 2459,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 76,
+          "integer_count": 76,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 2171,
+          "integer_count": 2172,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 10413,
+          "integer_count": 10410,
+          "float_changed": 3,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    }
+  },
+  "rollouts": {
+    "duel": {
+      "seed": 830701,
+      "games": 256,
+      "n": 6144,
+      "float_to_integer": 1.0,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 145,
+      "no_intel": 1336,
+      "wait_only": 3639,
+      "actions": {
+        "knight": {
+          "float_count": 476,
+          "integer_count": 476,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 751,
+          "integer_count": 751,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 168,
+          "integer_count": 168,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 258,
+          "integer_count": 258,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 4491,
+          "integer_count": 4491,
+          "float_changed": 0,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    },
+    "outnumbered": {
+      "seed": 830702,
+      "games": 256,
+      "n": 6144,
+      "float_to_integer": 1.0,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 152,
+      "no_intel": 1156,
+      "wait_only": 3926,
+      "actions": {
+        "knight": {
+          "float_count": 388,
+          "integer_count": 388,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 862,
+          "integer_count": 862,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 134,
+          "integer_count": 134,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 305,
+          "integer_count": 305,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 4455,
+          "integer_count": 4455,
+          "float_changed": 0,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    },
+    "five_way": {
+      "seed": 830703,
+      "games": 256,
+      "n": 6144,
+      "float_to_integer": 1.0,
+      "integer_to_per": 1.0,
+      "illegal": 0,
+      "duplicates": 0,
+      "upgrades": 42,
+      "no_intel": 1228,
+      "wait_only": 3221,
+      "actions": {
+        "knight": {
+          "float_count": 611,
+          "integer_count": 611,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "pikeman": {
+          "float_count": 438,
+          "integer_count": 438,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "crossbowman": {
+          "float_count": 32,
+          "integer_count": 32,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "elite_skirmisher": {
+          "float_count": 494,
+          "integer_count": 494,
+          "float_changed": 0,
+          "rule_changed": 0
+        },
+        "wait": {
+          "float_count": 4569,
+          "integer_count": 4569,
+          "float_changed": 0,
+          "rule_changed": 0
+        }
+      },
+      "passed": true
+    }
+  },
+  "passed": true
+}
