@@ -2,11 +2,12 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在八人混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**当前进度**　[离线兵种选择实验](docs/offline-lab.md)已跑通。可用 Python 复训、比较固定与历史对手，并从本机决定版生成三个实验 AI。尚未在游戏中验证，暂无实战胜率。
+**当前进度**　[多步自博弈实验 v2](docs/campaign-v2.md)已打通资源、生产、科技和连续战损，附五个随机种子的训练结果与对照。当前静态 AI 生成器仍使用[兵种选择实验 v1](docs/offline-lab.md)。尚未在游戏中验证，暂无实战胜率。
 
 ```powershell
 python -m unittest discover -s tests -v
 python tools/league.py --repeats 10
+python -m training.report_campaign  # 读取 v2 离线结果，需 NumPy
 ```
 
 ## 设计共识

@@ -1,0 +1,1213 @@
+{
+  "seed": 103109,
+  "updates": 200,
+  "batch": 256,
+  "repeats": [
+    {
+      "seed": 103110,
+      "test": {
+        "fast-castle-deer": {
+          "v1": {
+            "averages": {
+              "researches": 0.677,
+              "tech_cost": 213.952,
+              "trained": 7.333,
+              "losses": 5.161,
+              "stock": 870.661,
+              "knight": 1.938,
+              "pikeman": 1.375,
+              "crossbowman": 2.382,
+              "elite_skirmisher": 1.638
+            },
+            "v1": {
+              "w": 394,
+              "d": 236,
+              "l": 394,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 471,
+              "d": 6,
+              "l": 547,
+              "margin": -0.3624
+            },
+            "pikeman": {
+              "w": 875,
+              "d": 2,
+              "l": 147,
+              "margin": 3.5577
+            },
+            "crossbowman": {
+              "w": 943,
+              "d": 0,
+              "l": 81,
+              "margin": 4.3663
+            },
+            "elite_skirmisher": {
+              "w": 893,
+              "d": 0,
+              "l": 131,
+              "margin": 3.9095
+            },
+            "selective": {
+              "w": 408,
+              "d": 206,
+              "l": 410,
+              "margin": -0.057
+            },
+            "all": {
+              "w": 3984,
+              "d": 450,
+              "l": 1710,
+              "margin": 1.9023
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.826,
+              "tech_cost": 255.459,
+              "trained": 6.648,
+              "losses": 4.863,
+              "stock": 876.676,
+              "knight": 2.01,
+              "pikeman": 1.915,
+              "crossbowman": 1.518,
+              "elite_skirmisher": 1.205
+            },
+            "v1": {
+              "w": 459,
+              "d": 108,
+              "l": 457,
+              "margin": -0.0185
+            },
+            "knight": {
+              "w": 516,
+              "d": 6,
+              "l": 502,
+              "margin": -0.0109
+            },
+            "pikeman": {
+              "w": 873,
+              "d": 2,
+              "l": 149,
+              "margin": 3.5881
+            },
+            "crossbowman": {
+              "w": 950,
+              "d": 0,
+              "l": 74,
+              "margin": 4.4305
+            },
+            "elite_skirmisher": {
+              "w": 886,
+              "d": 0,
+              "l": 138,
+              "margin": 4.0462
+            },
+            "selective": {
+              "w": 467,
+              "d": 90,
+              "l": 467,
+              "margin": -0.0718
+            },
+            "all": {
+              "w": 4151,
+              "d": 206,
+              "l": 1787,
+              "margin": 1.9939
+            }
+          },
+          "win_delta_pp": 2.72,
+          "paired_se_pp": 0.61
+        },
+        "market-castle-rush": {
+          "v1": {
+            "averages": {
+              "researches": 0.444,
+              "tech_cost": 128.548,
+              "trained": 6.228,
+              "losses": 4.069,
+              "stock": 653.166,
+              "knight": 1.198,
+              "pikeman": 2.04,
+              "crossbowman": 0.363,
+              "elite_skirmisher": 2.626
+            },
+            "v1": {
+              "w": 379,
+              "d": 266,
+              "l": 379,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 618,
+              "d": 36,
+              "l": 370,
+              "margin": 1.0322
+            },
+            "pikeman": {
+              "w": 772,
+              "d": 14,
+              "l": 238,
+              "margin": 2.5737
+            },
+            "crossbowman": {
+              "w": 962,
+              "d": 0,
+              "l": 62,
+              "margin": 4.3658
+            },
+            "elite_skirmisher": {
+              "w": 874,
+              "d": 10,
+              "l": 140,
+              "margin": 3.5612
+            },
+            "selective": {
+              "w": 395,
+              "d": 244,
+              "l": 385,
+              "margin": 0.0146
+            },
+            "all": {
+              "w": 4000,
+              "d": 570,
+              "l": 1574,
+              "margin": 1.9246
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.426,
+              "tech_cost": 115.361,
+              "trained": 6.032,
+              "losses": 4.012,
+              "stock": 669.227,
+              "knight": 1.341,
+              "pikeman": 2.64,
+              "crossbowman": 0.162,
+              "elite_skirmisher": 1.888
+            },
+            "v1": {
+              "w": 455,
+              "d": 126,
+              "l": 443,
+              "margin": 0.1399
+            },
+            "knight": {
+              "w": 659,
+              "d": 36,
+              "l": 329,
+              "margin": 1.4072
+            },
+            "pikeman": {
+              "w": 795,
+              "d": 14,
+              "l": 215,
+              "margin": 2.8781
+            },
+            "crossbowman": {
+              "w": 990,
+              "d": 0,
+              "l": 34,
+              "margin": 4.6077
+            },
+            "elite_skirmisher": {
+              "w": 878,
+              "d": 0,
+              "l": 146,
+              "margin": 3.7306
+            },
+            "selective": {
+              "w": 463,
+              "d": 116,
+              "l": 445,
+              "margin": 0.1496
+            },
+            "all": {
+              "w": 4240,
+              "d": 292,
+              "l": 1612,
+              "margin": 2.1522
+            }
+          },
+          "win_delta_pp": 3.91,
+          "paired_se_pp": 0.62
+        }
+      }
+    },
+    {
+      "seed": 103111,
+      "test": {
+        "fast-castle-deer": {
+          "v1": {
+            "averages": {
+              "researches": 0.677,
+              "tech_cost": 213.952,
+              "trained": 7.333,
+              "losses": 5.161,
+              "stock": 870.661,
+              "knight": 1.938,
+              "pikeman": 1.375,
+              "crossbowman": 2.382,
+              "elite_skirmisher": 1.638
+            },
+            "v1": {
+              "w": 394,
+              "d": 236,
+              "l": 394,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 471,
+              "d": 6,
+              "l": 547,
+              "margin": -0.3624
+            },
+            "pikeman": {
+              "w": 875,
+              "d": 2,
+              "l": 147,
+              "margin": 3.5577
+            },
+            "crossbowman": {
+              "w": 943,
+              "d": 0,
+              "l": 81,
+              "margin": 4.3663
+            },
+            "elite_skirmisher": {
+              "w": 893,
+              "d": 0,
+              "l": 131,
+              "margin": 3.9095
+            },
+            "selective": {
+              "w": 408,
+              "d": 206,
+              "l": 410,
+              "margin": -0.057
+            },
+            "all": {
+              "w": 3984,
+              "d": 450,
+              "l": 1710,
+              "margin": 1.9023
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.826,
+              "tech_cost": 255.459,
+              "trained": 6.648,
+              "losses": 4.863,
+              "stock": 876.676,
+              "knight": 2.01,
+              "pikeman": 1.915,
+              "crossbowman": 1.518,
+              "elite_skirmisher": 1.205
+            },
+            "v1": {
+              "w": 459,
+              "d": 108,
+              "l": 457,
+              "margin": -0.0185
+            },
+            "knight": {
+              "w": 516,
+              "d": 6,
+              "l": 502,
+              "margin": -0.0109
+            },
+            "pikeman": {
+              "w": 873,
+              "d": 2,
+              "l": 149,
+              "margin": 3.5881
+            },
+            "crossbowman": {
+              "w": 950,
+              "d": 0,
+              "l": 74,
+              "margin": 4.4305
+            },
+            "elite_skirmisher": {
+              "w": 886,
+              "d": 0,
+              "l": 138,
+              "margin": 4.0462
+            },
+            "selective": {
+              "w": 467,
+              "d": 90,
+              "l": 467,
+              "margin": -0.0718
+            },
+            "all": {
+              "w": 4151,
+              "d": 206,
+              "l": 1787,
+              "margin": 1.9939
+            }
+          },
+          "win_delta_pp": 2.72,
+          "paired_se_pp": 0.61
+        },
+        "market-castle-rush": {
+          "v1": {
+            "averages": {
+              "researches": 0.444,
+              "tech_cost": 128.548,
+              "trained": 6.228,
+              "losses": 4.069,
+              "stock": 653.166,
+              "knight": 1.198,
+              "pikeman": 2.04,
+              "crossbowman": 0.363,
+              "elite_skirmisher": 2.626
+            },
+            "v1": {
+              "w": 379,
+              "d": 266,
+              "l": 379,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 618,
+              "d": 36,
+              "l": 370,
+              "margin": 1.0322
+            },
+            "pikeman": {
+              "w": 772,
+              "d": 14,
+              "l": 238,
+              "margin": 2.5737
+            },
+            "crossbowman": {
+              "w": 962,
+              "d": 0,
+              "l": 62,
+              "margin": 4.3658
+            },
+            "elite_skirmisher": {
+              "w": 874,
+              "d": 10,
+              "l": 140,
+              "margin": 3.5612
+            },
+            "selective": {
+              "w": 395,
+              "d": 244,
+              "l": 385,
+              "margin": 0.0146
+            },
+            "all": {
+              "w": 4000,
+              "d": 570,
+              "l": 1574,
+              "margin": 1.9246
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.426,
+              "tech_cost": 115.361,
+              "trained": 6.032,
+              "losses": 4.012,
+              "stock": 669.227,
+              "knight": 1.341,
+              "pikeman": 2.64,
+              "crossbowman": 0.162,
+              "elite_skirmisher": 1.888
+            },
+            "v1": {
+              "w": 455,
+              "d": 126,
+              "l": 443,
+              "margin": 0.1399
+            },
+            "knight": {
+              "w": 659,
+              "d": 36,
+              "l": 329,
+              "margin": 1.4072
+            },
+            "pikeman": {
+              "w": 795,
+              "d": 14,
+              "l": 215,
+              "margin": 2.8781
+            },
+            "crossbowman": {
+              "w": 990,
+              "d": 0,
+              "l": 34,
+              "margin": 4.6077
+            },
+            "elite_skirmisher": {
+              "w": 878,
+              "d": 0,
+              "l": 146,
+              "margin": 3.7306
+            },
+            "selective": {
+              "w": 463,
+              "d": 116,
+              "l": 445,
+              "margin": 0.1496
+            },
+            "all": {
+              "w": 4240,
+              "d": 292,
+              "l": 1612,
+              "margin": 2.1522
+            }
+          },
+          "win_delta_pp": 3.91,
+          "paired_se_pp": 0.62
+        }
+      }
+    },
+    {
+      "seed": 103112,
+      "test": {
+        "fast-castle-deer": {
+          "v1": {
+            "averages": {
+              "researches": 0.677,
+              "tech_cost": 213.952,
+              "trained": 7.333,
+              "losses": 5.161,
+              "stock": 870.661,
+              "knight": 1.938,
+              "pikeman": 1.375,
+              "crossbowman": 2.382,
+              "elite_skirmisher": 1.638
+            },
+            "v1": {
+              "w": 394,
+              "d": 236,
+              "l": 394,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 471,
+              "d": 6,
+              "l": 547,
+              "margin": -0.3624
+            },
+            "pikeman": {
+              "w": 875,
+              "d": 2,
+              "l": 147,
+              "margin": 3.5577
+            },
+            "crossbowman": {
+              "w": 943,
+              "d": 0,
+              "l": 81,
+              "margin": 4.3663
+            },
+            "elite_skirmisher": {
+              "w": 893,
+              "d": 0,
+              "l": 131,
+              "margin": 3.9095
+            },
+            "selective": {
+              "w": 408,
+              "d": 206,
+              "l": 410,
+              "margin": -0.057
+            },
+            "all": {
+              "w": 3984,
+              "d": 450,
+              "l": 1710,
+              "margin": 1.9023
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.826,
+              "tech_cost": 255.459,
+              "trained": 6.648,
+              "losses": 4.863,
+              "stock": 876.676,
+              "knight": 2.01,
+              "pikeman": 1.915,
+              "crossbowman": 1.518,
+              "elite_skirmisher": 1.205
+            },
+            "v1": {
+              "w": 459,
+              "d": 108,
+              "l": 457,
+              "margin": -0.0185
+            },
+            "knight": {
+              "w": 516,
+              "d": 6,
+              "l": 502,
+              "margin": -0.0109
+            },
+            "pikeman": {
+              "w": 873,
+              "d": 2,
+              "l": 149,
+              "margin": 3.5881
+            },
+            "crossbowman": {
+              "w": 950,
+              "d": 0,
+              "l": 74,
+              "margin": 4.4305
+            },
+            "elite_skirmisher": {
+              "w": 886,
+              "d": 0,
+              "l": 138,
+              "margin": 4.0462
+            },
+            "selective": {
+              "w": 467,
+              "d": 90,
+              "l": 467,
+              "margin": -0.0718
+            },
+            "all": {
+              "w": 4151,
+              "d": 206,
+              "l": 1787,
+              "margin": 1.9939
+            }
+          },
+          "win_delta_pp": 2.72,
+          "paired_se_pp": 0.61
+        },
+        "market-castle-rush": {
+          "v1": {
+            "averages": {
+              "researches": 0.444,
+              "tech_cost": 128.548,
+              "trained": 6.228,
+              "losses": 4.069,
+              "stock": 653.166,
+              "knight": 1.198,
+              "pikeman": 2.04,
+              "crossbowman": 0.363,
+              "elite_skirmisher": 2.626
+            },
+            "v1": {
+              "w": 379,
+              "d": 266,
+              "l": 379,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 618,
+              "d": 36,
+              "l": 370,
+              "margin": 1.0322
+            },
+            "pikeman": {
+              "w": 772,
+              "d": 14,
+              "l": 238,
+              "margin": 2.5737
+            },
+            "crossbowman": {
+              "w": 962,
+              "d": 0,
+              "l": 62,
+              "margin": 4.3658
+            },
+            "elite_skirmisher": {
+              "w": 874,
+              "d": 10,
+              "l": 140,
+              "margin": 3.5612
+            },
+            "selective": {
+              "w": 395,
+              "d": 244,
+              "l": 385,
+              "margin": 0.0146
+            },
+            "all": {
+              "w": 4000,
+              "d": 570,
+              "l": 1574,
+              "margin": 1.9246
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.426,
+              "tech_cost": 115.361,
+              "trained": 6.032,
+              "losses": 4.012,
+              "stock": 669.227,
+              "knight": 1.341,
+              "pikeman": 2.64,
+              "crossbowman": 0.162,
+              "elite_skirmisher": 1.888
+            },
+            "v1": {
+              "w": 455,
+              "d": 126,
+              "l": 443,
+              "margin": 0.1399
+            },
+            "knight": {
+              "w": 659,
+              "d": 36,
+              "l": 329,
+              "margin": 1.4072
+            },
+            "pikeman": {
+              "w": 795,
+              "d": 14,
+              "l": 215,
+              "margin": 2.8781
+            },
+            "crossbowman": {
+              "w": 990,
+              "d": 0,
+              "l": 34,
+              "margin": 4.6077
+            },
+            "elite_skirmisher": {
+              "w": 878,
+              "d": 0,
+              "l": 146,
+              "margin": 3.7306
+            },
+            "selective": {
+              "w": 463,
+              "d": 116,
+              "l": 445,
+              "margin": 0.1496
+            },
+            "all": {
+              "w": 4240,
+              "d": 292,
+              "l": 1612,
+              "margin": 2.1522
+            }
+          },
+          "win_delta_pp": 3.91,
+          "paired_se_pp": 0.62
+        }
+      }
+    },
+    {
+      "seed": 103113,
+      "test": {
+        "fast-castle-deer": {
+          "v1": {
+            "averages": {
+              "researches": 0.677,
+              "tech_cost": 213.952,
+              "trained": 7.333,
+              "losses": 5.161,
+              "stock": 870.661,
+              "knight": 1.938,
+              "pikeman": 1.375,
+              "crossbowman": 2.382,
+              "elite_skirmisher": 1.638
+            },
+            "v1": {
+              "w": 394,
+              "d": 236,
+              "l": 394,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 471,
+              "d": 6,
+              "l": 547,
+              "margin": -0.3624
+            },
+            "pikeman": {
+              "w": 875,
+              "d": 2,
+              "l": 147,
+              "margin": 3.5577
+            },
+            "crossbowman": {
+              "w": 943,
+              "d": 0,
+              "l": 81,
+              "margin": 4.3663
+            },
+            "elite_skirmisher": {
+              "w": 893,
+              "d": 0,
+              "l": 131,
+              "margin": 3.9095
+            },
+            "selective": {
+              "w": 408,
+              "d": 206,
+              "l": 410,
+              "margin": -0.057
+            },
+            "all": {
+              "w": 3984,
+              "d": 450,
+              "l": 1710,
+              "margin": 1.9023
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.803,
+              "tech_cost": 247.432,
+              "trained": 6.603,
+              "losses": 4.792,
+              "stock": 882.846,
+              "knight": 2.071,
+              "pikeman": 1.824,
+              "crossbowman": 1.562,
+              "elite_skirmisher": 1.145
+            },
+            "v1": {
+              "w": 457,
+              "d": 128,
+              "l": 439,
+              "margin": 0.0797
+            },
+            "knight": {
+              "w": 517,
+              "d": 6,
+              "l": 501,
+              "margin": 0.0352
+            },
+            "pikeman": {
+              "w": 873,
+              "d": 2,
+              "l": 149,
+              "margin": 3.6055
+            },
+            "crossbowman": {
+              "w": 952,
+              "d": 0,
+              "l": 72,
+              "margin": 4.4904
+            },
+            "elite_skirmisher": {
+              "w": 887,
+              "d": 0,
+              "l": 137,
+              "margin": 4.0838
+            },
+            "selective": {
+              "w": 471,
+              "d": 100,
+              "l": 453,
+              "margin": 0.0311
+            },
+            "all": {
+              "w": 4157,
+              "d": 236,
+              "l": 1751,
+              "margin": 2.0543
+            }
+          },
+          "win_delta_pp": 2.82,
+          "paired_se_pp": 0.6
+        },
+        "market-castle-rush": {
+          "v1": {
+            "averages": {
+              "researches": 0.444,
+              "tech_cost": 128.548,
+              "trained": 6.228,
+              "losses": 4.069,
+              "stock": 653.166,
+              "knight": 1.198,
+              "pikeman": 2.04,
+              "crossbowman": 0.363,
+              "elite_skirmisher": 2.626
+            },
+            "v1": {
+              "w": 379,
+              "d": 266,
+              "l": 379,
+              "margin": 0.0
+            },
+            "knight": {
+              "w": 618,
+              "d": 36,
+              "l": 370,
+              "margin": 1.0322
+            },
+            "pikeman": {
+              "w": 772,
+              "d": 14,
+              "l": 238,
+              "margin": 2.5737
+            },
+            "crossbowman": {
+              "w": 962,
+              "d": 0,
+              "l": 62,
+              "margin": 4.3658
+            },
+            "elite_skirmisher": {
+              "w": 874,
+              "d": 10,
+              "l": 140,
+              "margin": 3.5612
+            },
+            "selective": {
+              "w": 395,
+              "d": 244,
+              "l": 385,
+              "margin": 0.0146
+            },
+            "all": {
+              "w": 4000,
+              "d": 570,
+              "l": 1574,
+              "margin": 1.9246
+            }
+          },
+          "learned": {
+            "averages": {
+              "researches": 0.404,
+              "tech_cost": 107.51,
+              "trained": 5.978,
+              "losses": 3.934,
+              "stock": 678.689,
+              "knight": 1.364,
+              "pikeman": 2.621,
+              "crossbowman": 0.182,
+              "elite_skirmisher": 1.811
+            },
+            "v1": {
+              "w": 446,
+              "d": 144,
+              "l": 434,
+              "margin": 0.1893
+            },
+            "knight": {
+              "w": 660,
+              "d": 36,
+              "l": 328,
+              "margin": 1.4277
+            },
+            "pikeman": {
+              "w": 797,
+              "d": 14,
+              "l": 213,
+              "margin": 2.8784
+            },
+            "crossbowman": {
+              "w": 990,
+              "d": 0,
+              "l": 34,
+              "margin": 4.6312
+            },
+            "elite_skirmisher": {
+              "w": 885,
+              "d": 0,
+              "l": 139,
+              "margin": 3.7647
+            },
+            "selective": {
+              "w": 460,
+              "d": 128,
+              "l": 436,
+              "margin": 0.2063
+            },
+            "all": {
+              "w": 4238,
+              "d": 322,
+              "l": 1584,
+              "margin": 2.1829
+            }
+          },
+          "win_delta_pp": 3.87,
+          "paired_se_pp": 0.6
+        }
+      }
+    }
+  ],
+  "bias_only": true,
+  "pairs": 512,
+  "train": [
+    "fast-castle-classic",
+    "maa-into-archer-old"
+  ],
+  "history": [
+    {
+      "update": 1,
+      "sampled_margin_vs_v1": -0.0191
+    },
+    {
+      "update": 25,
+      "sampled_margin_vs_v1": 0.0045
+    },
+    {
+      "update": 50,
+      "sampled_margin_vs_v1": 0.3098
+    },
+    {
+      "update": 75,
+      "sampled_margin_vs_v1": 0.4071
+    },
+    {
+      "update": 100,
+      "sampled_margin_vs_v1": 0.9069
+    },
+    {
+      "update": 125,
+      "sampled_margin_vs_v1": 0.0332
+    },
+    {
+      "update": 150,
+      "sampled_margin_vs_v1": -0.1154
+    },
+    {
+      "update": 175,
+      "sampled_margin_vs_v1": 0.2024
+    },
+    {
+      "update": 200,
+      "sampled_margin_vs_v1": 0.6229
+    }
+  ],
+  "test": {
+    "fast-castle-deer": {
+      "v1": {
+        "averages": {
+          "researches": 0.677,
+          "tech_cost": 213.952,
+          "trained": 7.333,
+          "losses": 5.161,
+          "stock": 870.661,
+          "knight": 1.938,
+          "pikeman": 1.375,
+          "crossbowman": 2.382,
+          "elite_skirmisher": 1.638
+        },
+        "v1": {
+          "w": 394,
+          "d": 236,
+          "l": 394,
+          "margin": 0.0
+        },
+        "knight": {
+          "w": 471,
+          "d": 6,
+          "l": 547,
+          "margin": -0.3624
+        },
+        "pikeman": {
+          "w": 875,
+          "d": 2,
+          "l": 147,
+          "margin": 3.5577
+        },
+        "crossbowman": {
+          "w": 943,
+          "d": 0,
+          "l": 81,
+          "margin": 4.3663
+        },
+        "elite_skirmisher": {
+          "w": 893,
+          "d": 0,
+          "l": 131,
+          "margin": 3.9095
+        },
+        "selective": {
+          "w": 408,
+          "d": 206,
+          "l": 410,
+          "margin": -0.057
+        },
+        "all": {
+          "w": 3984,
+          "d": 450,
+          "l": 1710,
+          "margin": 1.9023
+        }
+      },
+      "learned": {
+        "averages": {
+          "researches": 0.826,
+          "tech_cost": 255.459,
+          "trained": 6.648,
+          "losses": 4.863,
+          "stock": 876.676,
+          "knight": 2.01,
+          "pikeman": 1.915,
+          "crossbowman": 1.518,
+          "elite_skirmisher": 1.205
+        },
+        "v1": {
+          "w": 459,
+          "d": 108,
+          "l": 457,
+          "margin": -0.0185
+        },
+        "knight": {
+          "w": 516,
+          "d": 6,
+          "l": 502,
+          "margin": -0.0109
+        },
+        "pikeman": {
+          "w": 873,
+          "d": 2,
+          "l": 149,
+          "margin": 3.5881
+        },
+        "crossbowman": {
+          "w": 950,
+          "d": 0,
+          "l": 74,
+          "margin": 4.4305
+        },
+        "elite_skirmisher": {
+          "w": 886,
+          "d": 0,
+          "l": 138,
+          "margin": 4.0462
+        },
+        "selective": {
+          "w": 467,
+          "d": 90,
+          "l": 467,
+          "margin": -0.0718
+        },
+        "all": {
+          "w": 4151,
+          "d": 206,
+          "l": 1787,
+          "margin": 1.9939
+        }
+      },
+      "win_delta_pp": 2.72,
+      "paired_se_pp": 0.61
+    },
+    "market-castle-rush": {
+      "v1": {
+        "averages": {
+          "researches": 0.444,
+          "tech_cost": 128.548,
+          "trained": 6.228,
+          "losses": 4.069,
+          "stock": 653.166,
+          "knight": 1.198,
+          "pikeman": 2.04,
+          "crossbowman": 0.363,
+          "elite_skirmisher": 2.626
+        },
+        "v1": {
+          "w": 379,
+          "d": 266,
+          "l": 379,
+          "margin": 0.0
+        },
+        "knight": {
+          "w": 618,
+          "d": 36,
+          "l": 370,
+          "margin": 1.0322
+        },
+        "pikeman": {
+          "w": 772,
+          "d": 14,
+          "l": 238,
+          "margin": 2.5737
+        },
+        "crossbowman": {
+          "w": 962,
+          "d": 0,
+          "l": 62,
+          "margin": 4.3658
+        },
+        "elite_skirmisher": {
+          "w": 874,
+          "d": 10,
+          "l": 140,
+          "margin": 3.5612
+        },
+        "selective": {
+          "w": 395,
+          "d": 244,
+          "l": 385,
+          "margin": 0.0146
+        },
+        "all": {
+          "w": 4000,
+          "d": 570,
+          "l": 1574,
+          "margin": 1.9246
+        }
+      },
+      "learned": {
+        "averages": {
+          "researches": 0.426,
+          "tech_cost": 115.361,
+          "trained": 6.032,
+          "losses": 4.012,
+          "stock": 669.227,
+          "knight": 1.341,
+          "pikeman": 2.64,
+          "crossbowman": 0.162,
+          "elite_skirmisher": 1.888
+        },
+        "v1": {
+          "w": 455,
+          "d": 126,
+          "l": 443,
+          "margin": 0.1399
+        },
+        "knight": {
+          "w": 659,
+          "d": 36,
+          "l": 329,
+          "margin": 1.4072
+        },
+        "pikeman": {
+          "w": 795,
+          "d": 14,
+          "l": 215,
+          "margin": 2.8781
+        },
+        "crossbowman": {
+          "w": 990,
+          "d": 0,
+          "l": 34,
+          "margin": 4.6077
+        },
+        "elite_skirmisher": {
+          "w": 878,
+          "d": 0,
+          "l": 146,
+          "margin": 3.7306
+        },
+        "selective": {
+          "w": 463,
+          "d": 116,
+          "l": 445,
+          "margin": 0.1496
+        },
+        "all": {
+          "w": 4240,
+          "d": 292,
+          "l": 1612,
+          "margin": 2.1522
+        }
+      },
+      "win_delta_pp": 3.91,
+      "paired_se_pp": 0.62
+    }
+  }
+}
