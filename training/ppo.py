@@ -99,9 +99,13 @@ class Learner:
         self.metrics = state['metrics']
 
     @torch.no_grad()
-    def rollout(self, it):
+    def scenario(self, it):
         cpu, focus, rng = initial(self.seed, it, self.batch)
-        env = TensorCampaign(cpu, self.device)
+        return TensorCampaign(cpu, self.device), focus, rng
+
+    @torch.no_grad()
+    def rollout(self, it):
+        env, focus, rng = self.scenario(it)
         old = self.pool[rng.integers(len(self.pool))]
         # Rebuild all random streams per update, so interrupted runs replay
         # the next environment and action draws without advancing other jobs.
@@ -169,19 +173,19 @@ class Learner:
                                      sampled_margin=stats[2], value_mse=stats[3]))
 
 
-def smoke(device):
+def smoke(device, learner=Learner):
     """Check interrupted vs continuous PPO from identical initial conditions."""
     from tempfile import TemporaryDirectory
     with TemporaryDirectory() as temp:
         root = Path(temp)
-        whole = Learner(910, 64, device)
+        whole = learner(910, 64, device)
         for _ in range(6):
             whole.update()
-        split = Learner(910, 64, device)
+        split = learner(910, 64, device)
         for _ in range(2):
             split.update()
         split.save(root)
-        restored = Learner(910, 64, device)
+        restored = learner(910, 64, device)
         restored.restore(root, trusted_smoke=str(torch.__version__).startswith('1.'))
         for _ in range(4):
             restored.update()
@@ -192,8 +196,8 @@ def smoke(device):
         print('PPO RESUME PARITY', device, 'max error', max_error, flush=True)
 
 
-def fit(root, seed, batch, updates, device, interval=40):
-    job = Learner(seed, batch, device)
+def fit(root, seed, batch, updates, device, interval=40, learner=Learner):
+    job = learner(seed, batch, device)
     root.mkdir(parents=True, exist_ok=True)
     if (root/'checkpoint.pt').is_file():
         job.restore(root)
@@ -218,7 +222,7 @@ def fit(root, seed, batch, updates, device, interval=40):
                 write_json(path, status)
                 print('PPO', seed, f'{step}/{updates}', round(rate), 'games/s, ETA',
                       round(remaining), 's, entropy', round(status['last']['entropy'], 4), flush=True)
-        check = Learner(seed, batch, device)
+        check = learner(seed, batch, device)
         check.restore(root)
         if not torch.equal(job.w, check.w) or not torch.isfinite(job.w).all():
             raise RuntimeError('checkpoint verification failed')
@@ -234,7 +238,8 @@ def fit(root, seed, batch, updates, device, interval=40):
         raise
 
 
-def train_gpu(folder='ppo-production'):
+def train_gpu(folder='ppo-production', *, learner=Learner, seeds=SEEDS,
+              batch=BATCH, updates=UPDATES):
     from training.check_tensor import verify
     if not torch.cuda.is_available():
         raise RuntimeError('CUDA is required for the full job')
@@ -243,10 +248,10 @@ def train_gpu(folder='ppo-production'):
     torch.backends.cudnn.allow_tf32 = False
     print('PPO GPU', torch.cuda.get_device_name(0), torch.__version__, torch.version.cuda, flush=True)
     verify('cuda')
-    smoke('cuda')
+    smoke('cuda', learner)
     root = Path(folder)
-    for seed in SEEDS:
-        fit(root/str(seed), seed, BATCH, UPDATES, 'cuda')
+    for seed in seeds:
+        fit(root/str(seed), seed, batch, updates, 'cuda', learner=learner)
         print('PPO VERIFIED', seed, flush=True)
         z = root.with_suffix('.zip')
         with ZipFile(z, 'w', ZIP_DEFLATED) as bundle:
