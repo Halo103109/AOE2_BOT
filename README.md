@@ -6,6 +6,8 @@
 
 训练记录包括[通用生产策略 v3](docs/production-results.md)、[自由混战专项](docs/crowd-results.md)、[七兵种生产与升级](docs/lines-results.md)、[多时长回防](docs/raid-robustness.md)。[强制补兵](docs/guard-results.md)未通过，保留负向结果。[长时压力复验](docs/lines-validation.md)记录了为什么暂不在三方启用七兵种。
 
+[0.4 联动经济和双战场](docs/field-raid.md)复现了旧回防模型迁移失败。[重新训练的两种回防策略](docs/stopping-results.md)通过离线对照，保留一次决策。回防模型还未接管实机指令。
+
 [开发路线与版本验收](docs/roadmap.md)列出从离线复训、静态脚本到不同人数与队伍配置下联机的交付顺序，以及需要实机验证的环节。
 
 [Persistent 训练流程](docs/persistent.md)说明如何判断训练需求、使用用户提供的 Colab GPU 和跟踪训练进度。
