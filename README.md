@@ -4,6 +4,8 @@
 
 **当前进度**　[多步自博弈实验 v2](docs/campaign-v2.md)已打通资源、生产、科技和连续战损，附五个随机种子的训练结果与对照。当前静态 AI 生成器仍使用[兵种选择实验 v1](docs/offline-lab.md)。尚未在游戏中验证，暂无实战胜率。
 
+[开发路线与版本验收](docs/roadmap.md)列出从离线复训、静态脚本到两位真人与六位名将联机的交付顺序，以及需要实机验证的环节。
+
 ```powershell
 python -m unittest discover -s tests -v
 python tools/league.py --repeats 10
