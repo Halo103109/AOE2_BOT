@@ -1,0 +1,154 @@
+{
+  "release": "0.5.1",
+  "evidence": {
+    "muster": "bd1e93dc92a92a4430605acadebcd6177a5e6d7534398ada6152d741d333c90c",
+    "farms": "a3f5732dc60762c60149c478adf6a2408e4f16edc5c496c934fa961f6d053c30",
+    "waves": "bbb7a83126ed4227bf8f68a36c709c3309f3bc924c07388198aa2fa5a7b52139"
+  },
+  "play": {
+    "scripts": {
+      "AB-Khan": {
+        "rules": 791,
+        "max_clauses": 23,
+        "goals": 211,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "98b7d28a30782cfe18176ce0e0e61108ae47073c42f007b045f8168598bf5204",
+        "size": 207096,
+        "longest_line": 89
+      },
+      "AB-Saladin": {
+        "rules": 791,
+        "max_clauses": 23,
+        "goals": 211,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "a217eddb02b6e974e96fd1855c2ee998e267b05b32151b20cdb81368cd0cfecd",
+        "size": 207338,
+        "longest_line": 90
+      },
+      "AB-Control": {
+        "rules": 743,
+        "max_clauses": 23,
+        "goals": 203,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "e29d4efe448e047a48c522ac307002e7a02e0b20d892c8cee11ae329f93ee8c1",
+        "size": 193426,
+        "longest_line": 86
+      }
+    },
+    "archive_sha256": "9853610d9c6b872c522f919d71835c044275fcca023db2f15b5dea94c26dc8d7"
+  },
+  "probes": {
+    "scripts": {
+      "AB-KhanLog": {
+        "rules": 792,
+        "max_clauses": 31,
+        "goals": 211,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "57d187eda35f660aa123ea35a630edd1af060232b6a761418beae9ce4fa3c557",
+        "size": 208440,
+        "longest_line": 89
+      },
+      "AB-SaladinLog": {
+        "rules": 792,
+        "max_clauses": 31,
+        "goals": 211,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "951a14841fbc0e1555c8a767db0c9dd87e1fb89dfe220ac83618a1cc5def9889",
+        "size": 208682,
+        "longest_line": 90
+      },
+      "AB-ControlLog": {
+        "rules": 744,
+        "max_clauses": 31,
+        "goals": 203,
+        "first": 101,
+        "last": 356,
+        "strategic_numbers": 26,
+        "sha256": "de8b2af8364fef134344268b03776516aa94b464b0f4df76dc065b192c440277",
+        "size": 194770,
+        "longest_line": 86
+      }
+    },
+    "archive_sha256": "50c9f4e9266cf44c3ca758ca220f35eae6563b113987c0f5f127b04cd7ca904e"
+  },
+  "check": {
+    "n": 4096,
+    "ledger_seed": 942027,
+    "military_seed": 942028,
+    "AB-Khan": {
+      "0": 1803,
+      "1": 859,
+      "2": 962,
+      "3": 472
+    },
+    "AB-Saladin": {
+      "0": 1831,
+      "1": 541,
+      "2": 1267,
+      "3": 457
+    },
+    "AB-Control": {
+      "0": 1751,
+      "1": 866,
+      "2": 1016,
+      "3": 463
+    }
+  },
+  "defense": {
+    "AB-Khan": {
+      "n": 192,
+      "seed": 942029,
+      "steps": 4608,
+      "issued": {
+        "0": 558,
+        "1": 821,
+        "2": 24,
+        "3": 129,
+        "4": 571,
+        "5": 109,
+        "6": 881,
+        "7": 1515
+      }
+    },
+    "AB-Saladin": {
+      "n": 192,
+      "seed": 942029,
+      "steps": 4608,
+      "issued": {
+        "0": 558,
+        "1": 821,
+        "2": 24,
+        "3": 129,
+        "4": 571,
+        "5": 109,
+        "6": 881,
+        "7": 1515
+      }
+    },
+    "AB-Control": {
+      "n": 192,
+      "seed": 942029,
+      "steps": 4608,
+      "issued": {
+        "0": 558,
+        "1": 821,
+        "2": 24,
+        "3": 129,
+        "4": 571,
+        "5": 109,
+        "6": 881,
+        "7": 1515
+      }
+    }
+  }
+}

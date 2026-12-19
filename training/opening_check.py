@@ -41,10 +41,17 @@ def runner_fingerprint():
     return sha256(b''.join((ROOT/p).read_bytes().replace(b'\r\n', b'\n') for p in VERSION)).hexdigest()
 
 
+def candidate(code):
+    """Replay the shipped opening. No emergency is injected in the mobilization study."""
+    if code == 'base':
+        return render(CAPTAINS[0])
+    return render(CAPTAINS[0], Plan(code), emergency=True)
+
+
 def trial(backend, code, spec, folder=TRACES):
     setting, boars, scan = spec
     key = '-'.join(map(str, (code, *spec)))
-    script = render(CAPTAINS[0], None if code == 'base' else Plan(code))
+    script = candidate(code)
     agent = Launcher(Reader(script), backend.game, setting, boars)
     row = agent.execute(backend, step=scan)
     row.update(code=code, setting=setting, boars=boars, scan=scan, script=sha256(script.encode()).hexdigest(),

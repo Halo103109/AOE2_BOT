@@ -1,7 +1,7 @@
 {
   "selected": "BF",
   "revision": "d6da5f85a3be0cf9a38b0eb37d3d7ff3389eef86",
-  "fingerprint": "2c677bee8ac88961eb9ea0be3a6d12c3e63bc38e8a201bf928f8c3179c1abbd4",
+  "fingerprint": "84e6579c1827cfa400b6963532aba642eb4d90215bd5e7fa604cf8bac722b913",
   "results": {
     "base": [
       {
@@ -569,7 +569,7 @@
         "setting": "normal",
         "boars": 1,
         "scan": 5,
-        "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+        "script": "92e3998ce5e6190bad83a8acd52d8b178fc0cc14739521cfec37b297b4c1a113",
         "cli": true,
         "ok": true
       },
@@ -656,7 +656,7 @@
         "setting": "conservative",
         "boars": 2,
         "scan": 5,
-        "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+        "script": "92e3998ce5e6190bad83a8acd52d8b178fc0cc14739521cfec37b297b4c1a113",
         "cli": true,
         "ok": true
       },
@@ -745,7 +745,7 @@
         "setting": "normal",
         "boars": 2,
         "scan": 3,
-        "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+        "script": "92e3998ce5e6190bad83a8acd52d8b178fc0cc14739521cfec37b297b4c1a113",
         "cli": true,
         "ok": true
       },
@@ -838,7 +838,7 @@
         "setting": "conservative",
         "boars": 0,
         "scan": 5,
-        "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+        "script": "92e3998ce5e6190bad83a8acd52d8b178fc0cc14739521cfec37b297b4c1a113",
         "cli": true,
         "ok": true
       },
@@ -925,7 +925,7 @@
         "setting": "normal",
         "boars": 1,
         "scan": 15,
-        "script": "65154f76fcd26ebd3543f4617e6aef43f59cc7f0f1f47a41c7bedd72076d0f37",
+        "script": "92e3998ce5e6190bad83a8acd52d8b178fc0cc14739521cfec37b297b4c1a113",
         "cli": true,
         "ok": true
       }

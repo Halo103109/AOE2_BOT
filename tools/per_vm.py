@@ -158,7 +158,7 @@ class Reader:
                 raise ValueError('unmapped fact ID')
             self.goal(args[2])
         if op == 'up-log-data':
-            if args[0] != '0' or not re.fullmatch(r'"ABP[345] [a-z0-9_]+=%d"', args[1]) or args[2] != 'g:':
+            if args[0] != '0' or not re.fullmatch(r'"ABP[3456] [a-z0-9_]+=%d"', args[1]) or args[2] != 'g:':
                 raise ValueError('invalid decision log')
             self.goal(args[3])
         if op in ('player-number', 'player-in-game', 'players-stance', 'stance-toward',

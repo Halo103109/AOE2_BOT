@@ -35,3 +35,9 @@
 - [动员协议](muster-protocol.md)以及[原始结果](../experiments/opening-v1/muster.json)。[补田复验协议](farm-protocol.md)以及[补田结果](../experiments/opening-v1/farms.json)。补田是看到首局问题后的追加复验。
 - 每次继续模拟前，先核对脚本和上次升城的订单、费用、建筑、人口及时间。每轮都从相同的已完成开局分叉。外部模拟器的 CLI 复算两次库存。六十局最终均无欠账、漏单、错时开工或遗留模拟器告警。采食拥挤导致的改派已另计。
 - 按[开局复现说明](opening-results.md)准备外部工作目录和 Bun。执行 `py -3.11 -m training.muster_run <工作目录> --bun <bun路径>`、`py -3.11 -m training.muster_eval` 和 `py -3.11 -m training.farm_check <工作目录> --bun <bun路径>`。命令须在项目根目录执行。日志保存在 `build/muster` 与 `build/farms`。不修改外部项目或游戏安装目录。
+
+## 最终脚本的重复验证
+
+0.5.1 还加入了[本镇报警条件](waves-results.md)和 ABP6 诊断字段。在没有本镇受袭的原有输入上，重跑 16 个开发开局、10 个复验开局和 60 次动员。与[首次归档](https://github.com/Halo103109/AOE2_BOT/tree/d3e6e67b8d77f1381a1b53ead9e60be3ae577316/experiments/opening-v1)逐项比较，除脚本与实验程序摘要外完全相同。重复计算不扩大样本量。
+
+运行 `py -3.11 -m training.commanders_check` 可在本地生成用于对照的普通版与日志版。除了每名将领 4,096 组双轮记忆输入和 4,096 组生产状态，还让每人实际执行 192 局、每局 24 步，反复切入和退出应急生产。三份脚本各 4,608 次选择均与输入对应的策略输出一致。详情见[打包核验](../experiments/opening-v1/commanders-051.json)。0.5.1 作为可复现的实验对照保留。

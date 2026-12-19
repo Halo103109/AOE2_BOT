@@ -5,7 +5,7 @@ import json
 from tools.export_per import build
 from tools.field import ALLIES, classify, dispatch
 from tools.per_economy import economy, late_economy
-from tools.per_program import (AGE, ATTACK_TIME, BEST, CLOCK, DECIDE, DUE, FOES, ISSUED, MODE,
+from tools.per_program import (AGE, ATTACK_TIME, BEST, CLOCK, DECIDE, DUE, FOES, ISSUED, MODE, MUTUAL,
                                OTHERS, OWNER, PICK, SLOTS, TARGET, Program, increment, roster,
                                schedule, set_target, setg, sn, start)
 from tools.relations import (AID, ALLY, ASK_NEXT, BUSY, CALL, CHANGED, COVERED, FOUND,
@@ -59,6 +59,16 @@ LOG = (('start', OWNER), ('time', CLOCK), ('target', TARGET), ('others', OTHERS)
        ('aid', AID), ('prefer', WANT), ('mission', SENT), ('to', TO), ('unit', TROOP), ('size', SIZE),
        ('x', MOVE), ('y', MOVE+1), ('declined', REFUSED), ('expired', PAST_DUE), ('switch', CHANGED),
        ('end', OWNER))
+ALARM = 186
+LOG6 = (*LOG[:-1], ('alarm', ALARM), ('mutual', MUTUAL), LOG[-1])
+
+
+def emergency_line(program):
+    program.section('Two mutual foes and no other players. Use basic troops while the town is attacked.')
+    program.rule([DUE], [setg(ALARM, 0)])
+    program.rule([*DECIDE, '(town-under-attack)'], [setg(ALARM, 1)])
+    program.rule([*DECIDE, isg(ALARM, 1), isg(OTHERS, 2), isg(FOES, 2),
+                  isg(MUTUAL, 2), isg(ALLIES, 0)], [setg(MODE, 2)])
 
 
 def ask(program, captain):
@@ -133,12 +143,14 @@ def advance(program):
                      ['(attack-now)', setg(SENT, 3), copy(TO, TARGET), *schedule(ATTACK_TIME, 75)])
 
 
-def render(captain, plan=None):
+def render(captain, plan=None, *, emergency=False):
     program = Program()
     program.section(captain.name+' / experimental land maps')
     start(program)
     roster(program)
     classify(program)
+    if emergency:
+        emergency_line(program)
     record(program, captain)
     select_foe(program, captain)
     set_target(program)
@@ -152,7 +164,8 @@ def render(captain, plan=None):
     acknowledge(program, captain)
     advance(program)
     if captain.probe:
-        program.rule(DECIDE, [f'(up-log-data 0 "ABP5 {label}=%d" g: {g})' for label, g in LOG])
+        prefix, fields = ('ABP6', LOG6) if emergency else ('ABP5', LOG)
+        program.rule(DECIDE, [f'(up-log-data 0 "{prefix} {label}=%d" g: {g})' for label, g in fields])
     return program.text()
 
 

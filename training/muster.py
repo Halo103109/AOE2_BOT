@@ -9,11 +9,9 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from tools.generals import KHAN, render
-from tools.opening_plan import Plan
 from tools.per_vm import Reader
 from training.lines import BUILDINGS, COST, NAMES, RESEARCH, SLOT, TIME, UPGRADE
-from training.opening_check import FOLDER, TEST
+from training.opening_check import FOLDER, TEST, candidate
 from training.per_eval import setup
 from training.workbench import Launcher, RES, REVISION, ROOT, TECH, Workbench
 
@@ -106,7 +104,6 @@ class Muster(Launcher):
         super().__init__(reader, game, setting, boars)
         self.sight = 'unseen'
         self.finishes = {}
-        self.last_order = -1
         self.forces = np.zeros(len(IDS), int)
         self.six = self.eight = None
 
@@ -210,7 +207,7 @@ def start(backend, code, index):
     reference = json.loads((FOLDER/'validation.json').read_text())
     expected = reference['results'][code][index]
     setting, boars, dt = TEST[index]
-    agent = Muster(Reader(render(KHAN, None if code == 'base' else Plan(code))), backend.game, setting, boars)
+    agent = Muster(Reader(candidate(code)), backend.game, setting, boars)
     result = agent.execute(backend, step=dt)
     for key in ('dsl_sha256', 'counts', 'milestones', 'stock', 'debt', 'missing'):
         if expected[key] != result[key]:

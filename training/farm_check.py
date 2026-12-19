@@ -4,13 +4,11 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from tools.generals import KHAN, render
-from tools.opening_plan import Plan
 from tools.per_vm import Reader
 from training.muster import Muster, SIGHT, continue_play, sandbox
 from training.muster_eval import depleted_fields, report
 from training.muster_run import PLANS, digest, trace_name
-from training.opening_check import FOLDER, TEST
+from training.opening_check import FOLDER, TEST, candidate
 from training.series_check import save
 from training.workbench import ROOT
 
@@ -55,7 +53,7 @@ def run(backend, dest=TRACES):
     for i, (setting, boars, step) in enumerate(TEST):
         for code in PLANS:
             anchor = reference[code][i]
-            per = render(KHAN, None if code == 'base' else Plan(code))
+            per = candidate(code)
             if anchor['script'] != sha256(per.encode()).hexdigest():
                 raise ValueError('script mismatch')
             opening = Renew(Reader(per), backend.game, setting, boars)

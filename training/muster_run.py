@@ -4,10 +4,8 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from tools.generals import KHAN, render
-from tools.opening_plan import Plan
 from training.muster import SIGHT, continue_play, sandbox, start
-from training.opening_check import FOLDER, TEST, runner_fingerprint
+from training.opening_check import FOLDER, TEST, candidate, runner_fingerprint
 from training.series_check import save
 from training.workbench import ROOT, REVISION
 
@@ -33,7 +31,7 @@ def run(backend, dest=TRACES):
     dest.mkdir(exist_ok=True, parents=True)
     for index, (setting, boars, step) in enumerate(TEST):
         for code in PLANS:
-            per = render(KHAN, None if code == 'base' else Plan(code))
+            per = candidate(code)
             anchor = reference['results'][code][index]
             if (setting, boars, step) != (anchor['setting'], anchor['boars'], anchor['scan']):
                 raise ValueError('wrong condition')
