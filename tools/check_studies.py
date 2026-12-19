@@ -31,6 +31,10 @@ def verify(job, cpu=False):
             elif job['id'] == 'field-stop':
                 code += ['from training.stopping_gpu import smoke, fingerprint',
                          'smoke("cpu")', 'assert fingerprint() == ' + repr(job['config']['source'])]
+            elif job['id'] == 'ppo-waves':
+                code += ['from training.waves_ppo import verify, smoke, Defender',
+                         'verify("cpu")', 'smoke("cpu", Defender)',
+                         'assert Defender(42, 64, "cpu").config["source"] == ' + repr(job['config']['source'])]
             elif job['id'] == 'ppo-lines':
                 code += ['from training.lines_ppo import verify, smoke, LineLearner',
                          'verify("cpu")', 'smoke("cpu", LineLearner)',

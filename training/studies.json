@@ -188,5 +188,44 @@
       "experiments/raid-duration/inference.npz": "0a067802823ef1b3aa45126dc183420b37d3b8ef8948abf3f777e9f3ba7e9051"
     },
     "entry": "from training.stopping_gpu import main\nmain()"
+  },
+  {
+    "id": "ppo-waves",
+    "question": "面对同时或分批接战的两名敌人，防守专项训练能否超过直接复用七兵种？",
+    "route": "colab",
+    "accept": "按 docs/waves-protocol.md 比较战后兵力差，并用三方混战检查误触。",
+    "config": {
+      "version": "waves-v1",
+      "batch": 2048,
+      "source": "63c167d94208757b2d440dd4e372afb27e0e2488366947b334d4a4273f7404fe"
+    },
+    "seeds": [
+      9101,
+      9201,
+      9301,
+      9401,
+      9501
+    ],
+    "target": 320,
+    "revision": "911ae78ecbbb7e7576be6e30fda3815dbbfd8cc2",
+    "files": {
+      "training/campaign.py": "53842c512048993c447cf42be0a36b9d5920359f0ff77218908b2e695bd676e8",
+      "training/campaign_tensor.py": "a569aa2918faf452924662feee2a259b3cb1d41afde805c2fc611ebeb7b82e24",
+      "training/ppo.py": "a67803f37e17db08d89d6806165c896c13775aa0f14f3e41c757420f484ad6a5",
+      "training/production.py": "08f235e854040127f86d4abc3424b4b787eedaca41bc6ba6b61a23c05ecb7820",
+      "training/lines.py": "6be934a9251499f5ade54eba2ef32a6d48a0009512d3262ab6a50bef42fc5215",
+      "training/lines_tensor.py": "8793d612762bfeb8589fc3af4fd6f5d24267237f13679629f50d137a1c914f13",
+      "training/lines_ppo.py": "187b8b4c03c0a8dc3e46364c26653e31aaaf212b68c7afa4a5188f8ad40741e4",
+      "training/gpu_series.py": "b6f74c924db7656a682af6260b4f24779b27323044f6bac7281695e2fc5512c7",
+      "experiments/counters-v1/policy.json": "6f6b5eb855903d273e468b3cd9ed79c84ec5165babfcb5ee912428154741d9a3",
+      "experiments/campaign-v2/inputs.json": "c2dbc4e1a33728b03afddcc0f82a66c9a0c296f04d6dafe308e583b87c6c59ef",
+      "experiments/campaign-v3/policy.json": "617453c9a2248060f06d188f5e710fc37a6fa16c9395343417d7fae1ee746673",
+      "experiments/lines-v1/kernel.json": "39ab8eb654c03aa5e4504ef58d74a916ff6969fcd82823906935d68705f21d6c",
+      "training/waves.py": "0e1f3da7c832f957cedf5bcfc8c59b4173e36d551dc49f6d813cfe50c9eb119c",
+      "training/waves_tensor.py": "ea0ed354128e8d2d3a65641266cdc704dc3baf8cf8f11d02d6a80d535d5c66c7",
+      "training/waves_ppo.py": "f1fdb682fd5f813a546cbd08284edea3db3ce30638b0697ae968f1a211f417df",
+      "experiments/lines-v1/policy.json": "0487543b2b0ca9ea6fc54e9f5a059b089b7a44c04d5eed94c937ae6b162dbeb4"
+    },
+    "entry": "from training.waves_ppo import main\nmain()"
   }
 ]

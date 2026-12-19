@@ -77,7 +77,7 @@ files.download(str(bundle))
 
 def notebook(selected=None):
     plans = {j['id']: j for j in studies()}
-    selected = selected or 'field-stop'
+    selected = selected or 'ppo-waves'
     if selected not in plans:
         raise ValueError('unknown study')
     # Parameter selection is a UI convenience. The checked commit and hashes are embedded.
