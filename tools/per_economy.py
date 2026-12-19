@@ -33,7 +33,7 @@ def allocation(shares):
             zip(('food', 'wood', 'gold', 'stone'), shares)]
 
 
-def economy(program):
+def economy(program, plan=None):
     program.section('Opening, exploration and gatherers')
     program.rule(['(true)'], [sn(k, v) for k, v in OPENING.items()]+['(disable-self)'])
     for tests, shares in GATHER:
@@ -43,6 +43,8 @@ def economy(program):
     program.rule([DUE, AGE, '(wood-amount < 95)'], allocation((37, 41, 20, 2)))
     program.rule([DUE, AGE, '(food-amount < 100)', '(wood-amount >= 140)'],
                  allocation((53, 26, 19, 2)))
+    if plan is not None:
+        plan.early(program)
 
     program.section('Guard foundations. Fact 28 counts completed buildings.')
     program.rule(['(true)'], [f'(up-get-fact 28 house {HOUSE_COUNT})'])
@@ -61,10 +63,13 @@ def economy(program):
     build('mining-camp', 13)
     build('barracks', 16)
     feudal = ['(current-age >= feudal-age)']
-    build('blacksmith', 12, feudal)
-    build('market', 12, feudal)
-    build('archery-range', 16, feudal)
-    build('stable', 16, feudal)
+    if plan is not None and 'B' in plan.code:
+        plan.feudal(build)
+    else:
+        build('blacksmith', 12, feudal)
+        build('market', 12, feudal)
+        build('archery-range', 16, feudal)
+        build('stable', 16, feudal)
     build('siege-workshop', 38, [AGE, '(wood-amount >= 350)'])
     build('monastery', 44, [AGE, '(wood-amount >= 350)'])
     build('town-center', 48, [AGE, '(wood-amount >= 500)'], 2)
@@ -74,14 +79,15 @@ def economy(program):
         program.rule([f'(up-compare-goal {CLOCK} g:>= {FARM_TIME})',
                       f'(unit-type-count villager >= {workers})',
                       f'(building-type-count-total farm < {cap})', '(housing-headroom > 1)',
-                      '(wood-amount >= 85)', '(can-build farm)'],
+                      *(plan.farm() if plan else []), '(wood-amount >= 85)', '(can-build farm)'],
                      ['(build farm)']+schedule(FARM_TIME, 10))
     for goal, conditions in (
             ('ri-loom', ['(unit-type-count villager >= 17)']),
             ('feudal-age', ['(current-age == dark-age)']),
             ('castle-age', ['(current-age == feudal-age)']),
             ('imperial-age', ['(current-age == castle-age)', '(unit-type-count villager >= 55)'])):
-        program.rule(conditions+[f'(can-research {goal})'], [f'(research {goal})'])
+        program.rule(conditions+[f'(can-research {goal})'],
+                     [f'(research {goal})']+(plan.after(goal) if plan else []))
     for age, limit, reserve in [('== dark-age', 22, 0), ('== feudal-age', 29, 0),
                                 ('>= castle-age', 36, 0), ('>= castle-age', 95, 15)]:
         program.rule([f'(current-age {age})', f'(unit-type-count-total villager < {limit})',
@@ -89,7 +95,8 @@ def economy(program):
                      ['(train villager)'])
     for tech in ('ri-double-bit-axe', 'ri-horse-collar'):
         program.rule(['(current-age >= feudal-age)', '(wood-amount >= 160)',
-                      '(food-amount >= 230)', f'(can-research {tech})'], [f'(research {tech})'])
+                      '(food-amount >= 230)', *(plan.tech() if plan else []),
+                      f'(can-research {tech})'], [f'(research {tech})'])
     program.rule(['(current-age == feudal-age)', '(town-under-attack)',
                   '(unit-type-count-total spearman < 5)', '(can-train spearman)'],
                  ['(train spearman)'])

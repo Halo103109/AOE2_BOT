@@ -133,7 +133,7 @@ def advance(program):
                      ['(attack-now)', setg(SENT, 3), copy(TO, TARGET), *schedule(ATTACK_TIME, 75)])
 
 
-def render(captain):
+def render(captain, plan=None):
     program = Program()
     program.section(captain.name+' / experimental land maps')
     start(program)
@@ -143,7 +143,7 @@ def render(captain):
     select_foe(program, captain)
     set_target(program)
     select_ally(program, captain)
-    economy(program)
+    economy(program, plan)
     dispatch(program)
     late_economy(program)
     ask(program, captain)
