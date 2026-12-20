@@ -1,0 +1,88 @@
+{
+  "evidence": "diagnostic only, no game calibration or policy labels",
+  "initial_referee_jsonl": {
+    "records": 640,
+    "sha256": "6b80cfefcab042b70b5be7722eb0745743aa4d0703226e70253020150d90b095"
+  },
+  "kernel": "964f2901275ff7598524ec8376ae359141e41270",
+  "kernel_sha256": "270935f47a5637cb721967163c882a2b45d75242c5a45593b9f3252e7695eeba",
+  "profile": "reference",
+  "replay": {
+    "groups": {
+      "delayed": {
+        "branches": 8,
+        "fired": 156,
+        "hits": 156,
+        "hp": 468,
+        "instant": 156,
+        "shifted_on_last_step": 0
+      },
+      "feint": {
+        "branches": 8,
+        "fired": 0,
+        "hits": 0,
+        "hp": 0,
+        "shifted_on_last_step": 0
+      },
+      "rally": {
+        "branches": 8,
+        "fired": 272,
+        "hits": 272,
+        "hp": 800,
+        "instant": 272,
+        "shifted_on_last_step": 0
+      },
+      "rapid": {
+        "branches": 8,
+        "fired": 0,
+        "hits": 0,
+        "hp": 0,
+        "shifted_on_last_step": 0
+      }
+    },
+    "replay_digest": "0d4abdb9b199e8071550c90562410857fae17b0b11d55980f9ed7b90504c1b7e"
+  },
+  "rule_fingerprint": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "source": {
+    "experiments/aim/protocol-v1.json": "8923a2e0fa7f07bb75860a8f82834f82fd748f63d412234eb8802276b7e75e9a",
+    "experiments/landing/reference-v1/report.json": "ff5b3d4b5522f4e1cb35cf5190adc86b13b051c7237f2f1034922317de612b10",
+    "tools/sim_aim.py": "2a157a28c1b8f7ac9f64d96f19bf09f0a22e412f7a441b328db967a9148699e4"
+  },
+  "straight": {
+    "firing_units": 16,
+    "flight_ticks": {
+      "0": {
+        "max_shift": 0.35,
+        "min_shift": 0.1480339,
+        "prior_inside": 156,
+        "shots": 156
+      }
+    },
+    "gaps_ticks": {
+      "2": 140
+    }
+  },
+  "tables": {
+    "classes": {
+      "rows": 18,
+      "sha256": "8b5e19e7a8de15961575d753175d2a22ebe08c5dc90f87fdcdd3858160922bfa"
+    },
+    "motion": {
+      "rows": 1464,
+      "sha256": "0e236ee85ce899f510e68668dc26f9c3ac619f7825d3c411d5e3cfe130e1eeb8"
+    },
+    "projectiles": {
+      "rows": 32,
+      "sha256": "096c20733034fe3d9820ab0fef376bcc0ef1251a41c5cb897d240e0339f6af36"
+    },
+    "replay": {
+      "rows": 428,
+      "sha256": "bec2fb13ef170582e341e939988b83d901654cf4caa506f5a6d41ba637d84e7e"
+    },
+    "timing": {
+      "rows": 20,
+      "sha256": "db61a7c42bb2304e9c0953da6847794dd11df6960ded2838c6f31fbc71d259a9"
+    }
+  },
+  "version": "aim-v1"
+}

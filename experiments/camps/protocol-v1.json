@@ -1,0 +1,26 @@
+{
+  "schema": "camps.protocol.v1",
+  "resources": ["wood", "gold", "stone"],
+  "policies": ["single", "depleted", "estimate"],
+  "hz": 2,
+  "warmup_s": 56,
+  "control_s": 1,
+  "offsets": [-1, 0, 1],
+  "mirror": [false, true],
+  "defaults": {"distance": 18.5, "amount": 1300, "crew": 6, "horizon": 300, "wood": 250, "risk": "none"},
+  "cases": {
+    "far": {},
+    "spread": {"spread": true},
+    "near": {"distance": 5.5},
+    "thin": {"amount": 70},
+    "few": {"crew": 2},
+    "short": {"horizon": 75},
+    "reserve": {"wood": 110},
+    "insufficient": {"wood": 65},
+    "known": {"risk": "known"},
+    "hidden": {"risk": "hidden"}
+  },
+  "illustrative_wood_prices": {"wood": 1.0, "gold": 0.8, "stone": 0.65},
+  "wood_reserve": 75,
+  "cost_margin": 1.15
+}

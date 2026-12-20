@@ -1,0 +1,108 @@
+{
+  "evidence": "diagnostic only, no game calibration or policy labels",
+  "initial_referee_jsonl": {
+    "records": 640,
+    "sha256": "0e28f136a4135b5cdb435ecf5a007bf0b762ae36bae37814ef0232096f5c7d00"
+  },
+  "kernel": "964f2901275ff7598524ec8376ae359141e41270",
+  "kernel_sha256": "270935f47a5637cb721967163c882a2b45d75242c5a45593b9f3252e7695eeba",
+  "profile": "imperial",
+  "replay": {
+    "groups": {
+      "delayed": {
+        "branches": 8,
+        "displaced": 272,
+        "fired": 272,
+        "hits": 0,
+        "hp": 0,
+        "shifted_on_last_step": 128
+      },
+      "feint": {
+        "branches": 8,
+        "fired": 0,
+        "hits": 0,
+        "hp": 0,
+        "shifted_on_last_step": 0
+      },
+      "rally": {
+        "branches": 8,
+        "displaced": 96,
+        "fired": 304,
+        "gone": 16,
+        "hits": 192,
+        "hp": 560,
+        "inside": 192,
+        "shifted_on_last_step": 32
+      },
+      "rapid": {
+        "branches": 8,
+        "fired": 0,
+        "hits": 0,
+        "hp": 0,
+        "shifted_on_last_step": 0
+      }
+    },
+    "replay_digest": "cf33a786aa622a90c9d1970d24418fd5a47d8e66e4707fc8a36ff6b78397a9d3"
+  },
+  "rule_fingerprint": "ca2769c22bcd3995a75a60fc0bf3976955d19617fb7c5658d77db8172b15f052",
+  "source": {
+    "experiments/aim/protocol-v1.json": "8923a2e0fa7f07bb75860a8f82834f82fd748f63d412234eb8802276b7e75e9a",
+    "experiments/landing/imperial-v1/report.json": "5ecafc8b75f17854582c5390f1b873030194bc869c37456b3978c0bbccde982d",
+    "tools/sim_aim.py": "2a157a28c1b8f7ac9f64d96f19bf09f0a22e412f7a441b328db967a9148699e4"
+  },
+  "straight": {
+    "firing_units": 16,
+    "flight_ticks": {
+      "1": {
+        "max_shift": 0.725,
+        "min_shift": 0.7221077,
+        "prior_inside": 128,
+        "shots": 128
+      },
+      "2": {
+        "max_shift": 1.0875,
+        "min_shift": 1.0875,
+        "prior_inside": 0,
+        "shots": 66
+      },
+      "3": {
+        "max_shift": 1.45,
+        "min_shift": 1.45,
+        "prior_inside": 0,
+        "shots": 76
+      },
+      "4": {
+        "max_shift": 1.8125,
+        "min_shift": 1.8125,
+        "prior_inside": 0,
+        "shots": 2
+      }
+    },
+    "gaps_ticks": {
+      "1": 256
+    }
+  },
+  "tables": {
+    "classes": {
+      "rows": 18,
+      "sha256": "0c8ee0d97d3938b8bc9d7aded078996163d228f5c033fff4901742b4ba1d22e3"
+    },
+    "motion": {
+      "rows": 1464,
+      "sha256": "1330f596cb516de8e9d88f8ba390b705a161399970148c19fd954dcec77a2bf4"
+    },
+    "projectiles": {
+      "rows": 32,
+      "sha256": "35d0fc0b3e1fc0f9902e1f7521acbda8db47f2c863f4f0925b2d011589d28800"
+    },
+    "replay": {
+      "rows": 576,
+      "sha256": "cefbbed1ee2d1f400b84e2ca9a62986f6ed550bf92e23cc3e2be8a13bda2d518"
+    },
+    "timing": {
+      "rows": 20,
+      "sha256": "14f0ae709a03895b93cf531203a27ec217d1b4bf2ad9e17ee6f6ccc37b15b99a"
+    }
+  },
+  "version": "aim-v1"
+}

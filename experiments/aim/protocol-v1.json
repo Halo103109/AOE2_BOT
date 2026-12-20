@@ -1,0 +1,15 @@
+{
+  "version": "aim-v1",
+  "kernel_commit": "964f2901275ff7598524ec8376ae359141e41270",
+  "kernel_sha256": "270935f47a5637cb721967163c882a2b45d75242c5a45593b9f3252e7695eeba",
+  "replay": {"source": "landing-v1", "arm": "block", "profiles": ["reference", "imperial"]},
+  "weapon": ["fire_ship", "galley", "cannon_galleon"],
+  "ships": ["transport", "galley", "fire_ship"],
+  "range": ["near", "far"],
+  "hz": [4, 8, 16, 32],
+  "wait_s": [0, 0.25, 0.5, 1],
+  "speed": [0.7, 1.35, 1.4, 1.45, 2.0],
+  "direction": ["away", "across", "toward"],
+  "clock_seconds": 4,
+  "seed": 266201
+}
