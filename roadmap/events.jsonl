@@ -16,3 +16,5 @@
 {"date": "2026-12-20", "id": "CAL-01", "state": "done", "note": "冻结版本 lure-v1，首轮陆海 16 次短局只验证流程。9 个测试通过，未采集实机结果。", "evidence": "docs/sim-calibration.md"}
 {"date": "2026-12-20", "id": "BASE-02", "state": "done", "note": "本机官方 28 份依赖、衍生工具两个版本各 17 份可得输入均核验。社区原包尚未得到作者来源复核。", "evidence": "docs/teachers-audit.md"}
 {"date": "2026-12-20", "id": "EXEC-01", "state": "review", "note": "确认局前配置及局内接口缺口，未证实能让渡队伍或调用原版微操。", "evidence": "docs/teachers-audit.md"}
+{"date": "2026-12-20", "id": "SIM-02", "state": "done", "note": "独立席位观测、同时发令、飞行中快照与确定性重放通过。18 项世界与经济测试。", "evidence": "sim/README.md"}
+{"date": "2026-12-20", "id": "SIM-03", "state": "doing", "note": "已验证可通行性和库存等约束，等待正式 Build 数据适配。"}
