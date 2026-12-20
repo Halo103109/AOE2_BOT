@@ -1,0 +1,50 @@
+{
+  "study": "shot-v2",
+  "build": 188329,
+  "civ": "Franks",
+  "age": 4,
+  "research": "none",
+  "unit_ids": {"fire_ship": 529, "transport": 545, "knight": 38},
+  "baseline": {
+    "kernel_commit": "687b38a780396d65df0d41d755ac415205dd45f1",
+    "kernel_sha256": "809e687f6e6367975d3dc572954eb53f9c0b1832da7afd922663c36219cf12cb",
+    "reference": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+    "imperial": "ca2769c22bcd3995a75a60fc0bf3976955d19617fb7c5658d77db8172b15f052"
+  },
+  "intervention": "Hold fire until a crossing or stationary transport is abreast. Enable stationary guard at t=0. Do not pursue.",
+  "clock": "game milliseconds since guard command; firing is independent of first shooter movement",
+  "events": ["ack_ms", "shooter_move_ms", "release_ms", "repeat_ms", "hit_ms", "stop_ms", "resume_ms", "unload_ms", "sink_ms"],
+  "unknown_allowed": ["ack_ms", "release_ms", "repeat_ms", "fire_count", "first_loss_hp"],
+  "size": [48, 32],
+  "water_from_x": 9,
+  "water_to_x_exclusive": 39,
+  "preroll_ms": 1000,
+  "pause_at_ms": 250,
+  "hz": [4, 8, 16, 32],
+  "conditions": [
+    ["static_near", "shot", "near", false, 0],
+    ["static_far", "shot", "far", false, 0],
+    ["cross_near", "shot", "near", true, 0],
+    ["cross_far", "shot", "far", true, 0],
+    ["pause_far", "shot", "far", true, 1000],
+    ["direct", "landing", "near", true, 0],
+    ["rally", "landing", "near", true, 4000]
+  ],
+  "stages": {
+    "shot": {"limit_ms": 4000, "shooters": 1, "riders": 0},
+    "landing": {"limit_ms": 20000, "shooters": 2, "riders": 4}
+  },
+  "thresholds": {
+    "shooter_move_ms": 250, "release_ms": 250, "repeat_ms": 250, "hit_ms": 250, "stop_ms": 250,
+    "resume_ms": 250, "unload_ms": 500, "sink_ms": 500,
+    "first_loss_lag_ms": 250, "cycle_ms": 250, "loss_bp": 1000,
+    "range_mt": 200, "speed_mt_s": 150, "max_crossing_error_mt": 150
+  },
+  "layout_columns": ["split", "family", "seed", "gate_x", "lane_y", "near", "far"],
+  "layouts": [
+    ["pilot", "Q01", 267371, 24.5, 15.5, 1.5, 3.25],
+    ["dev", "Q02", 267419, 22.5, 16.5, 1.75, 3.0],
+    ["holdout", "Q03", 267451, 25.5, 17.5, 2.0, 3.125],
+    ["holdout", "Q04", 267479, 21.5, 14.5, 1.625, 3.1875]
+  ]
+}

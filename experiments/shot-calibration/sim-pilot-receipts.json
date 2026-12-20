@@ -1,0 +1,61 @@
+{
+  "study": "shot-v2",
+  "split": "pilot",
+  "source": "sim",
+  "protocol": "04106b571aff3a8a54c8f015ed88810cae606c12f74d57dfafb1518bb259ce9e",
+  "training_eligible": false,
+  "rows_per_run": 14,
+  "driver": "92adc433c47abf6a0bda4f79fded404b2c5cf68b1c128b630250409a010ebe60",
+  "kernel": "687b38a780396d65df0d41d755ac415205dd45f1",
+  "kernel_sha256": "809e687f6e6367975d3dc572954eb53f9c0b1832da7afd922663c36219cf12cb",
+  "runs": [
+    {
+      "profile": "reference",
+      "hz": 4,
+      "runner_sha256": "e6e0177ed9619c2fb48e2d48964426feb5eb472c9f0c5007c526ebd61284df25",
+      "sheet_sha256": "417a588082f5030f3583f323c9f0060eed3355edaaef6bf7aa06f433cb1b9767"
+    },
+    {
+      "profile": "reference",
+      "hz": 8,
+      "runner_sha256": "71fb74753dde822f91b61a7b6558f01e426426dc808c7a8f17a4baec6645379e",
+      "sheet_sha256": "275d3ed36c1597a7af538e6ca9cf3c0e61c32437148e635df5de244d283657d9"
+    },
+    {
+      "profile": "reference",
+      "hz": 16,
+      "runner_sha256": "bf7af41122961e0f42644ff728f2a026f1cfe0fb5b60b1faeb4dcfd5e1161ee5",
+      "sheet_sha256": "470f1ec16265976c6d9f10ce8dfa856d34229a677e8956e871ee6357b628472f"
+    },
+    {
+      "profile": "reference",
+      "hz": 32,
+      "runner_sha256": "74a0239c31ec5adda317795afc07b6f9416b066d8c4adfb7793c19852c4a4833",
+      "sheet_sha256": "28e4982f9ce26736accb845d881527ecbb9b76affc75d55a877ff57b31f14f29"
+    },
+    {
+      "profile": "imperial",
+      "hz": 4,
+      "runner_sha256": "4251e880e83565cbf1759f857d7789b763441f322ac6aa4e2b261cb0830e3dd5",
+      "sheet_sha256": "5c891d5268ed19534edd1834e8a05e1db9bde77ca21544baa0116d15c9b649c5"
+    },
+    {
+      "profile": "imperial",
+      "hz": 8,
+      "runner_sha256": "7615ccd794728cacbf2e3362147140b06ad113117362a9c07a6816ed36580c3e",
+      "sheet_sha256": "a008208f9b91d54e0c3c512ab1fbdd32d04f0ab409fb2d3c1f027825fb2e7d60"
+    },
+    {
+      "profile": "imperial",
+      "hz": 16,
+      "runner_sha256": "08adfdfacf8c1389d2e7c59b122286b6cc55ad38a7796c8a17299ad57afa78a6",
+      "sheet_sha256": "81b62a174fea736a7868239f8effb054bbd80e1f0a648f2b35d79be6072dce24"
+    },
+    {
+      "profile": "imperial",
+      "hz": 32,
+      "runner_sha256": "929e31ff287a9506886960491b421fc309f80dc22668c879c1f32b5e77673fd9",
+      "sheet_sha256": "ee885245c4ea4dad1f73a4769173aa12a2e9238915ff4fd086c3b1ffe22c44b3"
+    }
+  ]
+}

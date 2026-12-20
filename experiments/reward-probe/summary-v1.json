@@ -1,0 +1,96 @@
+{
+  "schema": "reward-probe.index.v1",
+  "matched_dependencies": "687b38a780396d65df0d41d755ac415205dd45f1",
+  "rerun_paths": ["cli-resume","cli-full","notebook"],
+  "identical_artifacts": {
+    "blind.json": "bb683730e828e20ba06014f7c8b812879739d66537cce408ae94fc88122d5305",
+    "checkpoint-000.json": "a1425bd719a4b4c19d2c25ad70a86e2a9ade585a8fbb4f938c5132e8cd479b72",
+    "checkpoint-001.json": "af16ae8089d8a349cb9f37ac9ad559847aace88015395e9076502f6956687a62",
+    "checkpoint-002.json": "a14a3260d97a0d83fd8a8834e067e43c9c771f195c0e2a23ce4002d397ba6b95",
+    "checkpoint-003.json": "161b1d40d21c1b8b5727e1dfb1c23ae9b68cb04aa7d81116c03c11ddfd57813c",
+    "checkpoint-004.json": "35c65dc334ef0abd79e66e75f06d109ce8ff29acda15b68f686b022be26ee5ad",
+    "policies.json": "80ed420a13d9c12f100027536cfb5320f0286b3ffcf8fec4a6c2a876e6995a83",
+    "receipt.json": "41a906e2dbd6c30269352dfc5dddfd1b591467cc22e570c5238dcdeb1926a15b",
+    "seed_metrics.json": "55b7baae4980fe994cf7023414deb15020fe2ab9e50a64db19878478c41df841",
+    "train.json": "4b420cae634dac3f9ae56bc80d84a430b6b4fa939de814a7c22811e562945168"
+  },
+  "audit_sha256": "0476877c73e0eea85b49f2ea60a0c39bdeb42d0e9bfa1297f19dd1e17ba4f3e3",
+  "receipt": {
+    "blind_cases": 32,
+    "blind_traces": 704,
+    "calibrated": false,
+    "candidate_queries_per_seed": 24,
+    "context": {
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "source": "3bad9d1a5b810d0e10b69bff11b07aa4682709511b46d3b8d0b1061f256185f0",
+      "train": "4b420cae634dac3f9ae56bc80d84a430b6b4fa939de814a7c22811e562945168"
+    },
+    "native_trials": 0,
+    "plan": "9c76490f025deaedf7c2c289a18b131b57eb865a004ed4d5066b2e058b812126",
+    "policies": "80ed420a13d9c12f100027536cfb5320f0286b3ffcf8fec4a6c2a876e6995a83",
+    "publishable_policy": false,
+    "purpose": "offline_reward_diagnostic",
+    "rounds": 4,
+    "schema": "reward-probe.result.v1",
+    "search": {
+      "attrition": {
+        "optimal_seeds": 7,
+        "optimum": 201300,
+        "seed_scores": [201300,201300,180790,201300,201300,201300,201300,201300],
+        "tied_genomes": 16
+      },
+      "hp": {
+        "optimal_seeds": 8,
+        "optimum": 58780,
+        "seed_scores": [58780,58780,58780,58780,58780,58780,58780,58780],
+        "tied_genomes": 8
+      },
+      "replacement": {
+        "optimal_seeds": 8,
+        "optimum": 660,
+        "seed_scores": [660,660,660,660,660,660,660,660],
+        "tied_genomes": 8
+      }
+    },
+    "seeds": [84300001,84300002,84300003,84300004,84300005,84300006,84300007,84300008],
+    "train_cases": 6,
+    "train_traces": 192,
+    "weights": [0.5,1,2]
+  },
+  "audit": {
+    "results": {
+      "12": {
+        "change_by_seed": [56.128,56.128,49.555,56.128,56.128,56.128,56.128,56.128],
+        "injury_weight_crossing": 0.3517,
+        "mean_change": 55.306,
+        "other_kills": {"attrition":[128,128,128],"charge":[16,16,16],"hp":[128,128,128],"replacement":[128,128,128],"retreat":[0,0,0],"teacher":[16,16,16]},
+        "pikeman": {"attrition":{"died":0,"hp_bp":-1055.719,"killed":0,"low_hp_survivor":0,"n":128,"positive_hp_negative_value":6,"replacement":0,"timeout":128,"unhurt":64,"vector":[-7.257,0.923,-10.688,0.0],"weighted":[-11.678,-17.022,-27.709],"withdrew":128},"charge":{"died":0,"hp_bp":-55,"killed":8,"low_hp_survivor":16,"n":16,"positive_hp_negative_value":8,"replacement":30,"timeout":8,"unhurt":0,"vector":[-24.191,23.864,-72.0,0.0],"weighted":[-36.328,-72.328,-144.327],"withdrew":0},"hp":{"died":0,"hp_bp":-55,"killed":64,"low_hp_survivor":128,"n":128,"positive_hp_negative_value":64,"replacement":30,"timeout":64,"unhurt":0,"vector":[-24.191,23.864,-72.0,0.0],"weighted":[-36.328,-72.328,-144.327],"withdrew":0},"replacement":{"died":0,"hp_bp":-55,"killed":64,"low_hp_survivor":128,"n":128,"positive_hp_negative_value":64,"replacement":30,"timeout":64,"unhurt":0,"vector":[-24.191,23.864,-72.0,0.0],"weighted":[-36.328,-72.328,-144.327],"withdrew":0},"retreat":{"died":0,"hp_bp":-1200,"killed":0,"low_hp_survivor":0,"n":16,"positive_hp_negative_value":0,"replacement":0,"timeout":16,"unhurt":8,"vector":[-7.2,0.0,-9.0,0.0],"weighted":[-11.7,-16.2,-25.2],"withdrew":16},"teacher":{"died":0,"hp_bp":-1327.5,"killed":0,"low_hp_survivor":0,"n":16,"positive_hp_negative_value":0,"replacement":0,"timeout":16,"unhurt":0,"vector":[-13.645,5.682,-27.0,0.0],"weighted":[-21.464,-34.964,-61.964],"withdrew":16}},
+        "spear_sensitivity": {"attrition":[13.2,-4.8,-40.8],"hp":[13.2,-4.8,-40.8],"replacement":[13.2,-4.8,-40.8]}
+      },
+      "24": {
+        "change_by_seed": [4.991,4.991,13.172,-14.1,4.991,4.991,4.991,4.991],
+        "injury_weight_crossing": 0.9723,
+        "mean_change": 3.627,
+        "other_kills": {"attrition":[128,128,128],"charge":[16,16,16],"hp":[128,128,128],"replacement":[128,128,128],"retreat":[0,0,0],"teacher":[16,16,16]},
+        "pikeman": {"attrition":{"died":64,"hp_bp":-3245.75,"killed":0,"low_hp_survivor":16,"n":128,"positive_hp_negative_value":0,"replacement":-67.5,"timeout":64,"unhurt":48,"vector":[-26.859,7.386,-46.5,0.0],"weighted":[-42.723,-65.973,-112.473],"withdrew":128},"charge":{"died":0,"hp_bp":400,"killed":16,"low_hp_survivor":16,"n":16,"positive_hp_negative_value":16,"replacement":60,"timeout":0,"unhurt":0,"vector":[-22.6,25.0,-72.0,0.0],"weighted":[-33.6,-69.6,-141.6],"withdrew":0},"hp":{"died":0,"hp_bp":400,"killed":128,"low_hp_survivor":128,"n":128,"positive_hp_negative_value":128,"replacement":60,"timeout":0,"unhurt":0,"vector":[-22.6,25.0,-72.0,0.0],"weighted":[-33.6,-69.6,-141.6],"withdrew":0},"replacement":{"died":0,"hp_bp":400,"killed":128,"low_hp_survivor":128,"n":128,"positive_hp_negative_value":128,"replacement":60,"timeout":0,"unhurt":0,"vector":[-22.6,25.0,-72.0,0.0],"weighted":[-33.6,-69.6,-141.6],"withdrew":0},"retreat":{"died":8,"hp_bp":-6200,"killed":0,"low_hp_survivor":2,"n":16,"positive_hp_negative_value":0,"replacement":-67.5,"timeout":8,"unhurt":6,"vector":[-37.2,0.0,-46.5,0.0],"weighted":[-60.45,-83.7,-130.2],"withdrew":16},"teacher":{"died":16,"hp_bp":-6591.25,"killed":0,"low_hp_survivor":0,"n":16,"positive_hp_negative_value":0,"replacement":-135,"timeout":0,"unhurt":0,"vector":[-48.068,8.523,-75.0,0.0],"weighted":[-77.046,-114.546,-189.546],"withdrew":16}},
+        "spear_sensitivity": {"attrition":[13.2,-4.8,-40.8],"hp":[13.2,-4.8,-40.8],"replacement":[13.2,-4.8,-40.8]}
+      }
+    },
+    "schema": "reward-probe.audit.v1",
+    "source": "f7bb87a2de0b6d9355ebe0a4b70b3660c114f02da9ec61347fe3711c01c649fd",
+    "uncached": {
+      "blind": 3456,
+      "direction_changes": 0,
+      "mirrors": 1728,
+      "prefix_changes": 0,
+      "time_pairs": 1728,
+      "train": 3072
+    },
+    "verified": "41a906e2dbd6c30269352dfc5dddfd1b591467cc22e570c5238dcdeb1926a15b"
+  },
+  "posthoc_pikeman_own_loss": {
+    "hp": [{"short_bp":9600,"long_bp":9600,"count":128}],
+    "attrition": [{"short_bp":0,"long_bp":0,"count":48},{"short_bp":0,"long_bp":9600,"count":16},{"short_bp":2400,"long_bp":10000,"count":58},{"short_bp":7200,"long_bp":10000,"count":6}],
+    "replacement": [{"short_bp":9600,"long_bp":9600,"count":128}]
+  }
+}

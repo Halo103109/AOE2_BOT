@@ -1,0 +1,23 @@
+{
+  "schema": "reward-probe.v1",
+  "purpose": "offline_reward_diagnostic",
+  "arena": {"hero": "knight", "hz": 4, "decision_s": 2, "horizon_s": 12, "extended_s": 24, "jitter": 0.125},
+  "teacher": {"id": "local-proximity-rule-v1", "near_tiles": 2.5, "low_hp_bp": 4000},
+  "q": {"prior_bp": 50},
+  "evolution": {"population": 6, "mutation": 0.2, "rounds": 4},
+  "seeds": [84300001, 84300002, 84300003, 84300004, 84300005, 84300006, 84300007, 84300008],
+  "objectives": ["hp", "attrition", "replacement"],
+  "gold_weights": [0.5, 1, 2],
+  "train": {
+    "seed_start": 84310001,
+    "opponents": ["crossbowman", "pikeman"],
+    "distances": [2, 3.625, 6.5],
+    "replicates": 1
+  },
+  "blind": {
+    "seed_start": 84320001,
+    "opponents": ["crossbowman", "pikeman", "spearman", "idle_villager"],
+    "distances": [1.375, 2.625, 4.75, 5.75],
+    "replicates": 2
+  }
+}
