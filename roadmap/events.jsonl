@@ -66,3 +66,7 @@
 {"date": "2026-12-20", "id": "SIM-11", "state": "doing", "note": "已复现快骑追退避中的投矛手，移动到上一拍射程边缘后始终落后一步。正在检查速度与前摇。"}
 {"date": "2026-12-20", "id": "CAL-04", "state": "doing", "note": "保持首轮协议不变，独立准备移动目标的近远射击、直航和停船拦截短测。"}
 {"date": "2026-12-20", "id": "LAB-01", "state": "doing", "note": "基于独立竞技场对照血量奖励和经济损耗，跟踪退而不战、边界与留出布局。", "evidence": "docs/sim-lab.md"}
+{"date": "2026-12-20", "id": "SIM-12", "state": "done", "note": "田地中心不再单占一个格，失去远处己方农田即停止派工。16 局重放通过，8 对镜像的玩家统计和逐条事件摘要全部一致。", "evidence": "docs/sim-matches.md"}
+{"date": "2026-12-20", "id": "SIM-13", "state": "doing", "note": "第四轮覆盖档出现 28 次选址拒绝。正在区分记忆中的固定建筑、未见阻挡和按期失效的移动目标。", "evidence": "experiments/matches/castle-04.json"}
+{"date": "2026-12-20", "id": "BASE-05", "state": "doing", "note": "尝试从已核对的两个版本提取可验证分配信息，区分衍生示例与原版教师。", "evidence": "docs/teachers-audit.md"}
+{"date": "2026-12-20", "id": "SEA-06", "state": "doing", "note": "单一海峡世界已出现两次实际渡河、炮击和内陆决战，首轮发现护航舰阻塞己方渡口及骑士硬冲。准备成对验证。"}
