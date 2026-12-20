@@ -32,6 +32,7 @@ _SIM = (
     "model.py",
     "objectives.py",
     "openings.json",
+    "progression.py",
     "reference.json",
     "relations.py",
     "rules.py",
