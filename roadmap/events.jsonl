@@ -33,3 +33,7 @@
 {"date": "2026-12-20", "id": "SEA-01", "state": "doing", "note": "运行岸堡有无和隐藏对照，保持先导样本与未用种子分离。"}
 {"date": "2026-12-20", "id": "EXEC-02", "state": "done", "note": "离线 14 项测试验证编队和生产队列唯一授权、丢回执、超时与撤销。编队回退为原地防守，生产不重复扣费。", "evidence": "docs/command-control.md"}
 {"date": "2026-12-20", "id": "TACT-01", "state": "doing", "note": "设计封墙、塔爆、前置城镇中心、单基地快攻和双线施压的可见信号及对照。"}
+{"date": "2026-12-20", "id": "LAND-01", "state": "done", "note": "已跑无防御、隐蔽与已侦察的同快照分支。10 Hz 本机参数下，隐蔽城镇中心持续追击阵亡，停追后会合损 15 HP。", "evidence": "docs/sim-lure.md"}
+{"date": "2026-12-20", "id": "SEA-01", "state": "done", "note": "隐蔽岸堡追击沉没，受伤撤回损 40 HP 后会合。保留 4 条命中先于移动的计时例外，尚未实机验证。", "evidence": "experiments/lure/castle/summary.json"}
+{"date": "2026-12-20", "id": "LAND-02", "state": "doing", "note": "测量枪兵距离、通道宽度、观察延迟与骑士撤离和弩手集火。"}
+{"date": "2026-12-20", "id": "LAND-03", "state": "doing", "note": "测量护送、阻路和改派，区分冲车已接令与首次有效伤害。"}

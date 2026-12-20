@@ -233,6 +233,8 @@ def overlay(cache, reference, age=3):
             raise ValueError(f'unmapped {section}: {sorted(unknown)}')
     result = profile(cache, 'overlay', age)
     result.update(rates=reference['rates'], techs=deepcopy(reference['techs']))
+    if reference.get('supplies'):
+        result['supplies'] = deepcopy(reference['supplies'])
     audit = dict(mode='overlay', age=age, reference_sha256=checksum(reference), types={}, techs={})
     for name, template in reference['types'].items():
         row, link = spec(cache['units'], ALIASES[name], age=age, template=template)
