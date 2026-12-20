@@ -1,0 +1,1102 @@
+{
+  "books": 5,
+  "contexts": 35,
+  "eligible_for_release": false,
+  "fit_sha256": "6ce8a3c04174604d4bd5dbbef22eade91a69d5528a403e0a12d36d00cbb0dc56",
+  "native_trials": 0,
+  "original_ai_traces": 0,
+  "physical": {
+    "accepted": 18646,
+    "branches": 638,
+    "hz": 4,
+    "matched_orientations": 319,
+    "resource_categories_without_delivery": 6,
+    "seconds": 90,
+    "seed": 269111
+  },
+  "protocol": "9295de02f6054170c12b63b242c15e8108feb9c7aa9673a912c222c81d7e4ac5",
+  "revisions": {
+    "alpha": "da13a7413e017d31bdb681a2df7f3f78f1c1c450",
+    "snapshot": "1a3773ee598e070d5f26d9161faf5929b717b488"
+  },
+  "rows": 54,
+  "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "schema": "worker.clone.results.v1",
+  "source": "TMB-2197 Strategy Builder input quotas",
+  "source_sha256": "0ff4771bfd85bd6705972dffa0904cf64ce077ef46ecaca1b8e3307e165bf90a",
+  "tests": {
+    "book": {
+      "by_age": {
+        "1": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 1,
+              "tied": 9,
+              "worse": 4
+            },
+            "default": {
+              "better": 6,
+              "tied": 3,
+              "worse": 5
+            },
+            "nearest": {
+              "better": 4,
+              "tied": 4,
+              "worse": 6
+            },
+            "permuted": {
+              "better": 6,
+              "tied": 2,
+              "worse": 6
+            }
+          },
+          "contexts": 14,
+          "methods": {
+            "blind": {
+              "changes": 1.363095238,
+              "delivery": 0.110645808,
+              "exact": 0.107142857,
+              "fraction": 0.095607854
+            },
+            "conditioned": {
+              "changes": 1.410714286,
+              "delivery": 0.113311368,
+              "exact": 0.071428571,
+              "fraction": 0.097034188
+            },
+            "default": {
+              "changes": 1.797619048,
+              "delivery": 0.134367233,
+              "exact": 0.095238095,
+              "fraction": 0.117992663
+            },
+            "nearest": {
+              "changes": 1.142857143,
+              "delivery": 0.062445551,
+              "exact": 0.202380952,
+              "fraction": 0.056469868
+            },
+            "permuted": {
+              "changes": 1.994047619,
+              "delivery": 0.133740716,
+              "exact": 0.071428571,
+              "fraction": 0.121753849
+            }
+          },
+          "rows": 26
+        },
+        "2": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 3,
+              "tied": 5,
+              "worse": 4
+            },
+            "default": {
+              "better": 6,
+              "tied": 1,
+              "worse": 5
+            },
+            "nearest": {
+              "better": 9,
+              "tied": 1,
+              "worse": 2
+            },
+            "permuted": {
+              "better": 5,
+              "tied": 3,
+              "worse": 4
+            }
+          },
+          "contexts": 12,
+          "methods": {
+            "blind": {
+              "changes": 3.986111111,
+              "delivery": 0.154664201,
+              "exact": 0.0,
+              "fraction": 0.149290308
+            },
+            "conditioned": {
+              "changes": 4.027777778,
+              "delivery": 0.152704438,
+              "exact": 0.0,
+              "fraction": 0.150732781
+            },
+            "default": {
+              "changes": 4.319444444,
+              "delivery": 0.166769726,
+              "exact": 0.0,
+              "fraction": 0.168297891
+            },
+            "nearest": {
+              "changes": 5.347222222,
+              "delivery": 0.1987023,
+              "exact": 0.0,
+              "fraction": 0.196698281
+            },
+            "permuted": {
+              "changes": 4.986111111,
+              "delivery": 0.201415401,
+              "exact": 0.0,
+              "fraction": 0.182357947
+            }
+          },
+          "rows": 18
+        },
+        "3": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 4,
+              "tied": 3,
+              "worse": 2
+            },
+            "default": {
+              "better": 0,
+              "tied": 1,
+              "worse": 8
+            },
+            "nearest": {
+              "better": 8,
+              "tied": 0,
+              "worse": 1
+            },
+            "permuted": {
+              "better": 4,
+              "tied": 1,
+              "worse": 4
+            }
+          },
+          "contexts": 9,
+          "methods": {
+            "blind": {
+              "changes": 8.055555556,
+              "delivery": 0.212186741,
+              "exact": 0.0,
+              "fraction": 0.199141449
+            },
+            "conditioned": {
+              "changes": 7.388888889,
+              "delivery": 0.19331176,
+              "exact": 0.0,
+              "fraction": 0.1873884
+            },
+            "default": {
+              "changes": 4.888888889,
+              "delivery": 0.124704315,
+              "exact": 0.0,
+              "fraction": 0.121471856
+            },
+            "nearest": {
+              "changes": 11.388888889,
+              "delivery": 0.282823265,
+              "exact": 0.0,
+              "fraction": 0.290499445
+            },
+            "permuted": {
+              "changes": 7.555555556,
+              "delivery": 0.182534667,
+              "exact": 0.0,
+              "fraction": 0.177037682
+            }
+          },
+          "rows": 10
+        }
+      },
+      "by_book": {
+        "fc-arabia-knight": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 2,
+              "tied": 9,
+              "worse": 4
+            },
+            "default": {
+              "better": 3,
+              "tied": 2,
+              "worse": 10
+            },
+            "nearest": {
+              "better": 10,
+              "tied": 1,
+              "worse": 4
+            },
+            "permuted": {
+              "better": 6,
+              "tied": 2,
+              "worse": 7
+            }
+          },
+          "contexts": 15,
+          "methods": {
+            "blind": {
+              "changes": 4.4,
+              "delivery": 0.155406451,
+              "exact": 0.066666667,
+              "fraction": 0.1391253
+            },
+            "conditioned": {
+              "changes": 4.133333333,
+              "delivery": 0.155688398,
+              "exact": 0.066666667,
+              "fraction": 0.144178744
+            },
+            "default": {
+              "changes": 2.666666667,
+              "delivery": 0.115094188,
+              "exact": 0.066666667,
+              "fraction": 0.104134552
+            },
+            "nearest": {
+              "changes": 5.733333333,
+              "delivery": 0.173142052,
+              "exact": 0.066666667,
+              "fraction": 0.169868614
+            },
+            "permuted": {
+              "changes": 4.533333333,
+              "delivery": 0.157144621,
+              "exact": 0.0,
+              "fraction": 0.153441338
+            }
+          },
+          "rows": 15
+        },
+        "fc-arabia-uniqueunit": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 1,
+              "tied": 4,
+              "worse": 3
+            },
+            "default": {
+              "better": 2,
+              "tied": 3,
+              "worse": 3
+            },
+            "nearest": {
+              "better": 1,
+              "tied": 5,
+              "worse": 2
+            },
+            "permuted": {
+              "better": 4,
+              "tied": 0,
+              "worse": 4
+            }
+          },
+          "contexts": 8,
+          "methods": {
+            "blind": {
+              "changes": 2.875,
+              "delivery": 0.14748926,
+              "exact": 0.125,
+              "fraction": 0.133432579
+            },
+            "conditioned": {
+              "changes": 3.125,
+              "delivery": 0.186556209,
+              "exact": 0.0,
+              "fraction": 0.152452002
+            },
+            "default": {
+              "changes": 2.625,
+              "delivery": 0.158395907,
+              "exact": 0.0,
+              "fraction": 0.131043788
+            },
+            "nearest": {
+              "changes": 2.75,
+              "delivery": 0.112131775,
+              "exact": 0.125,
+              "fraction": 0.107890167
+            },
+            "permuted": {
+              "changes": 3.875,
+              "delivery": 0.213701453,
+              "exact": 0.125,
+              "fraction": 0.18876164
+            }
+          },
+          "rows": 8
+        },
+        "ff-arabia-archer": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 2,
+              "tied": 7,
+              "worse": 3
+            },
+            "default": {
+              "better": 6,
+              "tied": 1,
+              "worse": 5
+            },
+            "nearest": {
+              "better": 8,
+              "tied": 1,
+              "worse": 3
+            },
+            "permuted": {
+              "better": 5,
+              "tied": 5,
+              "worse": 2
+            }
+          },
+          "contexts": 12,
+          "methods": {
+            "blind": {
+              "changes": 2.5,
+              "delivery": 0.112957765,
+              "exact": 0.0,
+              "fraction": 0.102828387
+            },
+            "conditioned": {
+              "changes": 2.583333333,
+              "delivery": 0.122919776,
+              "exact": 0.0,
+              "fraction": 0.1074977
+            },
+            "default": {
+              "changes": 2.833333333,
+              "delivery": 0.144792884,
+              "exact": 0.0,
+              "fraction": 0.131628997
+            },
+            "nearest": {
+              "changes": 4.833333333,
+              "delivery": 0.163607328,
+              "exact": 0.166666667,
+              "fraction": 0.159739476
+            },
+            "permuted": {
+              "changes": 4.333333333,
+              "delivery": 0.184046956,
+              "exact": 0.0,
+              "fraction": 0.16323614
+            }
+          },
+          "rows": 12
+        },
+        "ff-islands-galley": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 3,
+              "tied": 7,
+              "worse": 1
+            },
+            "default": {
+              "better": 5,
+              "tied": 3,
+              "worse": 3
+            },
+            "nearest": {
+              "better": 4,
+              "tied": 1,
+              "worse": 6
+            },
+            "permuted": {
+              "better": 5,
+              "tied": 3,
+              "worse": 3
+            }
+          },
+          "contexts": 11,
+          "methods": {
+            "blind": {
+              "changes": 5.272727273,
+              "delivery": 0.220445801,
+              "exact": 0.0,
+              "fraction": 0.204642978
+            },
+            "conditioned": {
+              "changes": 5.090909091,
+              "delivery": 0.200638856,
+              "exact": 0.0,
+              "fraction": 0.189679681
+            },
+            "default": {
+              "changes": 5.545454545,
+              "delivery": 0.216464042,
+              "exact": 0.0,
+              "fraction": 0.21845512
+            },
+            "nearest": {
+              "changes": 5.181818182,
+              "delivery": 0.167745598,
+              "exact": 0.090909091,
+              "fraction": 0.171628391
+            },
+            "permuted": {
+              "changes": 5.090909091,
+              "delivery": 0.219458688,
+              "exact": 0.0,
+              "fraction": 0.205215186
+            }
+          },
+          "rows": 11
+        },
+        "generic": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 2,
+              "tied": 4,
+              "worse": 2
+            },
+            "default": {
+              "better": 3,
+              "tied": 2,
+              "worse": 3
+            },
+            "nearest": {
+              "better": 2,
+              "tied": 1,
+              "worse": 5
+            },
+            "permuted": {
+              "better": 2,
+              "tied": 2,
+              "worse": 4
+            }
+          },
+          "contexts": 8,
+          "methods": {
+            "blind": {
+              "changes": 2.25,
+              "delivery": 0.128526822,
+              "exact": 0.0,
+              "fraction": 0.112461022
+            },
+            "conditioned": {
+              "changes": 2.25,
+              "delivery": 0.130661827,
+              "exact": 0.0,
+              "fraction": 0.113607942
+            },
+            "default": {
+              "changes": 2.0,
+              "delivery": 0.147470903,
+              "exact": 0.125,
+              "fraction": 0.113410877
+            },
+            "nearest": {
+              "changes": 1.75,
+              "delivery": 0.093651427,
+              "exact": 0.25,
+              "fraction": 0.072545492
+            },
+            "permuted": {
+              "changes": 2.125,
+              "delivery": 0.152366168,
+              "exact": 0.0,
+              "fraction": 0.129722204
+            }
+          },
+          "rows": 8
+        }
+      },
+      "folds": 5,
+      "macro_book_fraction": {
+        "blind": 0.138498053,
+        "conditioned": 0.141483214,
+        "default": 0.139734667,
+        "nearest": 0.136334428,
+        "permuted": 0.168075302
+      },
+      "pooled": {
+        "conditioned_vs": {
+          "blind": {
+            "better": 8,
+            "tied": 17,
+            "worse": 10
+          },
+          "default": {
+            "better": 12,
+            "tied": 5,
+            "worse": 18
+          },
+          "nearest": {
+            "better": 21,
+            "tied": 5,
+            "worse": 9
+          },
+          "permuted": {
+            "better": 15,
+            "tied": 6,
+            "worse": 14
+          }
+        },
+        "contexts": 35,
+        "methods": {
+          "blind": {
+            "changes": 3.983333333,
+            "delivery": 0.151848354,
+            "exact": 0.042857143,
+            "fraction": 0.140636191
+          },
+          "conditioned": {
+            "changes": 3.845238095,
+            "delivery": 0.147389093,
+            "exact": 0.028571429,
+            "fraction": 0.138679074
+          },
+          "default": {
+            "changes": 3.457142857,
+            "delivery": 0.142991909,
+            "exact": 0.038095238,
+            "fraction": 0.136134819
+          },
+          "nearest": {
+            "changes": 5.219047619,
+            "delivery": 0.165830706,
+            "exact": 0.080952381,
+            "fraction": 0.164727215
+          },
+          "permuted": {
+            "changes": 4.45,
+            "delivery": 0.169490481,
+            "exact": 0.028571429,
+            "fraction": 0.15674824
+          }
+        },
+        "rows": 54
+      }
+    },
+    "context": {
+      "by_age": {
+        "1": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 1,
+              "tied": 6,
+              "worse": 7
+            },
+            "default": {
+              "better": 5,
+              "tied": 1,
+              "worse": 8
+            },
+            "nearest": {
+              "better": 7,
+              "tied": 4,
+              "worse": 3
+            },
+            "permuted": {
+              "better": 6,
+              "tied": 5,
+              "worse": 3
+            }
+          },
+          "contexts": 14,
+          "methods": {
+            "blind": {
+              "changes": 1.5,
+              "delivery": 0.12203877,
+              "exact": 0.130952381,
+              "fraction": 0.110053308
+            },
+            "conditioned": {
+              "changes": 1.958333333,
+              "delivery": 0.152988731,
+              "exact": 0.0,
+              "fraction": 0.133856143
+            },
+            "default": {
+              "changes": 1.797619048,
+              "delivery": 0.134367233,
+              "exact": 0.095238095,
+              "fraction": 0.117992663
+            },
+            "nearest": {
+              "changes": 2.511904762,
+              "delivery": 0.198220793,
+              "exact": 0.0,
+              "fraction": 0.184742872
+            },
+            "permuted": {
+              "changes": 2.196428571,
+              "delivery": 0.175484374,
+              "exact": 0.023809524,
+              "fraction": 0.149300898
+            }
+          },
+          "rows": 26
+        },
+        "2": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 8,
+              "tied": 3,
+              "worse": 1
+            },
+            "default": {
+              "better": 9,
+              "tied": 0,
+              "worse": 3
+            },
+            "nearest": {
+              "better": 4,
+              "tied": 1,
+              "worse": 7
+            },
+            "permuted": {
+              "better": 8,
+              "tied": 1,
+              "worse": 3
+            }
+          },
+          "contexts": 12,
+          "methods": {
+            "blind": {
+              "changes": 3.777777778,
+              "delivery": 0.142501287,
+              "exact": 0.0,
+              "fraction": 0.137713608
+            },
+            "conditioned": {
+              "changes": 2.763888889,
+              "delivery": 0.111968653,
+              "exact": 0.0,
+              "fraction": 0.10040231
+            },
+            "default": {
+              "changes": 4.319444444,
+              "delivery": 0.166769726,
+              "exact": 0.0,
+              "fraction": 0.168297891
+            },
+            "nearest": {
+              "changes": 2.375,
+              "delivery": 0.07456509,
+              "exact": 0.125,
+              "fraction": 0.079337437
+            },
+            "permuted": {
+              "changes": 4.5,
+              "delivery": 0.158541371,
+              "exact": 0.0,
+              "fraction": 0.160859124
+            }
+          },
+          "rows": 18
+        },
+        "3": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 7,
+              "tied": 2,
+              "worse": 0
+            },
+            "default": {
+              "better": 6,
+              "tied": 3,
+              "worse": 0
+            },
+            "nearest": {
+              "better": 2,
+              "tied": 3,
+              "worse": 4
+            },
+            "permuted": {
+              "better": 8,
+              "tied": 1,
+              "worse": 0
+            }
+          },
+          "contexts": 9,
+          "methods": {
+            "blind": {
+              "changes": 5.166666667,
+              "delivery": 0.141872026,
+              "exact": 0.0,
+              "fraction": 0.122162797
+            },
+            "conditioned": {
+              "changes": 2.777777778,
+              "delivery": 0.078767922,
+              "exact": 0.0,
+              "fraction": 0.067704207
+            },
+            "default": {
+              "changes": 4.888888889,
+              "delivery": 0.124704315,
+              "exact": 0.0,
+              "fraction": 0.121471856
+            },
+            "nearest": {
+              "changes": 2.055555556,
+              "delivery": 0.048105297,
+              "exact": 0.0,
+              "fraction": 0.0535418
+            },
+            "permuted": {
+              "changes": 6.055555556,
+              "delivery": 0.151982377,
+              "exact": 0.0,
+              "fraction": 0.144389342
+            }
+          },
+          "rows": 10
+        }
+      },
+      "by_book": {
+        "fc-arabia-knight": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 8,
+              "tied": 5,
+              "worse": 2
+            },
+            "default": {
+              "better": 9,
+              "tied": 4,
+              "worse": 2
+            },
+            "nearest": {
+              "better": 6,
+              "tied": 6,
+              "worse": 3
+            },
+            "permuted": {
+              "better": 11,
+              "tied": 3,
+              "worse": 1
+            }
+          },
+          "contexts": 15,
+          "methods": {
+            "blind": {
+              "changes": 2.933333333,
+              "delivery": 0.132681093,
+              "exact": 0.066666667,
+              "fraction": 0.109928169
+            },
+            "conditioned": {
+              "changes": 1.933333333,
+              "delivery": 0.094505327,
+              "exact": 0.0,
+              "fraction": 0.078743019
+            },
+            "default": {
+              "changes": 2.666666667,
+              "delivery": 0.115094188,
+              "exact": 0.066666667,
+              "fraction": 0.104134552
+            },
+            "nearest": {
+              "changes": 2.066666667,
+              "delivery": 0.105757636,
+              "exact": 0.0,
+              "fraction": 0.107881707
+            },
+            "permuted": {
+              "changes": 3.4,
+              "delivery": 0.145825745,
+              "exact": 0.0,
+              "fraction": 0.132629926
+            }
+          },
+          "rows": 15
+        },
+        "fc-arabia-uniqueunit": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 2,
+              "tied": 2,
+              "worse": 4
+            },
+            "default": {
+              "better": 1,
+              "tied": 3,
+              "worse": 4
+            },
+            "nearest": {
+              "better": 2,
+              "tied": 3,
+              "worse": 3
+            },
+            "permuted": {
+              "better": 2,
+              "tied": 4,
+              "worse": 2
+            }
+          },
+          "contexts": 8,
+          "methods": {
+            "blind": {
+              "changes": 2.875,
+              "delivery": 0.15694258,
+              "exact": 0.125,
+              "fraction": 0.146979377
+            },
+            "conditioned": {
+              "changes": 3.25,
+              "delivery": 0.208212675,
+              "exact": 0.0,
+              "fraction": 0.170469799
+            },
+            "default": {
+              "changes": 2.625,
+              "delivery": 0.158395907,
+              "exact": 0.0,
+              "fraction": 0.131043788
+            },
+            "nearest": {
+              "changes": 2.5,
+              "delivery": 0.171689371,
+              "exact": 0.0,
+              "fraction": 0.16682143
+            },
+            "permuted": {
+              "changes": 3.25,
+              "delivery": 0.204230613,
+              "exact": 0.0,
+              "fraction": 0.175641673
+            }
+          },
+          "rows": 8
+        },
+        "ff-arabia-archer": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 4,
+              "tied": 6,
+              "worse": 2
+            },
+            "default": {
+              "better": 6,
+              "tied": 1,
+              "worse": 5
+            },
+            "nearest": {
+              "better": 5,
+              "tied": 1,
+              "worse": 6
+            },
+            "permuted": {
+              "better": 9,
+              "tied": 2,
+              "worse": 1
+            }
+          },
+          "contexts": 12,
+          "methods": {
+            "blind": {
+              "changes": 2.416666667,
+              "delivery": 0.108837612,
+              "exact": 0.0,
+              "fraction": 0.10557971
+            },
+            "conditioned": {
+              "changes": 2.25,
+              "delivery": 0.112714977,
+              "exact": 0.0,
+              "fraction": 0.103583506
+            },
+            "default": {
+              "changes": 2.833333333,
+              "delivery": 0.144792884,
+              "exact": 0.0,
+              "fraction": 0.131628997
+            },
+            "nearest": {
+              "changes": 2.416666667,
+              "delivery": 0.127974356,
+              "exact": 0.166666667,
+              "fraction": 0.124249195
+            },
+            "permuted": {
+              "changes": 3.833333333,
+              "delivery": 0.158322661,
+              "exact": 0.0,
+              "fraction": 0.149528123
+            }
+          },
+          "rows": 12
+        },
+        "ff-islands-galley": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 7,
+              "tied": 0,
+              "worse": 4
+            },
+            "default": {
+              "better": 7,
+              "tied": 0,
+              "worse": 4
+            },
+            "nearest": {
+              "better": 3,
+              "tied": 2,
+              "worse": 6
+            },
+            "permuted": {
+              "better": 7,
+              "tied": 1,
+              "worse": 3
+            }
+          },
+          "contexts": 11,
+          "methods": {
+            "blind": {
+              "changes": 4.454545455,
+              "delivery": 0.189285627,
+              "exact": 0.090909091,
+              "fraction": 0.173045721
+            },
+            "conditioned": {
+              "changes": 3.0,
+              "delivery": 0.15976009,
+              "exact": 0.0,
+              "fraction": 0.14381122
+            },
+            "default": {
+              "changes": 5.545454545,
+              "delivery": 0.216464042,
+              "exact": 0.0,
+              "fraction": 0.21845512
+            },
+            "nearest": {
+              "changes": 2.363636364,
+              "delivery": 0.121872211,
+              "exact": 0.0,
+              "fraction": 0.114703355
+            },
+            "permuted": {
+              "changes": 5.636363636,
+              "delivery": 0.229869297,
+              "exact": 0.0,
+              "fraction": 0.230833454
+            }
+          },
+          "rows": 11
+        },
+        "generic": {
+          "conditioned_vs": {
+            "blind": {
+              "better": 2,
+              "tied": 6,
+              "worse": 0
+            },
+            "default": {
+              "better": 2,
+              "tied": 2,
+              "worse": 4
+            },
+            "nearest": {
+              "better": 5,
+              "tied": 2,
+              "worse": 1
+            },
+            "permuted": {
+              "better": 2,
+              "tied": 3,
+              "worse": 3
+            }
+          },
+          "contexts": 8,
+          "methods": {
+            "blind": {
+              "changes": 2.5,
+              "delivery": 0.158070627,
+              "exact": 0.0,
+              "fraction": 0.139501522
+            },
+            "conditioned": {
+              "changes": 2.25,
+              "delivery": 0.163045824,
+              "exact": 0.0,
+              "fraction": 0.130037236
+            },
+            "default": {
+              "changes": 2.0,
+              "delivery": 0.147470903,
+              "exact": 0.125,
+              "fraction": 0.113410877
+            },
+            "nearest": {
+              "changes": 2.875,
+              "delivery": 0.194061003,
+              "exact": 0.0,
+              "fraction": 0.182783766
+            },
+            "permuted": {
+              "changes": 2.25,
+              "delivery": 0.155916439,
+              "exact": 0.125,
+              "fraction": 0.142283174
+            }
+          },
+          "rows": 8
+        }
+      },
+      "folds": 35,
+      "macro_book_fraction": {
+        "blind": 0.1350069,
+        "conditioned": 0.125328956,
+        "default": 0.139734667,
+        "nearest": 0.139287891,
+        "permuted": 0.16618327
+      },
+      "pooled": {
+        "conditioned_vs": {
+          "blind": {
+            "better": 16,
+            "tied": 11,
+            "worse": 8
+          },
+          "default": {
+            "better": 20,
+            "tied": 4,
+            "worse": 11
+          },
+          "nearest": {
+            "better": 13,
+            "tied": 8,
+            "worse": 14
+          },
+          "permuted": {
+            "better": 22,
+            "tied": 7,
+            "worse": 6
+          }
+        },
+        "contexts": 35,
+        "methods": {
+          "blind": {
+            "changes": 3.223809524,
+            "delivery": 0.13415447,
+            "exact": 0.052380952,
+            "fraction": 0.122650708
+          },
+          "conditioned": {
+            "changes": 2.445238095,
+            "delivery": 0.119839353,
+            "exact": 0.0,
+            "fraction": 0.105375759
+          },
+          "default": {
+            "changes": 3.457142857,
+            "delivery": 0.142991909,
+            "exact": 0.038095238,
+            "fraction": 0.136134819
+          },
+          "nearest": {
+            "changes": 2.347619048,
+            "delivery": 0.117223424,
+            "exact": 0.042857143,
+            "fraction": 0.114866447
+          },
+          "permuted": {
+            "changes": 3.978571429,
+            "delivery": 0.163631974,
+            "exact": 0.00952381,
+            "fraction": 0.152000747
+          }
+        },
+        "rows": 54
+      }
+    }
+  },
+  "unique_quotas": 49
+}
