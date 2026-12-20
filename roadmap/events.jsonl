@@ -141,3 +141,5 @@
 {"date": "2026-12-20", "id": "RUST-02", "state": "doing", "note": "两种后端已在八组场景换边短测，逐拍对照通过。完整时限测试与计时分开运行。", "evidence": "sim/native/binding.md"}
 {"date": "2026-12-20", "id": "CORE-03", "state": "done", "note": "砍伐开路、迷雾记忆、浅滩禁建、资源耗尽与地图换边通过。脚本在陆地、海岸和分岛两向均取得相同公开地图。", "evidence": "sim/landscape.md"}
 {"date": "2026-12-20", "id": "CORE-06", "state": "done", "note": "编队混战、支援、驻军、地势和范围伤害接入同一内核。攻城、开门、锁门、撤权及同盟通行回归通过。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-02", "state": "done", "note": "统一操作、分叉与重载通过。战局观察室增加同轴地图与 16 项对比、按规则指纹标明来源。含桌面和窄屏共 19 项查看器检查通过。", "evidence": "sim/viewer.md"}
+{"date": "2026-12-20", "id": "RUST-02", "state": "doing", "note": "原生内核已接入。完整局核对在三席换边第 2764 拍发现一次绕障事件坐标末位差异。终局一致，逐事件一致性仍需复核。", "evidence": "sim/native/binding.md"}
