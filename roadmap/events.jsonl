@@ -49,3 +49,7 @@
 {"date": "2026-12-20", "id": "LAND-02", "state": "done", "note": "近枪、远枪、通道和延迟形成同快照分支。集火比例提高未必增加击杀，绕行也会损失袭农机会。", "evidence": "docs/sim-land.md"}
 {"date": "2026-12-20", "id": "LAND-03", "state": "done", "note": "对照护送、改派、砸工地、扰农与压制生产。覆盖档 24 个封路初态改派后均打到建筑，原命令为 0。", "evidence": "docs/sim-land.md"}
 {"date": "2026-12-20", "id": "SIM-08", "state": "done", "note": "复核隐藏房屋、生产、资源枯竭、旧目击和敌人编号。玩家按已知障碍寻路，接触编号改为首次目击时分配。全仓 376 项通过。", "evidence": "sim/tests/test_information.py"}
+{"date": "2026-12-20", "id": "SEA-02", "state": "done", "note": "固定 964f290 内核，观察到集结减少损失也会放弃航道和捕鱼收入。分批、成队及转攻渔场均已实跑。", "evidence": "docs/sim-ports.md"}
+{"date": "2026-12-20", "id": "SEA-03", "state": "done", "note": "持续封港下两档各 24 艘逐个出港均沉没。新港、联合突围、缺木和佯封反例计入真实造价与损失。", "evidence": "experiments/ports/castle.json"}
+{"date": "2026-12-20", "id": "SEA-05", "state": "doing", "note": "实测模拟中的真假登陆与内线拦截，区分第一次卸载和第二波增援。"}
+{"date": "2026-12-20", "id": "SEA-06", "state": "doing", "note": "设计同一世界贯穿岸堡追击、积舰、封港、炮击、真伪登陆与终局，保留反封锁和换边对照。"}

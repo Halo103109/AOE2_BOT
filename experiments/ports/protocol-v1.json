@@ -1,0 +1,30 @@
+{
+  "schema": "ports.protocol.v1",
+  "study": "ports-v1",
+  "pilot_seed": 17,
+  "seeds": [29, 41, 53],
+  "mirror": [false, true],
+  "hz": 2,
+  "warmup_s": 62,
+  "window_s": 270,
+  "interval_s": 1,
+  "muster_count": 3,
+  "feint_s": 18,
+  "interdict_s": 60,
+  "memory_s": 20,
+  "reserve_lead_s": 15,
+  "arrival_radius": 6,
+  "exit_radius": 6,
+  "survival_s": 30,
+  "clear_s": 10,
+  "phases": {
+    "assembly": {
+      "cases": ["patrol", "interdict", "clear"],
+      "actions": ["stream", "muster", "raid"]
+    },
+    "blockade": {
+      "cases": ["block", "feint", "clear", "no_beach", "low_wood"],
+      "actions": ["keep", "pause", "rebuild", "breakout"]
+    }
+  }
+}

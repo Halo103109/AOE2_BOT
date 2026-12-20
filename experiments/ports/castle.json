@@ -1,0 +1,1229 @@
+{
+  "schema": "ports.summary.v1",
+  "protocol": "5ec9c80daa88a8fd8bc752144f41b9876a908ef709911da65611a982f83f51d7",
+  "implementation": "4cbecd3a7f4b9bfd92a29e0503eaf77be85b4a283890e84f8bfc1109c1f3a1b7",
+  "rules": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+  "pilot": false,
+  "seeds": [
+    29,
+    41,
+    53
+  ],
+  "resources": [
+    "food",
+    "wood",
+    "gold",
+    "stone"
+  ],
+  "games": 174,
+  "rejected": 0,
+  "runs_sha256": "ac61eee377afa0c88b390c96c7dbd60cad2a727683dee15ee67da9735385c4e4",
+  "cases": {
+    "assembly/patrol/stream": {
+      "launched": 4,
+      "own_losses": 2,
+      "enemy_losses": 2,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "channel_clear_s": 128.5,
+      "channel_held_s": 124,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        100.5,
+        6
+      ],
+      "enemy_arrival_s": [
+        0.0,
+        6
+      ],
+      "arrival_gap_s": [
+        100.5,
+        6
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "assembly/patrol/muster": {
+      "launched": 4,
+      "own_losses": 0.333,
+      "enemy_losses": 2,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "channel_clear_s": 77.667,
+      "channel_held_s": 77.667,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        163.0,
+        6
+      ],
+      "enemy_arrival_s": [
+        0.0,
+        6
+      ],
+      "arrival_gap_s": [
+        163.0,
+        6
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "assembly/patrol/raid": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 127.5,
+      "enemy_fish": 60,
+      "fish_losses": 0,
+      "enemy_fish_losses": 3,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "channel_clear_s": 0,
+      "channel_held_s": 0,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        null,
+        0
+      ],
+      "enemy_arrival_s": [
+        0.0,
+        6
+      ],
+      "arrival_gap_s": [
+        null,
+        0
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "assembly/interdict/stream": {
+      "launched": 4,
+      "own_losses": 1,
+      "enemy_losses": 2,
+      "delivered_fish": 75,
+      "enemy_fish": 120,
+      "fish_losses": 2.5,
+      "enemy_fish_losses": 0,
+      "extra_workers": 2,
+      "delivered_wood": 250,
+      "delivered_gold": 100,
+      "channel_clear_s": 128.333,
+      "channel_held_s": 116.167,
+      "spent": [
+        100,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        153.833,
+        6
+      ],
+      "enemy_arrival_s": [
+        0.0,
+        6
+      ],
+      "arrival_gap_s": [
+        153.833,
+        6
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "assembly/interdict/muster": {
+      "launched": 4,
+      "own_losses": 0.667,
+      "enemy_losses": 2,
+      "delivered_fish": 45,
+      "enemy_fish": 120,
+      "fish_losses": 3,
+      "enemy_fish_losses": 0,
+      "extra_workers": 1,
+      "delivered_wood": 235,
+      "delivered_gold": 100,
+      "channel_clear_s": 158,
+      "channel_held_s": 98,
+      "spent": [
+        50,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        172.0,
+        6
+      ],
+      "enemy_arrival_s": [
+        0.0,
+        6
+      ],
+      "arrival_gap_s": [
+        172.0,
+        6
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "assembly/interdict/raid": {
+      "launched": 4,
+      "own_losses": 0.5,
+      "enemy_losses": 2,
+      "delivered_fish": 45,
+      "enemy_fish": 60,
+      "fish_losses": 3,
+      "enemy_fish_losses": 3,
+      "extra_workers": 1,
+      "delivered_wood": 235,
+      "delivered_gold": 100,
+      "channel_clear_s": 158,
+      "channel_held_s": 0,
+      "spent": [
+        50,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        null,
+        0
+      ],
+      "enemy_arrival_s": [
+        0.0,
+        6
+      ],
+      "arrival_gap_s": [
+        null,
+        0
+      ],
+      "mirror_losses_differ": 3,
+      "mirror_launches_differ": 0
+    },
+    "assembly/clear/stream": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "channel_clear_s": 270,
+      "channel_held_s": 214,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        56.0,
+        6
+      ],
+      "enemy_arrival_s": [
+        null,
+        0
+      ],
+      "arrival_gap_s": [
+        null,
+        0
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "assembly/clear/muster": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "channel_clear_s": 270,
+      "channel_held_s": 128,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        142.0,
+        6
+      ],
+      "enemy_arrival_s": [
+        null,
+        0
+      ],
+      "arrival_gap_s": [
+        null,
+        0
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "assembly/clear/raid": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 127.5,
+      "enemy_fish": 60,
+      "fish_losses": 0,
+      "enemy_fish_losses": 3,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "channel_clear_s": 270,
+      "channel_held_s": 0,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "arrival_s": [
+        null,
+        0
+      ],
+      "enemy_arrival_s": [
+        null,
+        0
+      ],
+      "arrival_gap_s": [
+        null,
+        0
+      ],
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/block/keep": {
+      "launched": 4,
+      "own_losses": 4,
+      "enemy_losses": 1,
+      "delivered_fish": 117.5,
+      "enemy_fish": 120,
+      "fish_losses": 0.333,
+      "enemy_fish_losses": 0,
+      "extra_workers": 2.833,
+      "delivered_wood": 250,
+      "delivered_gold": 108.333,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 0,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 480,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        141.667,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        null,
+        0
+      ],
+      "fallbacks": 0,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/block/pause": {
+      "launched": 0,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 130,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 0,
+      "idle_s": 270.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        0,
+        0,
+        0
+      ],
+      "first_launch_s": [
+        null,
+        0
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        null,
+        0
+      ],
+      "fallbacks": 0,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 0,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/block/rebuild": {
+      "launched": 2.5,
+      "own_losses": 0.333,
+      "enemy_losses": 0.333,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0.5,
+      "enemy_fish_losses": 0,
+      "extra_workers": 2.833,
+      "delivered_wood": 230,
+      "delivered_gold": 108.333,
+      "exited": 2,
+      "main_open_s": 0,
+      "any_open_s": 220,
+      "idle_s": 270.0,
+      "extra_ports": 1,
+      "lost_warship_value": 40,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        141.667,
+        375,
+        75,
+        0
+      ],
+      "first_launch_s": [
+        95.0,
+        6
+      ],
+      "first_exit_s": [
+        100.0,
+        6
+      ],
+      "recovered_s": [
+        50.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 12,
+      "escaped_30": 12,
+      "observed_30": 12,
+      "censored": 3,
+      "mirror_losses_differ": 1,
+      "mirror_launches_differ": 3
+    },
+    "blockade/block/breakout": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 3,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 106.667,
+      "exited": 4,
+      "main_open_s": 181.333,
+      "any_open_s": 181.333,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 1,
+      "reserve_away_s": 236,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        94.333,
+        6
+      ],
+      "recovered_s": [
+        88.667,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 18,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/feint/keep": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 106.667,
+      "exited": 4,
+      "main_open_s": 245,
+      "any_open_s": 245,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        52.0,
+        6
+      ],
+      "recovered_s": [
+        25.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 24,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/feint/pause": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 106.667,
+      "exited": 4,
+      "main_open_s": 245,
+      "any_open_s": 245,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        70.0,
+        6
+      ],
+      "first_exit_s": [
+        77.0,
+        6
+      ],
+      "recovered_s": [
+        25.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 24,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/feint/rebuild": {
+      "launched": 2.5,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 230,
+      "delivered_gold": 106.667,
+      "exited": 2,
+      "main_open_s": 245,
+      "any_open_s": 245,
+      "idle_s": 270.0,
+      "extra_ports": 1,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        375,
+        75,
+        0
+      ],
+      "first_launch_s": [
+        95.0,
+        6
+      ],
+      "first_exit_s": [
+        100.0,
+        6
+      ],
+      "recovered_s": [
+        25.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 12,
+      "escaped_30": 12,
+      "observed_30": 12,
+      "censored": 3,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 3
+    },
+    "blockade/feint/breakout": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 106.667,
+      "exited": 4,
+      "main_open_s": 245,
+      "any_open_s": 245,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 236,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        52.0,
+        6
+      ],
+      "recovered_s": [
+        25.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 24,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/clear/keep": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "exited": 4,
+      "main_open_s": 270,
+      "any_open_s": 270,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        52.0,
+        6
+      ],
+      "recovered_s": [
+        0.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 24,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/clear/pause": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "exited": 4,
+      "main_open_s": 270,
+      "any_open_s": 270,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        52.0,
+        6
+      ],
+      "recovered_s": [
+        0.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 24,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/clear/rebuild": {
+      "launched": 2.5,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 230,
+      "delivered_gold": 110,
+      "exited": 2,
+      "main_open_s": 270,
+      "any_open_s": 270,
+      "idle_s": 270.0,
+      "extra_ports": 1,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        375,
+        75,
+        0
+      ],
+      "first_launch_s": [
+        95.0,
+        6
+      ],
+      "first_exit_s": [
+        100.0,
+        6
+      ],
+      "recovered_s": [
+        0.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 12,
+      "escaped_30": 12,
+      "observed_30": 12,
+      "censored": 3,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 3
+    },
+    "blockade/clear/breakout": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "exited": 4,
+      "main_open_s": 270,
+      "any_open_s": 270,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 236,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        52.0,
+        6
+      ],
+      "recovered_s": [
+        0.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 24,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/no_beach/keep": {
+      "launched": 4,
+      "own_losses": 4,
+      "enemy_losses": 1,
+      "delivered_fish": 117.5,
+      "enemy_fish": 120,
+      "fish_losses": 0.333,
+      "enemy_fish_losses": 0,
+      "extra_workers": 2.833,
+      "delivered_wood": 250,
+      "delivered_gold": 108.333,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 0,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 480,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        141.667,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        null,
+        0
+      ],
+      "fallbacks": 0,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/no_beach/pause": {
+      "launched": 0,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 130,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 0,
+      "idle_s": 270.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        0,
+        0,
+        0
+      ],
+      "first_launch_s": [
+        null,
+        0
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        null,
+        0
+      ],
+      "fallbacks": 0,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 0,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/no_beach/rebuild": {
+      "launched": 0,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 130,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 0,
+      "idle_s": 270.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        0,
+        0,
+        0
+      ],
+      "first_launch_s": [
+        null,
+        0
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        null,
+        0
+      ],
+      "fallbacks": 6,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 0,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/no_beach/breakout": {
+      "launched": 4,
+      "own_losses": 0,
+      "enemy_losses": 3,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 106.667,
+      "exited": 4,
+      "main_open_s": 181.333,
+      "any_open_s": 181.333,
+      "idle_s": 90.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 1,
+      "reserve_away_s": 236,
+      "spent": [
+        150,
+        360,
+        120,
+        0
+      ],
+      "first_launch_s": [
+        45.0,
+        6
+      ],
+      "first_exit_s": [
+        94.333,
+        6
+      ],
+      "recovered_s": [
+        88.667,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 24,
+      "escaped_30": 18,
+      "observed_30": 24,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/low_wood/keep": {
+      "launched": 2.333,
+      "own_losses": 2,
+      "enemy_losses": 0,
+      "delivered_fish": 127.5,
+      "enemy_fish": 120,
+      "fish_losses": 0.333,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 108.333,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 0,
+      "idle_s": 165.0,
+      "extra_ports": 0,
+      "lost_warship_value": 240,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        210,
+        70,
+        0
+      ],
+      "first_launch_s": [
+        126.0,
+        6
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        null,
+        0
+      ],
+      "fallbacks": 0,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 12,
+      "censored": 2,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 2
+    },
+    "blockade/low_wood/pause": {
+      "launched": 0,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 130,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 110,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 0,
+      "idle_s": 270.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        0,
+        0,
+        0
+      ],
+      "first_launch_s": [
+        null,
+        0
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        null,
+        0
+      ],
+      "fallbacks": 0,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 0,
+      "censored": 0,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 0
+    },
+    "blockade/low_wood/rebuild": {
+      "launched": 0.333,
+      "own_losses": 0,
+      "enemy_losses": 0,
+      "delivered_fish": 130,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 230,
+      "delivered_gold": 110,
+      "exited": 0,
+      "main_open_s": 0,
+      "any_open_s": 82,
+      "idle_s": 270.0,
+      "extra_ports": 1,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 0,
+      "reserve_away_s": 0,
+      "spent": [
+        150,
+        180,
+        10,
+        0
+      ],
+      "first_launch_s": [
+        270.0,
+        2
+      ],
+      "first_exit_s": [
+        null,
+        0
+      ],
+      "recovered_s": [
+        188.0,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 0,
+      "escaped_30": 0,
+      "observed_30": 0,
+      "censored": 2,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 2
+    },
+    "blockade/low_wood/breakout": {
+      "launched": 2.333,
+      "own_losses": 0,
+      "enemy_losses": 3,
+      "delivered_fish": 120,
+      "enemy_fish": 120,
+      "fish_losses": 0,
+      "enemy_fish_losses": 0,
+      "extra_workers": 3,
+      "delivered_wood": 250,
+      "delivered_gold": 106.667,
+      "exited": 2,
+      "main_open_s": 146.667,
+      "any_open_s": 146.667,
+      "idle_s": 165.0,
+      "extra_ports": 0,
+      "lost_warship_value": 0,
+      "auxiliary_losses": 2.667,
+      "reserve_away_s": 130.333,
+      "spent": [
+        150,
+        210,
+        70,
+        0
+      ],
+      "first_launch_s": [
+        126.0,
+        6
+      ],
+      "first_exit_s": [
+        139.5,
+        6
+      ],
+      "recovered_s": [
+        123.333,
+        6
+      ],
+      "fallbacks": 0,
+      "alive_30": 12,
+      "escaped_30": 12,
+      "observed_30": 12,
+      "censored": 2,
+      "mirror_losses_differ": 0,
+      "mirror_launches_differ": 2
+    }
+  }
+}
