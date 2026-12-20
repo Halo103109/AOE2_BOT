@@ -105,3 +105,6 @@
 {"date": "2026-12-20", "id": "TEACH-05", "state": "done", "note": "双版本输入一致。2,176 局逐字节复算，主组 45 对中 29 同向、4 反向、7 未决、5 歧义。未把配置偏好直接当做动作标签。", "evidence": "docs/teacher-counters.md"}
 {"date": "2026-12-20", "id": "SIM-19", "state": "doing", "note": "原始调工实验的 319 组命令有三组未收到某类资源，复核其中一组正在返程，两组发生迎面相持，单独固定判据。", "evidence": "experiments/traffic/plan-v1.json"}
 {"date": "2026-12-20", "id": "TEACH-03", "state": "done", "note": "已训练公开计划的分配模型，35 组留出调工误差 10.54%，全新开局 13.87%，未胜过原规则。638 个分支、18,646 条指令，命令行与 Notebook 独立复算。", "evidence": "docs/worker-clone.md"}
+{"date": "2026-12-20", "id": "TEACH-04", "state": "done", "note": "定位到标称 Immortal 0.10f 镜像的本方补建筛选，以及官方筛选建造村民与按距离选择的独立路径，未推断镜像运行或真实接战。", "evidence": "docs/teacher-tactics.md"}
+{"date": "2026-12-20", "id": "TEACH-06", "state": "done", "note": "自研分支教师 531 条训练样本。留出动作命中 222/318，84 个配对案例均值高于盲冲、低于保守手写，4 项未达标。已保存两轮冒烟与正式复算。", "evidence": "docs/tactical-clone.md"}
+{"date": "2026-12-20", "id": "TEACH-07", "state": "doing", "note": "区分本方同类工地的工人调遣与敌方工地周围的骑兵骚扰，按视野和动作可辨性设计反例。", "evidence": "docs/teacher-tactics.md"}

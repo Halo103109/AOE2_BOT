@@ -1,0 +1,58 @@
+{
+  "entries": {
+    "AB-Control 0.5.6": {
+      "builder_defensive": 0,
+      "mixed_villager_default": 0,
+      "nearest_stand_ground": 0,
+      "object_commands": 0,
+      "pending_castle": 0,
+      "pending_low_hp_first": 0,
+      "pending_multiple_allowed": 0,
+      "pending_precise_point": 0,
+      "pending_town_center": 0,
+      "rules": 756,
+      "single_villager_default": 0,
+      "villager_cooccurrence": 0
+    },
+    "Immortal v0.10f": {
+      "builder_defensive": 0,
+      "mixed_villager_default": 0,
+      "nearest_stand_ground": 0,
+      "object_commands": 93,
+      "pending_castle": 1,
+      "pending_low_hp_first": 2,
+      "pending_multiple_allowed": 2,
+      "pending_precise_point": 2,
+      "pending_town_center": 1,
+      "rules": 9736,
+      "single_villager_default": 0,
+      "villager_cooccurrence": 0
+    },
+    "Official all branches": {
+      "builder_defensive": 1,
+      "mixed_villager_default": 1,
+      "nearest_stand_ground": 1,
+      "object_commands": 180,
+      "pending_castle": 0,
+      "pending_low_hp_first": 0,
+      "pending_multiple_allowed": 0,
+      "pending_precise_point": 0,
+      "pending_town_center": 0,
+      "rules": 7766,
+      "single_villager_default": 2,
+      "villager_cooccurrence": 4
+    }
+  },
+  "hashes": {
+    "AB-Control 0.5.6": "d2c8ec41c1eea39b65fd2319297f1c54928c540ae623c4836f6db05b7613a4c9",
+    "Immortal v0.10f": "3880d7ab3ab1d1e5718cfc43a7f55754d760273d863ac46696262b1d65316db7",
+    "Official all branches": "cad6096f785e848342c56763c175a934d076428872ed69492371f0f8838a5fd9"
+  },
+  "mirror_author_verified": false,
+  "mirror_blob": "9beb27ea050bf58f610b0835012cc8f6dca93675",
+  "official_build": 188329,
+  "official_tree": "81478532b93233432bfdec285341b376d32d2a9939f004e3006edf060913bdec",
+  "schema": 1,
+  "static_only": true,
+  "supplies_demonstrations": false
+}

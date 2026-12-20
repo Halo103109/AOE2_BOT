@@ -1,0 +1,671 @@
+{
+  "artifacts_sha256": "6847acc4b2096bb85a90998e6329f98e8a4dcb9458507639881fa497ffcf2656",
+  "calibrated": false,
+  "engine": "052711ba72f876b55f5848a875ba20e8b5c508d6",
+  "environment": "1cc1f96887e92a842eb2f01a7dc5dc5171293b6c04187a2d14d2a9ffcf98bf6e",
+  "evaluation": {
+    "by_condition": {
+      "clear": {
+        "cases": 4,
+        "means": {
+          "blind": {
+            "commands": 8.5,
+            "enemy_loss": 50.0,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 3,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 50.0,
+            "withdraw_only": 0,
+            "withdrew": 0,
+            "worker_damage": 25,
+            "worker_kills": 1
+          },
+          "clone": {
+            "commands": 9,
+            "enemy_loss": 42.5,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 2.25,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 42.5,
+            "withdraw_only": 0,
+            "withdrew": 1,
+            "worker_damage": 21.25,
+            "worker_kills": 0.25
+          },
+          "manual": {
+            "commands": 8.5,
+            "enemy_loss": 50.0,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 3,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 50.0,
+            "withdraw_only": 0,
+            "withdrew": 0,
+            "worker_damage": 25,
+            "worker_kills": 1
+          },
+          "withdraw": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 1,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          }
+        },
+        "paired_utility": {
+          "blind": {
+            "improved": 0,
+            "mean": -7.5,
+            "tied": 1,
+            "worse": 3
+          },
+          "manual": {
+            "improved": 0,
+            "mean": -7.5,
+            "tied": 1,
+            "worse": 3
+          },
+          "withdraw": {
+            "improved": 4,
+            "mean": 42.5,
+            "tied": 0,
+            "worse": 0
+          }
+        }
+      },
+      "empty": {
+        "cases": 4,
+        "means": {
+          "blind": {
+            "commands": 4,
+            "enemy_loss": 50.0,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 14.25,
+            "tc_inflicted": 78.75,
+            "tc_received": 0,
+            "utility": 50.0,
+            "withdraw_only": 0,
+            "withdrew": 0,
+            "worker_damage": 25,
+            "worker_kills": 1
+          },
+          "clone": {
+            "commands": 9,
+            "enemy_loss": 42.5,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 2.25,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 42.5,
+            "withdraw_only": 0,
+            "withdrew": 1,
+            "worker_damage": 21.25,
+            "worker_kills": 0.25
+          },
+          "manual": {
+            "commands": 9.25,
+            "enemy_loss": 25.0,
+            "first_withdraw": 0,
+            "never_fired": 0.5,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 1.5,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 25.0,
+            "withdraw_only": 0,
+            "withdrew": 1,
+            "worker_damage": 12.5,
+            "worker_kills": 0.5
+          },
+          "withdraw": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 1,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          }
+        },
+        "paired_utility": {
+          "blind": {
+            "improved": 0,
+            "mean": -7.5,
+            "tied": 1,
+            "worse": 3
+          },
+          "manual": {
+            "improved": 2,
+            "mean": 17.5,
+            "tied": 0,
+            "worse": 2
+          },
+          "withdraw": {
+            "improved": 4,
+            "mean": 42.5,
+            "tied": 0,
+            "worse": 0
+          }
+        }
+      },
+      "occupied": {
+        "cases": 4,
+        "means": {
+          "blind": {
+            "commands": 4,
+            "enemy_loss": 50.0,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 146.1375,
+            "rider_deaths": 1,
+            "rider_hp": 108.25,
+            "spear_damage": 0,
+            "swings": 12.75,
+            "tc_inflicted": 68.25,
+            "tc_received": 108.25,
+            "utility": -96.1375,
+            "withdraw_only": 0,
+            "withdrew": 0,
+            "worker_damage": 25,
+            "worker_kills": 1
+          },
+          "clone": {
+            "commands": 9,
+            "enemy_loss": 42.5,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 42.525,
+            "rider_deaths": 0,
+            "rider_hp": 31.5,
+            "spear_damage": 0,
+            "swings": 2.25,
+            "tc_inflicted": 0,
+            "tc_received": 31.5,
+            "utility": -0.025,
+            "withdraw_only": 0,
+            "withdrew": 1,
+            "worker_damage": 21.25,
+            "worker_kills": 0.25
+          },
+          "manual": {
+            "commands": 9.25,
+            "enemy_loss": 25.0,
+            "first_withdraw": 0,
+            "never_fired": 0.5,
+            "own_loss": 12.15,
+            "rider_deaths": 0,
+            "rider_hp": 9,
+            "spear_damage": 0,
+            "swings": 1.5,
+            "tc_inflicted": 0,
+            "tc_received": 9,
+            "utility": 12.85,
+            "withdraw_only": 0,
+            "withdrew": 1,
+            "worker_damage": 12.5,
+            "worker_kills": 0.5
+          },
+          "withdraw": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 1,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          }
+        },
+        "paired_utility": {
+          "blind": {
+            "improved": 4,
+            "mean": 96.1125,
+            "tied": 0,
+            "worse": 0
+          },
+          "manual": {
+            "improved": 0,
+            "mean": -12.875,
+            "tied": 0,
+            "worse": 4
+          },
+          "withdraw": {
+            "improved": 2,
+            "mean": -0.025,
+            "tied": 0,
+            "worse": 2
+          }
+        }
+      },
+      "screen": {
+        "cases": 4,
+        "means": {
+          "blind": {
+            "commands": 7.5,
+            "enemy_loss": 60.0,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 64.8,
+            "rider_deaths": 0,
+            "rider_hp": 48,
+            "spear_damage": 48,
+            "swings": 5,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": -4.8,
+            "withdraw_only": 0,
+            "withdrew": 0,
+            "worker_damage": 0,
+            "worker_kills": 0
+          },
+          "clone": {
+            "commands": 6.5,
+            "enemy_loss": 110.0,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 113.4,
+            "rider_deaths": 0,
+            "rider_hp": 84,
+            "spear_damage": 84,
+            "swings": 8,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": -3.4,
+            "withdraw_only": 0,
+            "withdrew": 0.75,
+            "worker_damage": 25,
+            "worker_kills": 1
+          },
+          "manual": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 0,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          },
+          "withdraw": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 1,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          }
+        },
+        "paired_utility": {
+          "blind": {
+            "improved": 3,
+            "mean": 1.4,
+            "tied": 0,
+            "worse": 1
+          },
+          "manual": {
+            "improved": 3,
+            "mean": -3.4,
+            "tied": 0,
+            "worse": 1
+          },
+          "withdraw": {
+            "improved": 3,
+            "mean": -3.4,
+            "tied": 0,
+            "worse": 1
+          }
+        }
+      },
+      "wall": {
+        "cases": 4,
+        "means": {
+          "blind": {
+            "commands": 2.75,
+            "enemy_loss": 91.36364,
+            "first_withdraw": 0,
+            "never_fired": 0,
+            "own_loss": 270.0,
+            "rider_deaths": 2,
+            "rider_hp": 200,
+            "spear_damage": 200,
+            "swings": 8.5,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": -178.63637,
+            "withdraw_only": 0,
+            "withdrew": 0,
+            "worker_damage": 0,
+            "worker_kills": 0
+          },
+          "clone": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 1,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          },
+          "manual": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 0,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          },
+          "withdraw": {
+            "commands": 7.5,
+            "enemy_loss": 0.0,
+            "first_withdraw": 1,
+            "never_fired": 1,
+            "own_loss": 0.0,
+            "rider_deaths": 0,
+            "rider_hp": 0,
+            "spear_damage": 0,
+            "swings": 0,
+            "tc_inflicted": 0,
+            "tc_received": 0,
+            "utility": 0.0,
+            "withdraw_only": 1,
+            "withdrew": 1,
+            "worker_damage": 0,
+            "worker_kills": 0
+          }
+        },
+        "paired_utility": {
+          "blind": {
+            "improved": 4,
+            "mean": 178.63637,
+            "tied": 0,
+            "worse": 0
+          },
+          "manual": {
+            "improved": 0,
+            "mean": 0.0,
+            "tied": 4,
+            "worse": 0
+          },
+          "withdraw": {
+            "improved": 0,
+            "mean": 0.0,
+            "tied": 4,
+            "worse": 0
+          }
+        }
+      }
+    },
+    "mirror_mismatch": [],
+    "overall": {
+      "cases": 20,
+      "means": {
+        "blind": {
+          "commands": 5.35,
+          "enemy_loss": 60.27273,
+          "first_withdraw": 0,
+          "never_fired": 0,
+          "own_loss": 96.1875,
+          "rider_deaths": 0.6,
+          "rider_hp": 71.25,
+          "spear_damage": 49.6,
+          "swings": 8.7,
+          "tc_inflicted": 29.4,
+          "tc_received": 21.65,
+          "utility": -35.91477,
+          "withdraw_only": 0,
+          "withdrew": 0,
+          "worker_damage": 15,
+          "worker_kills": 0.6
+        },
+        "clone": {
+          "commands": 8.2,
+          "enemy_loss": 47.5,
+          "first_withdraw": 0.2,
+          "never_fired": 0.2,
+          "own_loss": 31.185,
+          "rider_deaths": 0,
+          "rider_hp": 23.1,
+          "spear_damage": 16.8,
+          "swings": 2.95,
+          "tc_inflicted": 0,
+          "tc_received": 6.3,
+          "utility": 16.315,
+          "withdraw_only": 0.2,
+          "withdrew": 0.95,
+          "worker_damage": 17.75,
+          "worker_kills": 0.35
+        },
+        "manual": {
+          "commands": 8.4,
+          "enemy_loss": 20.0,
+          "first_withdraw": 0.4,
+          "never_fired": 0.6,
+          "own_loss": 2.43,
+          "rider_deaths": 0,
+          "rider_hp": 1.8,
+          "spear_damage": 0,
+          "swings": 1.2,
+          "tc_inflicted": 0,
+          "tc_received": 1.8,
+          "utility": 17.57,
+          "withdraw_only": 0,
+          "withdrew": 0.8,
+          "worker_damage": 10,
+          "worker_kills": 0.4
+        },
+        "withdraw": {
+          "commands": 7.5,
+          "enemy_loss": 0.0,
+          "first_withdraw": 1,
+          "never_fired": 1,
+          "own_loss": 0.0,
+          "rider_deaths": 0,
+          "rider_hp": 0,
+          "spear_damage": 0,
+          "swings": 0,
+          "tc_inflicted": 0,
+          "tc_received": 0,
+          "utility": 0.0,
+          "withdraw_only": 1,
+          "withdrew": 1,
+          "worker_damage": 0,
+          "worker_kills": 0
+        }
+      },
+      "paired_utility": {
+        "blind": {
+          "improved": 11,
+          "mean": 52.22977,
+          "tied": 2,
+          "worse": 7
+        },
+        "manual": {
+          "improved": 5,
+          "mean": -1.255,
+          "tied": 5,
+          "worse": 10
+        },
+        "withdraw": {
+          "improved": 13,
+          "mean": 16.315,
+          "tied": 4,
+          "worse": 3
+        }
+      }
+    },
+    "pilot_gate": {
+      "clear_never_fired_rate": 0,
+      "passed": true,
+      "withdraw_label_rate": 0.70635
+    },
+    "runs": 160,
+    "worst_vs_blind": {
+      "clear": {
+        "delta": -10.0,
+        "layout": "p1",
+        "riders": 1
+      },
+      "empty": {
+        "delta": -10.0,
+        "layout": "p1",
+        "riders": 1
+      },
+      "occupied": {
+        "delta": 64.25,
+        "layout": "p1",
+        "riders": 1
+      },
+      "screen": {
+        "delta": -14.8,
+        "layout": "p2",
+        "riders": 1
+      },
+      "wall": {
+        "delta": 91.36364,
+        "layout": "p1",
+        "riders": 1
+      }
+    }
+  },
+  "examples_sha256": "fc928c8a0d9bd9467a51043c639273d356617d8a0ed0f347251edd83c0ebd791",
+  "model_sha256": "d2838089ad4bed4e2c4fe71b0529b3c5f9b8e4a49be5003a32dd9ed4de85d69e",
+  "native_trials": 0,
+  "phase": "pilot",
+  "plan_sha256": "bf71d93da60a46bf99c30fa0cdbade5380ac60cc48c50c0070e80ca61208fc7c",
+  "release": false,
+  "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "schema": "tactical-clone.results.v1",
+  "training": {
+    "agreement": {
+      "by_label": {
+        "front": {
+          "front": 22,
+          "withdraw": 5
+        },
+        "raid": {
+          "raid": 8,
+          "withdraw": 2
+        },
+        "withdraw": {
+          "front": 4,
+          "raid": 1,
+          "withdraw": 84
+        }
+      },
+      "correct": 114,
+      "majority_action": "withdraw",
+      "majority_correct": 89,
+      "rows": 126
+    },
+    "labels": {
+      "front": 27,
+      "raid": 10,
+      "withdraw": 89
+    },
+    "majority": "withdraw",
+    "teacher": {
+      "counterfactuals": 657,
+      "discarded": 13,
+      "empty_occupied_together": 15,
+      "groups": 4,
+      "matched_histories": 139,
+      "merged_hidden": 15
+    }
+  }
+}

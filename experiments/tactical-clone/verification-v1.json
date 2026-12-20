@@ -1,0 +1,45 @@
+{
+  "artifacts_identical_including_manifests": 88,
+  "calibrated": false,
+  "checksums_sha256": "cf2b825681f425669e2c7a6e14d605c56a2a8aa88d413d23e65a4aa61381caec",
+  "cli": {
+    "before_holdout": {
+      "checkpoints": 16,
+      "control_sha256": "ca7c7801eb52c99a970f0be31f9e325bf34604759fa27f34f675cbef9b3376aa",
+      "diagnostics_present": false,
+      "lock_sha256": "f9b74f5f2bd1f970e0d5e42653b200770424b3998cd185ea0527185e5c017f1e",
+      "model_sha256": "6b494deeb60327aa46a087a937f84af1dd1322d5266c19d7b26df15a8d5d02bb",
+      "train_examples_sha256": "8b237b181d5d11f99ce91291c9449b6e95ed8ef9d289c96c48a292a0c2e2b5fc"
+    },
+    "independently_recalculated": true
+  },
+  "native_trials": 0,
+  "notebook": {
+    "executed_cells": 4,
+    "executed_sha256": "f9bc107661d496b6c3e0ad76211fde238ed8502d97e001fbcc37fe6ffbacd8fa",
+    "independently_recalculated": true,
+    "nbclient": "0.5.13",
+    "nbformat": "5.9.2",
+    "source_sha256": "c647384066fdc711b9a4482cbff3587e100c99e91b8cdb090ba7ab41caf03096"
+  },
+  "pilots": [
+    {
+      "artifacts": 12,
+      "checksums_sha256": "5d9d38153b05a6c95186492e20d9115c05fb2e207875115d55a8c2292ff32a22",
+      "independently_recalculated": true,
+      "protocol": "pilot"
+    },
+    {
+      "artifacts": 12,
+      "checksums_sha256": "5b036abd593fb561b97b99a3a0946e7fe99749b43b14c51d19e9087ee673ac31",
+      "independently_recalculated": true,
+      "protocol": "pilot2"
+    }
+  ],
+  "preregistration": "46e10b0edd1e4bebdee01c17c9dcc5c08793886f7a1a72861cdf5680748704be",
+  "public_summary_logical_sha256": "c9813c945e6ae252feeac793a97a1113e5357690cbd2564ae0349ed49964c88b",
+  "python": "3.11.5",
+  "release": false,
+  "schema": "tactical-clone.verification.v1",
+  "sourced_files_identical": 29
+}

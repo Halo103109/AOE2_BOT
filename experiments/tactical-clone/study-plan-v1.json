@@ -1,0 +1,371 @@
+{
+  "schema": "tactical-clone.plan.v1",
+  "phase": "study",
+  "engine_sha256": "9f493319f1ac7fc32230c0c41d2b51c5f7dc583e6b4b1ff08c49e27c545129f3",
+  "purpose": "offline imitation of a local branch-search teacher, simulator reference only",
+  "native_trials": 0,
+  "calibrated": false,
+  "release": false,
+  "map": {
+    "width": 72,
+    "height": 40,
+    "tc": [
+      38,
+      20
+    ],
+    "rally_margin": 7,
+    "knight_gap": 0.875,
+    "spear_gap": 0.8125,
+    "jitter_sixteenths": 2
+  },
+  "timing": {
+    "hz": 4,
+    "decision_s": 2,
+    "horizon_s": 20,
+    "teacher_s": 8,
+    "anchors_s": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12
+    ]
+  },
+  "roles": {
+    "mounted": "knight",
+    "target": "villager",
+    "light": "spearman",
+    "heavy": "pikeman",
+    "fort": "town_center"
+  },
+  "actions": [
+    "front",
+    "raid",
+    "withdraw"
+  ],
+  "policies": [
+    "blind",
+    "manual",
+    "withdraw",
+    "shuffled",
+    "clone"
+  ],
+  "teacher": {
+    "id": "local-forks-v2",
+    "prefixes": [
+      "blind",
+      "manual"
+    ],
+    "average_before_argmax": "all distinct hidden variants with identical full seat View history per group",
+    "score": "enemy mobile cost times lost HP fraction minus rider cost times lost HP fraction, no reward for building damage",
+    "drop_score_spread_below": 1,
+    "tie_break": [
+      "front",
+      "raid",
+      "withdraw"
+    ],
+    "continuation": "Keep each proposed action for the first decision. On later decisions withdraw when there are no mobile enemies in the current seat View. Otherwise keep that action."
+  },
+  "controller": {
+    "front": "nearest visible mobile then building",
+    "raid": "visible villager first then front",
+    "withdraw": "return along lane to home rally, no attack",
+    "without_contact": "front and raid advance down the lane",
+    "manual": "withdraw when spear is visible or a TC is visible or remembered, otherwise raid",
+    "defense": "spears attack nearest visible rider, villager runs after a delay, TC guards automatically",
+    "shuffled": "Same tree fitting, same train vectors and label frequencies. Permute train labels with a single fixed seed."
+  },
+  "features": [
+    "riders",
+    "workers",
+    "spears",
+    "pikes",
+    "spears_per_rider",
+    "worker_range",
+    "worker_hp",
+    "spear_range",
+    "tc_range",
+    "mean_hp",
+    "recent_loss"
+  ],
+  "learner": {
+    "method": "CART, Gini impurity, equal weight per labeled history",
+    "max_depth": 5,
+    "min_leaf": 5,
+    "min_gain": 0.000001
+  },
+  "variants": {
+    "clear": [
+      "none",
+      "none"
+    ],
+    "screen": [
+      "light",
+      "none"
+    ],
+    "wall": [
+      "heavy",
+      "none"
+    ],
+    "empty": [
+      "none",
+      "empty"
+    ],
+    "occupied": [
+      "none",
+      "crew"
+    ]
+  },
+  "roster": {
+    "light": "one",
+    "heavy": "two per rider",
+    "worker": "one"
+  },
+  "layouts_columns": [
+    "id",
+    "seed",
+    "tc_distance",
+    "lane_offset",
+    "villager_gap",
+    "spear_gap_x",
+    "spear_offset_y",
+    "run_delay_s",
+    "crew"
+  ],
+  "train": {
+    "riders": [
+      1,
+      3
+    ],
+    "layouts": [
+      [
+        "t1",
+        866311,
+        10.75,
+        3.5,
+        3,
+        1.875,
+        0,
+        0,
+        8
+      ],
+      [
+        "t2",
+        866312,
+        12.25,
+        -4.25,
+        3.875,
+        2.625,
+        -1,
+        2,
+        10
+      ],
+      [
+        "t3",
+        866313,
+        9.5,
+        -3,
+        2.625,
+        1.5,
+        0.375,
+        0,
+        8
+      ],
+      [
+        "t4",
+        866314,
+        11.25,
+        4.5,
+        3.75,
+        2.25,
+        -1.5,
+        2,
+        10
+      ],
+      [
+        "t5",
+        866315,
+        6.125,
+        2.875,
+        2.5,
+        1.625,
+        1.125,
+        0,
+        8
+      ],
+      [
+        "t6",
+        866316,
+        13,
+        -4,
+        4.25,
+        2.75,
+        0.75,
+        0,
+        10
+      ],
+      [
+        "t7",
+        866317,
+        10.125,
+        -3.375,
+        3.375,
+        2,
+        -1.875,
+        2,
+        8
+      ],
+      [
+        "t8",
+        866318,
+        8.25,
+        3.75,
+        3.125,
+        1.75,
+        0,
+        2,
+        10
+      ]
+    ]
+  },
+  "diagnostics": {
+    "riders": [
+      2,
+      4
+    ],
+    "layouts": [
+      [
+        "q1",
+        866611,
+        11,
+        3.125,
+        3.625,
+        2.125,
+        0.625,
+        0,
+        6
+      ],
+      [
+        "q2",
+        866612,
+        12.5,
+        -4.5,
+        4.5,
+        2.875,
+        -1.25,
+        2,
+        12
+      ],
+      [
+        "q3",
+        866613,
+        9,
+        -2.875,
+        2.75,
+        1.625,
+        -0.625,
+        0,
+        6
+      ],
+      [
+        "q4",
+        866614,
+        10.375,
+        4.25,
+        3.25,
+        1.875,
+        1.75,
+        2,
+        12
+      ],
+      [
+        "q5",
+        866615,
+        6.25,
+        -3,
+        2.375,
+        1.5,
+        1,
+        2,
+        6
+      ],
+      [
+        "q6",
+        866616,
+        11.875,
+        3.625,
+        4.125,
+        2.5,
+        -1,
+        0,
+        12
+      ]
+    ]
+  },
+  "grouping": "Keep every layout, army count, treatment, prefix, action branch, tick, policy and reflected seat swap together. Train on unmirrored development layouts only. Each holdout layout has two unseen army counts and seven conditions. Mirrors check symmetry and are averaged before comparison. Six held-out layouts are the independent clusters.",
+  "acceptance": {
+    "description": "Prespecified descriptive diagnostics only. All criteria must pass for a positive result across this panel. Never infer game strength. Report every failure without retuning.",
+    "teacher_accuracy_gain_at_least": 0.05,
+    "teacher_controls": [
+      "majority",
+      "shuffled"
+    ],
+    "utility_gain_at_least": 5,
+    "utility_controls": [
+      "blind",
+      "withdraw",
+      "shuffled"
+    ],
+    "minimum_gain_over_manual": 0,
+    "maximum_wall_spear_damage_ratio": 0.75,
+    "maximum_occupied_tc_damage_ratio": 0.75,
+    "maximum_screen_spear_damage_ratio": 1,
+    "minimum_clear_and_empty_worker_kill_rate": 0.75,
+    "maximum_clear_and_empty_never_fired_rate": 0.25,
+    "mirror_mismatches_allowed": 0,
+    "rejections_allowed": 0
+  },
+  "report": [
+    "utility",
+    "own_loss",
+    "worker_kills",
+    "pike_and_spear_damage",
+    "tc_damage_received",
+    "tc_damage_inflicted",
+    "never_fired",
+    "withdraw_only",
+    "first_withdraw",
+    "paired_deltas",
+    "seat_symmetry",
+    "observation_equivalence",
+    "holdout_teacher_agreement",
+    "shuffled_control",
+    "mean_by_layout",
+    "prespecified_checks"
+  ],
+  "pilot_change": "Pilot 1 passed its firing threshold but missed 3 of 4 unprotected workers. At 5 worker HP in layout p2 the original forced continuation labeled two indistinguishable histories withdraw. Change only branch continuation. Reuse pilot layouts and preserve the primary outcome measure.",
+  "challenge_only": {
+    "screen_empty": [
+      "light",
+      "empty"
+    ],
+    "screen_occupied": [
+      "light",
+      "crew"
+    ]
+  },
+  "pilots": [
+    {
+      "results": "pilot-v1.json",
+      "sha256": "59e98566743313afea6cc1acabeddf47c2589e1c6a5ee995426baf9d43fb5fa8"
+    },
+    {
+      "results": "pilot2-v1.json",
+      "sha256": "7c972d8faf373ce62341df48c9d76f845a404ba6c3bdaa050782cafa87d0ece6"
+    }
+  ],
+  "holdout_teacher": "After fitting and locking both trees only, compare to search on blind prefixes in the diagnostic layouts. No new labels may feed back into training.",
+  "shuffle_seed": 866990
+}

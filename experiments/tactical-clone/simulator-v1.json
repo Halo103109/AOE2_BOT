@@ -1,0 +1,25 @@
+{
+  "files": {
+    "__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "__main__.py": "f81989739465be1750c354a55676f65f72ffe14ee8ff97fe5f31d1b251fd95d8",
+    "arena.py": "4e6ff46a255d49d3a0e7820efde224838246c1215113f066af160c976d922028",
+    "batch.py": "0311ae75c1db7ba6993a9e39a0769843227b6d64c77a36fc9f590977dc6f0960",
+    "combat.py": "f63b1a915b16c5b4f20b47133f0302deab14f1d7d833c9c83c1712f0bf264dd3",
+    "economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "islands.py": "7473a5d34f6e9143dc04d31bcfda392d0d4ce5f57a1f131f788275690c71d373",
+    "map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "match.py": "f76602c93b6200c8e31c2f8e8cbfec297895790fcad5e0b6599815244da52b5b",
+    "model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "openings.json": "ec74accd679798c6a48eb0bf8f9436e48c1a8822d47227fae2403011690b97ac",
+    "reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "scenario.py": "5752dafa9f868304e2e6eb2fb0a52ecd574f58ca8acfa2739e5c44d45b16f91c",
+    "settlement.py": "7b304802b18c6f008eb77ed7fa2f40906dc04ab584f356c8655bc3ded216fe38",
+    "world.py": "199f4457b6370b1739f92000c20011bd93a09329a90209d2f7f225e39c802bb6"
+  },
+  "fingerprint": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "profile": "reference",
+  "revision": "052711ba72f876b55f5848a875ba20e8b5c508d6",
+  "schema": "tactical-clone.engine.v1"
+}
