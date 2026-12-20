@@ -1,0 +1,52 @@
+{
+  "GPU_comparison": false,
+  "fit_median_s": 0.22287,
+  "fit_repeats_s": [
+    0.22856,
+    0.22287,
+    0.22186,
+    0.2123,
+    0.22507
+  ],
+  "identical_cli_notebook": true,
+  "markers_after_preparation_s": {
+    "environment.json": 0.0,
+    "fit/candidates.json": 52.926,
+    "fit/selected.json": 83.659,
+    "holdout/examples.json": 130.6,
+    "summary.json": 130.697,
+    "train/examples.json": 52.723,
+    "validation/examples.json": 83.647
+  },
+  "native_trials": 0,
+  "notebook": {
+    "cells": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "executed": "81ccf10aee5b3fd3cf518f7ee3b4444a5f76975e2fc4e0cc7498edae05ede9c2",
+    "nbclient": "0.5.13",
+    "nbformat": "5.9.2",
+    "python": "3.11.5",
+    "template": "8add99d60b4d6cec398190a65148419937707d7d9342a1cafe44f22653b73999"
+  },
+  "pilot": {
+    "artifacts": 35,
+    "checksums": "eb026c111653fd54d1e8cd99be43986e7996bea2043cdbd80de95f376723f06a",
+    "independently_recomputed": true,
+    "sources": 26
+  },
+  "prior_protocol_commit": "dbb47dda88bfe4d1c40395f02136e29c57f23fd1",
+  "python": "3.11.5",
+  "release": false,
+  "schema": "site-policy.verification.v1",
+  "study": {
+    "artifacts": 155,
+    "checksums": "7a30c6397fb70489640a0bddb1ad8b6a1fe1081f4d3d051e6aff74cae15c89c3",
+    "independently_recomputed": true,
+    "sources": 26
+  },
+  "timing_scope": "CLI file times including staged restarts before the full verify. Independent repeat of fitting only with all training values already loaded. Background CPU load not controlled."
+}

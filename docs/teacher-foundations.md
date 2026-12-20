@@ -4,7 +4,7 @@
 
 本轮是独立编写规则、测量收益与代价的实验。技能线索来自[标称 Immortal 0.10f 的第三方镜像和官方脚本](teacher-tactics.md)。没有执行这两套脚本、没有把规则原文或本次结果当作训练集，也没有修改 0.5.6。行动条件、距离、人数和威胁阈值属于自研实验设定。
 
-[预登记](../experiments/foundations/plan-v1.json) · [逐案例结果](../experiments/foundations/results-v1.json) · [控制器](../tools/site_agents.py) · [独立复核](../tools/sim_foundations_review.py)
+[单次补建调遣训练与留出负例](site-policy.md) · [预登记](../experiments/foundations/plan-v1.json) · [逐案例结果](../experiments/foundations/results-v1.json) · [控制器](../tools/site_agents.py) · [独立复核](../tools/sim_foundations_review.py)
 
 ## 本方补建
 

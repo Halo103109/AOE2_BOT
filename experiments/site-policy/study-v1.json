@@ -1,0 +1,2764 @@
+{
+  "by": {
+    "crew": {
+      "1": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 84
+          },
+          "completed": 61,
+          "loss_reserve": 28,
+          "loss_workers": 76,
+          "mean": 79.4375,
+          "n": 84,
+          "regret": 111.616071,
+          "reserve_work_s": 1453.75,
+          "surviving_completed": 61,
+          "wood": 760
+        },
+        "keep": {
+          "actions": {
+            "keep": 84
+          },
+          "completed": 60,
+          "loss_reserve": 8,
+          "loss_workers": 56,
+          "mean": 94.22619,
+          "n": 84,
+          "regret": 96.827381,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 60,
+          "wood": 1900
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 120,
+          "loss_reserve": 26,
+          "loss_workers": 74,
+          "mean": 164.017857,
+          "n": 84,
+          "regret": 27.035714,
+          "reserve_work_s": 3874.0,
+          "surviving_completed": 120,
+          "wood": 100
+        },
+        "manual": {
+          "actions": {
+            "keep": 24,
+            "lower_hp": 60
+          },
+          "completed": 108,
+          "loss_reserve": 16,
+          "loss_workers": 64,
+          "mean": 157.797619,
+          "n": 84,
+          "regret": 33.255952,
+          "reserve_work_s": 3040.0,
+          "surviving_completed": 108,
+          "wood": 630
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 120,
+          "loss_reserve": 26,
+          "loss_workers": 74,
+          "mean": 164.017857,
+          "n": 84,
+          "regret": 27.035714,
+          "reserve_work_s": 3874.0,
+          "surviving_completed": 120,
+          "wood": 100
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 24,
+            "lower_hp": 60
+          },
+          "completed": 108,
+          "loss_reserve": 16,
+          "loss_workers": 64,
+          "mean": 160.583333,
+          "n": 84,
+          "regret": 30.470238,
+          "reserve_work_s": 3524.0,
+          "surviving_completed": 108,
+          "wood": 380
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 28,
+            "keep": 7,
+            "lower_hp": 49
+          },
+          "completed": 95,
+          "loss_reserve": 24,
+          "loss_workers": 72,
+          "mean": 129.092262,
+          "n": 84,
+          "regret": 61.96131,
+          "reserve_work_s": 2553.75,
+          "surviving_completed": 95,
+          "wood": 500
+        }
+      },
+      "5": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 84
+          },
+          "completed": 83,
+          "loss_reserve": 34,
+          "loss_workers": 82,
+          "mean": 171.833333,
+          "n": 84,
+          "regret": 99.303571,
+          "reserve_work_s": 3425.75,
+          "surviving_completed": 83,
+          "wood": 4050
+        },
+        "keep": {
+          "actions": {
+            "keep": 84
+          },
+          "completed": 60,
+          "loss_reserve": 0,
+          "loss_workers": 48,
+          "mean": 162.5,
+          "n": 84,
+          "regret": 108.636905,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 60,
+          "wood": 7560
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 130,
+          "loss_reserve": 107,
+          "loss_workers": 155,
+          "mean": 168.52381,
+          "n": 84,
+          "regret": 102.613095,
+          "reserve_work_s": 8326.5,
+          "surviving_completed": 130,
+          "wood": 2880
+        },
+        "manual": {
+          "actions": {
+            "keep": 24,
+            "lower_hp": 60
+          },
+          "completed": 114,
+          "loss_reserve": 50,
+          "loss_workers": 98,
+          "mean": 202.318452,
+          "n": 84,
+          "regret": 68.818452,
+          "reserve_work_s": 5996.25,
+          "surviving_completed": 114,
+          "wood": 4450
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 130,
+          "loss_reserve": 107,
+          "loss_workers": 155,
+          "mean": 168.52381,
+          "n": 84,
+          "regret": 102.613095,
+          "reserve_work_s": 8326.5,
+          "surviving_completed": 130,
+          "wood": 2880
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 20,
+            "keep": 4,
+            "lower_hp": 60
+          },
+          "completed": 114,
+          "loss_reserve": 50,
+          "loss_workers": 98,
+          "mean": 202.318452,
+          "n": 84,
+          "regret": 68.818452,
+          "reserve_work_s": 6716.25,
+          "surviving_completed": 114,
+          "wood": 3730
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 21,
+            "keep": 7,
+            "lower_hp": 56
+          },
+          "completed": 115,
+          "loss_reserve": 74,
+          "loss_workers": 122,
+          "mean": 185.604167,
+          "n": 84,
+          "regret": 85.532738,
+          "reserve_work_s": 6215.25,
+          "surviving_completed": 115,
+          "wood": 4000
+        }
+      }
+    },
+    "kind": {
+      "castle": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 84
+          },
+          "completed": 71,
+          "loss_reserve": 37,
+          "loss_workers": 85,
+          "mean": 134.833333,
+          "n": 84,
+          "regret": 111.877976,
+          "reserve_work_s": 2831.0,
+          "surviving_completed": 71,
+          "wood": 3090
+        },
+        "keep": {
+          "actions": {
+            "keep": 84
+          },
+          "completed": 60,
+          "loss_reserve": 4,
+          "loss_workers": 52,
+          "mean": 139.285714,
+          "n": 84,
+          "regret": 107.425595,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 60,
+          "wood": 5340
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 122,
+          "loss_reserve": 72,
+          "loss_workers": 120,
+          "mean": 168.169643,
+          "n": 84,
+          "regret": 78.541667,
+          "reserve_work_s": 6898.75,
+          "surviving_completed": 122,
+          "wood": 1880
+        },
+        "manual": {
+          "actions": {
+            "keep": 24,
+            "lower_hp": 60
+          },
+          "completed": 109,
+          "loss_reserve": 37,
+          "loss_workers": 85,
+          "mean": 185.705357,
+          "n": 84,
+          "regret": 61.005952,
+          "reserve_work_s": 5147.25,
+          "surviving_completed": 109,
+          "wood": 3040
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 122,
+          "loss_reserve": 72,
+          "loss_workers": 120,
+          "mean": 168.169643,
+          "n": 84,
+          "regret": 78.541667,
+          "reserve_work_s": 6898.75,
+          "surviving_completed": 122,
+          "wood": 1880
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 22,
+            "keep": 2,
+            "lower_hp": 60
+          },
+          "completed": 109,
+          "loss_reserve": 37,
+          "loss_workers": 85,
+          "mean": 188.848214,
+          "n": 84,
+          "regret": 57.863095,
+          "reserve_work_s": 5851.25,
+          "surviving_completed": 109,
+          "wood": 2600
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 49,
+            "keep": 7,
+            "lower_hp": 28
+          },
+          "completed": 88,
+          "loss_reserve": 46,
+          "loss_workers": 94,
+          "mean": 150.077381,
+          "n": 84,
+          "regret": 96.633929,
+          "reserve_work_s": 4137.25,
+          "surviving_completed": 88,
+          "wood": 3000
+        }
+      },
+      "town_center": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 84
+          },
+          "completed": 73,
+          "loss_reserve": 25,
+          "loss_workers": 73,
+          "mean": 116.4375,
+          "n": 84,
+          "regret": 99.041667,
+          "reserve_work_s": 2048.5,
+          "surviving_completed": 73,
+          "wood": 1720
+        },
+        "keep": {
+          "actions": {
+            "keep": 84
+          },
+          "completed": 60,
+          "loss_reserve": 4,
+          "loss_workers": 52,
+          "mean": 117.440476,
+          "n": 84,
+          "regret": 98.03869,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 60,
+          "wood": 4120
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 128,
+          "loss_reserve": 61,
+          "loss_workers": 109,
+          "mean": 164.372024,
+          "n": 84,
+          "regret": 51.107143,
+          "reserve_work_s": 5301.75,
+          "surviving_completed": 128,
+          "wood": 1100
+        },
+        "manual": {
+          "actions": {
+            "keep": 24,
+            "lower_hp": 60
+          },
+          "completed": 113,
+          "loss_reserve": 29,
+          "loss_workers": 77,
+          "mean": 174.410714,
+          "n": 84,
+          "regret": 41.068452,
+          "reserve_work_s": 3889.0,
+          "surviving_completed": 113,
+          "wood": 2040
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 84
+          },
+          "completed": 128,
+          "loss_reserve": 61,
+          "loss_workers": 109,
+          "mean": 164.372024,
+          "n": 84,
+          "regret": 51.107143,
+          "reserve_work_s": 5301.75,
+          "surviving_completed": 128,
+          "wood": 1100
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 22,
+            "keep": 2,
+            "lower_hp": 60
+          },
+          "completed": 113,
+          "loss_reserve": 29,
+          "loss_workers": 77,
+          "mean": 174.053571,
+          "n": 84,
+          "regret": 41.425595,
+          "reserve_work_s": 4389.0,
+          "surviving_completed": 113,
+          "wood": 1510
+        },
+        "shuffled": {
+          "actions": {
+            "keep": 7,
+            "lower_hp": 77
+          },
+          "completed": 122,
+          "loss_reserve": 52,
+          "loss_workers": 100,
+          "mean": 164.619048,
+          "n": 84,
+          "regret": 50.860119,
+          "reserve_work_s": 4631.75,
+          "surviving_completed": 122,
+          "wood": 1500
+        }
+      }
+    },
+    "layout": {
+      "sh0": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 10,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 88.035714,
+          "n": 14,
+          "regret": 132.071429,
+          "reserve_work_s": 117.5,
+          "surviving_completed": 10,
+          "wood": 150
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 117.5,
+          "n": 14,
+          "regret": 102.607143,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 350
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 191.428571,
+          "n": 14,
+          "regret": 28.678571,
+          "reserve_work_s": 563.0,
+          "surviving_completed": 20,
+          "wood": 50
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 185.214286,
+          "n": 14,
+          "regret": 34.892857,
+          "reserve_work_s": 437.5,
+          "surviving_completed": 18,
+          "wood": 140
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 191.428571,
+          "n": 14,
+          "regret": 28.678571,
+          "reserve_work_s": 563.0,
+          "surviving_completed": 20,
+          "wood": 50
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 184.857143,
+          "n": 14,
+          "regret": 35.25,
+          "reserve_work_s": 472.5,
+          "surviving_completed": 18,
+          "wood": 100
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "lower_hp": 7
+          },
+          "completed": 15,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 138.660714,
+          "n": 14,
+          "regret": 81.446429,
+          "reserve_work_s": 312.75,
+          "surviving_completed": 15,
+          "wood": 100
+        }
+      },
+      "sh1": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 14,
+          "loss_reserve": 3,
+          "loss_workers": 11,
+          "mean": 195.0,
+          "n": 14,
+          "regret": 103.410714,
+          "reserve_work_s": 202.5,
+          "surviving_completed": 14,
+          "wood": 730
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 182.5,
+          "n": 14,
+          "regret": 115.910714,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 1260
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 24,
+          "loss_reserve": 13,
+          "loss_workers": 21,
+          "mean": 263.089286,
+          "n": 14,
+          "regret": 35.321429,
+          "reserve_work_s": 1227.5,
+          "surviving_completed": 24,
+          "wood": 630
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 20,
+          "loss_reserve": 5,
+          "loss_workers": 13,
+          "mean": 266.589286,
+          "n": 14,
+          "regret": 31.821429,
+          "reserve_work_s": 864.0,
+          "surviving_completed": 20,
+          "wood": 850
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 24,
+          "loss_reserve": 13,
+          "loss_workers": 21,
+          "mean": 263.089286,
+          "n": 14,
+          "regret": 35.321429,
+          "reserve_work_s": 1227.5,
+          "surviving_completed": 24,
+          "wood": 630
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 20,
+          "loss_reserve": 5,
+          "loss_workers": 13,
+          "mean": 260.232143,
+          "n": 14,
+          "regret": 38.178571,
+          "reserve_work_s": 915.0,
+          "surviving_completed": 20,
+          "wood": 710
+        },
+        "shuffled": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 24,
+          "loss_reserve": 13,
+          "loss_workers": 21,
+          "mean": 263.089286,
+          "n": 14,
+          "regret": 35.321429,
+          "reserve_work_s": 1227.5,
+          "surviving_completed": 24,
+          "wood": 630
+        }
+      },
+      "sh10": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 10,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 71.607143,
+          "n": 14,
+          "regret": 106.392857,
+          "reserve_work_s": 329.5,
+          "surviving_completed": 10,
+          "wood": 100
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 90.0,
+          "n": 14,
+          "regret": 88.0,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 350
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 145.357143,
+          "n": 14,
+          "regret": 32.642857,
+          "reserve_work_s": 726.0,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 142.857143,
+          "n": 14,
+          "regret": 35.142857,
+          "reserve_work_s": 571.5,
+          "surviving_completed": 18,
+          "wood": 100
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 145.357143,
+          "n": 14,
+          "regret": 32.642857,
+          "reserve_work_s": 726.0,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 146.928571,
+          "n": 14,
+          "regret": 31.071429,
+          "reserve_work_s": 688.5,
+          "surviving_completed": 18,
+          "wood": 40
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "lower_hp": 7
+          },
+          "completed": 15,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 109.375,
+          "n": 14,
+          "regret": 68.625,
+          "reserve_work_s": 500.25,
+          "surviving_completed": 15,
+          "wood": 50
+        }
+      },
+      "sh11": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 14,
+          "loss_reserve": 8,
+          "loss_workers": 16,
+          "mean": 151.678571,
+          "n": 14,
+          "regret": 95.392857,
+          "reserve_work_s": 991.75,
+          "surviving_completed": 14,
+          "wood": 570
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 140.0,
+          "n": 14,
+          "regret": 107.071429,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 1260
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 21,
+          "loss_reserve": 19,
+          "loss_workers": 27,
+          "mean": 125.75,
+          "n": 14,
+          "regret": 121.321429,
+          "reserve_work_s": 1504.75,
+          "surviving_completed": 21,
+          "wood": 460
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 9,
+          "loss_workers": 17,
+          "mean": 172.071429,
+          "n": 14,
+          "regret": 75.0,
+          "reserve_work_s": 1088.75,
+          "surviving_completed": 19,
+          "wood": 730
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 21,
+          "loss_reserve": 19,
+          "loss_workers": 27,
+          "mean": 125.75,
+          "n": 14,
+          "regret": 121.321429,
+          "reserve_work_s": 1504.75,
+          "surviving_completed": 21,
+          "wood": 460
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 9,
+          "loss_workers": 17,
+          "mean": 178.607143,
+          "n": 14,
+          "regret": 68.464286,
+          "reserve_work_s": 1360.25,
+          "surviving_completed": 19,
+          "wood": 550
+        },
+        "shuffled": {
+          "actions": {
+            "keep": 7,
+            "lower_hp": 7
+          },
+          "completed": 15,
+          "loss_reserve": 10,
+          "loss_workers": 18,
+          "mean": 127.232143,
+          "n": 14,
+          "regret": 119.839286,
+          "reserve_work_s": 834.75,
+          "surviving_completed": 15,
+          "wood": 860
+        }
+      },
+      "sh2": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 10,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 80.178571,
+          "n": 14,
+          "regret": 103.428571,
+          "reserve_work_s": 306.5,
+          "surviving_completed": 10,
+          "wood": 150
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 97.5,
+          "n": 14,
+          "regret": 86.107143,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 350
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 150.535714,
+          "n": 14,
+          "regret": 33.071429,
+          "reserve_work_s": 677.5,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 148.5,
+          "n": 14,
+          "regret": 35.107143,
+          "reserve_work_s": 534.5,
+          "surviving_completed": 18,
+          "wood": 100
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 150.535714,
+          "n": 14,
+          "regret": 33.071429,
+          "reserve_work_s": 677.5,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 153.0,
+          "n": 14,
+          "regret": 30.607143,
+          "reserve_work_s": 637.5,
+          "surviving_completed": 18,
+          "wood": 60
+        },
+        "shuffled": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 150.535714,
+          "n": 14,
+          "regret": 33.071429,
+          "reserve_work_s": 677.5,
+          "surviving_completed": 20,
+          "wood": 0
+        }
+      },
+      "sh3": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 13,
+          "loss_reserve": 15,
+          "loss_workers": 23,
+          "mean": 86.285714,
+          "n": 14,
+          "regret": 177.196429,
+          "reserve_work_s": 775.75,
+          "surviving_completed": 13,
+          "wood": 480
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 147.5,
+          "n": 14,
+          "regret": 115.982143,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 1260
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 22,
+          "loss_reserve": 20,
+          "loss_workers": 28,
+          "mean": 153.214286,
+          "n": 14,
+          "regret": 110.267857,
+          "reserve_work_s": 1505.0,
+          "surviving_completed": 22,
+          "wood": 550
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 10,
+          "loss_workers": 18,
+          "mean": 184.446429,
+          "n": 14,
+          "regret": 79.035714,
+          "reserve_work_s": 1075.0,
+          "surviving_completed": 19,
+          "wood": 800
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 22,
+          "loss_reserve": 20,
+          "loss_workers": 28,
+          "mean": 153.214286,
+          "n": 14,
+          "regret": 110.267857,
+          "reserve_work_s": 1505.0,
+          "surviving_completed": 22,
+          "wood": 550
+        },
+        "policy": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 10,
+          "loss_workers": 18,
+          "mean": 184.446429,
+          "n": 14,
+          "regret": 79.035714,
+          "reserve_work_s": 1075.0,
+          "surviving_completed": 19,
+          "wood": 800
+        },
+        "shuffled": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 22,
+          "loss_reserve": 20,
+          "loss_workers": 28,
+          "mean": 153.214286,
+          "n": 14,
+          "regret": 110.267857,
+          "reserve_work_s": 1505.0,
+          "surviving_completed": 22,
+          "wood": 550
+        }
+      },
+      "sh4": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 10,
+          "loss_reserve": 8,
+          "loss_workers": 16,
+          "mean": 48.571429,
+          "n": 14,
+          "regret": 115.071429,
+          "reserve_work_s": 267.0,
+          "surviving_completed": 10,
+          "wood": 60
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 66.428571,
+          "n": 14,
+          "regret": 97.214286,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 250
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 156.785714,
+          "n": 14,
+          "regret": 6.857143,
+          "reserve_work_s": 687.0,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 138.714286,
+          "n": 14,
+          "regret": 24.928571,
+          "reserve_work_s": 537.5,
+          "surviving_completed": 18,
+          "wood": 50
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 156.785714,
+          "n": 14,
+          "regret": 6.857143,
+          "reserve_work_s": 687.0,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 143.428571,
+          "n": 14,
+          "regret": 20.214286,
+          "reserve_work_s": 633.5,
+          "surviving_completed": 18,
+          "wood": 20
+        },
+        "shuffled": {
+          "actions": {
+            "keep": 7,
+            "lower_hp": 7
+          },
+          "completed": 15,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 112.232143,
+          "n": 14,
+          "regret": 51.410714,
+          "reserve_work_s": 297.25,
+          "surviving_completed": 15,
+          "wood": 150
+        }
+      },
+      "sh5": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 14,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 182.642857,
+          "n": 14,
+          "regret": 77.410714,
+          "reserve_work_s": 434.5,
+          "surviving_completed": 14,
+          "wood": 650
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 170.0,
+          "n": 14,
+          "regret": 90.053571,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 1260
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 20,
+          "loss_workers": 28,
+          "mean": 125.535714,
+          "n": 14,
+          "regret": 134.517857,
+          "reserve_work_s": 1401.0,
+          "surviving_completed": 20,
+          "wood": 300
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 10,
+          "loss_workers": 18,
+          "mean": 174.285714,
+          "n": 14,
+          "regret": 85.767857,
+          "reserve_work_s": 1034.0,
+          "surviving_completed": 18,
+          "wood": 600
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 20,
+          "loss_workers": 28,
+          "mean": 125.535714,
+          "n": 14,
+          "regret": 134.517857,
+          "reserve_work_s": 1401.0,
+          "surviving_completed": 20,
+          "wood": 300
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 10,
+          "loss_workers": 18,
+          "mean": 171.142857,
+          "n": 14,
+          "regret": 88.910714,
+          "reserve_work_s": 1150.0,
+          "surviving_completed": 18,
+          "wood": 440
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "lower_hp": 7
+          },
+          "completed": 17,
+          "loss_reserve": 13,
+          "loss_workers": 21,
+          "mean": 157.892857,
+          "n": 14,
+          "regret": 102.160714,
+          "reserve_work_s": 874.5,
+          "surviving_completed": 17,
+          "wood": 600
+        }
+      },
+      "sh6": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 10,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 84.642857,
+          "n": 14,
+          "regret": 97.928571,
+          "reserve_work_s": 267.5,
+          "surviving_completed": 10,
+          "wood": 150
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 76.428571,
+          "n": 14,
+          "regret": 106.142857,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 250
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 6,
+          "loss_workers": 14,
+          "mean": 150.714286,
+          "n": 14,
+          "regret": 31.857143,
+          "reserve_work_s": 660.0,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 148.0,
+          "n": 14,
+          "regret": 34.571429,
+          "reserve_work_s": 521.0,
+          "surviving_completed": 18,
+          "wood": 100
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 6,
+          "loss_workers": 14,
+          "mean": 150.714286,
+          "n": 14,
+          "regret": 31.857143,
+          "reserve_work_s": 660.0,
+          "surviving_completed": 20,
+          "wood": 0
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 151.285714,
+          "n": 14,
+          "regret": 31.285714,
+          "reserve_work_s": 607.0,
+          "surviving_completed": 18,
+          "wood": 60
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "lower_hp": 7
+          },
+          "completed": 15,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 125.0,
+          "n": 14,
+          "regret": 57.571429,
+          "reserve_work_s": 431.25,
+          "surviving_completed": 15,
+          "wood": 100
+        }
+      },
+      "sh7": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 14,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 231.607143,
+          "n": 14,
+          "regret": 60.0,
+          "reserve_work_s": 387.0,
+          "surviving_completed": 14,
+          "wood": 960
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 175.0,
+          "n": 14,
+          "regret": 116.607143,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 1260
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 22,
+          "loss_reserve": 16,
+          "loss_workers": 24,
+          "mean": 195.732143,
+          "n": 14,
+          "regret": 95.875,
+          "reserve_work_s": 1293.25,
+          "surviving_completed": 22,
+          "wood": 480
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 7,
+          "loss_workers": 15,
+          "mean": 222.767857,
+          "n": 14,
+          "regret": 68.839286,
+          "reserve_work_s": 923.0,
+          "surviving_completed": 19,
+          "wood": 740
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 22,
+          "loss_reserve": 16,
+          "loss_workers": 24,
+          "mean": 195.732143,
+          "n": 14,
+          "regret": 95.875,
+          "reserve_work_s": 1293.25,
+          "surviving_completed": 22,
+          "wood": 480
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 7,
+          "loss_workers": 15,
+          "mean": 224.767857,
+          "n": 14,
+          "regret": 66.839286,
+          "reserve_work_s": 1031.0,
+          "surviving_completed": 19,
+          "wood": 660
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "lower_hp": 7
+          },
+          "completed": 19,
+          "loss_reserve": 6,
+          "loss_workers": 14,
+          "mean": 238.071429,
+          "n": 14,
+          "regret": 53.535714,
+          "reserve_work_s": 787.5,
+          "surviving_completed": 19,
+          "wood": 740
+        }
+      },
+      "sh8": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 11,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 103.589286,
+          "n": 14,
+          "regret": 114.803571,
+          "reserve_work_s": 165.75,
+          "surviving_completed": 11,
+          "wood": 150
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 117.5,
+          "n": 14,
+          "regret": 100.892857,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 350
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 189.285714,
+          "n": 14,
+          "regret": 29.107143,
+          "reserve_work_s": 560.5,
+          "surviving_completed": 20,
+          "wood": 50
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 183.5,
+          "n": 14,
+          "regret": 34.892857,
+          "reserve_work_s": 438.0,
+          "surviving_completed": 18,
+          "wood": 140
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 20,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 189.285714,
+          "n": 14,
+          "regret": 29.107143,
+          "reserve_work_s": 560.5,
+          "surviving_completed": 20,
+          "wood": 50
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 18,
+          "loss_reserve": 2,
+          "loss_workers": 10,
+          "mean": 184.0,
+          "n": 14,
+          "regret": 34.392857,
+          "reserve_work_s": 485.0,
+          "surviving_completed": 18,
+          "wood": 100
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "lower_hp": 7
+          },
+          "completed": 15,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 138.75,
+          "n": 14,
+          "regret": 79.642857,
+          "reserve_work_s": 334.75,
+          "surviving_completed": 15,
+          "wood": 100
+        }
+      },
+      "sh9": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 14
+          },
+          "completed": 14,
+          "loss_reserve": 4,
+          "loss_workers": 12,
+          "mean": 183.785714,
+          "n": 14,
+          "regret": 82.410714,
+          "reserve_work_s": 634.25,
+          "surviving_completed": 14,
+          "wood": 660
+        },
+        "keep": {
+          "actions": {
+            "keep": 14
+          },
+          "completed": 10,
+          "loss_reserve": 0,
+          "loss_workers": 8,
+          "mean": 160.0,
+          "n": 14,
+          "regret": 106.196429,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 10,
+          "wood": 1260
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 21,
+          "loss_reserve": 19,
+          "loss_workers": 27,
+          "mean": 147.821429,
+          "n": 14,
+          "regret": 118.375,
+          "reserve_work_s": 1395.0,
+          "surviving_completed": 21,
+          "wood": 460
+        },
+        "manual": {
+          "actions": {
+            "keep": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 9,
+          "loss_workers": 17,
+          "mean": 193.75,
+          "n": 14,
+          "regret": 72.446429,
+          "reserve_work_s": 1011.5,
+          "surviving_completed": 19,
+          "wood": 730
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 14
+          },
+          "completed": 21,
+          "loss_reserve": 19,
+          "loss_workers": 27,
+          "mean": 147.821429,
+          "n": 14,
+          "regret": 118.375,
+          "reserve_work_s": 1395.0,
+          "surviving_completed": 21,
+          "wood": 460
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 4,
+            "lower_hp": 10
+          },
+          "completed": 19,
+          "loss_reserve": 9,
+          "loss_workers": 17,
+          "mean": 194.714286,
+          "n": 14,
+          "regret": 71.482143,
+          "reserve_work_s": 1185.0,
+          "surviving_completed": 19,
+          "wood": 570
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "lower_hp": 7
+          },
+          "completed": 18,
+          "loss_reserve": 12,
+          "loss_workers": 20,
+          "mean": 174.125,
+          "n": 14,
+          "regret": 92.071429,
+          "reserve_work_s": 986.0,
+          "surviving_completed": 18,
+          "wood": 620
+        }
+      }
+    },
+    "scenario": {
+      "bluff_early": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 228.145833,
+          "n": 24,
+          "regret": 131.614583,
+          "reserve_work_s": 704.5,
+          "surviving_completed": 24,
+          "wood": 790
+        },
+        "keep": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 223.375,
+          "n": 24,
+          "regret": 136.385417,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 24,
+          "wood": 1380
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "manual": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "policy": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "keep": 2,
+            "lower_hp": 15
+          },
+          "completed": 39,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 311.833333,
+          "n": 24,
+          "regret": 47.927083,
+          "reserve_work_s": 1338.0,
+          "surviving_completed": 39,
+          "wood": 770
+        }
+      },
+      "bluff_late": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 228.145833,
+          "n": 24,
+          "regret": 131.614583,
+          "reserve_work_s": 704.5,
+          "surviving_completed": 24,
+          "wood": 790
+        },
+        "keep": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 223.375,
+          "n": 24,
+          "regret": 136.385417,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 24,
+          "wood": 1380
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "manual": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 223.375,
+          "n": 24,
+          "regret": 136.385417,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 24,
+          "wood": 1380
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 22,
+            "keep": 2
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 227.625,
+          "n": 24,
+          "regret": 132.135417,
+          "reserve_work_s": 602.0,
+          "surviving_completed": 24,
+          "wood": 880
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "keep": 2,
+            "lower_hp": 15
+          },
+          "completed": 39,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 311.833333,
+          "n": 24,
+          "regret": 47.927083,
+          "reserve_work_s": 1338.0,
+          "surviving_completed": 39,
+          "wood": 770
+        }
+      },
+      "hidden_early": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 24
+          },
+          "completed": 13,
+          "loss_reserve": 25,
+          "loss_workers": 49,
+          "mean": -25.833333,
+          "n": 24,
+          "regret": 145.989583,
+          "reserve_work_s": 677.25,
+          "surviving_completed": 13,
+          "wood": 500
+        },
+        "keep": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 0,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": -25.833333,
+          "n": 24,
+          "regret": 145.989583,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 0,
+          "wood": 1330
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 4.395833,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "manual": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 4.395833,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 4.395833,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "policy": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 4.395833,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "keep": 2,
+            "lower_hp": 15
+          },
+          "completed": 18,
+          "loss_reserve": 6,
+          "loss_workers": 30,
+          "mean": 66.78125,
+          "n": 24,
+          "regret": 53.375,
+          "reserve_work_s": 1317.0,
+          "surviving_completed": 18,
+          "wood": 680
+        }
+      },
+      "hidden_late": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": 146.0625,
+          "n": 24,
+          "regret": 3.989583,
+          "reserve_work_s": 704.5,
+          "surviving_completed": 24,
+          "wood": 770
+        },
+        "keep": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 24,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": 140.041667,
+          "n": 24,
+          "regret": 10.010417,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 24,
+          "wood": 1330
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 30,
+          "loss_reserve": 62,
+          "loss_workers": 86,
+          "mean": -54.052083,
+          "n": 24,
+          "regret": 204.104167,
+          "reserve_work_s": 1375.25,
+          "surviving_completed": 30,
+          "wood": 90
+        },
+        "manual": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 30,
+          "loss_reserve": 62,
+          "loss_workers": 86,
+          "mean": -54.052083,
+          "n": 24,
+          "regret": 204.104167,
+          "reserve_work_s": 1375.25,
+          "surviving_completed": 30,
+          "wood": 90
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 30,
+          "loss_reserve": 62,
+          "loss_workers": 86,
+          "mean": -54.052083,
+          "n": 24,
+          "regret": 204.104167,
+          "reserve_work_s": 1375.25,
+          "surviving_completed": 30,
+          "wood": 90
+        },
+        "policy": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 30,
+          "loss_reserve": 62,
+          "loss_workers": 86,
+          "mean": -54.052083,
+          "n": 24,
+          "regret": 204.104167,
+          "reserve_work_s": 1375.25,
+          "surviving_completed": 30,
+          "wood": 90
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "keep": 2,
+            "lower_hp": 15
+          },
+          "completed": 29,
+          "loss_reserve": 39,
+          "loss_workers": 63,
+          "mean": 34.145833,
+          "n": 24,
+          "regret": 115.90625,
+          "reserve_work_s": 1088.75,
+          "surviving_completed": 29,
+          "wood": 450
+        }
+      },
+      "quiet": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 228.145833,
+          "n": 24,
+          "regret": 131.614583,
+          "reserve_work_s": 704.5,
+          "surviving_completed": 24,
+          "wood": 790
+        },
+        "keep": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 24,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 223.375,
+          "n": 24,
+          "regret": 136.385417,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 24,
+          "wood": 1380
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "manual": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "policy": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 48,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 359.760417,
+          "n": 24,
+          "regret": 0.0,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 48,
+          "wood": 570
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "keep": 2,
+            "lower_hp": 15
+          },
+          "completed": 39,
+          "loss_reserve": 0,
+          "loss_workers": 0,
+          "mean": 311.833333,
+          "n": 24,
+          "regret": 47.927083,
+          "reserve_work_s": 1338.0,
+          "surviving_completed": 39,
+          "wood": 770
+        }
+      },
+      "threat_early": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 24
+          },
+          "completed": 11,
+          "loss_reserve": 33,
+          "loss_workers": 57,
+          "mean": -71.28125,
+          "n": 24,
+          "regret": 189.40625,
+          "reserve_work_s": 679.75,
+          "surviving_completed": 11,
+          "wood": 400
+        },
+        "keep": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 0,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": -25.833333,
+          "n": 24,
+          "regret": 143.958333,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 0,
+          "wood": 1330
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 2.364583,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "manual": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 2.364583,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 2.364583,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "policy": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 1,
+          "loss_workers": 25,
+          "mean": 115.760417,
+          "n": 24,
+          "regret": 2.364583,
+          "reserve_work_s": 1915.25,
+          "surviving_completed": 24,
+          "wood": 570
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "keep": 2,
+            "lower_hp": 15
+          },
+          "completed": 18,
+          "loss_reserve": 8,
+          "loss_workers": 32,
+          "mean": 59.125,
+          "n": 24,
+          "regret": 59.0,
+          "reserve_work_s": 1315.5,
+          "surviving_completed": 18,
+          "wood": 650
+        }
+      },
+      "threat_late": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 24
+          },
+          "completed": 24,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": 146.0625,
+          "n": 24,
+          "regret": 3.989583,
+          "reserve_work_s": 704.5,
+          "surviving_completed": 24,
+          "wood": 770
+        },
+        "keep": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 24,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": 140.041667,
+          "n": 24,
+          "regret": 10.010417,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 24,
+          "wood": 1330
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 28,
+          "loss_reserve": 69,
+          "loss_workers": 93,
+          "mean": -92.854167,
+          "n": 24,
+          "regret": 242.90625,
+          "reserve_work_s": 1249.0,
+          "surviving_completed": 28,
+          "wood": 40
+        },
+        "manual": {
+          "actions": {
+            "keep": 24
+          },
+          "completed": 24,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": 140.041667,
+          "n": 24,
+          "regret": 10.010417,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 24,
+          "wood": 1330
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 24
+          },
+          "completed": 28,
+          "loss_reserve": 69,
+          "loss_workers": 93,
+          "mean": -92.854167,
+          "n": 24,
+          "regret": 242.90625,
+          "reserve_work_s": 1249.0,
+          "surviving_completed": 28,
+          "wood": 40
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 22,
+            "keep": 2
+          },
+          "completed": 24,
+          "loss_reserve": 2,
+          "loss_workers": 26,
+          "mean": 145.541667,
+          "n": 24,
+          "regret": 4.510417,
+          "reserve_work_s": 602.0,
+          "surviving_completed": 24,
+          "wood": 860
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 7,
+            "keep": 2,
+            "lower_hp": 15
+          },
+          "completed": 28,
+          "loss_reserve": 45,
+          "loss_workers": 69,
+          "mean": 5.885417,
+          "n": 24,
+          "regret": 144.166667,
+          "reserve_work_s": 1033.75,
+          "surviving_completed": 28,
+          "wood": 410
+        }
+      }
+    }
+  },
+  "calibrated": false,
+  "criteria": {
+    "completions_at_least_prior": false,
+    "fewer_reserve_deaths_than_prior": true,
+    "gain_vs_keep": true,
+    "gain_vs_manual": false,
+    "gain_vs_prior": true,
+    "gain_vs_shuffled": true,
+    "positive_vs_prior_all_costs": false,
+    "positive_vs_prior_layouts": true
+  },
+  "fitted": "c0e626dd23f57410654ba5ca724fe1bdee365a7440f11df6882940bf83d03e9a",
+  "layout_gains": [
+    -6.571428,
+    -2.857143,
+    1.571428,
+    52.857143,
+    2.464286,
+    31.232143,
+    -13.357143,
+    45.607143,
+    0.571428,
+    29.035714,
+    -5.285714,
+    46.892857
+  ],
+  "lock": "727d0bfcdf53953f801a42abefcdc783eadb3b514a16f2fce661e09362ef0493",
+  "model_depths": {
+    "masked": 1,
+    "policy": 2,
+    "shuffled": 4
+  },
+  "native_trials": 0,
+  "passed": false,
+  "phase": "study",
+  "plan": "ef1badefe13eb623bc36453da849fb7f7974232ae8e8082c4aa3da89c0e904ef",
+  "pooled": {
+    "higher_hp": {
+      "actions": {
+        "higher_hp": 168
+      },
+      "completed": 144,
+      "loss_reserve": 62,
+      "loss_workers": 158,
+      "mean": 125.635417,
+      "n": 168,
+      "regret": 105.459821,
+      "reserve_work_s": 4879.5,
+      "surviving_completed": 144,
+      "wood": 4810
+    },
+    "keep": {
+      "actions": {
+        "keep": 168
+      },
+      "completed": 120,
+      "loss_reserve": 8,
+      "loss_workers": 104,
+      "mean": 128.363095,
+      "n": 168,
+      "regret": 102.732143,
+      "reserve_work_s": 0.0,
+      "surviving_completed": 120,
+      "wood": 9460
+    },
+    "lower_hp": {
+      "actions": {
+        "lower_hp": 168
+      },
+      "completed": 250,
+      "loss_reserve": 133,
+      "loss_workers": 229,
+      "mean": 166.270833,
+      "n": 168,
+      "regret": 64.824405,
+      "reserve_work_s": 12200.5,
+      "surviving_completed": 250,
+      "wood": 2980
+    },
+    "manual": {
+      "actions": {
+        "keep": 48,
+        "lower_hp": 120
+      },
+      "completed": 222,
+      "loss_reserve": 66,
+      "loss_workers": 162,
+      "mean": 180.058036,
+      "n": 168,
+      "regret": 51.037202,
+      "reserve_work_s": 9036.25,
+      "surviving_completed": 222,
+      "wood": 5080
+    },
+    "masked": {
+      "actions": {
+        "lower_hp": 168
+      },
+      "completed": 250,
+      "loss_reserve": 133,
+      "loss_workers": 229,
+      "mean": 166.270833,
+      "n": 168,
+      "regret": 64.824405,
+      "reserve_work_s": 12200.5,
+      "surviving_completed": 250,
+      "wood": 2980
+    },
+    "policy": {
+      "actions": {
+        "higher_hp": 44,
+        "keep": 4,
+        "lower_hp": 120
+      },
+      "completed": 222,
+      "loss_reserve": 66,
+      "loss_workers": 162,
+      "mean": 181.450893,
+      "n": 168,
+      "regret": 49.644345,
+      "reserve_work_s": 10240.25,
+      "surviving_completed": 222,
+      "wood": 4110
+    },
+    "shuffled": {
+      "actions": {
+        "higher_hp": 49,
+        "keep": 14,
+        "lower_hp": 105
+      },
+      "completed": 210,
+      "loss_reserve": 98,
+      "loss_workers": 194,
+      "mean": 157.348214,
+      "n": 168,
+      "regret": 73.747024,
+      "reserve_work_s": 8769.0,
+      "surviving_completed": 210,
+      "wood": 4500
+    }
+  },
+  "records": {
+    "directions": 3024,
+    "mirrored_pairs": 1512,
+    "model_calls_checked": 1008,
+    "rows": {
+      "holdout": 168,
+      "train": 224,
+      "validation": 112
+    },
+    "unchanged_observation_groups": 432
+  },
+  "release": false,
+  "schema": "site-policy.summary.v1",
+  "sensitivity": [
+    {
+      "price": {
+        "delivered_wood": 1,
+        "surviving_completed": 80,
+        "usable_second": 1,
+        "worker_lost": 100
+      },
+      "results": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 168
+          },
+          "completed": 144,
+          "loss_reserve": 62,
+          "loss_workers": 158,
+          "mean": 59.266369,
+          "n": 168,
+          "regret": 85.221726,
+          "reserve_work_s": 4879.5,
+          "surviving_completed": 144,
+          "wood": 4810
+        },
+        "keep": {
+          "actions": {
+            "keep": 168
+          },
+          "completed": 120,
+          "loss_reserve": 8,
+          "loss_workers": 104,
+          "mean": 77.172619,
+          "n": 168,
+          "regret": 67.315476,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 120,
+          "wood": 9460
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 168
+          },
+          "completed": 250,
+          "loss_reserve": 133,
+          "loss_workers": 229,
+          "mean": 57.78869,
+          "n": 168,
+          "regret": 86.699405,
+          "reserve_work_s": 12200.5,
+          "surviving_completed": 250,
+          "wood": 2980
+        },
+        "manual": {
+          "actions": {
+            "keep": 48,
+            "lower_hp": 120
+          },
+          "completed": 222,
+          "loss_reserve": 66,
+          "loss_workers": 162,
+          "mean": 89.879464,
+          "n": 168,
+          "regret": 54.608631,
+          "reserve_work_s": 9036.25,
+          "surviving_completed": 222,
+          "wood": 5080
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 168
+          },
+          "completed": 250,
+          "loss_reserve": 133,
+          "loss_workers": 229,
+          "mean": 57.78869,
+          "n": 168,
+          "regret": 86.699405,
+          "reserve_work_s": 12200.5,
+          "surviving_completed": 250,
+          "wood": 2980
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 44,
+            "keep": 4,
+            "lower_hp": 120
+          },
+          "completed": 222,
+          "loss_reserve": 66,
+          "loss_workers": 162,
+          "mean": 91.272321,
+          "n": 168,
+          "regret": 53.215774,
+          "reserve_work_s": 10240.25,
+          "surviving_completed": 222,
+          "wood": 4110
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 49,
+            "keep": 14,
+            "lower_hp": 105
+          },
+          "completed": 210,
+          "loss_reserve": 98,
+          "loss_workers": 194,
+          "mean": 65.979167,
+          "n": 168,
+          "regret": 78.508929,
+          "reserve_work_s": 8769.0,
+          "surviving_completed": 210,
+          "wood": 4500
+        }
+      }
+    },
+    {
+      "price": {
+        "delivered_wood": 1,
+        "surviving_completed": 230,
+        "usable_second": 1,
+        "worker_lost": 50
+      },
+      "results": {
+        "higher_hp": {
+          "actions": {
+            "higher_hp": 168
+          },
+          "completed": 144,
+          "loss_reserve": 62,
+          "loss_workers": 158,
+          "mean": 234.861607,
+          "n": 168,
+          "regret": 156.678571,
+          "reserve_work_s": 4879.5,
+          "surviving_completed": 144,
+          "wood": 4810
+        },
+        "keep": {
+          "actions": {
+            "keep": 168
+          },
+          "completed": 120,
+          "loss_reserve": 8,
+          "loss_workers": 104,
+          "mean": 215.267857,
+          "n": 168,
+          "regret": 176.272321,
+          "reserve_work_s": 0.0,
+          "surviving_completed": 120,
+          "wood": 9460
+        },
+        "lower_hp": {
+          "actions": {
+            "lower_hp": 168
+          },
+          "completed": 250,
+          "loss_reserve": 133,
+          "loss_workers": 229,
+          "mean": 349.157738,
+          "n": 168,
+          "regret": 42.38244,
+          "reserve_work_s": 12200.5,
+          "surviving_completed": 250,
+          "wood": 2980
+        },
+        "manual": {
+          "actions": {
+            "keep": 48,
+            "lower_hp": 120
+          },
+          "completed": 222,
+          "loss_reserve": 66,
+          "loss_workers": 162,
+          "mean": 336.308036,
+          "n": 168,
+          "regret": 55.232143,
+          "reserve_work_s": 9036.25,
+          "surviving_completed": 222,
+          "wood": 5080
+        },
+        "masked": {
+          "actions": {
+            "lower_hp": 168
+          },
+          "completed": 250,
+          "loss_reserve": 133,
+          "loss_workers": 229,
+          "mean": 349.157738,
+          "n": 168,
+          "regret": 42.38244,
+          "reserve_work_s": 12200.5,
+          "surviving_completed": 250,
+          "wood": 2980
+        },
+        "policy": {
+          "actions": {
+            "higher_hp": 44,
+            "keep": 4,
+            "lower_hp": 120
+          },
+          "completed": 222,
+          "loss_reserve": 66,
+          "loss_workers": 162,
+          "mean": 337.700893,
+          "n": 168,
+          "regret": 53.839286,
+          "reserve_work_s": 10240.25,
+          "surviving_completed": 222,
+          "wood": 4110
+        },
+        "shuffled": {
+          "actions": {
+            "higher_hp": 49,
+            "keep": 14,
+            "lower_hp": 105
+          },
+          "completed": 210,
+          "loss_reserve": 98,
+          "loss_workers": 194,
+          "mean": 311.217262,
+          "n": 168,
+          "regret": 80.322917,
+          "reserve_work_s": 8769.0,
+          "surviving_completed": 210,
+          "wood": 4500
+        }
+      }
+    }
+  ],
+  "source": "8881b693b62a1261fff9e7ac307ad174aacd3c70fa77922124ac65e19e5c19dd",
+  "teacher": "own low-HP fallback plus paired simulated returns",
+  "teacher_decisions_from_game": 0
+}
