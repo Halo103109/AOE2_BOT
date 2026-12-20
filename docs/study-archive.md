@@ -58,6 +58,10 @@ py -3.11 -m unittest discover -s tests -p test_archive_study.py -v
 
 `create` 需要完整 Git 历史与支持硬链接的本机文件系统。校验成功后才发布新包。包名、恢复目录和可选的 `--index` 摘要文件均拒绝覆盖。公开摘要仅含已公开任务编号、计数、状态、提交和摘要，不包含本机文件名、软件清单、日志或原始训练内容。文件名使用无个人信息的短英文编号。核查新建的 `experiments/archive/<编号>.json` 后再单独提交该摘要，勿强制添加 `build/`。
 
-本机额外文件只按工具顶部的 `LOCAL_DIRS`、`LOCAL_FILES`、`SUFFIXES` 和项目发布包命名规则选择。新增数据优先放在 `build/study-inputs/`。常见脚本、模型、Notebook、JSON、CSV、NumPy、Parquet、轮包和 ZIP 可直接保留。其他格式先打成审核过的私有 ZIP，或扩展白名单及测试。图片、真人录像、缓存和恢复目录不在本机散装收集范围。内层压缩包、模型和 Notebook 作为字节保存，工具不会展开运行。
+本机额外文件按工具顶部的 `LOCAL_DIRS`、`LOCAL_FILES`、`VIEWER_DIRS`、`SUFFIXES` 和项目发布包命名规则选择。新增数据优先放在 `build/study-inputs/`。常见脚本、模型、Notebook、JSON、CSV、NumPy、Parquet、轮包和 ZIP 可直接保留。其他格式先打成审核过的私有 ZIP，或扩展白名单及测试。图片、真人录像、缓存和恢复目录不在本机散装收集范围。内层压缩包、模型和 Notebook 作为字节保存，工具不会展开运行。
+
+- `build/land/` 只收陆战试验的 CSV 与 JSON。公开摘要在 `local.land_csv` 和 `local.land_reports` 中分别计数。
+- `build/viewer/` 和 `build/viewer-check/` 只检查第一层 HTML，不进入子目录或其他 `viewer*` 临时目录。`build/study-inputs/` 也可保留本项目生成的独立战局页，以及源码快照内的 `sim/viewer/page.html` 和 `sim/viewer/viewer.css`。不通配收录网页、样式表或浏览器配置。对应计数为 `local.viewer_html`、`local.study_html` 和 `local.study_css`。
+- 独立战局页含采样帧。工具只读检查页面结构、数据标记和内嵌脚本摘要，兼容项目的手机布局测试封装，每页上限 65 MiB。格式检查无法认证来源，归档前仍要核实文件来自本项目。查看器帧仅用于复查，逐步训练样本应另外落盘。
 
 本版本最多允许 30,000 个成员，单文件 2 GiB、总解压量 8 GiB、元数据 12 MiB，保留至少 64 MiB 空闲检查余量。拒绝链接、目录跳转、设备名、大小写冲突、重名和异常压缩项。超过上限先规划分卷及容量，避免删除唯一一份原始数据。

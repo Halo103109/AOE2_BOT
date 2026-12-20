@@ -1,7 +1,9 @@
 """Private offline study snapshots. No notebook execution, weight loading or uploads."""
 import argparse
+from base64 import b64encode
 from collections import Counter
 from hashlib import sha256
+from html import unescape
 from importlib import metadata
 import io
 import json
@@ -23,8 +25,18 @@ MAX_META = 12*MIB
 MAX_FILE = 2048*MIB
 MAX_TOTAL = 8192*MIB
 # Explicit project data only. Do not scan profile folders or game installations.
-LOCAL_DIRS = ('AoeBotLab', 'colab', 'farms', 'layouts', 'muster', 'offline', 'pending', 'receipt', 'recheck-raid',
+LOCAL_DIRS = ('AoeBotLab', 'colab', 'farms', 'land', 'layouts', 'muster', 'offline', 'pending', 'receipt', 'recheck-raid',
               'recheck-raid2', 'workbench', 'zip-battle', 'teacher-source', 'sim-data', 'study-inputs')
+VIEWER_DIRS = ('viewer', 'viewer-check')
+VIEWER_RECORD = '<script type="application/json" id="record">'
+VIEWER_SCRIPT = '</script>\n<script>'
+VIEWER_END = '</script>\n</body>\n</html>'
+MOBILE_FRAME = re.compile(
+    r'<!doctype html><body style="margin:0;background:#[0-9a-fA-F]{6}">'
+    r'<iframe width="[0-9]+" height="[0-9]+" style="border:0" srcdoc="([^"]+)"></iframe>')
+BROWSER_TEMP = re.compile(
+    r'(?:\.?playwright|chrome|chromium|edge|firefox|browser)[-_ .]'
+    r'(?:profile|cache|tmp|temp|user[-_ ]data|chromiumdev_profile)(?:[-_ .].*)?', re.I)
 LOCAL_FILES = ('teacher.json', 'duels.json', 'training.json', 'policy.json', 'order-labels.npz',
                'baseline_trial.json', 'baseline.dsl', 'pilot.dsl', 'pilot2.dsl', 'openings.json',
                'test-bo.dsl', 'freeze_studies.py', 'report_audit.py', 'check051.json', 'check052.json',
@@ -75,6 +87,45 @@ def linked(path):
     return stat.S_ISLNK(s.st_mode) or bool(getattr(s, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+def viewer_asset(path, *, snapshot):
+    """Recognize our offline recording or its source assets. Never run or fetch page content."""
+    template = snapshot and path.parts[-3:-1] == ('sim', 'viewer')
+    if path.suffix.lower() == '.css' and not (template and path.name == 'viewer.css'):
+        return False
+    if path.stat().st_size > 65*MIB:  # sim.viewer limits frame data to 64 MiB.
+        return False
+    try:
+        text = path.read_text(encoding='utf8').strip()
+        if path.name == 'viewer.css':
+            return (all(tag in text for tag in ('.shell{', '.observer', '#map', '.stage', '.transport', '.teams'))
+                    and not re.search(r'@import|url\s*\(', text, re.I))
+        if text.startswith('<!doctype html><body'):
+            wrapped = MOBILE_FRAME.fullmatch(text)
+            if not wrapped:
+                return False
+            text = unescape(wrapped[1]).strip()
+        if (not text.startswith('<!doctype html>\n<html lang="zh-Hans">') or not text.endswith(VIEWER_END)
+                or text.count('<script') != 2 or text.count('</script>') != 2):
+            return False
+        head, marker, tail = text.partition(VIEWER_RECORD)
+        if (not marker or '<title>战局观察室 · AOE2 Sim</title>' not in head or '<svg id="map"' not in head
+                or "default-src 'none'" not in head or "connect-src 'none'" not in head
+                or re.search(r'<(?:iframe|link|img)\b|\bsrc\s*=', head, re.I)):
+            return False
+        payload, separator, script = tail.partition(VIEWER_SCRIPT)
+        if not separator:
+            return False
+        script = script[:-len(VIEWER_END)]
+        if template and path.name == 'page.html':
+            return (payload == '__DATA__' and script == '__SCRIPT__' and '__STYLE__' in head
+                    and "script-src 'sha256-__HASH__'" in head)
+        checksum = b64encode(sha256(script.encode()).digest()).decode('ascii')
+        return (payload.startswith('{"schema":"sim.viewer.v1","mode":') and '"frames":[' in payload
+                and '<' not in payload and f"script-src 'sha256-{checksum}'" in head)
+    except UnicodeError:
+        return False
+
+
 def local_files(root):
     """Collect only selected run artefacts under the ignored build directory."""
     build = root/'build'
@@ -83,6 +134,15 @@ def local_files(root):
     if linked(build):
         raise ValueError('build is a link')
     for name in sorted(build.iterdir()):
+        if name.name in VIEWER_DIRS:
+            # No descent into browser profiles, cached pages, screenshots or transient runs.
+            if linked(name) or not name.is_dir():
+                raise ValueError('invalid local viewer directory')
+            for item in sorted(name.iterdir()):
+                if item.suffix.lower() == '.html' and not linked(item) and item.is_file():
+                    if viewer_asset(item, snapshot=False):
+                        yield item
+            continue
         if (name.name not in LOCAL_FILES + LOCAL_DIRS and
                 not re.fullmatch(r'AOE2_BOT-[A-Za-z0-9_-]+\.zip', name.name)):
             continue
@@ -92,10 +152,16 @@ def local_files(root):
             if linked(item):
                 raise ValueError('refusing link or reparse point in local data')
             if item.is_dir():
-                if item.name not in ('__pycache__', '.git', '.venv', 'node_modules'):
+                if (item.name not in ('__pycache__', '.git', '.venv', 'node_modules')
+                        and not (name.name == 'study-inputs' and BROWSER_TEMP.fullmatch(item.name))):
                     todo.extend(sorted(item.iterdir(), reverse=True))
-            elif item.is_file() and item.suffix.lower() in SUFFIXES:
-                yield item
+            elif item.is_file():
+                suffix = item.suffix.lower()
+                if name.name == 'study-inputs' and suffix in ('.html', '.css'):
+                    if viewer_asset(item, snapshot=True):
+                        yield item
+                elif suffix in SUFFIXES and (name.name != 'land' or suffix in ('.csv', '.json')):
+                    yield item
 
 
 def git(root, *args):
@@ -402,6 +468,10 @@ def summary(z, record, archive_sha256):
                              candidates=count('project/candidates/'), simulator=count('project/sim/')),
                 local=dict(files=count(local), colab_zip=count(local+'colab/', '.zip'),
                            ipynb=grouped['.ipynb'], npz=grouped['.npz'],
+                           land_csv=count(local+'land/', '.csv'), land_reports=count(local+'land/', '.json'),
+                           viewer_html=sum(count(local+d+'/', '.html') for d in VIEWER_DIRS),
+                           study_html=count(local+'study-inputs/', '.html'),
+                           study_css=count(local+'study-inputs/', '.css'),
                            study_inputs=count(local+'study-inputs/'),
                            teacher_materials=count(local+'teacher-source/'), rules=count(local+'sim-data/')),
                 known_inputs=known, frozen_files=count('frozen/'), studies=studies, notebook_history=book_history)

@@ -1,6 +1,8 @@
 """Archive fixtures use inert bytes. No checkpoints or notebooks are evaluated."""
 from contextlib import redirect_stdout
+from base64 import b64encode
 from hashlib import sha256
+from html import escape
 from io import StringIO
 import json
 from pathlib import Path
@@ -159,6 +161,60 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(set(archive.local_files(self.root)), {self.root/'build'/p for p in selected})
         with patch.object(archive, 'linked', side_effect=lambda p: p.name == 'colab'):
             self.assertRaises(ValueError, list, archive.local_files(self.root))
+
+    def test_land_trials_and_local_viewers_have_narrow_scopes(self):
+        # Assemble inert bytes with the project's template. Do not import the renderer or run JS.
+        folder = archive.ROOT/'sim/viewer'
+        template = (folder/'page.html').read_text(encoding='utf8')
+        style = (folder/'viewer.css').read_text(encoding='utf8')
+        js = (folder/'viewer.js').read_text(encoding='utf8')
+        script_hash = b64encode(sha256(js.encode()).digest()).decode()
+        recording = '{"schema":"sim.viewer.v1","mode":"arena","frames":[{}]}'
+        html = (template.replace('__STYLE__', style).replace('__HASH__', script_hash)
+                .replace('__SCRIPT__', js).replace('__DATA__', recording))
+        mobile = ('<!doctype html><body style="margin:0;background:#101a1a">'
+                  '<iframe width="390" height="880" style="border:0" srcdoc="'+escape(html)+'"></iframe>')
+        approved = {
+            'land/pilot-a/micro.csv': 'a,b', 'land/pilot-a/siege.csv': 'c,d',
+            'land/pilot-a/report.json': '{}', 'viewer/sample.html': html,
+            'viewer-check/mobile.html': mobile, 'study-inputs/test/replay.html': html,
+            'study-inputs/run/source/sim/viewer/page.html': template,
+            'study-inputs/run/source/sim/viewer/viewer.css': style,
+            'study-inputs/run/source/profile/labels.json': '{}',
+        }
+        blocked = {
+            'land/pilot-a/browser.py': 'print(1)', 'land/pilot-a/replay.html': html,
+            'viewer/other.html': '<p>external</p>', 'viewer/extra.js': js,
+            'viewer/notes.json': '{}', 'viewer-check/site.css': style,
+            'viewer-check/photo.png': 'image', 'viewer-check/damaged.html': html.replace(script_hash, 'x'),
+            'viewer-check/third-party.html': html.replace(recording, '<iframe src="other"></iframe>'),
+            'viewer-check/nested/test.html': html, 'viewer/session/chrome/Cache/trace.json': '{}',
+            'viewer-temp/trace.html': html, 'viewer-backup/trace.html': html,
+            'study-inputs/demo/browser-profile/cache.json': '{}',
+            'study-inputs/demo/playwright_chromiumdev_profile-c3/trace.html': html,
+            'study-inputs/demo/sim/viewer/page.html': '<html>foreign</html>',
+            'study-inputs/demo/sim/viewer/viewer.css': style+'@import "foreign.css";',
+            'study-inputs/demo/foreign.html': 'third-party', 'study-inputs/demo/viewer.css': style,
+            'teacher-source/demo.html': html, 'colab/embedded.html': html,
+        }
+        for name, text in {**approved, **blocked}.items():
+            path = self.root/'build'/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf8')
+        self.assertEqual({p.relative_to(self.root/'build').as_posix() for p in archive.local_files(self.root)},
+                         set(approved))
+        with patch.object(archive, 'linked', side_effect=lambda p: p.name == 'viewer-check'):
+            self.assertRaises(ValueError, list, archive.local_files(self.root))
+
+    def test_viewer_and_land_summary_contains_counts_only(self):
+        for name in ('viewer/private.html', 'viewer-check/test.html', 'land/private/a.csv',
+                     'land/private/report.json', 'study-inputs/private/sim/viewer/page.html',
+                     'study-inputs/private/sim/viewer/viewer.css'):
+            self.files['project/build/'+name] = b'private'
+        result = archive.inspect_archive(self.path, self.make())
+        self.assertNotIn('private', json.dumps(result))
+        for key, count in dict(viewer_html=2, land_csv=1, land_reports=1, study_html=1, study_css=1).items():
+            self.assertEqual(result['local'][key], count)
 
     def test_runtime_and_cli_paths_do_not_overwrite(self):
         with patch.object(archive, 'environment', return_value={'python': '3.11'}):
