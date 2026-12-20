@@ -14,6 +14,7 @@ from copy import copy
 from dataclasses import asdict, dataclass, field
 import json
 from math import dist, floor, hypot
+import os
 from pathlib import Path
 from statistics import mean, median
 from time import perf_counter
@@ -64,12 +65,14 @@ class _DepotRecord:
     pos: tuple[float, float]
     origin: str
     foundation_tick: int | None
+    foundation_event_index: int | None
     ready_tick: int
     ready_event_index: int
     removed_tick: int | None = None
+    removed_event_index: int | None = None
     removed_reason: str | None = None
     ordinal: int = 0
-    deliveries: list[tuple[int, int, str, int]] = field(default_factory=list)
+    deliveries: list[tuple[int, int, str, int, int]] = field(default_factory=list)
     stranded_present_at_ready: set[int] = field(default_factory=set)
 
 
@@ -145,6 +148,27 @@ def _stats(values: list[float]) -> dict:
         "median": round(float(median(values)), 6),
         "max": round(float(max(values)), 6),
     }
+
+
+def _same_landmass(grid, a: tuple[float, float], b: tuple[float, float]) -> bool:
+    """Static land/ford connectivity between two camp positions (read-only)."""
+    s = (min(max(floor(a[0]), 0), grid.width - 1), min(max(floor(a[1]), 0), grid.height - 1))
+    t = (min(max(floor(b[0]), 0), grid.width - 1), min(max(floor(b[1]), 0), grid.height - 1))
+    if s == t:
+        return True
+    if grid.rows[s[1]][s[0]] not in (".", "=") or grid.rows[t[1]][t[0]] not in (".", "="):
+        return False
+    seen, queue = {s}, deque((s,))
+    while queue:
+        cx, cy = queue.popleft()
+        for dx, dy in CARDINAL:
+            nxt = (cx + dx, cy + dy)
+            if nxt == t:
+                return True
+            if 0 <= nxt[0] < grid.width and 0 <= nxt[1] < grid.height and nxt not in seen and grid.rows[nxt[1]][nxt[0]] in (".", "="):
+                seen.add(nxt)
+                queue.append(nxt)
+    return False
 
 
 def _access_grid(world, owner: int):
@@ -446,6 +470,7 @@ class CampLifetimeTracker:
 
         self._unit_meta: dict[int, dict] = {}
         self._foundation_tick: dict[int, int] = {}
+        self._foundation_event_index: dict[int, int] = {}
         self._unfinished_camp_foundations: dict[int, dict] = {}
         self._depots: dict[int, _DepotRecord] = {}
         self._camp_ordinals: Counter[tuple[int, str]] = Counter()
@@ -503,6 +528,7 @@ class CampLifetimeTracker:
             pos=(float(pos[0]), float(pos[1])),
             origin=origin,
             foundation_tick=self._foundation_tick.get(unit_id),
+            foundation_event_index=self._foundation_event_index.get(unit_id),
             ready_tick=ready_tick,
             ready_event_index=event_index,
             ordinal=ordinal,
@@ -553,6 +579,7 @@ class CampLifetimeTracker:
         self,
         world,
         ev: dict,
+        event_index: int,
         *,
         delivered_before_in_window: set[int],
         carrier_changed_in_window: set[int],
@@ -569,7 +596,7 @@ class CampLifetimeTracker:
         worker_spec = self._spec_for(world, owner, worker_kind)
 
         if depot_id in self._depots:
-            self._depots[depot_id].deliveries.append((tick, worker_id, resource, amount))
+            self._depots[depot_id].deliveries.append((tick, worker_id, resource, amount, event_index))
 
         if resource not in self.camp_resources or worker_spec is None or worker_spec.medium != "land":
             return
@@ -653,17 +680,18 @@ class CampLifetimeTracker:
             if not bypassed and trip.observed_returning:
                 bypassed, _ = self._check_bypassed_closer(world, owner, trip.start_pos, worker_spec, resource, depot_id)
 
+            trip_was_stranded = trip.had_unreachability or trip.blocked_events > 0 or trip.blocked_ticks > 0
             unblocked_by_new_camp = bool(
                 depot_rec is not None
                 and depot_rec.kind in self.camp_kinds
+                and trip_was_stranded
                 and (
-                    worker_id in depot_rec.stranded_present_at_ready
-                    or (
-                        depot_rec.ready_tick > trip.start_tick
-                        and (trip.had_unreachability or trip.blocked_events > 0 or trip.blocked_ticks > 0)
-                    )
+                    depot_rec.ready_tick > trip.start_tick
+                    or (depot_rec.ready_tick == trip.start_tick and worker_id in depot_rec.stranded_present_at_ready)
                 )
             )
+            if depot_rec is not None:
+                depot_rec.stranded_present_at_ready.discard(worker_id)
 
             completed = _CompletedTrip(
                 worker_id=worker_id,
@@ -800,6 +828,8 @@ class CampLifetimeTracker:
                     "foundation": foundation,
                 }
                 if foundation and kind in self.camp_kinds:
+                    self._foundation_tick[actor] = tick
+                    self._foundation_event_index[actor] = idx
                     self._unfinished_camp_foundations[actor] = {
                         "unit_id": actor,
                         "owner": owner,
@@ -815,6 +845,7 @@ class CampLifetimeTracker:
 
             elif etype == "foundation":
                 self._foundation_tick[actor] = tick
+                self._foundation_event_index[actor] = idx
                 if actor in self._unfinished_camp_foundations:
                     self._unfinished_camp_foundations[actor]["foundation_tick"] = tick
 
@@ -835,6 +866,7 @@ class CampLifetimeTracker:
             elif etype in ("death", "removed"):
                 if actor in self._depots and self._depots[actor].removed_tick is None:
                     self._depots[actor].removed_tick = tick
+                    self._depots[actor].removed_event_index = idx
                     self._depots[actor].removed_reason = ev.get("reason", etype)
                 if actor in self._unfinished_camp_foundations and self._unfinished_camp_foundations[actor]["status"] == "unfinished":
                     rec = self._unfinished_camp_foundations[actor]
@@ -878,6 +910,7 @@ class CampLifetimeTracker:
                 self._close_delivery(
                     world,
                     ev,
+                    idx,
                     delivered_before_in_window=delivered_in_window,
                     carrier_changed_in_window=carrier_changed_in_window,
                 )
@@ -991,6 +1024,7 @@ class CampLifetimeTracker:
 
     def _classify_camp(
         self,
+        grid,
         rec: _DepotRecord,
         priors: list[_DepotRecord],
         claimed_destroyed: set[int],
@@ -1004,16 +1038,20 @@ class CampLifetimeTracker:
         prior_deliveries_concurrent: int,
     ) -> tuple[str, str, list[int]]:
         """Classify a 2nd+ camp into rebuild / expansion / relocation / indeterminate."""
-        start_tick = rec.foundation_tick if rec.foundation_tick is not None else rec.ready_tick
+        start_event_index = (
+            rec.foundation_event_index if rec.foundation_event_index is not None else rec.ready_event_index
+        )
         destroyed_before_start = [
             p
             for p in priors
-            if p.removed_tick is not None
-            and p.removed_tick <= start_tick
+            if p.removed_event_index is not None
+            and p.removed_event_index < start_event_index
             and p.unit_id not in claimed_destroyed
         ]
         nearby_destroyed = [
-            p for p in destroyed_before_start if dist(rec.pos, p.pos) <= self.rebuild_radius + 1e-9
+            p
+            for p in destroyed_before_start
+            if dist(rec.pos, p.pos) <= self.rebuild_radius + 1e-9 and _same_landmass(grid, rec.pos, p.pos)
         ]
         if destroyed_before_start and prior_alive_at_ready == 0:
             ids = [p.unit_id for p in destroyed_before_start]
@@ -1037,7 +1075,7 @@ class CampLifetimeTracker:
         prior_alive_until = max(
             (p.removed_tick if p.removed_tick is not None else end_tick)
             for p in priors
-            if p.removed_tick is None or p.removed_tick > rec.ready_tick
+            if p.removed_event_index is None or p.removed_event_index > rec.ready_event_index
         )
         coexist_end = min(obs_end, prior_alive_until)
         window_start = (
@@ -1145,7 +1183,7 @@ class CampLifetimeTracker:
             and self._depots[ev["target"]].kind in self.camp_kinds
         )
         tracked_camp_deliveries = sum(
-            amt for cid in self._camp_ids for _, _, _, amt in self._depots[cid].deliveries
+            amt for cid in self._camp_ids for _, _, _, amt, _ in self._depots[cid].deliveries
         )
         camp_delivery_total_match = raw_camp_deliveries == tracked_camp_deliveries
         if not camp_delivery_total_match:
@@ -1165,14 +1203,14 @@ class CampLifetimeTracker:
             for idx, rec in enumerate(group):
                 priors = group[:idx]
                 is_subsequent = rec.ordinal >= 2
-                post_dels = [d for d in rec.deliveries if d[0] >= rec.ready_tick]
+                post_dels = [d for d in rec.deliveries if d[4] > rec.ready_event_index]
                 has_delivery = len(post_dels) > 0
                 first_tick = post_dels[0][0] if has_delivery else None
                 last_tick = post_dels[-1][0] if has_delivery else None
                 first_delay_s = (first_tick - rec.ready_tick) / self.hz if first_tick is not None else None
                 deliverers = {d[1] for d in post_dels}
                 by_res = Counter()
-                for _, _, res, amt in post_dels:
+                for _, _, res, amt, _ in post_dels:
                     by_res[res] += amt
                 obs_end = rec.removed_tick if rec.removed_tick is not None else end_tick
                 lifespan_s = max(0, obs_end - rec.ready_tick) / self.hz
@@ -1185,11 +1223,11 @@ class CampLifetimeTracker:
                     idle_status = "idle_end_of_match"
 
                 prior_alive_at_ready = sum(
-                    1 for p in priors if p.removed_tick is None or p.removed_tick > rec.ready_tick
+                    1 for p in priors if p.removed_event_index is None or p.removed_event_index > rec.ready_event_index
                 )
                 prior_destroyed_before_ready = len(priors) - prior_alive_at_ready
                 prior_worked_before = any(
-                    any(d[0] <= rec.ready_tick for d in p.deliveries) for p in priors
+                    any(d[4] < rec.ready_event_index for d in p.deliveries) for p in priors
                 )
 
                 prior_still_working_count = 0
@@ -1197,7 +1235,7 @@ class CampLifetimeTracker:
                 prior_deliveries_concurrent = 0
                 prior_deliverers_after: set[int] = set()
                 for p in priors:
-                    p_after = [d for d in p.deliveries if d[0] > rec.ready_tick]
+                    p_after = [d for d in p.deliveries if d[4] > rec.ready_event_index]
                     if p_after:
                         prior_still_working_count += 1
                         prior_deliveries_after_ready += len(p_after)
@@ -1213,6 +1251,7 @@ class CampLifetimeTracker:
 
                 if is_subsequent:
                     classification, reason, replaced_ids = self._classify_camp(
+                        world.grid,
                         rec,
                         priors,
                         claimed_destroyed,
@@ -1737,6 +1776,23 @@ def run_panel(
     }
 
 
+def _check_new_output(path: Path) -> None:
+    if not str(path).strip():
+        raise ValueError("output path must be non-empty")
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(f"output path already exists: {path}")
+
+
+def _write_new_json(path: Path, payload: dict) -> None:
+    _check_new_output(path)
+    text = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o666)
+    with os.fdopen(fd, "w", encoding="utf8", newline="\n") as handle:
+        handle.write(text)
+
+
 def main(argv=None) -> None:
     panel_by_id = {c["id"]: c for c in default_panel()}
     cli = argparse.ArgumentParser(description=__doc__)
@@ -1746,9 +1802,11 @@ def main(argv=None) -> None:
     cli.add_argument("--sample-ticks", type=int, default=1)
     cli.add_argument("--mirror", action="store_true", help="also run mirrored matches and verify equivalence")
     cli.add_argument("--rules", type=Path)
-    cli.add_argument("--output", type=Path, help="optional JSON path to write full compact report")
+    cli.add_argument("--output", type=Path, help="optional new JSON path (refuses existing files or symlinks)")
     args = cli.parse_args(argv)
     try:
+        if args.output is not None:
+            _check_new_output(args.output)
         cases = [panel_by_id[name] for name in args.cases]
         payload = run_panel(
             cases,
@@ -1759,12 +1817,7 @@ def main(argv=None) -> None:
             seeds=args.seeds,
         )
         if args.output is not None:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-                encoding="utf8",
-                newline="\n",
-            )
+            _write_new_json(args.output, payload)
         compact = {k: v for k, v in payload.items() if k != "runs"}
         compact["runs"] = [
             {

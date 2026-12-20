@@ -1,6 +1,6 @@
 # 正常对局营地建成后生命周期与回程诊断
 
-[诊断脚本](../tools/sim_camp_lifetime.py) · [离线测试](../tests/test_sim_camp_lifetime.py) · [交货与局部通道](../sim/dropoff.py) · [对账汇总](../sim/accounting.py) · [对照组：反事实营地决策](../tools/sim_camps.py) · [对照组：选址占位诊断](../tools/sim_siting.py)
+[诊断脚本](../tools/sim_camp_lifetime.py) · [离线测试](../tests/test_sim_camp_lifetime.py) · [边界回归与独立归约核对](../tests/test_sim_camp_edges.py) · [交货与局部通道](../sim/dropoff.py) · [对账汇总](../sim/accounting.py) · [对照组：反事实营地决策](../tools/sim_camps.py) · [对照组：选址占位诊断](../tools/sim_siting.py)
 
 本工具在**不修改 `Governor` / `IslandGovernor`、不改选址策略、不改模拟器引擎**的前提下，为正常 `Match` 整局及公开离线场景提供独立的营地建成后（post-construction）生命周期与回程交货诊断。所有结果均基于仓库内置公开合成规则（`Rules.load()`，即 `sim/reference.json`）与 Python 3.11+ 标准库离线生成，仅反映离线模拟器行为，不代表实机强度。
 
@@ -34,7 +34,9 @@
 
 1. **`rebuild`（重建）**：在本座营地开建（`foundation_tick`，直生则为 `ready_tick`）之前，存在未被更早重建营地认领的已毁同类型旧营地，且满足以下任一条件：
    - 完工时同类型旧营地存活数为 0（`replaced_sole_destroyed_prior`）；或
-   - 本座营地距该已毁旧营地 `<= rebuild_radius`（`replaced_nearby_destroyed_prior`）。
+   - 本座营地与该已毁旧营地位于同一静态陆地/浅滩连通块且距离 `<= rebuild_radius`（`replaced_nearby_destroyed_prior`，不跨不可通行河道/海峡误认领对岸废墟）。
+   - 同拍内的开工、完工、交货与损毁按世界事件流序号先后判定，避免同时完工仓库或同拍先开建后失旧营被误分类。
+   - `unblocked_by_new_camp_trips` 仅计入实际受阻且在对应新营地完工前（或同拍已滞留）启程的那一趟，不向后续正常趟次或船运转运后的新趟次蔓延。
    - 每个已毁旧营地最多被认领一次，防止第 3 座正常扩张营地重复认领早期废墟；同时营地记录仍独立汇报 `has_delivery` 与 `idle_status`。
 2. **`indeterminate`（无法推断 — 建成后未交货或建造中失旧营）**：
    - 建成后全程 0 交货：`no_new_camp_delivery`（并区分 `idle_destroyed` 与 `idle_end_of_match`）；
@@ -84,6 +86,11 @@ python3 -m tools.sim_camp_lifetime --cases open_1v1 coast_1v1 islands_1v1 river_
 # 3. 完整 6 场逐拍精确面板（单进程，约 58s，可加 --output 保存完整 JSON）
 python3 -m tools.sim_camp_lifetime
 
-# 4. 离线单元与集成测试（约 30s，含分类、跨岸、路径变化、负对照、下界证明、只读性与镜像）
+# 4. 离线单元与集成测试（含分类、跨岸、路径变化、负对照、下界证明、只读性与镜像）
 python3 -m unittest -v tests.test_sim_camp_lifetime
+
+# 5. 边界回归与独立事件归约交叉核对（含 --output 独占创建/拒绝写穿符号链接、同拍多仓首次交货、转运、跨河与多席位换源）
+python3 -m unittest -v tests.test_sim_camp_edges
 ```
+
+> 说明：CLI `--output` 仅允许独占创建新文件（`O_CREAT | O_EXCL | O_NOFOLLOW`），拒绝覆写已有文件或穿过符号链接/悬空符号链接。上述复核结论均基于离线公开合成规则模拟器，不构成实机一致性或实机强度声明。
