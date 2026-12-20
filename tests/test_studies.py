@@ -9,8 +9,46 @@ from training.studies import MANIFEST, notebook, snapshot, studies
 
 
 class StudiesTests(unittest.TestCase):
+    def assert_saved_run(self, book):
+        # Colab can save the completed run alongside the generated source.
+        # Verify its stdout as data. Never evaluate stored display outputs.
+        records = MANIFEST.parents[1] / 'experiments' / 'colab-runs.json'
+        archived = json.loads(records.read_text(encoding='utf8'))
+        log = {}
+        self.assertEqual(book['metadata'].pop('colab', {}), {'provenance': []})
+        for index, cell in enumerate(book['cells'][1:], 1):
+            name = cell['metadata']['id']
+            self.assertEqual(cell['execution_count'], index)
+            self.assertLessEqual(set(cell['metadata'].pop('colab', {})), {'base_uri', 'height'})
+            cell['metadata'].pop('outputId', None)
+            log[name] = []
+            for output in cell['outputs']:
+                if name == 'download' and output['output_type'] == 'display_data':
+                    continue
+                self.assertEqual((output['output_type'], output['name']), ('stream', 'stdout'))
+                log[name].extend(''.join(output['text']).splitlines())
+            cell.update(execution_count=None, outputs=[])
+
+        filename, size, digest = log['download'][-1].split()
+        job = jobs()[filename.removesuffix('.zip')]
+        record = archived[job['id']]
+        self.assertEqual(filename, job['id'] + '.zip')
+        self.assertTrue(book['cells'][1]['source'][0].startswith('study = ' + json.dumps(job['id']) + ' '))
+        self.assertGreater(int(size), 0)
+        self.assertEqual((record['phase'], record['revision'], record['archive_sha256']),
+                         ('completed', job['revision'], digest))
+        self.assertIn(f"Verified {len(job['files'])} files at {job['revision']}", log['prepare'])
+        self.assertEqual(log['run'][-1], 'SHA256 ' + digest)
+        self.assertIn('READY ' + log['download'][-1], log['run'])
+        if job['id'].startswith('ppo-'):
+            verified = [line.split()[1:3] for line in log['run'] if line.startswith('VERIFIED ')]
+            self.assertEqual(verified, [[str(seed), str(job['target'])] for seed in job['seeds']])
+
     def test_generated_book_and_manifest(self):
-        self.assertEqual(json.loads(MANIFEST.with_name('selfplay.ipynb').read_text(encoding='utf8')), notebook())
+        book = json.loads(MANIFEST.with_name('selfplay.ipynb').read_text(encoding='utf8'))
+        if any(cell.get('outputs') for cell in book['cells']):
+            self.assert_saved_run(book)
+        self.assertEqual(book, notebook())
         for j in studies():
             self.assertEqual(j, jobs()[j['id']])
             self.assertEqual(len(set(j['seeds'])), 5)
