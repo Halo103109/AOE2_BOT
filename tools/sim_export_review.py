@@ -1,7 +1,9 @@
-"""Review eight pinned sim-env runs. Only export the four absent seat files."""
+"""Verify pinned sim-env exports, optionally cross-check the island episode against direct play."""
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+import gzip
 from contextlib import contextmanager
 from hashlib import sha256
 from importlib.abc import Loader, MetaPathFinder
@@ -202,11 +204,72 @@ def write_new(path, data):
         stream.write(data)
 
 
+ISLAND_PIN = "4397c25c2fe1fee847c1976ea74890d48de4fe350fba23ac4d5cb71c8132344c"
+ISLAND_INDEX = ROOT / "experiments/sim-env/islands-v1.json"
+
+
+def match_orders(batches, trial, header):
+    """Compare the decision stream before physics, including orders to hold."""
+    require(trial["final"] == header["world"], "different world")
+    interval = trial["clock"]["hz"] * trial["clock"]["interval"]
+    actions = []
+    verbs = Counter()
+    for i, joint in enumerate(batches):
+        require(joint["orders"] == joint["teachers"], "not teacher controlled")
+        for seat, orders in joint["orders"]:
+            verbs.update(o["verb"] for o in orders)
+            actions.append([i * interval, seat, [[o[k] for k in ("actor", "verb", "target", "point", "item")]
+                                                for o in orders]])
+    require(actions == trial["actions"], "different direct match orders")
+    return dict(sorted(verbs.items()))
+
+
+def review_islands():
+    directory = BASE / "sim-env-islands-01"
+    private = directory / "private"
+    header = json.loads(read(private / "manifest.json", ISLAND_PIN))
+    files = {private / k: read(private / k, h) for k, h in header["files"].items()}
+    batches = [json.loads(line) for line in files[private / "decisions.jsonl"].splitlines()]
+    raw = gzip.decompress(read(BASE / "islands-v1/reference/duel-m0.json.gz"))
+    panel = json.loads(read(ROOT / "experiments/islands/reference-v1.json"))
+    row, = [r for r in panel["rows"] if r["case"] == "duel" and not r["mirror"]]
+    require(sha256(raw).hexdigest() == row["trial_sha256"], "trial drift")
+    trial = json.loads(raw)
+    commands = match_orders(batches, trial, header)
+    require(header["truncated"] and not header["terminated"] and trial["outcome"]["status"] == "timeout",
+            "uncensored episode")
+    seats = []
+    with frozen_api(private / "source", files) as api:
+        episode = api.replay(private)
+        require(set(map(str, episode.agents)) == set(header["seat_sha256"]) == set(row["seats"]), "seats")
+        for seat in episode.agents:
+            digest = header["seat_sha256"][str(seat)]
+            data = read(directory / f"seat-{seat}.jsonl", digest)
+            require(b"".join(api._views(episode, seat)) == data, "seat mismatch")
+            seats.append(dict(seat=seat, **inspect_rows(data, seat, batches, header)))
+    count = totals([{k: v for k, v in s.items() if k != "seat"} for s in seats])
+    require(count["teacher_orders"] == sum(commands.values()), "command count")
+    return dict(schema="sim.env.islands.v1", source="sim", calibrated=False, native_trials=0,
+                training_updates=0, trial_sha256=row["trial_sha256"], manifest_sha256=ISLAND_PIN,
+                pinned_sources=len(files) - 2, world=header["world"], steps=header["steps"],
+                terminated=header["terminated"], truncated=header["truncated"],
+                seats=seats, commands=commands, totals=count)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export", action="store_true", help="create a new, non-overwriting local export")
     parser.add_argument("--index", action="store_true", help="write the new public counts only if absent")
+    parser.add_argument("--islands", action="store_true", help="review the long island session separately")
     args = parser.parse_args()
+    if args.islands:
+        require(not args.export, "island exports already exist")
+        data = review_islands()
+        if args.index:
+            write_new(ISLAND_INDEX, encoded(data))
+        require(json.loads(read(ISLAND_INDEX)) == data, "island summary mismatch")
+        print(json.dumps(data))
+        return
     if args.export:
         require(not OUTPUT.exists(), "review exists, omit --export to verify it")
     summary, catalog, missing = review()

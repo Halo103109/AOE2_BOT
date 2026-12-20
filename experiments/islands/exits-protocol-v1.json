@@ -1,0 +1,22 @@
+{
+  "schema": "islands.exits.plan.v1",
+  "parent": "fdf277530923d5bbf5758e903682126084a57aae",
+  "scope": "diagnosis of known failures in the small-islands development panel only",
+  "cases": [
+    {"profile":"reference", "case":"economic", "seat":1, "tick":5730, "reason":"no_landing", "option":"clear_exits"},
+    {"profile":"castle", "case":"economic", "seat":1, "tick":5784, "reason":"no_landing", "option":"clear_exits"},
+    {"profile":"castle", "case":"duel", "seat":1, "tick":4224, "reason":"occupied", "option":"survey_building"},
+    {"profile":"castle", "case":"rotate", "seat":2, "tick":4224, "reason":"occupied", "option":"survey_building"}
+  ],
+  "window_s": 90,
+  "checks": [
+    "run both orientations, count each once, rotate is a seat control for duel",
+    "the whole prefix must match v1 orders, events and the unchanged branch terminal checksum",
+    "fork both world and controllers before the first rejection, allow only one switch on the focal seat",
+    "compare no_landing and occupied, initial occupants released, idle and sheltered worker seconds, first paid field, deliveries, losses and outcome at 90s and end",
+    "replay all orders without queries to the policies, check every event and outcome",
+    "never count suppression alone as restored work or make a change unconditional from selected failures"
+  ],
+  "training_eligible": false,
+  "native_trials": 0
+}

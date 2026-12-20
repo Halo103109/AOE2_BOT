@@ -1,0 +1,51 @@
+{
+  "schema": "sim.env.islands.v1",
+  "source": "sim",
+  "calibrated": false,
+  "native_trials": 0,
+  "training_updates": 0,
+  "trial_sha256": "9716f224c6b9bad2eefde924b6f3d815490992c409709fb9ba36020ac15c8e22",
+  "manifest_sha256": "4397c25c2fe1fee847c1976ea74890d48de4fe350fba23ac4d5cb71c8132344c",
+  "pinned_sources": 24,
+  "world": "08ec1d56ad0ae39b01177434ba0b198e1a3af5bc1fd9c7431c04ad75dbb42591",
+  "steps": 1200,
+  "terminated": false,
+  "truncated": true,
+  "seats": [
+    {
+      "seat": 1,
+      "rows": 1200,
+      "teacher_rows": 1200,
+      "teacher_holds": 773,
+      "teacher_orders": 999
+    },
+    {
+      "seat": 2,
+      "rows": 1200,
+      "teacher_rows": 1200,
+      "teacher_holds": 821,
+      "teacher_orders": 1340
+    }
+  ],
+  "commands": {
+    "assault": 124,
+    "attack": 961,
+    "board": 129,
+    "build": 85,
+    "gather": 329,
+    "guard": 247,
+    "idle": 21,
+    "move": 188,
+    "renew": 27,
+    "research": 14,
+    "train": 191,
+    "unload": 23
+  },
+  "totals": {
+    "exports": 2,
+    "rows": 2400,
+    "teacher_rows": 2400,
+    "teacher_holds": 1594,
+    "teacher_orders": 2339
+  }
+}

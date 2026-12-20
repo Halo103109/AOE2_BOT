@@ -74,6 +74,19 @@ export_seat(env, 1, "build/study-inputs/sim-env-team/seat-1.jsonl")
 
 若仓库已升级，先核对受信历史版本。对自己生成并已核实的本机包，可在其 `private/source` 目录用 `py -3.11 -B -S -m training.sim_env verify ..` 独立重放。不要执行来源未知的归档代码。校验摘要用于发现数据或版本漂移，不具备签名认证作用。
 
+## 岛屿整局
+
+[岛屿长局](sim-islands.md)与上述八次导出分开保存。对照 `fdf2775` 中的 `duel`，在参考规则独立采集种子 82151。每方每 3 秒一次决策，1,200 轮到时截断。两人合计 2,400 条连续记录，1,594 条明确保持，2,339 条具体命令。两席每条建议均等于执行意图，所有命令、空轮、行动席位、决策时刻和终态摘要与直接运行逐条相同。两份 JSONL 每份约 41 MiB。教师仍为例程，奖励全为空。[公开凭据](../experiments/sim-env/islands-v1.json)不含局面和轨迹。
+
+```powershell
+py -3.11 -E -S -B -m training.sim_env collect training/sim_env/islands.json build/study-inputs/my-islands/private
+py -3.11 -E -S -B -m training.sim_env verify build/study-inputs/my-islands/private
+py -3.11 -E -S -B -m training.sim_env export build/study-inputs/my-islands/private 1 build/study-inputs/my-islands/seat-1.jsonl
+py -3.11 -E -S -B -m training.sim_env export build/study-inputs/my-islands/private 2 build/study-inputs/my-islands/seat-2.jsonl
+```
+
+以上用于新采集。核对已归档的 `sim-env-islands-01` 与 `islands-v1` 两个目录时，从项目根目录执行 `py -3.11 -I -S -B tools/sim_export_review.py --islands`。它先核对预存的清单摘要与 24 个源码及配置文件，再重放教师和双席命令，检查前后视图连续、边界、标签、每席文件与直接对局。两种入口共用同一场对照，不能重复加入训练或分别放进训练和测试集。
+
 ## 本轮离线检查
 
 [实测摘要](../experiments/sim-env/smoke-v1.json)锁定内核 `e99fb345afddcf0e676ff51c50f29c15f3ff03af`，保留 22 个来源文件的规范化摘要。四次实验合计 734 条席位记录、278 条教师命令，未出现拒令。保持现令的回合也有记录。席位记录共享对局，不能按独立比赛计数。

@@ -69,6 +69,16 @@ class ExportReviewTests(unittest.TestCase):
             load.assert_not_called()
         self.assertRaisesRegex(ValueError, "hash", review.read, review.ROOT / "tools/sim_export_review.py", "0" * 64)
 
+    def test_direct_match_order_parity_and_clock(self):
+        batches = [dict(teachers=[[1, []]], orders=[[1, []]]) for _ in range(2)]
+        trial = dict(clock=dict(hz=2, interval=3), final="w", actions=[[0, 1, []], [6, 1, []]])
+        self.assertEqual(review.match_orders(batches, trial, dict(world="w")), {})
+        self.assertRaisesRegex(ValueError, "world", review.match_orders, batches, trial, dict(world="x"))
+        trial["actions"][1][0] = 5
+        self.assertRaisesRegex(ValueError, "orders", review.match_orders, batches, trial, dict(world="w"))
+        batches[0]["teachers"] = []
+        self.assertRaisesRegex(ValueError, "teacher", review.match_orders, batches, trial, dict(world="w"))
+
     def test_existing_exports_are_not_replaced(self):
         with patch("sys.argv", ["review", "--export"]), patch.object(review, "OUTPUT", review.ROOT), \
                 patch.object(review, "review") as process:

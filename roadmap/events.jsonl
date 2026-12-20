@@ -93,3 +93,6 @@
 {"date": "2026-12-20", "id": "BASE-06", "state": "done", "note": "镜像里有过滤城堡后按总数判断、排除冲车后存组的短路径。更换 4 种观察窗口仍未证实骑兵避枪或冲车专属发令。", "evidence": "docs/teacher-flow.md"}
 {"date": "2026-12-20", "id": "SEA-08", "state": "done", "note": "96 个起点、384 个分支。原策略、只搜索、海军优先、陆军优先分别征服 36、44、60、66 次。192 对镜像指标一致，全部独立指令重放通过，部分局面转产更糟。", "evidence": "docs/sim-inland.md"}
 {"date": "2026-12-20", "id": "ARCH-05", "state": "done", "note": "7 份预选 Notebook 和离线准备版留存。七项共 68 份冻结输入逐项校验，34 份内容不同。本机实际运行离线准备版，训练关闭。", "evidence": "docs/study-books.md"}
+{"date": "2026-12-20", "id": "SEA-10", "state": "done", "note": "24 场普通岛屿局逐令重放一致，12 组镜像均匹配。每组计一次，463 人登船、408 人上岸、47 人随船死亡、8 人在船，10 组截断。", "evidence": "docs/sim-islands.md"}
+{"date": "2026-12-20", "id": "SIM-17", "state": "doing", "note": "固定经济局和抢攻局首次拒单时刻，先核对分支前所有命令，再看驻军、停工与交付。", "evidence": "experiments/islands/exits-protocol-v1.json"}
+{"date": "2026-12-20", "id": "SEA-11", "state": "doing", "note": "小岛上出现双方都禁用运输计划却由炮舰收尾的对局。冻结三种几何、双规则、两种种子和开关条件。", "evidence": "experiments/islands/depth-protocol-v1.json"}

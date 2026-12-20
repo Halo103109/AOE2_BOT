@@ -1,0 +1,27 @@
+{
+  "schema": "islands.depth.plan.v1",
+  "scope": "sensitivity of naval fire and island matches to available inland space",
+  "profiles": ["reference", "castle"],
+  "clock": {"limit_s":3600, "hz":2, "interval":3},
+  "seeds": [82157, 82203],
+  "prior_diagnostic_seed": 82157,
+  "teams": [null, null],
+  "strategies": ["boom", "balanced"],
+  "spacing": 52,
+  "geometry": {
+    "small": {"half_width":11, "depth":18, "shore_distance":5},
+    "broad": {"half_width":20, "depth":40, "shore_distance":5},
+    "inland": {"half_width":20, "depth":40, "shore_distance":20}
+  },
+  "ferry": [false, true],
+  "checks": [
+    "measure geometric reach of each armed vessel against the original base from all water tile centers, independently of vision",
+    "preserve labor and land supply offsets to the base, fish offsets to the south shore, spacing, clock and game rules within a profile",
+    "record time of first dock, ship production, landings, coastal damage by class to bases and villagers, causes of elimination and timeouts",
+    "mirror each trial, count each once, retain failed production, unknown contacts, rejected commands and all censored outcomes",
+    "changing size changes the width of the strait, relocating the base also changes walking and access to fish",
+    "no estimates of native win rate and no policy selection on this panel"
+  ],
+  "training_eligible": false,
+  "native_trials": 0
+}
