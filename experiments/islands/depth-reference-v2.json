@@ -1,0 +1,2121 @@
+{
+  "checks": {
+    "geometry": {
+      "broad": {
+        "guns": {
+          "cannon_galleon": {
+            "firing_tiles": 242,
+            "minimum": 3,
+            "nearest": 3.03,
+            "reach": 13,
+            "unreachable_even_between_centers": false
+          },
+          "fire_ship": {
+            "firing_tiles": 0,
+            "minimum": 0,
+            "nearest": 3.05,
+            "reach": 2.5,
+            "unreachable_even_between_centers": false
+          },
+          "galley": {
+            "firing_tiles": 22,
+            "minimum": 0,
+            "nearest": 3.05,
+            "reach": 5,
+            "unreachable_even_between_centers": false
+          }
+        },
+        "water_tiles": 2716
+      },
+      "inland": {
+        "guns": {
+          "cannon_galleon": {
+            "firing_tiles": 0,
+            "minimum": 3,
+            "nearest": 18.03,
+            "reach": 13,
+            "unreachable_even_between_centers": true
+          },
+          "fire_ship": {
+            "firing_tiles": 0,
+            "minimum": 0,
+            "nearest": 18.05,
+            "reach": 2.5,
+            "unreachable_even_between_centers": true
+          },
+          "galley": {
+            "firing_tiles": 0,
+            "minimum": 0,
+            "nearest": 18.05,
+            "reach": 5,
+            "unreachable_even_between_centers": true
+          }
+        },
+        "water_tiles": 2716
+      },
+      "small": {
+        "guns": {
+          "cannon_galleon": {
+            "firing_tiles": 390,
+            "minimum": 3,
+            "nearest": 3.03,
+            "reach": 13,
+            "unreachable_even_between_centers": false
+          },
+          "fire_ship": {
+            "firing_tiles": 0,
+            "minimum": 0,
+            "nearest": 3.05,
+            "reach": 2.5,
+            "unreachable_even_between_centers": false
+          },
+          "galley": {
+            "firing_tiles": 22,
+            "minimum": 0,
+            "nearest": 3.05,
+            "reach": 5,
+            "unreachable_even_between_centers": false
+          }
+        },
+        "water_tiles": 2232
+      }
+    },
+    "paired_starts": {
+      "82157": "35c1893054e020aa7f73fcaf380ff9980514edf3a9d5baa94fee0d486cff0873",
+      "82203": "e352b5758c4ec71c90b76074e7bec58976b17e2acd829a3b1eb48a7e02b37510"
+    }
+  },
+  "mirror_differences": {
+    "82157-broad-f0": [],
+    "82157-broad-f1": [],
+    "82157-inland-f0": [],
+    "82157-inland-f1": [],
+    "82157-small-f0": [],
+    "82157-small-f1": [],
+    "82203-broad-f0": [],
+    "82203-broad-f1": [],
+    "82203-inland-f0": [],
+    "82203-inland-f1": [],
+    "82203-small-f0": [],
+    "82203-small-f1": []
+  },
+  "native_trials": 0,
+  "rows": [
+    {
+      "blocked": 63,
+      "case": "82157-small-f0",
+      "end_s": 3600.0,
+      "events": "8ca3ad11179ff1d4ed4e157083cc152b6dba6dcbfc5b84084525b7e669da6a80",
+      "ferry": false,
+      "layout": "small",
+      "mirror": false,
+      "players": "e6497138c83c4c84f206506c8723a740759bc30d1973218e22bbfcf28c94abd3",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 27,
+              "galley": 221
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 17,
+            "galley": 17
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 1,
+            "fire_ship": 6,
+            "fishing_ship": 4,
+            "galley": 9
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 17,
+            "fire_ship": 7,
+            "galley": 4,
+            "town_center": 2
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 619,
+          "known_ports": 761,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 16,
+            "fishing_ship": 2,
+            "galley": 14
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "999f6f9f2af6d9f8d9ab1813252f9a39329fa41eee3d413f9c578318fd6fd2d9",
+      "winners": []
+    },
+    {
+      "blocked": 63,
+      "case": "82157-small-f0",
+      "end_s": 3600.0,
+      "events": "8ca3ad11179ff1d4ed4e157083cc152b6dba6dcbfc5b84084525b7e669da6a80",
+      "ferry": false,
+      "layout": "small",
+      "mirror": true,
+      "players": "e6497138c83c4c84f206506c8723a740759bc30d1973218e22bbfcf28c94abd3",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 27,
+              "galley": 221
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 17,
+            "galley": 17
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 1,
+            "fire_ship": 6,
+            "fishing_ship": 4,
+            "galley": 9
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 17,
+            "fire_ship": 7,
+            "galley": 4,
+            "town_center": 2
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 619,
+          "known_ports": 761,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 16,
+            "fishing_ship": 2,
+            "galley": 14
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "fc6aa9c6ba45aae6d4cda711ba18018b66a53405a7c2a276bd85b66b152b311a",
+      "winners": []
+    },
+    {
+      "blocked": 171,
+      "case": "82157-small-f1",
+      "end_s": 3600.0,
+      "events": "a9d5b656fc0d1e98d3d0eecf5ccee03acaad6d5609342402910e7b9f12441133",
+      "ferry": true,
+      "layout": "small",
+      "mirror": false,
+      "players": "120108f461a922865ebc2487cf07706b2c033bf04e9f714ec643c20ef302b68b",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 75,
+              "galley": 331,
+              "knight": 288,
+              "pikeman": 134
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 1,
+            "fire_ship": 23,
+            "galley": 33,
+            "knight": 18,
+            "pikeman": 4,
+            "scout": 1,
+            "spearman": 1,
+            "town_center": 3
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 1,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": 1440.0,
+          "known_industry": 725,
+          "known_ports": 725,
+          "landed": 3,
+          "landed_damage": 30,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 9,
+            "fishing_ship": 4,
+            "galley": 4,
+            "transport": 1
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 25,
+              "pikeman": 25
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 6,
+            "crossbowman": 20,
+            "fire_ship": 15,
+            "galley": 2,
+            "pikeman": 12,
+            "town_center": 13
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 6,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": 1968.5,
+          "first_landing_s": 1476.0,
+          "known_industry": 712,
+          "known_ports": 761,
+          "landed": 41,
+          "landed_damage": 1046,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 11,
+            "fishing_ship": 2,
+            "galley": 6,
+            "transport": 3
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "ae1a48c87b2786d85871b4e9f482f46693ba0434e899b68b110f62f57815797d",
+      "winners": []
+    },
+    {
+      "blocked": 171,
+      "case": "82157-small-f1",
+      "end_s": 3600.0,
+      "events": "a9d5b656fc0d1e98d3d0eecf5ccee03acaad6d5609342402910e7b9f12441133",
+      "ferry": true,
+      "layout": "small",
+      "mirror": true,
+      "players": "120108f461a922865ebc2487cf07706b2c033bf04e9f714ec643c20ef302b68b",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 75,
+              "galley": 331,
+              "knight": 288,
+              "pikeman": 134
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 1,
+            "fire_ship": 23,
+            "galley": 33,
+            "knight": 18,
+            "pikeman": 4,
+            "scout": 1,
+            "spearman": 1,
+            "town_center": 3
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 1,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": 1440.0,
+          "known_industry": 725,
+          "known_ports": 725,
+          "landed": 3,
+          "landed_damage": 30,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 9,
+            "fishing_ship": 4,
+            "galley": 4,
+            "transport": 1
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 25,
+              "pikeman": 25
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 6,
+            "crossbowman": 20,
+            "fire_ship": 15,
+            "galley": 2,
+            "pikeman": 12,
+            "town_center": 13
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 6,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": 1968.5,
+          "first_landing_s": 1476.0,
+          "known_industry": 712,
+          "known_ports": 761,
+          "landed": 41,
+          "landed_damage": 1046,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 11,
+            "fishing_ship": 2,
+            "galley": 6,
+            "transport": 3
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "785cce10e3efe96c2e8e108b988a272479a013c3470aa4b1a8d4b95ea348c788",
+      "winners": []
+    },
+    {
+      "blocked": 94,
+      "case": "82157-broad-f0",
+      "end_s": 3600.0,
+      "events": "512899e93760bd74938ba5b22d30cf8fe296de77c0b0eb20b731ebbd290725b5",
+      "ferry": false,
+      "layout": "broad",
+      "mirror": false,
+      "players": "f4af9aa86ea528938522748be5274acaac380fddcb56b59afe882d158d00063c",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 34,
+              "galley": 327
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 16,
+            "galley": 22
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 1,
+            "fire_ship": 7,
+            "fishing_ship": 4,
+            "galley": 9
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 14,
+            "fire_ship": 8,
+            "galley": 5,
+            "town_center": 4
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 619,
+          "known_ports": 761,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 19,
+            "fishing_ship": 2,
+            "galley": 12
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "f479e088c95dfe5612a45c5f69e0cac1fcb98a77c166cb01b7e7fd99367fe71e",
+      "winners": []
+    },
+    {
+      "blocked": 94,
+      "case": "82157-broad-f0",
+      "end_s": 3600.0,
+      "events": "512899e93760bd74938ba5b22d30cf8fe296de77c0b0eb20b731ebbd290725b5",
+      "ferry": false,
+      "layout": "broad",
+      "mirror": true,
+      "players": "f4af9aa86ea528938522748be5274acaac380fddcb56b59afe882d158d00063c",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 34,
+              "galley": 327
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 16,
+            "galley": 22
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 1,
+            "fire_ship": 7,
+            "fishing_ship": 4,
+            "galley": 9
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 14,
+            "fire_ship": 8,
+            "galley": 5,
+            "town_center": 4
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 619,
+          "known_ports": 761,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 19,
+            "fishing_ship": 2,
+            "galley": 12
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "5dfe4750d95771247f52fa5ba96d7d25ed473c5be10514721a5c245bd81126f1",
+      "winners": []
+    },
+    {
+      "blocked": 116,
+      "case": "82157-broad-f1",
+      "end_s": 3600.0,
+      "events": "c35152865b8ec3f189a3fec0b9d4abbba093576247ffe1c318e0298f308620ee",
+      "ferry": true,
+      "layout": "broad",
+      "mirror": false,
+      "players": "3be64768b4a3a8b757ef5674ec0770cd1fa8aacfe1dce0b0e738973530271a99",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "crossbowman": 30,
+              "galley": 191,
+              "knight": 371,
+              "pikeman": 84
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 3,
+            "crossbowman": 3,
+            "fire_ship": 20,
+            "galley": 25,
+            "knight": 20,
+            "pikeman": 9,
+            "scout": 1,
+            "spearman": 1,
+            "town_center": 2
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 3,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": 1440.0,
+          "known_industry": 725,
+          "known_ports": 725,
+          "landed": 3,
+          "landed_damage": 30,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 8,
+            "fishing_ship": 6,
+            "galley": 3,
+            "transport": 2
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "pikeman": 25
+            }
+          },
+          "deaths_by_cause": {
+            "crossbowman": 15,
+            "fire_ship": 11,
+            "pikeman": 11,
+            "town_center": 24
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1476.0,
+          "known_industry": 712,
+          "known_ports": 761,
+          "landed": 43,
+          "landed_damage": 1468,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 10,
+            "fishing_ship": 2,
+            "galley": 5,
+            "transport": 2
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "a852b5d40a71724272c4a3ee4447bd7b6f65bef1548030c7c46eb96fd038c7d6",
+      "winners": []
+    },
+    {
+      "blocked": 116,
+      "case": "82157-broad-f1",
+      "end_s": 3600.0,
+      "events": "c35152865b8ec3f189a3fec0b9d4abbba093576247ffe1c318e0298f308620ee",
+      "ferry": true,
+      "layout": "broad",
+      "mirror": true,
+      "players": "3be64768b4a3a8b757ef5674ec0770cd1fa8aacfe1dce0b0e738973530271a99",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "crossbowman": 30,
+              "galley": 191,
+              "knight": 371,
+              "pikeman": 84
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 3,
+            "crossbowman": 3,
+            "fire_ship": 20,
+            "galley": 25,
+            "knight": 20,
+            "pikeman": 9,
+            "scout": 1,
+            "spearman": 1,
+            "town_center": 2
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 3,
+          "first_dock_s": 587.0,
+          "first_hit_from_ship_s": 1357.5,
+          "first_landing_s": 1440.0,
+          "known_industry": 725,
+          "known_ports": 725,
+          "landed": 3,
+          "landed_damage": 30,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 8,
+            "fishing_ship": 6,
+            "galley": 3,
+            "transport": 2
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "pikeman": 25
+            }
+          },
+          "deaths_by_cause": {
+            "crossbowman": 15,
+            "fire_ship": 11,
+            "pikeman": 11,
+            "town_center": 24
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 599.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1476.0,
+          "known_industry": 712,
+          "known_ports": 761,
+          "landed": 43,
+          "landed_damage": 1468,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 10,
+            "fishing_ship": 2,
+            "galley": 5,
+            "transport": 2
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "460730e9545e3806fadd1e3c28c48d9532a314052e047ef1b8f675c9197af9dd",
+      "winners": []
+    },
+    {
+      "blocked": 8,
+      "case": "82157-inland-f0",
+      "end_s": 3600.0,
+      "events": "2f7a9b8f246224bfe3cca87dc2e40b29029de2bfd5af78c5f97a828800747db5",
+      "ferry": false,
+      "layout": "inland",
+      "mirror": false,
+      "players": "557c10d7778f16b18545ef086cdd8d463aaeb1b2c3f9acb060462bc9f541b202",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "fire_ship": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 614.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 50,
+          "known_ports": 187,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 2,
+            "fire_ship": 2,
+            "fishing_ship": 3,
+            "galley": 4
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "cannon_galleon": 175
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 34,
+            "fire_ship": 11,
+            "galley": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 623.0,
+          "first_hit_from_ship_s": 2157.0,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 928,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 1,
+            "fishing_ship": 10,
+            "galley": 1
+          },
+          "workers": 32
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "bbdff7cf1d7f43a7138c8d839f19f5f55e73e7c40fa839e5d94488600596b861",
+      "winners": []
+    },
+    {
+      "blocked": 8,
+      "case": "82157-inland-f0",
+      "end_s": 3600.0,
+      "events": "2f7a9b8f246224bfe3cca87dc2e40b29029de2bfd5af78c5f97a828800747db5",
+      "ferry": false,
+      "layout": "inland",
+      "mirror": true,
+      "players": "557c10d7778f16b18545ef086cdd8d463aaeb1b2c3f9acb060462bc9f541b202",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "fire_ship": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 614.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 50,
+          "known_ports": 187,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 2,
+            "fire_ship": 2,
+            "fishing_ship": 3,
+            "galley": 4
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "cannon_galleon": 175
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 34,
+            "fire_ship": 11,
+            "galley": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 623.0,
+          "first_hit_from_ship_s": 2157.0,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 928,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 1,
+            "fishing_ship": 10,
+            "galley": 1
+          },
+          "workers": 32
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "b89fb515a59586f2d8b890c7893a471457210d36624bb07fe1fc5466302bb292",
+      "winners": []
+    },
+    {
+      "blocked": 91,
+      "case": "82157-inland-f1",
+      "end_s": 3600.0,
+      "events": "fe7069b4fac6dee83dae4772034f75988a83447c947f66a53b6f2e85834e8e16",
+      "ferry": true,
+      "layout": "inland",
+      "mirror": false,
+      "players": "1b6a9fc79e87bbe0a854d0648925bb51d097d3bbaba5e1c2ea7d941b01bc37be",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "crossbowman": 26,
+            "fire_ship": 1,
+            "pikeman": 7,
+            "spearman": 1,
+            "town_center": 19
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 614.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1410.0,
+          "known_industry": 566,
+          "known_ports": 191,
+          "landed": 53,
+          "landed_damage": 3742,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 2,
+            "fire_ship": 2,
+            "fishing_ship": 3,
+            "galley": 4,
+            "transport": 1
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {
+              "knight": 128
+            },
+            "villager": {
+              "cannon_galleon": 75,
+              "crossbowman": 55,
+              "knight": 929
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 61,
+            "crossbowman": 5,
+            "fire_ship": 12,
+            "galley": 2,
+            "knight": 42,
+            "pikeman": 4,
+            "spearman": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 623.0,
+          "first_hit_from_ship_s": 1915.0,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 928,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 1,
+            "fishing_ship": 10,
+            "galley": 1
+          },
+          "workers": 23
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "4f6d40fb04bfeba1bac2fc388bc6f5aec1fc22023448bfd0a8224da59d65456e",
+      "winners": []
+    },
+    {
+      "blocked": 91,
+      "case": "82157-inland-f1",
+      "end_s": 3600.0,
+      "events": "fe7069b4fac6dee83dae4772034f75988a83447c947f66a53b6f2e85834e8e16",
+      "ferry": true,
+      "layout": "inland",
+      "mirror": true,
+      "players": "1b6a9fc79e87bbe0a854d0648925bb51d097d3bbaba5e1c2ea7d941b01bc37be",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "crossbowman": 26,
+            "fire_ship": 1,
+            "pikeman": 7,
+            "spearman": 1,
+            "town_center": 19
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 614.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1410.0,
+          "known_industry": 566,
+          "known_ports": 191,
+          "landed": 53,
+          "landed_damage": 3742,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 2,
+            "fire_ship": 2,
+            "fishing_ship": 3,
+            "galley": 4,
+            "transport": 1
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {
+              "knight": 128
+            },
+            "villager": {
+              "cannon_galleon": 75,
+              "crossbowman": 55,
+              "knight": 929
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 61,
+            "crossbowman": 5,
+            "fire_ship": 12,
+            "galley": 2,
+            "knight": 42,
+            "pikeman": 4,
+            "spearman": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 623.0,
+          "first_hit_from_ship_s": 1915.0,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 928,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 1,
+            "fishing_ship": 10,
+            "galley": 1
+          },
+          "workers": 23
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "dcb7db9d4e0c6f1eb8fcce24c1fa8db022c837bc7e3047d63a65fdd0de311343",
+      "winners": []
+    },
+    {
+      "blocked": 41,
+      "case": "82203-small-f0",
+      "end_s": 3600.0,
+      "events": "89afcb6d376afbe72b43ae33c868c181d3031c8f31fd637b6d8dcc3335712654",
+      "ferry": false,
+      "layout": "small",
+      "mirror": false,
+      "players": "9201e24e53cd6735045cef889bcbf40e4b31a33f17b6b43ffb5fd0ba199cb07d",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 3,
+              "galley": 50
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 22,
+            "galley": 16
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 3206.0,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 1,
+            "fire_ship": 10,
+            "fishing_ship": 4,
+            "galley": 6
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "cannon_galleon": 50
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 14,
+            "crossbowman": 2,
+            "fire_ship": 9,
+            "galley": 2,
+            "town_center": 5
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 2363.5,
+          "first_landing_s": null,
+          "known_industry": 208,
+          "known_ports": 346,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 19,
+            "fishing_ship": 2,
+            "galley": 8
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "0efe558c323c45860895dc5f31fdc53da60d1ac82c32c3a7d251afabb1394783",
+      "winners": []
+    },
+    {
+      "blocked": 41,
+      "case": "82203-small-f0",
+      "end_s": 3600.0,
+      "events": "89afcb6d376afbe72b43ae33c868c181d3031c8f31fd637b6d8dcc3335712654",
+      "ferry": false,
+      "layout": "small",
+      "mirror": true,
+      "players": "9201e24e53cd6735045cef889bcbf40e4b31a33f17b6b43ffb5fd0ba199cb07d",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 3,
+              "galley": 50
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 22,
+            "galley": 16
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 3206.0,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 1,
+            "fire_ship": 10,
+            "fishing_ship": 4,
+            "galley": 6
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "cannon_galleon": 50
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 14,
+            "crossbowman": 2,
+            "fire_ship": 9,
+            "galley": 2,
+            "town_center": 5
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 2363.5,
+          "first_landing_s": null,
+          "known_industry": 208,
+          "known_ports": 346,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 19,
+            "fishing_ship": 2,
+            "galley": 8
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "a8317c1fef72bc25bb5c31f6ce727737e9b808b0e0b20a9d2aae0f3066c6d205",
+      "winners": []
+    },
+    {
+      "blocked": 236,
+      "case": "82203-small-f1",
+      "end_s": 3600.0,
+      "events": "a2d19e67a16078e8a786d29e8f2d1fe4a5adbbde251620982c1bf4200c0da1a7",
+      "ferry": true,
+      "layout": "small",
+      "mirror": false,
+      "players": "d5c4cd6fc5b75ce462b1badc2999150c13d78e7aee0456f774ba329da867e831",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "pikeman": 55,
+              "scout": 12
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 5,
+            "fire_ship": 4,
+            "galley": 3,
+            "pikeman": 15,
+            "spearman": 2,
+            "town_center": 24
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 5,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1668.0,
+          "known_industry": 649,
+          "known_ports": 524,
+          "landed": 29,
+          "landed_damage": 1723,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 11,
+            "fishing_ship": 3,
+            "galley": 7,
+            "transport": 3
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {
+              "ram": 625
+            },
+            "villager": {
+              "fire_ship": 135,
+              "galley": 82,
+              "pikeman": 150
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 3,
+            "fire_ship": 41,
+            "galley": 11,
+            "pikeman": 10,
+            "ram": 1,
+            "town_center": 8
+          },
+          "defeated_s": null,
+          "docks": 2,
+          "drowned": 3,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 2044.0,
+          "first_landing_s": 1473.0,
+          "known_industry": 714,
+          "known_ports": 714,
+          "landed": 6,
+          "landed_damage": 157,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 6,
+            "fishing_ship": 12,
+            "galley": 4,
+            "transport": 3
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "b821eea323d5da57eb70e610e32079fba606345ee2b547d3cacb28b79b947017",
+      "winners": []
+    },
+    {
+      "blocked": 236,
+      "case": "82203-small-f1",
+      "end_s": 3600.0,
+      "events": "a2d19e67a16078e8a786d29e8f2d1fe4a5adbbde251620982c1bf4200c0da1a7",
+      "ferry": true,
+      "layout": "small",
+      "mirror": true,
+      "players": "d5c4cd6fc5b75ce462b1badc2999150c13d78e7aee0456f774ba329da867e831",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "pikeman": 55,
+              "scout": 12
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 5,
+            "fire_ship": 4,
+            "galley": 3,
+            "pikeman": 15,
+            "spearman": 2,
+            "town_center": 24
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 5,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1668.0,
+          "known_industry": 649,
+          "known_ports": 524,
+          "landed": 29,
+          "landed_damage": 1723,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 11,
+            "fishing_ship": 3,
+            "galley": 7,
+            "transport": 3
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {
+              "ram": 625
+            },
+            "villager": {
+              "fire_ship": 135,
+              "galley": 82,
+              "pikeman": 150
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 3,
+            "fire_ship": 41,
+            "galley": 11,
+            "pikeman": 10,
+            "ram": 1,
+            "town_center": 8
+          },
+          "defeated_s": null,
+          "docks": 2,
+          "drowned": 3,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 2044.0,
+          "first_landing_s": 1473.0,
+          "known_industry": 714,
+          "known_ports": 714,
+          "landed": 6,
+          "landed_damage": 157,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 6,
+            "fishing_ship": 12,
+            "galley": 4,
+            "transport": 3
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "5f8f08ff49af0bcccce4e2035e60f31d0a54e808e7bf229efe0265e373d529ec",
+      "winners": []
+    },
+    {
+      "blocked": 218,
+      "case": "82203-broad-f0",
+      "end_s": 3600.0,
+      "events": "882d61a023ff4f011da1e451f40f9ddda9d755b013f002e405850d948791e585",
+      "ferry": false,
+      "layout": "broad",
+      "mirror": false,
+      "players": "030af60d8376339357702bd3295ce35136c5668dfc4526082be2137af6b50a59",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 25
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 8,
+            "galley": 2,
+            "town_center": 9
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 1803.5,
+          "first_landing_s": null,
+          "known_industry": 442,
+          "known_ports": 333,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 2,
+            "fire_ship": 11,
+            "fishing_ship": 3,
+            "galley": 7
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {
+              "cannon_galleon": 2374,
+              "galley": 26
+            },
+            "villager": {
+              "cannon_galleon": 1633,
+              "fire_ship": 100,
+              "galley": 117
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 125,
+            "fire_ship": 16,
+            "galley": 8,
+            "town_center": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 1882.0,
+          "first_landing_s": null,
+          "known_industry": 599,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": {
+            "cause": "cannon_galleon",
+            "time_s": 3343.0
+          },
+          "produced": {
+            "fire_ship": 9,
+            "fishing_ship": 3,
+            "galley": 7
+          },
+          "workers": 0
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "7cb441a482d37106d967d2527b14169026aa265e0bd6bd09124b3a73f3819bb2",
+      "winners": []
+    },
+    {
+      "blocked": 218,
+      "case": "82203-broad-f0",
+      "end_s": 3600.0,
+      "events": "882d61a023ff4f011da1e451f40f9ddda9d755b013f002e405850d948791e585",
+      "ferry": false,
+      "layout": "broad",
+      "mirror": true,
+      "players": "030af60d8376339357702bd3295ce35136c5668dfc4526082be2137af6b50a59",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 25
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 8,
+            "galley": 2,
+            "town_center": 9
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 1803.5,
+          "first_landing_s": null,
+          "known_industry": 442,
+          "known_ports": 333,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "cannon_galleon": 2,
+            "fire_ship": 11,
+            "fishing_ship": 3,
+            "galley": 7
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {
+              "cannon_galleon": 2374,
+              "galley": 26
+            },
+            "villager": {
+              "cannon_galleon": 1633,
+              "fire_ship": 100,
+              "galley": 117
+            }
+          },
+          "deaths_by_cause": {
+            "cannon_galleon": 125,
+            "fire_ship": 16,
+            "galley": 8,
+            "town_center": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 1882.0,
+          "first_landing_s": null,
+          "known_industry": 599,
+          "known_ports": 0,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": {
+            "cause": "cannon_galleon",
+            "time_s": 3343.0
+          },
+          "produced": {
+            "fire_ship": 9,
+            "fishing_ship": 3,
+            "galley": 7
+          },
+          "workers": 0
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "fd0a22c563f5b5266b9a6317b479ee710dc2bfff5fbb7cc9cc117af354829eb2",
+      "winners": []
+    },
+    {
+      "blocked": 90,
+      "case": "82203-broad-f1",
+      "end_s": 3600.0,
+      "events": "2c4fff4448939ff098a4b6966c4abd38b451f4309eac7e4f57523a687f1d85a5",
+      "ferry": true,
+      "layout": "broad",
+      "mirror": false,
+      "players": "148d8dbabcc905ce18f2a6b41218a0ccb5b4f30ef007d5506b9e1fc4be40d204",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 972,
+              "galley": 14,
+              "pikeman": 319,
+              "scout": 10
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 6,
+            "fire_ship": 76,
+            "galley": 2,
+            "pikeman": 19,
+            "scout": 1,
+            "town_center": 16
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 6,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 1658.0,
+          "first_landing_s": 1560.0,
+          "known_industry": 684,
+          "known_ports": 684,
+          "landed": 23,
+          "landed_damage": 1072,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 10,
+            "fishing_ship": 3,
+            "galley": 4,
+            "transport": 3
+          },
+          "workers": 21
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "crossbowman": 312,
+              "pikeman": 45
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 3,
+            "crossbowman": 37,
+            "fire_ship": 21,
+            "galley": 9,
+            "pikeman": 3,
+            "spearman": 1,
+            "town_center": 22
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 3,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1497.0,
+          "known_industry": 705,
+          "known_ports": 705,
+          "landed": 35,
+          "landed_damage": 471,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 16,
+            "fishing_ship": 2,
+            "galley": 6,
+            "transport": 3
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "743bc81e8f47999fde7d02c60e49afcfbf2de39f6a0ec76934d50bcb93309737",
+      "winners": []
+    },
+    {
+      "blocked": 90,
+      "case": "82203-broad-f1",
+      "end_s": 3600.0,
+      "events": "2c4fff4448939ff098a4b6966c4abd38b451f4309eac7e4f57523a687f1d85a5",
+      "ferry": true,
+      "layout": "broad",
+      "mirror": true,
+      "players": "148d8dbabcc905ce18f2a6b41218a0ccb5b4f30ef007d5506b9e1fc4be40d204",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 972,
+              "galley": 14,
+              "pikeman": 319,
+              "scout": 10
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 6,
+            "fire_ship": 76,
+            "galley": 2,
+            "pikeman": 19,
+            "scout": 1,
+            "town_center": 16
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 6,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": 1658.0,
+          "first_landing_s": 1560.0,
+          "known_industry": 684,
+          "known_ports": 684,
+          "landed": 23,
+          "landed_damage": 1072,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 10,
+            "fishing_ship": 3,
+            "galley": 4,
+            "transport": 3
+          },
+          "workers": 21
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "crossbowman": 312,
+              "pikeman": 45
+            }
+          },
+          "deaths_by_cause": {
+            "carrier_lost": 3,
+            "crossbowman": 37,
+            "fire_ship": 21,
+            "galley": 9,
+            "pikeman": 3,
+            "spearman": 1,
+            "town_center": 22
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 3,
+          "first_dock_s": 357.5,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1497.0,
+          "known_industry": 705,
+          "known_ports": 705,
+          "landed": 35,
+          "landed_damage": 471,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 16,
+            "fishing_ship": 2,
+            "galley": 6,
+            "transport": 3
+          },
+          "workers": 28
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "f2fc93f65c1329cf88e0897075e59e1fa20c7d6ec93a28a17c3c46df395b4481",
+      "winners": []
+    },
+    {
+      "blocked": 60,
+      "case": "82203-inland-f0",
+      "end_s": 3600.0,
+      "events": "53eb29c787f8ce87d0ed706fdf20c87a7598d4cabd9b87ba31934b264c2b530c",
+      "ferry": false,
+      "layout": "inland",
+      "mirror": false,
+      "players": "58e1ea1da47f4f76f4757d06d1cecddd8faf7d08579ee8ae1edbb51dde6bab56",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {},
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 242,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 8,
+            "fishing_ship": 3,
+            "galley": 3
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 21,
+              "galley": 4
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 14,
+            "galley": 3
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": 2614.5,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 932,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fishing_ship": 11,
+            "galley": 2
+          },
+          "workers": 32
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "58f3d3e6d8213e2ead9c5cfe37f4cd3eb3f08e1bf040d25cbe6ce2e7827a634f",
+      "winners": []
+    },
+    {
+      "blocked": 60,
+      "case": "82203-inland-f0",
+      "end_s": 3600.0,
+      "events": "53eb29c787f8ce87d0ed706fdf20c87a7598d4cabd9b87ba31934b264c2b530c",
+      "ferry": false,
+      "layout": "inland",
+      "mirror": true,
+      "players": "58e1ea1da47f4f76f4757d06d1cecddd8faf7d08579ee8ae1edbb51dde6bab56",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {},
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 242,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 8,
+            "fishing_ship": 3,
+            "galley": 3
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "fire_ship": 21,
+              "galley": 4
+            }
+          },
+          "deaths_by_cause": {
+            "fire_ship": 14,
+            "galley": 3
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": 2614.5,
+          "first_landing_s": null,
+          "known_industry": 0,
+          "known_ports": 932,
+          "landed": 0,
+          "landed_damage": 0,
+          "original_base_lost": null,
+          "produced": {
+            "fishing_ship": 11,
+            "galley": 2
+          },
+          "workers": 32
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "8250e227afaf60fa34f0779ae7b441689dd59dc76be565bcb4daeba5b8c79ea3",
+      "winners": []
+    },
+    {
+      "blocked": 194,
+      "case": "82203-inland-f1",
+      "end_s": 3600.0,
+      "events": "b1d3a9a1806905065b23f33b517746a69ae22c8fb2c216c023910d21093b338c",
+      "ferry": true,
+      "layout": "inland",
+      "mirror": false,
+      "players": "c722871c119779007b9139506357ac9c8e0142dd5fa95a01e5fa51824a100e53",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "crossbowman": 30,
+            "knight": 8,
+            "pikeman": 3,
+            "spearman": 4,
+            "town_center": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1860.0,
+          "known_industry": 368,
+          "known_ports": 197,
+          "landed": 44,
+          "landed_damage": 756.0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 5,
+            "fishing_ship": 3,
+            "galley": 6,
+            "transport": 1
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "galley": 7,
+              "pikeman": 5
+            }
+          },
+          "deaths_by_cause": {
+            "crossbowman": 6,
+            "fire_ship": 17,
+            "galley": 38,
+            "pikeman": 5,
+            "scout": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": 2406.5,
+          "first_landing_s": 1506.0,
+          "known_industry": 0,
+          "known_ports": 932,
+          "landed": 6,
+          "landed_damage": 180,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 1,
+            "fishing_ship": 9,
+            "galley": 1,
+            "transport": 1
+          },
+          "workers": 32
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "c0e0cad68952bfe63fa22dea315afea788cc7e5fe6a51a54662dd05b4e52fc24",
+      "winners": []
+    },
+    {
+      "blocked": 194,
+      "case": "82203-inland-f1",
+      "end_s": 3600.0,
+      "events": "b1d3a9a1806905065b23f33b517746a69ae22c8fb2c216c023910d21093b338c",
+      "ferry": true,
+      "layout": "inland",
+      "mirror": true,
+      "players": "c722871c119779007b9139506357ac9c8e0142dd5fa95a01e5fa51824a100e53",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {}
+          },
+          "deaths_by_cause": {
+            "crossbowman": 30,
+            "knight": 8,
+            "pikeman": 3,
+            "spearman": 4,
+            "town_center": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": null,
+          "first_landing_s": 1860.0,
+          "known_industry": 368,
+          "known_ports": 197,
+          "landed": 44,
+          "landed_damage": 756.0,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 5,
+            "fishing_ship": 3,
+            "galley": 6,
+            "transport": 1
+          },
+          "workers": 42
+        },
+        "2": {
+          "damage_received": {
+            "town_center": {},
+            "villager": {
+              "galley": 7,
+              "pikeman": 5
+            }
+          },
+          "deaths_by_cause": {
+            "crossbowman": 6,
+            "fire_ship": 17,
+            "galley": 38,
+            "pikeman": 5,
+            "scout": 1
+          },
+          "defeated_s": null,
+          "docks": 1,
+          "drowned": 0,
+          "first_dock_s": 377.0,
+          "first_hit_from_ship_s": 2406.5,
+          "first_landing_s": 1506.0,
+          "known_industry": 0,
+          "known_ports": 932,
+          "landed": 6,
+          "landed_damage": 180,
+          "original_base_lost": null,
+          "produced": {
+            "fire_ship": 1,
+            "fishing_ship": 9,
+            "galley": 1,
+            "transport": 1
+          },
+          "workers": 32
+        }
+      },
+      "seed": 82203,
+      "status": "timeout",
+      "trial_sha256": "e1bea4f05771762b713fa6890ccf2288d0ad707414aa72d98a8d5ab0a71637e5",
+      "winners": []
+    }
+  ],
+  "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "schema": "islands.depth.v1",
+  "source": {
+    "experiments/islands/depth-protocol-v1.json": "394463614b8784a63335b71269b59cd823a4219663d64395621f6831613de682",
+    "experiments/islands/protocol-v1.json": "6d8ea3c002253592bc6b302c0ec7a1d73b8c43c49e9acad06d1b66ef7d8004e7",
+    "sim/__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "sim/combat.py": "2845d6255357bf2e31c29757205558c1833f31c0038e15c1bc77d5525e834498",
+    "sim/economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "sim/islands.py": "7473a5d34f6e9143dc04d31bcfda392d0d4ce5f57a1f131f788275690c71d373",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/match.py": "f76602c93b6200c8e31c2f8e8cbfec297895790fcad5e0b6599815244da52b5b",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/openings.json": "ec74accd679798c6a48eb0bf8f9436e48c1a8822d47227fae2403011690b97ac",
+    "sim/reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/scenario.py": "5752dafa9f868304e2e6eb2fb0a52ecd574f58ca8acfa2739e5c44d45b16f91c",
+    "sim/settlement.py": "1c09f90201eaa46ce96e5273a44a0eb8b1d8f26c6124d4d9f0cad83f16a72cb5",
+    "sim/world.py": "199f4457b6370b1739f92000c20011bd93a09329a90209d2f7f225e39c802bb6",
+    "tools/sim_campaign.py": "103159d6d1a5f575347cb392e41a961bbb3c4909cf213a405a9aee4affde91bc",
+    "tools/sim_campaign_referee.py": "9947955ddaab31edeef534604383220e5f32b035ab4b6146fde5847185f30460",
+    "tools/sim_campaign_report.py": "e6a5b342236a1a02059b0d08a356cd1b2be1989286dc127e244a0bd7aa395f42",
+    "tools/sim_depth.py": "a3bd807ec85e56726156643590bc80ad6b7e9934bc8b7de778f5cfdd6ce00551",
+    "tools/sim_islands.py": "f68a8589335cc4accf892b934e9e74c2af48c51b08aded49a9caab4332d69867",
+    "tools/sim_matches.py": "3feadcdfd1b834a58a664a35fae1055150d8c4dcdafe9219d242c5fc854f3f4a",
+    "tools/sim_study.py": "0d4c6804208a687297e80a2d5a9efbf62f5a549f787b3af0eab30ff0ab0e7479"
+  },
+  "training_eligible": false
+}

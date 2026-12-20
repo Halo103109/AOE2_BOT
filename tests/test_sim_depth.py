@@ -5,7 +5,7 @@ import unittest
 import json
 
 from sim import Rules
-from tools import sim_depth as lab
+from tools import sim_depth as lab, sim_depth_review as review
 from sim.match import openings
 
 
@@ -112,6 +112,20 @@ class DepthTests(unittest.TestCase):
             self.assertEqual({k for k, v in doc["mirror_differences"].items() if v}, expected)
             self.assertFalse(doc["training_eligible"])
             self.assertEqual(doc["native_trials"], 0)
+
+    def test_new_physical_panel_and_changed_endings(self):
+        results = review.run()
+        for data in results.values():
+            self.assertEqual(data["after_mirrors"], 12)
+            group = data["layouts"]["inland"]
+            self.assertEqual(group["vessel_damage_base"], 0)
+            self.assertGreater(group["vessel_damage_worker"], 0)
+            self.assertEqual(group["seats_finishing_port"], group["seats"])
+            self.assertGreater(group["landed"], 0)
+        self.assertEqual(sum(len(r["changed_endings"]) for r in results.values()), 2)
+        left, right = [review.selected("castle", v) for v in (1, 2)]
+        right["rules"] = "different"
+        self.assertRaises(ValueError, review.inspect, left, right)
 
     def test_locked_runner_detects_changes_without_overwrite(self):
         with TemporaryDirectory() as folder:
