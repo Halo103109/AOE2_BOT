@@ -90,3 +90,4 @@
 {"date": "2026-12-20", "id": "SEA-08", "state": "doing", "note": "等值先导发现 4 对左右偏差。修正最右一列的搜索条件后，两套先导共 32 对镜像全部一致，开始跑开发组。", "evidence": "experiments/inland/protocol-v1.json"}
 {"date": "2026-12-20", "id": "SEA-10", "state": "doing", "note": "预先固定两档规则和 6 组岛屿条件，各做镜像。双方必须从常规开局支付每笔费用，不放置现成运输队。", "evidence": "experiments/islands/protocol-v1.json"}
 {"date": "2026-12-20", "id": "SIM-16", "state": "done", "note": "常规局 40 场，另核对 16 份历史轨迹。预留攻城预算在参考档减少超时，在本机档却增加超时。保留显式开关，默认关闭。", "evidence": "docs/sim-endgame.md"}
+{"date": "2026-12-20", "id": "BASE-06", "state": "done", "note": "镜像里有过滤城堡后按总数判断、排除冲车后存组的短路径。更换 4 种观察窗口仍未证实骑兵避枪或冲车专属发令。", "evidence": "docs/teacher-flow.md"}

@@ -1,0 +1,1548 @@
+{
+  "entries": {
+    "AB-Control 0.5.6": {
+      "bytes": 197735,
+      "counts": {
+        "condition_searches": 0,
+        "rules": 756,
+        "up-find-local": 14,
+        "up-find-remote": 1,
+        "up-get-search-state": 15,
+        "up-target-point": 16
+      },
+      "sensitivity": {},
+      "sha256": "d2c8ec41c1eea39b65fd2319297f1c54928c540ae623c4836f6db05b7613a4c9",
+      "slots": {
+        "created": 0,
+        "loaded": 0,
+        "shared": 0
+      },
+      "sources": {
+        "local/knight": {
+          "sites": 2,
+          "state": {
+            "same_rule": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "local/spear": {
+          "sites": 4,
+          "state": {
+            "same_rule": 4,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "remote/villager_class": {
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        }
+      },
+      "stable_layout": true,
+      "windows": [
+        0,
+        2,
+        6,
+        12
+      ]
+    },
+    "Immortal v0.10f": {
+      "bytes": 3563194,
+      "counts": {
+        "condition_searches": 0,
+        "constant_up-create-group": 270,
+        "constant_up-set-group": 188,
+        "in_range_direct": 3133,
+        "option_remote_list": 35,
+        "option_selected": 58,
+        "rules": 9736,
+        "up-create-group": 270,
+        "up-find-local": 453,
+        "up-find-remote": 344,
+        "up-get-search-state": 957,
+        "up-jump-direct": 3236,
+        "up-jump-rule": 145,
+        "up-reset-search": 339,
+        "up-set-group": 188,
+        "up-target-objects": 93,
+        "up-target-point": 163
+      },
+      "sensitivity": {
+        "filter/local/base-type/exclude/ram/save": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "filter/remote/base-type/keep/spear/target_list": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "filter/remote/base-type/keep/spear/target_selected": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "group/load_local/object_order": [
+          0,
+          2,
+          4,
+          4
+        ],
+        "group/load_local/point_order": [
+          4,
+          7,
+          7,
+          7
+        ],
+        "group/save/object_order": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "group/save/reload_local": [
+          2,
+          4,
+          6,
+          6
+        ],
+        "group/save/reload_remote": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "local/cavalry_class/object_order": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "local/cavalry_class/point_order": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "local/cavalry_class/save": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "local/ram/object_order": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "local/ram/point_order": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "local/ram/save": [
+          0,
+          1,
+          1,
+          1
+        ],
+        "local/ram/state": [
+          0,
+          3,
+          3,
+          3
+        ],
+        "remote/castle/target_list": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "remote/castle/target_selected": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "remote/castle/total_guard": [
+          0,
+          5,
+          9,
+          9
+        ],
+        "remote/town_center/target_list": [
+          0,
+          1,
+          1,
+          1
+        ],
+        "remote/town_center/target_selected": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "remote/town_center/total_guard": [
+          0,
+          15,
+          18,
+          19
+        ]
+      },
+      "sha256": "3880d7ab3ab1d1e5718cfc43a7f55754d760273d863ac46696262b1d65316db7",
+      "slots": {
+        "created": 10,
+        "loaded": 7,
+        "shared": 7
+      },
+      "sources": {
+        "filter/local/base-type/exclude/castle": {
+          "filter_range": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_read": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "read_hitpoints": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 3,
+          "state": {
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/base-type/exclude/lumber_camp": {
+          "sites": 2,
+          "state": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/base-type/exclude/mangonel": {
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/base-type/exclude/mining_camp": {
+          "sites": 2,
+          "state": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/base-type/exclude/ram": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "save": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 9,
+          "state": {
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "filter/local/base-type/exclude/scorpion": {
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/base-type/exclude/town_center": {
+          "filter_range": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 2,
+          "state": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "filter/local/base-type/keep/castle": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_hitpoints": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/class/exclude/siege_class": {
+          "sites": 3
+        },
+        "filter/local/class/exclude/villager_class": {
+          "point_order": {
+            "actions": {
+              "none": 1
+            },
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "save": {
+            "same_rule": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 3,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/class/exclude/warship_class": {
+          "object_read": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "point_order": {
+            "actions": {
+              "none": 1
+            },
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 3,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/local/class/keep/cavalry_class": {
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/exclude/castle": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/exclude/dock": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/exclude/lumber_camp": {
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/exclude/mining_camp": {
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/exclude/ram": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 7,
+          "state": {
+            "same_rule": 3,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/exclude/scorpion": {
+          "sites": 5,
+          "state": {
+            "same_rule": 4,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "filter/remote/base-type/exclude/spear": {
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/exclude/trebuchet": {
+          "sites": 1
+        },
+        "filter/remote/base-type/keep/castle": {
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/base-type/keep/spear": {
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/class/exclude/cavalry_class": {
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "filter/remote/class/exclude/siege_class": {
+          "sites": 5,
+          "state": {
+            "same_rule": 3,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "filter/remote/class/exclude/villager_class": {
+          "object_read": {
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 9,
+          "state": {
+            "same_rule": 7,
+            "seen": 7,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/class/exclude/warship_class": {
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "filter/remote/class/keep/villager_class": {
+          "object_read": {
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_hitpoints": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 2,
+          "state": {
+            "same_rule": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/type/exclude/castle": {
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "filter/remote/type/exclude/ram": {
+          "sites": 2,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "group/load_local": {
+          "filter_distance": {
+            "same_rule": 4,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "filter_precise-distance": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "filter_range": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_order": {
+            "actions": {
+              "default": 4
+            },
+            "guarded": 4,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 2
+          },
+          "object_read": {
+            "direct_jump": 1,
+            "guarded": 7,
+            "same_rule": 32,
+            "seen": 40,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "point_order": {
+            "actions": {
+              "delete": 2,
+              "move": 1,
+              "none": 2,
+              "pack": 1,
+              "stop": 1
+            },
+            "guarded": 3,
+            "same_rule": 4,
+            "seen": 7,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_hitpoints": {
+            "guarded": 1,
+            "same_rule": 3,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_range": {
+            "same_rule": 3,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "save": {
+            "guarded": 5,
+            "same_rule": 4,
+            "seen": 9,
+            "single_selector": 0,
+            "via_jump": 3
+          },
+          "select": {
+            "direct_jump": 1,
+            "guarded": 7,
+            "same_rule": 46,
+            "seen": 54,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 129,
+          "state": {
+            "guarded": 5,
+            "same_rule": 31,
+            "seen": 36,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "total_guard": {
+            "guarded": 7,
+            "seen": 7,
+            "single_selector": 0,
+            "via_jump": 2
+          }
+        },
+        "group/load_remote": {
+          "filter_distance": {
+            "same_rule": 4,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "filter_range": {
+            "same_rule": 4,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_read": {
+            "guarded": 4,
+            "same_rule": 6,
+            "seen": 10,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_distance": {
+            "same_rule": 3,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_hitpoints": {
+            "guarded": 3,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_range": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 4,
+            "same_rule": 9,
+            "seen": 13,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 59,
+          "state": {
+            "fallthrough": 9,
+            "guarded": 3,
+            "same_rule": 27,
+            "seen": 39,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "target_list": {
+            "actions": {
+              "default": 1
+            },
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 21,
+            "seen": 21,
+            "single_selector": 0,
+            "via_jump": 2
+          }
+        },
+        "group/save": {
+          "filter_precise-distance": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_order": {
+            "actions": {
+              "default": 1
+            },
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_read": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "read_hitpoints": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "reload_local": {
+            "guarded": 4,
+            "same_rule": 2,
+            "seen": 6,
+            "single_selector": 0,
+            "via_jump": 3
+          },
+          "reload_remote": {
+            "guarded": 1,
+            "same_rule": 2,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 270,
+          "state": {
+            "guarded": 3,
+            "same_rule": 3,
+            "seen": 6,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "local/castle": {
+          "save": {
+            "guarded": 1,
+            "same_rule": 8,
+            "seen": 9,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 18,
+          "state": {
+            "fallthrough": 2,
+            "guarded": 1,
+            "same_rule": 5,
+            "seen": 8,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 4,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "local/cavalry_class": {
+          "save": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 5,
+          "state": {
+            "direct_jump": 1,
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 2
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "local/lumber_camp": {
+          "save": {
+            "same_rule": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 13,
+          "state": {
+            "guarded": 1,
+            "same_rule": 4,
+            "seen": 5,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "local/mangonel": {
+          "save": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 3,
+          "state": {
+            "direct_jump": 2,
+            "same_rule": 1,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 2
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "local/market": {
+          "sites": 2,
+          "state": {
+            "same_rule": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "local/mining_camp": {
+          "save": {
+            "same_rule": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 12,
+          "state": {
+            "fallthrough": 1,
+            "same_rule": 3,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "local/ram": {
+          "save": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 4,
+          "state": {
+            "direct_jump": 3,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 3
+          }
+        },
+        "local/siege_class": {
+          "object_read": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "save": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 1,
+            "via_jump": 0
+          },
+          "select": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 3,
+          "state": {
+            "same_rule": 2,
+            "seen": 2,
+            "single_selector": 1,
+            "via_jump": 0
+          }
+        },
+        "local/town_center": {
+          "object_read": {
+            "guarded": 2,
+            "same_rule": 2,
+            "seen": 4,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "point_order": {
+            "actions": {
+              "work": 1
+            },
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "save": {
+            "fallthrough": 1,
+            "guarded": 1,
+            "same_rule": 7,
+            "seen": 9,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 7,
+            "same_rule": 3,
+            "seen": 10,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 60,
+          "state": {
+            "fallthrough": 1,
+            "same_rule": 24,
+            "seen": 25,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 8,
+            "seen": 8,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "local/villager_class": {
+          "filter_distance": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_order": {
+            "actions": {
+              "default": 11,
+              "garrison": 3
+            },
+            "fallthrough": 1,
+            "guarded": 11,
+            "same_rule": 2,
+            "seen": 14,
+            "single_selector": 3,
+            "via_jump": 2
+          },
+          "object_read": {
+            "guarded": 10,
+            "seen": 10,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "point_order": {
+            "actions": {
+              "delete": 1,
+              "move": 2,
+              "stop": 5
+            },
+            "guarded": 3,
+            "same_rule": 5,
+            "seen": 8,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "save": {
+            "fallthrough": 1,
+            "guarded": 11,
+            "same_rule": 24,
+            "seen": 36,
+            "single_selector": 5,
+            "via_jump": 8
+          },
+          "select": {
+            "guarded": 11,
+            "same_rule": 3,
+            "seen": 14,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 132,
+          "state": {
+            "fallthrough": 5,
+            "guarded": 3,
+            "same_rule": 71,
+            "seen": 79,
+            "single_selector": 14,
+            "via_jump": 1
+          },
+          "total_guard": {
+            "guarded": 24,
+            "seen": 24,
+            "single_selector": 2,
+            "via_jump": 1
+          }
+        },
+        "local/workshop": {
+          "save": {
+            "fallthrough": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "sites": 4,
+          "state": {
+            "fallthrough": 1,
+            "same_rule": 1,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "remote/castle": {
+          "filter_distance": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 36,
+          "state": {
+            "guarded": 7,
+            "same_rule": 7,
+            "seen": 14,
+            "single_selector": 0,
+            "via_jump": 6
+          },
+          "total_guard": {
+            "guarded": 9,
+            "seen": 9,
+            "single_selector": 0,
+            "via_jump": 3
+          }
+        },
+        "remote/lumber_camp": {
+          "sites": 8,
+          "state": {
+            "fallthrough": 1,
+            "same_rule": 2,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 3,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "remote/mangonel": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 4,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "remote/market": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 6,
+          "state": {
+            "guarded": 6,
+            "seen": 6,
+            "single_selector": 0,
+            "via_jump": 6
+          },
+          "total_guard": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "remote/mining_camp": {
+          "sites": 7,
+          "state": {
+            "fallthrough": 1,
+            "same_rule": 2,
+            "seen": 3,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "remote/ram": {
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 8,
+          "state": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 2
+          },
+          "target_selected": {
+            "actions": {
+              "gather": 1
+            },
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "total_guard": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 2
+          }
+        },
+        "remote/scorpion": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 1,
+          "state": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          }
+        },
+        "remote/siege_class": {
+          "object_read": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 1,
+          "state": {
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 1
+          }
+        },
+        "remote/town_center": {
+          "filter_distance": {
+            "same_rule": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "object_read": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "select": {
+            "guarded": 3,
+            "same_rule": 2,
+            "seen": 5,
+            "single_selector": 0,
+            "via_jump": 1
+          },
+          "sites": 60,
+          "state": {
+            "fallthrough": 1,
+            "guarded": 7,
+            "same_rule": 20,
+            "seen": 28,
+            "single_selector": 0,
+            "via_jump": 6
+          },
+          "target_list": {
+            "actions": {
+              "default": 1
+            },
+            "guarded": 1,
+            "seen": 1,
+            "single_selector": 0,
+            "via_jump": 0
+          },
+          "total_guard": {
+            "guarded": 18,
+            "seen": 18,
+            "single_selector": 0,
+            "via_jump": 2
+          }
+        },
+        "remote/villager_class": {
+          "object_read": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 1,
+            "via_jump": 0
+          },
+          "select": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 1,
+            "via_jump": 0
+          },
+          "sites": 14,
+          "state": {
+            "guarded": 1,
+            "same_rule": 13,
+            "seen": 14,
+            "single_selector": 8,
+            "via_jump": 1
+          },
+          "total_guard": {
+            "guarded": 2,
+            "seen": 2,
+            "single_selector": 1,
+            "via_jump": 0
+          }
+        }
+      },
+      "stable_layout": true,
+      "windows": [
+        0,
+        2,
+        6,
+        12
+      ]
+    }
+  },
+  "evidence": "static_only",
+  "max_edges": 6,
+  "mirror_blob": "9beb27ea050bf58f610b0835012cc8f6dca93675",
+  "mirror_commit": "8118c51dd520e013fe90ab2916459dd9624ce6c5",
+  "schema": 1,
+  "source_verified_by_author": false
+}
