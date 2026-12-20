@@ -20,3 +20,6 @@
 {"date": "2026-12-20", "id": "SIM-03", "state": "doing", "note": "已验证可通行性和库存等约束，等待正式 Build 数据适配。"}
 {"date": "2026-12-20", "id": "DATA-01", "state": "done", "note": "本机 Build 188329，核对 56 个基础文明树，327 个对象或形态，含 28 种舰船记录。", "evidence": "docs/sim-data.md"}
 {"date": "2026-12-20", "id": "DATA-02", "state": "done", "note": "两次解码一致，旧七兵种交叉核对通过。隐藏前置、特殊攻击及 1 条未解关系已单列。", "evidence": "experiments/sim-data/verification.json"}
+{"date": "2026-12-20", "id": "ARENA-01", "state": "done", "note": "支持双方自选编成和属性科技、四种战术、狭口和水陆混编。CLI 自定义兵种已验证。", "evidence": "sim/tests/test_arena.py"}
+{"date": "2026-12-20", "id": "ARENA-02", "state": "done", "note": "实跑六组配对，验证镜像坐标、血量和损失、超时以及共享控制循环。无实机胜率含义。", "evidence": "sim/README.md"}
+{"date": "2026-12-20", "id": "SIM-04", "state": "doing", "note": "已接通队列、采集和建造，正实现多时代常规开局与通用控制器。"}
