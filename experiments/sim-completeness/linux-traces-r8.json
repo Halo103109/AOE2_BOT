@@ -1,0 +1,233 @@
+{
+ "calibrated": false,
+ "call": "record_traces(\"standard\", folder, \"linux8\", 17, [n])",
+ "counts": {
+  "completed": 4,
+  "directions": 8,
+  "matched": 4,
+  "scenarios": 4,
+  "ticks_checked": 30002
+ },
+ "directions_digest": "aeef44bc13a489c6c1882b5398d33e8a13e0ddd8c4920a6832fd5f1582d37d02",
+ "game_trials": 0,
+ "host": {
+  "implementation": "CPython",
+  "libc": "glibc2.39",
+  "machine": "x86_64",
+  "python": "3.12.3",
+  "release": "6.8.0-64-generic",
+  "system": "Linux"
+ },
+ "openings_digest": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+ "profile": "standard",
+ "rules_fingerprint": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+ "scenarios": [
+  {
+   "earliest_divergence": null,
+   "elapsed_s": 77.146,
+   "full_length": false,
+   "grid": [
+    68,
+    68
+   ],
+   "hz": 2,
+   "index": 0,
+   "interval": 3,
+   "limit_s": 4200,
+   "max_pos_error": 7.105427357601002e-15,
+   "max_pos_error_at": {
+    "error": 7.105427357601002e-15,
+    "forward_pos": [
+     15.005964426381441,
+     36.98210671697199
+    ],
+    "kind": "villager",
+    "mirrored_unmirrored_pos": [
+     15.00596442638144,
+     36.982106716971984
+    ],
+    "tick": 2812,
+    "unit_id": 4294967363
+   },
+   "num_tol": 1e-09,
+   "openings_digest": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+   "pos_tol": 1e-05,
+   "rules_fingerprint": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+   "runs": {
+    "forward": {
+     "events": "ee170aca52ff1469dc50c1e7140d2bd95029c5a97ac23a4e81a979bf14510e84",
+     "final": "2038d1e7ab2d2b63ee667c34fcbaef82f47975b87258e476ae8a0caf282902df",
+     "initial": "625affa546b3ab8603b829819178f9fd213349c68961f44a976a0df91511a019"
+    },
+    "reverse": {
+     "events": "c3f8bacd35636b56374bca056087d08b673fa5b6de33481ec25864d61f8c8bc3",
+     "final": "bb894871dbb8873b636adbadde4a7756fadfc9211b3a07fcad06b90699eef90b",
+     "initial": "0204c9361d34f763feb0d4b18bb4b431232f3f47ae8b33d1c16fdf0739decaaf"
+    }
+   },
+   "source_sha256": "9a92244dd4255f60c491b811d256e049e7c8c550d7f7547bff9a2200b3d723ed",
+   "status": "matched",
+   "strategies": [
+    "balanced",
+    "balanced"
+   ],
+   "teams": [
+    null,
+    null
+   ],
+   "terrain": "open",
+   "ticks_checked": 7873,
+   "time_s": 3936.5
+  },
+  {
+   "earliest_divergence": null,
+   "elapsed_s": 172.629,
+   "full_length": true,
+   "grid": [
+    104,
+    36
+   ],
+   "hz": 2,
+   "index": 1,
+   "interval": 3,
+   "limit_s": 4200,
+   "max_pos_error": 0.0,
+   "max_pos_error_at": null,
+   "num_tol": 1e-09,
+   "openings_digest": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+   "pos_tol": 1e-05,
+   "rules_fingerprint": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+   "runs": {
+    "forward": {
+     "events": "05f5bebbad496113612b9fe0edb4ce1e71233a9466ddd3a999da1c7a9abe4e6d",
+     "final": "dddcf083ed729ceca500fa459d1714d2b24c70de2fa7864f43129eab1578c187",
+     "initial": "84e1020669fff399bf1d83f12057a6c2147a4c220c2fe1c8e95500a3865d29bb"
+    },
+    "reverse": {
+     "events": "82b9ac7f40d81bfb8145a40e6235c02784628dc7364d909cfcdcf1eed7e58475",
+     "final": "a2de72faa0c884b63be656153d4623581bf79dcf7b8b474dec2438aa85451b79",
+     "initial": "7e9e7cb0adc95b9acdee4772d791cdb2b83f1dc6411aee5f59c02942379f1877"
+    }
+   },
+   "source_sha256": "da738d915c927a5297d749b27de2af2532d3b61e62ca90d3e03c8edb7e8b2ffd",
+   "status": "matched",
+   "strategies": [
+    "balanced",
+    "balanced",
+    "balanced"
+   ],
+   "teams": [
+    1,
+    1,
+    2
+   ],
+   "terrain": "coast",
+   "ticks_checked": 8400,
+   "time_s": 4200.0
+  },
+  {
+   "earliest_divergence": null,
+   "elapsed_s": 111.088,
+   "full_length": true,
+   "grid": [
+    68,
+    36
+   ],
+   "hz": 2,
+   "index": 2,
+   "interval": 3,
+   "limit_s": 4200,
+   "max_pos_error": 0.0,
+   "max_pos_error_at": null,
+   "num_tol": 1e-09,
+   "openings_digest": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+   "pos_tol": 1e-05,
+   "rules_fingerprint": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+   "runs": {
+    "forward": {
+     "events": "4117503b391ea0c1e1331309cdbd0244e4d4f3edced6f1bc10acc5d760700f7f",
+     "final": "2ff365e90bc27208c874de2b871e7c695b0d8e7b917ea15fb3e9cad9d906a329",
+     "initial": "7af7c59c72d6d5e72660ed32ae7fa45dcc50252f574cae8128325d2d197a9f13"
+    },
+    "reverse": {
+     "events": "70ddb98586b3daa50b6ae1f168b72799ab902b4b34f8cb7075f598ebc4b9cb11",
+     "final": "9083c4a14a0ef1eab3d5a8025409cbd9a9fae459c316bacd919d1f1714396a40",
+     "initial": "e54154dcf0df4d4dd6337def6c048488a0795773a7ea414f36dde08eb9242974"
+    }
+   },
+   "source_sha256": "f1d920cf3b450a0d1a8fdc01a0fe378911029eeb941c145faaf8a7c6557a5e39",
+   "status": "matched",
+   "strategies": [
+    "balanced",
+    "balanced"
+   ],
+   "teams": [
+    null,
+    null
+   ],
+   "terrain": "islands",
+   "ticks_checked": 8400,
+   "time_s": 4200.0
+  },
+  {
+   "earliest_divergence": null,
+   "elapsed_s": 125.959,
+   "full_length": false,
+   "grid": [
+    74,
+    74
+   ],
+   "hz": 2,
+   "index": 3,
+   "interval": 3,
+   "limit_s": 4200,
+   "max_pos_error": 0.0,
+   "max_pos_error_at": null,
+   "num_tol": 1e-09,
+   "openings_digest": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+   "pos_tol": 1e-05,
+   "rules_fingerprint": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+   "runs": {
+    "forward": {
+     "events": "ac240549610d630d8a4728c3930f2c67f2467f3696a90787c44342078d3e1eaf",
+     "final": "2308e4b16f789b77324aa15141c71a3f0d7c4fa08fe2b2f2385620a86f614727",
+     "initial": "49b5319d89195cd6d48c84c8e0c9795ec2977cbb471e1b9e109d847518484ed1"
+    },
+    "reverse": {
+     "events": "4ef19f6fa6269b9487a07363425ed79d328cbb66f31e0bf7fd071acc70ead4d4",
+     "final": "a94b31d7553ed43661acb360eace35ecadc51b6a0f9b0efed88bee67d615b3a3",
+     "initial": "30f1d1d69b4e54b67e3628d2d7a9788e2e53467c5fc1a267425644d323b795dd"
+    }
+   },
+   "source_sha256": "40c1e65fc31c0ff25282a5b2152ce103d006203e8a80ca3db685f9f129cf70b4",
+   "status": "matched",
+   "strategies": [
+    "balanced",
+    "rush",
+    "boom"
+   ],
+   "teams": [
+    null,
+    null,
+    null
+   ],
+   "terrain": "open",
+   "ticks_checked": 5329,
+   "time_s": 2664.5
+  }
+ ],
+ "schema": "sim.linux_traces.r8.v1",
+ "seed": 17,
+ "source": {
+  "commit": "a22f8ffa681d6daf8ac0f3d5b88aef45b3d2d331",
+  "mirror_probe_tool": "39a4666b348d507660d1fcd82efd3de82b22ecbf",
+  "openings_file": "4074f39a798bd4ce960e7486e5cf4bddd12c37f5",
+  "release_review_tool": "3e22043f94b454b6d118284b46ed8ed66723e56d",
+  "rules_file": "4c699c1d4f3f377ba74d858eabd220718d5ea013",
+  "sim_tree": "4308a6a0e7ea05bf6ea90742b78eade85f90ca5d",
+  "worktree_clean_for_sim": true
+ },
+ "stage": "linux8",
+ "training_updates": 0,
+ "windows_parity_claimed": false
+}
