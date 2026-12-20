@@ -244,14 +244,13 @@ class CivilizationStackingAndResearchOrderTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ambiguous civilization effect"):
             fx.unit_effects(deepcopy(doc), bad_trigger, index)
 
-    @unittest.expectedFailure
     def test_accounting_on_research_age_start_reconciliation(self):
-        """Defect #1: accounting._initial_techs omits civ.on_research age triggers added by World.__init__.
+        """Regression for Defect #1: accounting._initial_techs aligns civ.on_research age triggers with World.__init__.
 
         On rulesets where age techs have no global effects (such as sim/reference.json or
         sim/standard.json), starting at age>=2 with an age-triggered civ (as created by
-        sim_work_effects.unit_effects for Japanese) causes accounting.summarize() to fail
-        with techs_mismatch and breaks sim_work.trip().
+        sim_work_effects.unit_effects for Japanese) must reconcile cleanly in
+        accounting.summarize() and tools.sim_work.trip().
         """
         doc, cache, index = _boat_upgrade_fixture()
         updated, _ = w.boat_upgrades(doc, cache, index)
