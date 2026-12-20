@@ -134,6 +134,17 @@ class Board:
         return ((key in self.types and item.footprint > 0)
                 or any(n in done for n in producers(item, self.aliases)))
 
+    def _check_monotone(self, key):
+        if key in self.techs:
+            t = self.techs[key]
+            if any(e.cost or "seconds" in dict(e.multiply) or "seconds" in dict(e.add)
+                   for e in t.effects):
+                raise Unsupported("necessary research can change future cost or duration")
+            if any(self.types[a].footprint or self.types[b].footprint for a, b in t.upgrades):
+                raise Unsupported("necessary research converts buildings")
+        if not work(self.prices[key]):
+            raise Unsupported("non-positive action weight")
+
     def proofs(self, key, active=frozenset()):
         if key in self.initial:
             return (frozenset(),)
@@ -145,15 +156,7 @@ class Board:
             raise Unsupported("mobile prerequisite or producer")
         if key in self._proofs:
             return self._proofs[key]
-        if key in self.techs:
-            t = self.techs[key]
-            if any(e.cost or "seconds" in dict(e.multiply) or "seconds" in dict(e.add)
-                   for e in t.effects):
-                raise Unsupported("necessary research can change future cost or duration")
-            if any(self.types[a].footprint or self.types[b].footprint for a, b in t.upgrades):
-                raise Unsupported("necessary research converts buildings")
-        if not work(self.prices[key]):
-            raise Unsupported("non-positive action weight")
+        self._check_monotone(key)
         plans = (frozenset((key,)),)
         for gate in self.gates(key):
             if not gate.pending(self.initial):
@@ -178,8 +181,8 @@ class Board:
             raise ValueError("expected a mobile target in this profile")
         plans = self.proofs(name)
         for plan in plans:
-            if any(src == name for key in plan if key in self.techs
-                   for src, _ in self.techs[key].upgrades):
+            if any(src == name and dst not in self.disabled for key in plan if key in self.techs
+                   for src, dst in self.techs[key].upgrades):
                 raise Unsupported("mandatory technology replaces the target")
         return Task(self, name, plans)
 
@@ -229,7 +232,9 @@ class Task:
         """Exact first-action values. None means legal now but no affordable suffix."""
         stock = cost(stock)
         b = self.board
-        if any(not b.ready(k, b.initial, stock) for k in candidates):
+        if any(not b.ready(k, b.initial, stock)
+               or (k in b.types and not b.types[k].footprint and k != self.name)
+               for k in candidates):
             raise ValueError("illegal proposal")
         feasible = [row for row in self.plans if fits(row[1], stock)]
         if not feasible:
@@ -249,6 +254,11 @@ class Task:
             raise AssertionError("inconsistent static proof")
         values = {}
         for key in candidates:
+            b._check_monotone(key)
+            if (key in b.techs and any(src == self.name and dst not in b.disabled
+                                       for src, dst in b.techs[key].upgrades)):
+                values[key] = None
+                continue
             fee = b.prices[key]
             # A legal first action either belongs to this proof or must be paid once extra.
             score = None
