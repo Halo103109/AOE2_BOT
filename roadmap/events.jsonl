@@ -145,3 +145,4 @@
 {"date": "2026-12-20", "id": "RUST-02", "state": "doing", "note": "原生内核已接入。完整局核对在三席换边第 2764 拍发现一次绕障事件坐标末位差异。终局一致，逐事件一致性仍需复核。", "evidence": "sim/native/binding.md"}
 {"date": "2026-12-20", "id": "NUM-01", "state": "done", "note": "Build 188329 重新解码与缓存相同。136 个对象、108 项研究、31 条建筑时代形态共 3236 次字段比较通过，16 项动画延迟缺值等近似单列。", "evidence": "docs/sim-numeric.md"}
 {"date": "2026-12-20", "id": "NUM-02", "state": "doing", "note": "分岛正反向舱单核对一致。正在校验工种倍率、携带上限、维修支出和转岗工时。", "evidence": "docs/sim-numeric.md"}
+{"date": "2026-12-20", "id": "CORE-03", "state": "done", "note": "动态地形与林地回归通过。修复同拍放置地基后有城门授权席位使用旧通行图，Python 与实际 Rust 动态库验证房屋阻挡、农田通行及他席信息隔离。", "evidence": "sim/tests/test_passage.py"}
