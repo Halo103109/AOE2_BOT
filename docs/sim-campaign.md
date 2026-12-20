@@ -50,6 +50,18 @@
 - 96 个镜像对中，映射角色后所有已列指标一致，192 局均无命令拒绝。部分局面有寻路受阻，保留 `blocked`。这与逐拍物理状态完全相同是两个判据。每组原始存档都含开局和终态摘要、席位原始动作、观测统计、命令接收、射击、生产、死亡和策略变更。每次复核均比较完整文件解压后的字节。全部 192 局还跳过了控制器，按每席的原始指令重建全部事件与终态，逐局核对通过。
 - 记录中的用户家庭策略来自描述。这个场景没有原生弹道、海上科技树、完整地形、完整反攻政策、真实胜率或玩家行为标注。[射击时钟误差](sim-flight.md)和[短实测方案](sim-shot-calibration.md)仍适用。追击和反制的对手均未获得隐藏信息。
 
+## 两局对照复盘
+
+本机 `build/viewer/strait-pursuit.html` 和 `build/viewer/strait-reserve.html` 可直接离线打开。在裁判视角点击事件会暂停并跳到准确时刻。两局使用同一帝王基础档和同一开发种子，分别有 16 和 13 处标记。一个重点是观察登陆后长枪兵是否离开内线，是否进入舰船的有效火力区。
+
+切换席位会隐藏标记和额外时刻，但完整文件仍含全部视角。需要隔离信息时，使用 `--seat` 从源头单独导出。[复盘说明](../sim/viewer.md)列出了具体格式。这个命令在当前仓库运行，读取归档中的旧内核和轨迹，先比对摘要，再按已记录的指令和结算复核画面。只有公开仓库时可用下面的新开示例。
+
+```powershell
+py -3.11 -m tools.sim_campaign_view pursue build/viewer/strait-pursuit.html --check
+py -3.11 -m tools.sim_campaign_view reserve build/viewer/strait-reserve.html --check
+py -3.11 -m tools.sim_campaign_view reserve build/viewer/only-defender.html --seat 2
+```
+
 ## 本地运行
 
 复核历史摘要时从 [44c85e2](https://github.com/Halo103109/AOE2_BOT/tree/44c85e26d13f604eeb670d811d84f36cfb3b2b9d) 的根目录执行。后来添加的按席资源编号会改变原始指令和终态摘要。新开实验可直接在当前版本的空目录运行。已有记录加 `--verify`，新实验用未占用目录。原始操作记录属于模拟数据，留在本机 `build/study-inputs/campaign-v1/`，两种条件的公开报告只含统计和摘要。`--replay` 同时检查独立指令重放。先导只跑追击和内线两项。使用本机档时给指令追加 `--rules build/study-inputs/landing-v1/imperial.rules.json`，无需启动游戏。

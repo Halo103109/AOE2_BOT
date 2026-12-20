@@ -82,3 +82,6 @@
 {"date": "2026-12-20", "id": "SIM-14", "state": "done", "note": "资源按本席目击先后发号，隐藏矿点不改变树木、田地或采集命令。情景标签、分支和同号异资源均通过。", "evidence": "sim/tests/test_resources.py"}
 {"date": "2026-12-20", "id": "SIM-15", "state": "done", "note": "标准库适配器覆盖竞技场、多人对局和手工场景。734 条观察、278 条教师指令，三席 304 轮与直接运行终态一致。", "evidence": "docs/sim-env.md"}
 {"date": "2026-12-20", "id": "SEA-08", "state": "doing", "note": "冻结四种分支和六组战局。进入港区且已有运输船时复制同一状态，对照收尾搜索、海军优先和提前支付陆军支援。使用已知开发种子。", "evidence": "experiments/inland/protocol-v1.json"}
+{"date": "2026-12-20", "id": "ARCH-03", "state": "doing", "note": "已识别海陆先导、私有联合决策、训练输入和浏览页缺口。扩充本机清单，待最终恢复。", "evidence": "docs/study-archive.md"}
+{"date": "2026-12-20", "id": "SIM-16", "state": "doing", "note": "初步对照发现造厂预留和可行选址会相互限制，另测多方对战及独立种子。"}
+{"date": "2026-12-20", "id": "SEA-09", "state": "done", "note": "按原记录重建 425 和 907 帧，16 和 13 个裁判事件可定位。两局单席导出及桌面和窄屏交互均已验证。", "evidence": "docs/sim-campaign.md"}
