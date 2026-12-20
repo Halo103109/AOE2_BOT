@@ -1,0 +1,1742 @@
+{
+ "schema": "sim_completeness.coast_r8.v1",
+ "engine_commit": "a22f8ffa681d6daf8ac0f3d5b88aef45b3d2d331",
+ "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+ "rules_calibrated": false,
+ "command": "python3 -E -S -B -m tools.sim_coast_chain --variants all --seeds 29,41,53,67,79 --mirror --output <new.json>",
+ "hz": 4,
+ "limit_s": 250.0,
+ "seeds": [
+  29,
+  41,
+  53,
+  67,
+  79
+ ],
+ "mirrors": [
+  false,
+  true
+ ],
+ "variants": [
+  "baseline",
+  "port_switch",
+  "no_fort",
+  "no_blockade",
+  "no_bombard",
+  "no_alt_cove"
+ ],
+ "total_runs": 60,
+ "all_accounting_ok": true,
+ "rejected_orders_total": 0,
+ "runs_sha256": "3b724ddca141a4d0b06e76244a50cea8c1ae0a2e98dc042891d67fb6cae56385",
+ "rerun_runs_sha256_equal": true,
+ "prior_doc_runs_sha256": {
+  "value": "743d4e66be30d0b1fe38104eeb98976c1d17a54fd325f38bb8ba4f01fcf6a86d",
+  "doc_commit": "5241e30",
+  "reproduced_at_doc_commit": true,
+  "fields_differing_vs_this_commit": {
+   "final_checksum": 60
+  },
+  "summary_equal": true,
+  "trace_sha256_equal_runs": 60,
+  "cause_commit": "b418109",
+  "cause": "sim/dropoff.select_dropoff clears blocked/path_goal/path after a successful delivery; World.checksum includes unit state, no event changes. Removing only that hunk in a scratch copy restored the old final_checksum for baseline, no_fort and no_alt_cove (seed 41, forward)."
+ },
+ "checks": {
+  "expected_untriggered_set": {
+   "runs": 60,
+   "failed": 0
+  },
+  "untriggered_start_null": {
+   "runs": 60,
+   "failed": 0
+  },
+  "triggered_count": {
+   "runs": 60,
+   "failed": 0
+  },
+  "stall_split": {
+   "runs": 60,
+   "failed": 0
+  },
+  "other_stalled_zero": {
+   "runs": 60,
+   "failed": 0
+  },
+  "congested_ge_sealed": {
+   "runs": 60,
+   "failed": 0
+  },
+  "blockade_iff_sealed_stall": {
+   "runs": 60,
+   "failed": 0
+  },
+  "sealed_le_completed": {
+   "runs": 60,
+   "failed": 0
+  },
+  "stall_after_seal": {
+   "runs": 50,
+   "failed": 0
+  },
+  "unblock_releases_sealed_ship": {
+   "runs": 40,
+   "failed": 0
+  },
+  "unblock_after_stall": {
+   "runs": 40,
+   "failed": 0
+  },
+  "release_start_min": {
+   "runs": 60,
+   "failed": 0
+  },
+  "survival_window_partition": {
+   "runs": 60,
+   "failed": 0
+  },
+  "fort_loss_split": {
+   "runs": 60,
+   "failed": 0
+  },
+  "fort_kills_ge_infort_by_fort": {
+   "runs": 60,
+   "failed": 0
+  },
+  "bombard_damage_split": {
+   "runs": 60,
+   "failed": 0
+  },
+  "bombard_destroyed_le_damaged": {
+   "runs": 60,
+   "failed": 0
+  },
+  "accounting_ok": {
+   "runs": 60,
+   "failed": 0
+  },
+  "rejected_zero": {
+   "runs": 60,
+   "failed": 0
+  },
+  "commands_by_seat_sum": {
+   "runs": 60,
+   "failed": 0
+  },
+  "ledger_identity_stock=init+delivered-spent": {
+   "runs": 120,
+   "failed": 0
+  },
+  "stock_nonnegative": {
+   "runs": 120,
+   "failed": 0
+  },
+  "switch_after_confirmed_blockade": {
+   "runs": 10,
+   "failed": 0
+  },
+  "no_fort_zero": {
+   "runs": 10,
+   "failed": 0
+  },
+  "noblk_zero": {
+   "runs": 10,
+   "failed": 0
+  },
+  "no_bombard_zero": {
+   "runs": 10,
+   "failed": 0
+  },
+  "no_alt_cove_no_build": {
+   "runs": 10,
+   "failed": 0
+  },
+  "shared_snapshot_initial_checksum": {
+   "runs": 10,
+   "failed": 0
+  }
+ },
+ "mirror_pairs": 30,
+ "mirror_fields_compared": [
+  "stages",
+  "lure",
+  "channel",
+  "blockade",
+  "release",
+  "bombard",
+  "economy_ledger",
+  "commands"
+ ],
+ "mirror_field_diffs_total": 0,
+ "summary": {
+  "baseline": {
+   "runs": 10,
+   "mirror_pairs": 5,
+   "accounting_ok_runs": 10,
+   "rejected_orders_total": 0,
+   "stage_triggered": {
+    "shore_lure": 10,
+    "channel_contest": 10,
+    "port_blockade": 10,
+    "release_or_switch": 10,
+    "shore_bombard": 10
+   },
+   "stage_start_s": {
+    "shore_lure": [
+     4.8,
+     10
+    ],
+    "channel_contest": [
+     42.2,
+     10
+    ],
+    "port_blockade": [
+     58.55,
+     10
+    ],
+    "release_or_switch": [
+     108.4,
+     10
+    ],
+    "shore_bombard": [
+     175.25,
+     10
+    ]
+   },
+   "release_modes": {
+    "unblock": 10
+   },
+   "mean_fort_damage": 272.0,
+   "mean_losses_in_fort_range": 3,
+   "mean_channel_defender_held_s": 174.2,
+   "mean_blockade_sealed_s": 41.6,
+   "mean_completed_unlaunched": 1,
+   "mean_stalled_completed_s": 18.4,
+   "mean_sealed_stalled_s": 18.4,
+   "mean_other_stalled_s": 0.0,
+   "mean_berths_congested_s": 51.35,
+   "mean_peak_stalled_queue_depth": 2,
+   "mean_post_release_launched": 4,
+   "mean_post_release_exited": 4,
+   "mean_post_release_survived": 3,
+   "mean_post_release_alive_end": 4,
+   "mean_bombard_damage_structures": 1589.4,
+   "mean_bombard_structures_destroyed": 2,
+   "mirror_diffs": {
+    "stages": 0,
+    "fort_range_losses": 0,
+    "completed_unlaunched": 0,
+    "bombard_destroyed": 0
+   }
+  },
+  "port_switch": {
+   "runs": 10,
+   "mirror_pairs": 5,
+   "accounting_ok_runs": 10,
+   "rejected_orders_total": 0,
+   "stage_triggered": {
+    "shore_lure": 10,
+    "channel_contest": 10,
+    "port_blockade": 10,
+    "release_or_switch": 10,
+    "shore_bombard": 10
+   },
+   "stage_start_s": {
+    "shore_lure": [
+     4.8,
+     10
+    ],
+    "channel_contest": [
+     42.2,
+     10
+    ],
+    "port_blockade": [
+     58.55,
+     10
+    ],
+    "release_or_switch": [
+     100.0,
+     10
+    ],
+    "shore_bombard": [
+     173.25,
+     10
+    ]
+   },
+   "release_modes": {
+    "both": 10
+   },
+   "mean_fort_damage": 272.0,
+   "mean_losses_in_fort_range": 3,
+   "mean_channel_defender_held_s": 211.75,
+   "mean_blockade_sealed_s": 170.35,
+   "mean_completed_unlaunched": 1,
+   "mean_stalled_completed_s": 141.0,
+   "mean_sealed_stalled_s": 141.0,
+   "mean_other_stalled_s": 0.0,
+   "mean_berths_congested_s": 183.45,
+   "mean_peak_stalled_queue_depth": 2,
+   "mean_post_release_launched": 2,
+   "mean_post_release_exited": 1,
+   "mean_post_release_survived": 1.2,
+   "mean_post_release_alive_end": 2,
+   "mean_bombard_damage_structures": 1517.6,
+   "mean_bombard_structures_destroyed": 2,
+   "mirror_diffs": {
+    "stages": 0,
+    "fort_range_losses": 0,
+    "completed_unlaunched": 0,
+    "bombard_destroyed": 0
+   }
+  },
+  "no_fort": {
+   "runs": 10,
+   "mirror_pairs": 5,
+   "accounting_ok_runs": 10,
+   "rejected_orders_total": 0,
+   "stage_triggered": {
+    "shore_lure": 0,
+    "channel_contest": 10,
+    "port_blockade": 10,
+    "release_or_switch": 10,
+    "shore_bombard": 10
+   },
+   "stage_start_s": {
+    "shore_lure": [
+     null,
+     0
+    ],
+    "channel_contest": [
+     85.75,
+     10
+    ],
+    "port_blockade": [
+     121.85,
+     10
+    ],
+    "release_or_switch": [
+     148.1,
+     10
+    ],
+    "shore_bombard": [
+     174.05,
+     10
+    ]
+   },
+   "release_modes": {
+    "unblock": 10
+   },
+   "mean_fort_damage": 0.0,
+   "mean_losses_in_fort_range": 0,
+   "mean_channel_defender_held_s": 112.0,
+   "mean_blockade_sealed_s": 23.9,
+   "mean_completed_unlaunched": 1,
+   "mean_stalled_completed_s": 13.1,
+   "mean_sealed_stalled_s": 13.1,
+   "mean_other_stalled_s": 0.0,
+   "mean_berths_congested_s": 33.3,
+   "mean_peak_stalled_queue_depth": 2,
+   "mean_post_release_launched": 2.8,
+   "mean_post_release_exited": 2.8,
+   "mean_post_release_survived": 2.6,
+   "mean_post_release_alive_end": 2.8,
+   "mean_bombard_damage_structures": 1602.8,
+   "mean_bombard_structures_destroyed": 2,
+   "mirror_diffs": {
+    "stages": 0,
+    "fort_range_losses": 0,
+    "completed_unlaunched": 0,
+    "bombard_destroyed": 0
+   }
+  },
+  "no_blockade": {
+   "runs": 10,
+   "mirror_pairs": 5,
+   "accounting_ok_runs": 10,
+   "rejected_orders_total": 0,
+   "stage_triggered": {
+    "shore_lure": 10,
+    "channel_contest": 10,
+    "port_blockade": 0,
+    "release_or_switch": 0,
+    "shore_bombard": 10
+   },
+   "stage_start_s": {
+    "shore_lure": [
+     4.8,
+     10
+    ],
+    "channel_contest": [
+     42.2,
+     10
+    ],
+    "port_blockade": [
+     null,
+     0
+    ],
+    "release_or_switch": [
+     null,
+     0
+    ],
+    "shore_bombard": [
+     174.25,
+     10
+    ]
+   },
+   "release_modes": {
+    "none": 10
+   },
+   "mean_fort_damage": 272.0,
+   "mean_losses_in_fort_range": 3,
+   "mean_channel_defender_held_s": 190.1,
+   "mean_blockade_sealed_s": 0.0,
+   "mean_completed_unlaunched": 0,
+   "mean_stalled_completed_s": 0.0,
+   "mean_sealed_stalled_s": 0.0,
+   "mean_other_stalled_s": 0.0,
+   "mean_berths_congested_s": 0.0,
+   "mean_peak_stalled_queue_depth": 0,
+   "mean_post_release_launched": 0,
+   "mean_post_release_exited": 0,
+   "mean_post_release_survived": 0,
+   "mean_post_release_alive_end": 0,
+   "mean_bombard_damage_structures": 1605.0,
+   "mean_bombard_structures_destroyed": 2,
+   "mirror_diffs": {
+    "stages": 0,
+    "fort_range_losses": 0,
+    "completed_unlaunched": 0,
+    "bombard_destroyed": 0
+   }
+  },
+  "no_bombard": {
+   "runs": 10,
+   "mirror_pairs": 5,
+   "accounting_ok_runs": 10,
+   "rejected_orders_total": 0,
+   "stage_triggered": {
+    "shore_lure": 10,
+    "channel_contest": 10,
+    "port_blockade": 10,
+    "release_or_switch": 10,
+    "shore_bombard": 0
+   },
+   "stage_start_s": {
+    "shore_lure": [
+     4.8,
+     10
+    ],
+    "channel_contest": [
+     42.2,
+     10
+    ],
+    "port_blockade": [
+     58.55,
+     10
+    ],
+    "release_or_switch": [
+     108.4,
+     10
+    ],
+    "shore_bombard": [
+     null,
+     0
+    ]
+   },
+   "release_modes": {
+    "unblock": 10
+   },
+   "mean_fort_damage": 272.0,
+   "mean_losses_in_fort_range": 3,
+   "mean_channel_defender_held_s": 92.95,
+   "mean_blockade_sealed_s": 41.6,
+   "mean_completed_unlaunched": 1,
+   "mean_stalled_completed_s": 18.4,
+   "mean_sealed_stalled_s": 18.4,
+   "mean_other_stalled_s": 0.0,
+   "mean_berths_congested_s": 51.35,
+   "mean_peak_stalled_queue_depth": 2,
+   "mean_post_release_launched": 4,
+   "mean_post_release_exited": 4,
+   "mean_post_release_survived": 3,
+   "mean_post_release_alive_end": 4,
+   "mean_bombard_damage_structures": 0.0,
+   "mean_bombard_structures_destroyed": 0,
+   "mirror_diffs": {
+    "stages": 0,
+    "fort_range_losses": 0,
+    "completed_unlaunched": 0,
+    "bombard_destroyed": 0
+   }
+  },
+  "no_alt_cove": {
+   "runs": 10,
+   "mirror_pairs": 5,
+   "accounting_ok_runs": 10,
+   "rejected_orders_total": 0,
+   "stage_triggered": {
+    "shore_lure": 10,
+    "channel_contest": 10,
+    "port_blockade": 10,
+    "release_or_switch": 0,
+    "shore_bombard": 10
+   },
+   "stage_start_s": {
+    "shore_lure": [
+     4.8,
+     10
+    ],
+    "channel_contest": [
+     42.2,
+     10
+    ],
+    "port_blockade": [
+     58.55,
+     10
+    ],
+    "release_or_switch": [
+     null,
+     0
+    ],
+    "shore_bombard": [
+     173.25,
+     10
+    ]
+   },
+   "release_modes": {
+    "none": 10
+   },
+   "mean_fort_damage": 272.0,
+   "mean_losses_in_fort_range": 3,
+   "mean_channel_defender_held_s": 211.75,
+   "mean_blockade_sealed_s": 183.45,
+   "mean_completed_unlaunched": 1,
+   "mean_stalled_completed_s": 160.25,
+   "mean_sealed_stalled_s": 160.25,
+   "mean_other_stalled_s": 0.0,
+   "mean_berths_congested_s": 183.45,
+   "mean_peak_stalled_queue_depth": 2,
+   "mean_post_release_launched": 0,
+   "mean_post_release_exited": 0,
+   "mean_post_release_survived": 0,
+   "mean_post_release_alive_end": 0,
+   "mean_bombard_damage_structures": 1515.6,
+   "mean_bombard_structures_destroyed": 2,
+   "mirror_diffs": {
+    "stages": 0,
+    "fort_range_losses": 0,
+    "completed_unlaunched": 0,
+    "bombard_destroyed": 0
+   }
+  }
+ },
+ "paired_vs_baseline": {
+  "port_switch": {
+   "defender_warship_losses": {
+    "mean": -2.8,
+    "min": -3,
+    "max": -2,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "channel_defender_held_s": {
+    "mean": 37.55,
+    "min": 35.75,
+    "max": 39.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "blockade_sealed_s": {
+    "mean": 128.75,
+    "min": 128.25,
+    "max": 129.5,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "sealed_stalled_s": {
+    "mean": 122.6,
+    "min": 120.25,
+    "max": 125.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "berths_congested_s": {
+    "mean": 132.1,
+    "min": 130.0,
+    "max": 133.5,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "release_start_s": {
+    "mean": -8.4,
+    "min": -9.0,
+    "max": -7.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_launched": {
+    "mean": -2,
+    "min": -2,
+    "max": -2,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_exited": {
+    "mean": -3,
+    "min": -3,
+    "max": -3,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_survived": {
+    "mean": -1.8,
+    "min": -2,
+    "max": -1,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_start_s": {
+    "mean": -2.0,
+    "min": -2.0,
+    "max": -2.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_damage_structures": {
+    "mean": -71.8,
+    "min": -74.0,
+    "max": -69.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "attacker_spent_wood": {
+    "mean": 60,
+    "min": 60,
+    "max": 60,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "attacker_spent_gold": {
+    "mean": -30,
+    "min": -30,
+    "max": -30,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "commands_issued": {
+    "mean": -7.4,
+    "min": -9,
+    "max": -6,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "attacker_build_orders": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "train_orders": {
+    "mean": -1,
+    "min": -1,
+    "max": -1,
+    "pairs": 10,
+    "null_pairs": 0
+   }
+  },
+  "no_fort": {
+   "fort_damage": {
+    "mean": -272.0,
+    "min": -280.0,
+    "max": -270.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "losses_in_fort_range": {
+    "mean": -3,
+    "min": -3,
+    "max": -3,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "fort_kills": {
+    "mean": -3,
+    "min": -3,
+    "max": -3,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "attacker_warship_losses": {
+    "mean": 0.4,
+    "min": 0,
+    "max": 1,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "channel_start_s": {
+    "mean": 43.55,
+    "min": 37.25,
+    "max": 56.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "channel_defender_held_s": {
+    "mean": -62.2,
+    "min": -73.0,
+    "max": -41.5,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "blockade_start_s": {
+    "mean": 63.3,
+    "min": 56.5,
+    "max": 66.5,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "blockade_sealed_s": {
+    "mean": -17.7,
+    "min": -31.5,
+    "max": 10.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "sealed_stalled_s": {
+    "mean": -5.3,
+    "min": -18.0,
+    "max": 22.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "berths_congested_s": {
+    "mean": -18.05,
+    "min": -29.75,
+    "max": 2.25,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "release_start_s": {
+    "mean": 39.7,
+    "min": 27.0,
+    "max": 67.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_launched": {
+    "mean": -1.2,
+    "min": -2,
+    "max": -1,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_exited": {
+    "mean": -1.2,
+    "min": -2,
+    "max": -1,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_survived": {
+    "mean": -0.4,
+    "min": -1,
+    "max": 0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_start_s": {
+    "mean": -1.2,
+    "min": -2.0,
+    "max": 0.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_damage_structures": {
+    "mean": 13.4,
+    "min": 7.0,
+    "max": 17.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "commands_issued": {
+    "mean": 11.2,
+    "min": 6,
+    "max": 18,
+    "pairs": 10,
+    "null_pairs": 0
+   }
+  },
+  "no_blockade": {
+   "defender_warship_losses": {
+    "mean": -4,
+    "min": -4,
+    "max": -4,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "channel_defender_held_s": {
+    "mean": 15.9,
+    "min": 13.75,
+    "max": 18.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "blockade_start_s": {
+    "mean": null,
+    "min": null,
+    "max": null,
+    "pairs": 0,
+    "null_pairs": 10
+   },
+   "blockade_sealed_s": {
+    "mean": -41.6,
+    "min": -42.75,
+    "max": -40.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "sealed_stalled_s": {
+    "mean": -18.4,
+    "min": -19.0,
+    "max": -17.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "berths_congested_s": {
+    "mean": -51.35,
+    "min": -53.25,
+    "max": -49.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "release_start_s": {
+    "mean": null,
+    "min": null,
+    "max": null,
+    "pairs": 0,
+    "null_pairs": 10
+   },
+   "post_release_launched": {
+    "mean": -4,
+    "min": -4,
+    "max": -4,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_exited": {
+    "mean": -4,
+    "min": -4,
+    "max": -4,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_survived": {
+    "mean": -3,
+    "min": -3,
+    "max": -3,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_start_s": {
+    "mean": -1.0,
+    "min": -1.0,
+    "max": -1.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_damage_structures": {
+    "mean": 15.6,
+    "min": 15.0,
+    "max": 17.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "commands_issued": {
+    "mean": -13.8,
+    "min": -16,
+    "max": -11,
+    "pairs": 10,
+    "null_pairs": 0
+   }
+  },
+  "no_bombard": {
+   "defender_warship_losses": {
+    "mean": 1,
+    "min": 1,
+    "max": 1,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "channel_defender_held_s": {
+    "mean": -81.25,
+    "min": -81.25,
+    "max": -81.25,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_start_s": {
+    "mean": null,
+    "min": null,
+    "max": null,
+    "pairs": 0,
+    "null_pairs": 10
+   },
+   "bombard_damage_structures": {
+    "mean": -1589.4,
+    "min": -1590.0,
+    "max": -1588.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_structures_destroyed": {
+    "mean": -2,
+    "min": -2,
+    "max": -2,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "defender_spent_wood": {
+    "mean": -110,
+    "min": -110,
+    "max": -110,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "defender_spent_gold": {
+    "mean": -120,
+    "min": -120,
+    "max": -120,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "defender_cannon_galleons_trained": {
+    "mean": -1,
+    "min": -1,
+    "max": -1,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "commands_issued": {
+    "mean": 10.4,
+    "min": 10,
+    "max": 11,
+    "pairs": 10,
+    "null_pairs": 0
+   }
+  },
+  "no_alt_cove": {
+   "defender_warship_losses": {
+    "mean": -4,
+    "min": -4,
+    "max": -4,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "channel_defender_held_s": {
+    "mean": 37.55,
+    "min": 35.75,
+    "max": 39.75,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "blockade_sealed_s": {
+    "mean": 141.85,
+    "min": 141.25,
+    "max": 142.5,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "sealed_stalled_s": {
+    "mean": 141.85,
+    "min": 141.25,
+    "max": 142.5,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "berths_congested_s": {
+    "mean": 132.1,
+    "min": 130.0,
+    "max": 133.5,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "release_start_s": {
+    "mean": null,
+    "min": null,
+    "max": null,
+    "pairs": 0,
+    "null_pairs": 10
+   },
+   "post_release_launched": {
+    "mean": -4,
+    "min": -4,
+    "max": -4,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_exited": {
+    "mean": -4,
+    "min": -4,
+    "max": -4,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "post_release_survived": {
+    "mean": -3,
+    "min": -3,
+    "max": -3,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_start_s": {
+    "mean": -2.0,
+    "min": -2.0,
+    "max": -2.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "bombard_damage_structures": {
+    "mean": -73.8,
+    "min": -75.0,
+    "max": -71.0,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "attacker_spent_wood": {
+    "mean": -270,
+    "min": -270,
+    "max": -270,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "attacker_spent_gold": {
+    "mean": -90,
+    "min": -90,
+    "max": -90,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "commands_issued": {
+    "mean": -24.4,
+    "min": -26,
+    "max": -23,
+    "pairs": 10,
+    "null_pairs": 0
+   },
+   "train_orders": {
+    "mean": -3,
+    "min": -3,
+    "max": -3,
+    "pairs": 10,
+    "null_pairs": 0
+   }
+  }
+ },
+ "runs": [
+  {
+   "variant": "baseline",
+   "seed": 29,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "c2a881a9c20457f1",
+   "final": "90ab92dc8e1b1b7f"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 29,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "9facd2fe315f2253",
+   "final": "826e119c6ac7b520"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 29,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "87933b619f6e9660",
+   "final": "552c15bb56282654"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 29,
+   "reverse": false,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "46b2aba184e866c8",
+   "final": "aab5c3b1c2ce94a1"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 29,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "aa65e5a1d1d2b9eb",
+   "final": "4bb83fd84975e1da"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 29,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "5b44034df861b19e",
+   "final": "19a3ba203107283b"
+  },
+  {
+   "variant": "baseline",
+   "seed": 29,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "73447dc8b57752a2",
+   "final": "99518f72108a03f8"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 29,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "0b306b19acac796f",
+   "final": "e0f0c32c909abf34"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 29,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "2b79017af2c74bb9",
+   "final": "185821cc9b61bc28"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 29,
+   "reverse": true,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "dd8f8ef00d40dd03",
+   "final": "a09381e54a370583"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 29,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "ea47074b05c37a7d",
+   "final": "683d89b0ee1799af"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 29,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "a7e7a28ba81d876c",
+   "final": "96e7af53be1f1c68"
+  },
+  {
+   "variant": "baseline",
+   "seed": 41,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "4f85713e7221a637",
+   "final": "6aa051599a2366bd"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 41,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "cf127623032c8da6",
+   "final": "f4d66ebf930c78f8"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 41,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "08ac1296df29374d",
+   "final": "20f6199e5cfbe76b"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 41,
+   "reverse": false,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "656f1f49293d3fc4",
+   "final": "0e5aed38aa3a07b1"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 41,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "4344e359de197a60",
+   "final": "ea52b252df8eb34f"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 41,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "737fc4211a9f5356",
+   "final": "8db174cc0c964ccf"
+  },
+  {
+   "variant": "baseline",
+   "seed": 41,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "25c6bd4ed426966b",
+   "final": "b3de8750daf77462"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 41,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "4cc4f7f5d0c2dfba",
+   "final": "b53bbe87f050a9c2"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 41,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "1500c9c805a2e5ee",
+   "final": "b5138d7fcd93a26e"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 41,
+   "reverse": true,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "ccabca4b86fa2f33",
+   "final": "fa50ca4ffe62c9ee"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 41,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "ab7d8c893792c323",
+   "final": "04998ec1efba30fc"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 41,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "2ba5c5d0b019e3c7",
+   "final": "34b08d9700fb2082"
+  },
+  {
+   "variant": "baseline",
+   "seed": 53,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "2218ecc1906cd696",
+   "final": "4b6a5326afe6d59a"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 53,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "841dd3f12f1aafa3",
+   "final": "4f53e4b9e31d6fa6"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 53,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "6191ed0b2ecbe30f",
+   "final": "702c5a86f2dd1150"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 53,
+   "reverse": false,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "b03c7dbe7a6785ae",
+   "final": "1774db34251778aa"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 53,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "1c1fedfe9cc7151f",
+   "final": "c035e1b3a8234ef4"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 53,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "f7770a65571f1f48",
+   "final": "caa0a38499f82100"
+  },
+  {
+   "variant": "baseline",
+   "seed": 53,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "ae8374ccba73c033",
+   "final": "c961694480e1c34d"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 53,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "515dc8cbc8cc0598",
+   "final": "a368977b2b33d95d"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 53,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "9d373d28325fb5f4",
+   "final": "3f58f8f1586ad7e7"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 53,
+   "reverse": true,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "1a696e952ba37071",
+   "final": "01927d7ba4f1572d"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 53,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "b60930f5ae9fb847",
+   "final": "8533c2afe6580ea0"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 53,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "0143fca5bdf88375",
+   "final": "b025bf8b94df1b59"
+  },
+  {
+   "variant": "baseline",
+   "seed": 67,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "22338721af128a00",
+   "final": "3484a248d33db457"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 67,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "322e9151a4a4faff",
+   "final": "ae080eb65f85919a"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 67,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "0ed4deacefea118f",
+   "final": "ccd29c6508374077"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 67,
+   "reverse": false,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "0ec2e88def721d39",
+   "final": "018941a26869407f"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 67,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "9e115dfc9b8f76d9",
+   "final": "2eac1ed948acaf95"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 67,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "e3949daf0e600701",
+   "final": "8ef9308a5e049e57"
+  },
+  {
+   "variant": "baseline",
+   "seed": 67,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "e4855011796293be",
+   "final": "2caff107225af5f9"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 67,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "6213665859319404",
+   "final": "8e61052b458054f9"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 67,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "0ceb8dc4e07b28ce",
+   "final": "8dd089e33aa2f952"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 67,
+   "reverse": true,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "ba989a41a943ad8e",
+   "final": "839471aa8d70d6bb"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 67,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "be5b832576102816",
+   "final": "de8b1517fa68a443"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 67,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "cb23ebeb8176ed8d",
+   "final": "526305095c2a5814"
+  },
+  {
+   "variant": "baseline",
+   "seed": 79,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "5ab56b83bec183ab",
+   "final": "d908ea37334bcaa8"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 79,
+   "reverse": false,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "0cb0e0b00e4b6c09",
+   "final": "56194ad2348b374e"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 79,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "152273e910c4fbe8",
+   "final": "fc17cb8c935a7156"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 79,
+   "reverse": false,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "a39ecd38135aadb6",
+   "final": "f859e07b8f222134"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 79,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "0a2305ce481ac6e1",
+   "final": "f79372aa8731904d"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 79,
+   "reverse": false,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "bb380e3d6469c64a",
+   "final": "e5b7302a0d0b4b0f"
+  },
+  {
+   "variant": "baseline",
+   "seed": 79,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "unblock",
+   "trace": "b7349ab43fddb431",
+   "final": "6413f11e79ac90b2"
+  },
+  {
+   "variant": "port_switch",
+   "seed": 79,
+   "reverse": true,
+   "triggered": 5,
+   "mode": "both",
+   "trace": "2638f05574adf73f",
+   "final": "a4e842d438d07915"
+  },
+  {
+   "variant": "no_fort",
+   "seed": 79,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "8e51e19853b79fbb",
+   "final": "e4d6e252bffc2138"
+  },
+  {
+   "variant": "no_blockade",
+   "seed": 79,
+   "reverse": true,
+   "triggered": 3,
+   "mode": "none",
+   "trace": "ca135ea62589a04a",
+   "final": "72c3673e1ba260d6"
+  },
+  {
+   "variant": "no_bombard",
+   "seed": 79,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "unblock",
+   "trace": "19cbf18a444133a7",
+   "final": "4b0d2299943e23d5"
+  },
+  {
+   "variant": "no_alt_cove",
+   "seed": 79,
+   "reverse": true,
+   "triggered": 4,
+   "mode": "none",
+   "trace": "3757419b7a2ab34c",
+   "final": "3d3b37e203a6d14c"
+  }
+ ],
+ "view_replay_seed41_forward": {
+  "call": "tools.sim_coast_view.capture_chain(ChainConfig(variant, seed=41), every=2) + sim.viewer.render in memory; no file written",
+  "rows": [
+   {
+    "variant": "baseline",
+    "summary_equal_run_chain": true,
+    "summary_diff_keys": [],
+    "trace_sha256": "4f85713e7221a637",
+    "frames": 130,
+    "markers": 6,
+    "marker_labels": [
+     "岸堡诱船开火@4.75s",
+     "舰队抢占航道@42s",
+     "泊位占满封港@58.5s",
+     "完工排队阻塞@90s",
+     "主港解封放行@107.75s",
+     "炮舰岸轰命中@175.25s"
+    ],
+    "triggered_stages": [
+     "channel_contest",
+     "port_blockade",
+     "release_or_switch",
+     "shore_bombard",
+     "shore_lure"
+    ],
+    "marked_stages_equal_triggered": true,
+    "unmarked_stage_starts": [],
+    "marker_issues": [],
+    "html_bytes_in_memory": 1672423,
+    "html_sha256_prefix": "e073dd2954b3"
+   },
+   {
+    "variant": "port_switch",
+    "summary_equal_run_chain": true,
+    "summary_diff_keys": [],
+    "trace_sha256": "cf127623032c8da6",
+    "frames": 129,
+    "markers": 8,
+    "marker_labels": [
+     "岸堡诱船开火@4.75s",
+     "舰队抢占航道@42s",
+     "泊位占满封港@58.5s",
+     "完工排队阻塞@90s",
+     "换口建备用坞@100s",
+     "炮舰岸轰命中@173.25s",
+     "备用港首舰出港@186s",
+     "主港解封放行@228s"
+    ],
+    "triggered_stages": [
+     "channel_contest",
+     "port_blockade",
+     "release_or_switch",
+     "shore_bombard",
+     "shore_lure"
+    ],
+    "marked_stages_equal_triggered": true,
+    "unmarked_stage_starts": [],
+    "marker_issues": [],
+    "html_bytes_in_memory": 1768387,
+    "html_sha256_prefix": "d383e066ca39"
+   },
+   {
+    "variant": "no_fort",
+    "summary_equal_run_chain": true,
+    "summary_diff_keys": [],
+    "trace_sha256": "08ac1296df29374d",
+    "frames": 131,
+    "markers": 5,
+    "marker_labels": [
+     "舰队抢占航道@79.25s",
+     "泊位占满封港@120.5s",
+     "完工排队阻塞@135s",
+     "主港解封放行@137s",
+     "炮舰岸轰命中@175.25s"
+    ],
+    "triggered_stages": [
+     "channel_contest",
+     "port_blockade",
+     "release_or_switch",
+     "shore_bombard"
+    ],
+    "marked_stages_equal_triggered": true,
+    "unmarked_stage_starts": [],
+    "marker_issues": [],
+    "html_bytes_in_memory": 1636495,
+    "html_sha256_prefix": "f96e23e98969"
+   },
+   {
+    "variant": "no_blockade",
+    "summary_equal_run_chain": true,
+    "summary_diff_keys": [],
+    "trace_sha256": "656f1f49293d3fc4",
+    "frames": 128,
+    "markers": 3,
+    "marker_labels": [
+     "岸堡诱船开火@4.75s",
+     "舰队抢占航道@42s",
+     "炮舰岸轰命中@174.25s"
+    ],
+    "triggered_stages": [
+     "channel_contest",
+     "shore_bombard",
+     "shore_lure"
+    ],
+    "marked_stages_equal_triggered": true,
+    "unmarked_stage_starts": [],
+    "marker_issues": [],
+    "html_bytes_in_memory": 1744070,
+    "html_sha256_prefix": "38757e2af54d"
+   },
+   {
+    "variant": "no_bombard",
+    "summary_equal_run_chain": true,
+    "summary_diff_keys": [],
+    "trace_sha256": "4344e359de197a60",
+    "frames": 129,
+    "markers": 5,
+    "marker_labels": [
+     "岸堡诱船开火@4.75s",
+     "舰队抢占航道@42s",
+     "泊位占满封港@58.5s",
+     "完工排队阻塞@90s",
+     "主港解封放行@107.75s"
+    ],
+    "triggered_stages": [
+     "channel_contest",
+     "port_blockade",
+     "release_or_switch",
+     "shore_lure"
+    ],
+    "marked_stages_equal_triggered": true,
+    "unmarked_stage_starts": [],
+    "marker_issues": [],
+    "html_bytes_in_memory": 1621138,
+    "html_sha256_prefix": "d26be7d16c2b"
+   },
+   {
+    "variant": "no_alt_cove",
+    "summary_equal_run_chain": true,
+    "summary_diff_keys": [],
+    "trace_sha256": "737fc4211a9f5356",
+    "frames": 129,
+    "markers": 5,
+    "marker_labels": [
+     "岸堡诱船开火@4.75s",
+     "舰队抢占航道@42s",
+     "泊位占满封港@58.5s",
+     "完工排队阻塞@90s",
+     "炮舰岸轰命中@173.25s"
+    ],
+    "triggered_stages": [
+     "channel_contest",
+     "port_blockade",
+     "shore_bombard",
+     "shore_lure"
+    ],
+    "marked_stages_equal_triggered": true,
+    "unmarked_stage_starts": [],
+    "marker_issues": [],
+    "html_bytes_in_memory": 1713637,
+    "html_sha256_prefix": "5d77e6b2fc3d"
+   }
+  ],
+  "mismatches": 0
+ }
+}
