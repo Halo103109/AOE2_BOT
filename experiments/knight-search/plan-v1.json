@@ -1,0 +1,182 @@
+{
+  "schema": "aoes.knight-search.plan.v1",
+  "goal": "LAB-02",
+  "scope": "synthetic decision search, no external player labels",
+  "real_game_trials": 0,
+  "release": false,
+  "calibrated": false,
+  "simulator_commit": "a22f8ffa681d6daf8ac0f3d5b88aef45b3d2d331",
+  "simulator_tree": "4308a6a0e7ea05bf6ea90742b78eade85f90ca5d",
+  "rules_sha256": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "warmstart_plan_sha256": "46e10b0edd1e4bebdee01c17c9dcc5c08793886f7a1a72861cdf5680748704be",
+  "warmstart_examples_sha256": "8b237b181d5d11f99ce91291c9449b6e95ed8ef9d289c96c48a292a0c2e2b5fc",
+  "layouts_sha256": "b58dbf9228bab8d8e445109ecddad63dd9acfb378f70ee099cfe73c0d0c339bd",
+  "unit": "layout_family",
+  "groups": {
+    "train": 36,
+    "validation": 18,
+    "final": 18
+  },
+  "rows_per_family": 2,
+  "riders": [
+    1,
+    2,
+    4
+  ],
+  "guards": [
+    "none",
+    "light",
+    "heavy"
+  ],
+  "forts": [
+    "none",
+    "empty",
+    "crew"
+  ],
+  "orientations": [
+    false,
+    true
+  ],
+  "decision_s": 2,
+  "blocks": [
+    3,
+    3,
+    4
+  ],
+  "action_order": [
+    "front",
+    "raid",
+    "withdraw"
+  ],
+  "buckets": [
+    "outnumbered",
+    "spears_close",
+    "pikes_seen",
+    "tc_danger",
+    "bleeding",
+    "wounded",
+    "workers_seen"
+  ],
+  "prior_score": 4,
+  "delta_bound": 3,
+  "action_tie": [
+    "prior",
+    "withdraw",
+    "front",
+    "raid"
+  ],
+  "frozen": [
+    "manual",
+    "clone",
+    "blind",
+    "shuffled",
+    "withdraw"
+  ],
+  "search": [
+    "manual",
+    "clone",
+    "blind"
+  ],
+  "smoke": {
+    "layouts": [
+      "p1",
+      "p2"
+    ],
+    "riders": [
+      1,
+      4
+    ],
+    "conditions": [
+      [
+        "none",
+        "none"
+      ],
+      [
+        "light",
+        "empty"
+      ],
+      [
+        "heavy",
+        "crew"
+      ]
+    ],
+    "seed": 19,
+    "population": 16,
+    "generations": 4,
+    "restart_after": 2
+  },
+  "study": {
+    "seeds": [
+      29,
+      41,
+      53,
+      67,
+      79
+    ],
+    "population": 256,
+    "generations": 64,
+    "checkpoint_every": 8
+  },
+  "objective": "sum_round_1e6_enemy_loss_minus_own_loss",
+  "fitness_scale": 1000000,
+  "training_tie": [
+    "min_l1",
+    "lexicographic_genes"
+  ],
+  "validation": "once_per_training_winner",
+  "validation_tie": [
+    "min_l1",
+    "prior_sequence",
+    "seed_sequence"
+  ],
+  "final": "one_validation_winner_vs_all_frozen",
+  "bootstrap": {
+    "seed": 17,
+    "draws": 2000,
+    "level": 0.95
+  },
+  "required_comparisons": [
+    "manual",
+    "clone",
+    "withdraw"
+  ],
+  "min_utility_difference_exclusive": 0,
+  "guardrails": {
+    "reference": "manual",
+    "min_worker_kill_delta": 0,
+    "max_never_fired_delta": 0.05,
+    "max_tc_received_delta": 0,
+    "max_spear_damage_delta": 0,
+    "max_mirror_mismatches": 0
+  },
+  "stress": [
+    {
+      "horizon_s": 30,
+      "blocks": [
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "horizon_s": 20,
+      "blocks": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "stress_controls": [
+    "manual",
+    "clone"
+  ],
+  "stress_min_utility_delta": 0
+}
