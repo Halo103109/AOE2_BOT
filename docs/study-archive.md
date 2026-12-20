@@ -1,6 +1,6 @@
 # 训练资产归档与恢复
 
-[初始归档摘要](../experiments/archive/baseline-20261220-e38ca91.json) · [归档工具](../tools/archive_study.py) · [安全测试](../tests/test_archive_study.py) · [持续训练流程](persistent.md)
+[最新恢复记录](#2026-12-20-再次恢复) · [初始归档摘要](../experiments/archive/baseline-20261220-e38ca91.json) · [归档工具](../tools/archive_study.py) · [安全测试](../tests/test_archive_study.py) · [持续训练流程](persistent.md)
 
 2026-12-20 已在本机完成归档和隔离恢复。**初始包固定提交 `e38ca91`，保留当时已提交的项目和本机已取得的训练文件。** 包位于 `build/archive-local/baseline-20261220-e38ca91.zip`，大小为 39,110,903 字节。归档工具、这份说明和之后的变更要到下次快照才会进入包内。
 
@@ -40,6 +40,33 @@ py -3.11 -m training.colab_jobs --overview "$restored/project/build/colab"
 初次演练的路径为 `build/archive-restore/baseline-20261220-e38ca91-check/`。除私有清单外，823 个文件共 71,282,946 字节，全部回读一致。在独立的空 Git 仓库中导入 `history.bundle` 后，`git fsck --full` 检查通过，核到 80 个提交。逐份比对 69 份冻结文件和 8 个历史 Notebook。9 个结果 ZIP 的 CRC 通过，合计 49 个 `.pt` 条目。没有运行包内代码或连接 Colab。
 
 **校验通过只表示归档完整。** 另查 `studies[].archive`。`matched` 表示和已知结果摘要相同，`missing` 为本机缺包，`mismatch` 表示内容与已存结果有差异，`unindexed` 表示尚无独立的结果摘要。出现后三种情况时保留原文件，查明来源后再决定能否复用。教师和规则的核对结果单列在 `teachers` 与 `rules` 中。
+
+## 2026-12-20 再次恢复
+
+[第二次归档摘要](../experiments/archive/offline-20261220-ca24f9c.json)固定 `ca24f9c`，覆盖当时的模拟器、训练环境和本机试验。`build/archive-local/offline-20261220-ca24f9c.zip` 共 281,895,030 字节。恢复目录为 `build/archive-restore/r20-growth-verify/`。以下结果在独立恢复副本上取得。
+
+- 除清单外，6,721 个文件共 991,591,909 字节，逐项回读通过。向空仓库导入 `history.bundle` 后，`git fsck --full` 通过，核到 265 个提交。压缩包和恢复目录仍在同一块磁盘，均未加密。
+- Git 版本内有 9 个 Notebook，另存 45 份本机和 15 份历史 Notebook。按文件核对格式与单元，不按件数推断独立实验数。9 个 Colab 包的 CRC 全部通过，含 49 个权重条目。7 份正式任务的 35 个种子均与已登记结果一致，七套输入均能单独放入新目录。未加载权重或连接云端。
+- [强化学习和进化流程](sim-lab.md)中的 `sim-lab-restart-02` 使用当次的 18 份输入，与归档历史 `0ffa87e` 对应文件的内容一致。重算 3 轮、1,028 条样本，与原摘要及单独运行的 Notebook 结果一致。直接用新版主线执行会触发源码差异保护。须先核对历史文件，再明确选用对应快照，保留这项保护。
+- [单席轨迹](sim-env-export.md)复算 8 组 454 轮，重新核对全部 13 份导出。单独重放群岛 1,200 轮、双席 2,400 行，与留存结果一致，时间截断。两版 Strategy Builder 材料各匹配 17/17 份，100 条静态弱标签核对通过。它们不能证明已获得完整实机教师示范。
+- [科技路线](tech-paths.md)从包内 Git 历史取出原版 `bc09386`，配合还原的规则和输入，四个目录均通过 `verify`。Build 188329 数值摘要复核通过。`engine-evidence-r5-v1/` 中 37 份模拟和引擎对照材料与独立清单一致。恢复版模拟器另做了 20 秒上限的启动和镜像检查，8 对均一致。完整对局和实机校准仍需单独验收。
+
+下列示例在已校验的还原目录 `project/` 下运行，使用自己的项目源码。执行本机快照前需要逐文件核对来源，不能仅凭压缩包中的自报指纹信任任意 Python 文件。
+
+```powershell
+py -3.11 -E -S -B -m tools.study_books --stage-check
+py -3.11 -B -m training.colab_jobs --overview build/colab
+py -3.11 -I -S -B tools/sim_export_review.py
+py -3.11 -I -S -B tools/sim_export_review.py --islands
+py -3.11 -B -m tools.sim_numeric_audit --check
+Push-Location -LiteralPath 'build/study-inputs/sim-lab-restart-02/source'
+try {
+    py -3.11 -E -S -B -m training.sim_lab verify sim-lab-restart-02
+    if ($LASTEXITCODE) { throw '重放失败' }
+} finally {
+    Pop-Location
+}
+```
 
 ## 给新实验留档
 
