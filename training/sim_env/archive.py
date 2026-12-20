@@ -12,21 +12,33 @@ from sim import Order, Rules
 from .actions import require
 from .environment import Environment, _Batch, _game, _name
 
+# Explicit allow-list: every sim module the runtime imports (World pulls in systems.py and
+# the optional modules it dispatches; rules loads civilizations.py for extended rules) and the
+# JSON read by the default rules and match mode. Nothing else is copied.
 _SIM = (
     "__init__.py",
     "arena.py",
+    "battlefield.py",
+    "civilizations.py",
     "combat.py",
+    "construction.py",
     "economy.py",
+    "endgame.py",
+    "exchange.py",
+    "harvest.py",
     "islands.py",
     "map.py",
     "match.py",
     "model.py",
+    "objectives.py",
     "openings.json",
     "reference.json",
+    "relations.py",
     "rules.py",
     "run.py",
     "scenario.py",
     "settlement.py",
+    "systems.py",
     "world.py",
 )
 _ENV = (

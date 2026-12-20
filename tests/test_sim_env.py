@@ -323,7 +323,39 @@ class EnvironmentTests(unittest.TestCase):
                 Environment(scene(), **args)
 
 
+
+def missing_from_allow_list(root, listed):
+    """Sim modules imported (at any depth, lazily included) or JSON read via with_name() by
+    the listed sim sources that are not themselves on the allow-list."""
+    missing = set()
+    for name in sorted(n for n in listed if n.startswith("sim/") and n.endswith(".py")):
+        tree = ast.parse((root / name).read_text(encoding="utf8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 1:
+                targets = [node.module] if node.module else [a.name for a in node.names]
+                for target in targets:
+                    first = target.split(".")[0]
+                    if (root / "sim" / (first + ".py")).is_file() and f"sim/{first}.py" not in listed:
+                        missing.add(f"sim/{first}.py")
+                    elif (root / "sim" / first).is_dir() and f"sim/{first}/__init__.py" not in listed:
+                        missing.add(f"sim/{first}/")
+            elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                  and node.func.attr == "with_name" and node.args
+                  and isinstance(node.args[0], ast.Constant) and str(node.args[0].value).endswith(".json")
+                  and f"sim/{node.args[0].value}" not in listed):
+                missing.add(f"sim/{node.args[0].value}")
+    return sorted(missing)
+
+
 class ArchiveTests(unittest.TestCase):
+    def test_source_allow_list_is_closed_under_imports_and_default_json(self):
+        from training.sim_env import archive
+
+        listed = {"sim/" + n for n in archive._SIM} | {"training/sim_env/" + n for n in archive._ENV}
+        self.assertEqual(missing_from_allow_list(ROOT, listed), [])
+        self.assertTrue({"sim/systems.py", "sim/relations.py", "sim/civilizations.py"} <= listed)
+        self.assertNotIn("sim/standard.json", listed)   # not read by this runtime
+
     def test_freshly_exported_source_runs_without_workspace_or_site_packages(self):
         env = custom()
         env.step({2: []})

@@ -21,11 +21,16 @@ ROOT = HERE.parents[1]
 SNAPSHOT = (ROOT.name == 'source' and ROOT.parent.parent.name == 'study-inputs'
             and ROOT.parent.parent.parent.name == 'build')
 OUTPUT = ROOT.parent.parent if SNAPSHOT else ROOT/'build/study-inputs'
+# Explicit allow-list of the import closure plus the default rules JSON. World imports
+# systems.py and its optional modules; rules imports civilizations.py for extended rules.
+# A study frozen with an older list keeps verifying from its own saved source tree.
 SOURCES = tuple('training/sim_lab/'+name for name in (
     '__init__.py', '__main__.py', 'environment.py', 'learning.py', 'notebook.py',
     'plan.json', 'sim_training.ipynb')) + tuple('sim/'+name for name in (
     '__init__.py', 'arena.py', 'scenario.py', 'world.py', 'economy.py', 'combat.py',
-    'map.py', 'model.py', 'rules.py', 'reference.json', 'run.py'))
+    'map.py', 'model.py', 'rules.py', 'reference.json', 'run.py',
+    'systems.py', 'relations.py', 'civilizations.py', 'endgame.py', 'exchange.py',
+    'construction.py', 'harvest.py', 'objectives.py', 'battlefield.py'))
 
 
 def encoded(data):
