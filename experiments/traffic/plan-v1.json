@@ -1,0 +1,21 @@
+{
+  "schema":"sim.traffic.study.v1",
+  "scope":"diagnose motion deadlocks, no retraining or teacher selection",
+  "parent_source_sha256":"0ff4771bfd85bd6705972dffa0904cf64ce077ef46ecaca1b8e3307e165bf90a",
+  "parent_manifest_sha256":"ec4183323e985087edd455c4f7054d685c110de5bbcc785f6c2859023d73374e",
+  "records":319,
+  "seconds":90,
+  "hz":4,
+  "stalled_s":10,
+  "epsilon":0.000001,
+  "checks":[
+    "reissue every saved worker assignment in both directions. With the new sidestep disabled reproduce original physical events, deliveries and terminal hashes",
+    "count rolling inactivity only when an assigned gatherer moves no more than epsilon in one tick and neither work nor cargo changes. A ten-second run at the end is a persistent stall",
+    "enable a terrain-checked lateral step only for moving actors whose own displacement was canceled by contact",
+    "keep the same resources, commands, speed limits and cutoff. Check stock conservation and every actual step, plus mirrored quotas, deliveries and first deposit",
+    "retain easier movement and regressions, score shortfall separately from zero return and worker inactivity. Do not replace prior training records",
+    "check head-on and right-angle traffic, stationary blockers, water or terrain edges, idle controls and mirrored lane fixtures without teacher inputs"
+  ],
+  "native_trials":0,
+  "training_updates":0
+}
