@@ -1,0 +1,354 @@
+{
+  "arena": [
+    {
+      "command": "assault",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 2,
+      "plateau": 17,
+      "ticks": 32
+    },
+    {
+      "command": "assault",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 4,
+      "plateau": 34,
+      "ticks": 64
+    },
+    {
+      "command": "assault",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 8,
+      "plateau": 61,
+      "ticks": 128
+    },
+    {
+      "command": "assault",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 16,
+      "plateau": 115,
+      "ticks": 256
+    },
+    {
+      "command": "attack",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 2,
+      "plateau": 17,
+      "ticks": 32
+    },
+    {
+      "command": "attack",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 4,
+      "plateau": 34,
+      "ticks": 64
+    },
+    {
+      "command": "attack",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 8,
+      "plateau": 61,
+      "ticks": 128
+    },
+    {
+      "command": "attack",
+      "first_eligible": null,
+      "first_fire": null,
+      "first_hit": null,
+      "hp": [
+        100,
+        30
+      ],
+      "hz": 16,
+      "plateau": 115,
+      "ticks": 256
+    }
+  ],
+  "calibrated": false,
+  "lane_rates": [
+    2,
+    4,
+    8,
+    16
+  ],
+  "lane_windups": [
+    0,
+    0.4,
+    1.15
+  ],
+  "lanes": {
+    "land/away": {
+      "analytical_matches": 0,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 164
+    },
+    "land/diagonal": {
+      "analytical_matches": null,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 75
+    },
+    "land/equal": {
+      "analytical_matches": 12,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 0
+    },
+    "land/faster": {
+      "analytical_matches": 12,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 0
+    },
+    "land/still": {
+      "analytical_matches": 12,
+      "first_fire_ticks": [
+        3,
+        4,
+        6,
+        4,
+        6,
+        9,
+        6,
+        10,
+        16,
+        10,
+        17,
+        29
+      ],
+      "hits": 12,
+      "launches": 12,
+      "misses": 0,
+      "plateau_max": 0
+    },
+    "water/away": {
+      "analytical_matches": 0,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 159
+    },
+    "water/diagonal": {
+      "analytical_matches": null,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 82
+    },
+    "water/equal": {
+      "analytical_matches": 12,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 0
+    },
+    "water/faster": {
+      "analytical_matches": 12,
+      "first_fire_ticks": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "hits": 0,
+      "launches": 0,
+      "misses": 0,
+      "plateau_max": 0
+    },
+    "water/still": {
+      "analytical_matches": 12,
+      "first_fire_ticks": [
+        3,
+        4,
+        6,
+        4,
+        6,
+        9,
+        6,
+        10,
+        16,
+        10,
+        17,
+        29
+      ],
+      "hits": 12,
+      "launches": 12,
+      "misses": 0,
+      "plateau_max": 0
+    }
+  },
+  "mirror_mismatches": 0,
+  "native_trials": 0,
+  "normalized_sources": {
+    "sim/__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "sim/arena.py": "4e6ff46a255d49d3a0e7820efde224838246c1215113f066af160c976d922028",
+    "sim/combat.py": "6b541b9da78a17d17ff50980c413f4224819a13491497d09cd19935aff347e1a",
+    "sim/economy.py": "e3e453e9db559fdfc5583b07d0c47aec6a96a857aa6866e15280ac8a08fd41bc",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/scenario.py": "6b5226d261a208b60849d75ea73f42ca06df90d8c71db05863c69f10a53a8886",
+    "sim/world.py": "37f1f938bc5d321a5d858b22a40cbf4ccb66172a4e077660a388e2c5bb31177d",
+    "tools/sim_pursuit.py": "b7c7b875a3f43e4ad56dc44a62f8a5533c4707d24bbdb1560e0f709fe1a2890b"
+  },
+  "paired_rows": "efc689352c76cfe75ac655321d293b47d1a1cd3c367534cf0a17ef808927fc50",
+  "pairs": 128,
+  "plan": "646a71c3e188e644b0b3686170d86d6f147b67ae736d1bc57365a9b4773bc326",
+  "runs": 256,
+  "schema": "sim.pursuit.v1",
+  "source": "sim"
+}
