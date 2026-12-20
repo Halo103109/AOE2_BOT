@@ -48,4 +48,6 @@ py -3.11 -m tools.sim_calibration check experiments/lure/castle/pilot.csv --sour
 py -3.11 -m unittest discover -s tests -p test_sim_lure.py -v
 ```
 
+初版运行环境见 [fb85f65](https://github.com/Halo103109/AOE2_BOT/tree/fb85f65)。[时钟修正后重算](sim-flight.md)保留在单独目录，历史结果不随代码更新覆盖。
+
 本次原始轨迹位于 `build/study-inputs/lure-reference-pilot-02/` 和 `build/study-inputs/lure-castle-pilot-02/`。每组保留 16 个先导、12 个诊断、8 个步长对照的逐步观测、命令、事件、初末状态指纹。均已从同一配置重新生成并逐份核对。`--verify` 只读复算，要求代码和参数与归档一致。使用不同参数时不会静默改用参考值。[参考配置](../experiments/lure/reference/runner.json)和[本机配置](../experiments/lure/castle/runner.json)给出代码与规则摘要。公开试验表的 `pilot_lf_sha256` 按无 BOM、UTF-8、LF 换行计算。本机文件夹内的 `source/` 保存这轮实际使用的源码、协议和规则。原始轨迹随[本机归档](study-archive.md)留存。

@@ -1,0 +1,288 @@
+{
+  "calibrated": false,
+  "kernels": {
+    "prior": "b121fa0467261dd50c35fcc9c44a10ac1a552045a95bcd3c7320189b80f49a91",
+    "release": "809e687f6e6367975d3dc572954eb53f9c0b1832da7afd922663c36219cf12cb"
+  },
+  "native_trials": 0,
+  "profiles": {
+    "imperial": {
+      "differences": {
+        "landing": {
+          "branches": 128,
+          "by_column": {
+            "first_ship_hit_s": 16,
+            "orders": 8,
+            "ship_hits": 8,
+            "ship_shots": 8
+          },
+          "changed": 16
+        },
+        "shore": {
+          "branches": 512,
+          "by_column": {
+            "defense_hits": 8,
+            "first_hit_s": 16,
+            "first_shot_s": 16,
+            "gun_shots": 16,
+            "in_range_s": 112,
+            "main_hits": 16,
+            "main_hp_lost": 16,
+            "orders": 24
+          },
+          "changed": 120
+        }
+      },
+      "rules": "ca2769c22bcd3995a75a60fc0bf3976955d19617fb7c5658d77db8172b15f052",
+      "seeds": [
+        265311,
+        265341
+      ],
+      "source": {
+        "experiments/landing/protocol-v1.json": "dae392a9f3d10cbe3ed2a0e881d81e5ae901bcdcbcc8f9a8cdf1388c59596603",
+        "tools/sim_landing.py": "5a5b6b931f03cf94971ef6f496456684089016aae12a20f1ea17a6a2e1465c37",
+        "tools/sim_landing_control.py": "ddb45bbb4c91b0c040cf3b1452320bfe18d0e7380af26129dcb6bffaed115643",
+        "tools/sim_landing_report.py": "39c5e2cdd80319444ef184085ba967956472e0eff67a66c22a7d528c52721f22"
+      },
+      "totals": {
+        "prior": {
+          "block": {
+            "delayed": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 0,
+              "ship_shots": 272,
+              "transport_losses": 0
+            },
+            "feint": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 0,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            },
+            "rally": {
+              "branches": 8,
+              "positive_carrier_loss": 8,
+              "second_landed": 0,
+              "ship_hits": 192,
+              "ship_shots": 304,
+              "transport_losses": 8
+            },
+            "rapid": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            }
+          },
+          "referee": {
+            "records": 640,
+            "sha256": "f1c43d40326d6119e4900ab5fe58a1b00ec0e7f81bef29a85aa73cc3874be1f5"
+          },
+          "rows": {
+            "landing": "01a73b730f939090f3df3ca92d9ec5e4d222ab789bcdcc86d235a6df42c7bbf7",
+            "shore": "fa0de35f64212e35c681c96ec03bc4f787a6f415186b421f1635b3af0f207ef0"
+          },
+          "shore": {
+            "defender_ships_lost": 254,
+            "defense_hits": 4496,
+            "gun_down": 256,
+            "main_down": 160,
+            "main_hp_lost": 415040
+          }
+        },
+        "release": {
+          "block": {
+            "delayed": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 128,
+              "ship_shots": 272,
+              "transport_losses": 0
+            },
+            "feint": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 0,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            },
+            "rally": {
+              "branches": 8,
+              "positive_carrier_loss": 8,
+              "second_landed": 0,
+              "ship_hits": 192,
+              "ship_shots": 256,
+              "transport_losses": 8
+            },
+            "rapid": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            }
+          },
+          "referee": {
+            "records": 640,
+            "sha256": "41bc8da86935a1b972f487c68e0943f07ead66e33cd8b4152cc5f75e95450e92"
+          },
+          "rows": {
+            "landing": "7f7bb01e447929886123799860a811aa1eaa4cdd7ddacd3329cbb1d93ba2fd56",
+            "shore": "47ca990bce4b250d166bf4939c981c7ec53ae0732d1f2322c41e4bee72667f19"
+          },
+          "shore": {
+            "defender_ships_lost": 254,
+            "defense_hits": 4464,
+            "gun_down": 256,
+            "main_down": 160,
+            "main_hp_lost": 411088
+          }
+        }
+      }
+    },
+    "reference": {
+      "differences": {
+        "landing": {
+          "branches": 128,
+          "by_column": {},
+          "changed": 0
+        },
+        "shore": {
+          "branches": 512,
+          "by_column": {
+            "defender_ships_lost": 8,
+            "defense_hits": 16,
+            "in_range_s": 16,
+            "orders": 8
+          },
+          "changed": 24
+        }
+      },
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "seeds": [
+        265311,
+        265341
+      ],
+      "source": {
+        "experiments/landing/protocol-v1.json": "dae392a9f3d10cbe3ed2a0e881d81e5ae901bcdcbcc8f9a8cdf1388c59596603",
+        "tools/sim_landing.py": "5a5b6b931f03cf94971ef6f496456684089016aae12a20f1ea17a6a2e1465c37",
+        "tools/sim_landing_control.py": "ddb45bbb4c91b0c040cf3b1452320bfe18d0e7380af26129dcb6bffaed115643",
+        "tools/sim_landing_report.py": "39c5e2cdd80319444ef184085ba967956472e0eff67a66c22a7d528c52721f22"
+      },
+      "totals": {
+        "prior": {
+          "block": {
+            "delayed": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 156,
+              "ship_shots": 156,
+              "transport_losses": 0
+            },
+            "feint": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 0,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            },
+            "rally": {
+              "branches": 8,
+              "positive_carrier_loss": 8,
+              "second_landed": 0,
+              "ship_hits": 272,
+              "ship_shots": 272,
+              "transport_losses": 8
+            },
+            "rapid": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            }
+          },
+          "referee": {
+            "records": 640,
+            "sha256": "f1384da5ba2a767949953f9f7822c34b4b32a7c62d657b3e5c049714512f67bc"
+          },
+          "rows": {
+            "landing": "f0470c9b4126bd612863da5e3959b45ff76403e2dc68bb1dca9e841143b57dd1",
+            "shore": "04908b692a64d3e5a1bb6e228ebf8f78b596741bec8b11900e2bbeb0bc3f7d0e"
+          },
+          "shore": {
+            "defender_ships_lost": 272,
+            "defense_hits": 5368,
+            "gun_down": 272,
+            "main_down": 168,
+            "main_hp_lost": 278680
+          }
+        },
+        "release": {
+          "block": {
+            "delayed": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 156,
+              "ship_shots": 156,
+              "transport_losses": 0
+            },
+            "feint": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 0,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            },
+            "rally": {
+              "branches": 8,
+              "positive_carrier_loss": 8,
+              "second_landed": 0,
+              "ship_hits": 272,
+              "ship_shots": 272,
+              "transport_losses": 8
+            },
+            "rapid": {
+              "branches": 8,
+              "positive_carrier_loss": 0,
+              "second_landed": 32,
+              "ship_hits": 0,
+              "ship_shots": 0,
+              "transport_losses": 0
+            }
+          },
+          "referee": {
+            "records": 640,
+            "sha256": "8a2e21cf0f137e2fd665347d1525e81ed7ea8b29eed16a6ac3a2e106529f1acb"
+          },
+          "rows": {
+            "landing": "f0470c9b4126bd612863da5e3959b45ff76403e2dc68bb1dca9e841143b57dd1",
+            "shore": "ebbea16dc0d87c04fd6852e54088440a6ad98f7a9d641672b9a96917c9c78e32"
+          },
+          "shore": {
+            "defender_ships_lost": 280,
+            "defense_hits": 5400,
+            "gun_down": 272,
+            "main_down": 168,
+            "main_hp_lost": 278680
+          }
+        }
+      }
+    }
+  },
+  "schema": "sim.flight.v1"
+}
