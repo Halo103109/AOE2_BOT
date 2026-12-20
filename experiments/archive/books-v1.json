@@ -1,0 +1,101 @@
+{
+ "schema": "study.books.v1",
+ "regenerated": true,
+ "notebook_executions": 0,
+ "training_updates": 0,
+ "generator": {
+  "training/studies.py": "8f84b8abade62a3801f7500227fb7740ebed13dfdd590db9737a1c51f3eedbe1",
+  "training/studies.json": "2955c7ed040252ad3dbd42467497e5517b2849f5290b34895acfcd9383958925",
+  "training/colab_jobs.py": "82c977298264f6ed246bd7b74769d5ee26c81c60f290ed2d39f14845999563ca"
+ },
+ "formal_inputs": 68,
+ "unique_inputs": 34,
+ "inputs_sha256": "78c18bc03888a1673ca7737d977a6f8fbdfc842cb30bc95ec28baa4dc0563e68",
+ "offline_book_sha256": "0bb7277d49c675b12155d30816f5da8e507ad72acc4e6dc58b2ddf5bda31cdea",
+ "studies": [
+  {
+   "id": "raid-confirm",
+   "revision": "6e760e83c40553e29ea6b7fbf45df658385e0ba2",
+   "inputs": 2,
+   "prior_preselection": false,
+   "saved_output_matches_result": false,
+   "verified_seeds": 5,
+   "torch_records": 5,
+   "cuda_records": 5,
+   "numpy_in_saved_output": false,
+   "regenerated_sha256": "4329c22907c72edb727e6391f04b96fe9f5bae253e9b62bde734071e45a5d615"
+  },
+  {
+   "id": "raid-duration",
+   "revision": "b762765682a65d6653870d657eacc01b52e2cc9e",
+   "inputs": 2,
+   "prior_preselection": false,
+   "saved_output_matches_result": false,
+   "verified_seeds": 5,
+   "torch_records": 5,
+   "cuda_records": 5,
+   "numpy_in_saved_output": false,
+   "regenerated_sha256": "b9b53d699a69786422839bbdc953946cae2c679857099a7362ca65c078890546"
+  },
+  {
+   "id": "ppo-production",
+   "revision": "b77f5df8db9da359e9db24d5ed76d3d527a01919",
+   "inputs": 8,
+   "prior_preselection": true,
+   "saved_output_matches_result": false,
+   "verified_seeds": 5,
+   "torch_records": 5,
+   "cuda_records": 0,
+   "numpy_in_saved_output": false,
+   "regenerated_sha256": "96d381a2c5402beb7c9ca50c02466a8cdd454b772cfa6cfddd235ed4d0ad02d0"
+  },
+  {
+   "id": "ppo-crowd",
+   "revision": "7a23cb98ce5e46f4235987cca5b18171ca2dd983",
+   "inputs": 13,
+   "prior_preselection": true,
+   "saved_output_matches_result": false,
+   "verified_seeds": 5,
+   "torch_records": 5,
+   "cuda_records": 0,
+   "numpy_in_saved_output": false,
+   "regenerated_sha256": "33b4a895a0c6f1fd2d8e80a62b06fe24839cea991c4376716ce2fe6ed8fb2d78"
+  },
+  {
+   "id": "ppo-lines",
+   "revision": "ce1f1ab0707700f2da0bc53f7e43637966cb38d0",
+   "inputs": 12,
+   "prior_preselection": true,
+   "saved_output_matches_result": false,
+   "verified_seeds": 5,
+   "torch_records": 5,
+   "cuda_records": 0,
+   "numpy_in_saved_output": false,
+   "regenerated_sha256": "f615af0485d56cb04ce9b3e69f478500eed4d7d226fbd0ebf49c071e82e612ff"
+  },
+  {
+   "id": "field-stop",
+   "revision": "602e7fd27afcd401e8b3c41d43424ed1ca54f4f5",
+   "inputs": 15,
+   "prior_preselection": true,
+   "saved_output_matches_result": false,
+   "verified_seeds": 5,
+   "torch_records": 5,
+   "cuda_records": 0,
+   "numpy_in_saved_output": false,
+   "regenerated_sha256": "6ef45b05340eab92c91088c7299f50bee202784405114bc7352103a6269e7407"
+  },
+  {
+   "id": "ppo-waves",
+   "revision": "911ae78ecbbb7e7576be6e30fda3815dbbfd8cc2",
+   "inputs": 16,
+   "prior_preselection": true,
+   "saved_output_matches_result": true,
+   "verified_seeds": 5,
+   "torch_records": 5,
+   "cuda_records": 0,
+   "numpy_in_saved_output": true,
+   "regenerated_sha256": "670e19ea19912502ef8b542bc87ab561f04fe831b3192e601e5b488883e77b43"
+  }
+ ]
+}

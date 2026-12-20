@@ -4,6 +4,8 @@
 
 **本次只做 CPU 流程烟测。** 2026-12-20，在本机临时 Jupyter 内核中执行新笔记本的全部 4 个代码单元，完成三轮小样例并从头复算。另用独立命令行进程分别在第 1、2 轮后退出并续跑。两条路径的 4 个检查点、训练集、诊断轨迹和结果逐字节相同。又从保存的源码目录单独复算通过。没有运行旧笔记本、连接 Colab、启动游戏或进行正式训练。
 
+在接入按席位分配的资源编号后又独立跑了 `sim-lab-notebook-02` 和 `sim-lab-restart-02`。两次各 18 份输入及 9 份输出完全相同。训练集 1,028 条，SHA-256 为 `67a5458ac01dd7c9bf85db6e02e2ec7f9d85eed1ba96a154fb16649ed12c1e20`。可在 `build/study-inputs/sim-lab-notebook-02/executed.ipynb` 查看带执行输出的本机副本。`-01` 仍保留旧输入和结果，版本摘要不混用。
+
 ## 两条旧链路继续保留
 
 - [raid.ipynb](../training/raid.ipynb) 固定首轮 CUDA 训练源码及摘要。[colab_jobs.prepare](../training/colab_jobs.py) 读取模板，在生成副本中写入种子、批大小和目标步数。

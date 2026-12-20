@@ -92,3 +92,4 @@
 {"date": "2026-12-20", "id": "SIM-16", "state": "done", "note": "常规局 40 场，另核对 16 份历史轨迹。预留攻城预算在参考档减少超时，在本机档却增加超时。保留显式开关，默认关闭。", "evidence": "docs/sim-endgame.md"}
 {"date": "2026-12-20", "id": "BASE-06", "state": "done", "note": "镜像里有过滤城堡后按总数判断、排除冲车后存组的短路径。更换 4 种观察窗口仍未证实骑兵避枪或冲车专属发令。", "evidence": "docs/teacher-flow.md"}
 {"date": "2026-12-20", "id": "SEA-08", "state": "done", "note": "96 个起点、384 个分支。原策略、只搜索、海军优先、陆军优先分别征服 36、44、60、66 次。192 对镜像指标一致，全部独立指令重放通过，部分局面转产更糟。", "evidence": "docs/sim-inland.md"}
+{"date": "2026-12-20", "id": "ARCH-05", "state": "done", "note": "7 份预选 Notebook 和离线准备版留存。七项共 68 份冻结输入逐项校验，34 份内容不同。本机实际运行离线准备版，训练关闭。", "evidence": "docs/study-books.md"}
