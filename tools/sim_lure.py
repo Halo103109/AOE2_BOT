@@ -139,7 +139,7 @@ def prepare(scene, rules, hz=10):
         if defense:
             issue(world, 2, Order(defense, 'guard'))
     actor = world.spawn(1, kinds['pursuer'], scene.pursuer)
-    if bait not in {u.id for u in world.observe(1).visible}:
+    if world.contact_id(1, bait) not in {u.id for u in world.observe(1).visible}:
         raise ValueError('bait not visible at the decision point')
     return Start(scene, world.snapshot(), world.checksum(), actor, bait, defense, partner)
 
@@ -171,8 +171,8 @@ def observe(start, world, view, ms):
                     and dist(actor.pos, start.scene.fallback) <= .2 and dist(actor.pos, partner.pos) <= 1.5)
     return dict(ms=ms, actor=actor.pos if actor else None, bait=bait.pos if bait else None,
                 hp=actor.hp if actor else 0, bait_hp=bait.hp if bait else 0, inside=inside,
-                seen=any(u.id == start.defense for u in view.visible),
-                remembered=any(u.id == start.defense for u in view.memory), together=together)
+                seen=any(u.id == world.contact_id(1, start.defense) for u in view.visible),
+                remembered=any(u.id == world.contact_id(1, start.defense) for u in view.memory), together=together)
 
 
 def measurements(start, events, frames, recall_ms, reason):
@@ -232,6 +232,7 @@ def branch(start, action):
     reason = None
     recall_ms = None
     initial_hp = world.units[start.actor].hp
+    target = world.contact_id(1, start.bait)
     while True:
         ms = (world.tick-start.snapshot.tick)*(1000//world.hz)
         view = world.observe(1)
@@ -239,12 +240,12 @@ def branch(start, action):
         if world.outcome:
             break
         if action == 'recall' and reason is None:
-            reason = recall(view, start.actor, start.bait, initial_hp)
+            reason = recall(view, start.actor, target, initial_hp)
             if reason:
                 recall_ms = ms
         if ms == 0 or recall_ms == ms:
             command = (Order(start.actor, 'move', point=scene.fallback) if reason or action == 'retreat'
-                       else Order(start.actor, 'attack', start.bait))
+                       else Order(start.actor, 'attack', target))
             issue(world, 1, command)
         if ms == scene.delay_ms:
             issue(world, 2, Order(start.bait, 'move', point=scene.goal))

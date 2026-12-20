@@ -24,12 +24,12 @@ from tools.command_control import CommandControl
 w = World(Grid.plain(32, 24), [Slot(2, stock=(50, 0, 0, 0)), Slot(9)])
 tc = w.spawn(2, "town_center", (6, 8))
 rider = w.spawn(2, "knight", (11, 8))
-target = w.spawn(9, "villager", (15, 8))
+w.spawn(9, "villager", (15, 8))
 bus = CommandControl(w)
 raid = bus.grant(2, "raid", [rider], kind="squad", ttl=1)
 eco = bus.grant(2, "economy", [tc], kind="queue", ttl=1)
 view = w.observe(2)
-assert target in {contact.id for contact in view.visible}
+target = next(enemy.id for enemy in view.visible if enemy.owner not in view.allies)
 bus.send(raid, 1, [Order(rider, "attack", target)], observed_tick=view.tick)
 bus.send(eco, 1, [Order(tc, "train", item="villager")], observed_tick=view.tick)
 assert [r.status for r in bus.step()] == ["accepted", "accepted"]

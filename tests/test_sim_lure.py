@@ -102,9 +102,10 @@ class LureTests(unittest.TestCase):
             self.assertEqual(empty.snapshot.observe(1), hidden.snapshot.observe(1))
             for case in (empty, hidden, seen):
                 view = case.snapshot.observe(1)
-                self.assertNotIn(case.defense, {u.id for u in view.visible})
+                self.assertNotIn(case.snapshot.contact_id(1, case.defense), {u.id for u in view.visible})
                 self.assertEqual(bool(view.memory), case is seen)
-                result = lure.recall(view, case.actor, case.bait, case.snapshot.units[case.actor].hp)
+                target = case.snapshot.contact_id(1, case.bait)
+                result = lure.recall(view, case.actor, target, case.snapshot.units[case.actor].hp)
                 self.assertEqual(result, 'remembered' if case is seen else None)
             self.assertTrue(any(e['event'] == 'start' and e['actor'] == seen.partner for e in seen.snapshot.events))
 

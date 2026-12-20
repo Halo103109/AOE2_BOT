@@ -25,7 +25,7 @@ class CommandTests(unittest.TestCase):
         self.ram = self.world.spawn(2, "ram", (12, 9))
         self.ally = self.world.spawn(6, "knight", (14, 13))
         self.enemy = self.world.spawn(15, "villager", (15, 8))
-        self.charge = Order(self.knight, "attack", self.enemy)
+        self.charge = Order(self.knight, "attack", self.world.contact_id(2, self.enemy))
         self.train = Order(self.tc, "train", item="villager")
         self.addCleanup(audit, self.world)
 
@@ -93,7 +93,9 @@ class CommandTests(unittest.TestCase):
         self.send(fresh, self.charge)
         self.bus.flush()
         self.assertRaises(ValueError, self.bus.flush)
-        self.assertEqual(self.world.units[self.knight].order, self.charge)
+        actor = next(u for u in self.world.observe(2).own if u.id == self.knight)
+        self.assertEqual(actor.order, self.charge)
+        self.assertEqual(self.world.units[self.knight].order.target, self.enemy)
 
     def test_timeout_stops_pursuit_and_keeps_paid_production(self):
         squad, queue = self.squad(ttl=1), self.queue(ttl=1)
