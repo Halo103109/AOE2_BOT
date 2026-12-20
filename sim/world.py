@@ -77,10 +77,13 @@ class World:
             self.ages[s.id] = {s.age: 0}
             self.routes[s.id] = Grid(self.grid.rows, self.grid.heights)
             self._mapped[s.id] = frozenset()
+            faction = self.rules.civilizations.get(s.civ)
+            triggers = dict(faction.on_research) if faction else {}
             initial = sorted((t for t in self.rules.techs.values() if 0 < t.new_age <= s.age),
-                             key=lambda t: t.new_age)
+                             key=lambda t: (t.new_age, t.name))
             for tech in initial:
-                if tech.upgrades or tech.changes or tech.effects or tech.rates or tech.supplies:
+                if (tech.upgrades or tech.changes or tech.effects or tech.rates or tech.supplies
+                        or tech.name in triggers):
                     p.techs.append(tech.name)
             for name in s.techs:
                 tech = self.rules.techs.get(name)
@@ -292,6 +295,8 @@ class World:
                     p.resources[n.id] = (n.id, n.kind, n.pos, n.amount, n.medium, self.tick)
             self.passage.update(self, owner, mapped, seen)
         self._dirty = False
+        if self.tick == 0 and self.systems is not None and self.systems.objectives is not None:
+            self.systems.objectives.sync(self)
 
     def contact_id(self, owner, actor):
         """Referee helper. Policies must take target handles from visible contacts."""
@@ -304,6 +309,19 @@ class World:
         self._refresh()
         return next((-i for i, key in enumerate(self.players[owner].resources, 1)
                      if key == node), None)
+
+    def _carried_pos(self, unit):
+        if not unit.inside:
+            return unit.pos
+        cur = unit
+        seen = {cur.id}
+        while cur.inside:
+            host = self.units.get(cur.inside)
+            if host is None or host.id in seen:
+                break
+            seen.add(host.id)
+            cur = host
+        return cur.pos
 
     def observe(self, owner):
         self._refresh()
@@ -319,7 +337,7 @@ class World:
                 return Order(u.id, "gather", sites[u.order.target])
             return u.order
 
-        own = tuple(Own(u.id, u.kind, u.pos, u.hp, public_order(u), u.ready, u.inside, u.capacity_used,
+        own = tuple(Own(u.id, u.kind, self._carried_pos(u), u.hp, public_order(u), u.ready, u.inside, u.capacity_used,
                         not u.builders_needed, tuple(j.item for j in u.queue), u.cargo, u.cargo_kind, sites.get(u.resource_id, 0))
                     for u in self.units.values() if u.owner == owner)
         building = tuple(sorted(p.handles[i] for i, site in p.work_seen.items()
@@ -416,6 +434,8 @@ class World:
             owner.housing -= spec.housing
         if spec.footprint:
             self.grid.remove(unit.pos, spec)
+        if unit.inside:
+            unit.x, unit.y = self._carried_pos(unit)
         self.event("death", unit.id, owner=unit.owner, kind_name=unit.kind,
                    source=source, pos=unit.pos, reason=reason)
         del self.units[unit.id]

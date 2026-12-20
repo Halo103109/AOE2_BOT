@@ -2,10 +2,24 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from math import cos, floor, hypot, sin
+from math import cos, floor, hypot, sin, ulp
 
 from .map import accelerator
 from .model import Order, Shot
+
+_Q = 1 << 28
+
+
+def _step_x(x, delta, axis, width):
+    """Resolve near-half-tick x increments in the shared local frame."""
+    if axis:
+        xq = float(x) * _Q  # World.spawn also accepts integer map coordinates.
+        if xq.is_integer():
+            local = axis * delta * _Q
+            if abs(local - floor(local) - 0.5) <= ulp(float(width)) * _Q:
+                nx = (int(xq) + axis * round(local)) / _Q
+                return nx + axis / _Q if nx.is_integer() else nx
+    return x + delta
 
 
 def damage(a, b):
@@ -244,7 +258,7 @@ def travel(w, u, dest, stop, moves):
         u.path.pop(0)
     else:
         ratio = spec.speed/(length*w.hz)
-        x, y = u.x+dx*ratio, u.y+dy*ratio
+        x, y = _step_x(u.x, dx*ratio, axis, w.grid.width), u.y+dy*ratio
     if w.travel_grid(u.owner).straight(u.pos, (x, y), spec.medium):
         moves[u.id] = (x, y)
     else:
@@ -275,11 +289,29 @@ def move(w, moves, *, sidestep=True):
     else:
         from .native.engine import steering
         changes = steering(api, w, moves, sidestep)
+    carried = {}
     for u, x, y in changes:
         if not u.started and hypot(x-u.x, y-u.y) > 1e-7:
             w.event("start", u.id, pos=u.pos, verb=u.order.verb)
             u.started = True
         u.x, u.y, u.blocked = x, y, 0
+        if u.capacity_used:
+            carried[u.id] = (x, y)
+    if carried:
+        for passenger in w.units.values():
+            if not passenger.inside:
+                continue
+            cur = passenger
+            seen = {cur.id}
+            while cur.inside:
+                if cur.inside in carried:
+                    passenger.x, passenger.y = carried[cur.inside]
+                    break
+                host = w.units.get(cur.inside)
+                if host is None or host.id in seen:
+                    break
+                seen.add(host.id)
+                cur = host
 
 
 def _steering(w, moves, sidestep):
