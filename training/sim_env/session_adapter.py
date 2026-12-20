@@ -12,9 +12,19 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from sim import Order, View
+from sim.relations import DIPLOMACY, GATES
 from sim.rules import integer
 from sim.session import Frame, Limits, Receipt, ReplayError, Session, Step
-from sim.session.orders import copy_policy, parse_order
+from sim.session.orders import copy_policy, parse_order, prepare as prepare_orders
+from sim.systems import (
+    CONSTRUCTION_VERBS,
+    EXCHANGE_VERBS,
+    HEAL,
+    OBJECTIVE_VERBS,
+    RELATION_VERBS,
+    RESIGN,
+    SYSTEMS,
+)
 
 from .actions import IntentSpace, require
 
@@ -39,11 +49,70 @@ ORDER_CATEGORIES = MappingProxyType(
     }
 )
 
+SYSTEM_MODULE_VERBS = MappingProxyType(
+    {
+        "endgame": frozenset((RESIGN,)),
+        "exchange": frozenset(EXCHANGE_VERBS),
+        "relations": frozenset(RELATION_VERBS),
+        "construction": CONSTRUCTION_VERBS,
+        "objectives": OBJECTIVE_VERBS,
+        "battlefield": frozenset((HEAL,)),
+        "harvest": frozenset(),
+    }
+)
 
-def classify_order(order: Order | Mapping[str, object]) -> str:
-    """Classify an order by verb semantics without assuming player, team or map layout."""
+SYSTEM_ORDER_CATEGORIES = MappingProxyType(
+    {
+        "repair": "economy",
+        "cancel_build": "economy",
+        "rally": "production",
+        "cancel_job": "production",
+        "buy": "exchange",
+        "sell": "exchange",
+        "tribute": "exchange",
+        "trade": "exchange",
+        **{verb: "diplomacy" for verb in DIPLOMACY},
+        **{verb: "gate" for verb in GATES},
+        "take_relic": "objective",
+        "store_relic": "objective",
+        "drop_relic": "objective",
+        HEAL: "support",
+        RESIGN: "endgame",
+    }
+)
+
+
+def _enabled_system_verbs(view: View) -> frozenset[str]:
+    modules = getattr(view, "modules", ())
+    if not modules:
+        return frozenset()
+    allowed = set()
+    for name in modules:
+        allowed.update(SYSTEM_MODULE_VERBS.get(name, ()))
+    return frozenset(allowed)
+
+
+def classify_order(order: Order | Mapping[str, object], *, modules=None) -> str:
+    """Classify an order by verb semantics without assuming player, team or map layout.
+
+    When ``modules`` is omitted, both core verbs and optional system module verbs are
+    classified. When ``modules`` is given (e.g. ``view.modules``), optional verbs are
+    accepted only if their owning module is present in ``modules``.
+    """
     parsed = parse_order(order)
-    category = ORDER_CATEGORIES.get(parsed.verb)
+    base = ORDER_CATEGORIES.get(parsed.verb)
+    if base is not None:
+        return base
+    if modules is not None:
+        require(
+            not isinstance(modules, (str, bytes, Mapping)),
+            "modules must be a sequence of system module names",
+        )
+        names = tuple(modules)
+        require(all(type(name) is str and name in SYSTEMS for name in names), "unknown system module")
+        enabled = set().union(*(SYSTEM_MODULE_VERBS[name] for name in names)) if names else set()
+        require(parsed.verb in enabled, f"verb {parsed.verb!r} is not enabled by modules {names}")
+    category = SYSTEM_ORDER_CATEGORIES.get(parsed.verb)
     require(category is not None, f"unknown verb: {parsed.verb}")
     return category
 
@@ -57,10 +126,92 @@ def _check_flag(value: bool) -> bool:
     return value
 
 
+def _check_system_order(space: IntentSpace, order: Order) -> Order:
+    parsed = parse_order(order)
+    view = space.view
+    actor = space.own.get(parsed.actor)
+    require(actor is not None and not actor.inside, "actor unavailable")
+    prepare_orders(view, (parsed,), 1)
+    verb = parsed.verb
+    others = set(view.active_players) - {view.owner}
+    if verb in ("buy", "sell"):
+        require(parsed.target == 0 and parsed.point is None, f"invalid {verb} order")
+    elif verb == "tribute":
+        require(parsed.point is None, "invalid tribute order")
+    elif verb == "trade":
+        require(parsed.point is None and parsed.item == "", "invalid trade order")
+    elif verb in DIPLOMACY:
+        require(parsed.point is None and parsed.item == "", f"invalid {verb} order")
+    elif verb in ("gate_lock", "gate_unlock"):
+        require(
+            parsed.target == 0 and parsed.point is None and parsed.item == "",
+            f"invalid {verb} order",
+        )
+    elif verb in ("gate_allow", "gate_revoke"):
+        require(
+            parsed.target in others and parsed.point is None and parsed.item == "",
+            f"invalid {verb} order",
+        )
+    elif verb in ("repair", "store_relic"):
+        require(parsed.point is None and parsed.item == "", f"invalid {verb} order")
+        require(not space.own[parsed.target].inside, "target unavailable")
+    elif verb == "cancel_build":
+        require(
+            parsed.target == 0 and parsed.point is None and parsed.item == "",
+            "invalid cancel_build order",
+        )
+    elif verb == "rally":
+        require(parsed.target == 0 and parsed.item == "", "invalid rally order")
+        if parsed.point is not None:
+            require(space.grid.contains(parsed.point), "invalid point")
+    elif verb == "cancel_job":
+        require(parsed.point is None and parsed.item == "", "invalid cancel_job order")
+    elif verb == "take_relic":
+        require(parsed.point is None and parsed.item == "", "invalid take_relic order")
+        objectives = getattr(view, "objectives", None)
+        if objectives is not None:
+            known = {r.id for r in objectives.relics} | {r.id for r in objectives.relic_memory}
+            require(parsed.target in known, "unknown relic")
+    elif verb == "drop_relic":
+        require(parsed.target == 0 and parsed.item == "", "invalid drop_relic order")
+        if parsed.point is not None:
+            require(space.grid.contains(parsed.point), "invalid point")
+    elif verb == HEAL:
+        require(parsed.point is None and parsed.item == "", "invalid heal order")
+        own_target = space.own.get(parsed.target)
+        require(own_target is None or not own_target.inside, "target unavailable")
+    return parsed
+
+
 def _normalize_batch(space: IntentSpace, raw) -> tuple[Order, ...]:
     require(not isinstance(raw, (dict, str, bytes)), "expected a sequence of orders")
     orders = [parse_order(item) if isinstance(item, dict) else item for item in raw]
-    return space.check(orders)
+    enabled_system = _enabled_system_verbs(space.view)
+    if not enabled_system:
+        return space.check(orders)
+    seen_actors = set()
+    base_entries = []
+    system_entries = []
+    for idx, order in enumerate(orders):
+        require(type(order) is Order, "expected sim.Order")
+        actor = order.actor
+        require(
+            type(actor) is int and actor in space.own and actor not in seen_actors,
+            "invalid or repeated actor",
+        )
+        seen_actors.add(actor)
+        if type(order.verb) is str and order.verb in enabled_system:
+            system_entries.append((idx, order))
+        else:
+            base_entries.append((idx, order))
+    checked = {}
+    if base_entries:
+        base_checked = space.check([order for _, order in base_entries])
+        for (idx, _), clean in zip(base_entries, base_checked, strict=True):
+            checked[idx] = clean
+    for idx, order in system_entries:
+        checked[idx] = _check_system_order(space, order)
+    return tuple(checked[idx] for idx in range(len(orders)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -356,6 +507,11 @@ class SessionAdapter:
         return self._session.terrain
 
     @property
+    def modules(self) -> tuple[str, ...]:
+        systems = self._session._world.systems
+        return () if systems is None else tuple(systems.modules)
+
+    @property
     def terminated(self) -> bool:
         return self._session.turn.status in ("win", "draw")
 
@@ -531,6 +687,8 @@ __all__ = [
     "ORDER_CATEGORIES",
     "Receipt",
     "ReplayError",
+    "SYSTEM_MODULE_VERBS",
+    "SYSTEM_ORDER_CATEGORIES",
     "SeatHandle",
     "SeatStep",
     "Session",
