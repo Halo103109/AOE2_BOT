@@ -276,7 +276,7 @@ class SimBundleValidationAndTamperTests(unittest.TestCase):
     def test_rejects_binary_cache_target_and_secret_tracked_files(self):
         cases = [
             ("sim/blob.bin", b"plain text\n", "disallowed"),
-            ("sim/nul.py", b"a = 1\x00\n", "binary"),
+            ("sim/embedded_nul.py", b"a = 1\x00\n", "binary"),
             ("sim/badutf8.py", b"\xff\xfe\xfd", "binary"),
             ("sim/target/out.txt", b"build artifact\n", "forbidden"),
             ("sim/__pycache__/x.py", b"cache\n", "forbidden"),
@@ -311,6 +311,13 @@ class SimBundleValidationAndTamperTests(unittest.TestCase):
             "other/a.py",
             "sim/.git/config",
             "sim/native/target/a.rs",
+            "sim/NUL.py",
+            "sim/con.py",
+            "sim/aux .py",
+            "sim/Com2.py",
+            "sim/LPT³.py",
+            "sim/x./a.py",
+            "sim/data /a.json",
         ):
             with self.subTest(path=bad):
                 with self.assertRaises(sb.BundleError):
@@ -332,7 +339,7 @@ class SimBundleValidationAndTamperTests(unittest.TestCase):
                 good,
                 tampered_content,
                 lambda items: [
-                    (info, b'"""Xemo sim."""\n' if info.filename == "sim/__init__.py" else data)
+                    (info, data.replace(b"Demo", b"Xemo", 1) if info.filename == "sim/__init__.py" else data)
                     for info, data in items
                 ],
             )

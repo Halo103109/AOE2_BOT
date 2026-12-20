@@ -58,6 +58,9 @@ PRIVATE_KEY_RE = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 ALLOWED_CTRL = frozenset((9, 10, 12, 13))
+# ZIPs may be created on Linux and extracted on Windows. Device aliases
+# remain reserved with extensions, including the superscript port digits.
+DEVICE = re.compile(r"(?:con|aux|nul|prn|conin\$|conout\$|(?:com|lpt)[1-9¹²³])", re.I)
 
 
 class BundleError(ValueError):
@@ -133,6 +136,9 @@ def validate_relpath(rel: str) -> tuple[str, ...]:
 
     lower_parts = [part.lower() for part in parts]
     for seg in lower_parts:
+        if (seg.endswith((" ", ".")) or DEVICE.fullmatch(seg.split(".", 1)[0].rstrip())
+                or any(c in seg for c in '<>"|?*')):
+            raise BundleError(f"non-portable name: {rel}")
         if seg in FORBIDDEN_SEGMENTS:
             raise BundleError(f"forbidden path segment {seg!r}: {rel}")
 
