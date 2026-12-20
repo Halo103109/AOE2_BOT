@@ -22,6 +22,7 @@ _SIM = (
     "civilizations.py",
     "combat.py",
     "construction.py",
+    "dropoff.py",
     "economy.py",
     "endgame.py",
     "exchange.py",
