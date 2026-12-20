@@ -1,0 +1,53 @@
+{
+  "schema": "foundations.study.plan.v1",
+  "motivation": "Test two static hypotheses with original View-only controllers. No teacher code or teacher trajectories.",
+  "native_trials": 0,
+  "training_eligible": false,
+  "rules": "reference",
+  "hz": 4,
+  "interval_s": 1,
+  "seed": 33217,
+  "sizes": ["town_center", "castle"],
+  "assist": {
+    "question": "Do lower current health, nearer completion, or visible pressure justify reassigning woodcutters to either of two paid foundations of the same kind?",
+    "leaders": 1,
+    "completed_fractions": [0.65, 0.25],
+    "early_site": ["north", "south"],
+    "wood_line": ["north", "south"],
+    "pressure": ["none", "early", "late"],
+    "raiders": 1,
+    "reserves": 3,
+    "deadline_fraction": 0.5,
+    "policies": ["keep", "lower_hp", "higher_hp", "pressure"],
+    "rules": [
+      "Both projects have one worker. Dispatch once. Volunteers are visible own woodcutters, never those in combat or already constructing.",
+      "Pressure prioritizes a visible knight close to one of the two projects, otherwise higher current HP. Higher HP is an estimate of progress, not a remaining-time oracle.",
+      "A dispatched woodcutter resumes gathering after the assigned job ends. Keep the same defense, attack script, wood supply and drop-off within each paired case."
+    ],
+    "measures": ["project completions by deadline", "first and last completion times when observed", "work and travel by dispatched workers", "worker casualties", "wood deposited", "unfinished losses", "rejections"]
+  },
+  "raid": {
+    "question": "Can two visible knights distinguish actual builders from adjacent decoys or a worker reseeding a depleted field?",
+    "builders": 2,
+    "riders": 2,
+    "remaining_s_at_two_workers": [12, 32],
+    "decoy": ["absent", "adjacent", "reseeding"],
+    "pikes": [0, 2],
+    "deadline_s": 40,
+    "site_distance": 3.3,
+    "policies": ["leave", "structure", "nearest", "near_site", "working", "working_near", "guarded"],
+    "rules": [
+      "No hidden builder identities, work progress, target relationships or defender orders in control inputs. Worker and project both visible at start and end of the last work tick to expose an action.",
+      "When a controller has no eligible visible target, return to the public fallback. Guarded uses the same filter as working_near, but exits if it sees a pikeman.",
+      "A new foundation is paid and built with physical work. A reseeding decoy is paid after exhausting a real field. The garrison and pikeman controllers use their own views."
+    ],
+    "measures": ["first target identity by referee", "real contact", "building completion and delay relative to leave", "lost builder work", "actual builder deaths", "decoy casualties", "rider health and losses", "damage to structures", "rejections"]
+  },
+  "checks": [
+    "Retain and verify uncompressed event digests, public decisions, accepted intents and initial/final state per branch. Replay orders with policies disabled.",
+    "Reflect the entire setup, swap numeric seats, compare decisions and referee metrics, and count each matched case once. Report any mirror failures.",
+    "Synthetic negative tests cover hidden work, no hostile targets, allied visibility, moving to work, a finished site and a worker that is reseeding.",
+    "Keep all timeouts as censored. A surviving unfinished project with workers remaining is not a confirmed permanent interruption.",
+    "No weighting, learning, deployment, statistical independence claim, native equivalence or use of the original scripts."
+  ]
+}
