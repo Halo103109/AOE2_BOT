@@ -742,29 +742,35 @@ class Decisions:
                 continue
             weights = Counter(self.aliases.get(n, n) for n in names
                               if self.aliases.get(n, n) not in self.disabled)
-            for name in sorted(weights, key=lambda n: self.items[n] / weights[n]):
+            def held(n):
+                # Earlier units standing in for a locked upgrade count toward its share.
+                if not self.use_progression:
+                    return self.items[n]
+                return self.items[n] + sum(self.items[b] for b in self.line(n) if b not in weights)
+            for name in sorted(weights, key=lambda n: held(n) / weights[n]):
                 if (self.types[name].group == "siege"
                         and (self.items[name] >= self.opts["siege_cap"] or (ordered and key == "army"))):
                     continue
                 if self.queue(name) or (self.use_progression and self.queue_line(name)):
                     break
 
-    def queue_line(self, name):
-        """Train an earlier unit of the same upgrade line while the upgrade is still unresearched."""
-        spec = self.types[name]
-        if prerequisites(spec, self.complete, self.aliases):
-            return False
-        seen, pending = {name}, [name]
+    def line(self, name):
+        """Earlier units of ``name``'s upgrade line, nearest first."""
+        found, pending = [], [name]
         while pending:
             after = pending.pop(0)
             for tech in self.techs.values():
                 for before, upgraded in tech.upgrades:
-                    if upgraded == after and before not in seen and before not in self.disabled:
-                        seen.add(before)
+                    if upgraded == after and before != name and before not in found:
+                        found.append(before)
                         pending.append(before)
-                        if self.queue(before):
-                            return True
-        return False
+        return found
+
+    def queue_line(self, name):
+        """Train an earlier unit of the same upgrade line while the upgrade is still unresearched."""
+        if prerequisites(self.types[name], self.complete, self.aliases):
+            return False
+        return any(b not in self.disabled and self.queue(b) for b in self.line(name))
 
     def release_workers(self, host):
         """Use observed occupancy to free a real doorway. Never revoke a worker's paid trip."""

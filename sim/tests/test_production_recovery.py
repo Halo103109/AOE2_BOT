@@ -13,12 +13,14 @@ STANDARD = Path(__file__).resolve().parents[1] / "standard.json"
 SPEARMAN = (35, 25, 0, 0)
 
 
-def scene(stock, *, techs=(), civ="", progression=None, army=("pikeman",), rules=None):
+def scene(stock, *, techs=(), disabled=(), progression=None, army=("pikeman",), rules=None):
     """Castle Age seat with an idle barracks, no workers and a single-line army plan."""
     rules = rules or Rules.load(STANDARD)
-    if civ:
+    civ = ""
+    if disabled:
+        civ = "restricted"
         raw = rules.export()
-        raw["civilizations"][civ] = {"disabled": ["spearman"]}
+        raw["civilizations"][civ] = {"disabled": list(disabled)}
         rules = Rules.from_dict(raw)
     book = openings()
     book["upgrades"] = []
@@ -68,8 +70,24 @@ class ProductionRecoveryTests(unittest.TestCase):
         self.assertEqual(trained(bot(w.observe(1))), ["pikeman"])
 
     def test_disabled_base_unit_is_not_substituted(self):
-        w, bot = scene((100, 100, 0, 0), civ="no_spear")
+        w, bot = scene((100, 100, 0, 0), disabled=("spearman",))
         self.assertEqual(trained(bot(w.observe(1))), [])
+
+    def test_line_walks_past_disabled_middle_unit(self):
+        raw = Rules.load(STANDARD).export()
+        raw["types"]["halberdier"] = dict(raw["types"]["pikeman"], requires=["halberds"], age=3)
+        raw["techs"]["halberds"] = dict(raw["techs"]["pikes"], convert=["pikeman", "halberdier"])
+        rules = Rules.from_dict(raw)
+        w, bot = scene((100, 100, 0, 0), disabled=("pikeman",), army=("halberdier",), rules=rules)
+        self.assertEqual(trained(bot(w.observe(1))), ["spearman"])
+
+    def test_base_units_count_toward_locked_share(self):
+        stock = (200, 100, 100, 0)
+        w, bot = scene(stock, army=("pikeman", "militia"))
+        self.assertEqual(trained(bot(w.observe(1))), ["spearman"])
+        w, bot = scene(stock, army=("pikeman", "militia"))
+        w.spawn(1, "spearman", (20, 16))
+        self.assertEqual(trained(bot(w.observe(1))), ["militia"])
 
     def test_legacy_controller_is_unchanged(self):
         w, bot = scene((100, 100, 0, 0), progression=False, rules=Rules.load())
