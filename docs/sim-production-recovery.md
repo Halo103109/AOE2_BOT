@@ -1,25 +1,25 @@
-# 升级未研究时的兵种生产回退
+# 升级未完成时怎样继续生产
 
-对应测试：[sim/tests/test_production_recovery.py](../sim/tests/test_production_recovery.py)，原回归 `sim.tests.test_progression_match.ProgressionMatchIntegrationTests.test_synthetic_disabled_scout_stable_house_combo_match`。只用公开合成规则 `sim/standard.json` 及测试内 `_combo_rules()`。
+[生产逻辑](../sim/settlement.py) · [局部回归](../sim/tests/test_production_recovery.py) · [原整局测试](../sim/tests/test_progression_match.py)
 
-## 现象
+公开合成场景中，席位 2 无法建造马厩、房屋、磨坊和普通营地。在种子 19 下，旧版于第 1,588 秒进入城堡时代，开始时只剩 18 食物。补村民与存升代费用使兵营没能完成需要 160 食物、90 黄金的 `pikes` 研究。生产计划只尝试升级后的单位，错过可以按正常价格训练的长矛兵与弓兵。直到第 2,600 秒只产出了不消耗食物的冲车。
 
-基准 `0116697` 下，席 2（`eagle_depot_combo`，禁用马厩、房屋、磨坊和采集营地）在 1588s 进入城堡时代。兵营之后一直空闲，到 2600s 都没有训练戟兵或矛兵（断言 `produced[2, pikeman] + produced[2, spearman] == 0`）。城堡时代兵种表是 `knight, crossbowman, pikeman, ram`：
+启用进阶计划后，`Decisions.available_tier` 沿升级关系回查前置已经满足的低阶单位，跳过禁用项。先把目标配额映射到现有兵线，再按在场和排队数量分配。若只在排队失败后换兵，未升级的目标永远显示缺额，在两条兵线均能生产时也会反复抢占队列。原有的预算、人口、时代、建筑空闲与训练时间检查继续生效。研究完成后再使用升级单位。未启用进阶计划的策略保持原有逻辑。
 
-- `pikeman` 需要 `pikes`（160 食物、90 金），`crossbowman` 需要 `crossbows`。席 2 食物长期不足，从 1836s 起又为帝王时代存资源，这两项升级始终研究不起。
-- `Decisions.produce` 只尝试兵种表里的名字。名字被未研究的升级卡住时，`queue()` 直接失败，同一兵种线上已经能训练的 `spearman`、`archer` 不会被考虑。最后只训练了不耗食物的 `ram`。
+## 换边复验
 
-## 修复
+沿用原测试的两席配置、劳力计划、1 Hz 和 2,600 秒上限，只改变种子和地图方向。对照来自 `207ce58`，修复来自 `f2c5195`。每行两个方向的结局、结束步数、玩家汇总、交付次数和拒单数均一致，故每个种子只展示一次。每局两席都有食物、木材、黄金和石料到账，无拒单、无对账错误。
 
-`sim/settlement.py:Decisions.queue_line`：仅在启用进阶模式时生效（旧版控制器逐字节不变）。兵种表里的单位因前置未完成而无法训练时，沿 `Tech.upgrades` 反向查找同一升级线上的前一级单位（例如 `pikeman → spearman`、`crossbowman → archer`），跳过被禁用的单位，再交给原有的 `queue()`。所以时代、前置、人口、空闲建筑和按真实价格扣费这些检查都照旧执行，不赠送资源，也不写死席位或种子。升级研究完成后，别名会把前一级单位映射回升级后的单位，于是直接训练升级后的单位。
+| 种子 | 席位 2 矛兵线产量，旧版 → 修复 | 席位 1 骑士，旧版 → 修复 | 席位 2 骑士，旧版 → 修复 |
+|---:|---:|---:|---:|
+| 19 | 0 → 16 | 5 → 1 | 0 → 0 |
+| 13 | 20 → 18 | 15 → 3 | 7 → 11 |
+| 31 | 1 → 19 | 2 → 0 | 1 → 0 |
+| 47 | 7 → 11 | 12 → 4 | 7 → 9 |
+| 73 | 8 → 31 | 1 → 0 | 9 → 18 |
 
-旧工单 `aoe-sim-progress-production-r8b` 留下的未提交补丁（防守征兵、建造顺序预留、`requires_any` 农田补建）没有采纳。在本工作区复核时，该补丁让同一对局多跑约 36 s，超过测试的 30 s 上限，而且大幅改变了两席的整局行为，超出本单范围。
-
-## 复现
+这项改动恢复了可执行的低阶生产路径，改变了兵种取舍。种子 31 和 73 的席位 1 全局没有训练骑士。种子 73 旧版在第 2,488 秒结束，修复后到达时限。这些结果不支持胜率提升的结论。后续对照不同策略时要固定同一版生产执行层。
 
 ```bash
-python3 -m unittest sim.tests.test_progression_match.ProgressionMatchIntegrationTests.test_synthetic_disabled_scout_stable_house_combo_match
-python3 -m unittest sim.tests.test_production_recovery
+python -E -S -B -m unittest sim.tests.test_progression_match.ProgressionMatchIntegrationTests.test_synthetic_disabled_scout_stable_house_combo_match sim.tests.test_production_recovery sim.tests.test_progression sim.tests.test_settlement -q
 ```
-
-在种子 19 下修复后，席 2 训练 16 个矛兵、18 个弓兵、3 个冲车，城堡时代仍未研究 `pikes`。新测试有 2 项正例（按真实价格训练矛兵、整局只花观察到的库存），在基准代码上失败；另有 4 项负例（价格不足、已研究升级、禁用前一级单位、旧版控制器），在基准和修复后都通过。
