@@ -1,0 +1,816 @@
+{
+  "evidence": "uncalibrated headless simulation only",
+  "micro": {
+    "arms": {
+      "assault": {
+        "focus_fraction": 0.3182,
+        "focus_pairs": 280,
+        "fully_returned": 0,
+        "n": 72,
+        "pairs": 880
+      },
+      "avoid": {
+        "focus_fraction": 0.3347,
+        "focus_pairs": 487,
+        "fully_returned": 0,
+        "n": 72,
+        "pairs": 1455
+      },
+      "focus": {
+        "focus_fraction": 0.9615,
+        "focus_pairs": 1297,
+        "fully_returned": 0,
+        "n": 72,
+        "pairs": 1349
+      },
+      "withdraw": {
+        "focus_fraction": 0.8771,
+        "focus_pairs": 1170,
+        "fully_returned": 30,
+        "n": 72,
+        "pairs": 1334
+      }
+    },
+    "branches": 288,
+    "comparisons": [
+      {
+        "candidate": "avoid",
+        "filters": {
+          "lag_ticks": 0,
+          "screen": "near"
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 2.2083,
+            "decreases": 10,
+            "delta": -7.4583,
+            "increases": 2,
+            "n": 12,
+            "reference": 9.6667
+          },
+          "own_loss": {
+            "candidate": 22.5,
+            "decreases": 12,
+            "delta": -198.9,
+            "increases": 0,
+            "n": 12,
+            "reference": 221.4
+          },
+          "pike_to_knight_hp": {
+            "candidate": 16.6667,
+            "decreases": 12,
+            "delta": -147.3333,
+            "increases": 0,
+            "n": 12,
+            "reference": 164
+          },
+          "villager_kills": {
+            "candidate": 0,
+            "decreases": 12,
+            "delta": -2,
+            "increases": 0,
+            "n": 12,
+            "reference": 2
+          }
+        },
+        "pairs": 12,
+        "reference": "assault"
+      },
+      {
+        "candidate": "avoid",
+        "filters": {
+          "lag_ticks": 6,
+          "screen": "near"
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 2.7917,
+            "decreases": 12,
+            "delta": -6.875,
+            "increases": 0,
+            "n": 12,
+            "reference": 9.6667
+          },
+          "own_loss": {
+            "candidate": 162.0,
+            "decreases": 12,
+            "delta": -59.4,
+            "increases": 0,
+            "n": 12,
+            "reference": 221.4
+          },
+          "pike_to_knight_hp": {
+            "candidate": 120,
+            "decreases": 12,
+            "delta": -44,
+            "increases": 0,
+            "n": 12,
+            "reference": 164
+          },
+          "villager_kills": {
+            "candidate": 0,
+            "decreases": 12,
+            "delta": -2,
+            "increases": 0,
+            "n": 12,
+            "reference": 2
+          }
+        },
+        "pairs": 12,
+        "reference": "assault"
+      },
+      {
+        "candidate": "avoid",
+        "filters": {
+          "lag_ticks": 0,
+          "screen": "far"
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 0.0,
+            "decreases": 12,
+            "delta": -9.9583,
+            "increases": 0,
+            "n": 12,
+            "reference": 9.9583
+          },
+          "own_loss": {
+            "candidate": 51.3333,
+            "decreases": 12,
+            "delta": -184.4667,
+            "increases": 0,
+            "n": 12,
+            "reference": 235.8
+          },
+          "pike_to_knight_hp": {
+            "candidate": 0,
+            "decreases": 12,
+            "delta": -174.6667,
+            "increases": 0,
+            "n": 12,
+            "reference": 174.6667
+          },
+          "villager_kills": {
+            "candidate": 0,
+            "decreases": 12,
+            "delta": -2,
+            "increases": 0,
+            "n": 12,
+            "reference": 2
+          }
+        },
+        "pairs": 12,
+        "reference": "assault"
+      },
+      {
+        "candidate": "avoid",
+        "filters": {
+          "lag_ticks": 6,
+          "screen": "far"
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 1.375,
+            "decreases": 12,
+            "delta": -8.5833,
+            "increases": 0,
+            "n": 12,
+            "reference": 9.9583
+          },
+          "own_loss": {
+            "candidate": 48.6,
+            "decreases": 12,
+            "delta": -187.2,
+            "increases": 0,
+            "n": 12,
+            "reference": 235.8
+          },
+          "pike_to_knight_hp": {
+            "candidate": 36,
+            "decreases": 12,
+            "delta": -138.6667,
+            "increases": 0,
+            "n": 12,
+            "reference": 174.6667
+          },
+          "villager_kills": {
+            "candidate": 0,
+            "decreases": 12,
+            "delta": -2,
+            "increases": 0,
+            "n": 12,
+            "reference": 2
+          }
+        },
+        "pairs": 12,
+        "reference": "assault"
+      },
+      {
+        "candidate": "avoid",
+        "filters": {
+          "lag_ticks": 0,
+          "screen": "none"
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 0.0,
+            "decreases": 0,
+            "delta": 0.0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0.0
+          },
+          "own_loss": {
+            "candidate": 0.0,
+            "decreases": 0,
+            "delta": 0.0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0.0
+          },
+          "pike_to_knight_hp": {
+            "candidate": 0,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0
+          },
+          "villager_kills": {
+            "candidate": 2,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 12,
+            "reference": 2
+          }
+        },
+        "pairs": 12,
+        "reference": "assault"
+      },
+      {
+        "candidate": "avoid",
+        "filters": {
+          "lag_ticks": 6,
+          "screen": "none"
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 0.0,
+            "decreases": 0,
+            "delta": 0.0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0.0
+          },
+          "own_loss": {
+            "candidate": 0.0,
+            "decreases": 0,
+            "delta": 0.0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0.0
+          },
+          "pike_to_knight_hp": {
+            "candidate": 0,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0
+          },
+          "villager_kills": {
+            "candidate": 2,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 12,
+            "reference": 2
+          }
+        },
+        "pairs": 12,
+        "reference": "assault"
+      },
+      {
+        "candidate": "avoid",
+        "filters": {
+          "gap": 3
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 0.5139,
+            "decreases": 24,
+            "delta": -6.0278,
+            "increases": 0,
+            "n": 36,
+            "reference": 6.5417
+          },
+          "own_loss": {
+            "candidate": 45.9111,
+            "decreases": 24,
+            "delta": -106.4889,
+            "increases": 0,
+            "n": 36,
+            "reference": 152.4
+          },
+          "pike_to_knight_hp": {
+            "candidate": 21.3333,
+            "decreases": 24,
+            "delta": -91.5556,
+            "increases": 0,
+            "n": 36,
+            "reference": 112.8889
+          },
+          "villager_kills": {
+            "candidate": 0.6667,
+            "decreases": 24,
+            "delta": -1.3333,
+            "increases": 0,
+            "n": 36,
+            "reference": 2
+          }
+        },
+        "pairs": 36,
+        "reference": "assault"
+      },
+      {
+        "candidate": "avoid",
+        "filters": {
+          "gap": 9
+        },
+        "metrics": {
+          "contact_s": {
+            "candidate": 1.6111,
+            "decreases": 22,
+            "delta": -4.9306,
+            "increases": 2,
+            "n": 36,
+            "reference": 6.5417
+          },
+          "own_loss": {
+            "candidate": 48.9,
+            "decreases": 24,
+            "delta": -103.5,
+            "increases": 0,
+            "n": 36,
+            "reference": 152.4
+          },
+          "pike_to_knight_hp": {
+            "candidate": 36.2222,
+            "decreases": 24,
+            "delta": -76.6667,
+            "increases": 0,
+            "n": 36,
+            "reference": 112.8889
+          },
+          "villager_kills": {
+            "candidate": 0.6667,
+            "decreases": 24,
+            "delta": -1.3333,
+            "increases": 0,
+            "n": 36,
+            "reference": 2
+          }
+        },
+        "pairs": 36,
+        "reference": "assault"
+      },
+      {
+        "candidate": "focus",
+        "filters": {},
+        "metrics": {
+          "bow_misses": {
+            "candidate": 17.6667,
+            "decreases": 45,
+            "delta": -2.625,
+            "increases": 12,
+            "n": 72,
+            "reference": 20.2917
+          },
+          "own_loss": {
+            "candidate": 47.4611,
+            "decreases": 3,
+            "delta": 0.0556,
+            "increases": 2,
+            "n": 72,
+            "reference": 47.4056
+          },
+          "pikes_killed": {
+            "candidate": 0.25,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 72,
+            "reference": 0.25
+          },
+          "villager_kills": {
+            "candidate": 0.6667,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 72,
+            "reference": 0.6667
+          }
+        },
+        "pairs": 72,
+        "reference": "avoid"
+      },
+      {
+        "candidate": "withdraw",
+        "filters": {},
+        "metrics": {
+          "after_recall_hp": {
+            "candidate": 18.9444,
+            "decreases": 9,
+            "delta": -0.5833,
+            "increases": 15,
+            "n": 72,
+            "reference": 19.5278
+          },
+          "own_loss": {
+            "candidate": 46.7278,
+            "decreases": 9,
+            "delta": -0.7333,
+            "increases": 15,
+            "n": 72,
+            "reference": 47.4611
+          },
+          "returned": {
+            "candidate": 4.9167,
+            "decreases": 0,
+            "delta": 2.6667,
+            "increases": 40,
+            "n": 72,
+            "reference": 2.25
+          },
+          "villager_kills": {
+            "candidate": 0.5556,
+            "decreases": 4,
+            "delta": -0.1111,
+            "increases": 0,
+            "n": 72,
+            "reference": 0.6667
+          }
+        },
+        "pairs": 72,
+        "reference": "focus"
+      }
+    ],
+    "sha256": "64c58233617b5fd9d96b2795d4f08b8ed4429b891f425b5d0ebba30bae7ae267"
+  },
+  "rule_fingerprint": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "rules": "research-1 (illustrative, uncalibrated)",
+  "seeds": [
+    261311,
+    261321,
+    261331
+  ],
+  "siege": {
+    "arms": {
+      "alone": {
+        "effective": 24,
+        "first_s": 3.4167,
+        "n": 48
+      },
+      "barracks": {
+        "effective": 24,
+        "first_s": 3.4167,
+        "n": 48
+      },
+      "coordinated": {
+        "effective": 48,
+        "first_s": 6.375,
+        "n": 48
+      },
+      "market": {
+        "effective": 48,
+        "first_s": 4.8333,
+        "n": 48
+      },
+      "raid": {
+        "effective": 24,
+        "first_s": 3.4167,
+        "n": 48
+      },
+      "reroute": {
+        "effective": 48,
+        "first_s": 5.75,
+        "n": 48
+      },
+      "site": {
+        "effective": 48,
+        "first_s": 4.5833,
+        "n": 48
+      },
+      "villager": {
+        "effective": 0,
+        "first_s": null,
+        "n": 48
+      }
+    },
+    "branches": 384,
+    "comparisons": [
+      {
+        "candidate": "barracks",
+        "filters": {
+          "defender": false
+        },
+        "metrics": {
+          "barracks_down": {
+            "candidate": 0.5,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 24,
+            "reference": 0.5
+          },
+          "ram_survived": {
+            "candidate": 1,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 24,
+            "reference": 1
+          }
+        },
+        "pairs": 24,
+        "reference": "alone"
+      },
+      {
+        "candidate": "reroute",
+        "filters": {
+          "blocked": false
+        },
+        "metrics": {
+          "hit_structure": {
+            "candidate": 1,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 24,
+            "reference": 1
+          },
+          "stuck_s": {
+            "candidate": 0.0,
+            "decreases": 0,
+            "delta": 0.0,
+            "increases": 0,
+            "n": 24,
+            "reference": 0.0
+          }
+        },
+        "pairs": 24,
+        "reference": "barracks"
+      },
+      {
+        "candidate": "barracks",
+        "filters": {
+          "blocked": false,
+          "production": false
+        },
+        "metrics": {
+          "interrupted_cost": {
+            "candidate": 0,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0
+          },
+          "militia_trained": {
+            "candidate": 0,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 12,
+            "reference": 0
+          }
+        },
+        "pairs": 12,
+        "reference": "market"
+      },
+      {
+        "candidate": "barracks",
+        "filters": {
+          "defender": true
+        },
+        "metrics": {
+          "barracks_down": {
+            "candidate": 0.5,
+            "decreases": 0,
+            "delta": 0.5,
+            "increases": 12,
+            "n": 24,
+            "reference": 0
+          },
+          "ram_survived": {
+            "candidate": 0.5,
+            "decreases": 0,
+            "delta": 0.5,
+            "increases": 12,
+            "n": 24,
+            "reference": 0
+          }
+        },
+        "pairs": 24,
+        "reference": "alone"
+      },
+      {
+        "candidate": "reroute",
+        "filters": {
+          "blocked": true
+        },
+        "metrics": {
+          "hit_structure": {
+            "candidate": 1,
+            "decreases": 0,
+            "delta": 1,
+            "increases": 24,
+            "n": 24,
+            "reference": 0
+          },
+          "stuck_s": {
+            "candidate": 3.5,
+            "decreases": 24,
+            "delta": -53.875,
+            "increases": 0,
+            "n": 24,
+            "reference": 57.375
+          }
+        },
+        "pairs": 24,
+        "reference": "barracks"
+      },
+      {
+        "candidate": "barracks",
+        "filters": {
+          "blocked": false,
+          "production": true
+        },
+        "metrics": {
+          "interrupted_cost": {
+            "candidate": 240,
+            "decreases": 0,
+            "delta": 240,
+            "increases": 12,
+            "n": 12,
+            "reference": 0
+          },
+          "militia_trained": {
+            "candidate": 2,
+            "decreases": 12,
+            "delta": -1,
+            "increases": 0,
+            "n": 12,
+            "reference": 3
+          }
+        },
+        "pairs": 12,
+        "reference": "market"
+      },
+      {
+        "candidate": "site",
+        "filters": {},
+        "metrics": {
+          "barracks_down": {
+            "candidate": 0.5,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 48,
+            "reference": 0.5
+          },
+          "militia_trained": {
+            "candidate": 1.25,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 48,
+            "reference": 1.25
+          },
+          "site_finished": {
+            "candidate": 0,
+            "decreases": 48,
+            "delta": -1,
+            "increases": 0,
+            "n": 48,
+            "reference": 1
+          }
+        },
+        "pairs": 48,
+        "reference": "barracks"
+      },
+      {
+        "candidate": "villager",
+        "filters": {},
+        "metrics": {
+          "barracks_down": {
+            "candidate": 0,
+            "decreases": 24,
+            "delta": -0.5,
+            "increases": 0,
+            "n": 48,
+            "reference": 0.5
+          },
+          "villager_kills": {
+            "candidate": 1,
+            "decreases": 0,
+            "delta": 1,
+            "increases": 48,
+            "n": 48,
+            "reference": 0
+          },
+          "wood_delivered": {
+            "candidate": 20,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 48,
+            "reference": 20
+          }
+        },
+        "pairs": 48,
+        "reference": "barracks"
+      },
+      {
+        "candidate": "raid",
+        "filters": {},
+        "metrics": {
+          "site_finished": {
+            "candidate": 0.25,
+            "decreases": 36,
+            "delta": -0.75,
+            "increases": 0,
+            "n": 48,
+            "reference": 1
+          },
+          "villager_kills": {
+            "candidate": 1.5,
+            "decreases": 0,
+            "delta": 1.5,
+            "increases": 36,
+            "n": 48,
+            "reference": 0
+          },
+          "wood_delivered": {
+            "candidate": 7.5,
+            "decreases": 36,
+            "delta": -12.5,
+            "increases": 0,
+            "n": 48,
+            "reference": 20
+          }
+        },
+        "pairs": 48,
+        "reference": "barracks"
+      },
+      {
+        "candidate": "coordinated",
+        "filters": {},
+        "metrics": {
+          "hit_structure": {
+            "candidate": 1,
+            "decreases": 0,
+            "delta": 0.5,
+            "increases": 24,
+            "n": 48,
+            "reference": 0.5
+          },
+          "militia_trained": {
+            "candidate": 1.25,
+            "decreases": 0,
+            "delta": 0,
+            "increases": 0,
+            "n": 48,
+            "reference": 1.25
+          },
+          "wood_delivered": {
+            "candidate": 4.1667,
+            "decreases": 48,
+            "delta": -15.8333,
+            "increases": 0,
+            "n": 48,
+            "reference": 20
+          }
+        },
+        "pairs": 48,
+        "reference": "barracks"
+      }
+    ],
+    "sha256": "c5e5bcf1feac0b42484cdade53f16b175c087257d9398d8e9a2f2f75854903b8"
+  },
+  "source": {
+    "experiments/land/protocol-v1.json": "b8829107d42635a4ecb19fd8b2487100fc39799b9e8cfc32b2126a83177957d0",
+    "sim/combat.py": "963f1a501b1c3acaa2aca8626f42cd69ee08f7e03fe10564b4a1cea7b480f839",
+    "sim/economy.py": "e8302c3af1cc297e696a17b7783a2b24f10febf3a6f3333fc0b5d5b4c734041e",
+    "sim/map.py": "07e79bb6e322e5a1d512b6d21ba5d394f4764d2a75dec8dd3419fdf18a0d7fa4",
+    "sim/model.py": "43c373bf2b6cca6a8137a86984019f822eb62b523883bbdde17de545c1c15f80",
+    "sim/rules.py": "88144524abbaf08568bd683a3878cba1d1589652a861727bf8c1c13f431d070c",
+    "sim/world.py": "162c5b388d9cfaf097cf847d39ea0e80e7a0ba016353cfdf183085a47dff2841",
+    "tools/command_control.py": "599ec47867b722b457ecfdc358da09a505e988789851fb0bdf453590724bd057",
+    "tools/sim_land.py": "412fb059bcf7d0f97f10a36053c29366bdeb76a5e7cb61b80d1ad75d66e8c9fd",
+    "tools/sim_land_control.py": "9be0373a94f405a4f58a5d5510ec8086ad6e7c5ac82875cfdf6374d6f4fb72db"
+  },
+  "split": "panel",
+  "version": "land-v1"
+}

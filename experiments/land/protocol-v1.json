@@ -1,0 +1,26 @@
+{
+  "version": "land-v1",
+  "hz": 4,
+  "review_ticks": 2,
+  "heading": ["east", "west"],
+  "pilot": [261201],
+  "panel": [261311, 261321, 261331],
+  "micro": {
+    "duration_s": 32,
+    "recall_s": 11,
+    "gap": [3, 9],
+    "screen": ["near", "far", "none"],
+    "lag_ticks": [0, 6],
+    "arms": ["assault", "avoid", "focus", "withdraw"],
+    "endpoints": ["pike_to_knight_hp", "bow_pairs", "same_target_pairs", "villager_kills", "returned", "after_recall_hp"]
+  },
+  "siege": {
+    "duration_s": 80,
+    "blocked": [false, true],
+    "defender": [false, true],
+    "production": [false, true],
+    "stuck_s": 3,
+    "arms": ["alone", "barracks", "market", "site", "villager", "reroute", "raid", "coordinated"],
+    "endpoints": ["first_structure_s", "ram_survived", "stuck_s", "retask_s", "militia_trained", "interrupted_cost", "wood_delivered", "site_finished"]
+  }
+}
