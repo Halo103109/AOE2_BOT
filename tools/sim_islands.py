@@ -67,10 +67,13 @@ def prepare(case, clock, rules, mirror):
         strategies=case["strategies"],
         terrain="islands",
         rotation=case.get("rotation", 0),
+        spacing=case.get("spacing", Match.spacing),
         **clock,
     )
     book = openings()
-    book["crossing"] = {"enabled": case.get("ferry", True)}
+    if "islands" in case:
+        book["islands"] = case["islands"]
+    book["crossing"] = dict(case.get("crossing", {}), enabled=case.get("ferry", True))
     w, bots = setup(cfg, seed=case["seed"], book=book, rules=rules, trace=True, reverse=mirror)
     if any(p.age != 1 for p in w.players.values()) or any(w.spec(u).transport for u in w.units.values()):
         raise ValueError("not a standard opening")

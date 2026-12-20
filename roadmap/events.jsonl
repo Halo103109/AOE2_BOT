@@ -96,3 +96,4 @@
 {"date": "2026-12-20", "id": "SEA-10", "state": "done", "note": "24 场普通岛屿局逐令重放一致，12 组镜像均匹配。每组计一次，463 人登船、408 人上岸、47 人随船死亡、8 人在船，10 组截断。", "evidence": "docs/sim-islands.md"}
 {"date": "2026-12-20", "id": "SIM-17", "state": "doing", "note": "固定经济局和抢攻局首次拒单时刻，先核对分支前所有命令，再看驻军、停工与交付。", "evidence": "experiments/islands/exits-protocol-v1.json"}
 {"date": "2026-12-20", "id": "SEA-11", "state": "doing", "note": "小岛上出现双方都禁用运输计划却由炮舰收尾的对局。冻结三种几何、双规则、两种种子和开关条件。", "evidence": "experiments/islands/depth-protocol-v1.json"}
+{"date": "2026-12-20", "id": "SIM-18", "state": "doing", "note": "叠加参数种子 82203 内陆两组首个位置偏差在第 1237 拍，村民交付相差一拍。冻结 22/24 组通过的原始结果。", "evidence": "experiments/islands/depth-castle-v1.json"}
