@@ -14,3 +14,5 @@
 {"date": "2026-12-20", "id": "ARCH-01", "state": "doing", "note": "梳理已有 Notebook、训练源、环境、教师和模型留存。"}
 {"date": "2026-12-20", "id": "SIM-06", "state": "doing", "note": "设立独立 sim 目录，脚本生成器、训练和游戏数据采集只通过外部接口接入。"}
 {"date": "2026-12-20", "id": "CAL-01", "state": "done", "note": "冻结版本 lure-v1，首轮陆海 16 次短局只验证流程。9 个测试通过，未采集实机结果。", "evidence": "docs/sim-calibration.md"}
+{"date": "2026-12-20", "id": "BASE-02", "state": "done", "note": "本机官方 28 份依赖、衍生工具两个版本各 17 份可得输入均核验。社区原包尚未得到作者来源复核。", "evidence": "docs/teachers-audit.md"}
+{"date": "2026-12-20", "id": "EXEC-01", "state": "review", "note": "确认局前配置及局内接口缺口，未证实能让渡队伍或调用原版微操。", "evidence": "docs/teachers-audit.md"}

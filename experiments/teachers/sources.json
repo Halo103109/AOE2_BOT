@@ -1,0 +1,314 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-20",
+  "game": {
+    "build": 188329,
+    "file_version": "101.103.57257.0",
+    "test_difficulty": "Extreme"
+  },
+  "official": {
+    "files": {
+      "ai/Promisory/boarhunting.per": "5100f2c029f1df97d15be4ed33ef9ab1a26a0e10478340f5bee44034fe65d666",
+      "ai/Promisory/buildings.per": "781a702b112492fb2f60a91950702339a3e0a4299c6d435642d6059fb61f69d8",
+      "ai/Promisory/customConstants.per": "0fcc24d5153b4096309ce9d1ee5de0211da5e4b5aabb307284bb3d4f3cdb2e91",
+      "ai/Promisory/dawn.per": "25418c633cf32121bc39a09b07ae2853a83df13218081f931b5c24742668820a",
+      "ai/Promisory/defaultConstants.per": "187980fd34f5a5626955b20dd97114dc2212c9e7e86356014a7976dd1ae310ad",
+      "ai/Promisory/escrow.per": "cbed822122857e216c9c4f98ceb958432151cf42cb499418981a9df4c68487e5",
+      "ai/Promisory/event.per": "d55f1b4d333c410acd3fc4d6df02245dd78957c9a76060e4ce93ba48c4f4033a",
+      "ai/Promisory/extremebuildings3.per": "b1ac9130bbaf980aed09f262305abfb32c9210a849e4f262af949dca0a0dc19e",
+      "ai/Promisory/extremebuildings4.per": "bd13017c5ee331d4022433b295cb7a88026437acaccf1cb43b215fdd11f28484",
+      "ai/Promisory/finaling.per": "95e18eb8b765a7f87ea499c25ed944d0e04c9abf932b70d8821ef1154d872e52",
+      "ai/Promisory/finalingConstants.per": "ce7a804a9855742cf4329c0fa44e603a5d19655951bf8e6bc5cf689264e07455",
+      "ai/Promisory/gatherers.per": "59dad6aca1f6f01c9889a44e70eee7ecd3bff5564b23b9af78172139ada311e0",
+      "ai/Promisory/general.per": "4584d3f61495c80bb1e7fe731546aac6d9f76700a0263f13e0a9a63e8a52358e",
+      "ai/Promisory/init.per": "7dcbb3219b8fd44ae08b1564e478bf7262d3f5c18ff1bb1c336eb35df78c6ce1",
+      "ai/Promisory/interaction.per": "313fc2af4b11c4736d4d3fb595969e1efed61a98487a0d9e88124f4f775b37ef",
+      "ai/Promisory/orb.per": "090efc7411f983fbdeb10408bf7da21aa16f80f8424b5d99240e558f6d9cb324",
+      "ai/Promisory/researches.per": "b5d333e44a9864bfe501735fa11e0dcc879d954535b823290285afca85324943",
+      "ai/Promisory/resign.per": "2815564db28f3ae45d856ee99d42b335e23e21bd7b272f9d0ffd392cecb7b52f",
+      "ai/Promisory/scoutcontrol.per": "1c4e2ab1e6cdc41319b7d2369834c5714affa0c7dca1554eb37d15342a959205",
+      "ai/Promisory/threats.per": "f128a08786cd856a8fdd2b8033dfc722f060401501d42942c43fdfba43de355c",
+      "ai/Promisory/trade.per": "b3d4739f7d27331c5997165cfc10d3ca1cacdd22ee3db81446bc190b68a06f40",
+      "ai/Promisory/tsa.per": "3909ca08e778f7d325233f30c8ffccd9b22c9f03d1bc431893d3fe4480349a6d",
+      "ai/Promisory/ugp.per": "ddd217170c75f5ca0c3534eb4c116d563a78e2e2d392e55042749507288d573b",
+      "ai/Promisory/units.per": "b8f05c66d54140acff7d51fe5001ff6a2d2cbbccc9bacbd10864a38c652a40a7",
+      "ai/Promisory/watercontrol.per": "817cd6b6fa8ca83c7830df0c16f514966cbe07942ace54955092c2ebc7da8b52",
+      "drs/gamedata_x2/PromiDE.per2": "91b6b898e1f59baf582122541cf8544e87368972167432f6dc9309971e9b1ba8",
+      "xs/ailib/Geometry.xs": "343d06d3aa6b156262bc531a9a2be44f40502fc55c5d3c98c8188e6bf00206bd",
+      "xs/ailib/GoalArrayOps.xs": "1194a026c023355149df06de94181646df4bc12bdbb100b817309c323e5583b9"
+    },
+    "tree_sha256": "81478532b93233432bfdec285341b376d32d2a9939f004e3006edf060913bdec",
+    "forms": {
+      "defrule": 7766,
+      "up-find-local": 893,
+      "up-find-remote": 559,
+      "up-target-objects": 180,
+      "up-target-point": 448
+    },
+    "modules": {
+      "buildings": {
+        "defrule": 1079,
+        "up-find-local": 99,
+        "up-find-remote": 31,
+        "up-target-objects": 7,
+        "up-target-point": 21
+      },
+      "gatherers": {
+        "defrule": 453,
+        "up-find-local": 80,
+        "up-find-remote": 13,
+        "up-target-objects": 26,
+        "up-target-point": 19
+      },
+      "tsa": {
+        "defrule": 967,
+        "up-find-local": 159,
+        "up-find-remote": 171,
+        "up-target-objects": 23,
+        "up-target-point": 115
+      },
+      "watercontrol": {
+        "defrule": 116,
+        "up-find-local": 40,
+        "up-find-remote": 27,
+        "up-target-objects": 16,
+        "up-target-point": 23
+      }
+    }
+  },
+  "builder_repo": "https://github.com/TMB-2197/aoe2-ai-strategy-builder",
+  "builder": {
+    "alpha": {
+      "commit": "da13a7413e017d31bdb681a2df7f3f78f1c1c450",
+      "git_tree": "4e48718a7ddc0b86db8c8520a7b48e6a69b4d1bc",
+      "files": {
+        "readme.md": "c6208be8878adc0d2843ed9b410849dee5e9682a8ae4d561ca41baa5a126596e",
+        "license.md": "ec3cb666dac66d5a4d18c6a7668e2dbce7c8e312b3539249deea739e97f2a054",
+        "documentation.md": "8277c7aad2410c51ff99c00d81a115ac6c05e7467a84f0a4b42b642ff4e60750",
+        "best-practices.md": "bbb5933279e2cafa0016fb6f13b2e983c94fa2bb4d6e15b7a0aa6e2a160d4bc5",
+        "not-working.md": "a9e0ba49b003e1cc40b7f9a9b55f0c87992858aeb7bf4136da63a3c2dddb98a0",
+        "data/setup.ini": "bb6ee68c49d322540e7975e74648a0db058d469eae48a1598ea3dd3fb857440e",
+        "data/OptionsDefault.ini": "a7f9e06bb7f4b6a79ae900dd697c5cfd206071baf2fdcb34acf758561226f7df",
+        "data/Options.ini": "6c918c18c94c2d6ef2440fd194cfa658dda79aeb9170e1dd6199ff4d0a05d1a3",
+        "data/OptionsGlobalDefault.ini": "b7b7a202bb265aae9efeb9430d0329ed641849c6ad632c350d98a7db8fd0220a",
+        "data/OptionsGlobal.ini": "6c918c18c94c2d6ef2440fd194cfa658dda79aeb9170e1dd6199ff4d0a05d1a3",
+        "data/Enums.xlsx": "f06e3f42d5ec7f08f9c7e0cbac4e34c0ab1d8736a8d1ea606a3fd37e256b9267",
+        "data/UnitComp.xlsx": "f0d35253f336e54d4bc08154208b7988ed354eb9495caf7b0c8a2a425a27b86b",
+        "data/build-orders/fc-arabia-knight.xlsx": "4538d5bb5ce9223c2eb805c0a43027bef7987e8f8d9dcb1369adc08d5c0ac145",
+        "data/build-orders/fc-arabia-uniqueunit.xlsx": "1038f01272622f26b45f660aa120ac78a56414d4f410033f7446f92e65a18a6e",
+        "data/build-orders/ff-arabia-archer.xlsx": "99a977d0a1ac041a5d925c21220f767fd234bda6b5e1659a661545e3385e0678",
+        "data/build-orders/ff-islands-galley.xlsx": "f93c2d9dc0247928a065a004471998d0030e272ee88e4d38a504ddf2090c0e7d",
+        "data/build-orders/generic.xlsx": "75115aec033d37b895a6be77071918e4b7a2b9c9996db306b441dbd99816e355"
+      }
+    },
+    "snapshot": {
+      "commit": "1a3773ee598e070d5f26d9161faf5929b717b488",
+      "git_tree": "31e499f3c8972a0ffdb32922245446078eca912f",
+      "files": {
+        "readme.md": "3ce38afb7edd61d52fbac284d91fd059a60ed1d6de08d944410db4652485b099",
+        "license.md": "ec3cb666dac66d5a4d18c6a7668e2dbce7c8e312b3539249deea739e97f2a054",
+        "documentation.md": "8277c7aad2410c51ff99c00d81a115ac6c05e7467a84f0a4b42b642ff4e60750",
+        "best-practices.md": "bbb5933279e2cafa0016fb6f13b2e983c94fa2bb4d6e15b7a0aa6e2a160d4bc5",
+        "not-working.md": "a9e0ba49b003e1cc40b7f9a9b55f0c87992858aeb7bf4136da63a3c2dddb98a0",
+        "data/setup.ini": "bb6ee68c49d322540e7975e74648a0db058d469eae48a1598ea3dd3fb857440e",
+        "data/OptionsDefault.ini": "a7f9e06bb7f4b6a79ae900dd697c5cfd206071baf2fdcb34acf758561226f7df",
+        "data/Options.ini": "6c918c18c94c2d6ef2440fd194cfa658dda79aeb9170e1dd6199ff4d0a05d1a3",
+        "data/OptionsGlobalDefault.ini": "b7b7a202bb265aae9efeb9430d0329ed641849c6ad632c350d98a7db8fd0220a",
+        "data/OptionsGlobal.ini": "6c918c18c94c2d6ef2440fd194cfa658dda79aeb9170e1dd6199ff4d0a05d1a3",
+        "data/Enums.xlsx": "f06e3f42d5ec7f08f9c7e0cbac4e34c0ab1d8736a8d1ea606a3fd37e256b9267",
+        "data/UnitComp.xlsx": "f0d35253f336e54d4bc08154208b7988ed354eb9495caf7b0c8a2a425a27b86b",
+        "data/build-orders/fc-arabia-knight.xlsx": "4538d5bb5ce9223c2eb805c0a43027bef7987e8f8d9dcb1369adc08d5c0ac145",
+        "data/build-orders/fc-arabia-uniqueunit.xlsx": "1038f01272622f26b45f660aa120ac78a56414d4f410033f7446f92e65a18a6e",
+        "data/build-orders/ff-arabia-archer.xlsx": "99a977d0a1ac041a5d925c21220f767fd234bda6b5e1659a661545e3385e0678",
+        "data/build-orders/ff-islands-galley.xlsx": "f93c2d9dc0247928a065a004471998d0030e272ee88e4d38a504ddf2090c0e7d",
+        "data/build-orders/generic.xlsx": "75115aec033d37b895a6be77071918e4b7a2b9c9996db306b441dbd99816e355"
+      }
+    }
+  },
+  "upstream_blobs_only": {
+    "MiniAiPlayer.png": "69a13091d69bdb13159829e01c04bfd2473fb0f7",
+    "bin/AICompilerDE.exe": "6a3e5a800372abdf7ccf52c7170c9c438f4cb879",
+    "bin/xlnt.dll": "3c9db112612936bc73f1531559f56cc3c459389f"
+  },
+  "builder_observed": {
+    "strategy_override": "",
+    "show_selection": "true",
+    "switches": {
+      "EnableEcoMicro": 1,
+      "EnableSoilderMicro": 1,
+      "EnableScoutMicro": 1,
+      "EnableDefenceMicro": 1
+    },
+    "defence_options": 35,
+    "reassignment_options": 6,
+    "playbooks": {
+      "fc-arabia-knight": {
+        "orders": 18,
+        "allocation_points": 18,
+        "position": {
+          "1v1": "maybe",
+          "flank": "maybe",
+          "pocket": "yes",
+          "deep-pocket": "yes"
+        },
+        "terrain": {
+          "style-arabia": "yes",
+          "style-baltic": "maybe",
+          "style-islands": "maybe",
+          "style-migration": "maybe",
+          "style-bog-islands": "maybe",
+          "style-random": "maybe"
+        },
+        "overrides": 0,
+        "explicit_dock": false,
+        "explicit_fishing": false
+      },
+      "fc-arabia-uniqueunit": {
+        "orders": 14,
+        "allocation_points": 15,
+        "position": {
+          "1v1": "maybe",
+          "flank": "maybe",
+          "pocket": "yes",
+          "deep-pocket": "yes"
+        },
+        "terrain": {
+          "style-arabia": "yes",
+          "style-baltic": "maybe",
+          "style-islands": "maybe",
+          "style-migration": "maybe",
+          "style-bog-islands": "maybe",
+          "style-random": "maybe"
+        },
+        "overrides": 0,
+        "explicit_dock": false,
+        "explicit_fishing": false
+      },
+      "ff-arabia-archer": {
+        "orders": 14,
+        "allocation_points": 15,
+        "position": {
+          "1v1": "yes",
+          "flank": "yes",
+          "pocket": "maybe",
+          "deep-pocket": "no"
+        },
+        "terrain": {
+          "style-arabia": "yes",
+          "style-baltic": "maybe",
+          "style-islands": "maybe",
+          "style-migration": "maybe",
+          "style-bog-islands": "maybe",
+          "style-random": "maybe"
+        },
+        "overrides": 0,
+        "explicit_dock": false,
+        "explicit_fishing": false
+      },
+      "ff-islands-galley": {
+        "orders": 21,
+        "allocation_points": 14,
+        "position": {
+          "1v1": "yes",
+          "flank": "yes",
+          "pocket": "yes",
+          "deep-pocket": "maybe"
+        },
+        "terrain": {
+          "style-arabia": "no",
+          "style-baltic": "maybe",
+          "style-islands": "yes",
+          "style-migration": "maybe",
+          "style-bog-islands": "maybe",
+          "style-random": "maybe"
+        },
+        "overrides": 3,
+        "explicit_dock": true,
+        "explicit_fishing": true
+      },
+      "generic": {
+        "orders": 1,
+        "allocation_points": 16,
+        "position": {
+          "1v1": "maybe",
+          "flank": "maybe",
+          "pocket": "maybe",
+          "deep-pocket": "maybe"
+        },
+        "terrain": {
+          "style-arabia": "maybe",
+          "style-baltic": "maybe",
+          "style-islands": "maybe",
+          "style-migration": "maybe",
+          "style-bog-islands": "maybe",
+          "style-random": "maybe"
+        },
+        "overrides": 0,
+        "explicit_dock": false,
+        "explicit_fishing": false
+      }
+    },
+    "unit_axis_size": 16,
+    "counter_differences": 222,
+    "naval_enums": [
+      "catapult-galleon",
+      "hulk",
+      "ri-heavy-warships",
+      "ri-medium-warships",
+      "ri-war-galley"
+    ]
+  },
+  "secondary_report": "https://github.com/daominah/age_of_empires_ror_hd/blob/745eeea198259c269cbeae364679111311bbf6df/data2_daominah/aoe2de_ai/how_ai_scripts_work.md",
+  "unverified_mirror_metadata_only": {
+    "tree": "https://github.com/ApoloEM/aoe2-AIchecking/tree/8118c51dd520e013fe90ab2916459dd9624ce6c5",
+    "author_permission_confirmed": false,
+    "downloaded": false,
+    "git_blobs": {
+      "Immortal v0.10f": "9beb27ea050bf58f610b0835012cc8f6dca93675",
+      "Barbarian 2.18": "558f20088fa02e5d4d29adbd48fc33786bccb957"
+    }
+  },
+  "leads": [
+    {
+      "name": "Immortal",
+      "mod_id_lead": 264791,
+      "forum": "https://forums.aiscripters.com/viewtopic.php?f=8&t=4156",
+      "database": "https://aoeaidatabase.pythonanywhere.com/ai?name=Immortal",
+      "reported_versions": [
+        "1.2c",
+        "0.10f"
+      ],
+      "status": "unverified",
+      "sha256": null
+    },
+    {
+      "name": "Rehoboam",
+      "mod_id_lead": 44695,
+      "forum": "https://forums.aiscripters.com/viewtopic.php?f=8&t=4012",
+      "database": "https://aoeaidatabase.pythonanywhere.com/ai?name=Rehoboam",
+      "reported_versions": [
+        "1.80k"
+      ],
+      "status": "unverified",
+      "sha256": null
+    },
+    {
+      "name": "Barbarian",
+      "forum": "https://forums.aiscripters.com/viewtopic.php?f=8&t=2522",
+      "database": "https://aoeaidatabase.pythonanywhere.com/ai?name=Barbarian",
+      "reported_versions": [
+        "2.18"
+      ],
+      "status": "unverified",
+      "sha256": null
+    },
+    {
+      "name": "Jester",
+      "forum": "https://forums.aiscripters.com/viewtopic.php?f=8&t=4097",
+      "database": "https://aoeaidatabase.pythonanywhere.com/ai?name=Jester",
+      "reported_versions": [],
+      "status": "unverified",
+      "sha256": null
+    }
+  ]
+}
