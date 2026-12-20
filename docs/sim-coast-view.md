@@ -10,7 +10,7 @@
 
 - **复用已有接口**：直接调用 `setup_world`、`build_policies`、`ChainReferee`（来自 `tools.sim_coast_chain`）以及 `viewer.frame`、`viewer.marked`、`viewer.save`（来自 `sim.viewer`），不改写模拟内核，也不改动观察室前端代码。
 - **保留真实下令节奏**：按 `ChainConfig.interval_s` 与 `hz` 的原始控制节拍推进单 `World`；`--every N` 仅调节常规帧采样步幅，不影响控制周期。导出全过程的 `initial_checksum`、`final_checksum`、`trace_sha256` 与 `ChainReferee.summarize()` 摘要与标准 `run_chain()` 逐字段一致。
-- **仅自研矢量渲染与独占写入**：HTML 由 `sim.viewer.save()` 生成（内置 SVG 地图/单位符号、`connect-src 'none'` 与脚本 SHA-256 CSP），并使用独占创建（`'x'`），目标 `.html` 已存在或后缀非 `.html` 时直接报错且不覆盖原文件。
+- **仅自研矢量渲染与独占写入**：HTML 由 `sim.viewer.render()` 与独占写入 生成（内置 SVG 地图/单位符号、`connect-src 'none'` 与脚本 SHA-256 CSP），并使用独占创建（`'x'`），目标 `.html` 已存在或后缀非 `.html` 时直接报错且不覆盖原文件。
 - **单席隔离**：传入 `--seat <席位>` 时，仅录制该席视图，不写入裁判层、不生成额外裁判关键帧、不附带 `markers` 或 `winners`，`stop` 固定为 `"sample"`。
 
 ## 中文时间标记与可观察要素
@@ -21,8 +21,8 @@
 |---|---|---|---|
 | 1. `shore_lure` | `岸堡诱船开火` | `stages.shore_lure.start_s`（岸堡首次开火且造成伤害） | 城堡射界诱敌、先锋战船交火与 `战损`/`总损失` |
 | 2. `channel_contest` | `舰队抢占航道` | `stages.channel_contest.start_s`（防守方至少两舰抵航道且独控） | 中部航道推进、双方 `兵力`/`战船` 趋势曲线 |
-| 3. `port_blockade` | `泊位占满封港`、`完工排队阻塞` | `stages.port_blockade.start_s`（双泊位占满）与 `blockade.first_stall_s`（完工船滞留队列） | 两艘战船占满天然港湾双泊位；点选主船坞可见 `排队中` 与右侧 `队列` 计数 |
-| 4. `release_or_switch` | `主港解封放行` / `换口建备用坞`、`备用港首舰出港` | `release.first_stalled_release_s`（或 `first_unblock_s`）、`release.alt_dock_built_s`、`release.first_alt_launch_s` | 喷火船破封放行滞留船，或村民在备用湾建成新船坞并出船 |
+| 3. `port_blockade` | `泊位占满封港`、`完工排队阻塞` | `stages.port_blockade.start_s`（双泊位占满）与 `blockade.first_stall_s`（完工船被敌军占满泊位堵住，另列其他原因的等待时间） | 两艘战船占满天然港湾双泊位；点选主船坞可见 `排队中` 与右侧 `队列` 计数 |
+| 4. `release_or_switch` | `主港解封放行` / `换口建备用坞`、`备用港首舰出港` | `release.first_sealed_release_s`、`release.alt_dock_built_s`、`release.first_alt_launch_s` | 喷火船破封放行滞留船，或村民在备用湾建成新船坞并出船 |
 | 5. `shore_bombard` | `炮舰岸轰命中` | `stages.shore_bombard.start_s`（炮舰首次命中岸上目标且对建筑造成伤害） | 炮舰防区外岸轰、沿岸箭塔/民居掉血摧毁与统计页 `总损失` |
 
 ## 可复算小示例

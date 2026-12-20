@@ -12,7 +12,7 @@ import unittest
 
 from sim import Rules, viewer
 from tools.sim_coast_chain import ChainConfig, run_chain
-from tools.sim_coast_view import _merge_markers, capture_chain, export_chain, main
+from tools.sim_coast_view import _merge_markers, build_markers, capture_chain, export_chain, main
 
 
 def _decode_record(page: str) -> dict:
@@ -28,6 +28,20 @@ class CoastViewTests(unittest.TestCase):
         cls.baseline_cfg = ChainConfig("baseline", seed=41, reverse=False)
         cls.baseline_ref = run_chain(cls.baseline_cfg, rules=cls.rules)
         cls.baseline_rec, cls.baseline_sum = capture_chain(cls.baseline_cfg, rules=cls.rules, every=2)
+
+    def test_blockade_notes_exclude_local_congestion(self):
+        summary = dict(self.baseline_sum)
+        summary["blockade"] = dict(summary["blockade"], sealed_unlaunched_ships=2,
+                                   completed_unlaunched_ships=7, sealed_stalled_s=15,
+                                   other_stalled_s=4, stalled_completed_s=19)
+        summary["release"] = dict(summary["release"], sealed_stalled_released=2, stalled_ships_released=7)
+        ticks = dict(seal=4, stall=5, unblock=6, stalled_release=7, sealed_release=9)
+        notes = {m["tick"]: m["note"] for m in build_markers(summary, ticks)}
+        self.assertEqual(list(notes), [4, 5, 9])
+        self.assertIn("堵住 2 艘", notes[4])
+        self.assertIn("封锁耽搁 15 秒", notes[5])
+        self.assertIn("其他原因耽搁 4 秒", notes[5])
+        self.assertIn("放行 2 艘", notes[9])
 
     def test_baseline_matches_run_chain_and_marks_all_five_stages(self):
         rec = self.baseline_rec

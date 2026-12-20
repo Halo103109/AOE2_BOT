@@ -22,6 +22,7 @@ from tools.sim_coast_chain import (
     ChainReferee,
     build_policies,
     setup_world,
+    write_new_file,
 )
 
 
@@ -56,52 +57,52 @@ def build_markers(summary: dict, ticks: dict[str, int]) -> list[dict]:
         items.append((
             ticks["fort_fire"],
             "岸堡诱船开火",
-            f"席位 {d_seat} 岸堡首次开火；射程内战损 {lure['losses_in_fort_range']} 艘，岸堡伤害 {lure['fort_damage']:g}。",
+            f"席位 {d_seat} 的岸堡首次开火。全局射程内战损 {lure['losses_in_fort_range']} 艘，岸堡伤害 {lure['fort_damage']:g}。",
         ))
     if stages["channel_contest"]["triggered"] and "channel" in ticks:
         items.append((
             ticks["channel"],
             "舰队抢占航道",
-            f"席位 {d_seat} 至少两舰抵达航道；独控 {ch['channel_defender_held_s']:g}s，争夺 {ch['channel_contested_s']:g}s。",
+            f"席位 {d_seat} 至少两舰抵达航道。全局独控 {ch['channel_defender_held_s']:g} 秒，争夺 {ch['channel_contested_s']:g} 秒。",
         ))
     if stages["port_blockade"]["triggered"] and "seal" in ticks:
         items.append((
             ticks["seal"],
             "泊位占满封港",
-            f"席位 {d_seat} 占满主坞 {blk['berth_count']} 处泊位；封锁 {blk['blockade_sealed_s']:g}s，完工未出港 {blk['completed_unlaunched_ships']} 艘。",
+            f"席位 {d_seat} 占满主坞 {blk['berth_count']} 处泊位。全局封锁 {blk['blockade_sealed_s']:g} 秒，堵住 {blk['sealed_unlaunched_ships']} 艘完工船。",
         ))
         if "stall" in ticks:
             items.append((
                 ticks["stall"],
                 "完工排队阻塞",
-                f"主坞完工船滞留队列；完工阻塞 {blk['stalled_completed_s']:g}s，峰值队列 {blk['peak_stalled_queue_depth']}。",
+                f"主坞完工船等待出港。敌军封锁耽搁 {blk['sealed_stalled_s']:g} 秒，其他原因耽搁 {blk['other_stalled_s']:g} 秒。",
             ))
     if stages["release_or_switch"]["triggered"]:
         if rel["port_switch_triggered"] and "alt_built" in ticks:
             items.append((
                 ticks["alt_built"],
                 "换口建备用坞",
-                f"席位 {a_seat} 在备用湾建成新坞；备用港后续出港 {rel['launched_alt_ships']} 艘。",
+                f"席位 {a_seat} 在备用湾建成新坞。备用港后续出港 {rel['launched_alt_ships']} 艘。",
             ))
         if rel["port_switch_triggered"] and "alt_launch" in ticks:
             items.append((
                 ticks["alt_launch"],
                 "备用港首舰出港",
-                f"备用坞首舰下水；放开或换口后出港 {rel['post_release_launched']} 艘，离港 {rel['post_release_exited']} 艘。",
+                f"备用坞首舰下水。解封或换口后出港 {rel['post_release_launched']} 艘，驶离港区 {rel['post_release_exited']} 艘。",
             ))
         if rel["unblock_triggered"]:
-            unblock_tick = ticks.get("stalled_release", ticks.get("unblock"))
+            unblock_tick = ticks.get("sealed_release")
             if unblock_tick is not None:
                 items.append((
                     unblock_tick,
                     "主港解封放行",
-                    f"主坞泊位打开并释放滞留船 {rel['stalled_ships_released']} 艘；后续出港 {rel['post_release_launched']} 艘，离港 {rel['post_release_exited']} 艘。",
+                    f"主坞解封后放行 {rel['sealed_stalled_released']} 艘被堵的船。后续出港 {rel['post_release_launched']} 艘，驶离港区 {rel['post_release_exited']} 艘。",
                 ))
     if stages["shore_bombard"]["triggered"] and "bombard_hit" in ticks:
         items.append((
             ticks["bombard_hit"],
             "炮舰岸轰命中",
-            f"炮舰首次命中岸上目标；对岸建筑伤害 {bmb['damage_structures']:g}，摧毁 {bmb['structures_destroyed']} 座。",
+            f"炮舰首次命中岸上目标。全局对岸建筑伤害 {bmb['damage_structures']:g}，摧毁 {bmb['structures_destroyed']} 座。",
         ))
     return _merge_markers(items)
 
@@ -132,8 +133,7 @@ def _record_event_ticks(ticks: dict[str, int], referee: ChainReferee, world, new
     if referee.alt_dock_built_s is not None:
         mark("alt_built", now)
     mark("alt_launch", referee.first_alt_launch_tick)
-    mark("unblock", referee.first_unblock_tick)
-    mark("stalled_release", referee.first_stalled_release_tick)
+    mark("sealed_release", referee.first_sealed_release_tick)
     return hit
 
 
@@ -240,10 +240,12 @@ def export_chain(
     dest = Path(output)
     if dest.suffix.lower() != ".html":
         raise ValueError("choose a new .html output path")
-    if dest.exists():
+    if dest.exists() or dest.is_symlink():
         raise FileExistsError("output already exists, choose another name")
     record, summary = capture_chain(cfg, rules=rules, every=every, seat=seat, stats=stats)
-    return viewer.save(record, dest), record, summary
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    write_new_file(dest, viewer.render(record))
+    return dest, record, summary
 
 
 def main(argv: list[str] | None = None) -> int:
