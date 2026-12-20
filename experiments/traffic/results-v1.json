@@ -1,0 +1,85 @@
+{
+  "base": {
+    "max_stall_ticks": 354,
+    "no_delivery": 3,
+    "no_return": 820,
+    "received": 129450,
+    "sidesteps": 0,
+    "stalled_ever": 2997,
+    "stalled_now": 581,
+    "workers": 9323
+  },
+  "cases_with_sidestep": 318,
+  "change": {
+    "max_stall_ticks": 79,
+    "no_delivery": 1,
+    "no_return": 137,
+    "received": 140290,
+    "sidesteps": 14902,
+    "stalled_ever": 8,
+    "stalled_now": 0,
+    "workers": 9323
+  },
+  "groups": 319,
+  "mirrored_branches": 1276,
+  "native_trials": 0,
+  "rows_sha256": "8342cc47ed1a84cd792269e5c1d825316856f13df54416e9feb23f7839c6723a",
+  "schema": "traffic.study.v1",
+  "shifts": {
+    "no_delivery": {
+      "higher": 0,
+      "lower": 2,
+      "max": 0,
+      "min": -1,
+      "same": 317
+    },
+    "no_return": {
+      "higher": 9,
+      "lower": 211,
+      "max": 1,
+      "min": -11,
+      "same": 99
+    },
+    "received": {
+      "higher": 244,
+      "lower": 40,
+      "max": 170,
+      "min": -20,
+      "same": 35
+    },
+    "stalled_now": {
+      "higher": 0,
+      "lower": 187,
+      "max": 0,
+      "min": -12,
+      "same": 132
+    }
+  },
+  "source": {
+    "experiments/traffic/plan-v1.json": "a97c42dbb78ef3555c0db5963597c1c547a20b12c9ef8eb7f6a0c575b1d3bca6",
+    "sim/__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "sim/combat.py": "56442f8bc2896f44d5dff1af49403bf165709cb3bfe8754005d2b040ef2724d7",
+    "sim/economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/openings.json": "ec74accd679798c6a48eb0bf8f9436e48c1a8822d47227fae2403011690b97ac",
+    "sim/reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/scenario.py": "5752dafa9f868304e2e6eb2fb0a52ecd574f58ca8acfa2739e5c44d45b16f91c",
+    "sim/settlement.py": "1c09f90201eaa46ce96e5273a44a0eb8b1d8f26c6124d4d9f0cad83f16a72cb5",
+    "sim/world.py": "199f4457b6370b1739f92000c20011bd93a09329a90209d2f7f225e39c802bb6",
+    "tools/audit_ai.py": "9ff207c6de924d10bfa88fd34a54d4e34bd58907f129ed997b068282bb466837",
+    "tools/sim_campaign.py": "103159d6d1a5f575347cb392e41a961bbb3c4909cf213a405a9aee4affde91bc",
+    "tools/sim_campaign_referee.py": "9947955ddaab31edeef534604383220e5f32b035ab4b6146fde5847185f30460",
+    "tools/sim_campaign_report.py": "e6a5b342236a1a02059b0d08a356cd1b2be1989286dc127e244a0bd7aa395f42",
+    "tools/sim_study.py": "0d4c6804208a687297e80a2d5a9efbf62f5a549f787b3af0eab30ff0ab0e7479",
+    "tools/sim_traffic.py": "20b10d1db1518c7732e4bccb5b2b48275ec8edff9c476dcc8de3bd3c0a8ecac0",
+    "tools/teacher_audit.py": "b2ea769bfa2b2161153a4456b026b301f9a4d7477a67d22eadf82f3b6225ed86",
+    "tools/teacher_schedule.py": "b71094631c597112c577f4cadd82f6c977d3535356c167325d86eb5b8b359842",
+    "training/worker_clone/__init__.py": "f61f9c9817d084426167483d759de8f375b72aef68e7de7bc91533f341e8a213",
+    "training/worker_clone/evaluation.py": "ec5a5a28e640b1381d7b14eba25fd28c9e53b4a27b052ed98953c168e060ade6",
+    "training/worker_clone/model.py": "637e1671fea3d366e310c34be30790c6cb772ce6e88b629c0916c1def378c340"
+  },
+  "training_updates": 0,
+  "worker_pairs": 9323
+}

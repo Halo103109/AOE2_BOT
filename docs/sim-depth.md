@@ -44,4 +44,4 @@ py -3.11 -E -S -B -m tools.sim_depth build/study-inputs/new-depth-ref --workers 
 py -3.11 -E -S -B -m tools.sim_depth build/study-inputs/new-depth-ref --workers 3 --verify --replay
 ```
 
-本机保留 `build/study-inputs/islands-depth-v1`、`islands-depth-v2` 和 `islands-post-v2`。后来的侧向让路对照会再次改变运动，不应用新轨迹替换这批数据。
+本机保留 `build/study-inputs/islands-depth-v1`、`islands-depth-v2` 和 `islands-post-v2`。后来的[侧向让路对照](sim-traffic.md)会再次改变运动，不应用新轨迹替换这批数据。

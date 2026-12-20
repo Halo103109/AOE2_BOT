@@ -110,3 +110,4 @@
 {"date": "2026-12-20", "id": "TEACH-07", "state": "doing", "note": "区分本方同类工地的工人调遣与敌方工地周围的骑兵骚扰，按视野和动作可辨性设计反例。", "evidence": "docs/teacher-tactics.md"}
 {"date": "2026-12-20", "id": "SEA-11", "state": "done", "note": "三种几何和两套规则按方向合并共 24 组。内陆 16 席都有船坞，船对城镇中心零伤、村民仍受损。保留 22 组超时。", "evidence": "docs/sim-depth.md"}
 {"date": "2026-12-20", "id": "SIM-18", "state": "done", "note": "两版共 96 个方向重算和重放。镜像检查由 22/24 到 24/24，一组胜局变超时。另复核原小图 24 场，12/12 配对一致。", "evidence": "docs/sim-depth.md"}
+{"date": "2026-12-20", "id": "SIM-19", "state": "done", "note": "1,276 个分支按原采集命令复算。截止停工从 581 降至 0，40/319 组交付减少。原模型交付排名随物理改变，保留整本开局的负结果。", "evidence": "docs/sim-traffic.md"}

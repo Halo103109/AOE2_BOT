@@ -1,0 +1,42 @@
+{
+  "delivery_distance": {
+    "book": {
+      "base": {
+        "blind": 0.151848354,
+        "conditioned": 0.147389093,
+        "default": 0.142991909,
+        "nearest": 0.165830706,
+        "permuted": 0.169490481
+      },
+      "change": {
+        "blind": 0.13499752,
+        "conditioned": 0.132879392,
+        "default": 0.131380346,
+        "nearest": 0.149111534,
+        "permuted": 0.155406131
+      }
+    },
+    "context": {
+      "base": {
+        "blind": 0.13415447,
+        "conditioned": 0.119839353,
+        "default": 0.142991909,
+        "nearest": 0.117223424,
+        "permuted": 0.163631974
+      },
+      "change": {
+        "blind": 0.120701399,
+        "conditioned": 0.109608231,
+        "default": 0.131380346,
+        "nearest": 0.116773522,
+        "permuted": 0.150227448
+      }
+    }
+  },
+  "groups": 319,
+  "native_trials": 0,
+  "post_hoc": true,
+  "schema": "traffic.rescore.v1",
+  "traffic_rows": "8342cc47ed1a84cd792269e5c1d825316856f13df54416e9feb23f7839c6723a",
+  "training_updates": 0
+}
