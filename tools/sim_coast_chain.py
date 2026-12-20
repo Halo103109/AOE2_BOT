@@ -23,7 +23,6 @@ from math import dist, floor, hypot
 from pathlib import Path
 from random import Random
 from statistics import mean
-from tempfile import NamedTemporaryFile
 
 from sim import Order, Rules, Slot, View, World
 from sim.accounting import summarize as audit_accounting
@@ -33,6 +32,7 @@ from sim.economy import audit as audit_economy, upgraded
 from sim.map import Grid
 from sim.rules import RESOURCES, digest, integer, number
 from sim.run import report
+from tools.sim_output import write_new_file
 
 SCHEMA = "coast_chain.v1"
 WIDTH = 72
@@ -1450,27 +1450,6 @@ def _parse_seeds(raw: str) -> tuple[int, ...]:
     if not items:
         raise ValueError("seeds cannot be empty")
     return items
-
-
-def write_new_file(path: Path, text: str) -> None:
-    """Create ``path`` exclusively; an existing file, directory or symlink (even dangling) is left as is."""
-    if os.path.lexists(path):
-        raise FileExistsError(path)
-    # Windows O_EXCL can follow a dangling symlink. Publish a complete sibling
-    # without ever opening the requested name for writing, even after a long run.
-    tmp = NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf8", newline="\n", delete=False)
-    staged = Path(tmp.name)
-    try:
-        with tmp as fh:
-            fh.write(text)
-        if os.name == "nt":
-            staged.rename(path)  # Windows rename refuses an existing destination.
-            staged = None
-        else:
-            os.link(staged, path)
-    finally:
-        if staged is not None:
-            staged.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:

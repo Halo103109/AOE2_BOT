@@ -265,7 +265,7 @@ class OutputProtectionTests(unittest.TestCase):
             path = Path(tmp) / "race.json"
             path.write_bytes(b"other")
             # Simulate the destination appearing just after the early check.
-            with patch("tools.sim_coast_chain.os.path.lexists", return_value=False):
+            with patch("tools.sim_output.os.path.lexists", return_value=False):
                 with self.assertRaises(FileExistsError):
                     write_new_file(path, "ours")
             self.assertEqual(path.read_bytes(), b"other")

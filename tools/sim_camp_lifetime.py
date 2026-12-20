@@ -14,7 +14,6 @@ from copy import copy
 from dataclasses import asdict, dataclass, field
 import json
 from math import dist, floor, hypot
-import os
 from pathlib import Path
 from statistics import mean, median
 from time import perf_counter
@@ -35,6 +34,7 @@ from sim.map import CARDINAL
 from sim.match import Match, openings, setup
 from sim.rules import digest, integer, number
 from sim.run import report as world_report
+from tools.sim_output import write_new_file
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "sim.camp_lifetime.v1"
@@ -1787,10 +1787,7 @@ def _write_new_json(path: Path, payload: dict) -> None:
     _check_new_output(path)
     text = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-    fd = os.open(path, flags, 0o666)
-    with os.fdopen(fd, "w", encoding="utf8", newline="\n") as handle:
-        handle.write(text)
+    write_new_file(path, text)
 
 
 def main(argv=None) -> None:

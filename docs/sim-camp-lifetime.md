@@ -93,4 +93,4 @@ python3 -m unittest -v tests.test_sim_camp_lifetime
 python3 -m unittest -v tests.test_sim_camp_edges
 ```
 
-> 说明：CLI `--output` 仅允许独占创建新文件（`O_CREAT | O_EXCL | O_NOFOLLOW`），拒绝覆写已有文件或穿过符号链接/悬空符号链接。上述复核结论均基于离线公开合成规则模拟器，不构成实机一致性或实机强度声明。
+> `--output` 通过[统一写入函数](../tools/sim_output.py)保存完整报告。若该文件名已被占用，包括指向缺失文件的符号链接，程序会拒绝写入。以上结果仅验证公开合成规则下的模拟行为。

@@ -22,8 +22,8 @@ from tools.sim_coast_chain import (
     ChainReferee,
     build_policies,
     setup_world,
-    write_new_file,
 )
+from tools.sim_output import write_new_file
 
 
 def _frame_bytes(frame_data: dict) -> int:
