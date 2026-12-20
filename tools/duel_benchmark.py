@@ -15,6 +15,7 @@ MAPS = ('Arabia', 'Arena')
 CIVS = ('Franks', 'Byzantines')
 STAGES = {'pilot': 2, 'confirm': 16}
 DIFFICULTIES = ('Hardest', 'Extreme')
+DEFAULT_DIFFICULTY = 'Extreme'
 COMMANDERS = ('AB-Control', 'AB-Khan', 'AB-Saladin', 'AB-Richard', 'AB-SunTzu',
               'AB-Sundiata', 'AB-Pachacuti')
 CAP = 3600
@@ -39,7 +40,7 @@ def check_package(path, commander):
     return digest
 
 
-def plan(digest, actor='AB-Control', stage='pilot', difficulty='Hardest'):
+def plan(digest, actor='AB-Control', stage='pilot', difficulty=DEFAULT_DIFFICULTY):
     if (len(digest) != 64 or not set(digest) <= set('0123456789abcdef') or actor not in COMMANDERS
             or stage not in STAGES or difficulty not in DIFFICULTIES):
         raise ValueError('invalid plan settings')
@@ -152,7 +153,7 @@ def main():
     cli.add_argument('sheet', type=Path)
     cli.add_argument('--actor', choices=COMMANDERS, default='AB-Control')
     cli.add_argument('--stage', choices=STAGES, default='pilot')
-    cli.add_argument('--difficulty', choices=DIFFICULTIES, default='Hardest')
+    cli.add_argument('--difficulty', choices=DIFFICULTIES, default=DEFAULT_DIFFICULTY)
     args = cli.parse_args()
     try:
         digest = check_package(args.package, args.actor)

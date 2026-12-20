@@ -46,8 +46,10 @@ class BenchmarkTests(unittest.TestCase):
                 self.assertEqual(first[k], last[k])
             self.assertEqual(first['actor_slot'], last['opponent_slot'])
             self.assertEqual(first['opponent_slot'], last['actor_slot'])
-            self.assertEqual(first['difficulty'], 'Hardest')
-        self.assertRaises(ValueError, analyse, synthetic(plan(self.digest, difficulty='Extreme')), self.pilot)
+            self.assertEqual(first['difficulty'], 'Extreme')
+        old = plan(self.digest, difficulty='Hardest')
+        self.assertEqual(analyse(synthetic(old), old)['difficulty'], 'Hardest')
+        self.assertRaises(ValueError, analyse, synthetic(old), self.pilot)
         self.assertRaises(ValueError, analyse, synthetic(plan('0'*64)), self.pilot)
         self.assertRaises(ValueError, analyse, synthetic(plan(self.digest, actor='AB-Khan')), self.pilot)
 
@@ -69,7 +71,7 @@ class BenchmarkTests(unittest.TestCase):
     def test_reject_mixed_or_changed_runs(self):
         for change in (dict(game_build='12'), dict(map_seed='2'), dict(actor_slot='7'),
                        dict(result='timeout'), dict(elapsed_s='3700'), dict(elapsed_s=''),
-                       dict(difficulty='Extreme'), dict(map='Ocean')):
+                       dict(difficulty='Hardest'), dict(map='Ocean')):
             rows = synthetic(self.pilot)
             rows[0].update(change)
             self.assertRaises(ValueError, analyse, rows, self.pilot)

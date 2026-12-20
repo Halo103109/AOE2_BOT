@@ -1,0 +1,8 @@
+{"date":"2026-12-20","id":"REF-01","state":"done","note":"核对 35 份种子记录，单挑实际使用七兵种生产评分。","evidence":"docs/training-scope-056.md"}
+{"date":"2026-12-20","id":"REF-02","state":"done","note":"0.5.6 为保留候选，0.5.7 未通过全部条件。","evidence":"docs/receipt-results.md"}
+{"date":"2026-12-20","id":"REF-03","state":"done","note":"AB-Control 标准局一胜，54 分 48 秒。没有 Extreme 样本。","evidence":"docs/native-056-results.md"}
+{"date":"2026-12-20","id":"REF-04","state":"done","note":"四项旧包行为测试用于固定缺陷，修复另验。","evidence":"tests/test_native_056_cases.py"}
+{"date":"2026-12-20","id":"ROLE-01","state":"done","note":"离线验证六将领差异和承诺代价，未证明真人可辨识。","evidence":"docs/roster-results.md"}
+{"date":"2026-12-20","id":"BASE-01","state":"done","note":"已做公开资料初筛。原包、许可和实战待逐项核对。","evidence":"docs/simulator-plan.md"}
+{"date":"2026-12-20","id":"SIM-01","state":"done","note":"已明确设计边界，先验证岸堡和城镇中心追击问题。","evidence":"docs/simulator-plan.md"}
+{"date":"2026-12-20","id":"SEA-00","state":"done","note":"已登记家庭战术和对照条件。尚未搭建场景或实测。","evidence":"docs/simulator-plan.md"}

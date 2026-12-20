@@ -2,11 +2,13 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
+**[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[进度维护说明](roadmap/README.md) · [自研模拟器与家庭海战案例](docs/simulator-plan.md)。先校准岸堡诱敌和城镇中心追击，再用同一局验证封港、炮击和反登陆。
+
 **首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线、在 128 种局势中对照七个脚本的军令，或切换九种防守对照。
 
 **当前进度**　[0.5.6 静态离线候选](docs/sentry-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-056.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-056-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。
 
-**首次单机实测**　[0.5.6 对照在阿拉伯战胜官方标准 AI](docs/native-056-results.md)。七个入口可见，只有 `AB-Control` 打完一局。两次存档之间我方击杀 17 个单位、被对方击杀 33 个，没新增村民击杀。优先验证避开城镇中心火力、骑兵避枪、攻城与经济扩张。极难对战暂停，联机尚未验证。详见[实际训练范围与部署情况](docs/training-scope-056.md)。
+**首次单机实测**　[0.5.6 对照在阿拉伯战胜官方标准 AI](docs/native-056-results.md)。七个入口可见，只有 `AB-Control` 打完一局。两次存档之间我方击杀 17 个单位、被对方击杀 33 个，没新增村民击杀。优先验证避开城镇中心火力、骑兵避枪、攻城与经济扩张。尚未挑战官方极限（Extreme）或验证联机。详见[实际训练范围与部署情况](docs/training-scope-056.md)。
 
 在[三版本配对复验](docs/receipt-results.md)中，0.5.6 记住了两轮生产之间的短警报。相对 [0.5.5](docs/pending-results.md)，一对二无人防守的波次从 63.65% 降至 57.46%，每局多阵亡 2.53 人。两敌持续同时到场时首位得分仍为零。0.5.7 消除了三方整分钟集火时的退步，但短警报的防守损失超过预定上限，保留为实验。
 
@@ -22,13 +24,15 @@
 
 [0.4 联动经济和双战场](docs/field-raid.md)复现了旧回防模型迁移失败。[重新训练的两种回防策略](docs/stopping-results.md)通过离线对照，保留一次决策。回防模型还未接管实机指令。
 
-[开发路线与版本验收](docs/roadmap.md)列出从离线复训、静态脚本到不同人数与队伍配置下联机的交付顺序，以及需要实机验证的环节。
+[前期实验与原始验收计划](docs/roadmap.md)保留至 0.5.6 的研究历程，当前目标和依赖以[根目录路线图](ROADMAP.md)为准。
 
 [Persistent 训练流程](docs/persistent.md)说明如何判断训练需求、使用用户提供的 Colab GPU 和跟踪训练进度。
 
-[实机日志与极难基准](docs/native-benchmark.md)区分脚本请求、游戏接单和完成，提供换边试跑与正式评测表。默认目标为本机简体中文的极难 Hardest。极限 Extreme 另测。
+[实机日志与极限评测](docs/native-benchmark.md)区分脚本请求、游戏接单和完成。陆地评测工具默认选择 Extreme。极难 Hardest 只作单独对照。
 
 ```powershell
+python -m tools.roadmap next --mode local    # 查看目前可以离线推进的小目标
+python -m tools.roadmap check                # 检查进度、证据和路线图是否同步
 python -m unittest discover -s tests -v
 python -m tools.training_report   # 从已提交的索引、曲线和普通包再生离线看板
 python -m tools.package_sentry    # 重建 0.5.6 静态包和 ABP7 诊断包
@@ -51,7 +55,7 @@ python -m training.report_campaign  # 读取 v2 离线结果，需 NumPy
 - **世界各国名将同场。** 每位将领有擅长的文明，也能使用其他文明。文明决定可用的兵种和科技，将领决定如何利用它们。
 - **人格有代价。** AI 追求胜利，也可能为了履行盟约、维护荣誉或复仇，主动放弃胜算更高的行动。
 - **独立判断。** 每个 AI 分别记录侦察结果、承诺和恩怨。它只能依据自己按游戏规则获得的信息作出决策。
-- **实力有基准。** 目标是能在实机展示可验证的微操，并在单挑中超过官方极难 AI。单挑实力和混战中的人格表现分别评估。
+- **实力有基准。** 用纯静态包展示可见的微操，在陆地、海战和水陆混合地图中分别检验能否超过官方极限（Extreme）。单挑实力、反封锁表现和多人局人格代价分别评估。
 
 ## 如何运行
 
