@@ -15,6 +15,7 @@ uncalibrated offline research proxies; outcomes are not live-game strength claim
 from __future__ import annotations
 
 import argparse
+import os
 from collections import Counter
 from dataclasses import asdict, dataclass
 import json
@@ -27,7 +28,7 @@ from sim import Order, Rules, Slot, View, World
 from sim.accounting import summarize as audit_accounting
 from sim.combat import separation
 from sim.dropoff import adjacent_berths
-from sim.economy import audit as audit_economy
+from sim.economy import audit as audit_economy, upgraded
 from sim.map import Grid
 from sim.rules import RESOURCES, digest, integer, number
 from sim.run import report
@@ -765,6 +766,14 @@ class ChainReferee:
         self.first_alt_launch_tick: int | None = None
 
         self.stalled_completed_ticks = 0
+        # Attribution split: a completed job counts as blockade-stalled only on ticks where the
+        # defender itself occupies every berth and the population cap is not the binding reason.
+        self.sealed_stalled_ticks = 0
+        self.other_stalled_ticks = 0
+        self.berths_congested_ticks = 0
+        self._sealed_stalled_jobs: dict[int, object] = {}
+        self.sealed_stalled_released = 0
+        self.first_sealed_release_tick: int | None = None
         self.peak_stalled_queue_depth = 0
         self.peak_completed_waiting = 0
         # Hold Job object references so Python GC can never reuse id(job) within a run.
@@ -834,14 +843,19 @@ class ChainReferee:
         # --- Dock berth seal & stalled-completed queue check ---
         dock = world.units.get(self.primary_dock_id)
         if dock is not None and not dock.builders_needed:
-            enemy_berth_cells = {
-                (floor(v.x), floor(v.y))
-                for v in world.units.values()
-                if not v.inside
-                and v.owner == self.cfg.defender
-                and (floor(v.x), floor(v.y)) in self.berths
-            }
+            enemy_berth_cells = set()
+            occupied_berth_cells = set()  # any surface unit, as sim.economy.produce sees spawn cells
+            for v in world.units.values():
+                cell = (floor(v.x), floor(v.y))
+                if v.inside or cell not in self.berths:
+                    continue
+                if not world.spec(v).footprint:
+                    occupied_berth_cells.add(cell)
+                if v.owner == self.cfg.defender:
+                    enemy_berth_cells.add(cell)
             sealed = bool(self.berths) and enemy_berth_cells == self.berths
+            if bool(self.berths) and occupied_berth_cells == self.berths:
+                self.berths_congested_ticks += 1
             if sealed:
                 self.sealed_ticks += 1
                 if self.first_seal_tick is None:
@@ -864,11 +878,27 @@ class ChainReferee:
                     self.stalled_ship_ids.add(sid)
                     if self.first_stalled_release_tick is None:
                         self.first_stalled_release_tick = tick
+                # Only the queue head launches, so a launch on the tick a sealed-stalled job left the
+                # queue is that job actually reaching the water.
+                if primary_new and any(jid in self._sealed_stalled_jobs for jid in departed):
+                    self.sealed_stalled_released += 1
+                    if self.first_sealed_release_tick is None:
+                        self.first_sealed_release_tick = tick
 
             completed_waiting = sum(1 for job in dock.queue if job.ticks == 0)
             if completed_waiting > 0:
-                if sealed and self.first_stall_tick is None:
-                    self.first_stall_tick = tick
+                head = dock.queue[0]
+                player = world.players[dock.owner]
+                pop_bound = head.item not in self.rules.techs and (
+                    player.pop + player.types[upgraded(world, player, head.item)].pop > player.limit
+                )
+                blockade_stall = sealed and not pop_bound
+                if blockade_stall:
+                    self.sealed_stalled_ticks += 1
+                    if self.first_stall_tick is None:
+                        self.first_stall_tick = tick
+                else:
+                    self.other_stalled_ticks += 1
                 self.stalled_completed_ticks += 1
                 self.peak_completed_waiting = max(self.peak_completed_waiting, completed_waiting)
                 self.peak_stalled_queue_depth = max(self.peak_stalled_queue_depth, len(dock.queue))
@@ -877,6 +907,8 @@ class ChainReferee:
                         jid = id(job)
                         self._stalled_jobs.setdefault(jid, job)
                         self._active_stalled_jobs.setdefault(jid, tick)
+                        if blockade_stall:
+                            self._sealed_stalled_jobs.setdefault(jid, job)
 
         # --- Track post-launch harbor exit for attacker ships ---
         for sid, (_, dock_pos, _) in self.ship_birth.items():
@@ -1013,7 +1045,9 @@ class ChainReferee:
                         fort_kills += 1
                     if "pos" in ev and fort_proxy is not None and fort_spec is not None and v_spec is not None:
                         gap = separation(fort_proxy, _PointProxy(ev["pos"]), fort_spec, v_spec)
-                        if gap <= fort_spec.reach + 1e-6 or killer_id == self.fort_id:
+                        # Position at death decides; a fort hit that kills only after the
+                        # target leaves range is a fort kill but not an in-range loss.
+                        if gap <= fort_spec.reach + 1e-6:
                             losses_in_fort_range += 1
                             if killer_id == self.fort_id:
                                 losses_in_fort_range_by_fort += 1
@@ -1023,8 +1057,26 @@ class ChainReferee:
                 if killer and killer["kind"] == "cannon_galleon" and v_spec and v_spec.medium == "land" and v_spec.footprint:
                     bombard_structs_destroyed.add(actor)
 
-        # Post-release / post-switch launch, exit & survival stats
-        post_release_ids = sorted(self.released_primary_ship_ids | self.alt_dock_ship_ids)
+        # Explicit 5-stage trigger evaluation (never fabricate stages that did not occur).
+        # The blockade needs a defender seal and a completed stalled job on the same tick; a
+        # release needs that very job to launch later; a switch only counts after such a blockade.
+        lure_triggered = self.fort_id is not None and fort_shots > 0 and fort_damage > 0
+        channel_triggered = (
+            self.defender_channel_arrival_s is not None and self.channel_defender_held_ticks > 0
+        )
+        blockade_triggered = self.sealed_stalled_ticks > 0
+        unblock_triggered = (
+            blockade_triggered
+            and self.first_unblock_tick is not None
+            and self.sealed_stalled_released > 0
+        )
+        port_switch_triggered = blockade_triggered and bool(self.alt_dock_ids) and bool(self.alt_dock_ship_ids)
+
+        # Post-release / post-switch launch, exit & survival stats, only for a confirmed release path.
+        post_release_ids = sorted(
+            (self.released_primary_ship_ids if unblock_triggered else set())
+            | (self.alt_dock_ship_ids if port_switch_triggered else set())
+        )
         surv_ticks = round(self.cfg.survival_s * self.hz)
         end_tick = world.tick
         observed = [sid for sid in post_release_ids if self.ship_birth[sid][0] + surv_ticks <= end_tick]
@@ -1037,18 +1089,6 @@ class ChainReferee:
         primary_dock = world.units.get(self.primary_dock_id)
         dock_queue_end = len(primary_dock.queue) if primary_dock is not None else 0
 
-        # Explicit 5-stage trigger evaluation (never fabricate stages that did not occur)
-        lure_triggered = self.fort_id is not None and fort_shots > 0 and fort_damage > 0
-        channel_triggered = (
-            self.defender_channel_arrival_s is not None and self.channel_defender_held_ticks > 0
-        )
-        blockade_triggered = self.sealed_ticks > 0 and len(self._stalled_jobs) > 0
-        unblock_triggered = (
-            self.first_stall_tick is not None
-            and self.first_unblock_tick is not None
-            and (self.stalled_ships_released > 0 or bool(self.released_primary_ship_ids))
-        )
-        port_switch_triggered = bool(self.alt_dock_ids) and bool(self.alt_dock_ship_ids)
         if unblock_triggered and port_switch_triggered:
             release_mode = "both"
         elif unblock_triggered:
@@ -1063,11 +1103,7 @@ class ChainReferee:
         def _s(tick_val: int | None) -> float | None:
             return None if tick_val is None else round(tick_val / self.hz, 4)
 
-        unblock_event_s = (
-            _s(self.first_stalled_release_tick)
-            if self.first_stalled_release_tick is not None
-            else _s(self.first_unblock_tick)
-        )
+        unblock_event_s = _s(self.first_sealed_release_tick)
         release_start_s = min(
             (
                 v
@@ -1162,6 +1198,10 @@ class ChainReferee:
                 "last_seal_s": _s(self.last_seal_tick),
                 "completed_unlaunched_ships": len(self._stalled_jobs),
                 "stalled_completed_s": round(self.stalled_completed_ticks / self.hz, 4),
+                "sealed_stalled_s": round(self.sealed_stalled_ticks / self.hz, 4),
+                "other_stalled_s": round(self.other_stalled_ticks / self.hz, 4),
+                "berths_congested_s": round(self.berths_congested_ticks / self.hz, 4),
+                "sealed_unlaunched_ships": len(self._sealed_stalled_jobs),
                 "peak_stalled_queue_depth": self.peak_stalled_queue_depth,
                 "peak_completed_waiting": self.peak_completed_waiting,
                 "dock_queue_end": dock_queue_end,
@@ -1176,6 +1216,8 @@ class ChainReferee:
                 "alt_dock_built_s": self.alt_dock_built_s,
                 "first_alt_launch_s": _s(self.first_alt_launch_tick),
                 "stalled_ships_released": self.stalled_ships_released,
+                "sealed_stalled_released": self.sealed_stalled_released,
+                "first_sealed_release_s": _s(self.first_sealed_release_tick),
                 "released_primary_ships": len(self.released_primary_ship_ids),
                 "launched_alt_ships": len(self.alt_dock_ship_ids),
                 "post_release_launched": len(post_release_ids),
@@ -1317,6 +1359,9 @@ def aggregate_runs(runs: list[dict]) -> dict[str, dict]:
             "mean_blockade_sealed_s": _mean_or_none([r["blockade"]["blockade_sealed_s"] for r in group]),
             "mean_completed_unlaunched": _mean_or_none([r["blockade"]["completed_unlaunched_ships"] for r in group]),
             "mean_stalled_completed_s": _mean_or_none([r["blockade"]["stalled_completed_s"] for r in group]),
+            "mean_sealed_stalled_s": _mean_or_none([r["blockade"]["sealed_stalled_s"] for r in group]),
+            "mean_other_stalled_s": _mean_or_none([r["blockade"]["other_stalled_s"] for r in group]),
+            "mean_berths_congested_s": _mean_or_none([r["blockade"]["berths_congested_s"] for r in group]),
             "mean_peak_stalled_queue_depth": _mean_or_none([r["blockade"]["peak_stalled_queue_depth"] for r in group]),
             "mean_post_release_launched": _mean_or_none([r["release"]["post_release_launched"] for r in group]),
             "mean_post_release_exited": _mean_or_none([r["release"]["post_release_exited"] for r in group]),
@@ -1406,6 +1451,18 @@ def _parse_seeds(raw: str) -> tuple[int, ...]:
     return items
 
 
+def write_new_file(path: Path, text: str) -> None:
+    """Create ``path`` exclusively; an existing file, directory or symlink (even dangling) is left as is."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags, 0o644)
+    try:
+        with os.fdopen(fd, "w", encoding="utf8", newline="\n") as fh:
+            fh.write(text)
+    except BaseException:
+        os.unlink(path)
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -1432,13 +1489,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hz", type=int, default=DEFAULT_HZ, help="simulation ticks per second")
     parser.add_argument("--limit-s", type=float, default=DEFAULT_LIMIT_S, help="simulation time limit in seconds")
     parser.add_argument("--rules", type=Path, default=None, help="optional sim.rules.v1 JSON path")
-    parser.add_argument("--output", type=Path, default=None, help="optional JSON output file path")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="optional new JSON file; an existing file or symlink is never overwritten",
+    )
     parser.add_argument(
         "--compact",
         action="store_true",
         help="print summary JSON without per-run records to stdout",
     )
     args = parser.parse_args(argv)
+    if args.output is not None and os.path.lexists(args.output):
+        parser.error(f"refusing to overwrite existing output path: {args.output}")
 
     try:
         variants = _parse_variants(args.variants)
@@ -1457,10 +1521,11 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(exc))
 
     if args.output is not None:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("w", encoding="utf8", newline="\n") as fh:
-            json.dump(payload, fh, ensure_ascii=False, allow_nan=False, indent=2)
-            fh.write("\n")
+        try:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            write_new_file(args.output, json.dumps(payload, ensure_ascii=False, allow_nan=False, indent=2) + "\n")
+        except OSError as exc:
+            parser.error(f"cannot create output {args.output}: {exc}")
 
     display = {k: v for k, v in payload.items() if k != "runs"} if args.compact else payload
     print(json.dumps(display, ensure_ascii=False, allow_nan=False, indent=2))
