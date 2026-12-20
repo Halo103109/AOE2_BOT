@@ -29,6 +29,7 @@ SOURCES = tuple('training/sim_lab/'+name for name in (
     'plan.json', 'sim_training.ipynb')) + tuple('sim/'+name for name in (
     '__init__.py', 'arena.py', 'scenario.py', 'world.py', 'economy.py', 'combat.py',
     'map.py', 'model.py', 'rules.py', 'reference.json', 'run.py',
+    'native/__init__.py', 'native/engine.py', 'passage.py',
     'systems.py', 'relations.py', 'civilizations.py', 'endgame.py', 'exchange.py',
     'construction.py', 'harvest.py', 'objectives.py', 'battlefield.py'))
 
