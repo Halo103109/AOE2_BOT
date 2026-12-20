@@ -33,6 +33,8 @@ def summarize(report):
             strategy=p["strategy"],
             ages=p["era_s"],
             buildings=sum(p["built"].values()),
+            fields=p["built"].get("farm", 0),
+            renewed=sum(p["renewed"].values()),
             selected=counts,
             delivered=delivered,
             produced=sum(p["produced"].values()),
@@ -79,7 +81,7 @@ def normalized(events, width, mirror):
     out = []
     for e in events:
         row = e.copy()
-        for field in ("pos", "point", "destination"):
+        for field in ("pos", "point", "destination", "aim"):
             if row.get(field) is not None:
                 x, y = row[field]
                 row[field] = (round(float(width - x if mirror else x), 6), round(float(y), 6))
@@ -109,6 +111,8 @@ def panel(folder, profile=None, *, verify=False, pairs=True):
     root = Path(__file__).resolve().parents[1]
     files = [
         Path("tools/sim_matches.py"),
+        Path("sim/openings.json"),
+        Path("sim/reference.json"),
         *(
             Path(f"sim/{name}.py")
             for name in (
@@ -125,7 +129,7 @@ def panel(folder, profile=None, *, verify=False, pairs=True):
         ),
     ]
     out = dict(
-        schema="settlement.panel.v1",
+        schema="settlement.panel.v2",
         native_trials=0,
         calibrated=False,
         code={

@@ -61,3 +61,8 @@
 {"date": "2026-12-20", "id": "SIM-10", "state": "doing", "note": "冻结旧核心的 64 个拦截分支和两档逐发诊断。在 272 发直航偏射中，128 发在最后一次位移才出界，纳入新旧核心对照。", "evidence": "docs/sim-aim.md"}
 {"date": "2026-12-20", "id": "SIM-09", "state": "doing", "note": "补营 1,080 条分支已复核实际扣款。六人远伐木补营 300 秒净增 63–80 木，余量 70 木时反而损失 99–106 木。常规对局续田仍在验证。", "evidence": "docs/sim-camps.md"}
 {"date": "2026-12-20", "id": "SIM-10", "state": "done", "note": "新旧核心两档各重跑 640 个分支并核对轨迹。帝王基础档直航从 0/272 变为 128/272 命中，8 艘仍全部登陆。射击与真实拦截收益继续隔离。", "evidence": "docs/sim-flight.md"}
+{"date": "2026-12-20", "id": "SIM-09", "state": "done", "note": "资源回库、停工续建、单田限制和缺木补种完成实跑，16 局整局回放一致。另发现 3 对出口差异和旧田记忆问题，交由 SIM-12 验证。", "evidence": "docs/sim-settlement.md"}
+{"date": "2026-12-20", "id": "SIM-12", "state": "doing", "note": "参考档 3 对镜像在可通行的 2×2 田地边首次分歧，覆盖档海岸有被毁旧田仍被派工的现象。", "evidence": "experiments/matches/reference-03.json"}
+{"date": "2026-12-20", "id": "SIM-11", "state": "doing", "note": "已复现快骑追退避中的投矛手，移动到上一拍射程边缘后始终落后一步。正在检查速度与前摇。"}
+{"date": "2026-12-20", "id": "CAL-04", "state": "doing", "note": "保持首轮协议不变，独立准备移动目标的近远射击、直航和停船拦截短测。"}
+{"date": "2026-12-20", "id": "LAB-01", "state": "doing", "note": "基于独立竞技场对照血量奖励和经济损耗，跟踪退而不战、边界与留出布局。", "evidence": "docs/sim-lab.md"}
