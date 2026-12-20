@@ -85,3 +85,6 @@
 {"date": "2026-12-20", "id": "ARCH-03", "state": "doing", "note": "已识别海陆先导、私有联合决策、训练输入和浏览页缺口。扩充本机清单，待最终恢复。", "evidence": "docs/study-archive.md"}
 {"date": "2026-12-20", "id": "SIM-16", "state": "doing", "note": "初步对照发现造厂预留和可行选址会相互限制，另测多方对战及独立种子。"}
 {"date": "2026-12-20", "id": "SEA-09", "state": "done", "note": "按原记录重建 425 和 907 帧，16 和 13 个裁判事件可定位。两局单席导出及桌面和窄屏交互均已验证。", "evidence": "docs/sim-campaign.md"}
+{"date": "2026-12-20", "id": "BASE-06", "state": "doing", "note": "已区分镜像里的对象目标与列表目标，继续核验同组读写和中途重置。", "evidence": "docs/teacher-control.md"}
+{"date": "2026-12-20", "id": "ARCH-04", "state": "done", "note": "8 组 454 轮重放，9 份既有和 4 份补导均匹配原摘要。按完整轨迹去重后 7 份共 734 行，含 278 条教师命令。", "evidence": "docs/sim-env-export.md"}
+{"date": "2026-12-20", "id": "SEA-08", "state": "doing", "note": "等值先导发现 4 对左右偏差。修正最右一列的搜索条件后，两套先导共 32 对镜像全部一致，开始跑开发组。", "evidence": "experiments/inland/protocol-v1.json"}

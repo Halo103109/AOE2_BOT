@@ -1,0 +1,218 @@
+{
+  "schema": "sim.env.exports.v1",
+  "source": "sim",
+  "calibrated": false,
+  "native_trials": 0,
+  "training_updates": 0,
+  "experiments": [
+    {
+      "run": "E01",
+      "group": "G01",
+      "mode": "arena",
+      "steps": 12,
+      "tick": 47,
+      "terminated": true,
+      "truncated": false,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": false,
+          "rows": 12,
+          "teacher_rows": 12,
+          "teacher_holds": 11,
+          "teacher_orders": 2
+        },
+        {
+          "seat": 2,
+          "recovered": false,
+          "rows": 12,
+          "teacher_rows": 12,
+          "teacher_holds": 9,
+          "teacher_orders": 7
+        }
+      ]
+    },
+    {
+      "run": "E02",
+      "group": "G02",
+      "mode": "match",
+      "steps": 45,
+      "tick": 270,
+      "terminated": false,
+      "truncated": true,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": false,
+          "rows": 45,
+          "teacher_rows": 45,
+          "teacher_holds": 34,
+          "teacher_orders": 19
+        },
+        {
+          "seat": 2,
+          "recovered": false,
+          "rows": 45,
+          "teacher_rows": 45,
+          "teacher_holds": 34,
+          "teacher_orders": 19
+        }
+      ]
+    },
+    {
+      "run": "E03",
+      "group": "G03",
+      "mode": "arena",
+      "steps": 12,
+      "tick": 46,
+      "terminated": true,
+      "truncated": false,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": false,
+          "rows": 12,
+          "teacher_rows": 12,
+          "teacher_holds": 11,
+          "teacher_orders": 2
+        }
+      ]
+    },
+    {
+      "run": "E04",
+      "group": "G03",
+      "mode": "arena",
+      "steps": 12,
+      "tick": 46,
+      "terminated": true,
+      "truncated": false,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": false,
+          "rows": 12,
+          "teacher_rows": 12,
+          "teacher_holds": 11,
+          "teacher_orders": 2
+        }
+      ]
+    },
+    {
+      "run": "E05",
+      "group": "G04",
+      "mode": "match",
+      "steps": 304,
+      "tick": 1820,
+      "terminated": false,
+      "truncated": true,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": true,
+          "rows": 304,
+          "teacher_rows": 304,
+          "teacher_holds": 232,
+          "teacher_orders": 102
+        },
+        {
+          "seat": 2,
+          "recovered": true,
+          "rows": 304,
+          "teacher_rows": 304,
+          "teacher_holds": 224,
+          "teacher_orders": 127
+        }
+      ]
+    },
+    {
+      "run": "E06",
+      "group": "G03",
+      "mode": "arena",
+      "steps": 12,
+      "tick": 46,
+      "terminated": true,
+      "truncated": false,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": false,
+          "rows": 12,
+          "teacher_rows": 12,
+          "teacher_holds": 11,
+          "teacher_orders": 2
+        }
+      ]
+    },
+    {
+      "run": "E07",
+      "group": "G01",
+      "mode": "arena",
+      "steps": 12,
+      "tick": 47,
+      "terminated": true,
+      "truncated": false,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": false,
+          "rows": 12,
+          "teacher_rows": 12,
+          "teacher_holds": 11,
+          "teacher_orders": 2
+        },
+        {
+          "seat": 2,
+          "recovered": true,
+          "rows": 12,
+          "teacher_rows": 12,
+          "teacher_holds": 9,
+          "teacher_orders": 7
+        }
+      ]
+    },
+    {
+      "run": "E08",
+      "group": "G02",
+      "mode": "match",
+      "steps": 45,
+      "tick": 270,
+      "terminated": false,
+      "truncated": true,
+      "seats": [
+        {
+          "seat": 1,
+          "recovered": false,
+          "rows": 45,
+          "teacher_rows": 45,
+          "teacher_holds": 34,
+          "teacher_orders": 19
+        },
+        {
+          "seat": 2,
+          "recovered": true,
+          "rows": 45,
+          "teacher_rows": 45,
+          "teacher_holds": 34,
+          "teacher_orders": 19
+        }
+      ]
+    }
+  ],
+  "replayed_steps": 454,
+  "recovered_exports": 4,
+  "groups": 4,
+  "all_exports": {
+    "exports": 13,
+    "rows": 872,
+    "teacher_rows": 872,
+    "teacher_holds": 665,
+    "teacher_orders": 329
+  },
+  "distinct_exports": {
+    "exports": 7,
+    "rows": 734,
+    "teacher_rows": 734,
+    "teacher_holds": 555,
+    "teacher_orders": 278
+  }
+}
