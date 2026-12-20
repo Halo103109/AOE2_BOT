@@ -1,0 +1,25 @@
+{
+  "schema": "worker.clone.plan.v1",
+  "source": "TMB-2197 Strategy Builder public input workbooks, fixed rows only, one copy across the two audited releases. No original Immortal execution or game trace.",
+  "task": "Imitate planned four-resource head counts, not action sequences, from the current age, villager count and optionally a preselected plan identifier.",
+  "eligible": "literal positive V, zero U, exact completed age A in {0,100,200,300}. No interpolation, build orders, target orders, unknown rows or prior sim traces.",
+  "sample_unit": "group all plans sharing (completed age, villager count). Equal weight per context, then per distinct quota in context, then per duplicate quota.",
+  "split": "outer leave one (age,V) context out. Entire context removed across plans and versions before any fit. Separate leave one workbook out also removes all its contexts from all remaining books.",
+  "models": ["default", "nearest", "blind", "conditioned", "permuted"],
+  "default": "existing simulator opening and Decisions.quotas",
+  "nearest": "nearest head count at same age and in same plan if available, otherwise same age then any age. Ties by lower count then lexical plan.",
+  "regression": "weighted multi-output ridge on shares. Intercept, centered head count, hinge at 16 and 32, completed age indicators and slopes, optional one-hot plan. Nonnegative projection then largest remainders with stable resource order.",
+  "penalty": 0.25,
+  "permuted": "cyclically rotate training shares by one within each age after sorting by age, villagers and plan, keeping training weights and validation rows fixed",
+  "primary": "macro mean over held-out contexts of minimum fraction of workers to change jobs, 0.5 * sum(abs(predicted-target)) / V",
+  "secondary": ["minimum job changes", "exact counts", "per-age and per-book results", "paired better/tie/worse against default and nearest", "physical delivery distance to the requested distribution under the same simulator"],
+  "physical": {"seconds": 90, "hz": 4, "seed": 269111, "mirror": true, "arms":["teacher","default","nearest","blind","conditioned","permuted"]},
+  "checks": [
+    "prior schedule probe is diagnostic only. Re-read both checked input revisions, reject changes and disagreement before extracting fresh training labels.",
+    "one legal job per worker, no negative counts, no resources created. All physical arms share a starting snapshot. The instructor and the learner get no hidden world input.",
+    "cache repeated identical commands within the same context and orientation only. Measure total variation between shares of delivered resources, without scoring welfare.",
+    "no tuning or shipping based on this small set. Retain failures, model coefficients, private rows, teacher data, code, environment and the evaluated notebook."
+  ],
+  "native_trials": 0,
+  "eligible_for_release": false
+}

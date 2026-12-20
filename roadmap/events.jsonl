@@ -97,3 +97,7 @@
 {"date": "2026-12-20", "id": "SIM-17", "state": "doing", "note": "固定经济局和抢攻局首次拒单时刻，先核对分支前所有命令，再看驻军、停工与交付。", "evidence": "experiments/islands/exits-protocol-v1.json"}
 {"date": "2026-12-20", "id": "SEA-11", "state": "doing", "note": "小岛上出现双方都禁用运输计划却由炮舰收尾的对局。冻结三种几何、双规则、两种种子和开关条件。", "evidence": "experiments/islands/depth-protocol-v1.json"}
 {"date": "2026-12-20", "id": "SIM-18", "state": "doing", "note": "叠加参数种子 82203 内陆两组首个位置偏差在第 1237 拍，村民交付相差一拍。冻结 22/24 组通过的原始结果。", "evidence": "experiments/islands/depth-castle-v1.json"}
+{"date": "2026-12-20", "id": "TEACH-03", "state": "doing", "note": "锁定公开模板中可直接识别的分配份额，主评估整组留出同人数时代。补充整本模板留出、近邻和错配对照。", "evidence": "experiments/worker-clone/protocol-v1.json"}
+{"date": "2026-12-20", "id": "TEACH-04", "state": "doing", "note": "从已审查的搜索路径继续查受令方、目标和条件能否同时确认，不把镜像编组行为当成对局标签。", "evidence": "docs/teacher-flow.md"}
+{"date": "2026-12-20", "id": "TEACH-05", "state": "doing", "note": "核对两版 UnitComp 的三张 16 类表，将方向解释与等人数、预算的独立竞技场对照区分。", "evidence": "docs/teachers-audit.md"}
+{"date": "2026-12-20", "id": "TEACH-06", "state": "doing", "note": "设计可见信息相同的空城与驻军对照，训练自研搜索示范的骑士选择，单列无威胁误撤。", "evidence": "docs/sim-env.md"}
