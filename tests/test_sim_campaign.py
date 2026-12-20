@@ -60,8 +60,9 @@ class CampaignTests(unittest.TestCase):
         self.assertTrue(any(u.queue for u in w.units.values()))
         self.assertTrue(any(u.cargo for u in w.units.values()))
         self.assertTrue(any(p.handles for p in w.players.values()))
-        # This frozen version keeps immutable rule tables by reference.
-        clone, agents = deepcopy((w, bots), {id(w.rules.types): w.rules.types})
+        clone, agents = deepcopy((w, bots))
+        self.assertIs(agents[1].rules, bots[1].rules)
+        self.assertIsNot(agents[1].marks, bots[1].marks)
         self.assertEqual(clone.checksum(), w.checksum())
         run(clone, agents, until=64)
         self.assertEqual(w.time, 32)

@@ -1,0 +1,115 @@
+{
+  "calibrated": false,
+  "episodes": {
+    "arena": {
+      "manifest_sha256": "eacc8b9737496d91e494ab8609ee903d2a3e092be4730167354252d2da009d2b",
+      "mode": "arena",
+      "recorded_teacher_orders": 9,
+      "recorded_teacher_rows": 24,
+      "rejected": 0,
+      "seat_jsonl_sha256": {
+        "1": "38dc3fd0207c4e73732f74ce09cf886653ff010b563f101305c587297d6bc617",
+        "2": "b33b5af43638f7fe0bcb8bd2e7791ab2d94be7392959d50cb89067c7df97d84b"
+      },
+      "seats": [
+        1,
+        2
+      ],
+      "seed": 843011,
+      "steps": 12,
+      "terminated": true,
+      "tick": 47,
+      "truncated": false
+    },
+    "direct_parity": {
+      "manifest_sha256": "161d97af3a0d007bfa6a227b6605c3e159e5b2d4937455bfcaec77101bfab4b5",
+      "mode": "match",
+      "recorded_teacher_orders": 229,
+      "recorded_teacher_rows": 608,
+      "rejected": 0,
+      "seat_jsonl_sha256": {
+        "1": "e6951b5d5918508d134d399b4db24ff7f9f80c0e94964255dbbc71d549c33940",
+        "2": "b71946353795cb8b4174daa06396a334e35b4d91d11dc0a209b256bf532c9c87"
+      },
+      "seats": [
+        1,
+        2
+      ],
+      "seed": 843015,
+      "steps": 304,
+      "terminated": false,
+      "tick": 1820,
+      "truncated": true
+    },
+    "match": {
+      "manifest_sha256": "183f5ef989800be3382bc0978846b78ba6e64e76523ed9ca0b0c59d5fbd3ec8a",
+      "mode": "match",
+      "recorded_teacher_orders": 38,
+      "recorded_teacher_rows": 90,
+      "rejected": 0,
+      "seat_jsonl_sha256": {
+        "1": "fcb3c7cee1bf6d539d414abf7cf86a408eaa87be5c3f90bf8665e9c1444cb2d8",
+        "2": "4d46a160ac3c6d64a7f45296148f5d5d1f30d1cc2d108bb99ab6e7d0956feab1"
+      },
+      "seats": [
+        1,
+        2
+      ],
+      "seed": 843012,
+      "steps": 45,
+      "terminated": false,
+      "tick": 270,
+      "truncated": true
+    },
+    "notebook": {
+      "manifest_sha256": "da9296651c0d6ddf30764927f67a3d886676d5b343460ea642227cc983f113cc",
+      "mode": "arena",
+      "recorded_teacher_orders": 2,
+      "recorded_teacher_rows": 12,
+      "rejected": 0,
+      "seat_jsonl_sha256": {
+        "1": "a7349b92d343927027487883e4f53eaedb3b6729c7fd0966753d86ac7ef9a873"
+      },
+      "seats": [
+        1
+      ],
+      "seed": 843013,
+      "steps": 12,
+      "terminated": true,
+      "tick": 46,
+      "truncated": false
+    }
+  },
+  "native_loop_world_equal": true,
+  "native_trials": 0,
+  "normalized_sources": {
+    "sim/__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "sim/arena.py": "4e6ff46a255d49d3a0e7820efde224838246c1215113f066af160c976d922028",
+    "sim/combat.py": "f63b1a915b16c5b4f20b47133f0302deab14f1d7d833c9c83c1712f0bf264dd3",
+    "sim/economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/match.py": "f8bfdbaac930c9940759616579df728cb8c6aeb06784d8b6172028d03a5b012d",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/openings.json": "25ea216de5971d439b4cc696832f47a821441c0e4de34591b96f0b0b3bfd337d",
+    "sim/reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/scenario.py": "6b5226d261a208b60849d75ea73f42ca06df90d8c71db05863c69f10a53a8886",
+    "sim/settlement.py": "34bcfdcbd5b11f101150041340c916d06a8fee4dace6b473fccc0a31c4526ffc",
+    "sim/world.py": "37f1f938bc5d321a5d858b22a40cbf4ccb66172a4e077660a388e2c5bb31177d",
+    "training/sim_env/__init__.py": "99af5e0f72b8d6c3eb7d31e685490bce8a2df7b5f6ecefb662f705f9d596f2f4",
+    "training/sim_env/__main__.py": "92c2119c9f96b20918d92f1cdfaa9d4da2291f0bf87d97fc25447a018041578a",
+    "training/sim_env/actions.py": "92ae4b34fc9ee6d094eea334379dc62fa41de4d11589be99be97c40d4461a396",
+    "training/sim_env/archive.py": "ce1a08a18b2f49821db9f0a2a50911c84e335c8ef2a8f3d09561c22aadea474a",
+    "training/sim_env/arena.json": "d0ae261fc0e8e12de67c570fddf2a8e42481a1d74fdf2857ac3eb0691997d321",
+    "training/sim_env/collect.ipynb": "2b504b1f4d477e7428ebbe0333ef34649f508238c967e6b2554d6935057a4661",
+    "training/sim_env/environment.py": "cce7df6392dc710305982d6c71607673f73c27f37d0816d1434b460d9e4dfaed",
+    "training/sim_env/match.json": "9172b116f19812c0553113b7d9c18fbf2debb0684f5e7fe322cdfbae1287d58c"
+  },
+  "notebook_cli_exact": true,
+  "python": "3.11",
+  "schema": "sim.env.smoke.v1",
+  "simulator_commit": "e99fb345afddcf0e676ff51c50f29c15f3ff03af",
+  "source": "sim",
+  "training_updates": 0
+}

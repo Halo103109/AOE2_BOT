@@ -1,0 +1,334 @@
+{
+  "schema": "siting.v1",
+  "commit": "d76811deb89c049f83f869d2186562590b2b0300",
+  "inputs": {
+    "tools/sim_siting.py": "d9dcccef086f71b8a672d3887803cab6d87d612a4c44995c99f84b0e0ff11c0c",
+    "tools/sim_matches.py": "3feadcdfd1b834a58a664a35fae1055150d8c4dcdafe9219d242c5fc854f3f4a",
+    "sim/openings.json": "b00bda200671b0e5bf27179ed8529252bf9e9b70f2830ac606c9019b67a08c40",
+    "sim/settlement.py": "a66da9005c05d67f82fa06f498b4051af1cd7e22c34f73b47bffabb5e030814e",
+    "sim/match.py": "f8bfdbaac930c9940759616579df728cb8c6aeb06784d8b6172028d03a5b012d",
+    "sim/combat.py": "6b541b9da78a17d17ff50980c413f4224819a13491497d09cd19935aff347e1a",
+    "sim/economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/world.py": "37f1f938bc5d321a5d858b22a40cbf4ccb66172a4e077660a388e2c5bb31177d"
+  },
+  "rules": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+  "arms": {
+    "baseline": {
+
+    },
+    "guard": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "avoid_fire": true,
+      "avoid_harvest_fire": true
+    },
+    "memory": {
+      "remember_structures": true
+    },
+    "retry": {
+      "remember_structures": true,
+      "retry_s": 45
+    },
+    "mobile": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "mobile_memory_s": 30
+    },
+    "fire": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "mobile_memory_s": 30,
+      "avoid_fire": true
+    },
+    "harvest": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "mobile_memory_s": 30,
+      "avoid_fire": true,
+      "avoid_harvest_fire": true
+    }
+  },
+  "switches": {
+    "baseline": {
+
+    },
+    "memory": {
+      "remember_structures": true
+    },
+    "retry": {
+      "remember_structures": true,
+      "retry_s": 45
+    },
+    "mobile": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "mobile_memory_s": 30
+    },
+    "fire": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "mobile_memory_s": 30,
+      "avoid_fire": true
+    },
+    "harvest": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "mobile_memory_s": 30,
+      "avoid_fire": true,
+      "avoid_harvest_fire": true
+    },
+    "guard": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "avoid_fire": true,
+      "avoid_harvest_fire": true
+    }
+  },
+  "window": 90,
+  "control": "32c5747e0acc94ef9926ca30bb9fc5cc1df9376f646338defdec3e5aeef30d73",
+  "digest": "bd08be4201d2bc041a7fda472166e7e5dd828d5c5f5e3e5f9a4f227a263ac36a",
+  "pairs": {
+    "open-9-0-baseline": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["99c3e67ca2abd41b30cd7536f5f43b6fb2c0e173c2c9f186616e348b37110fcc","385fa793384fdd651f35320dbbfddce8a21058b7b6d9aa88b37e20fc077036bc"],
+      "inspections": ["caa4931872d1e4e7388217f97a428dec1c84633bc43426f9e6e2ada53afc0da7","7d087a050ecdcf9e9cc9cc18985b2ed558ca38a41818e0a8ba072562ec5561e7"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 96,
+      "occupied": 11,
+      "repeats": 7,
+      "causes": {"structure_memory":5,"mobile_memory":1,"unseen":5},
+      "players": {"1":{"delivered":[7690,6506,2177,0],"spent":[5425,5825,1880,100],"stock":[2465,881,397,50],"worker_deaths":29,"workers":13,"peak":40,"age":3,"placed":[4,1,4],"completed":[4,1,2],"paid_wood":1300,"completed_all":46,"produced":75,"paid_exposed":0,"blocked":2},"2":{"delivered":[7454,6352,3839,0],"spent":[7635,5470,3910,0],"stock":[19,1082,29,150],"worker_deaths":65,"workers":4,"peak":41,"age":4,"placed":[4,2,1],"completed":[4,2,1],"paid_wood":800,"completed_all":36,"produced":110,"paid_exposed":0,"blocked":9}},
+      "blockers": [
+        {"tick":4626,"kind":"workshop","owner":1,"point":[24.0,27.0],"cause":"structure_memory","blockers":[{"kind":"lumber_camp","owner":2,"pos":[25.0,28.0],"cause":"structure_memory","memory_s":9.5}],"fire":[]},
+        {"tick":4794,"kind":"workshop","owner":1,"point":[23.0,38.0],"cause":"mobile_memory","blockers":[{"kind":"crossbowman","owner":2,"pos":[24.94836275279522,36.44734913110733],"cause":"mobile_memory","memory_s":30.0}],"fire":[]},
+        {"tick":4932,"kind":"mining_camp","owner":2,"point":[10.0,26.0],"cause":"unseen","blockers":[{"kind":"stable","owner":1,"pos":[8.5,27.5],"cause":"unseen","memory_s":null}],"fire":[]},
+        {"tick":4938,"kind":"mining_camp","owner":2,"point":[10.0,26.0],"cause":"unseen","blockers":[{"kind":"stable","owner":1,"pos":[8.5,27.5],"cause":"unseen","memory_s":null}],"fire":[]},
+        {"tick":4944,"kind":"mining_camp","owner":2,"point":[10.0,26.0],"cause":"unseen","blockers":[{"kind":"stable","owner":1,"pos":[8.5,27.5],"cause":"unseen","memory_s":null}],"fire":[]},
+        {"tick":4950,"kind":"mining_camp","owner":2,"point":[16.0,29.0],"cause":"structure_memory","blockers":[{"kind":"house","owner":1,"pos":[16.0,30.0],"cause":"structure_memory","memory_s":2.5}],"fire":[]},
+        {"tick":4956,"kind":"mining_camp","owner":2,"point":[16.0,29.0],"cause":"structure_memory","blockers":[{"kind":"house","owner":1,"pos":[16.0,30.0],"cause":"structure_memory","memory_s":5.5}],"fire":[]},
+        {"tick":4986,"kind":"mining_camp","owner":2,"point":[10.0,26.0],"cause":"unseen","blockers":[{"kind":"stable","owner":1,"pos":[8.5,27.5],"cause":"unseen","memory_s":null}],"fire":[]},
+        {"tick":4992,"kind":"mining_camp","owner":2,"point":[10.0,26.0],"cause":"unseen","blockers":[{"kind":"stable","owner":1,"pos":[8.5,27.5],"cause":"unseen","memory_s":null}],"fire":[]},
+        {"tick":5010,"kind":"mining_camp","owner":2,"point":[16.0,29.0],"cause":"structure_memory","blockers":[{"kind":"house","owner":1,"pos":[16.0,30.0],"cause":"structure_memory","memory_s":1.5}],"fire":[]},
+        {"tick":5016,"kind":"mining_camp","owner":2,"point":[16.0,29.0],"cause":"structure_memory","blockers":[{"kind":"house","owner":1,"pos":[16.0,30.0],"cause":"structure_memory","memory_s":4.5}],"fire":[]}
+      ],
+      "branches": [
+        {"tick":4626,"owner":1,"variants":{"baseline":{"initial":"occupied","blocked":2,"paid_wood":400,"finished":0,"delivered":[228,160,0,0],"received":0,"losses":3,"builder_lost":true,"first_point":[24.0,27.0]},"memory":{"initial":"deferred","blocked":0,"paid_wood":200,"finished":0,"delivered":[220,159,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"retry":{"initial":"deferred","blocked":0,"paid_wood":200,"finished":0,"delivered":[220,159,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"mobile":{"initial":"deferred","blocked":0,"paid_wood":200,"finished":0,"delivered":[220,159,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"fire":{"initial":"deferred","blocked":0,"paid_wood":200,"finished":0,"delivered":[220,159,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"harvest":{"initial":"deferred","blocked":0,"paid_wood":200,"finished":0,"delivered":[220,159,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"guard":{"initial":"deferred","blocked":0,"paid_wood":200,"finished":0,"delivered":[220,159,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null}}},
+        {"tick":4794,"owner":1,"variants":{"baseline":{"initial":"occupied","blocked":1,"paid_wood":200,"finished":1,"delivered":[200,9,0,0],"received":0,"losses":4,"builder_lost":true,"first_point":[23.0,38.0]},"memory":{"initial":"occupied","blocked":1,"paid_wood":200,"finished":1,"delivered":[200,9,0,0],"received":0,"losses":4,"builder_lost":true,"first_point":[23.0,38.0]},"retry":{"initial":"occupied","blocked":1,"paid_wood":200,"finished":1,"delivered":[200,9,0,0],"received":0,"losses":6,"builder_lost":true,"first_point":[23.0,38.0]},"mobile":{"initial":"started","blocked":0,"paid_wood":200,"finished":1,"delivered":[200,9,0,0],"received":0,"losses":5,"builder_lost":true,"first_point":[23.0,39.0]},"fire":{"initial":"started","blocked":0,"paid_wood":200,"finished":1,"delivered":[200,9,0,0],"received":0,"losses":5,"builder_lost":true,"first_point":[23.0,39.0]},"harvest":{"initial":"started","blocked":0,"paid_wood":200,"finished":1,"delivered":[200,9,0,0],"received":0,"losses":5,"builder_lost":true,"first_point":[23.0,39.0]},"guard":{"initial":"occupied","blocked":1,"paid_wood":200,"finished":1,"delivered":[200,9,0,0],"received":0,"losses":6,"builder_lost":true,"first_point":[23.0,38.0]}}},
+        {"tick":4932,"owner":2,"variants":{"baseline":{"initial":"occupied","blocked":9,"paid_wood":0,"finished":0,"delivered":[203,136,30,0],"received":0,"losses":9,"builder_lost":true,"first_point":[10.0,26.0]},"memory":{"initial":"occupied","blocked":8,"paid_wood":100,"finished":0,"delivered":[198,105,30,0],"received":0,"losses":11,"builder_lost":true,"first_point":[10.0,26.0]},"retry":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[200,146,30,0],"received":0,"losses":10,"builder_lost":true,"first_point":[10.0,26.0]},"mobile":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[200,146,30,0],"received":0,"losses":8,"builder_lost":true,"first_point":[10.0,26.0]},"fire":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[200,146,30,0],"received":0,"losses":8,"builder_lost":true,"first_point":[10.0,26.0]},"harvest":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[200,146,30,0],"received":0,"losses":8,"builder_lost":true,"first_point":[10.0,26.0]},"guard":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[200,146,30,0],"received":0,"losses":10,"builder_lost":true,"first_point":[10.0,26.0]}}},
+        {"tick":4950,"owner":2,"variants":{"baseline":{"initial":"occupied","blocked":6,"paid_wood":0,"finished":0,"delivered":[173,146,30,0],"received":0,"losses":8,"builder_lost":true,"first_point":[16.0,29.0]},"memory":{"initial":"occupied","blocked":5,"paid_wood":100,"finished":0,"delivered":[168,105,30,0],"received":0,"losses":10,"builder_lost":true,"first_point":[10.0,26.0]},"retry":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[180,156,30,0],"received":0,"losses":9,"builder_lost":true,"first_point":[10.0,26.0]},"mobile":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[173,140,20,0],"received":0,"losses":8,"builder_lost":true,"first_point":[10.0,26.0]},"fire":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[173,140,20,0],"received":0,"losses":8,"builder_lost":true,"first_point":[10.0,26.0]},"harvest":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[173,140,20,0],"received":0,"losses":8,"builder_lost":true,"first_point":[10.0,26.0]},"guard":{"initial":"occupied","blocked":1,"paid_wood":0,"finished":0,"delivered":[180,156,30,0],"received":0,"losses":9,"builder_lost":true,"first_point":[10.0,26.0]}}}
+      ]
+    },
+    "open-9-0-guard": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["e0b1d62c01e4344fbe3a65c5e4a536009d8a3fc8e09982b4cac35f1aacd99d2f","5d6499e2eac74f5eb557a05c58d96fa4d1e7870c1d9d74ffbbb35df94fedb972"],
+      "inspections": ["83574c542d2b530d8b3a3ae00ec26353e5af1351616d27b8d8467a1f6cf92e16","339f01ac1bf87c7eee256161b6a81aa5359be8f7a7a8d6c4924ab49528cdc60c"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 86,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7900,6503,2177,0],"spent":[5340,6320,1775,100],"stock":[2760,383,502,50],"worker_deaths":27,"workers":15,"peak":40,"age":3,"placed":[4,1,3],"completed":[4,1,2],"paid_wood":1100,"completed_all":49,"produced":75,"paid_exposed":0,"blocked":0},"2":{"delivered":[7706,6436,3849,0],"spent":[7875,5575,3910,0],"stock":[31,1061,39,150],"worker_deaths":73,"workers":2,"peak":41,"age":4,"placed":[4,2,1],"completed":[4,2,1],"paid_wood":800,"completed_all":35,"produced":116,"paid_exposed":0,"blocked":0}}
+    },
+    "open-9-0-memory": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["6cd40dd6b58340ae8d99d49fb2f25465866bceb1d3d8a94d66f03b19645fbfeb","4fde9e93cb72b551ca8175169185b4c6c75456edf24b4b29d673e7f494bbd68d"],
+      "inspections": ["83574c542d2b530d8b3a3ae00ec26353e5af1351616d27b8d8467a1f6cf92e16","339f01ac1bf87c7eee256161b6a81aa5359be8f7a7a8d6c4924ab49528cdc60c"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 86,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7910,6503,2177,0],"spent":[5340,6200,1775,100],"stock":[2770,503,502,50],"worker_deaths":27,"workers":15,"peak":40,"age":3,"placed":[4,1,3],"completed":[4,1,2],"paid_wood":1100,"completed_all":49,"produced":75,"paid_exposed":0,"blocked":0},"2":{"delivered":[7706,6436,3849,0],"spent":[7875,5575,3910,0],"stock":[31,1061,39,150],"worker_deaths":73,"workers":2,"peak":41,"age":4,"placed":[4,2,1],"completed":[4,2,1],"paid_wood":800,"completed_all":35,"produced":116,"paid_exposed":0,"blocked":0}}
+    },
+    "open-9-0-retry": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["a03f52cf89a6916c57c52e2545a8d8cd549b906ee6e29360a5288a7e9756ffa6","1f00a282fd34da46f9ced738bd845af537844e35698f2580f97c6a3a2343f6fa"],
+      "inspections": ["83574c542d2b530d8b3a3ae00ec26353e5af1351616d27b8d8467a1f6cf92e16","339f01ac1bf87c7eee256161b6a81aa5359be8f7a7a8d6c4924ab49528cdc60c"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 86,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7910,6503,2177,0],"spent":[5340,6200,1775,100],"stock":[2770,503,502,50],"worker_deaths":27,"workers":15,"peak":40,"age":3,"placed":[4,1,3],"completed":[4,1,2],"paid_wood":1100,"completed_all":49,"produced":75,"paid_exposed":0,"blocked":0},"2":{"delivered":[7706,6436,3849,0],"spent":[7875,5575,3910,0],"stock":[31,1061,39,150],"worker_deaths":73,"workers":2,"peak":41,"age":4,"placed":[4,2,1],"completed":[4,2,1],"paid_wood":800,"completed_all":35,"produced":116,"paid_exposed":0,"blocked":0}}
+    },
+    "open-9-0-mobile": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["abc02f28c2e785ded5a82e2e6ea267cff6b3c379987a16163cca14d9e9b1ecd2","833877d25c9d5d60e61bb0e929be4499acdfc8462ff6e7c15bd74113b3c767bd"],
+      "inspections": ["2523a1985b8f58244ee99f30d0232b3259e354d101070e5894099812abeed9ff","ba0521df476bf300e047d32f90d36612705b6bbe4812457d43d9d3c7a6334642"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 87,
+      "occupied": 2,
+      "repeats": 0,
+      "causes": {"unseen":2},
+      "players": {"1":{"delivered":[8295,6491,2177,0],"spent":[5270,6225,1685,100],"stock":[3225,466,592,50],"worker_deaths":25,"workers":17,"peak":40,"age":3,"placed":[4,1,3],"completed":[4,1,2],"paid_wood":1100,"completed_all":48,"produced":71,"paid_exposed":0,"blocked":0},"2":{"delivered":[7726,6256,3819,0],"spent":[7885,5415,3910,0],"stock":[41,1041,9,150],"worker_deaths":70,"workers":4,"peak":41,"age":4,"placed":[4,2,1],"completed":[4,2,1],"paid_wood":800,"completed_all":35,"produced":115,"paid_exposed":0,"blocked":2}}
+    },
+    "open-9-0-fire": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["c84f7427c4372c050c5a1048afb614c74dcfd16dba2c2a028128bc00a96ffeb2","ab1a14b1880db9b9360cfbcbbcabf92340c897dd991ae242cdb1487e1ddc2e3d"],
+      "inspections": ["2523a1985b8f58244ee99f30d0232b3259e354d101070e5894099812abeed9ff","ba0521df476bf300e047d32f90d36612705b6bbe4812457d43d9d3c7a6334642"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 87,
+      "occupied": 2,
+      "repeats": 0,
+      "causes": {"unseen":2},
+      "players": {"1":{"delivered":[8295,6491,2177,0],"spent":[5270,6225,1685,100],"stock":[3225,466,592,50],"worker_deaths":25,"workers":17,"peak":40,"age":3,"placed":[4,1,3],"completed":[4,1,2],"paid_wood":1100,"completed_all":48,"produced":71,"paid_exposed":0,"blocked":0},"2":{"delivered":[7726,6256,3819,0],"spent":[7885,5415,3910,0],"stock":[41,1041,9,150],"worker_deaths":70,"workers":4,"peak":41,"age":4,"placed":[4,2,1],"completed":[4,2,1],"paid_wood":800,"completed_all":35,"produced":115,"paid_exposed":0,"blocked":2}}
+    },
+    "open-9-0-harvest": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["5642637d1423fdca676d00cd6afb4472ec1675555dd42cac256cf04c97ad6b88","7dfc40cc11904b6db2ed95da2b4048ed353fecdb5a6f6ec9ffb9a7debc759178"],
+      "inspections": ["2523a1985b8f58244ee99f30d0232b3259e354d101070e5894099812abeed9ff","ba0521df476bf300e047d32f90d36612705b6bbe4812457d43d9d3c7a6334642"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 87,
+      "occupied": 2,
+      "repeats": 0,
+      "causes": {"unseen":2},
+      "players": {"1":{"delivered":[8295,6491,2177,0],"spent":[5270,6225,1685,100],"stock":[3225,466,592,50],"worker_deaths":25,"workers":17,"peak":40,"age":3,"placed":[4,1,3],"completed":[4,1,2],"paid_wood":1100,"completed_all":48,"produced":71,"paid_exposed":0,"blocked":0},"2":{"delivered":[7726,6256,3819,0],"spent":[7885,5415,3910,0],"stock":[41,1041,9,150],"worker_deaths":70,"workers":4,"peak":41,"age":4,"placed":[4,2,1],"completed":[4,2,1],"paid_wood":800,"completed_all":35,"produced":115,"paid_exposed":0,"blocked":2}}
+    },
+    "coast-9-0-baseline": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["6c72953562cf76b83c9ccab5fc947e59b5c3580630450a0de5f3de9390559552","38e5308f18c4d7252e4c710de5aae8e676c4411e587c531f3e9b7a93f14fa5dc"],
+      "inspections": ["f0a327498c1b02ee6b57ac9165f89e270cc148fcb4a21cd23714200c0a3516dc","5f82f3679608f7cd5823c9cd7aa582545455db5d318f72cf953ab66e22320473"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 84,
+      "occupied": 3,
+      "repeats": 1,
+      "causes": {"structure_memory":3},
+      "players": {"1":{"delivered":[8726,6796,3809,0],"spent":[5390,6855,1330,0],"stock":[3536,141,2579,150],"worker_deaths":4,"workers":22,"peak":35,"age":3,"placed":[4,2,0],"completed":[4,2,0],"paid_wood":600,"completed_all":30,"produced":116,"paid_exposed":0,"blocked":3},"2":{"delivered":[8043,5575,3809,0],"spent":[5270,5730,400,0],"stock":[2973,45,3509,150],"worker_deaths":45,"workers":20,"peak":29,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":48,"produced":82,"paid_exposed":0,"blocked":0}},
+      "blockers": [
+        {"tick":6378,"kind":"lumber_camp","owner":1,"point":[46.0,13.0],"cause":"structure_memory","blockers":[{"kind":"villager","owner":2,"pos":[46.947451047599316,13.990114361047745],"cause":"mobile_memory","memory_s":65.5},{"kind":"farm","owner":2,"pos":[44.5,14.5],"cause":"structure_memory","memory_s":65.5}],"fire":[{"kind":"town_center","pos":[52,15],"memory_s":79.5}]},
+        {"tick":6390,"kind":"lumber_camp","owner":1,"point":[48.0,12.0],"cause":"structure_memory","blockers":[{"kind":"mining_camp","owner":2,"pos":[49.0,11.0],"cause":"structure_memory","memory_s":82.0}],"fire":[{"kind":"town_center","pos":[52,15],"memory_s":85.5}]},
+        {"tick":6396,"kind":"lumber_camp","owner":1,"point":[48.0,12.0],"cause":"structure_memory","blockers":[{"kind":"mining_camp","owner":2,"pos":[49.0,11.0],"cause":"structure_memory","memory_s":85.0}],"fire":[{"kind":"town_center","pos":[52,15],"memory_s":88.5}]}
+      ],
+      "branches": [
+        {"tick":6378,"owner":1,"variants":{"baseline":{"initial":"occupied","blocked":3,"paid_wood":100,"finished":1,"delivered":[240,200,0,0],"received":0,"losses":1,"builder_lost":true,"first_point":[46.0,13.0]},"memory":{"initial":"deferred","blocked":0,"paid_wood":100,"finished":0,"delivered":[240,190,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"retry":{"initial":"deferred","blocked":0,"paid_wood":100,"finished":0,"delivered":[240,190,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"mobile":{"initial":"deferred","blocked":0,"paid_wood":100,"finished":0,"delivered":[240,190,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"fire":{"initial":"deferred","blocked":0,"paid_wood":0,"finished":0,"delivered":[240,210,0,0],"received":0,"losses":1,"builder_lost":true,"first_point":null},"harvest":{"initial":"deferred","blocked":0,"paid_wood":0,"finished":0,"delivered":[240,200,0,0],"received":0,"losses":0,"builder_lost":false,"first_point":null},"guard":{"initial":"deferred","blocked":0,"paid_wood":0,"finished":0,"delivered":[240,200,0,0],"received":0,"losses":0,"builder_lost":false,"first_point":null}}},
+        {"tick":6390,"owner":1,"variants":{"baseline":{"initial":"occupied","blocked":2,"paid_wood":100,"finished":1,"delivered":[285,200,0,0],"received":0,"losses":1,"builder_lost":true,"first_point":[48.0,12.0]},"memory":{"initial":"deferred","blocked":0,"paid_wood":100,"finished":0,"delivered":[285,200,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"retry":{"initial":"deferred","blocked":0,"paid_wood":100,"finished":0,"delivered":[285,200,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"mobile":{"initial":"deferred","blocked":0,"paid_wood":100,"finished":0,"delivered":[285,200,0,0],"received":0,"losses":2,"builder_lost":true,"first_point":null},"fire":{"initial":"deferred","blocked":0,"paid_wood":0,"finished":0,"delivered":[285,220,0,0],"received":0,"losses":0,"builder_lost":false,"first_point":null},"harvest":{"initial":"deferred","blocked":0,"paid_wood":0,"finished":0,"delivered":[285,190,0,0],"received":0,"losses":0,"builder_lost":false,"first_point":null},"guard":{"initial":"deferred","blocked":0,"paid_wood":0,"finished":0,"delivered":[285,190,0,0],"received":0,"losses":0,"builder_lost":false,"first_point":null}}}
+      ]
+    },
+    "coast-9-0-guard": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["e173a585b5b73b54305d022e39b3f3b4cc3a49278d646bcbfb0518aeb458d894","0976589db677b2b07810f2d291460d984cc02949e947b57258c35661f2f2ccbb"],
+      "inspections": ["dd8100ca293608573b092be6cbe30173f1c4593f5e4f9f45d6328cb850fea691","d519cf2a2a429662a682014b0e31463d69a442231a6c7bd74fdf31e45cfae1cd"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 77,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[8886,6606,3809,0],"spent":[5015,6765,1375,0],"stock":[4071,41,2534,150],"worker_deaths":0,"workers":22,"peak":34,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":31,"produced":108,"paid_exposed":0,"blocked":0},"2":{"delivered":[8040,5393,3809,0],"spent":[5270,5460,400,0],"stock":[2970,133,3509,150],"worker_deaths":46,"workers":19,"peak":30,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":43,"produced":83,"paid_exposed":0,"blocked":0}}
+    },
+    "coast-9-0-memory": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["ad90f1f605bbf20e646eba959a466f26c3a79d646331678a34138f00fc185398","8bc9708cd312035c828ac8f4b77896f882b977cd2fab3718263436bd45969c35"],
+      "inspections": ["74f1d3c2c32bb8c694ed0176105d8a1836d24448b05e34dd2588d298410e3780","6dbfcc2ae6f633d721ccc5d03a81ff4b3a1e8f1526b6389b9124b3a39d4cefe9"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 86,
+      "occupied": 1,
+      "repeats": 0,
+      "causes": {"unseen":1},
+      "players": {"1":{"delivered":[8726,6730,3809,0],"spent":[5540,6900,1285,0],"stock":[3386,30,2624,150],"worker_deaths":7,"workers":22,"peak":34,"age":3,"placed":[4,2,0],"completed":[4,2,0],"paid_wood":600,"completed_all":31,"produced":117,"paid_exposed":0,"blocked":1},"2":{"delivered":[8082,5748,3809,0],"spent":[5070,5910,400,0],"stock":[3212,38,3509,150],"worker_deaths":37,"workers":25,"peak":29,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":47,"produced":79,"paid_exposed":0,"blocked":0}}
+    },
+    "coast-9-0-retry": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["cb40d408cd9826f4a64fb8b4634c354bfae9fbf59ba753cb90085cb143d9b028","2f05669b65330ddf3d4a17694aded05c22bb772fcea14b74da7bb8f0dbe82b16"],
+      "inspections": ["a18123c155b0a457dc6052dc5fa9f7f0a33c2114b6b084697f7df93f1066f73e","b49cb62e38b8f992a74f7f0c28801be3fe9d78d7494046c69cccb4304131cb31"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 77,
+      "occupied": 1,
+      "repeats": 0,
+      "causes": {"unseen":1},
+      "players": {"1":{"delivered":[8726,6666,3809,0],"spent":[5505,6830,1330,0],"stock":[3421,36,2579,150],"worker_deaths":7,"workers":22,"peak":35,"age":3,"placed":[4,2,0],"completed":[4,2,0],"paid_wood":600,"completed_all":30,"produced":117,"paid_exposed":0,"blocked":1},"2":{"delivered":[8042,5425,3809,0],"spent":[5220,5400,400,0],"stock":[3022,225,3509,150],"worker_deaths":49,"workers":16,"peak":30,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":43,"produced":83,"paid_exposed":0,"blocked":0}}
+    },
+    "coast-9-0-mobile": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["1d8bc3ac1620af31790b0df473579adb56e666dcc32db09e9d690efd774e9613","3c87e7922cae6f6dae540ef0c39d396db805d520c77e686e891a40476a34f52a"],
+      "inspections": ["a18123c155b0a457dc6052dc5fa9f7f0a33c2114b6b084697f7df93f1066f73e","b49cb62e38b8f992a74f7f0c28801be3fe9d78d7494046c69cccb4304131cb31"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 77,
+      "occupied": 1,
+      "repeats": 0,
+      "causes": {"unseen":1},
+      "players": {"1":{"delivered":[8726,6666,3809,0],"spent":[5505,6830,1330,0],"stock":[3421,36,2579,150],"worker_deaths":7,"workers":22,"peak":35,"age":3,"placed":[4,2,0],"completed":[4,2,0],"paid_wood":600,"completed_all":30,"produced":117,"paid_exposed":0,"blocked":1},"2":{"delivered":[8042,5425,3809,0],"spent":[5220,5400,400,0],"stock":[3022,225,3509,150],"worker_deaths":49,"workers":16,"peak":30,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":43,"produced":83,"paid_exposed":0,"blocked":0}}
+    },
+    "coast-9-0-fire": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["6bdd2c719ecfa89fc6c091c84d3e56eead310ff3cc6d7ff048e8572a9152f7f3","492390c3f1b4933f168b2cae25fde5211ebdf2e94dd7789ab905611e109b18de"],
+      "inspections": ["86a091618bcbe19a36f92c5165ae917ce0579c0182f65e3145d4fc5a5a35ce01","5bfc29d939a61760875019e33ab04bdc274ae596a38701021813b84f8e12a708"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 80,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[8726,6586,3809,0],"spent":[5590,6680,1285,0],"stock":[3336,106,2624,150],"worker_deaths":8,"workers":22,"peak":34,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":29,"produced":118,"paid_exposed":0,"blocked":0},"2":{"delivered":[8107,5543,3809,0],"spent":[5170,5640,400,0],"stock":[3137,103,3509,150],"worker_deaths":43,"workers":21,"peak":30,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":45,"produced":82,"paid_exposed":0,"blocked":0}}
+    },
+    "coast-9-0-harvest": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["ee315b113f79f946fffe9d547ece50111a9b0285635b7eee4b8f979ae56bb0e8","dd4d5698ba364c9367f2c2f8790df359e5a218ed5697a4dfe2a2ec2499b740cb"],
+      "inspections": ["dd8100ca293608573b092be6cbe30173f1c4593f5e4f9f45d6328cb850fea691","d519cf2a2a429662a682014b0e31463d69a442231a6c7bd74fdf31e45cfae1cd"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 77,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[8886,6606,3809,0],"spent":[5015,6765,1375,0],"stock":[4071,41,2534,150],"worker_deaths":0,"workers":22,"peak":34,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":31,"produced":108,"paid_exposed":0,"blocked":0},"2":{"delivered":[8040,5393,3809,0],"spent":[5270,5460,400,0],"stock":[2970,133,3509,150],"worker_deaths":46,"workers":19,"peak":30,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":43,"produced":83,"paid_exposed":0,"blocked":0}}
+    }
+  }
+}

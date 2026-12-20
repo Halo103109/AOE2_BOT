@@ -1,0 +1,16 @@
+{
+  "schema": "sim.env.demo.v1",
+  "mode": "arena",
+  "game": {
+    "left": {"roster": "knight:2", "tactic": "charge"},
+    "right": {"roster": "pikeman:3", "tactic": "focus"},
+    "terrain": "open",
+    "distance": 5,
+    "hz": 4,
+    "interval": 1,
+    "jitter": 0.125,
+    "limit_s": 60
+  },
+  "seed": 843011,
+  "agents": [1, 2]
+}

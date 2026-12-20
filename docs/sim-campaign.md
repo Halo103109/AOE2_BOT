@@ -52,7 +52,7 @@
 
 ## 本地运行
 
-命令从报告对应提交的根目录执行。已有记录加 `--verify`，新实验用未占用目录。原始操作记录属于模拟数据，留在本机 `build/study-inputs/campaign-v1/`，两种条件的公开报告只含统计和摘要。`--replay` 同时检查独立指令重放。先导只跑追击和内线两项。使用本机档时给指令追加 `--rules build/study-inputs/landing-v1/imperial.rules.json`，无需启动游戏。
+复核历史摘要时从 [44c85e2](https://github.com/Halo103109/AOE2_BOT/tree/44c85e26d13f604eeb670d811d84f36cfb3b2b9d) 的根目录执行。后来添加的按席资源编号会改变原始指令和终态摘要。新开实验可直接在当前版本的空目录运行。已有记录加 `--verify`，新实验用未占用目录。原始操作记录属于模拟数据，留在本机 `build/study-inputs/campaign-v1/`，两种条件的公开报告只含统计和摘要。`--replay` 同时检查独立指令重放。先导只跑追击和内线两项。使用本机档时给指令追加 `--rules build/study-inputs/landing-v1/imperial.rules.json`，无需启动游戏。
 
 ```powershell
 py -3.11 -m tools.sim_campaign_report build/study-inputs/campaign-review/pilot --replay

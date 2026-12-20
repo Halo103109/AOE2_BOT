@@ -6,10 +6,15 @@ from sim import Order
 
 class Policy:
     def __init__(self, chart, rules, cfg):
-        self.chart, self.types = chart, rules.types
+        self.chart, self.rules = chart, rules
         self.cfg = cfg
         self.span, self.lane = chart.channel, cfg["boarding_lane"]
         self.log, self.jobs, self.marks = [], {}, {}
+
+    @property
+    def types(self):
+        # Rules is immutable and safe to share across independent snapshots.
+        return self.rules.types
 
     def mark(self, name, **detail):
         if name not in self.marks:

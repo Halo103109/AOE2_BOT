@@ -1,0 +1,381 @@
+{
+  "schema": "siting.v1",
+  "commit": "e99fb345afddcf0e676ff51c50f29c15f3ff03af",
+  "inputs": {
+    "tools/sim_siting.py": "d9dcccef086f71b8a672d3887803cab6d87d612a4c44995c99f84b0e0ff11c0c",
+    "tools/sim_matches.py": "3feadcdfd1b834a58a664a35fae1055150d8c4dcdafe9219d242c5fc854f3f4a",
+    "sim/openings.json": "b00bda200671b0e5bf27179ed8529252bf9e9b70f2830ac606c9019b67a08c40",
+    "sim/settlement.py": "a66da9005c05d67f82fa06f498b4051af1cd7e22c34f73b47bffabb5e030814e",
+    "sim/match.py": "f8bfdbaac930c9940759616579df728cb8c6aeb06784d8b6172028d03a5b012d",
+    "sim/combat.py": "f63b1a915b16c5b4f20b47133f0302deab14f1d7d833c9c83c1712f0bf264dd3",
+    "sim/economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/world.py": "37f1f938bc5d321a5d858b22a40cbf4ccb66172a4e077660a388e2c5bb31177d"
+  },
+  "rules": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+  "arms": {
+    "baseline": {
+
+    },
+    "guard": {
+      "remember_structures": true,
+      "retry_s": 45,
+      "avoid_fire": true,
+      "avoid_harvest_fire": true
+    },
+    "retry": {
+      "remember_structures": true,
+      "retry_s": 45
+    }
+  },
+  "digests": {
+    "aligned-09": "5ef4abd0c2efad60571667ac839b9aae664239eabacff447a072eec17bf50a43",
+    "aligned-37": "d5a025dbd4d7833644063a9647596a7a2d25291404662cd34f468ed74bdf0648",
+    "retry-09": "635d4eb1d8822be3a02115bae81af461b53d9bae17fbed7378511f303baabcd8",
+    "retry-37": "0e0a0824856033ec311137cef48db287d2314988bbadebdf75de223f80050694"
+  },
+  "pairs": {
+    "open-9-0-baseline": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["62b752363b1683db0a67177c1cd946d679e03f2820f4d62746554c6c7502632b","6314ddf79959b9b49d4f9e317c8ca8b21e0569ee6ae3d757a3a22a50d7ebb3f2"],
+      "inspections": ["4f0c2b7dfc97877dbd559f9db73f51c0ae45f68086341838b5ac79ee401897d5","701f4c8a397be2f072d00700d838978c59942a24ffa8c24191b92a78db692296"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 78,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[9895,7473,3809,0],"spent":[8920,7520,3880,100],"stock":[1175,153,29,50],"worker_deaths":38,"workers":42,"peak":55,"age":4,"placed":[3,1,1],"completed":[3,1,1],"paid_wood":600,"completed_all":43,"produced":150,"paid_exposed":0,"blocked":0},"2":{"delivered":[6406,5000,3809,0],"spent":[6575,5200,3510,0],"stock":[31,0,399,150],"worker_deaths":44,"workers":0,"peak":39,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":34,"produced":88,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3171.5,"players":{"1":{"delivered":[8579,7013,3796,0],"worker_deaths":38},"2":{"delivered":[6393,5000,3809,0],"worker_deaths":42}}}
+    },
+    "open-9-0-guard": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["29ca6104fdf9be855c5db837425eac98c53ef0e3e2dd935421c6ceffc4dd88d0","a1ed674d4935c23c881925485a73ad76b2ea1b46795e326037f0c5be2155d292"],
+      "inspections": ["3ea32ab5c8b5ad63b36320b389e6c6ad903ae35bed8322d0105ad44508b9901b","d557e29042337c837611ddcf57ad27cdee29a300e4202b30fae004588fd45ed4"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 81,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[8400,7089,3809,0],"spent":[8580,7210,3445,100],"stock":[20,79,464,50],"worker_deaths":48,"workers":33,"peak":56,"age":4,"placed":[3,1,1],"completed":[3,1,1],"paid_wood":600,"completed_all":45,"produced":153,"paid_exposed":0,"blocked":0},"2":{"delivered":[6739,5070,3809,0],"spent":[6915,5255,3885,0],"stock":[24,15,24,150],"worker_deaths":49,"workers":0,"peak":39,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":36,"produced":92,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3171.5,"players":{"1":{"delivered":[8010,6759,3526,0],"worker_deaths":48},"2":{"delivered":[6739,5070,3809,0],"worker_deaths":49}}}
+    },
+    "coast-9-0-baseline": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["99f8c8cce3922dcfa7f64d9ec571e0c58b37907f65cb1c0bc18f9beeb7822e09","647e575efadaa9c1812537964450343c400771723451e2447afc4f0469d32f52"],
+      "inspections": ["9650c5608d325f7bb09d53f10bd9d9bf33ddd2838e377028accdfd3d3c52845a","aaee55f5e27323d8b98ee93cde617cf6436fad50f00ff41508e85f56f5d1c874"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 67,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7198,5555,3809,0],"spent":[6705,5725,2485,0],"stock":[693,30,1424,150],"worker_deaths":22,"workers":19,"peak":29,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":33,"produced":120,"paid_exposed":0,"blocked":0},"2":{"delivered":[9904,6321,3809,0],"spent":[7215,6505,940,0],"stock":[2889,16,2969,150],"worker_deaths":43,"workers":22,"peak":40,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":34,"produced":143,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3600.0,"players":{"1":{"delivered":[7198,5555,3809,0],"worker_deaths":22},"2":{"delivered":[9904,6321,3809,0],"worker_deaths":43}}}
+    },
+    "coast-9-0-guard": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["85e67be1108aa964532d465c25a2efdd9743987a706ce11e09c2871461b779b1","6bb257f56337a94fbb2618df0ad4e9fdf855f37c27ffb7006e06fbcef31b6544"],
+      "inspections": ["67a6c9bbe7c98d4e902c366a319c994a876bf9d82db35890b3bf297b3c398507","8a3af61fb8d1c4c4f52a477237ad1ce11c1e36b063196b8736cf8c9912807d39"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 71,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7966,6086,3804,0],"spent":[6630,5990,3100,0],"stock":[1536,296,804,150],"worker_deaths":8,"workers":22,"peak":35,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":37,"produced":119,"paid_exposed":0,"blocked":0},"2":{"delivered":[8918,5495,3809,0],"spent":[6545,5695,910,0],"stock":[2573,0,2999,150],"worker_deaths":49,"workers":11,"peak":38,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":34,"produced":127,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3600.0,"players":{"1":{"delivered":[7966,6086,3804,0],"worker_deaths":8},"2":{"delivered":[8918,5495,3809,0],"worker_deaths":49}}}
+    },
+    "open-37-0-baseline": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["51030feedbcbb5e73d95a46828bc4b96d2fc971d42b47befafa2f41b4a5e392d","b6513d7e842c7849b42fce1adac0ea7b46285a7cb377be6ad0f7f121cdabe018"],
+      "inspections": ["fb885f3c542021ef1f63baa5e4078da13ebe1cd59d45ef032cfd5b7bb4df3231","2d9b9cebf27055fc62e1d7020e6c72a31ce49a1587bdcb7a08cab8120950b8b5"],
+      "status": "win",
+      "winners": [1],
+      "time": 2579.5,
+      "builds": 87,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[6544,6989,3939,0],"spent":[6595,6535,3975,100],"stock":[149,654,64,50],"worker_deaths":1,"workers":42,"peak":64,"age":4,"placed":[6,4,1],"completed":[4,4,1],"paid_wood":1200,"completed_all":53,"produced":80,"paid_exposed":0,"blocked":0},"2":{"delivered":[5036,5150,3306,0],"spent":[5220,5320,3100,0],"stock":[16,30,306,150],"worker_deaths":36,"workers":0,"peak":37,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":31,"produced":63,"paid_exposed":0,"blocked":0}},
+      "common": {"end":2574.0,"players":{"1":{"delivered":[6524,6949,3919,0],"worker_deaths":1},"2":{"delivered":[5036,5150,3306,0],"worker_deaths":36}}}
+    },
+    "open-37-0-guard": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["7b5fb0ae7bcebdfd2650ec30ddda96a0737ac3585dd6af5a644b47a63126a743","783ab6e89a615b62cdef20ce8563ba986bcfd11cef3e12823bf841f680640b33"],
+      "inspections": ["17aafdb4a1b78ec8586dfe63675c9f179ef0c1d0ce5e71f70d703adba8781c6b","440a28c6267012105b7ad6f2dc002884744af0f7e8c1741fef97c7a6a11698d6"],
+      "status": "win",
+      "winners": [1],
+      "time": 2574.0,
+      "builds": 85,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[6714,7059,3829,0],"spent":[6585,6270,3915,100],"stock":[329,989,14,50],"worker_deaths":0,"workers":42,"peak":61,"age":4,"placed":[4,3,1],"completed":[4,3,1],"paid_wood":900,"completed_all":54,"produced":77,"paid_exposed":0,"blocked":0},"2":{"delivered":[5036,5190,3286,0],"spent":[5145,5220,2820,0],"stock":[91,170,566,150],"worker_deaths":39,"workers":0,"peak":37,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":31,"produced":63,"paid_exposed":0,"blocked":0}},
+      "common": {"end":2574.0,"players":{"1":{"delivered":[6714,7059,3829,0],"worker_deaths":0},"2":{"delivered":[5036,5190,3286,0],"worker_deaths":39}}}
+    },
+    "coast-37-0-baseline": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["f8de7f359b10f0c6cb7fbd769b874f4aba8f543b3781c21b9d752d0a41d9985c","ae96b023f33d24f6810b935d95f90c5067c5cb1f050fd76e5edb71cec534d0af"],
+      "inspections": ["e26a2ba71ac44825f71846c2d48dc9584c6df5c5f6806bf2949239a3dbd7649e","f239490928d275fd7bbd83e9cf7cf73d87e77d31b6856543dd5fe4a3368b562e"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 101,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7654,6930,3711,0],"spent":[7060,7115,3810,0],"stock":[794,15,1,150],"worker_deaths":15,"workers":26,"peak":45,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":38,"produced":128,"paid_exposed":0,"blocked":0},"2":{"delivered":[7305,6923,3719,0],"spent":[7465,7105,2590,0],"stock":[40,18,1229,150],"worker_deaths":42,"workers":17,"peak":41,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":57,"produced":137,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3562.0,"players":{"1":{"delivered":[7569,6930,3711,0],"worker_deaths":15},"2":{"delivered":[7245,6923,3719,0],"worker_deaths":42}}}
+    },
+    "coast-37-0-guard": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["740fec167e82fdac2d5389ce83298e775d2f944249df4f8995c77048e40dfc55","a47b3b9af6704db45e85ebeb162e929a43c7f4064bdad8afb017df7015caf867"],
+      "inspections": ["c2afc9208461074865a5e2be921bbf9044763446e0b69573a82c714cb341c957","686b2e8782b19469705010b4297cb310af3e67d2e8fe61a27e284279dc188fe1"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 110,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7939,6919,3717,0],"spent":[6770,7110,3780,0],"stock":[1369,9,37,150],"worker_deaths":12,"workers":26,"peak":44,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":40,"produced":121,"paid_exposed":0,"blocked":0},"2":{"delivered":[7542,6915,3719,0],"spent":[7165,7115,2410,0],"stock":[577,0,1409,150],"worker_deaths":46,"workers":14,"peak":41,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":60,"produced":126,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3562.0,"players":{"1":{"delivered":[7784,6919,3717,0],"worker_deaths":12},"2":{"delivered":[7532,6915,3719,0],"worker_deaths":46}}}
+    },
+    "open-9-0-retry": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["8048da487c418bc915be5ff8bd179ffb328de72458e95359691aa595b3a1c3e7","393294fc0fcc14680cc354afc29edf14abdc9cf2285b0e4d3de3ab3c02b70e7a"],
+      "inspections": ["7eb673bb41d2ff1dcf4d8a5f2b5726e898737b562e92c52f3fe6b46761a29331","882f295aca66b988841100d98bd3a6d5fb22e3eb0d8c644e95157886a9d34ac9"],
+      "status": "win",
+      "winners": [1],
+      "time": 3171.5,
+      "builds": 86,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[9130,8076,3796,0],"spent":[7890,7865,3370,100],"stock":[1440,411,526,50],"worker_deaths":20,"workers":42,"peak":55,"age":4,"placed":[4,1,1],"completed":[4,1,1],"paid_wood":700,"completed_all":51,"produced":118,"paid_exposed":0,"blocked":0},"2":{"delivered":[6497,5066,3809,0],"spent":[6580,5245,3585,0],"stock":[117,21,324,150],"worker_deaths":45,"workers":0,"peak":39,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":34,"produced":87,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3171.5,"players":{"1":{"delivered":[9130,8076,3796,0],"worker_deaths":20},"2":{"delivered":[6497,5066,3809,0],"worker_deaths":45}}}
+    },
+    "coast-9-0-retry": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["6d9a6ae3c48d7905c98bdac283cf86e5ac0adfd9301897ee49eae776d3251ab7","26e801a623e474ec62678bea8e2563dc07ef75b34e23f6768013d6e7feabf2d6"],
+      "inspections": ["9650c5608d325f7bb09d53f10bd9d9bf33ddd2838e377028accdfd3d3c52845a","aaee55f5e27323d8b98ee93cde617cf6436fad50f00ff41508e85f56f5d1c874"],
+      "status": "timeout",
+      "winners": [],
+      "time": 3600.0,
+      "builds": 67,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7198,5555,3809,0],"spent":[6705,5725,2485,0],"stock":[693,30,1424,150],"worker_deaths":22,"workers":19,"peak":29,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":33,"produced":120,"paid_exposed":0,"blocked":0},"2":{"delivered":[9904,6321,3809,0],"spent":[7215,6505,940,0],"stock":[2889,16,2969,150],"worker_deaths":43,"workers":22,"peak":40,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":34,"produced":143,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3600.0,"players":{"1":{"delivered":[7198,5555,3809,0],"worker_deaths":22},"2":{"delivered":[9904,6321,3809,0],"worker_deaths":43}}}
+    },
+    "open-37-0-retry": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["4f5a93b7360533aaf6dbdde68a0124a99225f53dd5ece44ec09fb9be1d1a87c9","2fc7200d85e1b1c8f62e1c58281fc8efb79cc028978aa0f07ebebc1ceb491f56"],
+      "inspections": ["e690ea9ac9c6b0f00068e86d2ba9b8d113e175a9aee90bac740f372d63de5884","926094bba603dda859fbf7b64d502b39ea755049b23e5e4f6c663e15c4c9b792"],
+      "status": "win",
+      "winners": [1],
+      "time": 2609.0,
+      "builds": 88,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[6634,7189,3889,0],"spent":[6715,6015,3975,100],"stock":[119,1374,14,50],"worker_deaths":1,"workers":42,"peak":66,"age":4,"placed":[5,3,1],"completed":[5,3,1],"paid_wood":1000,"completed_all":54,"produced":80,"paid_exposed":0,"blocked":0},"2":{"delivered":[5160,5220,3366,0],"spent":[5220,5320,2965,0],"stock":[140,100,501,150],"worker_deaths":37,"workers":0,"peak":37,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":32,"produced":61,"paid_exposed":0,"blocked":0}},
+      "common": {"end":2574.0,"players":{"1":{"delivered":[6544,7079,3879,0],"worker_deaths":1},"2":{"delivered":[5160,5220,3366,0],"worker_deaths":35}}}
+    },
+    "coast-37-0-retry": {
+      "events_equal": true,
+      "players_equal": true,
+      "outcome_equal": true,
+      "run": ["4f59e2f03c3e7a381358299af27eb832bb256af6013861f62c006751b5630d30","0d514b3d16c8a67d6c4e268d83d318bb6058655de9af7af9b31bbe4b5152d80f"],
+      "inspections": ["dcdf0a9b16af9ab233c1b3c07cd9691aeeda8d31ee175a76b0844a244490894d","bc46acbb516d19c5b1235f9931691ac060be0caa570dbe7a9809cb6edfa4b542"],
+      "status": "win",
+      "winners": [1],
+      "time": 3562.0,
+      "builds": 94,
+      "occupied": 0,
+      "repeats": 0,
+      "causes": {},
+      "players": {"1":{"delivered":[7533,7085,3711,0],"spent":[7180,7055,3795,0],"stock":[553,230,16,150],"worker_deaths":12,"workers":26,"peak":50,"age":4,"placed":[3,2,1],"completed":[3,2,1],"paid_wood":700,"completed_all":37,"produced":130,"paid_exposed":0,"blocked":0},"2":{"delivered":[6984,6393,3719,0],"spent":[7140,6530,2590,0],"stock":[44,63,1229,150],"worker_deaths":56,"workers":0,"peak":41,"age":3,"placed":[3,2,0],"completed":[3,2,0],"paid_wood":500,"completed_all":51,"produced":128,"paid_exposed":0,"blocked":0}},
+      "common": {"end":3562.0,"players":{"1":{"delivered":[7533,7085,3711,0],"worker_deaths":12},"2":{"delivered":[6984,6393,3719,0],"worker_deaths":56}}}
+    }
+  },
+  "risk": {
+    "reference/6.5/None/False": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "70367fac2f3eb5d23e058e8a637f14c0ddc520ba3054e07a5fdf0e8b549fde51"
+    },
+    "reference/6.5/None/True": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "70367fac2f3eb5d23e058e8a637f14c0ddc520ba3054e07a5fdf0e8b549fde51"
+    },
+    "reference/6.5/town_center/False": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "08d435422cf01bfcc0db6c95ef686f028098a1a6f91e098d7417f6f3a98530fe"
+    },
+    "reference/6.5/town_center/True": {
+      "wood": 0,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "5c58bf4d7e357643ca9582fb287925b9b9c45f8677ad222569be525c631f40e6"
+    },
+    "reference/6.5/castle/False": {
+      "wood": 20,
+      "worker_deaths": 2,
+      "rejections": 0,
+      "trace": "fe3436d01b9da0c362825a48e8973412eeb88b5598077bb472210c1f737e9e1c"
+    },
+    "reference/6.5/castle/True": {
+      "wood": 0,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "2a08cd02fda0b7ee54197b0ea5e967c96480c481b27fcda054e68dabeef8422f"
+    },
+    "reference/9.5/None/False": {
+      "wood": 30,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "dfaf2355167d4efc9d3bb6f9ef3fcfa990c4255ff0d21d0a970d3a0a5ad647ac"
+    },
+    "reference/9.5/None/True": {
+      "wood": 30,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "dfaf2355167d4efc9d3bb6f9ef3fcfa990c4255ff0d21d0a970d3a0a5ad647ac"
+    },
+    "reference/9.5/town_center/False": {
+      "wood": 30,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "aee33543a729b113f3e824f5b3ec8941ec70763f81d211a6cbbb7551f92bfcf9"
+    },
+    "reference/9.5/town_center/True": {
+      "wood": 0,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "c221c687bbaaf2e910c0d6a101fcaf53ce6889b0f50a780e2b2713a4cda1d241"
+    },
+    "reference/9.5/castle/False": {
+      "wood": 0,
+      "worker_deaths": 2,
+      "rejections": 0,
+      "trace": "70dca317e1669113b9869208767705dbf84dd2995878062a744e6b7685341377"
+    },
+    "reference/9.5/castle/True": {
+      "wood": 0,
+      "worker_deaths": 2,
+      "rejections": 0,
+      "trace": "6f17979a89faf995b2effe9fc3721ffa8b4b4c555b430a4a46e4ec4f30bead74"
+    },
+    "castle/6.5/None/False": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "bc3c5bdfed7aa5a97c75cc22a0499b10f154faa648111ca2ab2e506aa8a4aeb5"
+    },
+    "castle/6.5/None/True": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "bc3c5bdfed7aa5a97c75cc22a0499b10f154faa648111ca2ab2e506aa8a4aeb5"
+    },
+    "castle/6.5/town_center/False": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "a7d86b0d4d15336f2e8586862b4f98a8c844d3c85f7441a4a82cdaadae154e00"
+    },
+    "castle/6.5/town_center/True": {
+      "wood": 0,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "15127d99842236acc4065a79e8c9dcf5a968f17885a6b9a168851e3e90b687a3"
+    },
+    "castle/6.5/castle/False": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "95956f853155036691770820a76246cb5030b6ad24b25e602814fbbbc5dc78c6"
+    },
+    "castle/6.5/castle/True": {
+      "wood": 0,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "0f218af0c234080bdee57d070128cabe6139c6043a6ed928863bacc5241faf26"
+    },
+    "castle/9.5/None/False": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "ea3bc24c85259f837a1a85145d7c9d03a3f931b4e77c2d0762a1579db5c04f28"
+    },
+    "castle/9.5/None/True": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "ea3bc24c85259f837a1a85145d7c9d03a3f931b4e77c2d0762a1579db5c04f28"
+    },
+    "castle/9.5/town_center/False": {
+      "wood": 40,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "4f74d92bca89526a0c332d3b2488cc016f9bfcd046e59f87fcbeef1a078b40f5"
+    },
+    "castle/9.5/town_center/True": {
+      "wood": 0,
+      "worker_deaths": 0,
+      "rejections": 0,
+      "trace": "e84da1be7dad80893bb9f35fd6fd1433e68111038d6b318f6cff51b07ca7dacb"
+    },
+    "castle/9.5/castle/False": {
+      "wood": 0,
+      "worker_deaths": 2,
+      "rejections": 0,
+      "trace": "e16f61f2eeb555f8466ed271770eea1b98b64df11eb004e28b5cea6423137d1d"
+    },
+    "castle/9.5/castle/True": {
+      "wood": 0,
+      "worker_deaths": 2,
+      "rejections": 0,
+      "trace": "2c1f1b4c2369894bc63ce46ffc8bcf8a3b7e62c6e528ffcc8c90de83c7a8b745"
+    }
+  },
+  "risk_source": "e6a3944d389fe2935cd5daae2b9dab8b698da510ba4da7461ba9cfcc299c4d40"
+}
