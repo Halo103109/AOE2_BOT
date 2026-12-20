@@ -8,7 +8,7 @@ from math import floor, isclose
 from pathlib import Path
 from time import perf_counter
 
-from sim import Rules
+from sim import Rules, battlefield
 from sim.match import Match, openings, setup
 from sim.rules import digest
 
@@ -407,7 +407,8 @@ def _entity_snippet(w, uid: int, width: int, reverse: bool):
         "unmirrored_pos": list(unmirror_point(u.pos, width, reverse)),
         "cell": [cx, cy],
         "unmirrored_cell": list(unmirror_cell((cx, cy), width, reverse)),
-        "elevation": w.grid.elevation(u.pos),
+        "elevation": battlefield._elevation_at(w.grid, u.pos),
+        "cell_elevation": w.grid.elevation(u.pos),
         "facing": w.players[u.owner].slot.facing,
         "hp": u.hp,
         "footprint": spec.footprint,
@@ -706,9 +707,10 @@ def format_report(summary: dict) -> str:
                 if not ent:
                     continue
                 extra = f" footprint_heights={ent['footprint_heights']}" if "footprint_heights" in ent else ""
+                raw_elev = f" cell_elev={ent['cell_elevation']}" if "cell_elevation" in ent else ""
                 lines.append(
                     f"  entity {uid} ({label}): {ent['kind']} seat={ent['owner']} "
-                    f"raw_pos={ent['raw_pos']} cell={ent['cell']} elev={ent['elevation']}{extra}"
+                    f"raw_pos={ent['raw_pos']} cell={ent['cell']} elev={ent['elevation']}{raw_elev}{extra}"
                 )
         if div.get("diagnosis"):
             lines.append(f"  diagnosis: {div['diagnosis']}")

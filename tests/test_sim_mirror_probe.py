@@ -6,8 +6,9 @@ import io
 import json
 from pathlib import Path
 import unittest
+from unittest import mock
 
-from sim import Rules
+from sim import Rules, battlefield
 from sim.map import Grid
 from sim.model import Order, Slot
 from sim.world import World
@@ -71,35 +72,55 @@ class MirrorProbeTests(unittest.TestCase):
             fid = w.spawn(2, "farm", f_pos)
             return w, kid, fid
 
-        w0, k0, f0 = make_world(False)
-        w1, k1, f1 = make_world(True)
-        # Issue attack using each seat's public contact handle.
-        h0 = w0.contact_id(1, f0)
-        h1 = w1.contact_id(1, f1)
-        w0.issue({1: (Order(k0, "attack", h0),)})
-        w1.issue({1: (Order(k1, "attack", h1),)})
+        def run_pair():
+            w0, k0, f0 = make_world(False)
+            w1, k1, f1 = make_world(True)
+            # Issue attack using each seat's public contact handle.
+            h0 = w0.contact_id(1, f0)
+            h1 = w1.contact_id(1, f1)
+            w0.issue({1: (Order(k0, "attack", h0),)})
+            w1.issue({1: (Order(k1, "attack", h1),)})
 
-        cursor = len(w0.events)
-        diff = None
-        for _ in range(6):
-            w0.step()
-            w1.step()
-            diff = probe._compare_events(w0.events, w1.events, cursor, width, pos_tol=1e-5, num_tol=1e-9)
-            if diff is not None:
-                break
             cursor = len(w0.events)
+            diff = None
+            for _ in range(6):
+                w0.step()
+                w1.step()
+                diff = probe._compare_events(w0.events, w1.events, cursor, width, pos_tol=1e-5, num_tol=1e-9)
+                if diff is not None:
+                    break
+                cursor = len(w0.events)
+            return w0, w1, f0, f1, diff
 
-        self.assertIsNotNone(diff)
-        self.assertEqual(diff["forward"]["event"], "damage")
-        self.assertIn("damage", diff["fields"])
-        self.assertGreater(diff["forward"]["damage"], diff["mirrored"]["damage"])
+        # Explicitly reproduce the legacy single-cell grid.elevation(point) bias and probe diagnosis.
+        with mock.patch("sim.battlefield._elevation_at", new=lambda grid, point: grid.elevation(point)):
+            w0, w1, f0, f1, diff = run_pair()
 
-        context, diagnosis = probe._collect_context(w0, w1, diff, width)
-        self.assertIsNotNone(diagnosis)
-        self.assertIn("Elevation modifier mismatch", diagnosis)
-        farm_ctx = context["entities"][str(f0)]
-        self.assertEqual(farm_ctx["forward"]["elevation"], 1)
-        self.assertEqual(farm_ctx["mirrored"]["elevation"], 2)
+            self.assertIsNotNone(diff)
+            self.assertEqual(diff["forward"]["event"], "damage")
+            self.assertIn("damage", diff["fields"])
+            self.assertGreater(diff["forward"]["damage"], diff["mirrored"]["damage"])
+
+            context, diagnosis = probe._collect_context(w0, w1, diff, width)
+            self.assertIsNotNone(diagnosis)
+            self.assertIn("Elevation modifier mismatch", diagnosis)
+            farm_ctx = context["entities"][str(f0)]
+            self.assertEqual(farm_ctx["forward"]["elevation"], 1)
+            self.assertEqual(farm_ctx["mirrored"]["elevation"], 2)
+            self.assertEqual(farm_ctx["forward"]["cell_elevation"], 1)
+            self.assertEqual(farm_ctx["mirrored"]["cell_elevation"], 2)
+
+        # With repaired symmetric boundary sampling restored, both directions deal identical damage.
+        w0, w1, f0, f1, diff = run_pair()
+        self.assertIsNone(diff)
+        fwd_damage = [e for e in w0.events if e["event"] == "damage"]
+        rev_damage = [e for e in w1.events if e["event"] == "damage"]
+        self.assertGreater(len(fwd_damage), 0)
+        self.assertEqual(len(fwd_damage), len(rev_damage))
+        self.assertEqual([e["damage"] for e in fwd_damage], [e["damage"] for e in rev_damage])
+        self.assertEqual(fwd_damage[0]["damage"], 11.5)
+        self.assertEqual(battlefield._elevation_at(w0.grid, w0.units[f0].pos), 1.25)
+        self.assertEqual(battlefield._elevation_at(w1.grid, w1.units[f1].pos), 1.25)
 
     def test_cli_json_and_validation(self):
         buf = io.StringIO()

@@ -60,7 +60,31 @@ python3 -m tools.sim_mirror_probe --case ffa --seconds 60
 python3 -m unittest tests.test_sim_mirror_probe -v
 ```
 
+## 修复方案与修复后证据
+
+### 取样修复与未标定说明
+
+- 在 [sim/battlefield.py](../sim/battlefield.py) 的 `_elevation_at(grid, point)` 中，保留 `Grid` 的通行、落点、视野与 `Grid.elevation(point)` 原始行为不变；当连续坐标的 `x` 或 `y` 恰落在地图内部整数边界（`x == floor(x)` 且 `floor(x) > 0`，或 `y == floor(y)` 且 `floor(y) > 0`）时，对几何中心相邻的对称格子（2 格或 4 格）高程求算术平均。
+- 该规则同时用于 `Battlefield.adjust()` 中的攻击方与目标地势计算，并满足：
+  - 2×2、4×4 等偶数占地建筑（几何中心为整数）以及恰好落在整数坐标上的移动单位，在水平、垂直与两轴镜像下取样结果一致；
+  - 1×1、3×3 等奇数占地建筑中心、普通非整数地面、地图边缘、无高度场旧网格以及关闭 `elevation` 时的行为保持不变。
+- [tools/sim_mirror_probe.py](../tools/sim_mirror_probe.py) 的实体诊断字段 `elevation` 同步调用同一个 `sim.battlefield._elevation_at(w.grid, u.pos)`，原始单格高度另存于 `cell_elevation`。
+- **尚未实机标定说明**：上述“整数边界取相邻对称格算术平均”是用于消除偶数占地与整数坐标单边 `floor` 偏置的确定性镜像约定，尚未对照实机游戏进行高地判定标定。
+
+### 修复后复测结果
+
+在当前分支运行 `python3 -m tools.sim_mirror_probe --case auto --max-wall-s 400`：
+
+- **主场景 `primary`**（`seed=17`、`open`、1v1 `balanced` vs `balanced`、`limit_s=4200`）：
+  - `status=matched`，完整跑至对局结束 **第 7815 拍（3907.5 秒）**，`elapsed=121.512s`，`max_pos_err=0.000e+00`。
+  - 原第 5056 拍 2×2 农田高程伤害分歧已消除（双方农田取样高程均为 `1.25`，骑士高程 `2.0`，高地修正后伤害一致）。
+- **自动回退备选场景 `ffa`**（`seed=17`、`open`、三人 FFA `balanced/rush/boom`）：
+  - 因主场景全程无差异，`--case auto` 自动进入 `ffa`，在 **第 5216 拍（2608.0 秒）** 报告新的首个非高程差异（`elapsed=141.344s`）：
+    - `stage=units`，差异字段仅 `pos`，`max_pos_err=1.284e-05`（略超默认 `--pos-tol=1e-5`）。
+    - 实体 `4294967398`（席位 1 `pikeman`）：forward 位置 `[54.228990506380796, 16.27075571939349]`（`cell=[54, 16]`），mirrored 反射后位置 `[54.22898977994919, 16.270742882043123]`（原始 `[19.77101022005081, 16.270742882043123]`，`cell=[19, 16]`）。
+    - 双方高程均为 `elev=0.0`（`cell_elev=0`），所有离散单位状态、指令、事件、在途投射物与席位账本一致；属于连续运动/软碰撞浮点坐标累积微小漂移，与高程取样无关，本单不改动其他物理或策略逻辑。
+
 ## 局限
 
-- 本诊断只锁定首个影响物理的分歧及其直接成因，未修补 `Grid.elevation` / `Battlefield.adjust`，也未穷举在修复该点后更晚拍次是否还存在其他镜像分歧。
-- 仅在纯 Python 路径与指定基准（`standard.json` + `combined.json`、`seed=17`、`open`）完成实测；未扩展到其他地图、种子、文明组合或原生 Rust 加速路径。
+- 本单仅修复地势整数边界取样导致的镜像高程分歧，取样约定尚未实机标定；三人 FFA 第 5216 拍出现的 `1.284e-05` 连续坐标浮点漂移留待后续单独评估。
+- 仅在纯 Python 路径与指定基准（`standard.json` + `combined.json`、`seed=17`、`open`）完成整局镜像复测；未扩展到其他地图、种子、文明组合或原生 Rust 加速路径。
