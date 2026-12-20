@@ -26,17 +26,17 @@
 
 以下缺陷均在真实 `World.step()` 中复现。按本单边界未修改核心逻辑，也未在测试中将错误行为固化为预期。
 
-### 缺陷 1：跨海更近的不可达仓库屏蔽本岛可达仓库（且全局滞留指标未区分岛屿连通性）
+### 缺陷 1（已修复）：跨海更近的不可达仓库屏蔽本岛可达仓库（且全局滞留指标未区分岛屿连通性）
 
-- **发生拍与操作**：两岛地图（西岛 `x=0..9`、海峡 `x=10..13`、东岛 `x=14..27`），席 `1` 在西岛 `(7, 5)` 与东岛 `(25, 5)` 各有一座 `town_center`。村民在西岛采 `4` 木（拍 45）→ 登船（拍 46）→ 跨海卸至东岸 `(14.5, 5.5)`（拍 57）→ 接收 `Order(v, "gather", handle(east_gold))`。**拍 58** 触发 `blocked`，目标为西岛 `(7, 5)`，此后永久停滞（`deliveries=0, cargo=4`）。
-- **精确函数**：`sim/economy.py` `_collect()`（`depot = min(drops, key=lambda v: separation(u, v, s, w.spec(v)))`）；另 `sim/accounting.py` `_build_player()` 仅按全局 `(spec.medium, u.cargo_kind) not in depots` 计算 `end_stranded_gatherers`，导致该情形下报 `end_stranded_gatherers=0`、`end_blocked_units=1`。
-- **精简复现**：
+- **原发生拍与操作**：两岛地图（西岛 `x=0..9`、海峡 `x=10..13`、东岛 `x=14..27`），席 `1` 在西岛 `(7, 5)` 与东岛 `(25, 5)` 各有一座 `town_center`。村民在西岛采 `4` 木（拍 45）→ 登船（拍 46）→ 跨海卸至东岸 `(14.5, 5.5)`（拍 57）→ 接收 `Order(v, "gather", handle(east_gold))`。修复前于 **拍 58** 触发 `blocked`，目标为西岛 `(7, 5)`，此后永久停滞（`deliveries=0, cargo=4`）。
+- **根因与修复**：`sim/economy.py` `_collect()` 陆地交付段原仅按 `min(drops, key=lambda v: separation(...))` 选取欧氏最近仓库。现已复用 [sim/dropoff.py](../sim/dropoff.py) 的通用可达仓库选择 `select_dropoff()`（仅读取当前席位已知路线 `w.routes[u.owner]`，普通无遮挡陆地保留原有选择顺序与零 A* 直达快路径，路径与阻塞态按 `u.path_goal` 复用）；跨海不可达仓库会被自动跳过，转而向本岛可达的东岛 `(25, 5)` 交付；无可达仓库时保留载货待命并在后续建成新可达仓库后自动重试。另 `sim/accounting.py` `_build_player()` 按全局 `(spec.medium, u.cargo_kind) not in depots` 统计 `end_stranded_gatherers` 的口径归属独立工单，本单未改 `sim/accounting.py`。
+- **回归验证脚本**：
 
 ```bash
 python3 - <<'EOF'
 from sim import Grid, Order, Rules, Slot, World
 w = World(Grid(["." * 10 + "~" * 4 + "." * 14] * 10 + ["~" * 28] * 4), [Slot(1, age=3)], rules=Rules.load(), hz=4, trace=True)
-w.spawn(1, "town_center", (7, 5)); w.spawn(1, "town_center", (25, 5))
+w.spawn(1, "town_center", (7, 5)); east_tc = w.spawn(1, "town_center", (25, 5))
 ship, v = w.spawn(1, "transport", (10.5, 5.5)), w.spawn(1, "villager", (9.5, 4.5))
 wt, eg = w.resource("wood", (9.5, 3.5), 30), w.resource("gold", (15.5, 6.5), 30)
 w.issue({1: [Order(v, "gather", w.resource_handle(1, wt))]})
@@ -47,18 +47,18 @@ w.issue({1: [Order(ship, "move", point=(13.5, 5.5))]})
 while w.units[ship].order.verb != "idle": w.step()
 w.issue({1: [Order(ship, "unload", point=(14.5, 5.5))]}); w.step()
 w.issue({1: [Order(v, "gather", w.resource_handle(1, eg))]})
-for _ in range(30): w.step()
-print(dict(tick=w.tick, deliveries=w.counts["delivery"], cargo=w.units[v].cargo, blocked=[e for e in w.events if e["event"] == "blocked"]))
+for _ in range(80): w.step()
+print(dict(tick=w.tick, east_tc=east_tc, deliveries=[e for e in w.events if e["event"] == "delivery"], stock=w.players[1].stock, blocked=[e for e in w.events if e["event"] == "blocked"]))
 EOF
 ```
 
-- **建议修复依据**：`_collect()` 选择仓库时先按 `w.routes[u.owner]`（或同媒介连通分量/可达寻路）过滤掉不可达仓库，再按距离选最近的可达仓库；当同岛无可达仓库时再记滞留/阻塞。
+- **修复后实测与回归**：上述脚本零 `blocked`，于拍 96 向东岛 `east_tc` 完成 `("wood", 4)` 交付并转采东岛金矿；完整回归见 [sim/tests/test_ground_delivery.py](../sim/tests/test_ground_delivery.py)（含跨岛选仓、中途近仓被毁转交、无可达仓待命后自建重试与资源守恒）。
 
-### 缺陷 2：陆上村民隔 1 格水道直接向对岸仓库交付
+### 缺陷 2（已修复）：陆上村民隔 1 格水道直接向对岸仓库交付
 
-- **发生拍与操作**：地图 `["." * 6 + "~" + "." * 8] * 8`（`x=6` 为 1 格宽水域），东岸 `(8, 4)` 建有 `lumber_camp`，西岸村民 `(5.5, 4.0)` 采集 `(4.5, 4.0)` 木材 `10` 单位后返库。**拍 115** 村民在西岸 `(5.9, 4.0)` 未渡水即完成 `delivery`（`amount=10`）。
-- **精确函数**：`sim/economy.py` `_collect()`（仅以欧氏边距 `separation(u, depot, s, building) <= .85` 判定交付，未校验陆路连续性）。
-- **精简复现**：
+- **原发生拍与操作**：地图 `["." * 6 + "~" + "." * 8] * 8`（`x=6` 为 1 格宽水域），东岸 `(8, 4)` 建有 `lumber_camp`，西岸村民 `(5.5, 4.0)` 采集 `(4.5, 4.0)` 木材 `10` 单位后返库。修复前于 **拍 115** 村民在西岸 `(5.9, 4.0)` 未渡水即完成 `delivery`（`amount=10`）。
+- **根因与修复**：`sim/economy.py` `_collect()` 陆地交付段原仅以欧氏边距 `separation(u, depot, s, building) <= .85` 判定交付。现通过 [sim/dropoff.py](../sim/dropoff.py) `select_dropoff()` 与 `can_deliver_local()` 在贴近交付前按实体当前物理通达图 `w.travel_grid(u.owner)` 校验本地无水域、悬崖、建筑或对角夹角阻挡（同时允许浅滩 `=` 通行与交付），且规划阶段不读取敌方迷雾内建筑。
+- **回归验证脚本**：
 
 ```bash
 python3 - <<'EOF'
@@ -68,11 +68,11 @@ w.spawn(1, "lumber_camp", (8, 4))
 v, tree = w.spawn(1, "villager", (5.5, 4.0)), w.resource("wood", (4.5, 4.0), 10)
 w.issue({1: [Order(v, "gather", w.resource_handle(1, tree))]})
 for _ in range(120): w.step()
-print(dict(pos=w.units[v].pos, stock=w.players[1].stock, deliveries=[e for e in w.events if e["event"] == "delivery"]))
+print(dict(pos=w.units[v].pos, cargo=w.units[v].cargo, stock=w.players[1].stock, deliveries=[e for e in w.events if e["event"] == "delivery"], blocked=[e for e in w.events if e["event"] == "blocked"]))
 EOF
 ```
 
-- **建议修复依据**：`_collect()` 在允许交付前校验单位所在格与仓库占地边缘在对应媒介上直接连通（如四邻陆格贴边或 `Grid.straight` 连续），避免跨 1 格水域（以及渔船跨 1 格陆地）隔障交付。
+- **修复后实测与回归**：上述脚本在西岸保持 `deliveries == []`、`stock == [0, 0, 0, 0]`、`cargo == 10` 且仅触发 1 次 `blocked`；完整回归见 [sim/tests/test_ground_delivery.py](../sim/tests/test_ground_delivery.py)（覆盖 1 格水渠/悬崖、对角夹角、浅滩绕行与浅滩泊位交付、迷雾隔离、同拍地基物理拦截、镜像对称及水运不回退）。
 
 ### 缺陷 3：运输船紧贴海岸停泊时，陆上单位登船提前停在内陆格并被 `blocked` 取消
 
