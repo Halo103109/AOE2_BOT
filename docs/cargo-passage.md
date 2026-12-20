@@ -95,11 +95,11 @@ EOF
 
 - **建议修复依据**：登运输船时若单位尚未进入 `_beach(w, host)`，应以最近可达 `_beach(w, host)` 格为寻路目标继续靠岸，仅在 `_beach(w, host)` 为空或寻路不可达时才触发 `blocked`。
 
-### 缺陷 4（记录坐标失真）：运输船海上沉没时，乘员 `carrier_lost` 死亡事件与船内视野保留登船点坐标
+### 缺陷 4（已修复）：运输船海上沉没时，乘员 `carrier_lost` 死亡事件与船内视野保留登船点坐标
 
-- **发生拍与操作**：村民在西岸 `(11.5, 5.5)` 登船，运输船航至海中 `(16.5, 5.5)` 后于 **拍 65** 被战舰击沉。运输船 `death` 记 `pos=(16.5, 5.5)`，而随船阵亡乘员 `death`（`reason="carrier_lost"`）记 `pos=(11.5, 5.5)`。
-- **精确函数**：`sim/combat.py` `move()`（未同步船内乘员坐标）及 `sim/economy.py` `on_death()` → `sim/world.py` `kill()`（直接记录滞后 `unit.pos`）。
-- **建议修复依据**：载具移动或销毁前同步船内乘员坐标至载具位置，或在 `on_death()` 销毁乘员前写入 `passenger.x, passenger.y = u.pos`。
+- **原现象**：村民在西岸 `(11.5, 5.5)` 登船，运输船航至海中 `(16.5, 5.5)` 后于 **拍 65** 被战舰击沉。运输船 `death` 记 `pos=(16.5, 5.5)`，而随船阵亡乘员 `death`（`reason="carrier_lost"`）与本方船内可见状态仍记 `pos=(11.5, 5.5)`。
+- **修复位置**：`sim/combat.py` `move()`（载具移动后递归同步船内/嵌套乘员坐标）、`sim/world.py` `_carried_pos()` / `observe()` / `kill()`（本方可见状态与死亡事件按外层载具解析坐标）及 `sim/economy.py` `on_death()`（销毁 `carrier_lost` 乘员前同步 `passenger.x, passenger.y = u.pos`）。
+- **回归验证**：已在 [test_carried_positions.py](../sim/tests/test_carried_positions.py) 核验航渡同步、雾中隔离、无陆上视野/占地、浅滩来源保留、嵌套载具/驻军、快照分叉、会话中途存取与随船阵亡/下船坐标恢复。
 
 ## 运行方式与局限
 
