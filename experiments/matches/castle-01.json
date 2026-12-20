@@ -1,0 +1,860 @@
+{
+  "schema": "settlement.panel.v1",
+  "native_trials": 0,
+  "calibrated": false,
+  "code": {
+    "tools/sim_matches.py": "77709606476591c1aac910e1aac9837630c13cc390afbca7d5994db3fbbe9e0b",
+    "sim/match.py": "855ff0b2669e4a94f0df9b2a8192b1b5182e5bfc10ac6bbbf3ef1abf3a4b35c8",
+    "sim/settlement.py": "42459db4e852131b5b2c9683f756390830a2632a0b9f8fbd0e44fdcda86365a2",
+    "sim/run.py": "5755f6e619008f0926fedfc9a189bd03c7c8b300dc80f9accbfe3e499d137a70",
+    "sim/model.py": "43c373bf2b6cca6a8137a86984019f822eb62b523883bbdde17de545c1c15f80",
+    "sim/rules.py": "88144524abbaf08568bd683a3878cba1d1589652a861727bf8c1c13f431d070c",
+    "sim/world.py": "162c5b388d9cfaf097cf847d39ea0e80e7a0ba016353cfdf183085a47dff2841",
+    "sim/combat.py": "963f1a501b1c3acaa2aca8626f42cd69ee08f7e03fe10564b4a1cea7b480f839",
+    "sim/economy.py": "e8302c3af1cc297e696a17b7783a2b24f10febf3a6f3333fc0b5d5b4c734041e",
+    "sim/map.py": "07e79bb6e322e5a1d512b6d21ba5d394f4764d2a75dec8dd3419fdf18a0d7fa4"
+  },
+  "games": {
+    "open": {
+      "seed": 9,
+      "reverse": false,
+      "status": "win",
+      "winners": [
+        1
+      ],
+      "end_s": 2949.0,
+      "total_events": 20299,
+      "damage_events": 5437,
+      "rejections": 0,
+      "blocked_events": 506,
+      "players": {
+        "1": {
+          "team": null,
+          "strategy": "boom",
+          "ages": {
+            "1": 0.0,
+            "2": 841.0,
+            "3": 1408.0,
+            "4": 2323.0
+          },
+          "buildings": 39,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            5471,
+            6730,
+            3989,
+            0
+          ],
+          "produced": 88,
+          "peak_pop": 80,
+          "losses": 14,
+          "ships": 0,
+          "fishers": 0
+        },
+        "2": {
+          "team": null,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 832.0,
+            "3": 2215.0
+          },
+          "buildings": 25,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 2,
+            "dock": 0
+          },
+          "delivered": [
+            3027,
+            4768,
+            2234,
+            0
+          ],
+          "produced": 47,
+          "peak_pop": 33,
+          "losses": 78,
+          "ships": 0,
+          "fishers": 0
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          null,
+          null
+        ],
+        "strategies": [
+          "boom",
+          "balanced"
+        ],
+        "terrain": "open",
+        "spacing": 36,
+        "limit_s": 3600,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "55ed8679a462114ba78757157376d90bc75e931ea31ccf7654da2e62e53f8877"
+    },
+    "open-mirrored": {
+      "seed": 9,
+      "reverse": true,
+      "status": "win",
+      "winners": [
+        2
+      ],
+      "end_s": 1888.5,
+      "total_events": 4676,
+      "damage_events": 659,
+      "rejections": 0,
+      "blocked_events": 10,
+      "players": {
+        "1": {
+          "team": null,
+          "strategy": "boom",
+          "ages": {
+            "1": 0.0,
+            "2": 781.0
+          },
+          "buildings": 21,
+          "selected": {
+            "lumber_camp": 4,
+            "mining_camp": 3,
+            "workshop": 0,
+            "dock": 0
+          },
+          "delivered": [
+            1934,
+            2613,
+            1084,
+            0
+          ],
+          "produced": 29,
+          "peak_pop": 26,
+          "losses": 56,
+          "ships": 0,
+          "fishers": 0
+        },
+        "2": {
+          "team": null,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 625.0,
+            "3": 1234.0
+          },
+          "buildings": 22,
+          "selected": {
+            "lumber_camp": 2,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            4042,
+            3624,
+            2185,
+            0
+          ],
+          "produced": 39,
+          "peak_pop": 34,
+          "losses": 11,
+          "ships": 0,
+          "fishers": 0
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          null,
+          null
+        ],
+        "strategies": [
+          "boom",
+          "balanced"
+        ],
+        "terrain": "open",
+        "spacing": 36,
+        "limit_s": 3600,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "62ebfe9bd02b39ed350f99fdf4fd6ff9c241f2ea4bd3dd6e69b1ddbab3f9d5ee"
+    },
+    "coast": {
+      "seed": 9,
+      "reverse": false,
+      "status": "win",
+      "winners": [
+        1
+      ],
+      "end_s": 3237.0,
+      "total_events": 18638,
+      "damage_events": 6064,
+      "rejections": 0,
+      "blocked_events": 8,
+      "players": {
+        "1": {
+          "team": null,
+          "strategy": "rush",
+          "ages": {
+            "1": 0.0,
+            "2": 769.0,
+            "3": 1309.0,
+            "4": 2629.0
+          },
+          "buildings": 29,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 3,
+            "workshop": 1,
+            "dock": 1
+          },
+          "delivered": [
+            5866,
+            5351,
+            3880,
+            0
+          ],
+          "produced": 95,
+          "peak_pop": 42,
+          "losses": 57,
+          "ships": 20,
+          "fishers": 1
+        },
+        "2": {
+          "team": null,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 748.0,
+            "3": 1372.0
+          },
+          "buildings": 21,
+          "selected": {
+            "lumber_camp": 2,
+            "mining_camp": 2,
+            "workshop": 0,
+            "dock": 3
+          },
+          "delivered": [
+            3594,
+            3448,
+            2145,
+            0
+          ],
+          "produced": 60,
+          "peak_pop": 34,
+          "losses": 84,
+          "ships": 8,
+          "fishers": 7
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          null,
+          null
+        ],
+        "strategies": [
+          "rush",
+          "balanced"
+        ],
+        "terrain": "coast",
+        "spacing": 36,
+        "limit_s": 3600,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "376f97946ef759ce52ec0ef9f57b902b8b15f83c580dec2cf5c1541aba97d5dc"
+    },
+    "coast-mirrored": {
+      "seed": 9,
+      "reverse": true,
+      "status": "timeout",
+      "winners": [],
+      "end_s": 3600.0,
+      "total_events": 25215,
+      "damage_events": 9167,
+      "rejections": 9,
+      "blocked_events": 161,
+      "players": {
+        "1": {
+          "team": null,
+          "strategy": "rush",
+          "ages": {
+            "1": 0.0,
+            "2": 685.0,
+            "3": 1420.0
+          },
+          "buildings": 17,
+          "selected": {
+            "lumber_camp": 2,
+            "mining_camp": 2,
+            "workshop": 0,
+            "dock": 1
+          },
+          "delivered": [
+            4199,
+            3391,
+            3180,
+            0
+          ],
+          "produced": 83,
+          "peak_pop": 29,
+          "losses": 87,
+          "ships": 25,
+          "fishers": 1
+        },
+        "2": {
+          "team": null,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 667.0,
+            "3": 1321.0
+          },
+          "buildings": 43,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 3,
+            "workshop": 1,
+            "dock": 3
+          },
+          "delivered": [
+            6570,
+            5308,
+            4264,
+            0
+          ],
+          "produced": 101,
+          "peak_pop": 37,
+          "losses": 100,
+          "ships": 4,
+          "fishers": 7
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          null,
+          null
+        ],
+        "strategies": [
+          "rush",
+          "balanced"
+        ],
+        "terrain": "coast",
+        "spacing": 36,
+        "limit_s": 3600,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "d1fc398644b97e95d2f4b766223da2f3eded319e58b169e87ab8d63251de854a"
+    },
+    "2v1": {
+      "seed": 21,
+      "reverse": false,
+      "status": "win",
+      "winners": [
+        1,
+        2
+      ],
+      "end_s": 2458.5,
+      "total_events": 10221,
+      "damage_events": 1590,
+      "rejections": 0,
+      "blocked_events": 11,
+      "players": {
+        "1": {
+          "team": 7,
+          "strategy": "rush",
+          "ages": {
+            "1": 0.0,
+            "2": 637.0,
+            "3": 1324.0,
+            "4": 2116.0
+          },
+          "buildings": 23,
+          "selected": {
+            "lumber_camp": 2,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            4333,
+            3674,
+            3233,
+            0
+          ],
+          "produced": 54,
+          "peak_pop": 35,
+          "losses": 23,
+          "ships": 0,
+          "fishers": 0
+        },
+        "2": {
+          "team": 7,
+          "strategy": "boom",
+          "ages": {
+            "1": 0.0,
+            "2": 715.0,
+            "3": 1537.0
+          },
+          "buildings": 29,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            4587,
+            5488,
+            3729,
+            0
+          ],
+          "produced": 40,
+          "peak_pop": 39,
+          "losses": 7,
+          "ships": 0,
+          "fishers": 0
+        },
+        "3": {
+          "team": 3,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 700.0,
+            "3": 1369.0
+          },
+          "buildings": 23,
+          "selected": {
+            "lumber_camp": 4,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            3741,
+            2641,
+            2433,
+            0
+          ],
+          "produced": 48,
+          "peak_pop": 35,
+          "losses": 73,
+          "ships": 0,
+          "fishers": 0
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          7,
+          7,
+          3
+        ],
+        "strategies": [
+          "rush",
+          "boom",
+          "balanced"
+        ],
+        "terrain": "open",
+        "spacing": 36,
+        "limit_s": 3300,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "d966db736d52472daafdb95a0423aebc1ef223ca4d9618785231c6fe0b7ca2f6"
+    },
+    "2v1-mirrored": {
+      "seed": 21,
+      "reverse": true,
+      "status": "win",
+      "winners": [
+        1,
+        2
+      ],
+      "end_s": 2609.0,
+      "total_events": 17468,
+      "damage_events": 3185,
+      "rejections": 0,
+      "blocked_events": 6,
+      "players": {
+        "1": {
+          "team": 7,
+          "strategy": "rush",
+          "ages": {
+            "1": 0.0,
+            "2": 703.0,
+            "3": 1657.0,
+            "4": 2431.0
+          },
+          "buildings": 23,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 2,
+            "dock": 0
+          },
+          "delivered": [
+            4196,
+            4301,
+            3210,
+            0
+          ],
+          "produced": 55,
+          "peak_pop": 32,
+          "losses": 27,
+          "ships": 0,
+          "fishers": 0
+        },
+        "2": {
+          "team": 7,
+          "strategy": "boom",
+          "ages": {
+            "1": 0.0,
+            "2": 646.0,
+            "3": 1162.0,
+            "4": 2161.0
+          },
+          "buildings": 44,
+          "selected": {
+            "lumber_camp": 4,
+            "mining_camp": 3,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            5416,
+            6307,
+            3878,
+            0
+          ],
+          "produced": 89,
+          "peak_pop": 80,
+          "losses": 13,
+          "ships": 0,
+          "fishers": 0
+        },
+        "3": {
+          "team": 3,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 658.0,
+            "3": 1237.0
+          },
+          "buildings": 29,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 0,
+            "dock": 0
+          },
+          "delivered": [
+            4785,
+            2728,
+            2906,
+            0
+          ],
+          "produced": 51,
+          "peak_pop": 39,
+          "losses": 85,
+          "ships": 0,
+          "fishers": 0
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          7,
+          7,
+          3
+        ],
+        "strategies": [
+          "rush",
+          "boom",
+          "balanced"
+        ],
+        "terrain": "open",
+        "spacing": 36,
+        "limit_s": 3300,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "5836ce4b79b96f134285c74d4f8ad221f238bd7b431fe428f26cd6f170da09f3"
+    },
+    "ffa": {
+      "seed": 22,
+      "reverse": false,
+      "status": "win",
+      "winners": [
+        2
+      ],
+      "end_s": 3046.0,
+      "total_events": 13410,
+      "damage_events": 2757,
+      "rejections": 0,
+      "blocked_events": 49,
+      "players": {
+        "1": {
+          "team": null,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 655.0,
+            "3": 1246.0
+          },
+          "buildings": 30,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            4623,
+            3642,
+            3193,
+            0
+          ],
+          "produced": 45,
+          "peak_pop": 34,
+          "losses": 80,
+          "ships": 0,
+          "fishers": 0
+        },
+        "2": {
+          "team": null,
+          "strategy": "rush",
+          "ages": {
+            "1": 0.0,
+            "2": 658.0,
+            "3": 1504.0,
+            "4": 2266.0
+          },
+          "buildings": 31,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 3,
+            "workshop": 2,
+            "dock": 0
+          },
+          "delivered": [
+            4705,
+            5774,
+            3930,
+            0
+          ],
+          "produced": 67,
+          "peak_pop": 37,
+          "losses": 39,
+          "ships": 0,
+          "fishers": 0
+        },
+        "3": {
+          "team": null,
+          "strategy": "boom",
+          "ages": {
+            "1": 0.0,
+            "2": 718.0,
+            "3": 1387.0
+          },
+          "buildings": 19,
+          "selected": {
+            "lumber_camp": 2,
+            "mining_camp": 2,
+            "workshop": 3,
+            "dock": 0
+          },
+          "delivered": [
+            3689,
+            1824,
+            3586,
+            0
+          ],
+          "produced": 35,
+          "peak_pop": 28,
+          "losses": 59,
+          "ships": 0,
+          "fishers": 0
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          null,
+          null,
+          null
+        ],
+        "strategies": [
+          "balanced",
+          "rush",
+          "boom"
+        ],
+        "terrain": "open",
+        "spacing": 36,
+        "limit_s": 3300,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "20ec29f9f34de78cc7ff5b59a3fc2d88bfce3c068b1dda16ab6e77c450c99db3"
+    },
+    "ffa-mirrored": {
+      "seed": 22,
+      "reverse": true,
+      "status": "timeout",
+      "winners": [],
+      "end_s": 3300.0,
+      "total_events": 17736,
+      "damage_events": 3388,
+      "rejections": 0,
+      "blocked_events": 22,
+      "players": {
+        "1": {
+          "team": null,
+          "strategy": "balanced",
+          "ages": {
+            "1": 0.0,
+            "2": 694.0,
+            "3": 1357.0,
+            "4": 2179.0
+          },
+          "buildings": 42,
+          "selected": {
+            "lumber_camp": 6,
+            "mining_camp": 2,
+            "workshop": 2,
+            "dock": 0
+          },
+          "delivered": [
+            5779,
+            7088,
+            3633,
+            0
+          ],
+          "produced": 74,
+          "peak_pop": 46,
+          "losses": 47,
+          "ships": 0,
+          "fishers": 0
+        },
+        "2": {
+          "team": null,
+          "strategy": "rush",
+          "ages": {
+            "1": 0.0,
+            "2": 643.0,
+            "3": 1615.0,
+            "4": 2656.0
+          },
+          "buildings": 25,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            4850,
+            5295,
+            3498,
+            0
+          ],
+          "produced": 76,
+          "peak_pop": 30,
+          "losses": 81,
+          "ships": 0,
+          "fishers": 0
+        },
+        "3": {
+          "team": null,
+          "strategy": "boom",
+          "ages": {
+            "1": 0.0,
+            "2": 679.0,
+            "3": 1207.0
+          },
+          "buildings": 43,
+          "selected": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "workshop": 1,
+            "dock": 0
+          },
+          "delivered": [
+            4738,
+            4541,
+            3586,
+            0
+          ],
+          "produced": 46,
+          "peak_pop": 40,
+          "losses": 92,
+          "ships": 0,
+          "fishers": 0
+        }
+      },
+      "fingerprint": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+      "openings": "41f924758c368efc57a15b67c49ef3b87e2ce00a0118a1e331ff5e90292d108c",
+      "config": {
+        "teams": [
+          null,
+          null,
+          null
+        ],
+        "strategies": [
+          "balanced",
+          "rush",
+          "boom"
+        ],
+        "terrain": "open",
+        "spacing": 36,
+        "limit_s": 3300,
+        "hz": 2,
+        "interval": 3,
+        "cap": 100,
+        "stock": null,
+        "rotation": 0
+      },
+      "run_sha256": "a70d2baf32c11ddde52ceefed7ee3fd6c451eaa27bfafe0f29881e07898a141b"
+    }
+  }
+}

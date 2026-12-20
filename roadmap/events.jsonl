@@ -37,3 +37,12 @@
 {"date": "2026-12-20", "id": "SEA-01", "state": "done", "note": "隐蔽岸堡追击沉没，受伤撤回损 40 HP 后会合。保留 4 条命中先于移动的计时例外，尚未实机验证。", "evidence": "experiments/lure/castle/summary.json"}
 {"date": "2026-12-20", "id": "LAND-02", "state": "doing", "note": "测量枪兵距离、通道宽度、观察延迟与骑士撤离和弩手集火。"}
 {"date": "2026-12-20", "id": "LAND-03", "state": "doing", "note": "测量护送、阻路和改派，区分冲车已接令与首次有效伤害。"}
+{"date": "2026-12-20", "id": "SIM-04", "state": "done", "note": "两套规则各 8 局。黑暗开局已能补营地、造渔船、扩产、研究至帝王并出现自然终局，已保存超时样本。", "evidence": "docs/sim-matches.md"}
+{"date": "2026-12-20", "id": "MATCH-01", "state": "done", "note": "已验证单挑、二打一和混战，记录升代、生产、建筑、战损及 4 局超时。首轮发现明显方向偏差，单列跟进。", "evidence": "experiments/matches/reference-01.json"}
+{"date": "2026-12-20", "id": "SIM-06", "state": "done", "note": "仅复制 sim 至空目录，禁用第三方包，独立运行自选兵种、常规二打一、海岸局面及批量校验。", "evidence": "tests/test_sim_portable.py"}
+{"date": "2026-12-20", "id": "SIM-05", "state": "done", "note": "同批 64 局逐一验证单进程与双进程。时间、生命、库存误差均为零，报告冷启动、内存和吞吐。", "evidence": "sim/batch.md"}
+{"date": "2026-12-20", "id": "SIM-07", "state": "doing", "note": "首轮 8 对镜像仅 1 对终局相同，首栋房屋和生产出口有方向偏好。", "evidence": "docs/sim-matches.md"}
+{"date": "2026-12-20", "id": "SIM-08", "state": "doing", "note": "复现远处未见房屋导致初步移动不同、敌方内部编号随隐藏生产变化。"}
+{"date": "2026-12-20", "id": "TACT-01", "state": "done", "note": "5 类战术各跑两种变体、镜像和威胁对照。两套规则共 80 局。前置中心从已拆除后的城堡时代合法建造开始。", "evidence": "docs/sim-tactics.md"}
+{"date": "2026-12-20", "id": "SEA-02", "state": "doing", "note": "研究经济补给、造船、集中迎战与错失渔场的成本。"}
+{"date": "2026-12-20", "id": "SEA-04", "state": "doing", "note": "用沿海建筑、内迁与炮舰护航的实际战斗验证火力持续和生产中断。"}
