@@ -1,0 +1,23 @@
+{
+  "schema": "coast.inland.v1",
+  "campaign": "44c85e26d13f604eeb670d811d84f36cfb3b2b9d",
+  "kernel": "0ffa87ef146614271a573e0b36e02c0a219c7665",
+  "evidence": "exploratory development. Not a new holdout, teacher or release comparison",
+  "pilot": [600111],
+  "panel": [600141, 600143],
+  "cases": ["pursue", "reserve", "combined", "no_decoy", "equal_ledger", "absence"],
+  "arms": ["keep", "sweep", "reinforce", "transfer"],
+  "start": "first normal decision where an own transport is present and on_station was remembered",
+  "budget": {"limit_s": 900, "hz": 4, "decision_s": 1, "support": "archer", "count": 3},
+  "material": ["end_s", "result", "capital_down_s", "villagers_left", "soldiers_left", "quiet_end", "deaths", "delivered", "spent", "queued", "arrived", "range_complete_s", "first_damage_s"],
+  "comparisons": [
+    "keep vs sweep: after directly observing the old capital tile empty, search and prioritize remaining workers",
+    "sweep vs reinforce: use resources left over from the naval plan to build a barracks and range, train and ferry a second force",
+    "reinforce vs transfer: defer additional ship orders until the same support force is paid for"
+  ],
+  "controls": [
+    "undo left-right reflection with both seat assignments; do not count directions or simultaneous events as independent draws",
+    "do not modify the opponent, army, stock, remembered contacts, projectile state or queues at the branch",
+    "price all post-branch production. Do not judge by killing a building alone or infer real strength"
+  ]
+}

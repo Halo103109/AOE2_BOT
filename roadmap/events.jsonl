@@ -81,3 +81,4 @@
 {"date": "2026-12-20", "id": "SIM-13", "state": "done", "note": "旧局定位 28 次拒建，52 局整局和 84 个同局面分支核对。默认保留建筑记忆与 45 秒换址等待，潜在火力禁采收益不稳。", "evidence": "docs/sim-siting.md"}
 {"date": "2026-12-20", "id": "SIM-14", "state": "done", "note": "资源按本席目击先后发号，隐藏矿点不改变树木、田地或采集命令。情景标签、分支和同号异资源均通过。", "evidence": "sim/tests/test_resources.py"}
 {"date": "2026-12-20", "id": "SIM-15", "state": "done", "note": "标准库适配器覆盖竞技场、多人对局和手工场景。734 条观察、278 条教师指令，三席 304 轮与直接运行终态一致。", "evidence": "docs/sim-env.md"}
+{"date": "2026-12-20", "id": "SEA-08", "state": "doing", "note": "冻结四种分支和六组战局。进入港区且已有运输船时复制同一状态，对照收尾搜索、海军优先和提前支付陆军支援。使用已知开发种子。", "evidence": "experiments/inland/protocol-v1.json"}
