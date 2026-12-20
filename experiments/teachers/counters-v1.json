@@ -1,0 +1,561 @@
+{
+  "schema": "teacher.counters.v1",
+  "plan_sha256": "acf926d5f3a2d562900fb338e3ab03145715bec68ff4c3e498b2c8b78132e9e8",
+  "sim_commit": "052711ba72f876b55f5848a875ba20e8b5c508d6",
+  "source": "offline_arena",
+  "native_trials": 0,
+  "training_updates": 0,
+  "games": 2176,
+  "evidence": {
+    "verified_sources": 2,
+    "checked_files_per_source": 17,
+    "independent_workbooks": 1,
+    "axes": 16,
+    "sheets_checked": 3,
+    "differing_cells": 222,
+    "enemy_rows": true,
+    "candidate_columns": true,
+    "formulas": false,
+    "comments": false,
+    "low_gold_threshold_verified": false,
+    "stronger_direction_verified": false,
+    "conversion_to_orders_verified": false,
+    "strength_used": false
+  },
+  "groups": {
+    "castle": {
+      "headcount": {
+        "games": 400,
+        "pairs": 45,
+        "mirrors": 10,
+        "draws": 0,
+        "timeouts": 40,
+        "quiet_timeouts_30s": 12,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 200,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 180,
+        "owner_jitter_outcome_changes": 14,
+        "identical_unit_slot1_positive": 7,
+        "identical_unit_slot2_positive": 2,
+        "stable_nominal_pairs": 36,
+        "share_reversals": 4,
+        "rank_checks": {
+          "regular": {
+            "strict": 40,
+            "both_tied": 1,
+            "one_tied": 3,
+            "same_sign": 1,
+            "incomplete": 5,
+            "tie": 0,
+            "higher_agrees": 31,
+            "lower_agrees": 4
+          },
+          "low_g": {
+            "strict": 32,
+            "both_tied": 0,
+            "one_tied": 7,
+            "same_sign": 6,
+            "incomplete": 4,
+            "tie": 0,
+            "higher_agrees": 16,
+            "lower_agrees": 12
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 40,
+          "both_tied": 1,
+          "one_tied": 3,
+          "same_sign": 1,
+          "incomplete": 5,
+          "tie": 0,
+          "higher_agrees": 28,
+          "lower_agrees": 7
+        },
+        "reversals_vs_nominal": 4
+      },
+      "nominal": {
+        "games": 400,
+        "pairs": 45,
+        "mirrors": 10,
+        "draws": 2,
+        "timeouts": 36,
+        "quiet_timeouts_30s": 4,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 200,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 180,
+        "owner_jitter_outcome_changes": 18,
+        "identical_unit_slot1_positive": 6,
+        "identical_unit_slot2_positive": 3,
+        "stable_nominal_pairs": 34,
+        "share_reversals": 0,
+        "rank_checks": {
+          "regular": {
+            "strict": 40,
+            "both_tied": 1,
+            "one_tied": 3,
+            "same_sign": 1,
+            "incomplete": 7,
+            "tie": 0,
+            "higher_agrees": 29,
+            "lower_agrees": 4
+          },
+          "low_g": {
+            "strict": 32,
+            "both_tied": 0,
+            "one_tied": 7,
+            "same_sign": 6,
+            "incomplete": 2,
+            "tie": 0,
+            "higher_agrees": 17,
+            "lower_agrees": 13
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 40,
+          "both_tied": 1,
+          "one_tied": 3,
+          "same_sign": 1,
+          "incomplete": 7,
+          "tie": 0,
+          "higher_agrees": 29,
+          "lower_agrees": 4
+        },
+        "reversals_vs_nominal": 0
+      },
+      "capped": {
+        "games": 400,
+        "pairs": 45,
+        "mirrors": 10,
+        "draws": 4,
+        "timeouts": 38,
+        "quiet_timeouts_30s": 2,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 200,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 180,
+        "owner_jitter_outcome_changes": 20,
+        "identical_unit_slot1_positive": 4,
+        "identical_unit_slot2_positive": 4,
+        "stable_nominal_pairs": 30,
+        "share_reversals": 2,
+        "rank_checks": {
+          "regular": {
+            "strict": 40,
+            "both_tied": 1,
+            "one_tied": 3,
+            "same_sign": 1,
+            "incomplete": 8,
+            "tie": 0,
+            "higher_agrees": 23,
+            "lower_agrees": 9
+          },
+          "low_g": {
+            "strict": 32,
+            "both_tied": 0,
+            "one_tied": 7,
+            "same_sign": 6,
+            "incomplete": 3,
+            "tie": 0,
+            "higher_agrees": 22,
+            "lower_agrees": 7
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 40,
+          "both_tied": 1,
+          "one_tied": 3,
+          "same_sign": 1,
+          "incomplete": 8,
+          "tie": 0,
+          "higher_agrees": 21,
+          "lower_agrees": 11
+        },
+        "reversals_vs_nominal": 7
+      },
+      "kite": {
+        "games": 400,
+        "pairs": 45,
+        "mirrors": 10,
+        "draws": 2,
+        "timeouts": 88,
+        "quiet_timeouts_30s": 18,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 200,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 180,
+        "owner_jitter_outcome_changes": 36,
+        "identical_unit_slot1_positive": 5,
+        "identical_unit_slot2_positive": 3,
+        "stable_nominal_pairs": 22,
+        "share_reversals": 2,
+        "rank_checks": {
+          "regular": {
+            "strict": 40,
+            "both_tied": 1,
+            "one_tied": 3,
+            "same_sign": 1,
+            "incomplete": 15,
+            "tie": 0,
+            "higher_agrees": 21,
+            "lower_agrees": 4
+          },
+          "low_g": {
+            "strict": 32,
+            "both_tied": 0,
+            "one_tied": 7,
+            "same_sign": 6,
+            "incomplete": 9,
+            "tie": 0,
+            "higher_agrees": 11,
+            "lower_agrees": 12
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 40,
+          "both_tied": 1,
+          "one_tied": 3,
+          "same_sign": 1,
+          "incomplete": 15,
+          "tie": 0,
+          "higher_agrees": 21,
+          "lower_agrees": 4
+        },
+        "reversals_vs_nominal": 4
+      }
+    },
+    "mixed": {
+      "headcount": {
+        "games": 144,
+        "pairs": 15,
+        "mirrors": 6,
+        "draws": 0,
+        "timeouts": 14,
+        "quiet_timeouts_30s": 6,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 72,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 60,
+        "owner_jitter_outcome_changes": 10,
+        "identical_unit_slot1_positive": 3,
+        "identical_unit_slot2_positive": 1,
+        "stable_nominal_pairs": 9,
+        "share_reversals": 0,
+        "rank_checks": {
+          "regular": {
+            "strict": 14,
+            "both_tied": 0,
+            "one_tied": 1,
+            "same_sign": 0,
+            "incomplete": 5,
+            "tie": 0,
+            "higher_agrees": 7,
+            "lower_agrees": 2
+          },
+          "low_g": {
+            "strict": 9,
+            "both_tied": 0,
+            "one_tied": 3,
+            "same_sign": 3,
+            "incomplete": 1,
+            "tie": 0,
+            "higher_agrees": 4,
+            "lower_agrees": 4
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 14,
+          "both_tied": 0,
+          "one_tied": 1,
+          "same_sign": 0,
+          "incomplete": 5,
+          "tie": 0,
+          "higher_agrees": 7,
+          "lower_agrees": 2
+        },
+        "reversals_vs_nominal": 1
+      },
+      "nominal": {
+        "games": 144,
+        "pairs": 15,
+        "mirrors": 6,
+        "draws": 0,
+        "timeouts": 28,
+        "quiet_timeouts_30s": 2,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 72,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 60,
+        "owner_jitter_outcome_changes": 6,
+        "identical_unit_slot1_positive": 2,
+        "identical_unit_slot2_positive": 3,
+        "stable_nominal_pairs": 11,
+        "share_reversals": 0,
+        "rank_checks": {
+          "regular": {
+            "strict": 14,
+            "both_tied": 0,
+            "one_tied": 1,
+            "same_sign": 0,
+            "incomplete": 4,
+            "tie": 0,
+            "higher_agrees": 9,
+            "lower_agrees": 1
+          },
+          "low_g": {
+            "strict": 9,
+            "both_tied": 0,
+            "one_tied": 3,
+            "same_sign": 3,
+            "incomplete": 1,
+            "tie": 0,
+            "higher_agrees": 5,
+            "lower_agrees": 3
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 14,
+          "both_tied": 0,
+          "one_tied": 1,
+          "same_sign": 0,
+          "incomplete": 4,
+          "tie": 0,
+          "higher_agrees": 9,
+          "lower_agrees": 1
+        },
+        "reversals_vs_nominal": 0
+      },
+      "capped": {
+        "games": 144,
+        "pairs": 15,
+        "mirrors": 6,
+        "draws": 2,
+        "timeouts": 28,
+        "quiet_timeouts_30s": 0,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 72,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 60,
+        "owner_jitter_outcome_changes": 10,
+        "identical_unit_slot1_positive": 1,
+        "identical_unit_slot2_positive": 4,
+        "stable_nominal_pairs": 11,
+        "share_reversals": 0,
+        "rank_checks": {
+          "regular": {
+            "strict": 14,
+            "both_tied": 0,
+            "one_tied": 1,
+            "same_sign": 0,
+            "incomplete": 4,
+            "tie": 0,
+            "higher_agrees": 8,
+            "lower_agrees": 2
+          },
+          "low_g": {
+            "strict": 9,
+            "both_tied": 0,
+            "one_tied": 3,
+            "same_sign": 3,
+            "incomplete": 1,
+            "tie": 0,
+            "higher_agrees": 6,
+            "lower_agrees": 2
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 14,
+          "both_tied": 0,
+          "one_tied": 1,
+          "same_sign": 0,
+          "incomplete": 4,
+          "tie": 0,
+          "higher_agrees": 8,
+          "lower_agrees": 2
+        },
+        "reversals_vs_nominal": 1
+      },
+      "kite": {
+        "games": 144,
+        "pairs": 15,
+        "mirrors": 6,
+        "draws": 0,
+        "timeouts": 44,
+        "quiet_timeouts_30s": 4,
+        "no_damage": 0,
+        "rejected": 0,
+        "physical_pairs": 72,
+        "physical_outcome_changes": 0,
+        "physical_loss_changes": 0,
+        "owner_jitter_swaps": 60,
+        "owner_jitter_outcome_changes": 10,
+        "identical_unit_slot1_positive": 3,
+        "identical_unit_slot2_positive": 0,
+        "stable_nominal_pairs": 9,
+        "share_reversals": 0,
+        "rank_checks": {
+          "regular": {
+            "strict": 14,
+            "both_tied": 0,
+            "one_tied": 1,
+            "same_sign": 0,
+            "incomplete": 6,
+            "tie": 0,
+            "higher_agrees": 7,
+            "lower_agrees": 1
+          },
+          "low_g": {
+            "strict": 9,
+            "both_tied": 0,
+            "one_tied": 3,
+            "same_sign": 3,
+            "incomplete": 3,
+            "tie": 0,
+            "higher_agrees": 4,
+            "lower_agrees": 2
+          }
+        },
+        "regular_by_killed_fraction": {
+          "strict": 14,
+          "both_tied": 0,
+          "one_tied": 1,
+          "same_sign": 0,
+          "incomplete": 6,
+          "tie": 0,
+          "higher_agrees": 7,
+          "lower_agrees": 1
+        },
+        "reversals_vs_nominal": 0
+      }
+    }
+  },
+  "exploratory_common_support": {
+    "castle": {
+      "pairs": 24,
+      "table_sign_changes": 12,
+      "exchange_sign_changes": 7,
+      "nominal_regular_agrees": 21,
+      "nominal_low_g_agrees": 13,
+      "capped_regular_agrees": 16,
+      "capped_low_g_agrees": 18
+    },
+    "mixed": {
+      "pairs": 7,
+      "table_sign_changes": 4,
+      "exchange_sign_changes": 1,
+      "nominal_regular_agrees": 6,
+      "nominal_low_g_agrees": 4,
+      "capped_regular_agrees": 5,
+      "capped_low_g_agrees": 5
+    }
+  },
+  "exploratory_sim_examples": {
+    "spearman_knight": {
+      "headcount": {
+        "start": [
+          4,
+          4
+        ],
+        "trials": 8,
+        "mean_deaths": [
+          4.0,
+          1.5
+        ],
+        "first_survives_alone": 0,
+        "second_survives_alone": 8,
+        "mean_nominal_advantage_first": -37.5
+      },
+      "nominal": {
+        "start": [
+          9,
+          4
+        ],
+        "trials": 8,
+        "mean_deaths": [
+          3.25,
+          4.0
+        ],
+        "first_survives_alone": 8,
+        "second_survives_alone": 0,
+        "mean_nominal_advantage_first": 345.0
+      }
+    },
+    "pikeman_knight": {
+      "headcount": {
+        "start": [
+          4,
+          4
+        ],
+        "trials": 8,
+        "mean_deaths": [
+          2.75,
+          3.5
+        ],
+        "first_survives_alone": 6,
+        "second_survives_alone": 2,
+        "mean_nominal_advantage_first": 307.5
+      },
+      "nominal": {
+        "start": [
+          9,
+          4
+        ],
+        "trials": 8,
+        "mean_deaths": [
+          1.5,
+          4.0
+        ],
+        "first_survives_alone": 8,
+        "second_survives_alone": 0,
+        "mean_nominal_advantage_first": 450.0
+      }
+    },
+    "crossbow_elite_skirmisher": {
+      "headcount": {
+        "start": [
+          4,
+          4
+        ],
+        "trials": 8,
+        "mean_deaths": [
+          4.0,
+          0.0
+        ],
+        "first_survives_alone": 0,
+        "second_survives_alone": 8,
+        "mean_nominal_advantage_first": -280.0
+      },
+      "nominal": {
+        "start": [
+          7,
+          9
+        ],
+        "trials": 8,
+        "mean_deaths": [
+          7.0,
+          0.0
+        ],
+        "first_survives_alone": 0,
+        "second_survives_alone": 8,
+        "mean_nominal_advantage_first": -490.0
+      }
+    }
+  },
+  "comparisons_sha256": "5eb8a579620e2802d2526196a5dc5e3d19dfce5e258ec5efb3126d73b1b9b7f3",
+  "receipt_sha256": "b05c05f4e09a2e6602a83822a0ca5ad4f0d51050dc6f457bf43c832fb22f0f26"
+}

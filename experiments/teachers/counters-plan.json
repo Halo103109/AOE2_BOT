@@ -1,0 +1,24 @@
+{
+  "schema": "teacher.counters.design.v1",
+  "frozen_utc": "2026-12-20T07:08:12.234828+00:00",
+  "private_plan_sha256": "acf926d5f3a2d562900fb338e3ab03145715bec68ff4c3e498b2c8b78132e9e8",
+  "sim_commit": "052711ba72f876b55f5848a875ba20e8b5c508d6",
+  "profile_build": 188329,
+  "profile_sha256": "25db989c7debc2ae8e5e633c3f12ff70eaec2886716f38efeb644df7f51630e0",
+  "pair_counts": {"castle": 45, "mixed": 15},
+  "main_test": "castle / nominal / regular. Compare each candidate with the diagonal within the same enemy row. Require two opposite nonzero preferences for an unambiguous pair. Report both directions as hypotheses.",
+  "primary_endpoint": "Mean enemy nominal cost killed minus own nominal cost killed. Sum the four resources only for this diagnostic. No sign if tied or if any run in the pair times out.",
+  "controls": "Side swaps, owner swaps, same-unit mirrors, original headcount lost fractions, final state and separate raw resource costs. Mixed forms are a sensitivity check. No model fitting.",
+  "conditions": [
+    {"tag": "headcount", "tactic": "charge", "members": 4},
+    {"tag": "nominal", "tactic": "charge", "budget": 540},
+    {"tag": "capped", "tactic": "charge", "budget": 540, "gold_limit": 150},
+    {"tag": "kite", "tactic": "kite", "budget": 540}
+  ],
+  "budget_rule": "Largest affordable integer army. Unspent balances are not losses. The extra gold limit is hypothetical.",
+  "arena": {"terrain": "open", "distance": 10, "hz": 4, "interval": 1, "limit_s": 100, "jitter": 0.15},
+  "seeds": [31027, 31191],
+  "expected_games": 2176,
+  "native_trials": 0,
+  "training_updates": 0
+}
