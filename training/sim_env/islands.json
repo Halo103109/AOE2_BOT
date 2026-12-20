@@ -1,0 +1,14 @@
+{
+  "schema": "sim.env.demo.v1",
+  "mode": "match",
+  "game": {
+    "teams": [null, null],
+    "strategies": ["rush", "balanced"],
+    "terrain": "islands",
+    "hz": 2,
+    "interval": 3,
+    "limit_s": 3600
+  },
+  "seed": 82151,
+  "agents": [1, 2]
+}

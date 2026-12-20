@@ -1,0 +1,1496 @@
+{
+  "native_trials": 0,
+  "rows": [
+    {
+      "blocked": 1,
+      "case": "duel",
+      "end_s": 3600.0,
+      "events": 16784,
+      "mirror": false,
+      "normalized_events": "1b89090e36d63c9af8c462f8b08ac92fe84909ce754d414ae8659ace08ce3e19",
+      "players": "195f88ae9a32c99d9ec4ed685dad476a2a2ed9aed1769cf5533f4b3eb8a41590",
+      "rejected": {
+        "occupied": 1
+      },
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 2,
+          "boardings": 0,
+          "cash": [
+            4031,
+            79,
+            2822,
+            150
+          ],
+          "deaths": 41,
+          "delivered": [
+            6131,
+            3094,
+            3022,
+            0
+          ],
+          "docks": 2,
+          "drowned": 0,
+          "first_hit_s": 1333.5,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 0
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            2300,
+            3215,
+            300,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 18
+        },
+        "2": {
+          "aboard": 1,
+          "age": 3,
+          "boardings": 34,
+          "cash": [
+            6977,
+            24,
+            2727,
+            150
+          ],
+          "deaths": 61,
+          "delivered": [
+            11377,
+            6404,
+            3537,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1543.0,
+          "first_landed_hit_s": 1583.5,
+          "first_landing_s": 1575.0,
+          "landed": 33,
+          "landed_damage": 1397.0,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 2583.0,
+            "known_industry": 339,
+            "known_ports": 416
+          },
+          "only_docks_left": false,
+          "ordered": 2,
+          "spent": [
+            4600,
+            6580,
+            910,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 2,
+          "workers": 28
+        }
+      },
+      "seed": 82151,
+      "status": "timeout",
+      "trial_sha256": "c882a207cf45066a327d236f359bee3326fe73af19592f0d1412c76134c58466",
+      "winners": []
+    },
+    {
+      "blocked": 1,
+      "case": "duel",
+      "end_s": 3600.0,
+      "events": 16784,
+      "mirror": true,
+      "normalized_events": "1b89090e36d63c9af8c462f8b08ac92fe84909ce754d414ae8659ace08ce3e19",
+      "players": "195f88ae9a32c99d9ec4ed685dad476a2a2ed9aed1769cf5533f4b3eb8a41590",
+      "rejected": {
+        "occupied": 1
+      },
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 2,
+          "boardings": 0,
+          "cash": [
+            4031,
+            79,
+            2822,
+            150
+          ],
+          "deaths": 41,
+          "delivered": [
+            6131,
+            3094,
+            3022,
+            0
+          ],
+          "docks": 2,
+          "drowned": 0,
+          "first_hit_s": 1333.5,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 0
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            2300,
+            3215,
+            300,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 18
+        },
+        "2": {
+          "aboard": 1,
+          "age": 3,
+          "boardings": 34,
+          "cash": [
+            6977,
+            24,
+            2727,
+            150
+          ],
+          "deaths": 61,
+          "delivered": [
+            11377,
+            6404,
+            3537,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1543.0,
+          "first_landed_hit_s": 1583.5,
+          "first_landing_s": 1575.0,
+          "landed": 33,
+          "landed_damage": 1397.0,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 2583.0,
+            "known_industry": 339,
+            "known_ports": 416
+          },
+          "only_docks_left": false,
+          "ordered": 2,
+          "spent": [
+            4600,
+            6580,
+            910,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 2,
+          "workers": 28
+        }
+      },
+      "seed": 82151,
+      "status": "timeout",
+      "trial_sha256": "acdaeb0e0e8b7cccb23a3c64ddd6c0b931bd87b8fa981b03a14479284b940db1",
+      "winners": []
+    },
+    {
+      "blocked": 3,
+      "case": "rotate",
+      "end_s": 3600.0,
+      "events": 16295,
+      "mirror": false,
+      "normalized_events": "004f8444abd0c395ec538a1a7ca03414625c0b2d049ca2b1fbdfdd7ac56c8804",
+      "players": "f691d4c8959c84ed951b55bc8636175e310908fbac485b202bba7182b2c26f29",
+      "rejected": {
+        "occupied": 1
+      },
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 34,
+          "cash": [
+            6987,
+            24,
+            2727,
+            150
+          ],
+          "deaths": 62,
+          "delivered": [
+            11387,
+            6404,
+            3537,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1543.0,
+          "first_landed_hit_s": 1583.5,
+          "first_landing_s": 1575.0,
+          "landed": 34,
+          "landed_damage": 1000,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 2583.0,
+            "known_industry": 339,
+            "known_ports": 334
+          },
+          "only_docks_left": false,
+          "ordered": 2,
+          "spent": [
+            4600,
+            6580,
+            910,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 2,
+          "workers": 28
+        },
+        "2": {
+          "aboard": 0,
+          "age": 2,
+          "boardings": 0,
+          "cash": [
+            3909,
+            31,
+            2929,
+            150
+          ],
+          "deaths": 40,
+          "delivered": [
+            6234,
+            3251,
+            3069,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1333.5,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 0
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            2525,
+            3420,
+            240,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 18
+        }
+      },
+      "seed": 82151,
+      "status": "timeout",
+      "trial_sha256": "8ab1e2756bc503195f400f0b90fb69729cf200f6077f799a8b886827b5697e79",
+      "winners": []
+    },
+    {
+      "blocked": 3,
+      "case": "rotate",
+      "end_s": 3600.0,
+      "events": 16295,
+      "mirror": true,
+      "normalized_events": "004f8444abd0c395ec538a1a7ca03414625c0b2d049ca2b1fbdfdd7ac56c8804",
+      "players": "f691d4c8959c84ed951b55bc8636175e310908fbac485b202bba7182b2c26f29",
+      "rejected": {
+        "occupied": 1
+      },
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 34,
+          "cash": [
+            6987,
+            24,
+            2727,
+            150
+          ],
+          "deaths": 62,
+          "delivered": [
+            11387,
+            6404,
+            3537,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1543.0,
+          "first_landed_hit_s": 1583.5,
+          "first_landing_s": 1575.0,
+          "landed": 34,
+          "landed_damage": 1000,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 2583.0,
+            "known_industry": 339,
+            "known_ports": 334
+          },
+          "only_docks_left": false,
+          "ordered": 2,
+          "spent": [
+            4600,
+            6580,
+            910,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 2,
+          "workers": 28
+        },
+        "2": {
+          "aboard": 0,
+          "age": 2,
+          "boardings": 0,
+          "cash": [
+            3909,
+            31,
+            2929,
+            150
+          ],
+          "deaths": 40,
+          "delivered": [
+            6234,
+            3251,
+            3069,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1333.5,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 0
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            2525,
+            3420,
+            240,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 18
+        }
+      },
+      "seed": 82151,
+      "status": "timeout",
+      "trial_sha256": "1e2ffe86f061c3f93a2d7f2d76a0f2ae33383d2923c9197a1d89852c68dcca9b",
+      "winners": []
+    },
+    {
+      "blocked": 23,
+      "case": "economic",
+      "end_s": 3600.0,
+      "events": 19265,
+      "mirror": false,
+      "normalized_events": "43bc66f2b315a3e88db70a5647c9ef86d1ba29f962cc8759cd2e1a534527f028",
+      "players": "3252edfb18c15c17d17377002617a6b68e99aa89859ed74e5381c843b288590d",
+      "rejected": {
+        "no_landing": 29
+      },
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 12,
+          "cash": [
+            1961,
+            7,
+            1988,
+            150
+          ],
+          "deaths": 96,
+          "delivered": [
+            9596,
+            6487,
+            3598,
+            0
+          ],
+          "docks": 1,
+          "drowned": 4,
+          "first_hit_s": 1632.5,
+          "first_landed_hit_s": 1780.0,
+          "first_landing_s": 1776.0,
+          "landed": 8,
+          "landed_damage": 261,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 634
+          },
+          "only_docks_left": false,
+          "ordered": 7,
+          "spent": [
+            7835,
+            6680,
+            1710,
+            0
+          ],
+          "sunk": 7,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 7,
+          "workers": 29
+        },
+        "2": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 0,
+          "cash": [
+            7778,
+            377,
+            2398,
+            50
+          ],
+          "deaths": 30,
+          "delivered": [
+            10528,
+            6487,
+            3598,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1633.0,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 69
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            2950,
+            6310,
+            1300,
+            100
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "81b8c711568464cf7c487592f60f9cbc17edcbdec23813eb0b70bb31ddb4533f",
+      "winners": []
+    },
+    {
+      "blocked": 23,
+      "case": "economic",
+      "end_s": 3600.0,
+      "events": 19265,
+      "mirror": true,
+      "normalized_events": "43bc66f2b315a3e88db70a5647c9ef86d1ba29f962cc8759cd2e1a534527f028",
+      "players": "3252edfb18c15c17d17377002617a6b68e99aa89859ed74e5381c843b288590d",
+      "rejected": {
+        "no_landing": 29
+      },
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 12,
+          "cash": [
+            1961,
+            7,
+            1988,
+            150
+          ],
+          "deaths": 96,
+          "delivered": [
+            9596,
+            6487,
+            3598,
+            0
+          ],
+          "docks": 1,
+          "drowned": 4,
+          "first_hit_s": 1632.5,
+          "first_landed_hit_s": 1780.0,
+          "first_landing_s": 1776.0,
+          "landed": 8,
+          "landed_damage": 261,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 634
+          },
+          "only_docks_left": false,
+          "ordered": 7,
+          "spent": [
+            7835,
+            6680,
+            1710,
+            0
+          ],
+          "sunk": 7,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 7,
+          "workers": 29
+        },
+        "2": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 0,
+          "cash": [
+            7778,
+            377,
+            2398,
+            50
+          ],
+          "deaths": 30,
+          "delivered": [
+            10528,
+            6487,
+            3598,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1633.0,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 69
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            2950,
+            6310,
+            1300,
+            100
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 28
+        }
+      },
+      "seed": 82157,
+      "status": "timeout",
+      "trial_sha256": "626ac89efc0273096b4fc70db0b47a9f0b2ee93e1e0b618f29ab5fa7345e01bf",
+      "winners": []
+    },
+    {
+      "blocked": 1,
+      "case": "no_ferry",
+      "end_s": 3515.5,
+      "events": 15726,
+      "mirror": false,
+      "normalized_events": "4486e121fcad8bd271926e8eb5043e60e8ba9d41158829ce49a14b32ae6eb84c",
+      "players": "6167a8dec05c78a59318b09829035183f3011094050335939a090c22d71d1f7a",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 0,
+          "cash": [
+            5186,
+            2,
+            1313,
+            150
+          ],
+          "deaths": 18,
+          "delivered": [
+            10531,
+            6487,
+            3598,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1632.5,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1172,
+            "first_industry_s": 2316.0,
+            "known_industry": 372,
+            "known_ports": 338
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            5545,
+            6685,
+            2385,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 42
+        },
+        "2": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 0,
+          "cash": [
+            1955,
+            5,
+            3268,
+            150
+          ],
+          "deaths": 117,
+          "delivered": [
+            6955,
+            4255,
+            3598,
+            0
+          ],
+          "docks": 2,
+          "drowned": 0,
+          "first_hit_s": 1633.0,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1172,
+            "known_industry": 0,
+            "known_ports": 0
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            5200,
+            4450,
+            430,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 0
+        }
+      },
+      "seed": 82157,
+      "status": "win",
+      "trial_sha256": "a4a031abcd176cb949edea47f581204238d88f5ff4dad02496df5ac302955b11",
+      "winners": [
+        1
+      ]
+    },
+    {
+      "blocked": 1,
+      "case": "no_ferry",
+      "end_s": 3515.5,
+      "events": 15726,
+      "mirror": true,
+      "normalized_events": "4486e121fcad8bd271926e8eb5043e60e8ba9d41158829ce49a14b32ae6eb84c",
+      "players": "6167a8dec05c78a59318b09829035183f3011094050335939a090c22d71d1f7a",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 0,
+          "cash": [
+            5186,
+            2,
+            1313,
+            150
+          ],
+          "deaths": 18,
+          "delivered": [
+            10531,
+            6487,
+            3598,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 1632.5,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1172,
+            "first_industry_s": 2316.0,
+            "known_industry": 372,
+            "known_ports": 338
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            5545,
+            6685,
+            2385,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 42
+        },
+        "2": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 0,
+          "cash": [
+            1955,
+            5,
+            3268,
+            150
+          ],
+          "deaths": 117,
+          "delivered": [
+            6955,
+            4255,
+            3598,
+            0
+          ],
+          "docks": 2,
+          "drowned": 0,
+          "first_hit_s": 1633.0,
+          "first_landed_hit_s": null,
+          "first_landing_s": null,
+          "landed": 0,
+          "landed_damage": 0,
+          "observation": {
+            "decisions": 1172,
+            "known_industry": 0,
+            "known_ports": 0
+          },
+          "only_docks_left": false,
+          "ordered": 0,
+          "spent": [
+            5200,
+            4450,
+            430,
+            0
+          ],
+          "sunk": 0,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 0,
+          "workers": 0
+        }
+      },
+      "seed": 82157,
+      "status": "win",
+      "trial_sha256": "a33eefa9a55a463072cdbeaedfd398c384e719c8b0b2ab5affa0d9401df3acc9",
+      "winners": [
+        1
+      ]
+    },
+    {
+      "blocked": 117,
+      "case": "two_on_one",
+      "end_s": 3600.0,
+      "events": 28726,
+      "mirror": false,
+      "normalized_events": "115d92e0de846e0d930891cd47bb3dddf3e922279154bfa2394842e2c55cd6cc",
+      "players": "cc6572d7ee70f721a7de62cb2bd1b3cca6a4f1da816a0adf52f4a9529d20b41f",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 9,
+          "cash": [
+            3254,
+            63,
+            2740,
+            150
+          ],
+          "deaths": 43,
+          "delivered": [
+            6719,
+            6098,
+            3670,
+            0
+          ],
+          "docks": 2,
+          "drowned": 0,
+          "first_hit_s": 1018.0,
+          "first_landed_hit_s": 1761.0,
+          "first_landing_s": 1752.0,
+          "landed": 9,
+          "landed_damage": 67,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1767.0,
+            "known_industry": 611,
+            "known_ports": 39
+          },
+          "only_docks_left": false,
+          "ordered": 2,
+          "spent": [
+            3665,
+            6235,
+            1030,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 3,
+          "team": 3,
+          "trained": 2,
+          "workers": 22
+        },
+        "2": {
+          "aboard": 3,
+          "age": 3,
+          "boardings": 53,
+          "cash": [
+            5919,
+            0,
+            810,
+            150
+          ],
+          "deaths": 69,
+          "delivered": [
+            11034,
+            6505,
+            3670,
+            0
+          ],
+          "docks": 1,
+          "drowned": 3,
+          "first_hit_s": 1345.0,
+          "first_landed_hit_s": 1510.5,
+          "first_landing_s": 1506.0,
+          "landed": 47,
+          "landed_damage": 1920.0,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 3390.0,
+            "known_industry": 70,
+            "known_ports": 705
+          },
+          "only_docks_left": false,
+          "ordered": 5,
+          "spent": [
+            5315,
+            6705,
+            2960,
+            0
+          ],
+          "sunk": 4,
+          "surviving_landed": 2,
+          "team": 3,
+          "trained": 5,
+          "workers": 34
+        },
+        "3": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 27,
+          "cash": [
+            1240,
+            8,
+            65,
+            150
+          ],
+          "deaths": 104,
+          "delivered": [
+            8280,
+            6488,
+            3670,
+            0
+          ],
+          "docks": 1,
+          "drowned": 6,
+          "first_hit_s": 1187.0,
+          "first_landed_hit_s": 1478.0,
+          "first_landing_s": 1473.0,
+          "landed": 21,
+          "landed_damage": 843,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1488.0,
+            "known_industry": 704,
+            "known_ports": 782
+          },
+          "only_docks_left": false,
+          "ordered": 5,
+          "spent": [
+            7240,
+            6680,
+            3705,
+            0
+          ],
+          "sunk": 5,
+          "surviving_landed": 0,
+          "team": 5,
+          "trained": 5,
+          "workers": 31
+        }
+      },
+      "seed": 82171,
+      "status": "timeout",
+      "trial_sha256": "6f1de52842f0a447dfa68e3efa76d2237eb43bbacac32949b182d8d35aa308d9",
+      "winners": []
+    },
+    {
+      "blocked": 117,
+      "case": "two_on_one",
+      "end_s": 3600.0,
+      "events": 28726,
+      "mirror": true,
+      "normalized_events": "115d92e0de846e0d930891cd47bb3dddf3e922279154bfa2394842e2c55cd6cc",
+      "players": "cc6572d7ee70f721a7de62cb2bd1b3cca6a4f1da816a0adf52f4a9529d20b41f",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 9,
+          "cash": [
+            3254,
+            63,
+            2740,
+            150
+          ],
+          "deaths": 43,
+          "delivered": [
+            6719,
+            6098,
+            3670,
+            0
+          ],
+          "docks": 2,
+          "drowned": 0,
+          "first_hit_s": 1018.0,
+          "first_landed_hit_s": 1761.0,
+          "first_landing_s": 1752.0,
+          "landed": 9,
+          "landed_damage": 67,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1767.0,
+            "known_industry": 611,
+            "known_ports": 39
+          },
+          "only_docks_left": false,
+          "ordered": 2,
+          "spent": [
+            3665,
+            6235,
+            1030,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 3,
+          "team": 3,
+          "trained": 2,
+          "workers": 22
+        },
+        "2": {
+          "aboard": 3,
+          "age": 3,
+          "boardings": 53,
+          "cash": [
+            5919,
+            0,
+            810,
+            150
+          ],
+          "deaths": 69,
+          "delivered": [
+            11034,
+            6505,
+            3670,
+            0
+          ],
+          "docks": 1,
+          "drowned": 3,
+          "first_hit_s": 1345.0,
+          "first_landed_hit_s": 1510.5,
+          "first_landing_s": 1506.0,
+          "landed": 47,
+          "landed_damage": 1920.0,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 3390.0,
+            "known_industry": 70,
+            "known_ports": 705
+          },
+          "only_docks_left": false,
+          "ordered": 5,
+          "spent": [
+            5315,
+            6705,
+            2960,
+            0
+          ],
+          "sunk": 4,
+          "surviving_landed": 2,
+          "team": 3,
+          "trained": 5,
+          "workers": 34
+        },
+        "3": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 27,
+          "cash": [
+            1240,
+            8,
+            65,
+            150
+          ],
+          "deaths": 104,
+          "delivered": [
+            8280,
+            6488,
+            3670,
+            0
+          ],
+          "docks": 1,
+          "drowned": 6,
+          "first_hit_s": 1187.0,
+          "first_landed_hit_s": 1478.0,
+          "first_landing_s": 1473.0,
+          "landed": 21,
+          "landed_damage": 843,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1488.0,
+            "known_industry": 704,
+            "known_ports": 782
+          },
+          "only_docks_left": false,
+          "ordered": 5,
+          "spent": [
+            7240,
+            6680,
+            3705,
+            0
+          ],
+          "sunk": 5,
+          "surviving_landed": 0,
+          "team": 5,
+          "trained": 5,
+          "workers": 31
+        }
+      },
+      "seed": 82171,
+      "status": "timeout",
+      "trial_sha256": "a570649580ef018e3ff4f88f28589e1f21edc0be10afc4b97390b633202a4e81",
+      "winners": []
+    },
+    {
+      "blocked": 149,
+      "case": "free_for_all",
+      "end_s": 3600.0,
+      "events": 36605,
+      "mirror": false,
+      "normalized_events": "38ae5896cad8e512e9bf1b832651ec79492103661cce7a5ddac62fe91806236d",
+      "players": "51ca1bef778f1723be43b48a6c95fe0a853d6793d1d8c06a9a6282b32ed4a136",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 30,
+          "cash": [
+            5831,
+            8,
+            2140,
+            150
+          ],
+          "deaths": 68,
+          "delivered": [
+            10061,
+            6378,
+            3830,
+            0
+          ],
+          "docks": 1,
+          "drowned": 12,
+          "first_hit_s": 1252.0,
+          "first_landed_hit_s": 1401.0,
+          "first_landing_s": 1389.0,
+          "landed": 18,
+          "landed_damage": 374,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1398.0,
+            "known_industry": 734,
+            "known_ports": 733
+          },
+          "only_docks_left": false,
+          "ordered": 8,
+          "spent": [
+            4430,
+            6570,
+            1790,
+            0
+          ],
+          "sunk": 8,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 8,
+          "workers": 34
+        },
+        "2": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 42,
+          "cash": [
+            1954,
+            19,
+            1500,
+            150
+          ],
+          "deaths": 74,
+          "delivered": [
+            7294,
+            6379,
+            3830,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 995.5,
+          "first_landed_hit_s": 1359.0,
+          "first_landing_s": 1353.0,
+          "landed": 42,
+          "landed_damage": 3499.0,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1653.0,
+            "known_industry": 649,
+            "known_ports": 858
+          },
+          "only_docks_left": false,
+          "ordered": 4,
+          "spent": [
+            5540,
+            6560,
+            2430,
+            0
+          ],
+          "sunk": 3,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 4,
+          "workers": 26
+        },
+        "3": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 5,
+          "cash": [
+            3738,
+            4,
+            3100,
+            150
+          ],
+          "deaths": 72,
+          "delivered": [
+            7873,
+            6379,
+            3830,
+            0
+          ],
+          "docks": 2,
+          "drowned": 2,
+          "first_hit_s": 995.5,
+          "first_landed_hit_s": 1257.5,
+          "first_landing_s": 1251.0,
+          "landed": 3,
+          "landed_damage": 91,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 786
+          },
+          "only_docks_left": false,
+          "ordered": 1,
+          "spent": [
+            4335,
+            6575,
+            830,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 1,
+          "workers": 28
+        }
+      },
+      "seed": 82173,
+      "status": "timeout",
+      "trial_sha256": "a1419f14e6c6bfd7c78357ef596cce528a8a69445ffc059e4c5888ab9a54b3f7",
+      "winners": []
+    },
+    {
+      "blocked": 149,
+      "case": "free_for_all",
+      "end_s": 3600.0,
+      "events": 36605,
+      "mirror": true,
+      "normalized_events": "38ae5896cad8e512e9bf1b832651ec79492103661cce7a5ddac62fe91806236d",
+      "players": "51ca1bef778f1723be43b48a6c95fe0a853d6793d1d8c06a9a6282b32ed4a136",
+      "rejected": {},
+      "seats": {
+        "1": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 30,
+          "cash": [
+            5831,
+            8,
+            2140,
+            150
+          ],
+          "deaths": 68,
+          "delivered": [
+            10061,
+            6378,
+            3830,
+            0
+          ],
+          "docks": 1,
+          "drowned": 12,
+          "first_hit_s": 1252.0,
+          "first_landed_hit_s": 1401.0,
+          "first_landing_s": 1389.0,
+          "landed": 18,
+          "landed_damage": 374,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1398.0,
+            "known_industry": 734,
+            "known_ports": 733
+          },
+          "only_docks_left": false,
+          "ordered": 8,
+          "spent": [
+            4430,
+            6570,
+            1790,
+            0
+          ],
+          "sunk": 8,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 8,
+          "workers": 34
+        },
+        "2": {
+          "aboard": 0,
+          "age": 4,
+          "boardings": 42,
+          "cash": [
+            1954,
+            19,
+            1500,
+            150
+          ],
+          "deaths": 74,
+          "delivered": [
+            7294,
+            6379,
+            3830,
+            0
+          ],
+          "docks": 1,
+          "drowned": 0,
+          "first_hit_s": 995.5,
+          "first_landed_hit_s": 1359.0,
+          "first_landing_s": 1353.0,
+          "landed": 42,
+          "landed_damage": 3499.0,
+          "observation": {
+            "decisions": 1200,
+            "first_industry_s": 1653.0,
+            "known_industry": 649,
+            "known_ports": 858
+          },
+          "only_docks_left": false,
+          "ordered": 4,
+          "spent": [
+            5540,
+            6560,
+            2430,
+            0
+          ],
+          "sunk": 3,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 4,
+          "workers": 26
+        },
+        "3": {
+          "aboard": 0,
+          "age": 3,
+          "boardings": 5,
+          "cash": [
+            3738,
+            4,
+            3100,
+            150
+          ],
+          "deaths": 72,
+          "delivered": [
+            7873,
+            6379,
+            3830,
+            0
+          ],
+          "docks": 2,
+          "drowned": 2,
+          "first_hit_s": 995.5,
+          "first_landed_hit_s": 1257.5,
+          "first_landing_s": 1251.0,
+          "landed": 3,
+          "landed_damage": 91,
+          "observation": {
+            "decisions": 1200,
+            "known_industry": 0,
+            "known_ports": 786
+          },
+          "only_docks_left": false,
+          "ordered": 1,
+          "spent": [
+            4335,
+            6575,
+            830,
+            0
+          ],
+          "sunk": 1,
+          "surviving_landed": 0,
+          "team": null,
+          "trained": 1,
+          "workers": 28
+        }
+      },
+      "seed": 82173,
+      "status": "timeout",
+      "trial_sha256": "fd0f58b6dac5a34fb14425a73ca830562d2b233c1bf427ed39dda11977890518",
+      "winners": []
+    }
+  ],
+  "rules": "47cbba905d7c676a6d6e90516b40ed56424673c489fbe20910a7f5934be9a6fd",
+  "schema": "islands.panel.v1",
+  "source": {
+    "experiments/islands/protocol-v1.json": "6d8ea3c002253592bc6b302c0ec7a1d73b8c43c49e9acad06d1b66ef7d8004e7",
+    "sim/__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "sim/combat.py": "f63b1a915b16c5b4f20b47133f0302deab14f1d7d833c9c83c1712f0bf264dd3",
+    "sim/economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "sim/islands.py": "71ba4f9ccf765897c77a7ec2da2507ce68dd01a36852a5fd704334306f89e362",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/match.py": "62a9a236b2c6522542ae0039e5fbef40f91a10801188f5f53085ba54291ea99c",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/openings.json": "ec74accd679798c6a48eb0bf8f9436e48c1a8822d47227fae2403011690b97ac",
+    "sim/reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/scenario.py": "5752dafa9f868304e2e6eb2fb0a52ecd574f58ca8acfa2739e5c44d45b16f91c",
+    "sim/settlement.py": "7b304802b18c6f008eb77ed7fa2f40906dc04ab584f356c8655bc3ded216fe38",
+    "sim/world.py": "199f4457b6370b1739f92000c20011bd93a09329a90209d2f7f225e39c802bb6",
+    "tools/sim_campaign.py": "103159d6d1a5f575347cb392e41a961bbb3c4909cf213a405a9aee4affde91bc",
+    "tools/sim_campaign_referee.py": "9947955ddaab31edeef534604383220e5f32b035ab4b6146fde5847185f30460",
+    "tools/sim_campaign_report.py": "e6a5b342236a1a02059b0d08a356cd1b2be1989286dc127e244a0bd7aa395f42",
+    "tools/sim_islands.py": "e0ba3af39f6e04fd13ad6f7d8adc5c44b98cae54319a1b13bdcb9615909e55d9",
+    "tools/sim_matches.py": "3feadcdfd1b834a58a664a35fae1055150d8c4dcdafe9219d242c5fc854f3f4a"
+  },
+  "summary": {
+    "duel": {
+      "same_events": true,
+      "same_measurements": true,
+      "same_players": true,
+      "same_result": true
+    },
+    "economic": {
+      "same_events": true,
+      "same_measurements": true,
+      "same_players": true,
+      "same_result": true
+    },
+    "free_for_all": {
+      "same_events": true,
+      "same_measurements": true,
+      "same_players": true,
+      "same_result": true
+    },
+    "no_ferry": {
+      "same_events": true,
+      "same_measurements": true,
+      "same_players": true,
+      "same_result": true
+    },
+    "rotate": {
+      "same_events": true,
+      "same_measurements": true,
+      "same_players": true,
+      "same_result": true
+    },
+    "two_on_one": {
+      "same_events": true,
+      "same_measurements": true,
+      "same_players": true,
+      "same_result": true
+    }
+  },
+  "training_eligible": false
+}

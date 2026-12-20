@@ -17,6 +17,7 @@ _SIM = (
     "arena.py",
     "combat.py",
     "economy.py",
+    "islands.py",
     "map.py",
     "match.py",
     "model.py",
@@ -35,6 +36,7 @@ _ENV = (
     "archive.py",
     "environment.py",
     "arena.json",
+    "islands.json",
     "match.json",
     "collect.ipynb",
 )
