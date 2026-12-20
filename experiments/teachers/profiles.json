@@ -1,0 +1,660 @@
+{
+  "community_origin_verified": false,
+  "entries": {
+    "AB-Control 0.5.6": {
+      "bytes": 197735,
+      "counts": {
+        "attack-now": 2,
+        "build": 21,
+        "defconst": 0,
+        "defrule": 756,
+        "include": 0,
+        "load": 0,
+        "load-random": 0,
+        "research": 18,
+        "train": 17,
+        "up-build": 0,
+        "up-create-group": 0,
+        "up-filter-distance": 0,
+        "up-filter-status": 0,
+        "up-find-local": 14,
+        "up-find-remote": 1,
+        "up-get-group-size": 0,
+        "up-get-object-data": 0,
+        "up-get-object-target-data": 0,
+        "up-get-path-distance": 0,
+        "up-get-point-distance": 8,
+        "up-jump-direct": 0,
+        "up-jump-dynamic": 0,
+        "up-jump-rule": 0,
+        "up-modify-goal": 1513,
+        "up-modify-sn": 0,
+        "up-remove-objects": 0,
+        "up-research": 0,
+        "up-set-group": 0,
+        "up-set-placement-data": 0,
+        "up-set-target-object": 1,
+        "up-target-objects": 0,
+        "up-target-point": 16,
+        "up-train": 0,
+        "xs-script-call": 0
+      },
+      "direct_sources": {},
+      "distinct_forms": 53,
+      "lines": 8462,
+      "names_in_vm": 53,
+      "operands": {
+        "build": {
+          "lumber_camp": 1,
+          "market": 1,
+          "mining_camp": 1,
+          "other": 15,
+          "town_center": 2,
+          "workshop": 1
+        },
+        "building-type-count": {
+          "other": 5
+        },
+        "building-type-count-total": {
+          "lumber_camp": 1,
+          "market": 1,
+          "mining_camp": 1,
+          "other": 19,
+          "town_center": 2,
+          "workshop": 1
+        },
+        "sn_writes": {
+          "maximum-attack-group-size": 1,
+          "minimum-attack-group-size": 1,
+          "number-attack-groups": 1,
+          "percent-attack-soldiers": 3
+        },
+        "train": {
+          "other": 16,
+          "ram": 1
+        },
+        "unit-type-count": {
+          "other": 100
+        },
+        "unit-type-count-total": {
+          "other": 5,
+          "ram": 1
+        },
+        "up-find-local": {
+          "other": 14
+        },
+        "up-find-remote": {
+          "other": 1
+        },
+        "up-target-point/action": {
+          "patrol": 16
+        },
+        "up-target-point/formation": {
+          "unchanged": 16
+        },
+        "up-target-point/stance": {
+          "aggressive": 16
+        }
+      },
+      "sha256": "d2c8ec41c1eea39b65fd2319297f1c54928c540ae623c4836f6db05b7613a4c9",
+      "vm_vocabulary_sha256": "3c11097da3847bdcd1e163f86db18b50696faa6a4e502eab51bf4997d5b4b751"
+    },
+    "Barbarian 2.18": {
+      "bytes": 1877137,
+      "counts": {
+        "attack-now": 0,
+        "build": 69,
+        "defconst": 5375,
+        "defrule": 4264,
+        "include": 0,
+        "load": 23,
+        "load-random": 8,
+        "research": 299,
+        "train": 210,
+        "up-build": 88,
+        "up-create-group": 0,
+        "up-filter-distance": 156,
+        "up-filter-status": 22,
+        "up-find-local": 324,
+        "up-find-remote": 229,
+        "up-get-group-size": 0,
+        "up-get-object-data": 131,
+        "up-get-object-target-data": 6,
+        "up-get-path-distance": 0,
+        "up-get-point-distance": 75,
+        "up-jump-direct": 10,
+        "up-jump-dynamic": 0,
+        "up-jump-rule": 896,
+        "up-modify-goal": 2076,
+        "up-modify-sn": 555,
+        "up-remove-objects": 81,
+        "up-research": 0,
+        "up-set-group": 0,
+        "up-set-placement-data": 69,
+        "up-set-target-object": 410,
+        "up-target-objects": 76,
+        "up-target-point": 109,
+        "up-train": 0,
+        "xs-script-call": 0
+      },
+      "direct_sources": {
+        "goal": 10
+      },
+      "distinct_forms": 227,
+      "lines": 63373,
+      "names_in_vm": 51,
+      "operands": {
+        "build": {
+          "lumber_camp": 18,
+          "mining_camp": 25,
+          "other": 21,
+          "town_center": 5
+        },
+        "building-type-count": {
+          "lumber_camp": 7,
+          "market": 7,
+          "mining_camp": 9,
+          "other": 191,
+          "town_center": 178,
+          "workshop": 11
+        },
+        "building-type-count-total": {
+          "lumber_camp": 71,
+          "market": 29,
+          "mining_camp": 57,
+          "other": 786,
+          "town_center": 302,
+          "workshop": 48
+        },
+        "sn_writes": {
+          "lumber-camp-max-distance": 38,
+          "mining-camp-max-distance": 21,
+          "number-attack-groups": 5,
+          "number-boat-attack-groups": 10,
+          "percent-attack-soldiers": 22
+        },
+        "train": {
+          "mangonel": 8,
+          "other": 166,
+          "ram": 15,
+          "scorpion": 8,
+          "trebuchet": 13
+        },
+        "unit-type-count": {
+          "mangonel": 19,
+          "other": 487,
+          "ram": 45,
+          "scorpion": 11,
+          "siege_class": 3
+        },
+        "unit-type-count-total": {
+          "mangonel": 41,
+          "other": 617,
+          "ram": 82,
+          "scorpion": 23
+        },
+        "up-build": {
+          "lumber_camp": 1,
+          "market": 7,
+          "mining_camp": 6,
+          "other": 57,
+          "town_center": 12,
+          "workshop": 5
+        },
+        "up-find-local": {
+          "dynamic": 20,
+          "lumber_camp": 3,
+          "mangonel": 5,
+          "market": 1,
+          "mining_camp": 1,
+          "other": 278,
+          "ram": 5,
+          "siege_class": 1,
+          "town_center": 7,
+          "trebuchet": 3
+        },
+        "up-find-remote": {
+          "dynamic": 8,
+          "lumber_camp": 3,
+          "mangonel": 3,
+          "market": 2,
+          "mining_camp": 1,
+          "other": 193,
+          "ram": 1,
+          "siege_class": 2,
+          "town_center": 16
+        },
+        "up-target-objects/action": {
+          "default": 51,
+          "garrison": 10,
+          "gather": 7,
+          "move": 4,
+          "patrol": 4
+        },
+        "up-target-objects/formation": {
+          "unchanged": 76
+        },
+        "up-target-objects/stance": {
+          "aggressive": 6,
+          "no-attack": 2,
+          "stand-ground": 5,
+          "unchanged": 63
+        },
+        "up-target-point/action": {
+          "default": 3,
+          "delete": 8,
+          "move": 54,
+          "patrol": 13,
+          "stop": 27,
+          "train": 1,
+          "unload": 1,
+          "work": 2
+        },
+        "up-target-point/formation": {
+          "stagger": 1,
+          "unchanged": 107
+        },
+        "up-target-point/stance": {
+          "aggressive": 9,
+          "defensive": 3,
+          "no-attack": 31,
+          "stand-ground": 1,
+          "unchanged": 64
+        }
+      },
+      "sha256": "4023d01844e870714bf5896c3211c75aa42738ec5aa1f29af2f8e40791e00c03",
+      "vm_vocabulary_sha256": "3c11097da3847bdcd1e163f86db18b50696faa6a4e502eab51bf4997d5b4b751"
+    },
+    "Immortal v0.10f": {
+      "bytes": 3563194,
+      "counts": {
+        "attack-now": 0,
+        "build": 0,
+        "defconst": 17222,
+        "defrule": 9736,
+        "include": 0,
+        "load": 0,
+        "load-random": 0,
+        "research": 0,
+        "train": 0,
+        "up-build": 7,
+        "up-create-group": 270,
+        "up-filter-distance": 305,
+        "up-filter-status": 383,
+        "up-find-local": 453,
+        "up-find-remote": 344,
+        "up-get-group-size": 42,
+        "up-get-object-data": 1233,
+        "up-get-object-target-data": 28,
+        "up-get-path-distance": 12,
+        "up-get-point-distance": 304,
+        "up-jump-direct": 3236,
+        "up-jump-dynamic": 0,
+        "up-jump-rule": 145,
+        "up-modify-goal": 31431,
+        "up-modify-sn": 2207,
+        "up-remove-objects": 1548,
+        "up-research": 13,
+        "up-set-group": 188,
+        "up-set-placement-data": 0,
+        "up-set-target-object": 726,
+        "up-target-objects": 93,
+        "up-target-point": 163,
+        "up-train": 9,
+        "xs-script-call": 0
+      },
+      "direct_sources": {
+        "constant": 3133,
+        "goal": 103
+      },
+      "distinct_forms": 152,
+      "lines": 115901,
+      "names_in_vm": 32,
+      "operands": {
+        "building-type-count": {
+          "castle": 12,
+          "dock": 3,
+          "lumber_camp": 3,
+          "market": 13,
+          "mining_camp": 3,
+          "other": 47,
+          "town_center": 30,
+          "workshop": 7
+        },
+        "building-type-count-total": {
+          "castle": 28,
+          "dock": 7,
+          "lumber_camp": 10,
+          "market": 9,
+          "mining_camp": 6,
+          "other": 210,
+          "town_center": 88,
+          "workshop": 20
+        },
+        "sn_writes": {
+          "lumber-camp-max-distance": 2,
+          "maximum-attack-group-size": 1,
+          "minimum-attack-group-size": 1,
+          "mining-camp-max-distance": 2,
+          "number-attack-groups": 1,
+          "number-boat-attack-groups": 1,
+          "percent-attack-boats": 1,
+          "percent-attack-soldiers": 1
+        },
+        "unit-type-count": {
+          "other": 2
+        },
+        "unit-type-count-total": {
+          "other": 92
+        },
+        "up-build": {
+          "dock": 1,
+          "dynamic": 2,
+          "mining_camp": 1,
+          "other": 3
+        },
+        "up-find-local": {
+          "castle": 18,
+          "dynamic": 12,
+          "lumber_camp": 13,
+          "mangonel": 3,
+          "market": 2,
+          "mining_camp": 12,
+          "other": 322,
+          "ram": 4,
+          "siege_class": 3,
+          "town_center": 60,
+          "workshop": 4
+        },
+        "up-find-remote": {
+          "castle": 36,
+          "dynamic": 10,
+          "lumber_camp": 8,
+          "mangonel": 4,
+          "market": 6,
+          "mining_camp": 7,
+          "other": 203,
+          "ram": 8,
+          "scorpion": 1,
+          "siege_class": 1,
+          "town_center": 60
+        },
+        "up-target-objects/action": {
+          "default": 71,
+          "garrison": 10,
+          "gather": 11,
+          "move": 1
+        },
+        "up-target-objects/formation": {
+          "box": 1,
+          "line": 3,
+          "unchanged": 89
+        },
+        "up-target-objects/stance": {
+          "aggressive": 1,
+          "defensive": 6,
+          "stand-ground": 3,
+          "unchanged": 83
+        },
+        "up-target-point/action": {
+          "delete": 21,
+          "gather": 2,
+          "ground": 2,
+          "lock": 2,
+          "move": 83,
+          "none": 10,
+          "pack": 2,
+          "patrol": 2,
+          "stop": 25,
+          "train": 1,
+          "ungarrison": 4,
+          "unload": 5,
+          "work": 4
+        },
+        "up-target-point/formation": {
+          "box": 13,
+          "flank": 2,
+          "line": 21,
+          "stagger": 7,
+          "unchanged": 119
+        },
+        "up-target-point/stance": {
+          "aggressive": 2,
+          "defensive": 5,
+          "no-attack": 47,
+          "stand-ground": 14,
+          "unchanged": 94
+        },
+        "up-train": {
+          "dynamic": 1,
+          "other": 7,
+          "trebuchet": 1
+        }
+      },
+      "sha256": "3880d7ab3ab1d1e5718cfc43a7f55754d760273d863ac46696262b1d65316db7",
+      "vm_vocabulary_sha256": "3c11097da3847bdcd1e163f86db18b50696faa6a4e502eab51bf4997d5b4b751"
+    },
+    "Official all branches": {
+      "bytes": 3481257,
+      "counts": {
+        "attack-now": 0,
+        "build": 127,
+        "defconst": 7710,
+        "defrule": 7766,
+        "include": 2,
+        "load": 25,
+        "load-random": 0,
+        "research": 604,
+        "train": 170,
+        "up-build": 83,
+        "up-create-group": 36,
+        "up-filter-distance": 423,
+        "up-filter-status": 137,
+        "up-find-local": 893,
+        "up-find-remote": 559,
+        "up-get-group-size": 10,
+        "up-get-object-data": 225,
+        "up-get-object-target-data": 7,
+        "up-get-path-distance": 3,
+        "up-get-point-distance": 115,
+        "up-jump-direct": 21,
+        "up-jump-dynamic": 0,
+        "up-jump-rule": 1888,
+        "up-modify-goal": 2626,
+        "up-modify-sn": 1001,
+        "up-remove-objects": 1056,
+        "up-research": 1,
+        "up-set-group": 151,
+        "up-set-placement-data": 46,
+        "up-set-target-object": 878,
+        "up-target-objects": 180,
+        "up-target-point": 448,
+        "up-train": 2,
+        "xs-script-call": 24
+      },
+      "direct_sources": {
+        "goal": 17,
+        "other": 4
+      },
+      "distinct_forms": 283,
+      "lines": 105713,
+      "names_in_vm": 54,
+      "operands": {
+        "build": {
+          "castle": 2,
+          "dock": 15,
+          "gold_alias": 3,
+          "market": 4,
+          "other": 77,
+          "town_center": 4,
+          "wood_alias": 19,
+          "workshop": 3
+        },
+        "building-type-count": {
+          "castle": 78,
+          "dock": 40,
+          "gold_alias": 22,
+          "market": 31,
+          "mining_camp": 2,
+          "other": 318,
+          "town_center": 231,
+          "wood_alias": 27,
+          "workshop": 17
+        },
+        "building-type-count-total": {
+          "castle": 146,
+          "dock": 86,
+          "gold_alias": 73,
+          "lumber_camp": 9,
+          "market": 102,
+          "mining_camp": 4,
+          "other": 1145,
+          "town_center": 485,
+          "wood_alias": 167,
+          "workshop": 79
+        },
+        "sn_writes": {
+          "maximum-attack-group-size": 15,
+          "minimum-attack-group-size": 17,
+          "number-attack-groups": 17,
+          "number-boat-attack-groups": 32,
+          "percent-attack-boats": 30,
+          "percent-attack-soldiers": 17
+        },
+        "train": {
+          "mangonel": 6,
+          "other": 157,
+          "ram": 2,
+          "scorpion": 2,
+          "trebuchet": 3
+        },
+        "unit-type-count": {
+          "mangonel": 18,
+          "other": 841,
+          "ram": 40,
+          "scorpion": 1,
+          "siege_class": 33
+        },
+        "unit-type-count-total": {
+          "castle": 1,
+          "mangonel": 12,
+          "other": 2286,
+          "ram": 46,
+          "scorpion": 69,
+          "siege_class": 6
+        },
+        "up-build": {
+          "castle": 11,
+          "gold_alias": 1,
+          "market": 6,
+          "other": 45,
+          "town_center": 12,
+          "wood_alias": 3,
+          "workshop": 5
+        },
+        "up-find-local": {
+          "castle": 13,
+          "dock": 25,
+          "dynamic": 6,
+          "gold_alias": 11,
+          "lumber_camp": 3,
+          "mangonel": 9,
+          "market": 10,
+          "mining_camp": 3,
+          "other": 750,
+          "ram": 5,
+          "siege_class": 1,
+          "town_center": 36,
+          "wood_alias": 11,
+          "workshop": 10
+        },
+        "up-find-remote": {
+          "castle": 21,
+          "dock": 7,
+          "dynamic": 11,
+          "gold_alias": 6,
+          "lumber_camp": 3,
+          "mangonel": 15,
+          "market": 10,
+          "mining_camp": 2,
+          "other": 391,
+          "ram": 12,
+          "scorpion": 7,
+          "siege_class": 1,
+          "town_center": 54,
+          "trebuchet": 8,
+          "wood_alias": 11
+        },
+        "up-target-objects/action": {
+          "default": 116,
+          "delete": 7,
+          "garrison": 28,
+          "gather": 10,
+          "ground": 1,
+          "guard": 1,
+          "move": 1,
+          "none": 3,
+          "patrol": 4,
+          "stop": 3,
+          "ungarrison": 1,
+          "unload": 4,
+          "unpack": 1
+        },
+        "up-target-objects/formation": {
+          "line": 5,
+          "other": 1,
+          "stagger": 5,
+          "unchanged": 169
+        },
+        "up-target-objects/stance": {
+          "aggressive": 9,
+          "defensive": 4,
+          "no-attack": 6,
+          "stand-ground": 7,
+          "unchanged": 154
+        },
+        "up-target-point/action": {
+          "attack-move": 11,
+          "default": 7,
+          "delete": 36,
+          "gather": 4,
+          "ground": 4,
+          "move": 227,
+          "none": 8,
+          "patrol": 20,
+          "stop": 27,
+          "train": 58,
+          "transform": 20,
+          "ungarrison": 2,
+          "unload": 24
+        },
+        "up-target-point/formation": {
+          "box": 15,
+          "flank": 13,
+          "line": 37,
+          "other": 1,
+          "stagger": 3,
+          "unchanged": 321
+        },
+        "up-target-point/stance": {
+          "aggressive": 39,
+          "defensive": 23,
+          "no-attack": 99,
+          "stand-ground": 6,
+          "unchanged": 223
+        },
+        "up-train": {
+          "other": 2
+        }
+      },
+      "per_files": 26,
+      "sha256": "cad6096f785e848342c56763c175a934d076428872ed69492371f0f8838a5fd9",
+      "tree_sha256": "81478532b93233432bfdec285341b376d32d2a9939f004e3006edf060913bdec",
+      "vm_vocabulary_sha256": "3c11097da3847bdcd1e163f86db18b50696faa6a4e502eab51bf4997d5b4b751"
+    }
+  },
+  "mirror_commit": "8118c51dd520e013fe90ab2916459dd9624ce6c5",
+  "observed": "2026-12-20",
+  "schema": 1,
+  "script_scope": "community_entry_only"
+}

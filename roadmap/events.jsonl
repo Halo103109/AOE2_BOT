@@ -25,3 +25,9 @@
 {"date": "2026-12-20", "id": "SIM-04", "state": "doing", "note": "已接通队列、采集和建造，正实现多时代常规开局与通用控制器。"}
 {"date": "2026-12-20", "id": "ARCH-01", "state": "done", "note": "已归档 Git 历史、Notebook、69 份冻结输入、9 个 Colab 包、教师与环境。缺失旧环境镜像和未落盘轨迹已列明。", "evidence": "docs/study-archive.md"}
 {"date": "2026-12-20", "id": "ARCH-02", "state": "done", "note": "空目录恢复及 823 个文件的逐项校验通过。正式结果 7/7 包、35 个种子。有 49 份权重条目，本次未加载。", "evidence": "experiments/archive/baseline-20261220-e38ca91.json"}
+{"date": "2026-12-20", "id": "EXEC-01", "state": "done", "note": "已核对衍生工具局前接口、第三方镜像的绝对跳转与规则预算。未证实允许局内接管，按模块选择独立控制，实机另验。", "evidence": "docs/teacher-control.md"}
+{"date": "2026-12-20", "id": "SIM-03", "state": "done", "note": "同一组陆海通行、交付、生产、死亡与中断等 10 项测试在参考和本机 Build 188329 叠加参数上分别通过，未标定真实误差。", "evidence": "docs/sim-profile.md"}
+{"date": "2026-12-20", "id": "EXEC-02", "state": "doing", "note": "为编队、生产与超时处理建立可接收执行反馈的独立指挥接口。"}
+{"date": "2026-12-20", "id": "SIM-05", "state": "doing", "note": "对照单进程和批量 CPU 的逐场结果，单列不支持的配置。"}
+{"date": "2026-12-20", "id": "LAND-01", "state": "doing", "note": "按冻结协议分支测量城镇中心追击与退出，先行核查曝光、伤亡和计时。"}
+{"date": "2026-12-20", "id": "SEA-01", "state": "doing", "note": "运行岸堡有无和隐藏对照，保持先导样本与未用种子分离。"}

@@ -262,7 +262,8 @@
   "unverified_mirror_metadata_only": {
     "tree": "https://github.com/ApoloEM/aoe2-AIchecking/tree/8118c51dd520e013fe90ab2916459dd9624ce6c5",
     "author_permission_confirmed": false,
-    "downloaded": false,
+    "saved_to_disk": false,
+    "static_scan_in_memory": true,
     "git_blobs": {
       "Immortal v0.10f": "9beb27ea050bf58f610b0835012cc8f6dca93675",
       "Barbarian 2.18": "558f20088fa02e5d4d29adbd48fc33786bccb957"
