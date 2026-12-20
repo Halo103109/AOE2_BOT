@@ -1,0 +1,19 @@
+{
+  "schema": "sim-training-smoke-v1",
+  "purpose": "pipeline_smoke_only",
+  "rounds": 3,
+  "rng_seed": 68120100,
+  "arena": {"hz": 4, "decision_s": 2, "horizon_s": 12, "jitter": 0.125},
+  "teacher": {"id": "local-proximity-rule-v1", "near_tiles": 2.5, "low_hp_bp": 4000},
+  "q": {"epsilon": 0.25, "alpha": 0.5, "gamma": 0.9, "prior_bp": 50},
+  "evolution": {"population": 6, "mutation": 0.2},
+  "families": [
+    {"id": "T1", "split": "train", "seed": 68120101, "opponent": "crossbowman", "distance": 3.25},
+    {"id": "T2", "split": "train", "seed": 68120102, "opponent": "pikeman", "distance": 3.25},
+    {"id": "T3", "split": "train", "seed": 68120103, "opponent": "crossbowman", "distance": 5.5},
+    {"id": "T4", "split": "train", "seed": 68120104, "opponent": "pikeman", "distance": 5.5},
+    {"id": "D1", "split": "diagnostic", "seed": 68120201, "opponent": "crossbowman", "distance": 4.5},
+    {"id": "D2", "split": "diagnostic", "seed": 68120202, "opponent": "pikeman", "distance": 4.5},
+    {"id": "D3", "split": "diagnostic", "seed": 68120203, "opponent": "idle_villager", "distance": 4.5}
+  ]
+}

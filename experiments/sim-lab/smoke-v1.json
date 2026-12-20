@@ -1,0 +1,356 @@
+{
+  "diagnostic_games": 30,
+  "notebook_sha256": "2409276745308c183cc01c9da667a3113b080149a14dd06a0b5b859d524ce912",
+  "plan_sha256": "964f838edd633780a42d163dda5b2075c122f4da487aa2d0f818465a645bbf2b",
+  "receipt": {
+    "calibrated": false,
+    "checkpoints": [
+      "786327cde29587876cdd482f9f81d4a2839641d2923e85a35d9841ee6f1f64ba",
+      "83323b777843f86145f8066cd25d28c10937baa490ea2ff4bb183ff3526b0dcf",
+      "a4c2d19c5e2966110952a4d1ac2cf23a132f58a33b30a8fa5ec4034f37b84374",
+      "b12064f148f2ab0deced3def048a14e56b950fcb700627b1708351e68d2242c7"
+    ],
+    "controls": {
+      "false_withdrawals": {
+        "always_attack": 0,
+        "always_withdraw": 2,
+        "evolution": 0,
+        "q_learning": 0,
+        "teacher": 0
+      },
+      "positive_always_withdraw": 0,
+      "positive_score_negative_value": {
+        "always_attack": 0,
+        "always_withdraw": 0,
+        "evolution": 2,
+        "q_learning": 0,
+        "teacher": 0
+      }
+    },
+    "data_sha256": "9d763afa5f2883d57e26cda8048edf0783a5de37da03791cdafb43e03654e349",
+    "evaluation_sha256": "1a5733a20a024fd115c7c5ed67ab0a7127a7fdc3459067c8ab43e8e4fa39b8a5",
+    "metrics": {
+      "always_attack": {
+        "crossbowman": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            900,
+            900
+          ],
+          "scores_bp": [
+            9100,
+            9100
+          ],
+          "value_delta": [
+            57.85,
+            57.85
+          ],
+          "visible_withdrawals": 0
+        },
+        "idle_villager": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            10000,
+            10000
+          ],
+          "value_delta": [
+            50.0,
+            50.0
+          ],
+          "visible_withdrawals": 0
+        },
+        "pikeman": {
+          "enemy_loss_bp": [
+            9090,
+            9090
+          ],
+          "own_loss_bp": [
+            9600,
+            9600
+          ],
+          "scores_bp": [
+            -510,
+            -510
+          ],
+          "value_delta": [
+            -75.055,
+            -75.055
+          ],
+          "visible_withdrawals": 0
+        }
+      },
+      "always_withdraw": {
+        "crossbowman": {
+          "enemy_loss_bp": [
+            0,
+            0
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            0,
+            0
+          ],
+          "value_delta": [
+            0.0,
+            0.0
+          ],
+          "visible_withdrawals": 2
+        },
+        "idle_villager": {
+          "enemy_loss_bp": [
+            0,
+            0
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            0,
+            0
+          ],
+          "value_delta": [
+            0.0,
+            0.0
+          ],
+          "visible_withdrawals": 2
+        },
+        "pikeman": {
+          "enemy_loss_bp": [
+            0,
+            0
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            0,
+            0
+          ],
+          "value_delta": [
+            0.0,
+            0.0
+          ],
+          "visible_withdrawals": 2
+        }
+      },
+      "evolution": {
+        "crossbowman": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            900,
+            900
+          ],
+          "scores_bp": [
+            9100,
+            9100
+          ],
+          "value_delta": [
+            57.85,
+            57.85
+          ],
+          "visible_withdrawals": 0
+        },
+        "idle_villager": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            10000,
+            10000
+          ],
+          "value_delta": [
+            50.0,
+            50.0
+          ],
+          "visible_withdrawals": 0
+        },
+        "pikeman": {
+          "enemy_loss_bp": [
+            7272,
+            7272
+          ],
+          "own_loss_bp": [
+            7200,
+            7200
+          ],
+          "scores_bp": [
+            72,
+            72
+          ],
+          "value_delta": [
+            -53.564,
+            -53.564
+          ],
+          "visible_withdrawals": 2
+        }
+      },
+      "q_learning": {
+        "crossbowman": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            900,
+            900
+          ],
+          "scores_bp": [
+            9100,
+            9100
+          ],
+          "value_delta": [
+            57.85,
+            57.85
+          ],
+          "visible_withdrawals": 0
+        },
+        "idle_villager": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            10000,
+            10000
+          ],
+          "value_delta": [
+            50.0,
+            50.0
+          ],
+          "visible_withdrawals": 0
+        },
+        "pikeman": {
+          "enemy_loss_bp": [
+            0,
+            0
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            0,
+            0
+          ],
+          "value_delta": [
+            0.0,
+            0.0
+          ],
+          "visible_withdrawals": 2
+        }
+      },
+      "teacher": {
+        "crossbowman": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            900,
+            900
+          ],
+          "scores_bp": [
+            9100,
+            9100
+          ],
+          "value_delta": [
+            57.85,
+            57.85
+          ],
+          "visible_withdrawals": 0
+        },
+        "idle_villager": {
+          "enemy_loss_bp": [
+            10000,
+            10000
+          ],
+          "own_loss_bp": [
+            0,
+            0
+          ],
+          "scores_bp": [
+            10000,
+            10000
+          ],
+          "value_delta": [
+            50.0,
+            50.0
+          ],
+          "visible_withdrawals": 0
+        },
+        "pikeman": {
+          "enemy_loss_bp": [
+            1818,
+            1818
+          ],
+          "own_loss_bp": [
+            4800,
+            4800
+          ],
+          "scores_bp": [
+            -2982,
+            -2982
+          ],
+          "value_delta": [
+            -53.891,
+            -53.891
+          ],
+          "visible_withdrawals": 2
+        }
+      }
+    },
+    "native_trials": 0,
+    "publishable_policy": false,
+    "purpose": "pipeline_smoke_only",
+    "rounds": 3,
+    "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+    "schema": "sim-training-receipt-v1",
+    "source_sha256": "de1904f57c9fdb45b5c452a7d62e33cf6d97fb4e68f52d92f13d21670c4670e8",
+    "teacher": "local-proximity-rule-v1",
+    "transitions": 1028
+  },
+  "receipt_sha256": "1a416d94cf0226213e5ecced3d976fb7c9e6a2771c756ec01cfc63e70fecb1f1",
+  "schema": "sim-lab-validation-v1",
+  "transition_counts": {
+    "evolution": 842,
+    "q": 140,
+    "teacher": 46
+  },
+  "verification": {
+    "executed_notebook_cells": 4,
+    "notebook_equals_cli": true,
+    "replayed_archived_source": true,
+    "reset_at_rounds": [
+      1,
+      2
+    ],
+    "uninterrupted_equals_resumed": true
+  }
+}
