@@ -56,3 +56,5 @@
 {"date": "2026-12-20", "id": "SIM-07", "state": "done", "note": "从 8 对仅 1 对结果相同改进到 8 对均同终局、同结束时间与玩家统计。7 对完整事件摘要相同，余下 1 对存在六处浮点坐标微差。", "evidence": "docs/sim-matches.md"}
 {"date": "2026-12-20", "id": "SEA-04", "state": "done", "note": "实跑炮舰、岸防视野、护航、内迁和绕后的反事实。两种规则的移动目标命中差异明确单列。", "evidence": "docs/sim-landing.md"}
 {"date": "2026-12-20", "id": "SEA-05", "state": "done", "note": "真造船装载后对照滩头追击、内线拦截、忽略和截船。两档各 640 个炮击与登陆分支已完整复算。", "evidence": "experiments/landing/imperial-v1/report.json"}
+{"date": "2026-12-20", "id": "SIM-09", "state": "doing", "note": "采尽余货、农田通行与单一工人、重种费用及中断的测试通过，继续检查常规对局的实际调工和断粮。", "evidence": "sim/tests/test_fields.py"}
+{"date": "2026-12-20", "id": "SIM-10", "state": "doing", "note": "直航运输船在两种规则下产生全中与全失分歧，发现瞄准点采样与命中结算相差一拍。", "evidence": "docs/sim-landing.md"}
