@@ -10,15 +10,17 @@
 
 ```powershell
 py -3.11 -m sim.viewer arena --left knight:6,crossbowman:5 --right pikeman:7,archer:6 --right-ai focus --terrain choke --seconds 60 --seed 771 --output build/viewer/arena.html
+py -3.11 -m sim.viewer arena --left knight:4 --left-civ cavalry --left-age 3 --left-tech bloodlines --right knight:4 --right-civ maritime --rules sim/standard.json --seconds 60 --seed 771 --output build/viewer/arena-civs.html
 py -3.11 -m sim.viewer match --teams 1,1,2 --strategies rush,boom,balanced --terrain coast --spacing 28 --seconds 1800 --every 5 --seed 771 --output build/viewer/coast-2v1.html
+py -3.11 -m sim.viewer match --teams 1,1,2 --civs agrarian,-,cavalry --ages 1,2,3 --strategies rush,boom,balanced --terrain coast --rules sim/standard.json --seconds 600 --every 5 --seed 771 --output build/viewer/coast-civs.html
 py -3.11 -m sim.viewer scenario sim/examples/shore.json --output build/viewer/shore.html
 py -3.11 -m sim.viewer scenario sim/examples/shore.json --seat 2 --output build/viewer/shore-seat-2.html
 ```
 
-- `arena` 使用自选兵种、数量、科技和控制器。可选开阔地、窄口、海面与岸线。双方按当前竞技场规则交战。
-- `match` 接受队伍与策略列表。上述例子有三席，两席结盟。每个独立阵营用 `-` 表示，例如 `--teams=-,-,-`。队伍数量和成员数由输入确定。可用 `--openings` 选择外部开局配置。
+- `arena` 使用自选兵种、数量、科技和控制器，可用 `--left-civ`、`--right-civ`、`--left-age`、`--right-age`（默认时代 4）分别指定双方文明与时代。可选开阔地、窄口、海面与岸线。双方按当前竞技场规则交战。
+- `match` 接受队伍与策略列表，并支持按席传入 `--civs`（逗号分隔，`-` 表示不指定文明，保留槽位并拒绝空槽；首位为 `-` 时写成 `--civs=-,cavalry`）与 `--ages`（每席正整数，不超过开局档支持的时代数）。上述例子有三席，两席结盟。每个独立阵营用 `-` 表示，例如 `--teams=-,-,-`。队伍数量和成员数由输入确定。可用 `--openings` 选择外部开局配置。
 - `scenario` 使用 [sim.scenario.v1 示例](examples/shore.json) 中的地图、单位、命令、时钟与席位。`--seconds` 可以提前截断。没有额外自动控制器接管。
-- 各模式都支持 `--rules <文件>` 传入 `sim.rules.v1` 规则。默认使用[参考规则](reference.json)。命令参数见 `py -3.11 -m sim.viewer arena --help` 等各自的帮助。
+- 各模式都支持 `--rules <文件>` 传入 `sim.rules.v1` 规则。默认使用[参考规则](reference.json)。文明键只在当前规则中有效（例如示例中的 `agrarian`、`maritime`、`cavalry` 仅存在于 [standard.json](standard.json)，默认参考规则未定义文明）。较高的起始时代仅设定该席时代并生效对应规则内的升代技术，不代表自动解锁全部单位，也不会绕过文明禁用或建筑与科技前置。命令参数见 `py -3.11 -m sim.viewer arena --help` 等各自的帮助。
 
 ## 数据来源和对局趋势
 
@@ -26,6 +28,7 @@ py -3.11 -m sim.viewer scenario sim/examples/shore.json --seat 2 --output build/
 
 - 规则来源按完整的规则内容指纹识别。内置参考档和扩展示例档带有简化参数。标有 DAT 188329 的转换档使用已核对的本机数据和模拟器支持的映射。基础模板仍受文明、时代与近似机制影响。未识别的档案显示“来源未核实”，文件名不作证据。
 - 采集设置另有指纹，包含采集工种和田地绑定。导出记录的 `rules` 和 `harvest` 字段可分别核对两项指纹。例如常规 DAT 单位规则配内置 `combined.json` 时会显示“常规转换档 · 示例采集”。“通用采集”表示没有启用分工采集模块。旧记录没有采集字段时保持原标注，无法据此确定工种设置。“采集来源未核实”表示设置未登记。标注只核对输入来源，不能认证外部记录或证明实机精度。
+- 工种转换档同时核对单位规则和采集指纹。两者都匹配时显示“工种采集 · 待实机校准”。切换到示例采集或改动田地绑定后，界面会分别显示两个来源。对局中的具体数值还取决于席位的文明、时代、已完成研究与工作地点。
 - 兵力统计有攻击力、无建筑占地且不承担采集的单位，包含驻军和载具中的战斗单位。战船是兵力的子集。采集单位包括村民和渔船。战损只累计符合兵力定义的损失。总损失包含经济单位和建筑。船内和驻军各自统计采样时占用的空间，无法据此推算登陆次数。旧帧缺字段时隐藏相应的指标。
 - `--stats` 默认打开最后一帧的数据页，播放会从头开始。网址末尾加 `#map` 或 `#stats` 也可以选择初始面板。`--highlights` 在裁判时间轴上标记首次采样到的升代、战损、战船、船坞、运兵和冲车等变化，并标出采样兵力峰值。需要精确时刻时使用下文的显式事件标记。单席导出拒绝 `--highlights`。
 - 对照示例使用相同的种子和开局。第二条命令需先按项目资料准备本机常规转换档。两局都使用开放规则，没有选择特定文明。两种规则可能得到不同赢家。
