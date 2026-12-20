@@ -88,3 +88,4 @@
 {"date": "2026-12-20", "id": "BASE-06", "state": "doing", "note": "已区分镜像里的对象目标与列表目标，继续核验同组读写和中途重置。", "evidence": "docs/teacher-control.md"}
 {"date": "2026-12-20", "id": "ARCH-04", "state": "done", "note": "8 组 454 轮重放，9 份既有和 4 份补导均匹配原摘要。按完整轨迹去重后 7 份共 734 行，含 278 条教师命令。", "evidence": "docs/sim-env-export.md"}
 {"date": "2026-12-20", "id": "SEA-08", "state": "doing", "note": "等值先导发现 4 对左右偏差。修正最右一列的搜索条件后，两套先导共 32 对镜像全部一致，开始跑开发组。", "evidence": "experiments/inland/protocol-v1.json"}
+{"date": "2026-12-20", "id": "SEA-10", "state": "doing", "note": "预先固定两档规则和 6 组岛屿条件，各做镜像。双方必须从常规开局支付每笔费用，不放置现成运输队。", "evidence": "experiments/islands/protocol-v1.json"}

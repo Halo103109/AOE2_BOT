@@ -1,0 +1,25 @@
+{
+  "schema": "islands.study.v1",
+  "scope": "offline system verification with public starting geography, no player or official AI observations",
+  "pilot": [82119, 82121],
+  "profiles": ["reference", "castle"],
+  "clock": {"limit_s": 3600, "hz": 2, "interval": 3},
+  "cases": [
+    {"case": "duel", "seed": 82151, "teams": [null, null], "strategies": ["rush", "balanced"]},
+    {"case": "rotate", "seed": 82151, "teams": [null, null], "strategies": ["balanced", "rush"]},
+    {"case": "economic", "seed": 82157, "teams": [null, null], "strategies": ["boom", "balanced"]},
+    {"case": "no_ferry", "seed": 82157, "teams": [null, null], "strategies": ["boom", "balanced"], "ferry": false},
+    {"case": "two_on_one", "seed": 82171, "teams": [3, 3, 5], "strategies": ["rush", "boom", "balanced"], "rotation": 1},
+    {"case": "free_for_all", "seed": 82173, "teams": [null, null, null], "strategies": ["boom", "rush", "balanced"], "rotation": 2}
+  ],
+  "checks": [
+    "normal Dark Age openings with separate land components and a navigable common waterway",
+    "each living decision-maker can build, train, embark, land and attack in either direction",
+    "record actual payments, unit losses at sea, survivors, first opposing damage and outcome",
+    "compare normal and reflected maps, rotating the controllers is a separate intervention",
+    "no early winner on timeout, no accidental land bridge, no late placement of assets",
+    "preserve full orders and physical events for unassisted replay"
+  ],
+  "training_eligible": false,
+  "native_trials": 0
+}
