@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import asdict
 import json
-from math import floor, isclose
+from math import floor, isclose, isfinite
 from pathlib import Path
 from time import perf_counter
 
@@ -486,11 +486,13 @@ def probe_match(
     max_wall_s: float = 180.0,
     case_name: str = "custom",
 ) -> dict:
-    if seconds is not None and seconds <= 0:
+    if seconds is not None and (not isfinite(seconds) or seconds <= 0):
         raise ValueError("seconds must be positive")
-    if pos_tol < 0:
+    if not isfinite(pos_tol) or pos_tol < 0:
         raise ValueError("pos_tol must be non-negative")
-    if max_wall_s <= 0:
+    if not isfinite(num_tol) or num_tol < 0:
+        raise ValueError("num_tol must be non-negative")
+    if not isfinite(max_wall_s) or max_wall_s <= 0:
         raise ValueError("max_wall_s must be positive")
 
     rules = rules or Rules.load(DEFAULT_RULES)
@@ -498,6 +500,8 @@ def probe_match(
     t0 = perf_counter()
     w_fwd, bots_fwd = setup(cfg, seed=seed, rules=rules, book=book, trace=True, reverse=False)
     w_rev, bots_rev = setup(cfg, seed=seed, rules=rules, book=book, trace=True, reverse=True)
+    worlds = (w_fwd, w_rev)
+    starts = [w.checksum() for w in worlds]
     width = w_fwd.grid.width
     period = w_fwd.ticks(cfg.interval)
     stop_tick = min(w_fwd.limit, w_fwd.ticks(seconds)) if seconds is not None else w_fwd.limit
@@ -606,7 +610,12 @@ def probe_match(
             "rules_fingerprint": rules.fingerprint,
             "openings_digest": digest(book),
             "pos_tol": pos_tol,
+            "num_tol": num_tol,
         },
+        "runs": [
+            dict(reverse=bool(i), initial=starts[i], final=w.checksum(), events=digest(w.events))
+            for i, w in enumerate(worlds)
+        ],
         "ticks_checked": w_fwd.tick,
         "time_s": w_fwd.time,
         "elapsed_s": round(perf_counter() - t0, 3),

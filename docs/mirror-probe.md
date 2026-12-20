@@ -92,6 +92,12 @@ python3 -m unittest tests.test_sim_mirror_probe -v
   - `python3 -m tools.sim_mirror_probe --case ffa --max-wall-s 400 --json`：`status=matched`，完整跑至正常终局 **第 5668 拍（2834.0 秒）**，`elapsed=230.999s`，`max_pos_error=0.0`。
   - `python3 -m tools.sim_mirror_probe --case primary --max-wall-s 300 --json`：`status=matched`，完整跑至正常终局 **第 7815 拍（3907.5 秒）**，`elapsed=125.875s`，`max_pos_error=0.0`。
 
+## 与整局结果交叉核对
+
+探针按方向保留开局状态、最终状态和有序事件列表的摘要。用[复核程序](../tools/sim_release_review.py)比较同一方向两次独立执行的三个摘要，再按地形、队伍、策略、时限、种子、规则、采集设置和数值容差核对逐拍轨迹。普通整局和逐拍复测都必须在同一拍完成。两种方向的地图坐标相反，方向间比较先还原坐标，无需两个方向的原始摘要相同。
+
+开启目标系统时，初始可见记忆已在首帧统一同步，读取各席视野的先后顺序不会改变开局校验。修正前的开局摘要保留在早期报告中。上文时间和终局是相应分支的历史结果，跨岸交付修复后需以新验收报告为准。
+
 ## 局限
 
 - 高程整数边界取样约定尚未对照实机游戏标定；本轮走位修复仅针对有朝向且 `u.x` 在 `2^-28` 固定点格上的近半刻度 `dx * ratio` 提案，不处理未量化起点的首拍或 `stop > 0` 路径终点自身的浮点舍入。

@@ -1,0 +1,135 @@
+{
+  "base_openings": "cf70ce2db3ea236e3777632ff4dfa1ec23a0c21ab69dccc17e4c6d1c8991f94b",
+  "base_rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+  "bonuses": {
+    "role_civs": 9,
+    "role_techs": 3
+  },
+  "build": 188329,
+  "calibrated": false,
+  "civs": 56,
+  "excluded_hooks": [
+    "healers.monk",
+    "weapons.mangonel"
+  ],
+  "field_orders": {
+    "count": 3,
+    "sha256": "493789f71eae43f86d3e7c3b4376f50f3b2c22100fc231c23032c1426fa92d51"
+  },
+  "harbors": {
+    "count": 4,
+    "sha256": "9e2dceb1d3b1907fa31bd3407814a8b20046ccbf1eeb935d006ecd8679adf210"
+  },
+  "harvest": "73296d854dba42ee206d5b0e784655c572a6d2fe58ffb6955b00701ef12f0c06",
+  "included_types": 137,
+  "inputs": "48d2242f23b793653d0aa2af152df1ed1ad5f81f13c893848ef77f60c9d25905",
+  "mapped_modifiers": 8,
+  "numeric_fields": {
+    "approximations": {
+      "absent_delay": 16,
+      "continuous_fire": 3,
+      "crew_fire": 3,
+      "single_projectile": 2,
+      "unmodelled_garrison": 12
+    },
+    "building_ages": {
+      "armor": 31,
+      "attack": 31,
+      "footprint": 31,
+      "housing": 31,
+      "hp": 31,
+      "reach": 31,
+      "shield": 31,
+      "sight": 31
+    },
+    "objects": {
+      "accuracy": 111,
+      "armor": 137,
+      "armors": 137,
+      "attack": 137,
+      "attacks": 137,
+      "carry": 2,
+      "cost": 137,
+      "footprint": 29,
+      "housing": 29,
+      "hp": 137,
+      "melee": 56,
+      "minimum": 114,
+      "pop": 137,
+      "producer": 108,
+      "projectile": 55,
+      "radius": 108,
+      "reach": 114,
+      "reload": 114,
+      "seats": 9,
+      "secondary_speed": 3,
+      "seconds": 137,
+      "shield": 137,
+      "shots": 112,
+      "sight": 137,
+      "speed": 137,
+      "water": 108,
+      "windup": 98
+    },
+    "research": {
+      "cost": 108,
+      "producer": 108,
+      "seconds": 108
+    }
+  },
+  "openings": "f36f45262688cefc48d87330085b95c1cad92e67e1c9895f625eda1f29b83af2",
+  "original_openings": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+  "paid_research": 2,
+  "roles": 11,
+  "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+  "schema": "sim.work.v1",
+  "seat_upgrade_checks": 114,
+  "sources": 10,
+  "special_trips": {
+    "count": 49,
+    "sha256": "b012bf83779c28d4810f0e8c4c92475133854558c16f4917c41893aa2c7a3beb"
+  },
+  "techs": 108,
+  "training_updates": 0,
+  "trials": {
+    "count": 19,
+    "sha256": "a3b11c565fd2f061e798a3bcaed8644a7771b2f0781b4fd17c84023166d32908"
+  },
+  "worker_commands": {
+    "by_deferred_scope": {
+      "civilization": {
+        "armenians": 14,
+        "goths": 3,
+        "indians": 2,
+        "khmer": 2,
+        "mayans": 25,
+        "tatars": 3
+      },
+      "team": {
+        "muisca": 3
+      },
+      "unassigned": 0
+    },
+    "by_deferred_source": {
+      "research:402": 3,
+      "research:506": 2,
+      "research:654": 2,
+      "research:704": 3,
+      "research:960": 2,
+      "research:961": 2,
+      "research:962": 2,
+      "research:963": 2,
+      "research:964": 2,
+      "research:965": 2,
+      "research:966": 2,
+      "team:57": 3,
+      "tree:16": 25
+    },
+    "command_groups": 42,
+    "deferred": 52,
+    "neutral": 6,
+    "selected": 57,
+    "total": 115
+  },
+  "worker_form_checks": 19
+}
