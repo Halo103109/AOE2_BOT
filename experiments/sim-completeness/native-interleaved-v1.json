@@ -1,0 +1,218 @@
+{
+  "game": "team",
+  "machine": "AMD64",
+  "medians": [
+    {
+      "native": 11.539749050003593,
+      "python": 14.567047550001007,
+      "reverse": false,
+      "speedup": 1.2623365973453704
+    },
+    {
+      "native": 11.316389899991918,
+      "python": 13.620447950001108,
+      "reverse": true,
+      "speedup": 1.2036036289285892
+    }
+  ],
+  "platform": "Windows",
+  "python": "3.11.5",
+  "reference": "1f486a235e503c6a4b4a9c4c10cab882a40b4505322aee9442f4743fb76ea146",
+  "samples": [
+    {
+      "native": false,
+      "reverse": false,
+      "round": 1,
+      "seconds": 14.102381899996544
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 1,
+      "seconds": 10.430764500008081
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 1,
+      "seconds": 9.639740600003279
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 1,
+      "seconds": 12.566150099999504
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 2,
+      "seconds": 10.809708800006774
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 2,
+      "seconds": 13.674439299997175
+    },
+    {
+      "native": false,
+      "reverse": false,
+      "round": 2,
+      "seconds": 13.316026999993483
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 2,
+      "seconds": 10.212977200004389
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 3,
+      "seconds": 13.018636299995705
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 3,
+      "seconds": 9.52700879999611
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 3,
+      "seconds": 8.900977800003602
+    },
+    {
+      "native": false,
+      "reverse": false,
+      "round": 3,
+      "seconds": 13.818056499992963
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 4,
+      "seconds": 11.108225199990557
+    },
+    {
+      "native": false,
+      "reverse": false,
+      "round": 4,
+      "seconds": 13.675378400002955
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 4,
+      "seconds": 12.263258099992527
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 4,
+      "seconds": 11.163628599999356
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 5,
+      "seconds": 11.673260499999742
+    },
+    {
+      "native": false,
+      "reverse": false,
+      "round": 5,
+      "seconds": 15.03171320000547
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 5,
+      "seconds": 13.56645660000504
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 5,
+      "seconds": 11.91586950000783
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 6,
+      "seconds": 15.092789699992863
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 6,
+      "seconds": 11.52455459999328
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 6,
+      "seconds": 12.182100700010778
+    },
+    {
+      "native": false,
+      "reverse": false,
+      "round": 6,
+      "seconds": 15.993743099999847
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 7,
+      "seconds": 12.637331899997662
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 7,
+      "seconds": 16.84166120000009
+    },
+    {
+      "native": false,
+      "reverse": false,
+      "round": 7,
+      "seconds": 15.889943300004234
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 7,
+      "seconds": 11.833341100005782
+    },
+    {
+      "native": false,
+      "reverse": false,
+      "round": 8,
+      "seconds": 15.514958999992814
+    },
+    {
+      "native": true,
+      "reverse": false,
+      "round": 8,
+      "seconds": 12.035236600000644
+    },
+    {
+      "native": true,
+      "reverse": true,
+      "round": 8,
+      "seconds": 13.176774799998384
+    },
+    {
+      "native": false,
+      "reverse": true,
+      "round": 8,
+      "seconds": 17.76103319998947
+    }
+  ],
+  "schema": "sim.paired_timing.v1",
+  "seed": 77,
+  "warmup_per_treatment": 1
+}

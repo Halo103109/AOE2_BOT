@@ -1,0 +1,157 @@
+{
+  "cases": [
+    {
+      "calls": {
+        "advance": 2797,
+        "route": 1874,
+        "straight": 1863,
+        "visible": 3063
+      },
+      "case": "team",
+      "final": "db92062b231c17262d0d3d5e62109cc1f397665fcd5e14ef3dbcd8e9bc1f7703",
+      "reverse": false,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 1500,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "rush",
+          "boom",
+          "balanced"
+        ],
+        "teams": [
+          1,
+          1,
+          2
+        ],
+        "terrain": "open"
+      },
+      "summary": "a4daf4be56bc444b904d68867764d25b4bc8f759fc9a63315f1bbdf6d3d10ebb",
+      "ticks": 3000,
+      "timing": {
+        "calls": {
+          "advance": 2797,
+          "route": 1874,
+          "straight": 1863,
+          "visible": 3063
+        },
+        "final": "db92062b231c17262d0d3d5e62109cc1f397665fcd5e14ef3dbcd8e9bc1f7703",
+        "median_speedup": 1.2711,
+        "seconds": {
+          "native": [
+            14.851112999996985,
+            15.63914990000194,
+            15.033154500008095,
+            15.23858520000067,
+            14.926241799999843
+          ],
+          "python": [
+            19.670118699999875,
+            19.108523899994907,
+            19.055071599999792,
+            19.153336599993054,
+            18.50573649999569
+          ]
+        },
+        "ticks": 3000
+      },
+      "trace": "fa58a246a3175a629d1ce10cc9e2bc6a25f86adb74bc970885931cf4415e7d78"
+    },
+    {
+      "calls": {
+        "advance": 2797,
+        "route": 1874,
+        "straight": 1863,
+        "visible": 3063
+      },
+      "case": "team",
+      "final": "0f9528e6f95412232107f32a0fb4d620372986bac76e1903a2af980333750677",
+      "reverse": true,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 1500,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "rush",
+          "boom",
+          "balanced"
+        ],
+        "teams": [
+          1,
+          1,
+          2
+        ],
+        "terrain": "open"
+      },
+      "summary": "a4daf4be56bc444b904d68867764d25b4bc8f759fc9a63315f1bbdf6d3d10ebb",
+      "ticks": 3000,
+      "timing": {
+        "calls": {
+          "advance": 2797,
+          "route": 1874,
+          "straight": 1863,
+          "visible": 3063
+        },
+        "final": "0f9528e6f95412232107f32a0fb4d620372986bac76e1903a2af980333750677",
+        "median_speedup": 1.2943,
+        "seconds": {
+          "native": [
+            9.91845949999697,
+            11.149542800005293,
+            9.886738400004106,
+            9.241340099993977,
+            9.089141999997082
+          ],
+          "python": [
+            12.933947199999238,
+            13.112569599994458,
+            12.568285800007288,
+            12.796357400002307,
+            12.085904300009133
+          ]
+        },
+        "ticks": 3000
+      },
+      "trace": "e4cbebbfc243d237e31ec8cf6c12edd4fd670922ef5664f56bdcf3321761620c"
+    }
+  ],
+  "combined": true,
+  "counts": {
+    "advance": 5594,
+    "route": 3748,
+    "straight": 3726,
+    "visible": 6126
+  },
+  "library_sha256": "1d5f659f3479348845da03e2b220a69a438e5ced1af4c53532cca890202e4001",
+  "limit_s": null,
+  "machine": "AMD64",
+  "match_rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+  "openings": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+  "platform": "Windows",
+  "python": "3.11.5",
+  "repeats": 5,
+  "schema": "sim.native-check.v1",
+  "seed": 77,
+  "session": {
+    "calls": {
+      "advance": 10,
+      "route": 6,
+      "straight": 0,
+      "visible": 159
+    },
+    "checkpoint": "734c8f7edb386181cc98be8bafbfc3e4762290c27fb5bfb8d54d310e52eaae7c",
+    "ticks": 114
+  }
+}
