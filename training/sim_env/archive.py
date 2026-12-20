@@ -25,6 +25,7 @@ _SIM = (
     "economy.py",
     "endgame.py",
     "exchange.py",
+    "growth.py",
     "harvest.py",
     "islands.py",
     "landscape.py",

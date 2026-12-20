@@ -31,7 +31,7 @@ SOURCES = tuple('training/sim_lab/'+name for name in (
     'map.py', 'model.py', 'rules.py', 'reference.json', 'run.py',
     'native/__init__.py', 'native/engine.py', 'passage.py',
     'systems.py', 'relations.py', 'civilizations.py', 'endgame.py', 'exchange.py',
-    'construction.py', 'harvest.py', 'objectives.py', 'battlefield.py'))
+    'construction.py', 'growth.py', 'harvest.py', 'objectives.py', 'battlefield.py'))
 
 
 def encoded(data):
