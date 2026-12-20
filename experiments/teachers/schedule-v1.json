@@ -1,0 +1,72 @@
+{
+  "authority": "component diagnostics only",
+  "changed_files": [
+    "readme.md"
+  ],
+  "coverage": {
+    "contexts": 35,
+    "counts": {
+      "age_segments": 20,
+      "anchors": 78,
+      "count_segments": 53,
+      "fixed": 54,
+      "interior_fractional": 496,
+      "interior_integer": 731,
+      "interior_unassigned": 271,
+      "origin": 5,
+      "progress_anchors": 10,
+      "requires_allocator": 10,
+      "transition": 9
+    },
+    "interpreted_build_orders": 0,
+    "opaque": {
+      "build-order": 68,
+      "civs": 300,
+      "map-style": 30,
+      "map-type": 70,
+      "options": 3,
+      "positions": 20
+    },
+    "selector_values": {
+      "maybe": 147,
+      "no": 8,
+      "yes": 335
+    },
+    "unique_fixed": 49,
+    "workbooks": 5
+  },
+  "driver_sha256": "b71094631c597112c577f4cadd82f6c977d3535356c167325d86eb5b8b359842",
+  "input_files_per_revision": 17,
+  "inputs": {
+    "alpha": {
+      "commit": "da13a7413e017d31bdb681a2df7f3f78f1c1c450",
+      "tree_sha256": "8e5da94969a70733455ef40426a085d9c7bd97a442331d22cd8df408e23d7cef"
+    },
+    "snapshot": {
+      "commit": "1a3773ee598e070d5f26d9161faf5929b717b488",
+      "tree_sha256": "c3d74415961e96da1005dce33ef3a8aadabe6f8e0eca937a5ccca84b37aca219"
+    }
+  },
+  "projection_sha256": "1f465f8fe68dc2a5c15d2c3415a5cba6c65f1401096b47dcda336ae4ce58f4d0",
+  "schema": "schedule-v1",
+  "simulation": {
+    "commit": "d76811deb89c049f83f869d2186562590b2b0300",
+    "core": "ef107a83fffc2a603dc0c23527da223afdbba3af22f13074b0c4228499bb0c36",
+    "counts": {
+      "accepted": 5272,
+      "active_goods_without_delivery": 0,
+      "deliveries_changed": 94,
+      "ledger_checks": 196,
+      "mirror_differences": 0,
+      "paired_trials": 98,
+      "quotas_changed": 94
+    },
+    "details_sha256": "6b2be9769d2cf653daed1c86b34212cb7f21940e6a980e102af7a7c1dfca0612",
+    "hz": 4,
+    "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+    "seconds": 90,
+    "seed": 269111
+  },
+  "source": "Strategy Builder input workbooks",
+  "training_eligible": false
+}
