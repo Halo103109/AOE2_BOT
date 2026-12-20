@@ -1308,9 +1308,8 @@ class WorkerCommandsAndMissingSourceTests(unittest.TestCase):
             sum(scope["civilization"].values()) + sum(scope["team"].values()) + scope["unassigned"],
         )
 
-    @unittest.expectedFailure
     def test_coverage_missing_non_negative_effect_id_or_indexed_tech_must_not_silently_zero(self):
-        """Defect #2: coverage() silently treats missing effect_id>=0 and missing index tech as empty."""
+        """Missing non-negative effect references and indexed technologies invalidate the census."""
         index = {"civilizations": {"alpha": {"id": 99}}, "techs": {"missing_tech": {"id": 555}}}
         cache = {
             "civs": {"99": {"tree_effect_id": 900, "team_effect_id": 901}},
@@ -1320,9 +1319,8 @@ class WorkerCommandsAndMissingSourceTests(unittest.TestCase):
         with self.assertRaises((ValueError, KeyError)):
             fx.coverage(cache, index, self._census_roles(), {"multipliers": {"16": 1.0}})
 
-    @unittest.expectedFailure
     def test_coverage_extra_unhandled_command_in_whitelisted_tree_must_not_count_as_selected(self):
-        """Defect #3: coverage() whitelists tree:(15,18,23) and covered_research by ID without matching commands."""
+        """An extra command on the same tree must remain deferred until separately converted."""
         index = {"civilizations": {"aztecs": {"id": 15}}, "techs": {}}
         cache = {
             "civs": {"15": {"tree_effect_id": 10, "team_effect_id": -1}},
