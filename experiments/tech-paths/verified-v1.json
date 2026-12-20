@@ -1,0 +1,451 @@
+{
+  "disclaimers": {
+    "calibrated": false,
+    "eligible_for_release": false,
+    "legality_is_not_win_rate": true,
+    "native_trials": 0,
+    "static_only": true,
+    "tuned_on_held": false
+  },
+  "runs": [
+    {
+      "epochs": 32,
+      "files": 21,
+      "manifest_sha256": "d74744d2040a8e6f8a39428876597f0d06e58f037522771cf587a21c2fb53584",
+      "model_sha256": "7b563c648a62800faed78366b45616f3b05f4e7b06300465b015471ba78e352e",
+      "plan_sha256": "6eee581bf8583577cebf98e37519b372d1208918a9c552f6dd11d68d33479a8c",
+      "rules": {
+        "standard": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583"
+      },
+      "run": "tech-paths-smoke-01",
+      "smoke": true,
+      "source_sha256": "a0fc701022f9f0ffd7e8413a9079105a9df953f44cc7207d44cd1bfc6974378b"
+    },
+    {
+      "epochs": 32,
+      "files": 21,
+      "manifest_sha256": "3508b84223532ba5b1f028ed3894aa5b068aaf7e42a86aba11a5a2dbd510937d",
+      "model_sha256": "912e3ca0613f34e1d9ad10890582ecdebf85b2ebbf16d2b5082e3be0db38e390",
+      "plan_sha256": "b182c34d434b4b731fbfc90e67e193c7704b2b66dcfed4d5f0e7bc567fa87ded",
+      "rules": {
+        "local": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+        "standard": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583"
+      },
+      "run": "tech-paths-catalog-pilot-01",
+      "smoke": true,
+      "source_sha256": "a0fc701022f9f0ffd7e8413a9079105a9df953f44cc7207d44cd1bfc6974378b"
+    },
+    {
+      "epochs": 32,
+      "files": 21,
+      "manifest_sha256": "384044f47a88621b623a50144fb975be6b6a738e5516a6e0b6f91b3cb78282c4",
+      "model_sha256": "ee1575e01d2770f4ac173f8b838829bedbdd51f507707588b8caf1a8a598bbcc",
+      "plan_sha256": "579e746662ffe35bf6f0ac833d0c82d8c2e7578876eed49f8b2c32431857c1b8",
+      "rules": {
+        "standard": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583"
+      },
+      "run": "tech-paths-public-01",
+      "smoke": false,
+      "source_sha256": "a0fc701022f9f0ffd7e8413a9079105a9df953f44cc7207d44cd1bfc6974378b",
+      "splits": {
+        "held": {
+          "cases": {
+            "budget": 128,
+            "ok": 232,
+            "unreachable": 24
+          },
+          "methods": {
+            "cheap": {
+              "completed": 184,
+              "first_dead": 12,
+              "first_optimal": 194,
+              "mean_excess": 117.0652,
+              "path_optimal": 81
+            },
+            "learned": {
+              "completed": 212,
+              "first_dead": 16,
+              "first_optimal": 190,
+              "mean_excess": 36.3679,
+              "path_optimal": 160
+            },
+            "near": {
+              "completed": 220,
+              "first_dead": 4,
+              "first_optimal": 228,
+              "mean_excess": 7.8182,
+              "path_optimal": 212
+            },
+            "teacher": {
+              "completed": 232,
+              "first_dead": 0,
+              "first_optimal": 232,
+              "mean_excess": 0.0,
+              "path_optimal": 232
+            }
+          },
+          "profiles": {
+            "standard": {
+              "cases": {
+                "budget": 128,
+                "ok": 232,
+                "unreachable": 24
+              },
+              "methods": {
+                "cheap": {
+                  "completed": 184,
+                  "first_dead": 12,
+                  "first_optimal": 194,
+                  "mean_excess": 117.0652,
+                  "path_optimal": 81
+                },
+                "learned": {
+                  "completed": 212,
+                  "first_dead": 16,
+                  "first_optimal": 190,
+                  "mean_excess": 36.3679,
+                  "path_optimal": 160
+                },
+                "near": {
+                  "completed": 220,
+                  "first_dead": 4,
+                  "first_optimal": 228,
+                  "mean_excess": 7.8182,
+                  "path_optimal": 212
+                },
+                "teacher": {
+                  "completed": 232,
+                  "first_dead": 0,
+                  "first_optimal": 232,
+                  "mean_excess": 0.0,
+                  "path_optimal": 232
+                }
+              }
+            }
+          },
+          "queries": 384
+        },
+        "train": {
+          "cases": {
+            "budget": 100,
+            "ok": 476
+          },
+          "methods": {
+            "cheap": {
+              "completed": 473,
+              "first_dead": 0,
+              "first_optimal": 476,
+              "mean_excess": 28.9112,
+              "path_optimal": 382
+            },
+            "learned": {
+              "completed": 476,
+              "first_dead": 0,
+              "first_optimal": 468,
+              "mean_excess": 2.4475,
+              "path_optimal": 468
+            },
+            "near": {
+              "completed": 476,
+              "first_dead": 0,
+              "first_optimal": 476,
+              "mean_excess": 10.2101,
+              "path_optimal": 440
+            },
+            "teacher": {
+              "completed": 476,
+              "first_dead": 0,
+              "first_optimal": 476,
+              "mean_excess": 0.0,
+              "path_optimal": 476
+            }
+          },
+          "profiles": {
+            "standard": {
+              "cases": {
+                "budget": 100,
+                "ok": 476
+              },
+              "methods": {
+                "cheap": {
+                  "completed": 473,
+                  "first_dead": 0,
+                  "first_optimal": 476,
+                  "mean_excess": 28.9112,
+                  "path_optimal": 382
+                },
+                "learned": {
+                  "completed": 476,
+                  "first_dead": 0,
+                  "first_optimal": 468,
+                  "mean_excess": 2.4475,
+                  "path_optimal": 468
+                },
+                "near": {
+                  "completed": 476,
+                  "first_dead": 0,
+                  "first_optimal": 476,
+                  "mean_excess": 10.2101,
+                  "path_optimal": 440
+                },
+                "teacher": {
+                  "completed": 476,
+                  "first_dead": 0,
+                  "first_optimal": 476,
+                  "mean_excess": 0.0,
+                  "path_optimal": 476
+                }
+              }
+            }
+          },
+          "queries": 576
+        }
+      }
+    },
+    {
+      "epochs": 32,
+      "files": 21,
+      "manifest_sha256": "006e58c168ddfab87bcc02ef86b5911cec6dbab08ff60d2c1b91b193e6157bd3",
+      "model_sha256": "54fa9e9b685c6f03513b6f65a793e8b72ceae68b3ef9b2c00fcd130c6446876e",
+      "plan_sha256": "39de467c8d9932a3c2c1a556b6091127992613cb68f36e0d69780e2b1f458296",
+      "rules": {
+        "local": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+        "standard": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583"
+      },
+      "run": "tech-paths-catalog-01",
+      "smoke": false,
+      "source_sha256": "a0fc701022f9f0ffd7e8413a9079105a9df953f44cc7207d44cd1bfc6974378b",
+      "splits": {
+        "held": {
+          "cases": {
+            "budget": 490,
+            "ok": 710,
+            "unreachable": 444
+          },
+          "methods": {
+            "cheap": {
+              "completed": 603,
+              "first_dead": 23,
+              "first_optimal": 560,
+              "mean_excess": 137.9768,
+              "path_optimal": 251
+            },
+            "learned": {
+              "completed": 686,
+              "first_dead": 18,
+              "first_optimal": 628,
+              "mean_excess": 43.8994,
+              "path_optimal": 512
+            },
+            "near": {
+              "completed": 691,
+              "first_dead": 7,
+              "first_optimal": 703,
+              "mean_excess": 22.1346,
+              "path_optimal": 620
+            },
+            "teacher": {
+              "completed": 710,
+              "first_dead": 0,
+              "first_optimal": 710,
+              "mean_excess": 0.0,
+              "path_optimal": 710
+            }
+          },
+          "profiles": {
+            "local": {
+              "cases": {
+                "budget": 362,
+                "ok": 478,
+                "unreachable": 420
+              },
+              "methods": {
+                "cheap": {
+                  "completed": 419,
+                  "first_dead": 11,
+                  "first_optimal": 366,
+                  "mean_excess": 147.1599,
+                  "path_optimal": 170
+                },
+                "learned": {
+                  "completed": 474,
+                  "first_dead": 2,
+                  "first_optimal": 438,
+                  "mean_excess": 47.2679,
+                  "path_optimal": 352
+                },
+                "near": {
+                  "completed": 471,
+                  "first_dead": 3,
+                  "first_optimal": 475,
+                  "mean_excess": 28.8217,
+                  "path_optimal": 408
+                },
+                "teacher": {
+                  "completed": 478,
+                  "first_dead": 0,
+                  "first_optimal": 478,
+                  "mean_excess": 0.0,
+                  "path_optimal": 478
+                }
+              }
+            },
+            "standard": {
+              "cases": {
+                "budget": 128,
+                "ok": 232,
+                "unreachable": 24
+              },
+              "methods": {
+                "cheap": {
+                  "completed": 184,
+                  "first_dead": 12,
+                  "first_optimal": 194,
+                  "mean_excess": 117.0652,
+                  "path_optimal": 81
+                },
+                "learned": {
+                  "completed": 212,
+                  "first_dead": 16,
+                  "first_optimal": 190,
+                  "mean_excess": 36.3679,
+                  "path_optimal": 160
+                },
+                "near": {
+                  "completed": 220,
+                  "first_dead": 4,
+                  "first_optimal": 228,
+                  "mean_excess": 7.8182,
+                  "path_optimal": 212
+                },
+                "teacher": {
+                  "completed": 232,
+                  "first_dead": 0,
+                  "first_optimal": 232,
+                  "mean_excess": 0.0,
+                  "path_optimal": 232
+                }
+              }
+            }
+          },
+          "queries": 1644
+        },
+        "train": {
+          "cases": {
+            "budget": 498,
+            "ok": 1518,
+            "unreachable": 492
+          },
+          "methods": {
+            "cheap": {
+              "completed": 1477,
+              "first_dead": 4,
+              "first_optimal": 1507,
+              "mean_excess": 47.2918,
+              "path_optimal": 1067
+            },
+            "learned": {
+              "completed": 1509,
+              "first_dead": 0,
+              "first_optimal": 1455,
+              "mean_excess": 10.116,
+              "path_optimal": 1398
+            },
+            "near": {
+              "completed": 1507,
+              "first_dead": 1,
+              "first_optimal": 1499,
+              "mean_excess": 14.6549,
+              "path_optimal": 1372
+            },
+            "teacher": {
+              "completed": 1518,
+              "first_dead": 0,
+              "first_optimal": 1518,
+              "mean_excess": 0.0,
+              "path_optimal": 1518
+            }
+          },
+          "profiles": {
+            "local": {
+              "cases": {
+                "budget": 398,
+                "ok": 1042,
+                "unreachable": 492
+              },
+              "methods": {
+                "cheap": {
+                  "completed": 1004,
+                  "first_dead": 4,
+                  "first_optimal": 1031,
+                  "mean_excess": 55.9512,
+                  "path_optimal": 685
+                },
+                "learned": {
+                  "completed": 1033,
+                  "first_dead": 0,
+                  "first_optimal": 987,
+                  "mean_excess": 13.6496,
+                  "path_optimal": 930
+                },
+                "near": {
+                  "completed": 1031,
+                  "first_dead": 1,
+                  "first_optimal": 1023,
+                  "mean_excess": 16.7071,
+                  "path_optimal": 932
+                },
+                "teacher": {
+                  "completed": 1042,
+                  "first_dead": 0,
+                  "first_optimal": 1042,
+                  "mean_excess": 0.0,
+                  "path_optimal": 1042
+                }
+              }
+            },
+            "standard": {
+              "cases": {
+                "budget": 100,
+                "ok": 476
+              },
+              "methods": {
+                "cheap": {
+                  "completed": 473,
+                  "first_dead": 0,
+                  "first_optimal": 476,
+                  "mean_excess": 28.9112,
+                  "path_optimal": 382
+                },
+                "learned": {
+                  "completed": 476,
+                  "first_dead": 0,
+                  "first_optimal": 468,
+                  "mean_excess": 2.4475,
+                  "path_optimal": 468
+                },
+                "near": {
+                  "completed": 476,
+                  "first_dead": 0,
+                  "first_optimal": 476,
+                  "mean_excess": 10.2101,
+                  "path_optimal": 440
+                },
+                "teacher": {
+                  "completed": 476,
+                  "first_dead": 0,
+                  "first_optimal": 476,
+                  "mean_excess": 0.0,
+                  "path_optimal": 476
+                }
+              }
+            }
+          },
+          "queries": 2508
+        }
+      }
+    }
+  ],
+  "schema": "tech-paths.review.v1",
+  "source_commit": "bc09386198e9e5473b51c8766f19718a654ff653"
+}

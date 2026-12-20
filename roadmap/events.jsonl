@@ -146,3 +146,6 @@
 {"date": "2026-12-20", "id": "NUM-01", "state": "done", "note": "Build 188329 重新解码与缓存相同。136 个对象、108 项研究、31 条建筑时代形态共 3236 次字段比较通过，16 项动画延迟缺值等近似单列。", "evidence": "docs/sim-numeric.md"}
 {"date": "2026-12-20", "id": "NUM-02", "state": "doing", "note": "分岛正反向舱单核对一致。正在校验工种倍率、携带上限、维修支出和转岗工时。", "evidence": "docs/sim-numeric.md"}
 {"date": "2026-12-20", "id": "CORE-03", "state": "done", "note": "动态地形与林地回归通过。修复同拍放置地基后有城门授权席位使用旧通行图，Python 与实际 Rust 动态库验证房屋阻挡、农田通行及他席信息隔离。", "evidence": "sim/tests/test_passage.py"}
+{"date": "2026-12-20", "id": "CORE-10", "state": "done", "note": "综合开局两套规则各 16 个方向，三类常规图均有交付、完工、训练、科研、伤害和死亡，已验证多人和外部席位。各有一对换边差异待整体验收。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "LAB-03", "state": "done", "note": "复核已封存的两次冒烟、两次正式静态路径实验，共 84 项清单内容。联合留出可行 710 条，学习排序完成 686 条，近目标规则完成 691 条。未采用学习模型。", "evidence": "docs/tech-paths.md"}
+{"date": "2026-12-20", "id": "RUST-02", "state": "review", "note": "修正绕障坐标精度后，默认与综合配置共 32 个方向、58,940 个时间步逐拍一致。包含三席换边、八席、分岛和存档分支，另跑端到端计时。", "evidence": "sim/native/binding.md"}

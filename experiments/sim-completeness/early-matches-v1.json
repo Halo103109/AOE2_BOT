@@ -1,0 +1,1151 @@
+{
+  "engine_commit": "bc09386198e9e5473b51c8766f19718a654ff653",
+  "rules_calibrated": false,
+  "runs": [
+    {
+      "accounting_errors": [],
+      "batch": {
+        "match": 8
+      },
+      "custom_matches": false,
+      "external": "505999435a756760e5146e30237671072433c10f9e13be8aab7a73dd32c29517",
+      "full": true,
+      "match_openings": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+      "match_rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+      "mirror": true,
+      "observed": {
+        "coast.constructed": true,
+        "coast.damage": true,
+        "coast.death": true,
+        "coast.delivery": true,
+        "coast.researched": true,
+        "coast.trained": true,
+        "island_transport": true,
+        "islands.constructed": true,
+        "islands.damage": true,
+        "islands.death": true,
+        "islands.delivery": true,
+        "islands.researched": true,
+        "islands.trained": true,
+        "open.constructed": true,
+        "open.damage": true,
+        "open.death": true,
+        "open.delivery": true,
+        "open.researched": true,
+        "open.trained": true,
+        "repeated_camps": true,
+        "tree_harvested": true
+      },
+      "ok": true,
+      "pairs": [
+        {
+          "case": "land",
+          "changed": [],
+          "equal": true,
+          "index": 0,
+          "ticks": [
+            174,
+            174
+          ]
+        },
+        {
+          "case": "sea",
+          "changed": [],
+          "equal": true,
+          "index": 1,
+          "ticks": [
+            206,
+            206
+          ]
+        },
+        {
+          "case": "armies_2v1",
+          "changed": [],
+          "equal": true,
+          "index": 2,
+          "ticks": [
+            212,
+            212
+          ]
+        },
+        {
+          "case": "armies_squad_ffa3",
+          "changed": [],
+          "equal": true,
+          "index": 3,
+          "ticks": [
+            296,
+            296
+          ]
+        },
+        {
+          "case": "open-2",
+          "changed": [
+            "players",
+            "counts"
+          ],
+          "equal": false,
+          "index": 4,
+          "ticks": [
+            8400,
+            8400
+          ]
+        },
+        {
+          "case": "coast-3",
+          "changed": [],
+          "equal": true,
+          "index": 5,
+          "ticks": [
+            8400,
+            8400
+          ]
+        },
+        {
+          "case": "islands-2",
+          "changed": [],
+          "equal": true,
+          "index": 6,
+          "ticks": [
+            8400,
+            8400
+          ]
+        },
+        {
+          "case": "open-3",
+          "changed": [],
+          "equal": true,
+          "index": 7,
+          "ticks": [
+            5223,
+            5223
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "case": "land",
+          "events": "25d5cab7faefa79e369678751509414a05854159a2feebd6a4a54a66d3e8ad46",
+          "final": "ede7cd57902e29ec311140d95a1686a9519d721111ab4ee2ea503b4740a6e594",
+          "initial": "c538f492e5f40a4b4b5808533fc1d6aa7b8db80eb3a4b7d523b9dd1ef4f9145d",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "4d7a0a4d88d323fd2553dd0ccb29f1a7b4babb13489576bd0202df1dd3ff2369",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 43.5,
+          "status": "win",
+          "tick": 174,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "2a279aa48ed9fa972aa9bd274260fba2ccaab79c5636679b1db8bf31566163a3",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            1
+          ]
+        },
+        {
+          "case": "sea",
+          "events": "132d03d057b408461925438d294a200668b687f298ba28302623b930f2d4ded2",
+          "final": "c16abd65b9bde98100da577ef180725387b4c9e1b343110a45c35194646b8bcc",
+          "initial": "94d064dcd89b3a84899b40e2836371ffa95fe3269e44194e4bcb5d6213e66d69",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "3ddc281485010989531cba0705db8373f633d9c4b6fb1f03075cf51a8c44c7c0",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 51.5,
+          "status": "win",
+          "tick": 206,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "0df9d826a55099a005b531af1cdc471c059b8b7fecc4ac5d69491b3ff4eb22b5",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            2
+          ]
+        },
+        {
+          "case": "armies_2v1",
+          "events": "f64feb5cedd917d7b77bbe685667360f09c4c11e707209864c97bc38b16e0566",
+          "final": "e503967d780c717f771dbff44ac7b52dfd324b32ae3a5161818010e80aee5b65",
+          "initial": "85f85029daf6b52712c2adf5adb0a2a24ea26d9b99ab302442bea63e0be84775",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "e35a8636898b6f7a95354d4cecab4bfa6f7685d83286449ca89115c94b115549",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 53.0,
+          "status": "win",
+          "tick": 212,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "24e62692b990b9ef9540d343b2baf5517b300c9d5c0d3dee96ba8c00f5db0195",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            9
+          ]
+        },
+        {
+          "case": "armies_squad_ffa3",
+          "events": "4ad5e699999df6d38a9b09724b5bfc79fae7a24aa5482bcd47ff51dac0e45d40",
+          "final": "9506dd397c0e07209937a47118d1f40f9b065213e874af3409db65d0a96ad6c1",
+          "initial": "43db385bde47331474e14c13e55797213085500e05f3825fe7e69afda6bcdac6",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "d01d7a5bce96a974c614097936d1df13733699522d8898bda725fb7e6cb6b720",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 74.0,
+          "status": "win",
+          "tick": 296,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "9905992f6d719d242fffe5036e43755b960e650701d217e8cb4c32ce6621bb36",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            3
+          ]
+        },
+        {
+          "case": "open",
+          "events": "ce6d77a15b2b81c49809641cd5f91fb6461de1801fc1d455bfebf93e9a2bcb4f",
+          "final": "bec1706d7432356ec055fb5041188fb24700334f4e07e11a33f2e83b11cb8336",
+          "initial": "bc218a876efd44b496842f17713cb81c473ca33405eb19a5c5f711c905bc47d9",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "5f8658e55c078dc64b29947e30378d141ee5c8bec7b094a529abbfdd4879a0a7",
+          "reverse": false,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 164,
+              "garrison_unloaded": 164
+            },
+            "manifest": "f97f4d81c8a6d7905d6c167aa97e138bcca19464216fc9ba687f9a526eb50ca6",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "coast",
+          "events": "3a5c9e28309bf27683458d7090c8d7854f7341562a6e313eeae654dd9614d1fc",
+          "final": "96993d355672b5f3f61419c921e63a69843be6206b34f3a5e9d4a76e48cc8835",
+          "initial": "bff5a12245789a431501a1c8d016283d94ae400cc30990a8ee67291dde722d75",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "c4cfe0c4998332d3a16c89fa05db0819344e02bf28be52bb600ef4c02dd40572",
+          "reverse": false,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 3,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 326,
+              "garrison_unloaded": 326
+            },
+            "manifest": "6e02e5a1b3e5c013900636676deb232377ebb38fd91295863af967a2cee0f762",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "islands",
+          "events": "148c7d3ccb287960b0aca2ae5c8406a677e9b7c86b348d64b8bfc784e43e5944",
+          "final": "e26a9d28ef1df6a9b458c02908460c8a0d30935f4e05bb76157764d23534adef",
+          "initial": "3cd3321263d300afe388a321fe5142ca011fa244c9bad338710e7562afac085c",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "8561ee892cdbd3c06afc1acb669dd0c9bc1edefcb08aefe11a73f0e87a61a027",
+          "reverse": false,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 152,
+              "garrison_unloaded": 144
+            },
+            "manifest": "d6627de605a6e583e059269392e1583b687ef02f6f16c1b481aab378983cc04f",
+            "outcomes": {
+              "cross_island": 65
+            },
+            "voyages": 65
+          },
+          "winners": []
+        },
+        {
+          "case": "open",
+          "events": "0ae81c128edb073b0f099c38f703b27889550a4c3d037ed43d8792b7043fb974",
+          "final": "5670b246acdca146cf6d740a11e507c9fe18f761b7f3a24ea295a13eb8a4636b",
+          "initial": "d5ab41c627de5a3d2b7e4230646a7182b265cfec0cfb6e73caa78e844563cf01",
+          "mode": "match",
+          "reason": "conquest",
+          "reconciled": true,
+          "result": "52cab634ab8ead4887269ba504c4b4525f51a993d3eacb93e5e4d3f3a1628245",
+          "reverse": false,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 3,
+          "seconds": 2611.5,
+          "status": "win",
+          "tick": 5223,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 163,
+              "garrison_unloaded": 163
+            },
+            "manifest": "1ceec85dd362891d2f719bf0bec668260f250eccb47bbe74e34a82ef0c5d4780",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            1
+          ]
+        },
+        {
+          "case": "land",
+          "events": "157b0a0019c007498d413fbd30c1ba915a2db9aafe7ae0f3cf4d861ed4cdceaa",
+          "final": "c8d6f7e2c6a98b51ecc15d7134f568b1854fcc5fe7d73af5975e71509d6f151b",
+          "initial": "5bc7609ea08f4b99f0e35f01e74ecaaca82bb5eeaabef86166738625d032c1ac",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "4d7a0a4d88d323fd2553dd0ccb29f1a7b4babb13489576bd0202df1dd3ff2369",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 43.5,
+          "status": "win",
+          "tick": 174,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "2a279aa48ed9fa972aa9bd274260fba2ccaab79c5636679b1db8bf31566163a3",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            1
+          ]
+        },
+        {
+          "case": "sea",
+          "events": "881707809976046f9120537cd02f625e52d9e083b3897be6db8b58b0db02ec32",
+          "final": "57bad79009574d26ea3a9a2bc7c8f31811e20b41c767c264cd939f73c4dfb46d",
+          "initial": "a0ce2e9671cf683783a75753a71d6c706768483713f09cbaacabae21c4287149",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "3ddc281485010989531cba0705db8373f633d9c4b6fb1f03075cf51a8c44c7c0",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 51.5,
+          "status": "win",
+          "tick": 206,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "0df9d826a55099a005b531af1cdc471c059b8b7fecc4ac5d69491b3ff4eb22b5",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            2
+          ]
+        },
+        {
+          "case": "armies_2v1",
+          "events": "e487c242bdc01c634d393774904e4d2b132a689c50073fbbdf17dede2acdf326",
+          "final": "0233cd21c3d09cd5d9c50c59df602c0f4ab885886cfe77c8637dfb8ca44d3865",
+          "initial": "4e5a1829c0cfffe40d5e492ef168e389546632a3b96ef1a908c750cd09f13973",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "e35a8636898b6f7a95354d4cecab4bfa6f7685d83286449ca89115c94b115549",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 53.0,
+          "status": "win",
+          "tick": 212,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "24e62692b990b9ef9540d343b2baf5517b300c9d5c0d3dee96ba8c00f5db0195",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            9
+          ]
+        },
+        {
+          "case": "armies_squad_ffa3",
+          "events": "dd3edd87668ef27b7498fc3b303a424b3332d8afe06b03fe64af5b64183d19bf",
+          "final": "ae1a560ff905bc3521110073988339f552f1b0cd0f4f1ee1289344cc3e0b6c87",
+          "initial": "da58297281a38010c436e4da0d6991fa65c6d38633d6d17dc189ccccfe066894",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "d01d7a5bce96a974c614097936d1df13733699522d8898bda725fb7e6cb6b720",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 74.0,
+          "status": "win",
+          "tick": 296,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "9905992f6d719d242fffe5036e43755b960e650701d217e8cb4c32ce6621bb36",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            3
+          ]
+        },
+        {
+          "case": "open",
+          "events": "95a9042ca4542b4eded62b64899a52a76e08d15d7b33733f087ba3d695231f2d",
+          "final": "e01a6ac5a12a3cfbef614b2455b017e46a25cd7bdbbc532d02c6e42d7bfca421",
+          "initial": "e1dc8af3da90c833b0e949a4607701d748da3c84ae60d51e59f93840947cc841",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "d56c8fcfa4964aac5c2368e6aeaa1a2bbf24e20557ddf08f7e9f40efa72e3464",
+          "reverse": true,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 123,
+              "garrison_unloaded": 123
+            },
+            "manifest": "d75812f795eb657134910588df1939f15b8dc1df898a4aab9d4250040e4ba42f",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "coast",
+          "events": "8ff8344d9642ff4ffd53808a27ec506b6c1a5972a5a7355f53601f810f3a634e",
+          "final": "469615abb07c2d9861e15b3d3f33ce8f37094a30ede361f92f69711bd01ba832",
+          "initial": "e578013530c4f4a958a9d94fcb72a0b599545013b5001cb47e8fcd8292fa3bb8",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "c4cfe0c4998332d3a16c89fa05db0819344e02bf28be52bb600ef4c02dd40572",
+          "reverse": true,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 3,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 326,
+              "garrison_unloaded": 326
+            },
+            "manifest": "6e02e5a1b3e5c013900636676deb232377ebb38fd91295863af967a2cee0f762",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "islands",
+          "events": "b05302c875b83423b11c2de119306abf38cb91444704bd52ed2354e745b99a20",
+          "final": "06d7edefebefb84561a0a73168ba1a949d0b7a50713879094906e993f9e4f94d",
+          "initial": "753d5bcd855731689e4a7ffea8e3ee703b9fdb7b1538f0b71bf8287e5c5da912",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "8561ee892cdbd3c06afc1acb669dd0c9bc1edefcb08aefe11a73f0e87a61a027",
+          "reverse": true,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 152,
+              "garrison_unloaded": 144
+            },
+            "manifest": "4b5ce1928195d6fac5fdb64574b93156d0b3139a3637c394317602e20fdbbc06",
+            "outcomes": {
+              "cross_island": 65
+            },
+            "voyages": 65
+          },
+          "winners": []
+        },
+        {
+          "case": "open",
+          "events": "69c7d385e06f3134a16abac2eaa48d70026cb80d9da1882e9347f35fab3c2c60",
+          "final": "e969085cae740ed30898b4b6f22bd67b72c3473f6a3c51904308adee9973a492",
+          "initial": "6745959bcdca6afaff14da670e5366025842dd7919e8645248e909987beb7068",
+          "mode": "match",
+          "reason": "conquest",
+          "reconciled": true,
+          "result": "52cab634ab8ead4887269ba504c4b4525f51a993d3eacb93e5e4d3f3a1628245",
+          "reverse": true,
+          "rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+          "seats": 3,
+          "seconds": 2611.5,
+          "status": "win",
+          "tick": 5223,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 163,
+              "garrison_unloaded": 163
+            },
+            "manifest": "1ceec85dd362891d2f719bf0bec668260f250eccb47bbe74e34a82ef0c5d4780",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            1
+          ]
+        }
+      ],
+      "schema": "sim.acceptance.summary.v1",
+      "seat_test_rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+      "seconds": 4200,
+      "seed": 17,
+      "source_report": "a5855b8c3e5e241dc784802eb67669bb8461a7f2939b9d68c7cb7c3f28de71c2",
+      "strict_mirror": false,
+      "workers": 2
+    },
+    {
+      "accounting_errors": [],
+      "batch": {
+        "match": 8
+      },
+      "custom_matches": true,
+      "external": "505999435a756760e5146e30237671072433c10f9e13be8aab7a73dd32c29517",
+      "full": true,
+      "match_openings": "d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb",
+      "match_rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+      "mirror": true,
+      "observed": {
+        "coast.constructed": true,
+        "coast.damage": true,
+        "coast.death": true,
+        "coast.delivery": true,
+        "coast.researched": true,
+        "coast.trained": true,
+        "island_transport": true,
+        "islands.constructed": true,
+        "islands.damage": true,
+        "islands.death": true,
+        "islands.delivery": true,
+        "islands.researched": true,
+        "islands.trained": true,
+        "open.constructed": true,
+        "open.damage": true,
+        "open.death": true,
+        "open.delivery": true,
+        "open.researched": true,
+        "open.trained": true,
+        "repeated_camps": true,
+        "tree_harvested": true
+      },
+      "ok": true,
+      "pairs": [
+        {
+          "case": "land",
+          "changed": [],
+          "equal": true,
+          "index": 0,
+          "ticks": [
+            174,
+            174
+          ]
+        },
+        {
+          "case": "sea",
+          "changed": [],
+          "equal": true,
+          "index": 1,
+          "ticks": [
+            206,
+            206
+          ]
+        },
+        {
+          "case": "armies_2v1",
+          "changed": [],
+          "equal": true,
+          "index": 2,
+          "ticks": [
+            212,
+            212
+          ]
+        },
+        {
+          "case": "armies_squad_ffa3",
+          "changed": [],
+          "equal": true,
+          "index": 3,
+          "ticks": [
+            296,
+            296
+          ]
+        },
+        {
+          "case": "open-2",
+          "changed": [],
+          "equal": true,
+          "index": 4,
+          "ticks": [
+            8400,
+            8400
+          ]
+        },
+        {
+          "case": "coast-3",
+          "changed": [],
+          "equal": true,
+          "index": 5,
+          "ticks": [
+            8400,
+            8400
+          ]
+        },
+        {
+          "case": "islands-2",
+          "changed": [],
+          "equal": true,
+          "index": 6,
+          "ticks": [
+            8400,
+            8400
+          ]
+        },
+        {
+          "case": "open-3",
+          "changed": [
+            "tick",
+            "players",
+            "counts"
+          ],
+          "equal": false,
+          "index": 7,
+          "ticks": [
+            7539,
+            7654
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "case": "land",
+          "events": "25d5cab7faefa79e369678751509414a05854159a2feebd6a4a54a66d3e8ad46",
+          "final": "ede7cd57902e29ec311140d95a1686a9519d721111ab4ee2ea503b4740a6e594",
+          "initial": "c538f492e5f40a4b4b5808533fc1d6aa7b8db80eb3a4b7d523b9dd1ef4f9145d",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "4d7a0a4d88d323fd2553dd0ccb29f1a7b4babb13489576bd0202df1dd3ff2369",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 43.5,
+          "status": "win",
+          "tick": 174,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "2a279aa48ed9fa972aa9bd274260fba2ccaab79c5636679b1db8bf31566163a3",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            1
+          ]
+        },
+        {
+          "case": "sea",
+          "events": "132d03d057b408461925438d294a200668b687f298ba28302623b930f2d4ded2",
+          "final": "c16abd65b9bde98100da577ef180725387b4c9e1b343110a45c35194646b8bcc",
+          "initial": "94d064dcd89b3a84899b40e2836371ffa95fe3269e44194e4bcb5d6213e66d69",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "3ddc281485010989531cba0705db8373f633d9c4b6fb1f03075cf51a8c44c7c0",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 51.5,
+          "status": "win",
+          "tick": 206,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "0df9d826a55099a005b531af1cdc471c059b8b7fecc4ac5d69491b3ff4eb22b5",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            2
+          ]
+        },
+        {
+          "case": "armies_2v1",
+          "events": "f64feb5cedd917d7b77bbe685667360f09c4c11e707209864c97bc38b16e0566",
+          "final": "e503967d780c717f771dbff44ac7b52dfd324b32ae3a5161818010e80aee5b65",
+          "initial": "85f85029daf6b52712c2adf5adb0a2a24ea26d9b99ab302442bea63e0be84775",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "e35a8636898b6f7a95354d4cecab4bfa6f7685d83286449ca89115c94b115549",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 53.0,
+          "status": "win",
+          "tick": 212,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "24e62692b990b9ef9540d343b2baf5517b300c9d5c0d3dee96ba8c00f5db0195",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            9
+          ]
+        },
+        {
+          "case": "armies_squad_ffa3",
+          "events": "4ad5e699999df6d38a9b09724b5bfc79fae7a24aa5482bcd47ff51dac0e45d40",
+          "final": "9506dd397c0e07209937a47118d1f40f9b065213e874af3409db65d0a96ad6c1",
+          "initial": "43db385bde47331474e14c13e55797213085500e05f3825fe7e69afda6bcdac6",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "d01d7a5bce96a974c614097936d1df13733699522d8898bda725fb7e6cb6b720",
+          "reverse": false,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 74.0,
+          "status": "win",
+          "tick": 296,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "9905992f6d719d242fffe5036e43755b960e650701d217e8cb4c32ce6621bb36",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            3
+          ]
+        },
+        {
+          "case": "open",
+          "events": "4b2a22b757735d53d4d4379b3d6d1efdb5f1147d9c005462f60b08780b4b2401",
+          "final": "de63aa850c44a35465922f2ee40153f7dcdf5234a7b7e6006b360291fb80b246",
+          "initial": "b19a5ef3272d5f7e30946895f2de35c4335600787172a84187abee4b1176abc2",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "b01dbad924d8b39f05a7c8f91d0513849263e66f10d6e236eaa1100c85746aa9",
+          "reverse": false,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 138,
+              "garrison_unloaded": 137
+            },
+            "manifest": "06a2f61e3dca1d704d62aa131218a6e76a1407712a3981f5e62dcebe7f931211",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "coast",
+          "events": "8c530955498ccbfeca0208d1521bdbacc3e6ae9fb1e630c587d2b524f3289882",
+          "final": "dce75da51c31da89a0fa98d82bec65e19ba6f1c11c63d4f07aba91958a0b8d0b",
+          "initial": "1cd5522316f6692daa15683af3fdc9204cb38356feed09c5c0e86027520462dc",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "d0d8006dc55ab220c678c07a7086cb39e497453662ecd500762b437f43e21369",
+          "reverse": false,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 3,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 357,
+              "garrison_unloaded": 357
+            },
+            "manifest": "3c0a79d62a4902ba34133254f52bdf32df37121827efe4f93623e9c800ef7a9d",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "islands",
+          "events": "fb6b87d1b2570e84aeed8d030f50b7c31d62946c29c9711c42571390c7365ea4",
+          "final": "b7f0988d943acae09ce6298bb84f2183672ed6bc455354b0752e86888f7333da",
+          "initial": "75c73877727f77cbb88df4ab802342c8b23ac5605dada6373dc6088df348f462",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "0ae68b6159ebc07e88c083a1f1a4f60c42330dc10b96b4f87ae5f1e0f71dadfc",
+          "reverse": false,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 176,
+              "garrison_unloaded": 176
+            },
+            "manifest": "300205c0c9a23d36e8267bb739313fdc49b2ed987102a2a869944442f7af307c",
+            "outcomes": {
+              "cross_island": 35,
+              "lost_at_sea": 3
+            },
+            "voyages": 38
+          },
+          "winners": []
+        },
+        {
+          "case": "open",
+          "events": "baf6086ffc031bb19ba66e80fbe376f30190dad530667af2e69f6e6c7c23cb58",
+          "final": "b3f7057e1fbf09b09e6207025b59c841b0035f2e3a41520ba4cf770509e5c77b",
+          "initial": "94cc2ce27aad0b4174f653fb0765615da7e8005bdd2a58dae7c14a5b8cf66bf4",
+          "mode": "match",
+          "reason": "conquest",
+          "reconciled": true,
+          "result": "1dd64267c58aeef97315037372b9c7331cb1decb6fe331ef0ccc10611be654b8",
+          "reverse": false,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 3,
+          "seconds": 3769.5,
+          "status": "win",
+          "tick": 7539,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 149,
+              "garrison_unloaded": 149
+            },
+            "manifest": "984a0d4b2164f5a64c09df4ac9325df0fbe9aeb128734a16444e6269f705e375",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            3
+          ]
+        },
+        {
+          "case": "land",
+          "events": "157b0a0019c007498d413fbd30c1ba915a2db9aafe7ae0f3cf4d861ed4cdceaa",
+          "final": "c8d6f7e2c6a98b51ecc15d7134f568b1854fcc5fe7d73af5975e71509d6f151b",
+          "initial": "5bc7609ea08f4b99f0e35f01e74ecaaca82bb5eeaabef86166738625d032c1ac",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "4d7a0a4d88d323fd2553dd0ccb29f1a7b4babb13489576bd0202df1dd3ff2369",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 43.5,
+          "status": "win",
+          "tick": 174,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "2a279aa48ed9fa972aa9bd274260fba2ccaab79c5636679b1db8bf31566163a3",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            1
+          ]
+        },
+        {
+          "case": "sea",
+          "events": "881707809976046f9120537cd02f625e52d9e083b3897be6db8b58b0db02ec32",
+          "final": "57bad79009574d26ea3a9a2bc7c8f31811e20b41c767c264cd939f73c4dfb46d",
+          "initial": "a0ce2e9671cf683783a75753a71d6c706768483713f09cbaacabae21c4287149",
+          "mode": "arena",
+          "reason": null,
+          "reconciled": true,
+          "result": "3ddc281485010989531cba0705db8373f633d9c4b6fb1f03075cf51a8c44c7c0",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 2,
+          "seconds": 51.5,
+          "status": "win",
+          "tick": 206,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "0df9d826a55099a005b531af1cdc471c059b8b7fecc4ac5d69491b3ff4eb22b5",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            2
+          ]
+        },
+        {
+          "case": "armies_2v1",
+          "events": "e487c242bdc01c634d393774904e4d2b132a689c50073fbbdf17dede2acdf326",
+          "final": "0233cd21c3d09cd5d9c50c59df602c0f4ab885886cfe77c8637dfb8ca44d3865",
+          "initial": "4e5a1829c0cfffe40d5e492ef168e389546632a3b96ef1a908c750cd09f13973",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "e35a8636898b6f7a95354d4cecab4bfa6f7685d83286449ca89115c94b115549",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 53.0,
+          "status": "win",
+          "tick": 212,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "24e62692b990b9ef9540d343b2baf5517b300c9d5c0d3dee96ba8c00f5db0195",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            9
+          ]
+        },
+        {
+          "case": "armies_squad_ffa3",
+          "events": "dd3edd87668ef27b7498fc3b303a424b3332d8afe06b03fe64af5b64183d19bf",
+          "final": "ae1a560ff905bc3521110073988339f552f1b0cd0f4f1ee1289344cc3e0b6c87",
+          "initial": "da58297281a38010c436e4da0d6991fa65c6d38633d6d17dc189ccccfe066894",
+          "mode": "armies",
+          "reason": null,
+          "reconciled": true,
+          "result": "d01d7a5bce96a974c614097936d1df13733699522d8898bda725fb7e6cb6b720",
+          "reverse": true,
+          "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+          "seats": 3,
+          "seconds": 74.0,
+          "status": "win",
+          "tick": 296,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 0,
+              "garrison_unloaded": 0
+            },
+            "manifest": "9905992f6d719d242fffe5036e43755b960e650701d217e8cb4c32ce6621bb36",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            3
+          ]
+        },
+        {
+          "case": "open",
+          "events": "c57d9f346d43a39f631353e5cb5869fb2f9f19f6e6f2796cca0d00dae336d572",
+          "final": "2618b716adfcd731b1e4bf5354dfd4d8d9f4b2ee5e40e544748ad878b1153eda",
+          "initial": "91eedea21ba9e86affc01ecab75e16c217669b232d4d0ecb992d185974215f7e",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "b01dbad924d8b39f05a7c8f91d0513849263e66f10d6e236eaa1100c85746aa9",
+          "reverse": true,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 138,
+              "garrison_unloaded": 137
+            },
+            "manifest": "06a2f61e3dca1d704d62aa131218a6e76a1407712a3981f5e62dcebe7f931211",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "coast",
+          "events": "4f421d4f31cb0223216ef8b10ca947d1eb5ae5f50f3aa4fde038ea6e4c6f9c8f",
+          "final": "ba35fc33d4a7e8f4dbaf75cdb8f2687948b151dfe3d5c95f534d8647ec5760ed",
+          "initial": "ecb86601b0d53d33b5864dfbc904c7745eff4ed6a21cd74883a65827868a6811",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "32c2977a0d5e023a90c6ef26f33d5c9490e66cfe106e741de0ba92ea5c1fb68f",
+          "reverse": true,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 3,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 357,
+              "garrison_unloaded": 357
+            },
+            "manifest": "3c0a79d62a4902ba34133254f52bdf32df37121827efe4f93623e9c800ef7a9d",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": []
+        },
+        {
+          "case": "islands",
+          "events": "2c7b9b08e06fc0b417dba9a45f3cc129a862547f600173e42495c358456f323b",
+          "final": "b2f52d813a66b97d3eaf0c204247805887c9bd1831893156e9ab7b5d43ce2832",
+          "initial": "cfc6bbcc22a8a3d38c012b3efc97c79cc770c5a5545072de6af5737c8c62b58e",
+          "mode": "match",
+          "reason": "timeout",
+          "reconciled": true,
+          "result": "0ae68b6159ebc07e88c083a1f1a4f60c42330dc10b96b4f87ae5f1e0f71dadfc",
+          "reverse": true,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 2,
+          "seconds": 4200.0,
+          "status": "timeout",
+          "tick": 8400,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 176,
+              "garrison_unloaded": 176
+            },
+            "manifest": "a3dfaea57cf9cb1795df9e04d3d18ea989a0308a309fce4fa00841fadf49b748",
+            "outcomes": {
+              "cross_island": 35,
+              "lost_at_sea": 3
+            },
+            "voyages": 38
+          },
+          "winners": []
+        },
+        {
+          "case": "open",
+          "events": "a6a739711b2ce24927e0da650e028670706ec0eae53464a1f208dcfeed6a9918",
+          "final": "84de73592f2769c8bfa1586a6d9b65f34f6bf8a78a3f326797088aa578b738f8",
+          "initial": "c242be47188c5a60d16e31967095bbb56653223c85d80ec8e0578ed3ede9b661",
+          "mode": "match",
+          "reason": "conquest",
+          "reconciled": true,
+          "result": "24976cd236d3564610f7e054e4fdbf927afc5abbd3e49877ea1ee4667e23eaf1",
+          "reverse": true,
+          "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+          "seats": 3,
+          "seconds": 3827.0,
+          "status": "win",
+          "tick": 7654,
+          "transport": {
+            "excluded": {
+              "garrison_boarded": 205,
+              "garrison_unloaded": 205
+            },
+            "manifest": "130672095950e65b3e66f9fe26516cbe3f7d3314fef50514302582c4a2df4d15",
+            "outcomes": {},
+            "voyages": 0
+          },
+          "winners": [
+            3
+          ]
+        }
+      ],
+      "schema": "sim.acceptance.summary.v1",
+      "seat_test_rules": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+      "seconds": 4200,
+      "seed": 17,
+      "source_report": "f2d2c4ee721c04371af5c19c4ec9f3ebb838d4acdfa6a42a5914e5c985786083",
+      "strict_mirror": false,
+      "workers": 2
+    }
+  ],
+  "schema": "sim.acceptance.paired.v1",
+  "training_updates": 0
+}

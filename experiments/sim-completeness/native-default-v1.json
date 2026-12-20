@@ -1,0 +1,707 @@
+{
+  "cases": [
+    {
+      "calls": {
+        "advance": 323,
+        "route": 44,
+        "straight": 161,
+        "visible": 362
+      },
+      "case": "choke",
+      "final": "96af42e680fa1751303d6d7e7327731d8aa3918aa471394b697bda4213d53902",
+      "reverse": false,
+      "settings": {
+        "distance": 12,
+        "gap": 3,
+        "hz": 4,
+        "interval": 1.0,
+        "jitter": 0.14,
+        "left": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "knight",
+              8
+            ],
+            [
+              "archer",
+              8
+            ]
+          ],
+          "tactic": "focus",
+          "techs": []
+        },
+        "limit_s": 180,
+        "right": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "spearman",
+              12
+            ],
+            [
+              "archer",
+              6
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "systems": null,
+        "terrain": "choke"
+      },
+      "summary": "21d1c9d540156f45677f009f0e77c9aaa5c38677b593757e0681f48b34f347ad",
+      "ticks": 361,
+      "trace": "65f2bf1aaeedbae676a0e521cd040617985702cc7f2802adfaf7553d421db073"
+    },
+    {
+      "calls": {
+        "advance": 323,
+        "route": 44,
+        "straight": 161,
+        "visible": 362
+      },
+      "case": "choke",
+      "final": "b1238b4646529b735174d2d12c75706a4ad15d7218e3834ec64ed14e125f71aa",
+      "reverse": true,
+      "settings": {
+        "distance": 12,
+        "gap": 3,
+        "hz": 4,
+        "interval": 1.0,
+        "jitter": 0.14,
+        "left": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "knight",
+              8
+            ],
+            [
+              "archer",
+              8
+            ]
+          ],
+          "tactic": "focus",
+          "techs": []
+        },
+        "limit_s": 180,
+        "right": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "spearman",
+              12
+            ],
+            [
+              "archer",
+              6
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "systems": null,
+        "terrain": "choke"
+      },
+      "summary": "21d1c9d540156f45677f009f0e77c9aaa5c38677b593757e0681f48b34f347ad",
+      "ticks": 361,
+      "trace": "f1139f1817c59a651d05331a18b63fd486acdc92ad91be5b6e4feb8523eba839"
+    },
+    {
+      "calls": {
+        "advance": 346,
+        "route": 0,
+        "straight": 119,
+        "visible": 347
+      },
+      "case": "fleet",
+      "final": "baddc4ce50a5b5a9ef042c4f55bbf1970f2273cbbc910161feb5c6dcd7e04a0d",
+      "reverse": false,
+      "settings": {
+        "distance": 12,
+        "gap": 3,
+        "hz": 4,
+        "interval": 1.0,
+        "jitter": 0,
+        "left": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "fire_ship",
+              9
+            ],
+            [
+              "galley",
+              7
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "limit_s": 180,
+        "right": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "galley",
+              18
+            ]
+          ],
+          "tactic": "kite",
+          "techs": []
+        },
+        "systems": null,
+        "terrain": "water"
+      },
+      "summary": "f721e5e6af2f0fd68282d6e00e14016c1df9d1c815676c9ead03548b78618369",
+      "ticks": 346,
+      "trace": "2ae661de71e4a98fb14fa061341619953fcafba05cfd992d117f019bed03a9e8"
+    },
+    {
+      "calls": {
+        "advance": 346,
+        "route": 0,
+        "straight": 119,
+        "visible": 347
+      },
+      "case": "fleet",
+      "final": "b5639ae4bfdfb88de53d905dfd801c44e7314f289d56794dd3b7f4751e6b18d4",
+      "reverse": true,
+      "settings": {
+        "distance": 12,
+        "gap": 3,
+        "hz": 4,
+        "interval": 1.0,
+        "jitter": 0,
+        "left": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "fire_ship",
+              9
+            ],
+            [
+              "galley",
+              7
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "limit_s": 180,
+        "right": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "galley",
+              18
+            ]
+          ],
+          "tactic": "kite",
+          "techs": []
+        },
+        "systems": null,
+        "terrain": "water"
+      },
+      "summary": "f721e5e6af2f0fd68282d6e00e14016c1df9d1c815676c9ead03548b78618369",
+      "ticks": 346,
+      "trace": "5b4eb5cbc24e539c3b9c14b4b9ebe15e52e718dfece1ae9c3515b6adbedf7da7"
+    },
+    {
+      "calls": {
+        "advance": 159,
+        "route": 0,
+        "straight": 89,
+        "visible": 160
+      },
+      "case": "mixed",
+      "final": "e6606e33449996a9cac08781c7e655d8aa0960a3c151ae1e7e0f3e09dd083fb0",
+      "reverse": false,
+      "settings": {
+        "distance": 12,
+        "gap": 3,
+        "hz": 4,
+        "interval": 1.0,
+        "jitter": 0.18,
+        "left": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "archer",
+              8
+            ],
+            [
+              "galley",
+              8
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "limit_s": 180,
+        "right": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "knight",
+              7
+            ],
+            [
+              "fire_ship",
+              8
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "systems": null,
+        "terrain": "shore"
+      },
+      "summary": "e563e64f1e3145b582159031d09242e63eda4004c2ff81f7e823736734ee4ff5",
+      "ticks": 159,
+      "trace": "0543919c9a38b301ad2910b583638f138f1034fd0c4cf0c0feb433d83ab8230d"
+    },
+    {
+      "calls": {
+        "advance": 159,
+        "route": 0,
+        "straight": 89,
+        "visible": 160
+      },
+      "case": "mixed",
+      "final": "32aa96955625ef564d79a5c646c231d02dc71dbf9866b82fa03d2b1071472457",
+      "reverse": true,
+      "settings": {
+        "distance": 12,
+        "gap": 3,
+        "hz": 4,
+        "interval": 1.0,
+        "jitter": 0.18,
+        "left": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "archer",
+              8
+            ],
+            [
+              "galley",
+              8
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "limit_s": 180,
+        "right": {
+          "age": 4,
+          "civ": "",
+          "roster": [
+            [
+              "knight",
+              7
+            ],
+            [
+              "fire_ship",
+              8
+            ]
+          ],
+          "tactic": "charge",
+          "techs": []
+        },
+        "systems": null,
+        "terrain": "shore"
+      },
+      "summary": "e563e64f1e3145b582159031d09242e63eda4004c2ff81f7e823736734ee4ff5",
+      "ticks": 159,
+      "trace": "d007087f797fa8414136ce639a24fcd0bddedef44bb8091d7408130bb515f37f"
+    },
+    {
+      "calls": {
+        "advance": 3502,
+        "route": 461,
+        "straight": 668,
+        "visible": 3779
+      },
+      "case": "duel",
+      "final": "e5b4399d9c04cc13b14b9c4cc8881d17ec85c2bf1a449226375122df143b184a",
+      "reverse": false,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 3000,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "rush",
+          "balanced"
+        ],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "summary": "1c61e002f7a5d1740781c58f647614a3288e625cee8a29152cdb73684ba695fd",
+      "ticks": 3738,
+      "trace": "a0c3d1615a777ebb1a3a17dd5e70c7337eeb0c8a22ac522319715c4972e40070"
+    },
+    {
+      "calls": {
+        "advance": 3502,
+        "route": 461,
+        "straight": 668,
+        "visible": 3779
+      },
+      "case": "duel",
+      "final": "9c246b8cab5818a4adb208232c7c1a62bd67ae2067253737660a1340e1b5db18",
+      "reverse": true,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 3000,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "rush",
+          "balanced"
+        ],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "summary": "1c61e002f7a5d1740781c58f647614a3288e625cee8a29152cdb73684ba695fd",
+      "ticks": 3738,
+      "trace": "dcacc0e4cdbba211640c08ea85b8302160e428d5cc367fcd77ce4cb350160cfd"
+    },
+    {
+      "calls": {
+        "advance": 2764,
+        "route": 772,
+        "straight": 1019,
+        "visible": 3064
+      },
+      "case": "team",
+      "final": "aec4d2c68f33fcdff0cad8e98540ce9cd3b10bf7b1c4dd379a1ce340e57eb426",
+      "reverse": false,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 1500,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "rush",
+          "boom",
+          "balanced"
+        ],
+        "teams": [
+          1,
+          1,
+          2
+        ],
+        "terrain": "open"
+      },
+      "summary": "49e48d127d31b5a598c5a92112688d86038eaa14644f73b9de270957cc689359",
+      "ticks": 3000,
+      "trace": "c351a2a5f59ebb6d28a34c5db23d5409f17a37a26ebb74229e4f303ea9b0a19e"
+    },
+    {
+      "calls": {
+        "advance": 2764,
+        "route": 772,
+        "straight": 1019,
+        "visible": 3064
+      },
+      "case": "team",
+      "final": "bc34e73eff8b74cbc3e8334acf6c189be4ceb7d3002fdefdb08a713b5af49591",
+      "reverse": true,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 1500,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "rush",
+          "boom",
+          "balanced"
+        ],
+        "teams": [
+          1,
+          1,
+          2
+        ],
+        "terrain": "open"
+      },
+      "summary": "49e48d127d31b5a598c5a92112688d86038eaa14644f73b9de270957cc689359",
+      "ticks": 3000,
+      "trace": "ffbdcb75528912df232073fde68c75e8aed935b78f5842caae153b9a09c07bc7"
+    },
+    {
+      "calls": {
+        "advance": 2763,
+        "route": 246,
+        "straight": 388,
+        "visible": 3038
+      },
+      "case": "islands",
+      "final": "447fcd68a5b3198a279108017435943a3bc01de248c8e6e40a1335e25a51db69",
+      "reverse": false,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 1500,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "boom",
+          "balanced"
+        ],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "islands"
+      },
+      "summary": "0b5692af4d7c2370045de6dffb9f987287ea0da31c7cfe42a6c1c6513a5b3788",
+      "ticks": 3000,
+      "trace": "c5f6214065135127af9dbcbb4a99dd3444853a6b12e62c3bfa3f38637be8e302"
+    },
+    {
+      "calls": {
+        "advance": 2763,
+        "route": 246,
+        "straight": 388,
+        "visible": 3038
+      },
+      "case": "islands",
+      "final": "30a6536912e613cead5a9e315598e3649599a97e5c6506b333df97bee4d8dd94",
+      "reverse": true,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 1500,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [
+          "boom",
+          "balanced"
+        ],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "islands"
+      },
+      "summary": "0b5692af4d7c2370045de6dffb9f987287ea0da31c7cfe42a6c1c6513a5b3788",
+      "ticks": 3000,
+      "trace": "4dfb5b43ec158730d707d669e762736cc5c4f5a8a7aaf30a35bda0c4c1712c25"
+    },
+    {
+      "calls": {
+        "advance": 1563,
+        "route": 256,
+        "straight": 432,
+        "visible": 1812
+      },
+      "case": "coast",
+      "final": "22ea55f098b58bf4a4c705ebbc5f3066e8fa88a7cbbfdb660c16b61785715110",
+      "reverse": false,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 900,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "terrain": "coast"
+      },
+      "summary": "d2f78728340fe990e69bbfa1519e8d7c24abc66a20e15c5c6e8929422cba1057",
+      "ticks": 1800,
+      "trace": "981d1d1d9bac0a9e9d615d192a003f26ff3eab845dfbb752179f4dc88284a81a"
+    },
+    {
+      "calls": {
+        "advance": 1563,
+        "route": 256,
+        "straight": 432,
+        "visible": 1812
+      },
+      "case": "coast",
+      "final": "c1659a7441844ef7feecfd930a2a052058fef93ebb519d4237ebbf7a537faab2",
+      "reverse": true,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 900,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "terrain": "coast"
+      },
+      "summary": "d2f78728340fe990e69bbfa1519e8d7c24abc66a20e15c5c6e8929422cba1057",
+      "ticks": 1800,
+      "trace": "edd8a12a6488ad37d74359350c9ba55476895c88a5cca20784291164c8e768f7"
+    },
+    {
+      "calls": {
+        "advance": 947,
+        "route": 200,
+        "straight": 120,
+        "visible": 1208
+      },
+      "case": "crowd",
+      "final": "7ea491a7b3b949446c44b86f98e9b346f25952d8c6cdb931503f5f897ce50071",
+      "reverse": false,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 600,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          1,
+          1,
+          2,
+          2,
+          null,
+          null,
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "summary": "d6a48bdf849f2ff9f4c3d8e61af5c7ca642d0e2dc7f0d4e5e58007e32ebb94f6",
+      "ticks": 1200,
+      "trace": "d99309b1ea746d8a20eaeca92410894e70dbe88f56065946a707d44618686cdf"
+    },
+    {
+      "calls": {
+        "advance": 947,
+        "route": 200,
+        "straight": 120,
+        "visible": 1208
+      },
+      "case": "crowd",
+      "final": "14c2c27b46c31c6939553248d319f76fa3fc64debff99948efd506a5e7bfc9ab",
+      "reverse": true,
+      "settings": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 600,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          1,
+          1,
+          2,
+          2,
+          null,
+          null,
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "summary": "d6a48bdf849f2ff9f4c3d8e61af5c7ca642d0e2dc7f0d4e5e58007e32ebb94f6",
+      "ticks": 1200,
+      "trace": "95fa2703a4f1812bf93c3b741d01b68747652fda98deddf09c38e1e45371f7ae"
+    }
+  ],
+  "combined": false,
+  "counts": {
+    "advance": 24734,
+    "route": 3958,
+    "straight": 5992,
+    "visible": 27540
+  },
+  "library_sha256": "1d5f659f3479348845da03e2b220a69a438e5ced1af4c53532cca890202e4001",
+  "limit_s": null,
+  "machine": "AMD64",
+  "match_rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "openings": "4a198f43079fcc739ce845bba6fbdfda3980a386b6aa1d224290b5c7171bc317",
+  "platform": "Windows",
+  "python": "3.11.5",
+  "repeats": 0,
+  "schema": "sim.native-check.v1",
+  "seed": 77,
+  "session": {
+    "calls": {
+      "advance": 22,
+      "route": 6,
+      "straight": 3,
+      "visible": 159
+    },
+    "checkpoint": "426b993f42b9a7ec62469d3b06cc7b56b0f9ab8167b30e03ad2ce99535427897",
+    "ticks": 114
+  }
+}
