@@ -1,0 +1,1129 @@
+{
+  "evidence": "uncalibrated simulator only",
+  "kernel_commit": "964f2901275ff7598524ec8376ae359141e41270",
+  "kernel_sha256": "270935f47a5637cb721967163c882a2b45d75242c5a45593b9f3252e7695eeba",
+  "landing": {
+    "branches": 128,
+    "groups": [
+      {
+        "filters": {
+          "support": false,
+          "wave": "feint"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      },
+      {
+        "filters": {
+          "support": true,
+          "wave": "feint"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 2,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 6,
+            "leaked": 0,
+            "naval_damage_to_pikes": 330,
+            "pikes_lost": 6,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      },
+      {
+        "filters": {
+          "support": false,
+          "wave": "rapid"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 72.5,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 3,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.75,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0.5,
+            "base_hp_lost": 1165,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 4,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 5.5,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      },
+      {
+        "filters": {
+          "support": true,
+          "wave": "rapid"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 2,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 72.5,
+            "carrier_lost": 0,
+            "defenders_exposed": 6,
+            "leaked": 3,
+            "naval_damage_to_pikes": 183,
+            "pikes_lost": 6,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0.5,
+            "base_hp_lost": 1165,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 4,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 5.5,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      },
+      {
+        "filters": {
+          "support": false,
+          "wave": "delayed"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 20.5,
+            "ship_shots": 20.5
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 75,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 3,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 1,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0,
+            "base_hp_lost": 940,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 4,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 5.5,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      },
+      {
+        "filters": {
+          "support": true,
+          "wave": "delayed"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 2,
+            "second_landed": 4,
+            "ship_hits": 18.5,
+            "ship_shots": 18.5
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 77.5,
+            "carrier_lost": 0,
+            "defenders_exposed": 6,
+            "leaked": 3,
+            "naval_damage_to_pikes": 188.75,
+            "pikes_lost": 6,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0,
+            "base_hp_lost": 940,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 4,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 5.5,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      },
+      {
+        "filters": {
+          "support": false,
+          "wave": "rally"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 4,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 0,
+            "second_landed": 0,
+            "ship_hits": 34,
+            "ship_shots": 34
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 75,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 3,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 1,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0,
+            "base_hp_lost": 860,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 4,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 5.5,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      },
+      {
+        "filters": {
+          "support": true,
+          "wave": "rally"
+        },
+        "means": {
+          "block": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 4,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0,
+            "reserve_losses": 2,
+            "second_landed": 0,
+            "ship_hits": 34,
+            "ship_shots": 34
+          },
+          "chase": {
+            "base_down": 0,
+            "base_hp_lost": 312.5,
+            "carrier_lost": 0,
+            "defenders_exposed": 6,
+            "leaked": 3,
+            "naval_damage_to_pikes": 164.5,
+            "pikes_lost": 6,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "ignore": {
+            "base_down": 0,
+            "base_hp_lost": 860,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 4,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 5.5,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          },
+          "intercept": {
+            "base_down": 0,
+            "base_hp_lost": 0,
+            "carrier_lost": 0,
+            "defenders_exposed": 0,
+            "leaked": 0,
+            "naval_damage_to_pikes": 0,
+            "pikes_lost": 0.25,
+            "reserve_losses": 0,
+            "second_landed": 4,
+            "ship_hits": 0,
+            "ship_shots": 0
+          }
+        },
+        "pairs": 4
+      }
+    ],
+    "sha256": "e1eef71a550087d6ad051147b58433362abc2b9185b152fc177d41ab28b839b5"
+  },
+  "profile": "research-1 (illustrative, uncalibrated)",
+  "referee_jsonl": {
+    "records": 640,
+    "sha256": "6b80cfefcab042b70b5be7722eb0745743aa4d0703226e70253020150d90b095"
+  },
+  "rule_fingerprint": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "seeds": [
+    265311,
+    265341
+  ],
+  "shore": {
+    "branches": 512,
+    "groups": [
+      {
+        "filters": {
+          "posture": "close"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0.625,
+            "defense_hits": 14,
+            "escort_losses": 0.5,
+            "gun_down": 0.875,
+            "in_range_s": 19.3594,
+            "interruption_cost": 10,
+            "main_down": 0.125,
+            "main_hits": 1.875,
+            "militia_trained": 5.875,
+            "new_wood": 175,
+            "no_queue_s": 1.8906
+          },
+          "flank": {
+            "defender_ships_lost": 0.625,
+            "defense_hits": 14,
+            "escort_losses": 0.5,
+            "gun_down": 0.875,
+            "in_range_s": 19.3594,
+            "interruption_cost": 10,
+            "main_down": 0.125,
+            "main_hits": 1.875,
+            "militia_trained": 5.5,
+            "new_wood": 0,
+            "no_queue_s": 10.4219
+          },
+          "hold": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 15.25,
+            "escort_losses": 1,
+            "gun_down": 0.625,
+            "in_range_s": 35.8438,
+            "interruption_cost": 40,
+            "main_down": 0.5,
+            "main_hits": 3.75,
+            "militia_trained": 4,
+            "new_wood": 0,
+            "no_queue_s": 37.1875
+          },
+          "transfer": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 15.25,
+            "escort_losses": 1,
+            "gun_down": 0.625,
+            "in_range_s": 35.8438,
+            "interruption_cost": 40,
+            "main_down": 0.5,
+            "main_hits": 3.75,
+            "militia_trained": 5.5,
+            "new_wood": 175,
+            "no_queue_s": 2.625
+          }
+        },
+        "pairs": 32
+      },
+      {
+        "filters": {
+          "posture": "offshore"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 11.625,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 16.8281,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 175,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 11.625,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 16.8281,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 2,
+            "new_wood": 0,
+            "no_queue_s": 72.0
+          },
+          "transfer": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 5,
+            "new_wood": 175,
+            "no_queue_s": 4.5
+          }
+        },
+        "pairs": 32
+      },
+      {
+        "filters": {
+          "posture": "reserve"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 11.625,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 16.8281,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 11.625,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 16.8281,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 5,
+            "new_wood": 0,
+            "no_queue_s": 1.75
+          },
+          "transfer": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 0,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          }
+        },
+        "pairs": 32
+      },
+      {
+        "filters": {
+          "posture": "inland"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0.625,
+            "defense_hits": 9.625,
+            "escort_losses": 0.5,
+            "gun_down": 0.75,
+            "in_range_s": 0.0,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 0,
+            "militia_trained": 6,
+            "new_wood": 131.25,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 0.625,
+            "defense_hits": 9.625,
+            "escort_losses": 0.5,
+            "gun_down": 0.75,
+            "in_range_s": 0.0,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 0,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 0.0,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 0,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "transfer": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 0.0,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 0,
+            "militia_trained": 6,
+            "new_wood": 131.25,
+            "no_queue_s": 1.5
+          }
+        },
+        "pairs": 32
+      },
+      {
+        "filters": {
+          "castle": false,
+          "posture": "close"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 1,
+            "defense_hits": 0,
+            "escort_losses": 0,
+            "gun_down": 0.75,
+            "in_range_s": 26.5938,
+            "interruption_cost": 20,
+            "main_down": 0.25,
+            "main_hits": 2.75,
+            "militia_trained": 5.75,
+            "new_wood": 175,
+            "no_queue_s": 2.2812
+          },
+          "flank": {
+            "defender_ships_lost": 1,
+            "defense_hits": 0,
+            "escort_losses": 0,
+            "gun_down": 0.75,
+            "in_range_s": 26.5938,
+            "interruption_cost": 20,
+            "main_down": 0.25,
+            "main_hits": 2.75,
+            "militia_trained": 5,
+            "new_wood": 0,
+            "no_queue_s": 19.3438
+          },
+          "hold": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 0,
+            "escort_losses": 1,
+            "gun_down": 0.25,
+            "in_range_s": 53.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 2,
+            "new_wood": 0,
+            "no_queue_s": 72.875
+          },
+          "transfer": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 0,
+            "escort_losses": 1,
+            "gun_down": 0.25,
+            "in_range_s": 53.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 5,
+            "new_wood": 175,
+            "no_queue_s": 3.75
+          }
+        },
+        "pairs": 16
+      },
+      {
+        "filters": {
+          "castle": true,
+          "posture": "close"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0.25,
+            "defense_hits": 28,
+            "escort_losses": 1,
+            "gun_down": 1,
+            "in_range_s": 12.125,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 1,
+            "militia_trained": 6,
+            "new_wood": 175,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 0.25,
+            "defense_hits": 28,
+            "escort_losses": 1,
+            "gun_down": 1,
+            "in_range_s": 12.125,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 1,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0,
+            "defense_hits": 30.5,
+            "escort_losses": 1,
+            "gun_down": 1,
+            "in_range_s": 17.9375,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 1.5,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "transfer": {
+            "defender_ships_lost": 0,
+            "defense_hits": 30.5,
+            "escort_losses": 1,
+            "gun_down": 1,
+            "in_range_s": 17.9375,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 1.5,
+            "militia_trained": 6,
+            "new_wood": 175,
+            "no_queue_s": 1.5
+          }
+        },
+        "pairs": 16
+      },
+      {
+        "filters": {
+          "escort": false,
+          "posture": "offshore"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0,
+            "defense_hits": 0,
+            "escort_losses": 0,
+            "gun_down": 1,
+            "in_range_s": 15.6875,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 175,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 0,
+            "defense_hits": 0,
+            "escort_losses": 0,
+            "gun_down": 1,
+            "in_range_s": 15.6875,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0,
+            "defense_hits": 0,
+            "escort_losses": 0,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 2,
+            "new_wood": 0,
+            "no_queue_s": 72.0
+          },
+          "transfer": {
+            "defender_ships_lost": 0,
+            "defense_hits": 0,
+            "escort_losses": 0,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 5,
+            "new_wood": 175,
+            "no_queue_s": 4.5
+          }
+        },
+        "pairs": 16
+      },
+      {
+        "filters": {
+          "escort": true,
+          "posture": "offshore"
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 1.5,
+            "defense_hits": 23.25,
+            "escort_losses": 1,
+            "gun_down": 1,
+            "in_range_s": 17.9688,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 175,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 1.5,
+            "defense_hits": 23.25,
+            "escort_losses": 1,
+            "gun_down": 1,
+            "in_range_s": 17.9688,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 2,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 14.5,
+            "escort_losses": 2,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 2,
+            "new_wood": 0,
+            "no_queue_s": 72.0
+          },
+          "transfer": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 14.5,
+            "escort_losses": 2,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 5,
+            "new_wood": 175,
+            "no_queue_s": 4.5
+          }
+        },
+        "pairs": 16
+      },
+      {
+        "filters": {
+          "posture": "offshore",
+          "scout": false
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 11.25,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 25.1562,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 3,
+            "militia_trained": 6,
+            "new_wood": 175,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 11.25,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 25.1562,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 3,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 2,
+            "new_wood": 0,
+            "no_queue_s": 72.0
+          },
+          "transfer": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 5,
+            "new_wood": 175,
+            "no_queue_s": 7.25
+          }
+        },
+        "pairs": 16
+      },
+      {
+        "filters": {
+          "posture": "offshore",
+          "scout": true
+        },
+        "means": {
+          "both": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 12,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 8.5,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 1,
+            "militia_trained": 6,
+            "new_wood": 175,
+            "no_queue_s": 1.5
+          },
+          "flank": {
+            "defender_ships_lost": 0.75,
+            "defense_hits": 12,
+            "escort_losses": 0.5,
+            "gun_down": 1,
+            "in_range_s": 8.5,
+            "interruption_cost": 0,
+            "main_down": 0,
+            "main_hits": 1,
+            "militia_trained": 6,
+            "new_wood": 0,
+            "no_queue_s": 1.5
+          },
+          "hold": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 2,
+            "new_wood": 0,
+            "no_queue_s": 72.0
+          },
+          "transfer": {
+            "defender_ships_lost": 0.375,
+            "defense_hits": 7.25,
+            "escort_losses": 1,
+            "gun_down": 0,
+            "in_range_s": 48.75,
+            "interruption_cost": 80,
+            "main_down": 1,
+            "main_hits": 6,
+            "militia_trained": 5,
+            "new_wood": 175,
+            "no_queue_s": 1.75
+          }
+        },
+        "pairs": 16
+      }
+    ],
+    "sha256": "d341238c84fe1735d5c7e468f406e4fae436dcd37f6b73cd0031a186196d1da6"
+  },
+  "source": {
+    "experiments/landing/protocol-v1.json": "dae392a9f3d10cbe3ed2a0e881d81e5ae901bcdcbcc8f9a8cdf1388c59596603",
+    "tools/sim_landing.py": "5a5b6b931f03cf94971ef6f496456684089016aae12a20f1ea17a6a2e1465c37",
+    "tools/sim_landing_control.py": "ddb45bbb4c91b0c040cf3b1452320bfe18d0e7380af26129dcb6bffaed115643",
+    "tools/sim_landing_report.py": "39c5e2cdd80319444ef184085ba967956472e0eff67a66c22a7d528c52721f22"
+  },
+  "split": "panel",
+  "version": "landing-v1"
+}

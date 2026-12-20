@@ -1,0 +1,25 @@
+{
+  "version": "landing-v1",
+  "kernel_commit": "964f2901275ff7598524ec8376ae359141e41270",
+  "kernel_sha256": "270935f47a5637cb721967163c882a2b45d75242c5a45593b9f3252e7695eeba",
+  "hz": 4,
+  "review_ticks": 2,
+  "pilot": [265101],
+  "panel": [265311, 265341],
+  "directions": ["east", "west"],
+  "shore": {
+    "seconds": 130,
+    "posture": ["close", "offshore", "reserve", "inland"],
+    "castle": [false, true],
+    "scout": [false, true],
+    "escort": [false, true],
+    "arms": ["hold", "transfer", "flank", "both"]
+  },
+  "landing": {
+    "seconds": 115,
+    "departure_s": {"feint": null, "rapid": 12, "delayed": 26, "rally": 26},
+    "rally_s": 4,
+    "support": [false, true],
+    "arms": ["chase", "intercept", "ignore", "block"]
+  }
+}

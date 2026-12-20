@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from sim import Rules
-from sim.match import Match, play
+from sim.match import Match, play, setup
 from sim.rules import digest
 
 
@@ -74,6 +74,34 @@ def save(path, data, verify=False):
             stream.write(payload)
 
 
+def normalized(events, width, mirror):
+    """Preserve order, times and damage. Only undo spatial reflection."""
+    out = []
+    for e in events:
+        row = e.copy()
+        for field in ("pos", "point", "destination"):
+            if row.get(field) is not None:
+                x, y = row[field]
+                row[field] = (round(float(width - x if mirror else x), 6), round(float(y), 6))
+        out.append(row)
+    return out
+
+
+def compare(a, b, width):
+    from itertools import zip_longest
+
+    left, right = normalized(a["trace"], width, False), normalized(b["trace"], width, True)
+    delta = next(((i, x, y) for i, (x, y) in enumerate(zip_longest(left, right)) if x != y), None)
+    return dict(
+        same_outcome=(a["status"], a["winners"]) == (b["status"], b["winners"]),
+        same_end_time=a["time"] == b["time"],
+        same_players=a["players"] == b["players"],
+        same_events=delta is None,
+        first_event_diff=delta,
+        normalized_trace_sha256=[digest(left), digest(right)],
+    )
+
+
 def panel(folder, profile=None, *, verify=False, pairs=True):
     rules = Rules.load(profile)
     if not verify:
@@ -105,11 +133,17 @@ def panel(folder, profile=None, *, verify=False, pairs=True):
             for p in files
         },
         games={},
+        comparisons={},
     )
     for name, seed, cfg in fixtures():
         for reverse in [False, True] if pairs else [False]:
             tag = name + ("-mirrored" if reverse else "")
             report = play(cfg, seed=seed, rules=rules, reverse=reverse, trace=True)
+            if reverse:
+                width = setup(cfg, seed=seed, rules=rules)[0].grid.width
+                out["comparisons"][name] = compare(initial, report, width)
+            else:
+                initial = report
             row = summarize(report)
             save(folder / (tag + ".json"), report, verify)
             out["games"][tag] = row
