@@ -1,0 +1,4238 @@
+{
+  "calibrated": false,
+  "native_trials": 0,
+  "profiles": {
+    "castle": {
+      "archive04": {
+        "counts": {
+          "completed_workshops": 10,
+          "damaged_producers": 4,
+          "games": 4,
+          "last_worker_only": 0,
+          "seats": 10,
+          "timeouts": 2,
+          "trained_land_siege": 44
+        },
+        "games": {
+          "2v1": {
+            "end_s": 2282.5,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 391,
+              "changed_before_fire": 113,
+              "same_before_fire": 2
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 34,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  19,
+                  62,
+                  246,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 1050,
+                  "blocked": 2,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 12129.0,
+                  "delivered": {
+                    "food": 1294,
+                    "gold": 1340,
+                    "wood": 1450
+                  },
+                  "farm_damage": 3348.0,
+                  "producer_damage": 2850,
+                  "siege_damage": 11263.0,
+                  "siege_to_producer": 2850,
+                  "trained": 17,
+                  "view": null
+                },
+                "trained_land_siege": 10,
+                "workers": 26
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 50,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  649,
+                  528,
+                  1573,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 750,
+                  "blocked": 34,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 11857.0,
+                  "delivered": {
+                    "food": 1930,
+                    "gold": 1677,
+                    "wood": 1311
+                  },
+                  "farm_damage": 387.0,
+                  "producer_damage": 4050.0,
+                  "siege_damage": 8713.0,
+                  "siege_to_producer": 4050.0,
+                  "trained": 26,
+                  "view": null
+                },
+                "trained_land_siege": 2,
+                "workers": 38
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  46,
+                  43,
+                  1040,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1664,
+                  "delivered": {
+                    "food": 1092,
+                    "gold": 1150,
+                    "wood": 1081
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 525,
+                  "siege_to_producer": 0,
+                  "trained": 5,
+                  "view": null
+                },
+                "trained_land_siege": 6,
+                "workers": 0
+              }
+            },
+            "run_sha256": "1958da5d80ce4482fe65979bfe63807defd22df54f3ff2ab9c43b2cd12fd0360",
+            "seed": 21,
+            "status": "win",
+            "winners": [
+              1,
+              2
+            ]
+          },
+          "coast": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 1.0,
+            "orders_in_tail": {
+              "attack_orders": 176,
+              "changed_before_fire": 61,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 33,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1
+                },
+                "producers": 3,
+                "sole_producer_hp": null,
+                "stock": [
+                  3536,
+                  141,
+                  2579,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 185,
+                  "blocked_fire_ship": 185,
+                  "blocked_water": 185,
+                  "damage": 6622.0,
+                  "delivered": {
+                    "food": 1810,
+                    "wood": 1519
+                  },
+                  "farm_damage": 4864.0,
+                  "producer_damage": 1173.0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 34,
+                  "view": null
+                },
+                "trained_land_siege": 0,
+                "workers": 22
+              },
+              "2": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 20,
+                "producer_types": {
+                  "dock": 1,
+                  "town_center": 1
+                },
+                "producers": 2,
+                "sole_producer_hp": null,
+                "stock": [
+                  2973,
+                  45,
+                  3509,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2045,
+                  "delivered": {
+                    "food": 1236,
+                    "gold": 443,
+                    "wood": 979
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 15,
+                  "view": null
+                },
+                "trained_land_siege": 0,
+                "workers": 20
+              }
+            },
+            "run_sha256": "6c72953562cf76b83c9ccab5fc947e59b5c3580630450a0de5f3de9390559552",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          },
+          "ffa": {
+            "end_s": 2688.5,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 1962,
+              "changed_before_fire": 191,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  455,
+                  82,
+                  1813,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 619,
+                  "delivered": {
+                    "food": 989,
+                    "gold": 884,
+                    "wood": 490
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 5,
+                  "siege_to_producer": 0,
+                  "trained": 19,
+                  "view": null
+                },
+                "trained_land_siege": 6,
+                "workers": 0
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  41,
+                  10,
+                  512,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1470.0,
+                  "delivered": {
+                    "food": 202,
+                    "gold": 7,
+                    "wood": 70
+                  },
+                  "farm_damage": 460.0,
+                  "producer_damage": 0,
+                  "siege_damage": 460.0,
+                  "siege_to_producer": 0,
+                  "trained": 3,
+                  "view": null
+                },
+                "trained_land_siege": 7,
+                "workers": 0
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 89,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 2,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  1126,
+                  212,
+                  339,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 4800,
+                  "blocked": 3,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 47526.0,
+                  "delivered": {
+                    "food": 2414,
+                    "gold": 1152,
+                    "wood": 2170
+                  },
+                  "farm_damage": 7973.0,
+                  "producer_damage": 12886.0,
+                  "siege_damage": 25952.0,
+                  "siege_to_producer": 12060.0,
+                  "trained": 47,
+                  "view": null
+                },
+                "trained_land_siege": 3,
+                "workers": 42
+              }
+            },
+            "run_sha256": "47b490fb4c0ed2e58042adec95d9ad40bd45965fca28a4604012c6f8e2d8a478",
+            "seed": 22,
+            "status": "win",
+            "winners": [
+              3
+            ]
+          },
+          "open": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 170,
+              "changed_before_fire": 25,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 18,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 2,
+                  "workshop": 1
+                },
+                "producers": 5,
+                "sole_producer_hp": null,
+                "stock": [
+                  2465,
+                  881,
+                  397,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 1,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2370.0,
+                  "delivered": {
+                    "food": 685,
+                    "wood": 485
+                  },
+                  "farm_damage": 1373.0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 0,
+                  "view": null
+                },
+                "trained_land_siege": 0,
+                "workers": 13
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 4,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  19,
+                  1082,
+                  29,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 6,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 243,
+                  "delivered": {
+                    "food": 363,
+                    "wood": 280
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 12,
+                  "view": null
+                },
+                "trained_land_siege": 10,
+                "workers": 4
+              }
+            },
+            "run_sha256": "99c3e67ca2abd41b30cd7536f5f43b6fb2c0e173c2c9f186616e348b37110fcc",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          }
+        },
+        "manifest_sha256": "32c5747e0acc94ef9926ca30bb9fc5cc1df9376f646338defdec3e5aeef30d73",
+        "verified": 8
+      },
+      "base": {
+        "counts": {
+          "completed_workshops": 14,
+          "damaged_producers": 6,
+          "games": 6,
+          "last_worker_only": 0,
+          "seats": 14,
+          "timeouts": 2,
+          "trained_land_siege": 85
+        },
+        "games": {
+          "2v1": {
+            "end_s": 2302.5,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 380,
+              "changed_before_fire": 56,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 35,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  39,
+                  82,
+                  261,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 1200,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 8288.0,
+                  "delivered": {
+                    "food": 1264,
+                    "gold": 1380,
+                    "wood": 1570
+                  },
+                  "farm_damage": 2429.0,
+                  "producer_damage": 4200.0,
+                  "siege_damage": 6923.0,
+                  "siege_to_producer": 4200.0,
+                  "trained": 18,
+                  "view": {
+                    "army_without_contact": 62,
+                    "decisions": 200,
+                    "factory_wood": 24,
+                    "had_factory": 200,
+                    "had_land_siege": 148,
+                    "knew_land_producer": 169,
+                    "knew_producer": 169,
+                    "last_known_wood": 3951,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 106
+                  }
+                },
+                "trained_land_siege": 11,
+                "workers": 26
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 50,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  329,
+                  293,
+                  1348,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 900,
+                  "blocked": 14,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 14105.0,
+                  "delivered": {
+                    "food": 2010,
+                    "gold": 1617,
+                    "wood": 1170
+                  },
+                  "farm_damage": 1411.0,
+                  "producer_damage": 2700,
+                  "siege_damage": 9910.0,
+                  "siege_to_producer": 2700,
+                  "trained": 31,
+                  "view": {
+                    "army_without_contact": 18,
+                    "decisions": 200,
+                    "factory_wood": 128,
+                    "had_factory": 200,
+                    "had_land_siege": 101,
+                    "knew_land_producer": 148,
+                    "knew_producer": 148,
+                    "last_known_wood": 3519,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 145
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 40
+              },
+              "3": {
+                "completed_workshops": 3,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  147,
+                  62,
+                  988,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2159,
+                  "delivered": {
+                    "food": 1075,
+                    "gold": 1162,
+                    "wood": 1280
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 635,
+                  "siege_to_producer": 0,
+                  "trained": 4,
+                  "view": {
+                    "army_without_contact": 39,
+                    "decisions": 200,
+                    "factory_wood": 33,
+                    "had_factory": 107,
+                    "had_land_siege": 143,
+                    "knew_land_producer": 0,
+                    "knew_producer": 0,
+                    "last_known_wood": 2100,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 161
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 0
+              }
+            },
+            "run_sha256": "4cc8c8dcdd4f126bb0dc38c8e940b10a2549f392e9e999a79ac17ad1477bfe65",
+            "sample_sha256": "377406016912743a4b358d411ecfb7aa3c05ba6db80943161208e192d7818b23",
+            "seed": 21,
+            "status": "win",
+            "winners": [
+              1,
+              2
+            ]
+          },
+          "coast": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 2.0,
+            "orders_in_tail": {
+              "attack_orders": 254,
+              "changed_before_fire": 67,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 25,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "stable": 1,
+                  "town_center": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  693,
+                  30,
+                  1424,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1444,
+                  "delivered": {
+                    "food": 996,
+                    "gold": 557,
+                    "wood": 950
+                  },
+                  "farm_damage": 110,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 27,
+                  "view": {
+                    "army_without_contact": 24,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1333,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 176
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 19
+              },
+              "2": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 26,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1
+                },
+                "producers": 3,
+                "sole_producer_hp": null,
+                "stock": [
+                  2889,
+                  16,
+                  2969,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1885,
+                  "delivered": {
+                    "food": 1638,
+                    "wood": 921
+                  },
+                  "farm_damage": 199,
+                  "producer_damage": 388,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 37,
+                  "view": {
+                    "army_without_contact": 8,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1233,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 192
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 22
+              }
+            },
+            "run_sha256": "35f56e5a125e389bf87c675ca3fd92da5ab148db80657cf1fd190dddfd0f9960",
+            "sample_sha256": "3e52b994b9cfca4d50423847fdc4297f33afda8bc28653a0170d619cef4ba0f9",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          },
+          "coast-extra": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.5,
+            "orders_in_tail": {
+              "attack_orders": 731,
+              "changed_before_fire": 69,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 12,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1
+                },
+                "producers": 3,
+                "sole_producer_hp": null,
+                "stock": [
+                  941,
+                  6,
+                  2566,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1980,
+                  "delivered": {
+                    "food": 417,
+                    "gold": 21
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 22,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 0,
+                    "knew_producer": 0,
+                    "last_known_wood": 4645,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 10
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 36,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "range": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 5,
+                "sole_producer_hp": null,
+                "stock": [
+                  2220,
+                  23,
+                  1069,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 5407.0,
+                  "delivered": {
+                    "food": 1745,
+                    "wood": 1487
+                  },
+                  "farm_damage": 1194.0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 53,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 0,
+                    "knew_producer": 0,
+                    "last_known_wood": 2137,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 16
+              }
+            },
+            "run_sha256": "abe900c4a2ba7c8a917615633797cfb05102ae946ffe2918d005f3e0be3c7247",
+            "sample_sha256": "2bb1ce00c86952f10a993064c95539583b8a0d8418489b245167ca27b6b536ac",
+            "seed": 843122,
+            "status": "timeout",
+            "winners": []
+          },
+          "ffa": {
+            "end_s": 3086.0,
+            "last_damage_gap_s": 1.0,
+            "orders_in_tail": {
+              "attack_orders": 2374,
+              "changed_before_fire": 302,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  85,
+                  7,
+                  330,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 11,
+                  "delivered": {},
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 2,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 14,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 14,
+                    "knew_producer": 14,
+                    "last_known_wood": 4061,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 14
+                  }
+                },
+                "trained_land_siege": 9,
+                "workers": 0
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  75,
+                  75,
+                  366,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 7,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1017,
+                  "delivered": {
+                    "food": 711,
+                    "gold": 126,
+                    "wood": 630
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 607,
+                  "siege_to_producer": 0,
+                  "trained": 18,
+                  "view": {
+                    "army_without_contact": 22,
+                    "decisions": 185,
+                    "factory_wood": 0,
+                    "had_factory": 145,
+                    "had_land_siege": 75,
+                    "knew_land_producer": 185,
+                    "knew_producer": 185,
+                    "last_known_wood": 2795,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 148
+                  }
+                },
+                "trained_land_siege": 16,
+                "workers": 0
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 89,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 2,
+                  "town_center": 2,
+                  "workshop": 1
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  2758,
+                  442,
+                  74,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 2400,
+                  "blocked": 2,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 40082.0,
+                  "delivered": {
+                    "food": 2858,
+                    "gold": 340,
+                    "wood": 2576
+                  },
+                  "farm_damage": 7200.0,
+                  "producer_damage": 9300.0,
+                  "siege_damage": 10563.0,
+                  "siege_to_producer": 5895.0,
+                  "trained": 16,
+                  "view": {
+                    "army_without_contact": 19,
+                    "decisions": 200,
+                    "factory_wood": 167,
+                    "had_factory": 200,
+                    "had_land_siege": 200,
+                    "knew_land_producer": 66,
+                    "knew_producer": 66,
+                    "last_known_wood": 1870,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 181
+                  }
+                },
+                "trained_land_siege": 5,
+                "workers": 42
+              }
+            },
+            "run_sha256": "61884e9135fee5294e7905a3802e0f9ead7925024181f1f1fbbb50a963cfed5c",
+            "sample_sha256": "0b14bcc1bc39fecffb1b9ee1f48f59368099d50bd2a54a795af7ca332509ed79",
+            "seed": 22,
+            "status": "win",
+            "winners": [
+              3
+            ]
+          },
+          "open": {
+            "end_s": 3171.5,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 420,
+              "changed_before_fire": 79,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 55,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 2,
+                  "workshop": 1
+                },
+                "producers": 9,
+                "sole_producer_hp": null,
+                "stock": [
+                  1440,
+                  411,
+                  526,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 2400,
+                  "blocked": 535,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 17445.0,
+                  "delivered": {
+                    "food": 2149,
+                    "gold": 960,
+                    "wood": 1905
+                  },
+                  "farm_damage": 1050.0,
+                  "producer_damage": 7019.0,
+                  "siege_damage": 11165.0,
+                  "siege_to_producer": 6974.0,
+                  "trained": 22,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 138,
+                    "had_factory": 200,
+                    "had_land_siege": 188,
+                    "knew_land_producer": 136,
+                    "knew_producer": 136,
+                    "last_known_wood": 0,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 7,
+                "workers": 42
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  117,
+                  21,
+                  324,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1325,
+                  "delivered": {
+                    "food": 366
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 6,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 199,
+                    "factory_wood": 0,
+                    "had_factory": 28,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 199,
+                    "knew_producer": 199,
+                    "last_known_wood": 1220,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 197
+                  }
+                },
+                "trained_land_siege": 12,
+                "workers": 0
+              }
+            },
+            "run_sha256": "4c5ef04da031815ea09889024c18172c970125513f0de7c1087a0a4a49edad04",
+            "sample_sha256": "0d65c7d67ded9b5cad2b9a0dd56ded4495b9f90b0e110b9dd88183be7367c27f",
+            "seed": 9,
+            "status": "win",
+            "winners": [
+              1
+            ]
+          },
+          "open-extra": {
+            "end_s": 3372.0,
+            "last_damage_gap_s": 0.5,
+            "orders_in_tail": {
+              "attack_orders": 179,
+              "changed_before_fire": 19,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 50,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  4284,
+                  57,
+                  326,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 468,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 22326.0,
+                  "delivered": {
+                    "food": 2945,
+                    "wood": 534
+                  },
+                  "farm_damage": 6240.0,
+                  "producer_damage": 1650,
+                  "siege_damage": 18108.0,
+                  "siege_to_producer": 1650,
+                  "trained": 0,
+                  "view": {
+                    "army_without_contact": 94,
+                    "decisions": 200,
+                    "factory_wood": 32,
+                    "had_factory": 200,
+                    "had_land_siege": 200,
+                    "knew_land_producer": 10,
+                    "knew_producer": 10,
+                    "last_known_wood": 0,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 106
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 39
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  266,
+                  61,
+                  51,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 0,
+                  "delivered": {
+                    "food": 135
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 0,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1123,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 92
+                  }
+                },
+                "trained_land_siege": 13,
+                "workers": 0
+              }
+            },
+            "run_sha256": "662ffc543c9a20041d58c94e5c32196cd6d0b02723bbae78dff42f0a8464cc3a",
+            "sample_sha256": "c27a957d97b594f486ba62fc0637534bbaa009cf23e4c9a392acfc16bf2b55b0",
+            "seed": 843121,
+            "status": "win",
+            "winners": [
+              1
+            ]
+          }
+        },
+        "mirrors": {
+          "coast": {
+            "first_diff": null,
+            "run_sha256": "3e63b4fbc8d6cbbc0384953650035c6952056e2e028bc6a9bf7bda8b7db53388",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "3e52b994b9cfca4d50423847fdc4297f33afda8bc28653a0170d619cef4ba0f9"
+          },
+          "coast-extra": {
+            "first_diff": null,
+            "run_sha256": "e0aa9107afa522d36d5fe2fbb98142c28db13a21ae25697de37e26abcdb747ee",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "2bb1ce00c86952f10a993064c95539583b8a0d8418489b245167ca27b6b536ac"
+          },
+          "open": {
+            "first_diff": null,
+            "run_sha256": "0c5932250801acb6f65ccf3e7f4719f6ffa960e5cf1bced44aa491d4ab807bbb",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "0d65c7d67ded9b5cad2b9a0dd56ded4495b9f90b0e110b9dd88183be7367c27f"
+          },
+          "open-extra": {
+            "first_diff": null,
+            "run_sha256": "3a6495eba13fad5e4b5d6539a4853b4b59030fd788237a1d280e9479363df036",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "c27a957d97b594f486ba62fc0637534bbaa009cf23e4c9a392acfc16bf2b55b0"
+          }
+        }
+      },
+      "reserve": {
+        "counts": {
+          "completed_workshops": 14,
+          "damaged_producers": 7,
+          "games": 6,
+          "last_worker_only": 0,
+          "seats": 14,
+          "timeouts": 4,
+          "trained_land_siege": 77
+        },
+        "games": {
+          "2v1": {
+            "end_s": 2424.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 455,
+              "changed_before_fire": 91,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 38,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 5,
+                "sole_producer_hp": null,
+                "stock": [
+                  29,
+                  212,
+                  121,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 2400,
+                  "blocked": 7,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 17354.0,
+                  "delivered": {
+                    "food": 1204,
+                    "gold": 1390,
+                    "wood": 1600
+                  },
+                  "farm_damage": 5290.0,
+                  "producer_damage": 2907,
+                  "siege_damage": 15427.0,
+                  "siege_to_producer": 2853,
+                  "trained": 22,
+                  "view": {
+                    "army_without_contact": 24,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 166,
+                    "knew_land_producer": 154,
+                    "knew_producer": 154,
+                    "last_known_wood": 3508,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 161
+                  }
+                },
+                "trained_land_siege": 12,
+                "workers": 26
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 50,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 2,
+                  "workshop": 1
+                },
+                "producers": 9,
+                "sole_producer_hp": null,
+                "stock": [
+                  867,
+                  28,
+                  1765,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 7654.0,
+                  "delivered": {
+                    "food": 2173,
+                    "gold": 1409,
+                    "wood": 1270
+                  },
+                  "farm_damage": 480.0,
+                  "producer_damage": 2793.0,
+                  "siege_damage": 2721,
+                  "siege_to_producer": 2271,
+                  "trained": 18,
+                  "view": {
+                    "army_without_contact": 19,
+                    "decisions": 200,
+                    "factory_wood": 170,
+                    "had_factory": 200,
+                    "had_land_siege": 71,
+                    "knew_land_producer": 154,
+                    "knew_producer": 154,
+                    "last_known_wood": 3015,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 158
+                  }
+                },
+                "trained_land_siege": 2,
+                "workers": 38
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  669,
+                  38,
+                  1934,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 9,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2444.0,
+                  "delivered": {
+                    "food": 737,
+                    "gold": 919,
+                    "wood": 791
+                  },
+                  "farm_damage": 558.0,
+                  "producer_damage": 0,
+                  "siege_damage": 696.0,
+                  "siege_to_producer": 0,
+                  "trained": 12,
+                  "view": {
+                    "army_without_contact": 14,
+                    "decisions": 199,
+                    "factory_wood": 0,
+                    "had_factory": 188,
+                    "had_land_siege": 90,
+                    "knew_land_producer": 199,
+                    "knew_producer": 199,
+                    "last_known_wood": 1939,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 184
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 0
+              }
+            },
+            "run_sha256": "30614bb11cfbbe41676101ab1f1544e6ae3c9afcb6f03dca1030aea38efaeadf",
+            "sample_sha256": "77dacac17deec0d8bf6167099e02911b1c5e70792e3f65ea9f64372b3fed98ad",
+            "seed": 21,
+            "status": "win",
+            "winners": [
+              1,
+              2
+            ]
+          },
+          "coast": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 2.5,
+            "orders_in_tail": {
+              "attack_orders": 296,
+              "changed_before_fire": 82,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 28,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  585,
+                  69,
+                  2286,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 1200,
+                  "blocked": 2,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 6668.0,
+                  "delivered": {
+                    "food": 1424,
+                    "gold": 389,
+                    "wood": 1470
+                  },
+                  "farm_damage": 2196.0,
+                  "producer_damage": 1200,
+                  "siege_damage": 5194.0,
+                  "siege_to_producer": 1200,
+                  "trained": 26,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 120,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 788,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 176
+                  }
+                },
+                "trained_land_siege": 4,
+                "workers": 23
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 18,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  2509,
+                  9,
+                  1974,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1682,
+                  "delivered": {
+                    "food": 1355,
+                    "wood": 470
+                  },
+                  "farm_damage": 273,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 23,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 884,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 15
+              }
+            },
+            "run_sha256": "bb91b9990f7c649498d6a1d123a272456e8d6bc3ad8976f973f89241647bbff8",
+            "sample_sha256": "8cff8f6672a2aefb4af7677924670730339160ff3f1578faed764acde04788ce",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          },
+          "coast-extra": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 538,
+              "changed_before_fire": 85,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 10,
+                "producer_types": {
+                  "barracks": 1
+                },
+                "producers": 1,
+                "sole_producer_hp": null,
+                "stock": [
+                  785,
+                  21,
+                  2792,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1510,
+                  "delivered": {
+                    "food": 423,
+                    "gold": 58
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 22,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 0,
+                    "knew_producer": 0,
+                    "last_known_wood": 3514,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 194
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 9
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 61,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "range": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 5,
+                "sole_producer_hp": null,
+                "stock": [
+                  4057,
+                  61,
+                  656,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 2400,
+                  "blocked": 2,
+                  "blocked_fire_ship": 2,
+                  "blocked_water": 2,
+                  "damage": 13436.0,
+                  "delivered": {
+                    "food": 2331,
+                    "gold": 22,
+                    "wood": 2780
+                  },
+                  "farm_damage": 1721.0,
+                  "producer_damage": 4200,
+                  "siege_damage": 6587.0,
+                  "siege_to_producer": 2396,
+                  "trained": 50,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 129,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 857,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 32
+              }
+            },
+            "run_sha256": "2b9173acff4d492f7d124ca3766c9c410c605a9b1eeb399da80a7b946cd3fe8a",
+            "sample_sha256": "d1aa6d0baaca0fd33ed1268c6ac81e70dd6048bd1143698fccfabc39617c0ec1",
+            "seed": 843122,
+            "status": "timeout",
+            "winners": []
+          },
+          "ffa": {
+            "end_s": 2695.5,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 1828,
+              "changed_before_fire": 291,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  1774,
+                  7,
+                  1826,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 457,
+                  "delivered": {
+                    "food": 1575,
+                    "gold": 945,
+                    "wood": 582
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 24,
+                  "siege_to_producer": 0,
+                  "trained": 7,
+                  "view": {
+                    "army_without_contact": 114,
+                    "decisions": 194,
+                    "factory_wood": 3,
+                    "had_factory": 181,
+                    "had_land_siege": 134,
+                    "knew_land_producer": 0,
+                    "knew_producer": 0,
+                    "last_known_wood": 1877,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 80
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 0
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  52,
+                  155,
+                  682,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 438,
+                  "delivered": {
+                    "food": 183,
+                    "gold": 72,
+                    "wood": 120
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 3,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 84,
+                    "factory_wood": 0,
+                    "had_factory": 15,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 84,
+                    "knew_producer": 84,
+                    "last_known_wood": 5711,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 83
+                  }
+                },
+                "trained_land_siege": 8,
+                "workers": 0
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 85,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 2,
+                  "town_center": 2,
+                  "workshop": 1
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  1778,
+                  562,
+                  656,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 4650,
+                  "blocked": 17,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 52802.0,
+                  "delivered": {
+                    "food": 2628,
+                    "gold": 1166,
+                    "wood": 2650
+                  },
+                  "farm_damage": 10408.0,
+                  "producer_damage": 13050.0,
+                  "siege_damage": 26976.0,
+                  "siege_to_producer": 12631.0,
+                  "trained": 41,
+                  "view": {
+                    "army_without_contact": 6,
+                    "decisions": 200,
+                    "factory_wood": 59,
+                    "had_factory": 200,
+                    "had_land_siege": 200,
+                    "knew_land_producer": 97,
+                    "knew_producer": 97,
+                    "last_known_wood": 4298,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 194
+                  }
+                },
+                "trained_land_siege": 5,
+                "workers": 42
+              }
+            },
+            "run_sha256": "56ac053bb514ae99990b16dd8d4c8ee977e51cdc367bf971315564e09c51eaa1",
+            "sample_sha256": "3585edfd218c2014fe64bd334ebba6c5f87e48d181c074a602fe4b760be7e65a",
+            "seed": 22,
+            "status": "win",
+            "winners": [
+              3
+            ]
+          },
+          "open": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 115,
+              "changed_before_fire": 25,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 40,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  3836,
+                  20,
+                  1329,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 4793.0,
+                  "delivered": {
+                    "food": 2974,
+                    "gold": 780
+                  },
+                  "farm_damage": 883.0,
+                  "producer_damage": 1658,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 14,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 102,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 0,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 34
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 28,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 5,
+                "sole_producer_hp": null,
+                "stock": [
+                  309,
+                  12,
+                  44,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 930,
+                  "delivered": {
+                    "food": 1288
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 21,
+                  "view": {
+                    "army_without_contact": 10,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 0,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 190
+                  }
+                },
+                "trained_land_siege": 13,
+                "workers": 28
+              }
+            },
+            "run_sha256": "e7bd3731984ad62b6a4372fa39d7ce605aff2eebe6531d1b50df6104a8ba34d3",
+            "sample_sha256": "bd52241e92b28e872fbeb9c5c5cfaea804713516ea1d4c38619c2ed52304ad8b",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          },
+          "open-extra": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 177,
+              "changed_before_fire": 52,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 19,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  52,
+                  528,
+                  595,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 3106.7,
+                  "delivered": {
+                    "food": 1460,
+                    "wood": 200
+                  },
+                  "farm_damage": 232,
+                  "producer_damage": 799.7,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 46,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 200,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 359,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 13
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 7,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  24,
+                  54,
+                  11,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2428,
+                  "delivered": {
+                    "food": 297,
+                    "wood": 34
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 9,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 87,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 2239,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 15,
+                "workers": 7
+              }
+            },
+            "run_sha256": "761d6078a62c0c8b2da2f7413b47633f04b584d8520f10a80b3d41f37a4312c8",
+            "sample_sha256": "e67c81b005ca3bb2c3b2b095ccc816f26a23ea5c6ba22ae93faf9bccd8a1c1b6",
+            "seed": 843121,
+            "status": "timeout",
+            "winners": []
+          }
+        },
+        "mirrors": {
+          "coast": {
+            "first_diff": null,
+            "run_sha256": "dd5d86d16b7d084afd3f29f76233cef50d982a48a24528ee7bcef7264d44b5d5",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "8cff8f6672a2aefb4af7677924670730339160ff3f1578faed764acde04788ce"
+          },
+          "coast-extra": {
+            "first_diff": null,
+            "run_sha256": "007e398d9f7c033f545c97eee86069a77934002b1e910e01e4cceffb3c708829",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "d1aa6d0baaca0fd33ed1268c6ac81e70dd6048bd1143698fccfabc39617c0ec1"
+          },
+          "open": {
+            "first_diff": null,
+            "run_sha256": "06c047d21e2e303a20f4f7e2c849539f4709c1541f08239efb038324a3fa3268",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "bd52241e92b28e872fbeb9c5c5cfaea804713516ea1d4c38619c2ed52304ad8b"
+          },
+          "open-extra": {
+            "first_diff": null,
+            "run_sha256": "55c77f833f589a6841ae352810bb84d69e1f6376d35498d876fc8f77f5d661a0",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "e67c81b005ca3bb2c3b2b095ccc816f26a23ea5c6ba22ae93faf9bccd8a1c1b6"
+          }
+        }
+      }
+    },
+    "reference": {
+      "archive04": {
+        "counts": {
+          "completed_workshops": 10,
+          "damaged_producers": 5,
+          "games": 4,
+          "last_worker_only": 0,
+          "seats": 10,
+          "timeouts": 2,
+          "trained_land_siege": 50
+        },
+        "games": {
+          "2v1": {
+            "end_s": 2743.5,
+            "last_damage_gap_s": 1.0,
+            "orders_in_tail": {
+              "attack_orders": 1234,
+              "changed_before_fire": 135,
+              "same_before_fire": 2
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  9,
+                  127,
+                  902,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 0,
+                  "delivered": {},
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 0,
+                  "view": null
+                },
+                "trained_land_siege": 1,
+                "workers": 0
+              },
+              "2": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 83,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 2
+                },
+                "producers": 9,
+                "sole_producer_hp": null,
+                "stock": [
+                  923,
+                  51,
+                  29,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 2400,
+                  "blocked": 27,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 28800.062,
+                  "delivered": {
+                    "food": 2425,
+                    "gold": 638,
+                    "wood": 1597
+                  },
+                  "farm_damage": 1600,
+                  "producer_damage": 13388.062,
+                  "siege_damage": 6475,
+                  "siege_to_producer": 5952,
+                  "trained": 50,
+                  "view": null
+                },
+                "trained_land_siege": 3,
+                "workers": 42
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  23,
+                  197,
+                  687,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 2,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2004,
+                  "delivered": {
+                    "food": 704,
+                    "gold": 821,
+                    "wood": 960
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 508,
+                  "siege_damage": 527,
+                  "siege_to_producer": 508,
+                  "trained": 21,
+                  "view": null
+                },
+                "trained_land_siege": 11,
+                "workers": 0
+              }
+            },
+            "run_sha256": "12cb230859aeab3871788e3600ae702480318024085e5e50e7cd68d60fb27289",
+            "seed": 21,
+            "status": "win",
+            "winners": [
+              1,
+              2
+            ]
+          },
+          "coast": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 9.0,
+            "orders_in_tail": {
+              "attack_orders": 473,
+              "changed_before_fire": 148,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 25,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "stable": 1,
+                  "town_center": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  26,
+                  95,
+                  26,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 263,
+                  "blocked_fire_ship": 263,
+                  "blocked_water": 263,
+                  "damage": 3350,
+                  "delivered": {
+                    "food": 1340,
+                    "wood": 1179
+                  },
+                  "farm_damage": 1217,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 50,
+                  "view": null
+                },
+                "trained_land_siege": 0,
+                "workers": 21
+              },
+              "2": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 14,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1
+                },
+                "producers": 3,
+                "sole_producer_hp": null,
+                "stock": [
+                  1020,
+                  7,
+                  2806,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 3242,
+                  "delivered": {
+                    "food": 936,
+                    "gold": 329,
+                    "wood": 226
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 29,
+                  "view": null
+                },
+                "trained_land_siege": 0,
+                "workers": 12
+              }
+            },
+            "run_sha256": "1286a58f365cf32d073abc318d4ee2b8266c48f36e3376b04f1ccb7fcf50cfa8",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          },
+          "ffa": {
+            "end_s": 3105.5,
+            "last_damage_gap_s": 1.0,
+            "orders_in_tail": {
+              "attack_orders": 1484,
+              "changed_before_fire": 183,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 66,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  1089,
+                  439,
+                  481,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 2400,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 22545.0,
+                  "delivered": {
+                    "food": 1554,
+                    "gold": 631,
+                    "wood": 2172
+                  },
+                  "farm_damage": 3600,
+                  "producer_damage": 6900.0,
+                  "siege_damage": 10924.0,
+                  "siege_to_producer": 6768.0,
+                  "trained": 16,
+                  "view": null
+                },
+                "trained_land_siege": 8,
+                "workers": 32
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  71,
+                  17,
+                  416,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 5,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1068,
+                  "delivered": {
+                    "food": 642,
+                    "gold": 386,
+                    "wood": 600
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 762,
+                  "siege_damage": 779,
+                  "siege_to_producer": 762,
+                  "trained": 15,
+                  "view": null
+                },
+                "trained_land_siege": 15,
+                "workers": 0
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  703,
+                  140,
+                  1848,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 0,
+                  "delivered": {},
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 0,
+                  "view": null
+                },
+                "trained_land_siege": 0,
+                "workers": 0
+              }
+            },
+            "run_sha256": "70d9d4007afa2ccf9a79450b9f54566020ce3e1b8159910c9c75823b1a6c16fb",
+            "seed": 22,
+            "status": "win",
+            "winners": [
+              1
+            ]
+          },
+          "open": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.5,
+            "orders_in_tail": {
+              "attack_orders": 182,
+              "changed_before_fire": 35,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 6,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  451,
+                  19,
+                  64,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 4391,
+                  "delivered": {
+                    "food": 120
+                  },
+                  "farm_damage": 895,
+                  "producer_damage": 1229,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 5,
+                  "view": null
+                },
+                "trained_land_siege": 0,
+                "workers": 1
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 1,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 6,
+                "sole_producer_hp": null,
+                "stock": [
+                  1,
+                  34,
+                  79,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 454,
+                  "delivered": {
+                    "food": 225,
+                    "wood": 163
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 7,
+                  "view": null
+                },
+                "trained_land_siege": 12,
+                "workers": 1
+              }
+            },
+            "run_sha256": "ec625d8fa470bacde9232075fd45c363085cf80444c471f94817cae8dd77622e",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          }
+        },
+        "manifest_sha256": "4c4850ee769857b638a9e2e42ef4278fe93c94eb8775c92ab3a1f551ccd58269",
+        "verified": 8
+      },
+      "base": {
+        "counts": {
+          "completed_workshops": 16,
+          "damaged_producers": 6,
+          "games": 6,
+          "last_worker_only": 0,
+          "seats": 14,
+          "timeouts": 5,
+          "trained_land_siege": 56
+        },
+        "games": {
+          "2v1": {
+            "end_s": 2224.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 608,
+              "changed_before_fire": 85,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 24,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  424,
+                  48,
+                  1361,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 2688.88,
+                  "blocked": 2,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 7890.88,
+                  "delivered": {
+                    "food": 1089,
+                    "gold": 1190,
+                    "wood": 1131
+                  },
+                  "farm_damage": 1196,
+                  "producer_damage": 5388.88,
+                  "siege_damage": 6047.88,
+                  "siege_to_producer": 5388.88,
+                  "trained": 13,
+                  "view": {
+                    "army_without_contact": 9,
+                    "decisions": 200,
+                    "factory_wood": 12,
+                    "had_factory": 200,
+                    "had_land_siege": 136,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 4817,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 185
+                  }
+                },
+                "trained_land_siege": 7,
+                "workers": 22
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 71,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  44,
+                  13,
+                  861,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 10906.0,
+                  "delivered": {
+                    "food": 1926,
+                    "gold": 1745,
+                    "wood": 1801
+                  },
+                  "farm_damage": 1663,
+                  "producer_damage": 3300.0,
+                  "siege_damage": 3360.0,
+                  "siege_to_producer": 2169.0,
+                  "trained": 44,
+                  "view": {
+                    "army_without_contact": 89,
+                    "decisions": 200,
+                    "factory_wood": 126,
+                    "had_factory": 200,
+                    "had_land_siege": 75,
+                    "knew_land_producer": 59,
+                    "knew_producer": 59,
+                    "last_known_wood": 3566,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 111
+                  }
+                },
+                "trained_land_siege": 2,
+                "workers": 37
+              },
+              "3": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  887,
+                  12,
+                  1041,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 3442.0,
+                  "delivered": {
+                    "food": 1001,
+                    "gold": 1020,
+                    "wood": 1120
+                  },
+                  "farm_damage": 132,
+                  "producer_damage": 1016,
+                  "siege_damage": 1016,
+                  "siege_to_producer": 1016,
+                  "trained": 19,
+                  "view": {
+                    "army_without_contact": 11,
+                    "decisions": 178,
+                    "factory_wood": 47,
+                    "had_factory": 146,
+                    "had_land_siege": 42,
+                    "knew_land_producer": 178,
+                    "knew_producer": 178,
+                    "last_known_wood": 4550,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 167
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 0
+              }
+            },
+            "run_sha256": "092a909323230bce423dcee940834dec2a37a5a4a99e3afb9429e9cc5f1fb11f",
+            "sample_sha256": "811eb6f9d678be09adae825114208853306f148a226a015873a857e9c52222bd",
+            "seed": 21,
+            "status": "win",
+            "winners": [
+              1,
+              2
+            ]
+          },
+          "coast": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 3.0,
+            "orders_in_tail": {
+              "attack_orders": 287,
+              "changed_before_fire": 60,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 24,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "stable": 1,
+                  "town_center": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  1356,
+                  11,
+                  598,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 31,
+                  "blocked_fire_ship": 31,
+                  "blocked_water": 31,
+                  "damage": 3334,
+                  "delivered": {
+                    "food": 1762,
+                    "gold": 185,
+                    "wood": 1489
+                  },
+                  "farm_damage": 966,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 34,
+                  "view": {
+                    "army_without_contact": 2,
+                    "decisions": 200,
+                    "factory_wood": 1,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 2001,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 198
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 22
+              },
+              "2": {
+                "completed_workshops": 0,
+                "last_worker_only": false,
+                "mobile": 13,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1
+                },
+                "producers": 3,
+                "sole_producer_hp": null,
+                "stock": [
+                  600,
+                  17,
+                  2753,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2384,
+                  "delivered": {
+                    "food": 703,
+                    "gold": 300,
+                    "wood": 230
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 28,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 2517,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 197
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 12
+              }
+            },
+            "run_sha256": "47814be58d5e8ee55864333a926495d03ba06ca8068dd2215b6fc69e21907133",
+            "sample_sha256": "d10ea5620e213cb1e834c10279d83e0b4d156fc4fe153dcf36a0c512c3302e36",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          },
+          "coast-extra": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 120,
+              "changed_before_fire": 28,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 43,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "stable": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 5,
+                "sole_producer_hp": null,
+                "stock": [
+                  12,
+                  14,
+                  360,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 72,
+                  "blocked_fire_ship": 70,
+                  "blocked_water": 70,
+                  "damage": 3706,
+                  "delivered": {
+                    "food": 1440,
+                    "gold": 701,
+                    "wood": 1322
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 1962,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 36,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 10,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 2100,
+                    "peak_sheltered_workers": 7,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 1,
+                "workers": 24
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 4,
+                "producer_types": {
+                  "barracks": 1,
+                  "town_center": 1
+                },
+                "producers": 2,
+                "sole_producer_hp": null,
+                "stock": [
+                  29,
+                  6,
+                  1272,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1561,
+                  "delivered": {
+                    "food": 90,
+                    "gold": 53,
+                    "wood": 90
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 2,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 5039,
+                    "peak_sheltered_workers": 5,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 4
+              }
+            },
+            "run_sha256": "ce20445066524da11387a54fd6d6db09f8be21d40b357af993b77231d331f3ac",
+            "sample_sha256": "1e3e684a34ed7e26d7516a5ebcdbd435219b3ee436c2b02d9b7aae286ee3421c",
+            "seed": 843122,
+            "status": "timeout",
+            "winners": []
+          },
+          "ffa": {
+            "end_s": 3300.0,
+            "last_damage_gap_s": 1.0,
+            "orders_in_tail": {
+              "attack_orders": 222,
+              "changed_before_fire": 23,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 23,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 1,
+                  "workshop": 1
+                },
+                "producers": 3,
+                "sole_producer_hp": null,
+                "stock": [
+                  2135,
+                  167,
+                  40,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1887,
+                  "delivered": {
+                    "food": 1233,
+                    "wood": 1880
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 0,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 33,
+                    "had_factory": 50,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 0,
+                    "knew_producer": 0,
+                    "last_known_wood": 384,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 19
+              },
+              "2": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 23,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 2
+                },
+                "producers": 6,
+                "sole_producer_hp": null,
+                "stock": [
+                  184,
+                  682,
+                  41,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 1,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 15928.0,
+                  "delivered": {
+                    "food": 1690,
+                    "wood": 1700
+                  },
+                  "farm_damage": 3600,
+                  "producer_damage": 6924.0,
+                  "siege_damage": 15443.0,
+                  "siege_to_producer": 6924.0,
+                  "trained": 25,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 119,
+                    "had_factory": 200,
+                    "had_land_siege": 168,
+                    "knew_land_producer": 144,
+                    "knew_producer": 144,
+                    "last_known_wood": 1053,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 15,
+                "workers": 23
+              },
+              "3": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 4,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  394,
+                  5,
+                  2336,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 0,
+                  "delivered": {},
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 0,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 3705,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 0,
+                "workers": 4
+              }
+            },
+            "run_sha256": "a036824b64646efc4e6b4f6601b4586177f83e1cd86ca9bcfd67fcc890f09989",
+            "sample_sha256": "cb206e8cd4a6b82a3d1b54c696a0630934e2060361d38ebd29d03a2685fabb8e",
+            "seed": 22,
+            "status": "timeout",
+            "winners": []
+          },
+          "open": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 39,
+              "changed_before_fire": 17,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 11,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  49,
+                  20,
+                  389,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 14,
+                  "blocked": 1,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1325,
+                  "delivered": {
+                    "food": 1122,
+                    "gold": 600,
+                    "wood": 234
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 1229,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 28,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1786,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 1,
+                "workers": 7
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 6,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 1,
+                  "town_center": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  46,
+                  59,
+                  64,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1619,
+                  "delivered": {
+                    "food": 60,
+                    "gold": 19,
+                    "wood": 27
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 1,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 10,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 3302,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 9,
+                "workers": 6
+              }
+            },
+            "run_sha256": "71c3020b1e1627aa87c246e828376792265f5a82f0381d0790f4a4439181868a",
+            "sample_sha256": "05cf621302dfdd87abbb99c62db53f9b1bdbd38d8b79e96ef7c890dc3125cb55",
+            "seed": 9,
+            "status": "timeout",
+            "winners": []
+          },
+          "open-extra": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 58.5,
+            "orders_in_tail": {
+              "attack_orders": 127,
+              "changed_before_fire": 53,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 2,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  15,
+                  6,
+                  578,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 363,
+                  "delivered": {
+                    "food": 236,
+                    "gold": 156,
+                    "wood": 20
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 6,
+                  "view": {
+                    "army_without_contact": 17,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1213,
+                    "peak_sheltered_workers": 5,
+                    "saw_enemy": 130
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 2
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 7,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 1,
+                  "workshop": 1
+                },
+                "producers": 3,
+                "sole_producer_hp": null,
+                "stock": [
+                  23,
+                  5,
+                  71,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 665,
+                  "delivered": {
+                    "food": 170,
+                    "gold": 20,
+                    "wood": 240
+                  },
+                  "farm_damage": 140,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 8,
+                  "view": {
+                    "army_without_contact": 57,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1162,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 130
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 2
+              }
+            },
+            "run_sha256": "ae6a73d96a48cc642bc40024c633fec61de66880549f39e56b36be961e43bb85",
+            "sample_sha256": "3a4bc835ac644d26aad50597f0ac6973225f30ecc75a3b44f9236635d7814841",
+            "seed": 843121,
+            "status": "timeout",
+            "winners": []
+          }
+        },
+        "mirrors": {
+          "coast": {
+            "first_diff": null,
+            "run_sha256": "b17f13976e27939d1ca8c6c40e9f164c19682b29b6139e0603019d0013602fa3",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "d10ea5620e213cb1e834c10279d83e0b4d156fc4fe153dcf36a0c512c3302e36"
+          },
+          "coast-extra": {
+            "first_diff": null,
+            "run_sha256": "346332328236f9bc68fb58415b31a199b7f68266c8c12f905457b74e27d784cd",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "1e3e684a34ed7e26d7516a5ebcdbd435219b3ee436c2b02d9b7aae286ee3421c"
+          },
+          "open": {
+            "first_diff": null,
+            "run_sha256": "07177625c6b293986d12f09cb55a433b8a0f122b5808aadb7a9e55fdf3b739c0",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "05cf621302dfdd87abbb99c62db53f9b1bdbd38d8b79e96ef7c890dc3125cb55"
+          },
+          "open-extra": {
+            "first_diff": null,
+            "run_sha256": "7caefa0ed168039b92fdc1b19a85b803113ea3b8cb9188c63b37b23701d576bb",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "3a4bc835ac644d26aad50597f0ac6973225f30ecc75a3b44f9236635d7814841"
+          }
+        }
+      },
+      "reserve": {
+        "counts": {
+          "completed_workshops": 20,
+          "damaged_producers": 9,
+          "games": 6,
+          "last_worker_only": 0,
+          "seats": 14,
+          "timeouts": 2,
+          "trained_land_siege": 65
+        },
+        "games": {
+          "2v1": {
+            "end_s": 2077.5,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 319,
+              "changed_before_fire": 39,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 26,
+                "producer_types": {
+                  "barracks": 1,
+                  "stable": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  992,
+                  192,
+                  1501,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 2400,
+                  "blocked": 4,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 20023.0,
+                  "delivered": {
+                    "food": 1287,
+                    "gold": 1131,
+                    "wood": 1220
+                  },
+                  "farm_damage": 2351,
+                  "producer_damage": 11966.0,
+                  "siege_damage": 19518.0,
+                  "siege_to_producer": 11806.0,
+                  "trained": 13,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 90,
+                    "had_factory": 199,
+                    "had_land_siege": 187,
+                    "knew_land_producer": 157,
+                    "knew_producer": 157,
+                    "last_known_wood": 5234,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 22
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 54,
+                "producer_types": {
+                  "barracks": 2,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  524,
+                  193,
+                  1246,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 8,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1223,
+                  "delivered": {
+                    "food": 1906,
+                    "gold": 1810,
+                    "wood": 1831
+                  },
+                  "farm_damage": 49,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 15,
+                  "view": {
+                    "army_without_contact": 127,
+                    "decisions": 200,
+                    "factory_wood": 189,
+                    "had_factory": 200,
+                    "had_land_siege": 25,
+                    "knew_land_producer": 0,
+                    "knew_producer": 0,
+                    "last_known_wood": 4124,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 73
+                  }
+                },
+                "trained_land_siege": 2,
+                "workers": 37
+              },
+              "3": {
+                "completed_workshops": 3,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  829,
+                  107,
+                  1326,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 375,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2951,
+                  "delivered": {
+                    "food": 1074,
+                    "gold": 1130,
+                    "wood": 1430
+                  },
+                  "farm_damage": 400,
+                  "producer_damage": 1494,
+                  "siege_damage": 2029,
+                  "siege_to_producer": 1494,
+                  "trained": 4,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 38,
+                    "had_factory": 66,
+                    "had_land_siege": 35,
+                    "knew_land_producer": 193,
+                    "knew_producer": 193,
+                    "last_known_wood": 4712,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 0
+              }
+            },
+            "run_sha256": "23696905463c2cf9d499856041447202bca0eebb7e602629985e177749d97ba7",
+            "sample_sha256": "afaacedf01805d6155e66b41613824a75c6b521f217916fc147d4d3f271d62fa",
+            "seed": 21,
+            "status": "win",
+            "winners": [
+              1,
+              2
+            ]
+          },
+          "coast": {
+            "end_s": 2822.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 519,
+              "changed_before_fire": 90,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 55,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "stable": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 5,
+                "sole_producer_hp": null,
+                "stock": [
+                  91,
+                  51,
+                  74,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 650,
+                  "blocked": 36,
+                  "blocked_fire_ship": 36,
+                  "blocked_water": 36,
+                  "damage": 20999.0,
+                  "delivered": {
+                    "food": 1545,
+                    "gold": 1480,
+                    "wood": 1870
+                  },
+                  "farm_damage": 1913,
+                  "producer_damage": 9843.0,
+                  "siege_damage": 8815.0,
+                  "siege_to_producer": 7157.0,
+                  "trained": 44,
+                  "view": {
+                    "army_without_contact": 17,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 173,
+                    "knew_land_producer": 176,
+                    "knew_producer": 200,
+                    "last_known_wood": 3912,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 183
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 26
+              },
+              "2": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  277,
+                  10,
+                  51,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1845,
+                  "delivered": {
+                    "food": 1018,
+                    "gold": 640,
+                    "wood": 835
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 26,
+                  "view": {
+                    "army_without_contact": 17,
+                    "decisions": 200,
+                    "factory_wood": 3,
+                    "had_factory": 131,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 4484,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 183
+                  }
+                },
+                "trained_land_siege": 1,
+                "workers": 0
+              }
+            },
+            "run_sha256": "b38cfcc487faebeacfb626e1d6c6c87e6c877850316856235544b1c1124b5e6b",
+            "sample_sha256": "6a2d11a1fb1d01e92be09ee9861d39b6bbf46aaf284d667cd91c9aab76329f2c",
+            "seed": 9,
+            "status": "win",
+            "winners": [
+              1
+            ]
+          },
+          "coast-extra": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 142,
+              "changed_before_fire": 28,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {
+                  "dock": 1
+                },
+                "producers": 1,
+                "sole_producer_hp": 25,
+                "stock": [
+                  18,
+                  15,
+                  451,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1108,
+                  "delivered": {
+                    "food": 226,
+                    "gold": 87,
+                    "wood": 90
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 5,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 0,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 3327,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 4,
+                "workers": 0
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 43,
+                "producer_types": {
+                  "barracks": 1,
+                  "dock": 1,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 4,
+                "sole_producer_hp": null,
+                "stock": [
+                  1222,
+                  43,
+                  1914,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 400,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 12055,
+                  "delivered": {
+                    "food": 2060,
+                    "gold": 465,
+                    "wood": 1527
+                  },
+                  "farm_damage": 845,
+                  "producer_damage": 4748,
+                  "siege_damage": 8187,
+                  "siege_to_producer": 2973,
+                  "trained": 38,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 160,
+                    "knew_land_producer": 167,
+                    "knew_producer": 200,
+                    "last_known_wood": 1250,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 7,
+                "workers": 32
+              }
+            },
+            "run_sha256": "d54575095bf75ec3b936fcd819ad3ea5fffd592ffc9ba6a15658b247366ace6e",
+            "sample_sha256": "3ca9c560490e8f1996c83a0c64a2dae66934c5bb92943aadada82ab8ccfdfeb2",
+            "seed": 843122,
+            "status": "timeout",
+            "winners": []
+          },
+          "ffa": {
+            "end_s": 2579.5,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 686,
+              "changed_before_fire": 112,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 58,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 2,
+                  "stable": 2,
+                  "town_center": 2,
+                  "workshop": 1
+                },
+                "producers": 8,
+                "sole_producer_hp": null,
+                "stock": [
+                  14,
+                  1027,
+                  121,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 4300,
+                  "blocked": 12,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 41103.0,
+                  "delivered": {
+                    "food": 1525,
+                    "gold": 1436,
+                    "wood": 1932
+                  },
+                  "farm_damage": 2400,
+                  "producer_damage": 18783.0,
+                  "siege_damage": 21330.0,
+                  "siege_to_producer": 16731.0,
+                  "trained": 26,
+                  "view": {
+                    "army_without_contact": 4,
+                    "decisions": 200,
+                    "factory_wood": 200,
+                    "had_factory": 200,
+                    "had_land_siege": 200,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 6676,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 196
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 32
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  18,
+                  40,
+                  882,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1920.0,
+                  "delivered": {
+                    "food": 50,
+                    "gold": 20,
+                    "wood": 40
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 1322.0,
+                  "siege_to_producer": 0,
+                  "trained": 2,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 100,
+                    "factory_wood": 0,
+                    "had_factory": 100,
+                    "had_land_siege": 26,
+                    "knew_land_producer": 100,
+                    "knew_producer": 100,
+                    "last_known_wood": 6021,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 100
+                  }
+                },
+                "trained_land_siege": 6,
+                "workers": 0
+              },
+              "3": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  40,
+                  35,
+                  642,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 500,
+                  "blocked": 8,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1507,
+                  "delivered": {
+                    "food": 184,
+                    "gold": 357,
+                    "wood": 490
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 500,
+                  "siege_damage": 1330,
+                  "siege_to_producer": 500,
+                  "trained": 9,
+                  "view": {
+                    "army_without_contact": 1,
+                    "decisions": 200,
+                    "factory_wood": 6,
+                    "had_factory": 177,
+                    "had_land_siege": 93,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 2764,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 193
+                  }
+                },
+                "trained_land_siege": 7,
+                "workers": 0
+              }
+            },
+            "run_sha256": "044d29459c9067b62e6a26c03994e5082b5eaaf907aa3ab3f61a57e9bd955b74",
+            "sample_sha256": "860b04a320a8f43d66dbd4dd0a7df49d9fae1efd687c36c8cb699e808e91c88f",
+            "seed": 22,
+            "status": "win",
+            "winners": [
+              1
+            ]
+          },
+          "open": {
+            "end_s": 2547.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 657,
+              "changed_before_fire": 168,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 82,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 6,
+                "sole_producer_hp": null,
+                "stock": [
+                  851,
+                  211,
+                  44,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 4800.0,
+                  "blocked": 7,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 26576.0,
+                  "delivered": {
+                    "food": 2194,
+                    "gold": 1130,
+                    "wood": 2489
+                  },
+                  "farm_damage": 3570,
+                  "producer_damage": 13800.0,
+                  "siege_damage": 15506.0,
+                  "siege_to_producer": 12849.0,
+                  "trained": 56,
+                  "view": {
+                    "army_without_contact": 3,
+                    "decisions": 200,
+                    "factory_wood": 121,
+                    "had_factory": 200,
+                    "had_land_siege": 181,
+                    "knew_land_producer": 152,
+                    "knew_producer": 152,
+                    "last_known_wood": 1657,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 197
+                  }
+                },
+                "trained_land_siege": 3,
+                "workers": 42
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 0,
+                "producer_types": {},
+                "producers": 0,
+                "sole_producer_hp": null,
+                "stock": [
+                  122,
+                  173,
+                  64,
+                  50
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2669,
+                  "delivered": {
+                    "food": 886,
+                    "gold": 550,
+                    "wood": 831
+                  },
+                  "farm_damage": 400,
+                  "producer_damage": 1073,
+                  "siege_damage": 1488,
+                  "siege_to_producer": 1073,
+                  "trained": 18,
+                  "view": {
+                    "army_without_contact": 3,
+                    "decisions": 200,
+                    "factory_wood": 130,
+                    "had_factory": 122,
+                    "had_land_siege": 80,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 3062,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 197
+                  }
+                },
+                "trained_land_siege": 8,
+                "workers": 0
+              }
+            },
+            "run_sha256": "3a3cf465edaf048b6b6f436eef465f3a43c68b144a5bb02852270114d02b1a4e",
+            "sample_sha256": "57e0e5487cb5698ab30f2d4aaa8aa3cfbbbadf509f6bf40dd2fc88b1ef6bba16",
+            "seed": 9,
+            "status": "win",
+            "winners": [
+              1
+            ]
+          },
+          "open-extra": {
+            "end_s": 3600.0,
+            "last_damage_gap_s": 0.0,
+            "orders_in_tail": {
+              "attack_orders": 72,
+              "changed_before_fire": 2,
+              "same_before_fire": 0
+            },
+            "players": {
+              "1": {
+                "completed_workshops": 2,
+                "last_worker_only": false,
+                "mobile": 9,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 2
+                },
+                "producers": 7,
+                "sole_producer_hp": null,
+                "stock": [
+                  37,
+                  6,
+                  206,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 10,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 2463,
+                  "delivered": {
+                    "food": 680,
+                    "gold": 222
+                  },
+                  "farm_damage": 532,
+                  "producer_damage": 33,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 15,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1163,
+                    "peak_sheltered_workers": 0,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 2,
+                "workers": 3
+              },
+              "2": {
+                "completed_workshops": 1,
+                "last_worker_only": false,
+                "mobile": 9,
+                "producer_types": {
+                  "barracks": 1,
+                  "range": 1,
+                  "stable": 2,
+                  "town_center": 1,
+                  "workshop": 1
+                },
+                "producers": 6,
+                "sole_producer_hp": null,
+                "stock": [
+                  44,
+                  20,
+                  11,
+                  150
+                ],
+                "tail": {
+                  "base_damage": 0,
+                  "blocked": 0,
+                  "blocked_fire_ship": 0,
+                  "blocked_water": 0,
+                  "damage": 1010,
+                  "delivered": {
+                    "food": 177
+                  },
+                  "farm_damage": 0,
+                  "producer_damage": 0,
+                  "siege_damage": 0,
+                  "siege_to_producer": 0,
+                  "trained": 4,
+                  "view": {
+                    "army_without_contact": 0,
+                    "decisions": 200,
+                    "factory_wood": 0,
+                    "had_factory": 200,
+                    "had_land_siege": 0,
+                    "knew_land_producer": 200,
+                    "knew_producer": 200,
+                    "last_known_wood": 1537,
+                    "peak_sheltered_workers": 8,
+                    "saw_enemy": 200
+                  }
+                },
+                "trained_land_siege": 7,
+                "workers": 9
+              }
+            },
+            "run_sha256": "4452109709c5945260007e2c8cbe29c611072109ab57098a78b002a482666db8",
+            "sample_sha256": "3ea4c7b2e944197182d06abb88c169bbac627e7c66804fdf0705a3a991bfc252",
+            "seed": 843121,
+            "status": "timeout",
+            "winners": []
+          }
+        },
+        "mirrors": {
+          "coast": {
+            "first_diff": null,
+            "run_sha256": "4f81386c737e76e91488cf31b40f90f5631558e8772789870158cb274439f5b4",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "6a2d11a1fb1d01e92be09ee9861d39b6bbf46aaf284d667cd91c9aab76329f2c"
+          },
+          "coast-extra": {
+            "first_diff": null,
+            "run_sha256": "413418e1b8e51a369cb5a6483e0058c59bfb1023e4b589628e869570586a9a33",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "3ca9c560490e8f1996c83a0c64a2dae66934c5bb92943aadada82ab8ccfdfeb2"
+          },
+          "open": {
+            "first_diff": null,
+            "run_sha256": "f98681fa3a28fc9db49821e28091ce2cfcdbf5dde9cacd33ad67c4f9a03fcb20",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "57e0e5487cb5698ab30f2d4aaa8aa3cfbbbadf509f6bf40dd2fc88b1ef6bba16"
+          },
+          "open-extra": {
+            "first_diff": null,
+            "run_sha256": "bd4571a000492ee5cfa12c2105fd4424c519c35125460b5e8de6108dd464b829",
+            "same_end_time": true,
+            "same_events": true,
+            "same_outcome": true,
+            "same_players": true,
+            "same_samples": true,
+            "sample_sha256": "3ea4c7b2e944197182d06abb88c169bbac627e7c66804fdf0705a3a991bfc252"
+          }
+        }
+      }
+    }
+  },
+  "protocol_sha256": "30232b978a3cd2f2c6d3dda17ccfb3fcc0286909962ef53acba96ebc11db929d",
+  "schema": "endgame.audit.v1",
+  "training": false
+}

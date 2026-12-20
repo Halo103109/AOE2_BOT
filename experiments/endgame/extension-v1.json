@@ -1,0 +1,28 @@
+{
+  "arm": "reserve",
+  "calibrated": false,
+  "case": "coast-extra",
+  "compared_events": 28155,
+  "cutoff_s": 3600.0,
+  "extended_end_s": 3606.0,
+  "extended_sha256": "66be714a8912c6430decfff34431f87568dd4d7ed0b5a1eb601da8185d2379f8",
+  "extended_status": "win",
+  "extended_winners": [
+    2
+  ],
+  "extension_limit_s": 600,
+  "extra_elapsed_s": 6.0,
+  "native_trials": 0,
+  "original_sha256": "d54575095bf75ec3b936fcd819ad3ea5fffd592ffc9ba6a15658b247366ace6e",
+  "original_status": "timeout",
+  "post_hoc": true,
+  "prefix": {
+    "same_events": true,
+    "same_players": true,
+    "same_tick": true,
+    "still_playing": true
+  },
+  "profile": "reference",
+  "protocol_sha256": "30232b978a3cd2f2c6d3dda17ccfb3fcc0286909962ef53acba96ebc11db929d",
+  "schema": "endgame.extension.v1"
+}
