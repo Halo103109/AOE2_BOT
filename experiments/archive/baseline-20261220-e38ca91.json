@@ -1,0 +1,166 @@
+{
+  "archive_sha256": "a4364ae9c2eb3b4c6d60319c48cd8a9323873692bbb5121d94aa8ddb47fe6ca0",
+  "format": "aoe2-study-v1",
+  "frozen_files": 69,
+  "history_sha256": "b42a70d71c53ae476b6e97a9cdd527d479a794d58aa832bda7bffb1dd571a641",
+  "known_inputs": {
+    "campaign_input": "8eaf5cc57a759c5991806047cd98f2a402cd50f6f78538cc38d064d6791e7f73",
+    "duels": "6b67af39554920a969ffc8ae3067a5a0efe43b19e29c57d910275eeca165883b",
+    "order_labels": "1402de0e0b21a81ea2e8394bf3ceee6e7165ccd35d0d3b126bf1cdf731231fcc",
+    "replication_zip": "6b4dd7bc0aee1396ea2ca0d37e14ef928f2965f9ea7afa647434e8d1670bc222",
+    "weak_labels": "71c6e43764e548b40e4e7c8d762bb2e2a885c0d740d43c5dfb275c922fc34b0c"
+  },
+  "local": {
+    "colab_zip": 9,
+    "files": 361,
+    "ipynb": 2,
+    "npz": 76,
+    "rules": 6,
+    "study_inputs": 0,
+    "teacher_materials": 36
+  },
+  "notebook_history": [
+    {
+      "revision": "19daa0598eba9c5ced97f2a9d8c8edfda6785984",
+      "sha256": "a8b9a9b3f9c19db4aafc727fa1552b62982591026630cf8c6d5b8526cf95db12"
+    },
+    {
+      "revision": "3cd91419678902698898ebc7dea4189d9f184d7c",
+      "sha256": "fc3e5e28e86581b58afb2ec468e8eae5214149afd065be75b9245b92b672545e"
+    },
+    {
+      "revision": "58e294b06db04190b2324a13283db5f8732c9fbe",
+      "sha256": "78870fc2afffe3e10e2de102a9eb5e7bfe39ce368ee0dd5417c531eb5f8aa0e1"
+    },
+    {
+      "revision": "b5ac29b205c3b097d36edc2fa4ad67f0cad5760e",
+      "sha256": "d06d0cc0df7aeb8d7f18e13dbb1e5db8bd67c07c3d1e299ccd68f842101117ab"
+    },
+    {
+      "revision": "bf3b68b222bb6eac3f690d10d3585eae20fefd54",
+      "sha256": "37729b424c6aaf9c6a4b9fb6c161f2ef6a79a3695db9fa178518cc85e3984fe4"
+    },
+    {
+      "revision": "c5fbc2a1c10dfca00d39f51b0327ccdc8151e191",
+      "sha256": "8431e66bbc2441d01816abf13f7e87596c47608e375cd2a79f57254615e33be0"
+    },
+    {
+      "revision": "e2236fe7a631f4e72ee21f62c3e518e338b10cd9",
+      "sha256": "08b4df8e60377c8d3e222e51bcd5c04b23c01c0ab4d989f12f2e40609f35c2ee"
+    },
+    {
+      "revision": "fa8136ca485c8cbeaf055b5d6843ee334f3d2d62",
+      "sha256": "f9ef0b1af1f1e2313dc8a7820f40f52bf2f08adb5ea82307a0c281349dfb9f6d"
+    }
+  ],
+  "payload_bytes": 71282946,
+  "payload_files": 823,
+  "revision": "e38ca91f2bc559ba47b76ca0efa665256ec12967",
+  "rules": {
+    "index": "0a0a57626c1d69dc5dd57314545d93abcfbc3473b851262d29625edda9b18d2a",
+    "parser": "826c03cfa27066292a4db56eee90edf7f2114641a858053a95607b607ad1579e",
+    "parser_matches": true,
+    "rules": "e606e3904b3a648214a9828cfbf596ae5aa8f0df1e23adc6d17c13e7339b6fd7",
+    "rules_match": true,
+    "verification": "70a31151638eded9b2f1c8bf7379e564827767df5a812adaf116d4548b9acfa7"
+  },
+  "runtime_sha256": "5865eb8d7f593fb35c596e1f3bdb09d2d9de1fdcff6981da400caff196786b74",
+  "studies": [
+    {
+      "archive": "matched",
+      "expected_sha256": "714a5fcf87c7a0bda23b88234f2ebf4babad50ed53f2dbee74eb36cad7a15da8",
+      "id": "raid-pilot",
+      "inputs": 1,
+      "local_sha256": "714a5fcf87c7a0bda23b88234f2ebf4babad50ed53f2dbee74eb36cad7a15da8",
+      "revision": "8902a2919a0ddca652313a7a73664b97f000fe34",
+      "seeds": 1
+    },
+    {
+      "archive": "matched",
+      "expected_sha256": "9518eee12d1eadcbdd54350f4d537da927f5f0f436de5a6ac46835281876a3c1",
+      "id": "raid-confirm",
+      "inputs": 2,
+      "local_sha256": "9518eee12d1eadcbdd54350f4d537da927f5f0f436de5a6ac46835281876a3c1",
+      "revision": "6e760e83c40553e29ea6b7fbf45df658385e0ba2",
+      "seeds": 5
+    },
+    {
+      "archive": "matched",
+      "expected_sha256": "17cc36e79da95ab40fe718821bcd36b97a98a15feecdf66e23a2f09fd39eb754",
+      "id": "raid-duration",
+      "inputs": 2,
+      "local_sha256": "17cc36e79da95ab40fe718821bcd36b97a98a15feecdf66e23a2f09fd39eb754",
+      "revision": "b762765682a65d6653870d657eacc01b52e2cc9e",
+      "seeds": 5
+    },
+    {
+      "archive": "matched",
+      "expected_sha256": "ad2b13eb517d7926cd84167fc5b547d46392802cef9ad94a0e7945e7abdb4e1d",
+      "id": "ppo-production",
+      "inputs": 8,
+      "local_sha256": "ad2b13eb517d7926cd84167fc5b547d46392802cef9ad94a0e7945e7abdb4e1d",
+      "revision": "b77f5df8db9da359e9db24d5ed76d3d527a01919",
+      "seeds": 5
+    },
+    {
+      "archive": "matched",
+      "expected_sha256": "37ea0f294c14b5693cc3a0447df185d15ee461b9b53b2c3c4142c62cc2afd16d",
+      "id": "ppo-crowd",
+      "inputs": 13,
+      "local_sha256": "37ea0f294c14b5693cc3a0447df185d15ee461b9b53b2c3c4142c62cc2afd16d",
+      "revision": "7a23cb98ce5e46f4235987cca5b18171ca2dd983",
+      "seeds": 5
+    },
+    {
+      "archive": "matched",
+      "expected_sha256": "036a3c186c27c0c078ae73b9c6f95785c6e2ae8257e07bf1b93766a6e382936f",
+      "id": "ppo-lines",
+      "inputs": 12,
+      "local_sha256": "036a3c186c27c0c078ae73b9c6f95785c6e2ae8257e07bf1b93766a6e382936f",
+      "revision": "ce1f1ab0707700f2da0bc53f7e43637966cb38d0",
+      "seeds": 5
+    },
+    {
+      "archive": "matched",
+      "expected_sha256": "3d5013930300a83ec2845b1c4adef1eeff8266ba3b2a40292a3c3b385e30657c",
+      "id": "field-stop",
+      "inputs": 15,
+      "local_sha256": "3d5013930300a83ec2845b1c4adef1eeff8266ba3b2a40292a3c3b385e30657c",
+      "revision": "602e7fd27afcd401e8b3c41d43424ed1ca54f4f5",
+      "seeds": 5
+    },
+    {
+      "archive": "matched",
+      "expected_sha256": "0f3ca2ce1892553e0ad7cba65549e76ffa3c503131c7ddd2be50046a5c152066",
+      "id": "ppo-waves",
+      "inputs": 16,
+      "local_sha256": "0f3ca2ce1892553e0ad7cba65549e76ffa3c503131c7ddd2be50046a5c152066",
+      "revision": "911ae78ecbbb7e7576be6e30fda3815dbbfd8cc2",
+      "seeds": 5
+    }
+  ],
+  "teachers": {
+    "alpha": {
+      "expected": 17,
+      "matched": 17,
+      "mismatched": 0,
+      "missing": 0
+    },
+    "index": "c4328b2f1ad1e9d3d5a854165c666633108ad57eb10af3e09342aa35f18bd8cf",
+    "labels_match_origin": true,
+    "snapshot": {
+      "expected": 17,
+      "matched": 17,
+      "mismatched": 0,
+      "missing": 0
+    },
+    "static_labels": 100
+  },
+  "tracked": {
+    "candidates": 12,
+    "data": 99,
+    "ipynb": 2,
+    "simulator": 18,
+    "training": 89
+  }
+}

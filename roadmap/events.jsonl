@@ -23,3 +23,5 @@
 {"date": "2026-12-20", "id": "ARENA-01", "state": "done", "note": "支持双方自选编成和属性科技、四种战术、狭口和水陆混编。CLI 自定义兵种已验证。", "evidence": "sim/tests/test_arena.py"}
 {"date": "2026-12-20", "id": "ARENA-02", "state": "done", "note": "实跑六组配对，验证镜像坐标、血量和损失、超时以及共享控制循环。无实机胜率含义。", "evidence": "sim/README.md"}
 {"date": "2026-12-20", "id": "SIM-04", "state": "doing", "note": "已接通队列、采集和建造，正实现多时代常规开局与通用控制器。"}
+{"date": "2026-12-20", "id": "ARCH-01", "state": "done", "note": "已归档 Git 历史、Notebook、69 份冻结输入、9 个 Colab 包、教师与环境。缺失旧环境镜像和未落盘轨迹已列明。", "evidence": "docs/study-archive.md"}
+{"date": "2026-12-20", "id": "ARCH-02", "state": "done", "note": "空目录恢复及 823 个文件的逐项校验通过。正式结果 7/7 包、35 个种子。有 49 份权重条目，本次未加载。", "evidence": "experiments/archive/baseline-20261220-e38ca91.json"}
