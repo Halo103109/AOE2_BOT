@@ -1,0 +1,1860 @@
+{
+  "mirror_checks": {
+    "castle-duel": {
+      "base": true,
+      "change": true
+    },
+    "castle-economic": {
+      "base": true,
+      "change": true
+    },
+    "castle-rotate": {
+      "base": true,
+      "change": true
+    },
+    "reference-economic": {
+      "base": true,
+      "change": true
+    }
+  },
+  "native_trials": 0,
+  "rows": [
+    {
+      "files": {
+        "base": "3205101768b107de7fb911b771b8f9d0115a04d804de38ea8945f318cadcaa9b",
+        "change": "f47a74cee69a77a289062f24aa4e762ce48842242a1bcc0f1b3e402d70556783"
+      },
+      "mirror": false,
+      "parent": "85382ec0d38bc27dc333b2d214cec26f29ff58e325b7d93c789d503bfc48626c",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": 78.0,
+            "deaths": 23,
+            "delivered": [
+              867,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 735.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              39,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 119
+            },
+            "released": 2,
+            "spent": [
+              750,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              2184,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 22.5,
+              "gather": 2881.5,
+              "idle": 14714.5,
+              "inside": 2485.5
+            },
+            "workers_lost": 19
+          },
+          "normalized_events": "a22d5e94c377480f0ecc01dd6eda74c79915b1d83fe112cf006d09be306058a4",
+          "players": "b5e23d20fc99999763e6bc534bb4c0edc0c1d273b649e44fd0f78ac5776073cc",
+          "window": {
+            "all_released_s": 78.0,
+            "deaths": 7,
+            "delivered": [
+              277,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 12
+            },
+            "released": 2,
+            "spent": [
+              100,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2244,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 3.0,
+              "gather": 884.5,
+              "idle": 1514.5,
+              "inside": 405.0
+            },
+            "workers_lost": 6
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": 3.0,
+            "deaths": 53,
+            "delivered": [
+              775,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 735.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              46,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              1350,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              1492,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 8.0,
+              "gather": 2773.0,
+              "idle": 1818.0,
+              "inside": 5614.0,
+              "move": 4.0
+            },
+            "workers_lost": 49
+          },
+          "normalized_events": "f6f3a9723412fb7ca89291b3e2f87e2c7fab7571f78dd82f29d1a8f819f5a15e",
+          "players": "c6448c9f4ce344e6e299527fb6523655f7fec3a400329acb5e15f06c0489806d",
+          "window": {
+            "all_released_s": 3.0,
+            "deaths": 12,
+            "delivered": [
+              277,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              150,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2194,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 4.0,
+              "gather": 883.0,
+              "idle": 1284.0,
+              "inside": 482.0,
+              "move": 4.0
+            },
+            "workers_lost": 11
+          }
+        }
+      },
+      "spec": {
+        "case": "economic",
+        "option": "clear_exits",
+        "profile": "reference",
+        "reason": "no_landing",
+        "seat": 1,
+        "tick": 5730
+      },
+      "world": "b7352f0c36ba860ca99f67bbb4feeccb3731bf4c5dd0635fbf0ed7dd2ab579db"
+    },
+    {
+      "files": {
+        "base": "54370b372ec639f415d0407a7903f5ecbb8596455c3332d3cdda25e4840c44f0",
+        "change": "cbfbe0cc3ef2b4430d181bc6601a2559710c33fe4f24847e9339d8ed71f7b392"
+      },
+      "mirror": true,
+      "parent": "cca900ae15847c3c7c027b01005c34347b3fc3ec8c84e7f3a1cc9fa5ebb7062a",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": 78.0,
+            "deaths": 23,
+            "delivered": [
+              867,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 735.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              39,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 119
+            },
+            "released": 2,
+            "spent": [
+              750,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              2184,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 22.5,
+              "gather": 2881.5,
+              "idle": 14714.5,
+              "inside": 2485.5
+            },
+            "workers_lost": 19
+          },
+          "normalized_events": "a22d5e94c377480f0ecc01dd6eda74c79915b1d83fe112cf006d09be306058a4",
+          "players": "b5e23d20fc99999763e6bc534bb4c0edc0c1d273b649e44fd0f78ac5776073cc",
+          "window": {
+            "all_released_s": 78.0,
+            "deaths": 7,
+            "delivered": [
+              277,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 12
+            },
+            "released": 2,
+            "spent": [
+              100,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2244,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 3.0,
+              "gather": 884.5,
+              "idle": 1514.5,
+              "inside": 405.0
+            },
+            "workers_lost": 6
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": 3.0,
+            "deaths": 53,
+            "delivered": [
+              775,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 735.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              46,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              1350,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              1492,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 8.0,
+              "gather": 2773.0,
+              "idle": 1818.0,
+              "inside": 5614.0,
+              "move": 4.0
+            },
+            "workers_lost": 49
+          },
+          "normalized_events": "f6f3a9723412fb7ca89291b3e2f87e2c7fab7571f78dd82f29d1a8f819f5a15e",
+          "players": "c6448c9f4ce344e6e299527fb6523655f7fec3a400329acb5e15f06c0489806d",
+          "window": {
+            "all_released_s": 3.0,
+            "deaths": 12,
+            "delivered": [
+              277,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              150,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2194,
+              7,
+              1853,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 4.0,
+              "gather": 883.0,
+              "idle": 1284.0,
+              "inside": 482.0,
+              "move": 4.0
+            },
+            "workers_lost": 11
+          }
+        }
+      },
+      "spec": {
+        "case": "economic",
+        "option": "clear_exits",
+        "profile": "reference",
+        "reason": "no_landing",
+        "seat": 1,
+        "tick": 5730
+      },
+      "world": "3be71572752ea1f5e7258c7a73814422cf31dc600698c4161aa1fd08f88c2061"
+    },
+    {
+      "files": {
+        "base": "95d835eff5519f3719749ffff54f4773f028808a2b53e65336134168fbe01cbb",
+        "change": "22a90611db5f01c79eab09bdd467232d434f8a3e1193dee01566cd64f50cbd32"
+      },
+      "mirror": false,
+      "parent": "81b8c711568464cf7c487592f60f9cbc17edcbdec23813eb0b70bb31ddb4533f",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": 117.0,
+            "deaths": 38,
+            "delivered": [
+              910,
+              0,
+              4,
+              0
+            ],
+            "elapsed_s": 708.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              30,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 29
+            },
+            "released": 2,
+            "spent": [
+              1150,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              1961,
+              7,
+              1988,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 18.5,
+              "gather": 4423.5,
+              "idle": 17217.5,
+              "inside": 2228.5
+            },
+            "workers_lost": 34
+          },
+          "normalized_events": "43bc66f2b315a3e88db70a5647c9ef86d1ba29f962cc8759cd2e1a534527f028",
+          "players": "3252edfb18c15c17d17377002617a6b68e99aa89859ed74e5381c843b288590d",
+          "window": {
+            "all_released_s": null,
+            "deaths": 5,
+            "delivered": [
+              180,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 12
+            },
+            "released": 1,
+            "spent": [
+              100,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2281,
+              7,
+              1984,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 3.0,
+              "gather": 831.5,
+              "idle": 2245.0,
+              "inside": 483.0
+            },
+            "workers_lost": 4
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": 3.0,
+            "deaths": 38,
+            "delivered": [
+              920,
+              0,
+              4,
+              0
+            ],
+            "elapsed_s": 708.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              13,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              1300,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              1821,
+              7,
+              1988,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 12.0,
+              "gather": 4440.0,
+              "idle": 19088.5,
+              "inside": 2880.0,
+              "move": 5.5
+            },
+            "workers_lost": 35
+          },
+          "normalized_events": "76353a695e00a61434e7d6fb4330adb5f2fc1e2d82cafc87d4efd691b65e3b19",
+          "players": "9a7cd7e538ab10bb84890682d5d5e818969b65f48eb2d9dd2d6157a7fdc262fa",
+          "window": {
+            "all_released_s": 3.0,
+            "deaths": 5,
+            "delivered": [
+              180,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              150,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2231,
+              7,
+              1984,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 4.0,
+              "gather": 832.0,
+              "idle": 2296.0,
+              "inside": 392.0,
+              "move": 5.5
+            },
+            "workers_lost": 4
+          }
+        }
+      },
+      "spec": {
+        "case": "economic",
+        "option": "clear_exits",
+        "profile": "castle",
+        "reason": "no_landing",
+        "seat": 1,
+        "tick": 5784
+      },
+      "world": "4bd004bcf6a1112f2af1f83ca2b995a763bafce6975505332ea42e9c082bd72f"
+    },
+    {
+      "files": {
+        "base": "0f828c1f5a3955b6b13c03cd5f2055806ad393132ae98a265c1e700740f0d885",
+        "change": "e8c012ece8e0f3c83ad2c9d5b4b8937560b56e3dc9bc27d248ad27b141d4ab36"
+      },
+      "mirror": true,
+      "parent": "626ac89efc0273096b4fc70db0b47a9f0b2ee93e1e0b618f29ab5fa7345e01bf",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": 117.0,
+            "deaths": 38,
+            "delivered": [
+              910,
+              0,
+              4,
+              0
+            ],
+            "elapsed_s": 708.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              30,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 29
+            },
+            "released": 2,
+            "spent": [
+              1150,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              1961,
+              7,
+              1988,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 18.5,
+              "gather": 4423.5,
+              "idle": 17217.5,
+              "inside": 2228.5
+            },
+            "workers_lost": 34
+          },
+          "normalized_events": "43bc66f2b315a3e88db70a5647c9ef86d1ba29f962cc8759cd2e1a534527f028",
+          "players": "3252edfb18c15c17d17377002617a6b68e99aa89859ed74e5381c843b288590d",
+          "window": {
+            "all_released_s": null,
+            "deaths": 5,
+            "delivered": [
+              180,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 78.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {
+              "no_landing": 12
+            },
+            "released": 1,
+            "spent": [
+              100,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2281,
+              7,
+              1984,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 3.0,
+              "gather": 831.5,
+              "idle": 2245.0,
+              "inside": 483.0
+            },
+            "workers_lost": 4
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": 3.0,
+            "deaths": 38,
+            "delivered": [
+              920,
+              0,
+              4,
+              0
+            ],
+            "elapsed_s": 708.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              13,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              1300,
+              0,
+              0,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              1821,
+              7,
+              1988,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 12.0,
+              "gather": 4440.0,
+              "idle": 19088.5,
+              "inside": 2880.0,
+              "move": 5.5
+            },
+            "workers_lost": 35
+          },
+          "normalized_events": "76353a695e00a61434e7d6fb4330adb5f2fc1e2d82cafc87d4efd691b65e3b19",
+          "players": "9a7cd7e538ab10bb84890682d5d5e818969b65f48eb2d9dd2d6157a7fdc262fa",
+          "window": {
+            "all_released_s": 3.0,
+            "deaths": 5,
+            "delivered": [
+              180,
+              0,
+              0,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 0,
+            "fields_ready": 0,
+            "first_field_ready_s": null,
+            "first_field_s": null,
+            "first_released_s": 3.0,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 2,
+            "rejected": {},
+            "released": 2,
+            "spent": [
+              150,
+              0,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              2231,
+              7,
+              1984,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 4.0,
+              "gather": 832.0,
+              "idle": 2296.0,
+              "inside": 392.0,
+              "move": 5.5
+            },
+            "workers_lost": 4
+          }
+        }
+      },
+      "spec": {
+        "case": "economic",
+        "option": "clear_exits",
+        "profile": "castle",
+        "reason": "no_landing",
+        "seat": 1,
+        "tick": 5784
+      },
+      "world": "6d5ae3f2dc78ed5bfa8676753a31ddef4562ff4347f021d548269cfcd4779e5f"
+    },
+    {
+      "files": {
+        "base": "2678ff3206aa19792ecfa56c96619432f732571e142aa5ecf843ad0408258cfa",
+        "change": "ff985de6590f91a9d13356fe7064e6e8cca79b3518ca7a8014d8226a7a4229dc"
+      },
+      "mirror": false,
+      "parent": "c882a207cf45066a327d236f359bee3326fe73af19592f0d1412c76134c58466",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 38,
+            "delivered": [
+              2022,
+              1917,
+              1403,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 14,
+            "fields_ready": 14,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              79,
+              27,
+              6,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              1000,
+              2005,
+              180,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              4031,
+              79,
+              2822,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 347.5,
+              "finish": 382.5,
+              "gather": 18385.0,
+              "idle": 371.5,
+              "inside": 5505.5,
+              "move": 125.5
+            },
+            "workers_lost": 20
+          },
+          "normalized_events": "1b89090e36d63c9af8c462f8b08ac92fe84909ce754d414ae8659ace08ce3e19",
+          "players": "195f88ae9a32c99d9ec4ed685dad476a2a2ed9aed1769cf5533f4b3eb8a41590",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              147,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 6,
+            "fields_ready": 5,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              0,
+              360,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3156,
+              27,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 82.0,
+              "gather": 1513.0,
+              "idle": 4.5,
+              "move": 20.5
+            },
+            "workers_lost": 0
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 42,
+            "delivered": [
+              1784,
+              1674,
+              1127,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 14,
+            "fields_ready": 14,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              52,
+              30,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              2700,
+              1810,
+              340,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              2093,
+              31,
+              2386,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 317.5,
+              "finish": 424.5,
+              "gather": 15974.5,
+              "idle": 341.0,
+              "inside": 6762.5,
+              "move": 200.5
+            },
+            "workers_lost": 26
+          },
+          "normalized_events": "01befd3958712d8a4af6633813bfc0c19f6eed50380a64f4b55dd4e06b832e47",
+          "players": "f4504d757d701d7fbf330a656890c1bd035905c7880854f6c645451eb055e3db",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              137,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 5,
+            "fields_ready": 5,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              0,
+              300,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3146,
+              87,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 80.0,
+              "gather": 1499.5,
+              "idle": 3.5,
+              "move": 37.0
+            },
+            "workers_lost": 0
+          }
+        }
+      },
+      "spec": {
+        "case": "duel",
+        "option": "survey_building",
+        "profile": "castle",
+        "reason": "occupied",
+        "seat": 1,
+        "tick": 4224
+      },
+      "world": "6844ae6ddd40b2c8bb42df98cc1d2a3d761d15e8393c6c924ab5954d2e38e3a0"
+    },
+    {
+      "files": {
+        "base": "d2cfda234d6e54789226efec4c8a76f42dd3b95df5b0e70fce0671cbcf2b080f",
+        "change": "482b43ea38d9c35d77f447e1674c27d28a701a63d30cc8f4ef425996d7c12477"
+      },
+      "mirror": true,
+      "parent": "acdaeb0e0e8b7cccb23a3c64ddd6c0b931bd87b8fa981b03a14479284b940db1",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 38,
+            "delivered": [
+              2022,
+              1917,
+              1403,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 14,
+            "fields_ready": 14,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              79,
+              27,
+              6,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              1000,
+              2005,
+              180,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              4031,
+              79,
+              2822,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 347.5,
+              "finish": 382.5,
+              "gather": 18385.0,
+              "idle": 371.5,
+              "inside": 5505.5,
+              "move": 125.5
+            },
+            "workers_lost": 20
+          },
+          "normalized_events": "1b89090e36d63c9af8c462f8b08ac92fe84909ce754d414ae8659ace08ce3e19",
+          "players": "195f88ae9a32c99d9ec4ed685dad476a2a2ed9aed1769cf5533f4b3eb8a41590",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              147,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 6,
+            "fields_ready": 5,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              0,
+              360,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3156,
+              27,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 82.0,
+              "gather": 1513.0,
+              "idle": 4.5,
+              "move": 20.5
+            },
+            "workers_lost": 0
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 42,
+            "delivered": [
+              1784,
+              1674,
+              1127,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 14,
+            "fields_ready": 14,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              52,
+              30,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              2700,
+              1810,
+              340,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              2093,
+              31,
+              2386,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 317.5,
+              "finish": 424.5,
+              "gather": 15974.5,
+              "idle": 341.0,
+              "inside": 6762.5,
+              "move": 200.5
+            },
+            "workers_lost": 26
+          },
+          "normalized_events": "01befd3958712d8a4af6633813bfc0c19f6eed50380a64f4b55dd4e06b832e47",
+          "players": "f4504d757d701d7fbf330a656890c1bd035905c7880854f6c645451eb055e3db",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              137,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 5,
+            "fields_ready": 5,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              0,
+              300,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3146,
+              87,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 80.0,
+              "gather": 1499.5,
+              "idle": 3.5,
+              "move": 37.0
+            },
+            "workers_lost": 0
+          }
+        }
+      },
+      "spec": {
+        "case": "duel",
+        "option": "survey_building",
+        "profile": "castle",
+        "reason": "occupied",
+        "seat": 1,
+        "tick": 4224
+      },
+      "world": "9e6f6c371505e82bec9b80d707845b315762628e4b18f81bb0e066f6686647e6"
+    },
+    {
+      "files": {
+        "base": "f7bca9ce5a1034f16eac2f84df380fd20abc39531cfdbf9f4457c9df6536910f",
+        "change": "c9af5164672c8a3fe4c6df1d798ed137d9037f1fe5f7b20e19e4cb686a779e0d"
+      },
+      "mirror": false,
+      "parent": "8ab1e2756bc503195f400f0b90fb69729cf200f6077f799a8b886827b5697e79",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 37,
+            "delivered": [
+              2125,
+              2074,
+              1450,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 12,
+            "fields_ready": 12,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              49,
+              12,
+              6,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              1225,
+              2210,
+              120,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              3909,
+              31,
+              2929,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 372.0,
+              "finish": 435.0,
+              "gather": 19251.5,
+              "idle": 316.0,
+              "inside": 5172.0,
+              "move": 86.0
+            },
+            "workers_lost": 14
+          },
+          "normalized_events": "004f8444abd0c395ec538a1a7ca03414625c0b2d049ca2b1fbdfdd7ac56c8804",
+          "players": "f691d4c8959c84ed951b55bc8636175e310908fbac485b202bba7182b2c26f29",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              147,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 6,
+            "fields_ready": 5,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              0,
+              360,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3156,
+              27,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 82.0,
+              "gather": 1513.0,
+              "idle": 4.5,
+              "move": 20.5
+            },
+            "workers_lost": 0
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 42,
+            "delivered": [
+              1784,
+              1674,
+              1127,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 14,
+            "fields_ready": 14,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              52,
+              30,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              2700,
+              1810,
+              340,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              2093,
+              31,
+              2386,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 317.5,
+              "finish": 424.5,
+              "gather": 15974.5,
+              "idle": 341.0,
+              "inside": 6762.5,
+              "move": 200.5
+            },
+            "workers_lost": 26
+          },
+          "normalized_events": "32499e60e5d55b1dfc7457d9a049aadaecaf4f754fb5ebbe666c68535bf0e895",
+          "players": "554b1bb9a5de69e324a5a935687b78d90ee6b8e48f809c23f9afe7e2799f52e6",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              137,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 5,
+            "fields_ready": 5,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              0,
+              300,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3146,
+              87,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 80.0,
+              "gather": 1499.5,
+              "idle": 3.5,
+              "move": 37.0
+            },
+            "workers_lost": 0
+          }
+        }
+      },
+      "spec": {
+        "case": "rotate",
+        "option": "survey_building",
+        "profile": "castle",
+        "reason": "occupied",
+        "seat": 2,
+        "tick": 4224
+      },
+      "world": "2ab676767d3c1f7119d3bd0747d80d5930f35f50e95da2e0fac5ae1c54ec2f3c"
+    },
+    {
+      "files": {
+        "base": "700a6f17fb57388605f11068224338a048f76f95382280baad483f13ccf7f892",
+        "change": "e5dcd53dc61039d3b488865993e23c63d06eacf49d5ef73053e80dd6c860f133"
+      },
+      "mirror": true,
+      "parent": "1e2ffe86f061c3f93a2d7f2d76a0f2ae33383d2923c9197a1d89852c68dcca9b",
+      "readings": {
+        "base": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 37,
+            "delivered": [
+              2125,
+              2074,
+              1450,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 12,
+            "fields_ready": 12,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              49,
+              12,
+              6,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              1225,
+              2210,
+              120,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              3909,
+              31,
+              2929,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 372.0,
+              "finish": 435.0,
+              "gather": 19251.5,
+              "idle": 316.0,
+              "inside": 5172.0,
+              "move": 86.0
+            },
+            "workers_lost": 14
+          },
+          "normalized_events": "004f8444abd0c395ec538a1a7ca03414625c0b2d049ca2b1fbdfdd7ac56c8804",
+          "players": "f691d4c8959c84ed951b55bc8636175e310908fbac485b202bba7182b2c26f29",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              147,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 6,
+            "fields_ready": 5,
+            "first_field_ready_s": 25.0,
+            "first_field_s": 9.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {
+              "occupied": 1
+            },
+            "released": 0,
+            "spent": [
+              0,
+              360,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3156,
+              27,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 82.0,
+              "gather": 1513.0,
+              "idle": 4.5,
+              "move": 20.5
+            },
+            "workers_lost": 0
+          }
+        },
+        "change": {
+          "final": {
+            "all_released_s": null,
+            "deaths": 42,
+            "delivered": [
+              1784,
+              1674,
+              1127,
+              0
+            ],
+            "elapsed_s": 1488.0,
+            "fields_paid": 14,
+            "fields_ready": 14,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              52,
+              30,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              2700,
+              1810,
+              340,
+              0
+            ],
+            "status": "timeout",
+            "stock": [
+              2093,
+              31,
+              2386,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "board": 317.5,
+              "finish": 424.5,
+              "gather": 15974.5,
+              "idle": 341.0,
+              "inside": 6762.5,
+              "move": 200.5
+            },
+            "workers_lost": 26
+          },
+          "normalized_events": "32499e60e5d55b1dfc7457d9a049aadaecaf4f754fb5ebbe666c68535bf0e895",
+          "players": "554b1bb9a5de69e324a5a935687b78d90ee6b8e48f809c23f9afe7e2799f52e6",
+          "window": {
+            "all_released_s": null,
+            "deaths": 1,
+            "delivered": [
+              137,
+              220,
+              140,
+              0
+            ],
+            "elapsed_s": 90.0,
+            "fields_paid": 5,
+            "fields_ready": 5,
+            "first_field_ready_s": 22.0,
+            "first_field_s": 6.0,
+            "first_released_s": null,
+            "initial_occupant_deliveries": {},
+            "inside_deaths": 0,
+            "lost": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "originally_inside": 0,
+            "rejected": {},
+            "released": 0,
+            "spent": [
+              0,
+              300,
+              0,
+              0
+            ],
+            "status": "running",
+            "stock": [
+              3146,
+              87,
+              1739,
+              150
+            ],
+            "winners": [],
+            "worker_seconds": {
+              "finish": 80.0,
+              "gather": 1499.5,
+              "idle": 3.5,
+              "move": 37.0
+            },
+            "workers_lost": 0
+          }
+        }
+      },
+      "spec": {
+        "case": "rotate",
+        "option": "survey_building",
+        "profile": "castle",
+        "reason": "occupied",
+        "seat": 2,
+        "tick": 4224
+      },
+      "world": "00efd47e8c8dae38709096be904f769fa8a17defe77c252a743ed3d69dd027bd"
+    }
+  ],
+  "schema": "islands.exits.v1",
+  "source": {
+    "experiments/islands/castle-v1.json": "bfec2608da2f3fb2073c18482345407d7239a11b0fa5de25b3a33b3f07e66bc6",
+    "experiments/islands/exits-protocol-v1.json": "2de1015c0524016f5496dbcfad0e9274507a4655a8edd9a4dbf2c2867ce15c17",
+    "experiments/islands/protocol-v1.json": "6d8ea3c002253592bc6b302c0ec7a1d73b8c43c49e9acad06d1b66ef7d8004e7",
+    "experiments/islands/reference-v1.json": "40abd5e172282c884004cc1a7d3d89c0f8bbb4ac3d1ddc67ab4a46f75839f2ee",
+    "sim/__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "sim/combat.py": "f63b1a915b16c5b4f20b47133f0302deab14f1d7d833c9c83c1712f0bf264dd3",
+    "sim/economy.py": "d19ef6880cefa12599b9bc9e5d3e620ab9f4597c04401063c2c2bb400d844676",
+    "sim/islands.py": "7473a5d34f6e9143dc04d31bcfda392d0d4ce5f57a1f131f788275690c71d373",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/match.py": "f76602c93b6200c8e31c2f8e8cbfec297895790fcad5e0b6599815244da52b5b",
+    "sim/model.py": "49f14702bca1f66d77af6fece99ae51cb99fd10ad9a34d6899f5c59fc9926690",
+    "sim/openings.json": "ec74accd679798c6a48eb0bf8f9436e48c1a8822d47227fae2403011690b97ac",
+    "sim/reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/scenario.py": "5752dafa9f868304e2e6eb2fb0a52ecd574f58ca8acfa2739e5c44d45b16f91c",
+    "sim/settlement.py": "1c09f90201eaa46ce96e5273a44a0eb8b1d8f26c6124d4d9f0cad83f16a72cb5",
+    "sim/world.py": "199f4457b6370b1739f92000c20011bd93a09329a90209d2f7f225e39c802bb6",
+    "tools/sim_campaign.py": "103159d6d1a5f575347cb392e41a961bbb3c4909cf213a405a9aee4affde91bc",
+    "tools/sim_campaign_referee.py": "9947955ddaab31edeef534604383220e5f32b035ab4b6146fde5847185f30460",
+    "tools/sim_campaign_report.py": "e6a5b342236a1a02059b0d08a356cd1b2be1989286dc127e244a0bd7aa395f42",
+    "tools/sim_exits.py": "d552ca2f9b93274e71315948e580342b39d3420864360cdccfbed481cc8652cc",
+    "tools/sim_islands.py": "f68a8589335cc4accf892b934e9e74c2af48c51b08aded49a9caab4332d69867",
+    "tools/sim_matches.py": "3feadcdfd1b834a58a664a35fae1055150d8c4dcdafe9219d242c5fc854f3f4a",
+    "tools/sim_study.py": "0d4c6804208a687297e80a2d5a9efbf62f5a549f787b3af0eab30ff0ab0e7479"
+  },
+  "training_eligible": false
+}

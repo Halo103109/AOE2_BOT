@@ -101,3 +101,4 @@
 {"date": "2026-12-20", "id": "TEACH-04", "state": "doing", "note": "从已审查的搜索路径继续查受令方、目标和条件能否同时确认，不把镜像编组行为当成对局标签。", "evidence": "docs/teacher-flow.md"}
 {"date": "2026-12-20", "id": "TEACH-05", "state": "doing", "note": "核对两版 UnitComp 的三张 16 类表，将方向解释与等人数、预算的独立竞技场对照区分。", "evidence": "docs/teachers-audit.md"}
 {"date": "2026-12-20", "id": "TEACH-06", "state": "doing", "note": "设计可见信息相同的空城与驻军对照，训练自研搜索示范的骑士选择，单列无威胁误撤。", "evidence": "docs/sim-env.md"}
+{"date": "2026-12-20", "id": "SIM-17", "state": "done", "note": "16 分支复算与逐令回放一致。调开闲人让初次释放从 78 秒降到 3 秒，但交付无稳定收益且村民损失增多。两项保留为显式开关。", "evidence": "docs/sim-exits.md"}
