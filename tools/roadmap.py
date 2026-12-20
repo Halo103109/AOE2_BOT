@@ -101,12 +101,13 @@ def render(plan, events, root=ROOT):
     if 'CORE-11' in tasks:
         first = next((i for i, line in enumerate(lines) if line == '## 当前可推进的工作'), len(lines))
         lines[first:first] = [
-            '**模拟器进度**　0.6.3 记录原型，0.6.7 验收通用整局功能。真实游戏中的一致性另见 CAL、LAND 和 SEA。'
+            '**模拟器进度**　0.6.7 验收通用整局功能，0.6.8 单列[本机数值核对](docs/sim-numeric.md)。'
+            '之后先让无人格通用版学习教师特长，再用单一 Colab GPU 会话并行训练。实机一致性另见 CAL、LAND 和 SEA。'
             '[功能范围和验证办法](docs/sim-completeness.md)。', '']
     for mode, name in MODES.items():
         queue = ready(tasks, current, mode)
         if mode == 'local' and 'CORE-11' in tasks:
-            queue.sort(key=lambda k: not k.startswith('CORE-'))
+            queue.sort(key=lambda k: not k.startswith(('CORE-', 'RUST-', 'NUM-')))
         if queue:
             k = queue[0]
             lines.append(f'- **{name} · {k}**　{tasks[k]["accept"]}')

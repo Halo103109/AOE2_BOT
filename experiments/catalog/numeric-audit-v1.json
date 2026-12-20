@@ -1,0 +1,74 @@
+{
+  "build": 188329,
+  "calibrated": false,
+  "fields": {
+    "approximations": {
+      "absent_delay": 16,
+      "continuous_fire": 3,
+      "crew_fire": 3,
+      "single_projectile": 2,
+      "unmodelled_garrison": 12
+    },
+    "building_ages": {
+      "armor": 31,
+      "attack": 31,
+      "footprint": 31,
+      "housing": 31,
+      "hp": 31,
+      "reach": 31,
+      "shield": 31,
+      "sight": 31
+    },
+    "objects": {
+      "accuracy": 111,
+      "armor": 136,
+      "armors": 136,
+      "attack": 136,
+      "attacks": 136,
+      "carry": 2,
+      "cost": 136,
+      "footprint": 28,
+      "housing": 28,
+      "hp": 136,
+      "melee": 56,
+      "minimum": 114,
+      "pop": 136,
+      "producer": 108,
+      "projectile": 55,
+      "radius": 108,
+      "reach": 114,
+      "reload": 114,
+      "seats": 9,
+      "secondary_speed": 3,
+      "seconds": 136,
+      "shield": 136,
+      "shots": 112,
+      "sight": 136,
+      "speed": 136,
+      "water": 108,
+      "windup": 98
+    },
+    "research": {
+      "cost": 108,
+      "producer": 108,
+      "seconds": 108
+    }
+  },
+  "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+  "sample": "24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583",
+  "sample_comparison": {
+    "common_names": 37,
+    "matches": {
+      "armor": 23,
+      "attack": 34,
+      "cost": 35,
+      "hp": 27,
+      "seconds": 32,
+      "shield": 17,
+      "sight": 6,
+      "speed": 29
+    }
+  },
+  "schema": "sim.catalog.numeric.v1",
+  "training_updates": 0
+}
