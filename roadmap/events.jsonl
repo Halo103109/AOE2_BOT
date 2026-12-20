@@ -113,3 +113,4 @@
 {"date": "2026-12-20", "id": "SIM-19", "state": "done", "note": "1,276 个分支按原采集命令复算。截止停工从 581 降至 0，40/319 组交付减少。原模型交付排名随物理改变，保留整本开局的负结果。", "evidence": "docs/sim-traffic.md"}
 {"date": "2026-12-20", "id": "SIM-20", "state": "done", "note": "施工工人和工地在上一拍首尾均可见且实际推进才报告工人句柄，补种同样可见。4 组信息隔离验证和独立模拟器测试通过。", "evidence": "sim/tests/test_work_sight.py"}
 {"date": "2026-12-20", "id": "TEACH-07", "state": "doing", "note": "预先固定 24 组本方补建、24 组敌方工地骚扰，各做镜像。分列临时中断、击杀诱饵、补种误认与停工成本。", "evidence": "experiments/foundations/plan-v1.json"}
+{"date": "2026-12-20", "id": "TEACH-07", "state": "done", "note": "48 个收费施工局面，264 对镜像一致，528 个方向均逐令重放。低血量优先完工 32/48 却多损 24 名工人。双条件攻击在 24/24 组实现中断，长枪护卫组平均损血 144/200。", "evidence": "docs/teacher-foundations.md"}
