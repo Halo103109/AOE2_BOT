@@ -173,35 +173,76 @@ def growth(cache, index, fields):
             "fish_trap": dict(fields["fish_trap"], initial=fields["fish_trap"]["capacity"])}
 
 
+# Commands the conversion consumes, keyed by (origin, source id): (op, target, class, attribute).
+# A string target is the villager forms of that work source and None any attribute. Taken from
+# unit_effects, workers, resources, growth, sim_work.boat_upgrades and the catalog worker_rate
+# (fx.WORK) and farm_bonus (12, 13, 14). Another command of the same source stays deferred.
+FIELDS, FISHING = (50, 1187), 21
+APPLIED = {
+    ("tree", 15): {(4, -1, 4, 14)},
+    ("tree", 18): {(5, "stone_vein", -1, 13)},
+    ("tree", 23): {(5, "farm", -1, 13), (5, FIELDS, -1, 13)},
+    ("research", 12): {(1, 36, 1, None)},
+    ("research", 13): {(1, 36, 1, None), (4, "farm", -1, 14)},
+    ("research", 14): {(1, 36, 1, None)},
+    ("research", 213): {(5, -1, 4, 14)},
+    ("research", 249): {(5, -1, 4, 14)},
+    ("research", 383): {(5, "herd", -1, 13)},
+    ("research", 389): {(5, "hunt", -1, 13)},
+    ("research", 524): {(5, "berry", -1, 13)},
+    ("research", 402): {(4, "hunt", -1, 14)},
+    ("research", 637): {(1, 88, 0, -1)},
+    ("research", 844): {(4, -1, FISHING, 14), (4, "shore_fish", -1, 14)},
+    ("research", 887): {(5, -1, 4, 13), (5, "farm", -1, 13), (5, FIELDS, -1, 13)},
+    **{("research", t): {(5, -1, FISHING, 13)} for t in (306, 422, 423, 424)},
+    **{("research", t): {(5, -1, FISHING, 13), (4, -1, FISHING, 14)} for t in (65, 906)},
+    **{("research", t): {(5, {"wood": "forest", "gold": "gold_vein", "stone": "stone_vein"}[r], -1, 13)}
+       for t, r in fx.WORK.items()},
+}
+
+
+def effect(cache, eid):
+    """Only -1 means no effect. A missing or malformed identifier is an error, never empty."""
+    require(type(eid) is int and eid >= -1, "invalid effect identifier")
+    if eid == -1:
+        return ()
+    require(str(eid) in cache["effects"], f"missing effect {eid}")
+    return cache["effects"][str(eid)]
+
+
 def coverage(cache, index, roles, fields):
     """Count work, carry and supply commands. Explicit scope, independent of runtime checks."""
     actors = {uid for group in roles.values() for forms, *_ in group.values() for uid in forms}
-    actors.update((50, 1187, 199))
+    actors.update((*FIELDS, 199))
     resources = {36, 88, *map(int, fields["multipliers"])}
     civ_names = {c["id"]: name for name, c in index["civilizations"].items()}
     require(len(civ_names) == len(index["civilizations"]), "ambiguous civilization identifiers")
     civ_ids = set(civ_names)
     tech_ids = {t["id"] for t in index["techs"].values()}
+    require(all(str(t) in cache["techs"] for t in tech_ids), "indexed technology missing from cache")
 
     def relevant(op, uid, group, attr):
         if op in (1, 6):
             return uid in resources
         return (op in (0, 4, 5) and attr in (13, 14)
-                and (uid in actors or (uid == -1 and group in (4, 21))))
+                and (uid in actors or (uid == -1 and group in (4, FISHING))))
 
     def records():
         for cid in sorted(civ_ids):
             civ = cache["civs"][str(cid)]
             for category in ("tree", "team"):
-                eid = civ[category + "_effect_id"]
-                yield category, cid, cache["effects"].get(str(eid), ())
+                yield category, cid, effect(cache, civ[category + "_effect_id"])
         for key, tech in cache["techs"].items():
             tid = int(key)
             if tid in tech_ids or tech["civ_id"] in civ_ids:
-                yield "research", tid, fx.commands(cache, tid)
+                yield "research", tid, effect(cache, tech["effect_id"])
 
-    covered_research = {12, 13, 14, 55, 65, 182, 202, 203, 213, 221, 249, 278, 279, 300, 306,
-                        383, 385, 389, 422, 423, 424, 524, 637, 844, 887, 906}
+    def applied(origin, key):
+        for op, target, group, attr in APPLIED.get((origin, key), ()):
+            forms = roles.get(target, {}).get("villager", ((),))[0] if type(target) is str else target
+            for uid in (forms,) if type(forms) is int else forms:
+                yield op, uid, group, attr
+
     count = {"selected": 0, "neutral": 0, "deferred": 0}
     omitted = {}
     by_scope = {"civilization": {}, "team": {}, "unassigned": 0}
@@ -209,11 +250,19 @@ def coverage(cache, index, roles, fields):
     for origin, key, commands in records():
         rows = [r for r in commands if relevant(*r[:4])]
         groups += bool(rows)
-        for op, _, _, attr, amount in rows:
-            if (op == 5 and amount == 1) or (op == 4 and amount == 0):
+        known = set(applied(origin, key))
+        used = set()
+        for op, uid, group, attr, amount in rows:
+            amount = fx.value(amount)
+            match = next((k for k in ((op, uid, group, attr), (op, uid, group, None)) if k in known), None)
+            if match is not None:
+                require(match not in used, f"repeated work effect in {origin}:{key}")
+                used.add(match)
+            if (op in (5, 6) and amount == 1) or (op == 4 and amount == 0):
                 count["neutral"] += 1
-            elif ((origin == "tree" and key in (15, 18, 23)) or
-                  (origin == "research" and (key in covered_research or (key == 402 and attr == 14)))):
+            elif match is not None:
+                require(amount > 0 and (op == 5 or type(amount) is int),
+                        f"invalid applied work effect in {origin}:{key}")
                 count["selected"] += 1
             else:
                 count["deferred"] += 1
@@ -223,8 +272,8 @@ def coverage(cache, index, roles, fields):
                 if cid not in civ_names:
                     by_scope["unassigned"] += 1
                 else:
-                    group = by_scope["team" if origin == "team" else "civilization"]
+                    bucket = by_scope["team" if origin == "team" else "civilization"]
                     name = civ_names[cid]
-                    group[name] = group.get(name, 0) + 1
+                    bucket[name] = bucket.get(name, 0) + 1
     return dict(command_groups=groups, total=sum(count.values()), **count,
                 by_deferred_source=omitted, by_deferred_scope=by_scope)
