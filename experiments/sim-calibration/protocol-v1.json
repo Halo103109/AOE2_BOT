@@ -1,0 +1,41 @@
+{
+  "study": "lure-v1",
+  "build": 188329,
+  "civ": "Byzantines",
+  "age": "Castle",
+  "research": "none",
+  "limit_ms": 60000,
+  "size": [48, 32],
+  "fallback_x": 6,
+  "domains": {
+    "land": {"pursuer":"knight", "bait":"villager", "defense":"town_center", "garrison":8, "water_y":null, "bait_weight_bp":4000},
+    "sea": {"pursuer":"galley", "bait":"galley", "defense":"castle", "garrison":0, "water_y":16, "bait_weight_bp":10000}
+  },
+  "thresholds": {
+    "tie_bp": 500,
+    "costly_regret_bp": 2500,
+    "min_decisive_families": 3,
+    "min_agreement_bp": 7500,
+    "max_mean_regret_bp": 500,
+    "max_mean_hp_error_bp": 1500,
+    "max_mean_start_error_ms": 1000,
+    "max_mean_exposure_error_ms": 2500
+  },
+  "columns": ["split","family","seed","domain","guard_x","guard_y","route_y","pursuer_x","bait_x","delay_ms"],
+  "layouts": [
+    ["pilot",   "L01", 715371, "land", 28, 14, 16.5, 17,   20.5,    0],
+    ["pilot",   "S01", 854029, "sea",  28, 13, 17.5, 15.5, 21.5, 1500],
+    ["dev",     "L02", 573971, "land", 29, 13, 16.5, 17,   21,      0],
+    ["dev",     "S02", 681437, "sea",  29, 12, 18.5, 16,   22.5, 1000],
+    ["dev",     "L03", 163279, "land", 28, 12, 17.5, 16,   19,    500],
+    ["dev",     "S03", 153203, "sea",  28, 11, 19.5, 15,   21,   2000],
+    ["holdout", "L04", 602693, "land", 27, 12, 16.5, 16.5, 20.5,  500],
+    ["holdout", "S04", 586673, "sea",  27, 12, 17.5, 15,   21.5,  750],
+    ["holdout", "L05", 207763, "land", 29, 14, 16.5, 16.5, 20,    750],
+    ["holdout", "S05", 457673, "sea",  29, 11, 18.5, 16,   22,   1250],
+    ["holdout", "L06", 805139, "land", 30, 13, 19.5, 18.5, 21.5,    0],
+    ["holdout", "S06", 321143, "sea",  30, 11, 20.5, 17.5, 23,   1750],
+    ["holdout", "L07", 261379, "land", 30, 11, 18.5, 17,   21,    250],
+    ["holdout", "S07", 609269, "sea",  30, 12, 18,   17.5, 23.5,  500]
+  ]
+}

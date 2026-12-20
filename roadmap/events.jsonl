@@ -6,3 +6,11 @@
 {"date":"2026-12-20","id":"BASE-01","state":"done","note":"已做公开资料初筛。原包、许可和实战待逐项核对。","evidence":"docs/simulator-plan.md"}
 {"date":"2026-12-20","id":"SIM-01","state":"done","note":"已明确设计边界，先验证岸堡和城镇中心追击问题。","evidence":"docs/simulator-plan.md"}
 {"date":"2026-12-20","id":"SEA-00","state":"done","note":"已登记家庭战术和对照条件。尚未搭建场景或实测。","evidence":"docs/simulator-plan.md"}
+{"date": "2026-12-20", "id": "BASE-02", "state": "doing", "note": "逐个核实 Immortal 与衍生工具的来源、可得版本及许可。"}
+{"date": "2026-12-20", "id": "DATA-01", "state": "doing", "note": "核对本机 Build、提取路径和可验证字段。"}
+{"date": "2026-12-20", "id": "SIM-02", "state": "doing", "note": "建设共用世界状态、时钟、视野和独立分支。"}
+{"date": "2026-12-20", "id": "ARENA-01", "state": "doing", "note": "设计指定编成对战，与常规开局共用行动及伤害结算。"}
+{"date": "2026-12-20", "id": "CAL-01", "state": "doing", "note": "冻结首批短局的镜像、留出组和误选损失判据。"}
+{"date": "2026-12-20", "id": "ARCH-01", "state": "doing", "note": "梳理已有 Notebook、训练源、环境、教师和模型留存。"}
+{"date": "2026-12-20", "id": "SIM-06", "state": "doing", "note": "设立独立 sim 目录，脚本生成器、训练和游戏数据采集只通过外部接口接入。"}
+{"date": "2026-12-20", "id": "CAL-01", "state": "done", "note": "冻结版本 lure-v1，首轮陆海 16 次短局只验证流程。9 个测试通过，未采集实机结果。", "evidence": "docs/sim-calibration.md"}
