@@ -1,0 +1,24 @@
+{
+  "build": 188329,
+  "build_source": "docs/native-056-results.md",
+  "dat_version": "VER 8.9",
+  "parser": {
+    "wheel": "genieutils_py-0.1.2-py3-none-any.whl",
+    "sha256": "826c03cfa27066292a4db56eee90edf7f2114641a858053a95607b607ad1579e"
+  },
+  "inventory": {
+    "exe_version": "101.103.57257.0",
+    "steam_build": 26272505,
+    "files": {
+      "resources/_common/dat/empires2_x2_p1.dat": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f",
+      "resources/_common/dat/civilizations.json": "04e19a8d86262cf94195b3ebd47f4e1cd0bed24d4e95231d973b478376a05226",
+      "resources/_common/dat/unitlines.json": "1d124ba1b66a2ee7b79472a03bdd38285afd1e1a0503a82691aacaa4d1cc6e53",
+      "resources/_common/dat/airesourcetypes.json": "4bb3c36b3ace64c225339cd56badc58b8d00047b95007e946195ddf7a91107ee",
+      "resources/_common/dat/dropsites.json": "9ec0dcc98335fe006731ba7561bc3cfb908754478692d3996cef39023ab4ed55",
+      "resources/en/strings/key-value/key-value-strings-utf8.txt": "a1ca1e451ea4e34364702e9dc6240e43751c73f08e2e3f3d3e65a05272ef2197",
+      "resources/zh/strings/key-value/key-value-strings-utf8.txt": "24c35fc076f2834956c36a990ab152a4509803c742d0d7131784a10981907286"
+    },
+    "tree_count": 56,
+    "trees_sha256": "2d7321153734380e0988030b2c418263fe4ce1f1fa65804f83d48e3f58c75d2b"
+  }
+}

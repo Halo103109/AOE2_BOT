@@ -1,0 +1,42 @@
+{
+  "build": 188329,
+  "catalog_by_kind": {
+    "building": 76,
+    "ship": 28,
+    "unit": 223
+  },
+  "civs": 56,
+  "drop_rules": 30,
+  "effect_slots": 1500,
+  "exceptions": {
+    "alternate_producer_tuples": 21,
+    "deferred_range_units": [
+      1665
+    ],
+    "duplicate_attack_classes": 9,
+    "hidden_prerequisite_rows": 88,
+    "line_references_outside_catalog": [
+      1906,
+      2415
+    ],
+    "missing_trigger_path": [
+      1974
+    ],
+    "nonstandard_cost_units": [
+      1260
+    ],
+    "varying_unit_age": 13
+  },
+  "input_sha256": "8c9835c3ec487a14c40d95d6e693a8b0483337ed0cd5bc36e6c90ef05fdf51a0",
+  "resource_nodes": 47,
+  "rules_sha256": "e606e3904b3a648214a9828cfbf596ae5aa8f0df1e23adc6d17c13e7339b6fd7",
+  "schema": 1,
+  "tech_slots": 1510,
+  "tree_units": 287,
+  "triggers": {
+    "enable": 2,
+    "unresolved": 1,
+    "upgrade": 120
+  },
+  "worker_roles": 28
+}
