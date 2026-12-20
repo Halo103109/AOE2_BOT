@@ -1,0 +1,533 @@
+{
+  "actions": [
+    "lower_hp",
+    "keep",
+    "higher_hp"
+  ],
+  "assertions": [
+    "At most one dispatch per arm from observations alone. Log each public decision, realized events, frozen features, cost and supply of every counterfactual. All main arms are run both ways.",
+    "Reissue paid orders and verify event streams, actual work, sight, matched initial states, flipped metrics and aggregate receipts. Do not treat mirrors as independent trials.",
+    "Match home view including time and worker orders among quiet/hidden pairs and observed knight/feint before the only intervention. Do not optimize with inaccessible intents, seed, coordinates, side number or raw identifiers.",
+    "Freeze all fitted candidates before accessing validation, then freeze selected models before simulating the holdout. Keep pilot layouts, training, validation and holdout geometry disjoint.",
+    "Primary results on previously unseen crew sizes and layouts, exploratory sensitivity using the same locked policies. No final-branch retraining, native inference or changes to defaults."
+  ],
+  "calibrated": false,
+  "credit": {
+    "delivered_wood": 1,
+    "surviving_completed": 130,
+    "usable_second": 1,
+    "worker_lost": 75
+  },
+  "deadline_fraction": 0.5,
+  "frozen_environment": {
+    "sim/__init__.py": "f9c79e6c1cfff09b864fefdbf5e4e4a886b6b669fa4f7f6614b8dc753e4d6b83",
+    "sim/combat.py": "56442f8bc2896f44d5dff1af49403bf165709cb3bfe8754005d2b040ef2724d7",
+    "sim/economy.py": "973ba2d9741fd503e39d6f56196ef0d14089330f0374af894a067a8de97de573",
+    "sim/map.py": "18bd9e78f20763de7d7c2a4aea7d123488afadba4ea1a80fff406eecba5f578a",
+    "sim/model.py": "7fb22397d748faa712c47d2c7a38290e81fef55e1e62abedeee2da24483392d5",
+    "sim/reference.json": "3d637e496fa8288e58461af45ae4bdd80c3492d658465712ace1af6b92bdd879",
+    "sim/rules.py": "6e6a30853ba3fbec0bd82aed9682a9eca6c7f5f2d7232a7430a30295be3c1b00",
+    "sim/run.py": "4f75c889b67c78b5796300dc56676bcaa43d7d3ba35e15ddeea2d277819141d0",
+    "sim/scenario.py": "5752dafa9f868304e2e6eb2fb0a52ecd574f58ca8acfa2739e5c44d45b16f91c",
+    "sim/world.py": "f4b0a18f393949a4b26927d51013cc6ce66c5a990a63c95559db8802b07e9f3d",
+    "tools/sim_campaign.py": "103159d6d1a5f575347cb392e41a961bbb3c4909cf213a405a9aee4affde91bc",
+    "tools/sim_campaign_referee.py": "9947955ddaab31edeef534604383220e5f32b035ab4b6146fde5847185f30460",
+    "tools/sim_campaign_report.py": "e6a5b342236a1a02059b0d08a356cd1b2be1989286dc127e244a0bd7aa395f42",
+    "tools/sim_foundation_cases.py": "0fa466051fa759c42428be35fc6497c3cb81d66eb2f6ed5b07e9a3a174bb081b",
+    "tools/sim_foundation_trial.py": "03e79313744f33479a3eedb87a8f5ce950902f6e4b7b12c5b2d9bb450de9e10f",
+    "tools/sim_foundations.py": "2d3d1fe8820729606e43a298fd12dab66679c816e4349b01e3125cb0bb80cfae",
+    "tools/sim_study.py": "0d4c6804208a687297e80a2d5a9efbf62f5a549f787b3af0eab30ff0ab0e7479",
+    "tools/site_agents.py": "53317d694a9fb61171670de723a1118e8778c5c9b120465797639f1f4bc9bab7"
+  },
+  "hand_rule": "keep if a visible enemy knight is at most seven tiles from the lower-HP project, low otherwise",
+  "hz": 4,
+  "interval_s": 1,
+  "kinds": [
+    "town_center",
+    "castle"
+  ],
+  "layouts": {
+    "pilot": {
+      "holdout": [
+        {
+          "cutters": 1,
+          "early_percent": 72,
+          "gap": 18,
+          "id": "ph0",
+          "late_percent": 32,
+          "offset": 3,
+          "sign": 1
+        },
+        {
+          "cutters": 5,
+          "early_percent": 66,
+          "gap": 16,
+          "id": "ph1",
+          "late_percent": 42,
+          "offset": -3,
+          "sign": 1
+        }
+      ],
+      "train": [
+        {
+          "cutters": 2,
+          "early_percent": 80,
+          "gap": 16,
+          "id": "pt0",
+          "late_percent": 24,
+          "offset": 0,
+          "sign": 1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 66,
+          "gap": 16,
+          "id": "pt1",
+          "late_percent": 12,
+          "offset": 3,
+          "sign": -1
+        }
+      ],
+      "validation": [
+        {
+          "cutters": 3,
+          "early_percent": 54,
+          "gap": 16,
+          "id": "pv0",
+          "late_percent": 24,
+          "offset": 3,
+          "sign": -1
+        },
+        {
+          "cutters": 3,
+          "early_percent": 66,
+          "gap": 16,
+          "id": "pv1",
+          "late_percent": 38,
+          "offset": 0,
+          "sign": 1
+        }
+      ]
+    },
+    "study": {
+      "holdout": [
+        {
+          "cutters": 1,
+          "early_percent": 84,
+          "gap": 14,
+          "id": "sh0",
+          "late_percent": 40,
+          "offset": 3,
+          "sign": -1
+        },
+        {
+          "cutters": 5,
+          "early_percent": 84,
+          "gap": 16,
+          "id": "sh1",
+          "late_percent": 40,
+          "offset": 3,
+          "sign": -1
+        },
+        {
+          "cutters": 1,
+          "early_percent": 68,
+          "gap": 18,
+          "id": "sh2",
+          "late_percent": 18,
+          "offset": 3,
+          "sign": 1
+        },
+        {
+          "cutters": 5,
+          "early_percent": 56,
+          "gap": 16,
+          "id": "sh3",
+          "late_percent": 26,
+          "offset": -5,
+          "sign": 1
+        },
+        {
+          "cutters": 1,
+          "early_percent": 66,
+          "gap": 12,
+          "id": "sh4",
+          "late_percent": 26,
+          "offset": 5,
+          "sign": -1
+        },
+        {
+          "cutters": 5,
+          "early_percent": 74,
+          "gap": 20,
+          "id": "sh5",
+          "late_percent": 20,
+          "offset": 0,
+          "sign": 1
+        },
+        {
+          "cutters": 1,
+          "early_percent": 74,
+          "gap": 12,
+          "id": "sh6",
+          "late_percent": 22,
+          "offset": -5,
+          "sign": -1
+        },
+        {
+          "cutters": 5,
+          "early_percent": 78,
+          "gap": 14,
+          "id": "sh7",
+          "late_percent": 34,
+          "offset": 0,
+          "sign": 1
+        },
+        {
+          "cutters": 1,
+          "early_percent": 84,
+          "gap": 12,
+          "id": "sh8",
+          "late_percent": 38,
+          "offset": 0,
+          "sign": 1
+        },
+        {
+          "cutters": 5,
+          "early_percent": 66,
+          "gap": 16,
+          "id": "sh9",
+          "late_percent": 26,
+          "offset": 0,
+          "sign": 1
+        },
+        {
+          "cutters": 1,
+          "early_percent": 62,
+          "gap": 16,
+          "id": "sh10",
+          "late_percent": 18,
+          "offset": 0,
+          "sign": -1
+        },
+        {
+          "cutters": 5,
+          "early_percent": 50,
+          "gap": 12,
+          "id": "sh11",
+          "late_percent": 20,
+          "offset": 0,
+          "sign": -1
+        }
+      ],
+      "train": [
+        {
+          "cutters": 2,
+          "early_percent": 60,
+          "gap": 18,
+          "id": "st0",
+          "late_percent": 14,
+          "offset": 3,
+          "sign": 1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 70,
+          "gap": 20,
+          "id": "st1",
+          "late_percent": 38,
+          "offset": -5,
+          "sign": 1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 52,
+          "gap": 18,
+          "id": "st2",
+          "late_percent": 38,
+          "offset": -5,
+          "sign": -1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 70,
+          "gap": 14,
+          "id": "st3",
+          "late_percent": 12,
+          "offset": 3,
+          "sign": 1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 80,
+          "gap": 14,
+          "id": "st4",
+          "late_percent": 30,
+          "offset": -5,
+          "sign": -1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 84,
+          "gap": 18,
+          "id": "st5",
+          "late_percent": 18,
+          "offset": 5,
+          "sign": -1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 84,
+          "gap": 16,
+          "id": "st6",
+          "late_percent": 30,
+          "offset": -3,
+          "sign": -1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 78,
+          "gap": 14,
+          "id": "st7",
+          "late_percent": 38,
+          "offset": 3,
+          "sign": -1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 54,
+          "gap": 12,
+          "id": "st8",
+          "late_percent": 14,
+          "offset": -3,
+          "sign": -1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 50,
+          "gap": 12,
+          "id": "st9",
+          "late_percent": 32,
+          "offset": -3,
+          "sign": 1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 64,
+          "gap": 14,
+          "id": "st10",
+          "late_percent": 42,
+          "offset": 3,
+          "sign": -1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 60,
+          "gap": 18,
+          "id": "st11",
+          "late_percent": 18,
+          "offset": 0,
+          "sign": -1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 82,
+          "gap": 20,
+          "id": "st12",
+          "late_percent": 26,
+          "offset": 5,
+          "sign": 1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 62,
+          "gap": 16,
+          "id": "st13",
+          "late_percent": 18,
+          "offset": -5,
+          "sign": 1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 54,
+          "gap": 16,
+          "id": "st14",
+          "late_percent": 18,
+          "offset": 3,
+          "sign": -1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 54,
+          "gap": 16,
+          "id": "st15",
+          "late_percent": 34,
+          "offset": -3,
+          "sign": -1
+        }
+      ],
+      "validation": [
+        {
+          "cutters": 2,
+          "early_percent": 74,
+          "gap": 16,
+          "id": "sv0",
+          "late_percent": 36,
+          "offset": -5,
+          "sign": -1
+        },
+        {
+          "cutters": 3,
+          "early_percent": 52,
+          "gap": 14,
+          "id": "sv1",
+          "late_percent": 18,
+          "offset": 5,
+          "sign": 1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 52,
+          "gap": 20,
+          "id": "sv2",
+          "late_percent": 12,
+          "offset": 5,
+          "sign": 1
+        },
+        {
+          "cutters": 3,
+          "early_percent": 58,
+          "gap": 16,
+          "id": "sv3",
+          "late_percent": 34,
+          "offset": -5,
+          "sign": -1
+        },
+        {
+          "cutters": 2,
+          "early_percent": 56,
+          "gap": 12,
+          "id": "sv4",
+          "late_percent": 44,
+          "offset": 3,
+          "sign": 1
+        },
+        {
+          "cutters": 3,
+          "early_percent": 78,
+          "gap": 16,
+          "id": "sv5",
+          "late_percent": 26,
+          "offset": -5,
+          "sign": 1
+        },
+        {
+          "cutters": 4,
+          "early_percent": 62,
+          "gap": 12,
+          "id": "sv6",
+          "late_percent": 22,
+          "offset": 0,
+          "sign": -1
+        },
+        {
+          "cutters": 3,
+          "early_percent": 50,
+          "gap": 14,
+          "id": "sv7",
+          "late_percent": 34,
+          "offset": -3,
+          "sign": -1
+        }
+      ]
+    }
+  },
+  "model": {
+    "depths": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "improvement": 0.5,
+    "min_cases": 12,
+    "pilot_min_cases": 2,
+    "prior_margin": 3,
+    "shuffle_seed": 109951
+  },
+  "name": "Single assignment learned from counterfactual outcomes; static teacher-inspired fallback, no original AI trajectories",
+  "native_trials": 0,
+  "release": false,
+  "scenarios": {
+    "bluff_early": [
+      "feint",
+      "early"
+    ],
+    "bluff_late": [
+      "feint",
+      "late"
+    ],
+    "hidden_early": [
+      "hidden",
+      "early"
+    ],
+    "hidden_late": [
+      "hidden",
+      "late"
+    ],
+    "quiet": [
+      "none",
+      "none"
+    ],
+    "threat_early": [
+      "attack",
+      "early"
+    ],
+    "threat_late": [
+      "attack",
+      "late"
+    ]
+  },
+  "schema": "site-policy.plan.v1",
+  "seed": 920668,
+  "selection": "cost sensitive greedy splits maximizing the sum of selected arm values conditional on observed features. Ties and gains <=3 per case relative to lower_hp keep that prior. Use solely validation utility to pick depth; tie-break shallower. Masked and shuffled controls are tuned independently on validation.",
+  "sensitivity": [
+    {
+      "surviving_completed": 80,
+      "worker_lost": 100
+    },
+    {
+      "surviving_completed": 230,
+      "worker_lost": 50
+    }
+  ],
+  "source_records_used_as_training": 0,
+  "source_revision": "790c4d654a6df3c1f84b71384c080a364e05b770",
+  "targets": {
+    "completions_at_least_prior": true,
+    "fewer_reserve_deaths_than_prior": true,
+    "gain_vs_keep": 0,
+    "gain_vs_manual": 5,
+    "gain_vs_prior": 10,
+    "gain_vs_shuffled": 5,
+    "positive_vs_prior_all_costs": true,
+    "positive_vs_prior_layouts": 8
+  },
+  "version": 1,
+  "views": [
+    [
+      "quiet",
+      "hidden_early",
+      "hidden_late"
+    ],
+    [
+      "threat_early",
+      "bluff_early"
+    ],
+    [
+      "threat_late",
+      "bluff_late"
+    ]
+  ]
+}
