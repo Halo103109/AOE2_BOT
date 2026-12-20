@@ -1,0 +1,36 @@
+{
+  "schema": "sim.campaign.v1",
+  "purpose": "offline development and failure analysis only",
+  "pilot": [600111],
+  "panel": [600141, 600143],
+  "unopened": ["alternate-shore", "multiple-harbours", "feint-withdrawal", "coordinated-allies"],
+  "referee": {
+    "port_radius": 7.5, "newborn_window_s": 30, "min_ring": 2, "secure_s": 12,
+    "beach_depth": 4.5, "idle_window_s": 90
+  },
+  "cases": {
+    "pursue": {},
+    "charge": {"kite": false, "escort": false},
+    "no_escort": {"escort": false},
+    "resupply": {"defend_stock": [110, 330, 240, 0]},
+    "no_decoy": {"vanguard": false},
+    "equal_ledger": {"defend_stock": [190, 275, 665, 650], "defend_workers": [5, 2], "defend_timber": 1750},
+    "equal_screen": {"defend_stock": [190, 275, 665, 650], "defend_workers": [5, 2], "defend_timber": 1750, "screen": true},
+    "screen": {"screen": true},
+    "absence": {"castle": false},
+    "shortage": {"attack_stock": [80, 85, 180, 0], "timber": 300},
+    "reserve": {"inland": true},
+    "combined": {"inland": true, "screen": true}
+  },
+  "terrain": {"inland":24, "channel":24, "height":56},
+  "defaults": {
+    "attack_stock": [80, 530, 320, 0], "defend_stock": [110, 130, 120, 0],
+    "timber": 1750, "defend_timber": 1550, "ore": 960, "shoal": 270,
+    "vanguard": true, "kite": true, "escort": true, "castle":true, "screen": false, "inland":false,
+    "hz":4, "interval":1, "limit_s":900,
+    "fleet":4, "reserve_fleet":5, "patrol":3, "guard":6,
+    "boarding_lane":6.5, "blockade_s":30, "transport_wait_s":12,
+    "troops": ["knight", "knight", "knight", "knight", "ram"],
+    "attack_workers": [5, 2], "defend_workers":[3, 2]
+  }
+}
