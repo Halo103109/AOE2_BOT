@@ -4,6 +4,8 @@
 
 本核验基于候选提交 `0116697b699a13cce24db180e405fcb442890eff`，仅使用项目公开规则（`Rules.load()`，即 `sim/reference.json`）、人工合成规则与本机 Python 3.12 标准库离线运行。全部结论仅对应离线模拟器的离散网格与交货契约，不代表实机引擎行为，不宣称实机胜率或实机校准结论。
 
+> 修复状态：下文两处缺陷的现象记录于候选 `3950284` 及以前（行号同该版本），已在 `aoe-sim-dropoff-recovery-r8d` 分支修复，见文末[修复记录](#修复记录routefix8d)。
+
 ## 独立四邻连通对照（Oracle）口径
 
 在 [sim/tests/test_delivery_topology.py](../sim/tests/test_delivery_topology.py) 中独立实现四邻连通判定（不调用 `sim/dropoff.py` 或 `sim/accounting.py` 的任何内部辅助函数）：
@@ -34,11 +36,11 @@
 | 合成多布局矩阵（`seed=20261220, 20261221`） | `SYN`（`footprint ∈ {1..4}` 陆 + `footprint ∈ {1..3}` 海，含狭缝/对角/浅滩/多岛/视野内墙） | 24 | 24 | 0 | 陆地 12（可达 9 / 不可达 3），水面 12（可达 9 / 不可达 3） |
 | 公开规则矩阵（`seed=20261222`） | `Rules.load()`（`villager` + `lumber_camp`/`town_center`/`wall`；`fishing_ship` + `dock`） | 8 | 8 | 0 | 陆地 4（可达 2 / 不可达 2），水面 4（可达 2 / 不可达 2） |
 | 水平镜像对称对照 | `SYN` 陆海狭缝与浅滩（`facing=1` vs `-1`） | 8 | 8 | 0 | 轨迹、交付拍、目标仓库坐标、`blocked` 与 `end_stranded` 全一致 |
-| 零占地定向短测（`seed=20261224`） | 合成 `footprint=0` 仓库 `cart`（8×8 随机岩障与墙体） | 24 | 19 | **5** | 暴露核心缺陷 2：`reachable_no_delivery = 5` |
+| 零占地定向短测（`seed=20261224`） | 合成 `footprint=0` 仓库 `cart`（8×8 随机岩障与墙体） | 24 | 19 | **5** | 暴露核心缺陷 2：`reachable_no_delivery = 5`（修复前；修复后复测见文末） |
 
 在 `footprint >= 1` 常规建筑范围内，全部 **40 / 40** 个固定种子矩阵/镜像布局及定向跨岛/改道/复通场景均与独立四邻 BFS 对照完全一致；针对“阻塞后贴身立即交付恢复”和 `footprint == 0` 分支的边界探测，复现了 **2 处真实内核缺陷**（不修改内核、不在测试中固化错误预期）。
 
-## 发现的真实缺陷（未改核心，未将错误作为预期）
+## 发现的真实缺陷（修复前历史现象，未将错误作为预期）
 
 ### 缺陷 1：阻塞态工人经“贴身立即交付”恢复后，`u.blocked` 与 `u.path_goal` 未清零，导致对账持续误报受阻
 
@@ -126,8 +128,48 @@ print("2b:", dict(deliveries=w2.counts["delivery"], blocked=w2.counts["blocked"]
 ## 本地验证命令
 
 ```bash
-python3 -E -S -B -m unittest sim.tests.test_delivery_topology sim.tests.test_ground_delivery sim.tests.test_dock_access sim.tests.test_stranded_access -v
+python3 -E -S -B -m unittest sim.tests.test_dropoff_recovery sim.tests.test_delivery_topology sim.tests.test_ground_delivery sim.tests.test_dock_access sim.tests.test_stranded_access -v
 ```
 
 - 单进程、离线标准库运行，不联网、不读取本机游戏目录或外部数据。
-- 若后续单独立项修复缺陷 1 与缺陷 2，建议复跑上述两段最小复现命令、`seed=20261224` 零占地短测及整组交付单测，确认 `end_blocked_units == 0`、零占地仓全部交付/正确上报 `blocked == 1` 且无回归。
+- 复测修复时复跑上述两段最小复现命令与整组交付单测，确认 `end_blocked_units == 0`、零占地仓可达即交付、不可达上报 `blocked == 1` 且无回归。
+
+## 修复记录（routefix8d）
+
+基于 `3950284`（并入 `main` 的 `0536795`、`60c185f` 协作约定），只改 [sim/dropoff.py](../sim/dropoff.py)，新增 [sim/tests/test_dropoff_recovery.py](../sim/tests/test_dropoff_recovery.py)，旧测试与场景未改。
+
+**改法**
+
+- 缺陷 1：`select_dropoff()` 第 1 步判定可立即交付时，清零 `u.blocked`、`u.path_goal` 与 `u.path`。未改 `sim/economy.py`。
+- 缺陷 2：`footprint == 0` 仓改为以零半径 A* 进入仓所在格（`Grid.route` 本就禁止切角），按路径长减交货距离计价，到达途中满足第 1 步即交付。隔墙或隔对角的近邻格不再算可达；所在格不可达的仓直接跳过，不再屏蔽远处有路的仓；独仓不可达时报一次 `blocked`。路径缓存只在仓仍处原格时复用（`_is_valid_berth_goal`），受阻缓存键加入各仓所在格，仓移动后重新规划。工人逐拍步行，不瞬移。
+- `footprint >= 1`：规划逻辑不变。受阻缓存键多取仓坐标的 `floor`，仅在受阻工人身上计算。
+
+**修复后最小复现（本机 Python 3.12，仓库根目录）**
+
+| 复现 | 修复前 | 修复后 |
+|---|---|---|
+| 缺陷 1 陆地（上文命令） | `del_tick=259`，`v.blocked=145`，`end_blocked` 1 条 | `del_tick=259`，`v.blocked=0`，`end_blocked=[]` |
+| 缺陷 1 水面（新测：敌方 `sea_wall` 隔开船与 `dock1`，拆墙后船原地交付） | 交付拍 `blocked=5`，`path_goal` 仍为 `dropoff_blocked`，`end_blocked_units=1` | `blocked=0`，`path_goal=()`，`end_blocked_units=0`，继续采集并第二次交付 |
+| 缺陷 2a | 停在 `(3.853553, 3.146447)`，`deliveries=0, blocked=0` | `deliveries=1`，交到墙后 `cart` |
+| 缺陷 2b（含远处仓） | 停在 `(5.146447, 4.146447)`，`deliveries=0, blocked=0` | `deliveries=1`，交到远处 `cart` |
+| 缺陷 2b（独仓） | `blocked=0` | `blocked=1`、保留货物、`end_stranded=1`；仓移到可达格后受阻清零并交付 |
+
+**新测与计数**（`test_dropoff_recovery.py`，5 个用例，复用 `test_delivery_topology` 的独立四邻 BFS 对照）
+
+- 陆地 `Rules.load()` 与水面合成规则两种受阻恢复：交付后状态清零，继续采集并完成第二趟，未新增受阻事件，对账 `ok`。
+- 零占地 2a、2b（含远处仓 / 独仓 / 仓移动后失效）；移动中的 `cart`（真实 `move` 指令）：工人每拍位移不超过 `speed/hz`，交付时距仓位于交货距离内。
+- 零占地固定种子矩阵：自建 8×8 随机岩障加 0–2 段敌墙、1–2 个 `cart`，`seed=20261224, 20261225` 各 12 布局，每布局正反镜像各跑一次，共 48 次。修复后 48/48 与四邻对照一致（每方向可达 20、不可达 4；单仓 5+2，双仓 15+2），镜像的可达性、目标仓、交付拍与受阻计数全部相同。修复前同一矩阵有 16/48 次为“可达却不交付”。说明：原 `seed=20261224` 短测的生成器未入库，本矩阵是新写的，数值不能与上表“24/19/5”直接对比。
+- 修复前代码上新测 5 个中 4 个失败（移动 `cart` 用例在旧代码上也通过，只作回归保护）；修复后全过。
+
+**正常局对照**（`sim.acceptance.skirmishes(240)` 四图：开阔、海岸三方、群岛、开阔三方，单进程）
+
+- `seed=17, 18` 正反向共 16 局：交付数、受阻数、对账均与修复前相同。`checksum()` 含 `asdict(u)`，因交付后 `path_goal` 被清空，终局校验和全部不同。逐项比较 `seed=17` 正向四局的完整事件流与单位坐标、血量、货物、指令，与修复前完全一致。
+- `seed=17, 18` 正向 8 局的网格调用计数与修复前完全相同：`route` 259、`straight` 21190、`open` 135883；其中 `select_dropoff` 内为 8 / 641 / 3787，共 980 次调用。本机负载约 8–10，计时波动大，未据此下性能结论。
+
+**全仓单测**：单进程 `python3 -E -S -B -m unittest discover -s sim/tests -t .` 共 945 个，跳过 2，失败 1：`test_progression_match.ProgressionMatchIntegrationTests.test_synthetic_disabled_scout_stable_house_combo_match`（`w.produced[2, pikeman/spearman] == 0`）。修复前的合并树 `3c7ad84` 单跑同样失败，与本修复无关，未处理。
+
+**已知限制**
+
+- 零占地仓所在格在本席已知网格上不可通时直接视为不可达（不取四邻），与原对照“所在格不通则取四邻”的写法不同；移动单位正常站在可通格上，矩阵中未出现此情形。
+- 已知网格与实际网格不一致（未探明障碍）时，第 1 步按实际网格判定，与 `footprint >= 1` 的既有行为相同，本次未改。
+- 仓每跨过一格就重算一次 A*，持续移动的零占地仓会增加规划次数。
