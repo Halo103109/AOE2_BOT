@@ -1,6 +1,6 @@
 # 渔船采集、提前返航与升级交付核验
 
-[测试文件](../sim/tests/test_fish_delivery.py) · [经济时钟](../sim/economy.py) · [采集来源](../sim/harvest.py) · [对局世界](../sim/world.py)
+[测试文件](../sim/tests/test_fish_delivery.py) · [码头可达回归](../sim/tests/test_dock_access.py) · [水面交付规划](../sim/dropoff.py) · [经济时钟](../sim/economy.py) · [采集来源](../sim/harvest.py) · [对局世界](../sim/world.py)
 
 本核验使用仓库自有合成 `Rules` 与合成 `sim.harvest.v1` 配置，在真实 `World` 上逐拍推进水面采集、码头交付、研究升级与事件对账。所有参数均为人工合成值，不引用任何实际游戏数值或外部数据。
 
@@ -26,14 +26,17 @@
 | 同一资源竞争 | 双席抢最后 1 鱼（总量 `7`）、抢单鱼（总量 `1`、零载货落败船直接 `idle`）、三船双席竞争带准备时间节点（总量 `10`）、陆上工人与渔船跨媒介共采 `coastal_shoal`（总量 `9`） |
 | 无陆上抄近路（已通过边界） | 2 格宽陆地半岛强制绕行水面端头且耗时严格长于开阔水面；1 格陆地地峡可阻止跨陆采集（`cargo == 0`、`blocked >= 1`） |
 
-## 发现的真实缺陷（仅记录与复现，不改生产代码）
+## 已修复缺陷与严格回归
 
-以下两条均为 `sim/economy.py` 交付路径上的真实缺陷。按本单约束未修改生产代码、未将错误行为断言为正确，也未在测试套件中提交必红或 `skip` 用例；以下给出可直接独立运行的最简复现与期望行为。
+以下两条曾记录的交付路径缺陷已通过独立模块 [sim/dropoff.py](../sim/dropoff.py) 与 [sim/economy.py](../sim/economy.py) `_collect()` 内水面交付分支修复，并在 [sim/tests/test_dock_access.py](../sim/tests/test_dock_access.py) 中固化为严格回归：
 
-### 缺陷 1：单格陆障隔陆交付（跨地峡交付与跨单格半岛抄近路）
+- 规划层仅读取当前席位已知障碍图层 `w.routes[u.owner]`，复用 `Grid.straight` / `Grid.route` 与既有 `travel()` 接口；开放水域直达走零 A* 快路径（保留原有同水域与陆地交货时钟），绕行路径与无路阻塞态分别经 `u.path_goal` 复用，避免每拍全图扫描。
+- 实际交货前按 `w.travel_grid(u.owner)` 校验真实局部通达（禁止隔单格陆障、未见建筑/同拍地基或对角陆角夹缝交付），支持 2x2 / 3x3 码头、浅滩 `=`、四向与对角方位以及左右镜像 `facing` 对称；所有码头均不可达时保留载货并仅记一次 `blocked`。
 
-- 根因定位：`sim/economy.py` `_collect()` 仅用欧氏距离 `separation(u, depot, s, building) <= 0.85` 判断是否可交付，且调用 `travel()` 时停止半径为 `0.8 + s.radius + building.footprint / 2`（对 `footprint=2, radius=0.25` 为 `2.05 > 1 + 1.0`）。当码头与渔船之间仅隔 1 格陆地时，`Grid.route()` 会将陆地另一侧的水格视为已进入停止半径，`_collect()` 随即隔陆完成 `delivery`，不校验水路连通或水体相邻。
-- 独立最简复现（仓库根目录运行）：
+### 缺陷 1（已修复）：单格陆障隔陆交付（跨地峡交付与跨单格半岛抄近路）
+
+- 原根因：`sim/economy.py` `_collect()` 仅凭欧氏间距 `separation(u, depot, s, building) <= 0.85` 判定交付，且向 `travel()` 传入 `0.8 + s.radius + building.footprint / 2` 停止半径，导致水面采集者在隔 1 格陆地的水格直接完成交付。
+- 回归脚本（仓库根目录运行）：
 
 ```bash
 python3 - <<'EOF'
@@ -57,17 +60,16 @@ fish = w.resource("food", (2.5, 5.0), 6, medium="water")
 w.issue({1: [Order(boat, "gather", w.resource_handle(1, fish))]})
 for _ in range(30):
     w.step()
-print("observed:", dict(deliveries=w.counts["delivery"], stock=w.players[1].stock[0], pos=w.units[boat].pos))
+print("observed:", dict(deliveries=w.counts["delivery"], stock=w.players[1].stock[0], cargo=w.units[boat].cargo, blocked=w.counts["blocked"], pos=w.units[boat].pos))
 EOF
 ```
 
-- 实测结果：`deliveries=1, stock=6, pos=(4.95, 5.0)`（渔船在 `x=4` 水格隔着 `x=5` 陆地向 `x=[6,8)` 码头完成交付；若将 `x=5` 改为带绕行端头的 1 格半岛，船同样在 `y=5.0` 直接隔陆交付而不绕行）。
-- 期望结果：地峡完全阻断水路时应 `deliveries == 0, stock == 0, cargo == 6`（不得隔陆交付）；若是可绕行的 1 格半岛，渔船必须沿水面绕过半岛端头到达与码头水路相邻的位置再交付。
+- 修复后实测与回归断言：`deliveries == 0, stock == 0, cargo == 6, blocked == 1`（保留载货且不跨陆）；若 `x=5` 为可绕行的 1 格半岛（如 `y=8..9` 为水域），渔船沿水面绕过端头到达与码头水路相邻的泊位后再完成交付，且耗时严格长于开阔水面。
 
-### 缺陷 2：欧氏更近但水路不可达的码头屏蔽同海域可达码头
+### 缺陷 2（已修复）：欧氏更近但水路不可达的码头屏蔽同海域可达码头
 
-- 根因定位：`sim/economy.py` `_collect()` 通过 `depot = min(drops, key=lambda v: separation(u, v, s, w.spec(v)))` 选码头，未检查水路可达性。当存在一个隔着 2 格陆障的更近码头和一个同海域更远的可达码头时，渔船锁定不可达码头并触发 `blocked` 后永久滞留，不会改选可达码头。
-- 独立最简复现（仓库根目录运行）：
+- 原根因：`sim/economy.py` `_collect()` 按欧氏距离 `min(drops, ...)` 选码头而不检查水路连通性，导致被陆障隔断的更近码头锁死渔船并触发 `blocked`。
+- 回归脚本（仓库根目录运行）：
 
 ```bash
 python3 - <<'EOF'
@@ -92,18 +94,18 @@ fish = w.resource("food", (7.5, 5.0), 6, medium="water")
 w.issue({1: [Order(boat, "gather", w.resource_handle(1, fish))]})
 for _ in range(80):
     w.step()
-print("observed:", dict(deliveries=w.counts["delivery"], cargo=w.units[boat].cargo, blocked=w.counts["blocked"]))
+print("observed:", dict(deliveries=w.counts["delivery"], stock=w.players[1].stock[0], cargo=w.units[boat].cargo, blocked=w.counts["blocked"]))
 EOF
 ```
 
-- 实测结果：`deliveries=0, cargo=6, blocked=1`。
-- 期望结果：忽略水路不可达码头，改向同海域可达码头 `(1.0, 5.0)` 航行并完成交付（`deliveries == 1, stock == 6, cargo == 0`）。
+- 修复后实测与回归断言：自动跳过水路不可达码头，改向同海域可达码头 `(1.0, 5.0)` 完成交付（`deliveries == 1, stock == 6, cargo == 0, blocked == 0`）；近处可达码头被毁后亦可改道剩余可达码头，无路时保留载货直至新可达码头建成。
 
 ## 运行方式与局限
 
 ```bash
-python3 -m unittest sim/tests/test_fish_delivery.py sim/tests/test_economy.py sim/tests/test_harvest.py sim/tests/test_integrated_economy.py -v
+python3 -m unittest sim/tests/test_dock_access.py sim/tests/test_fish_delivery.py sim/tests/test_haul_capacity.py sim/tests/test_harvest.py sim/tests/test_integrated_economy.py sim/tests/test_worker_multipliers.py sim/tests/test_economy.py -v
 ```
 
 - 仅依赖 Python 3.11+ 标准库与仓库 `sim/` 模块，不联网、不读取本机游戏目录。
-- 本核验只覆盖合成规则下的离线经济与交付契约，不涉及实机校准、AI 策略或实机胜率。
+- 本次修复限定于水面采集者交付路径，以保持既有陆地交货时钟与历史校验和不变；陆地采集者隔单格水障/不可达陆上仓库的同类问题为独立议题，未在本单改动。
+- 本核验只覆盖合成规则与仓库默认规则下的离线经济与交付契约，不涉及实机校准、AI 策略或实机胜率。
