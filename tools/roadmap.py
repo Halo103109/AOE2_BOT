@@ -97,9 +97,16 @@ def render(plan, events, root=ROOT):
         '[模拟器边界与封锁实验](docs/simulator-plan.md) · [实机判据](docs/native-benchmark.md) · '
         '[历史实验](docs/roadmap.md)', '',
         '## 当前可推进的工作', '',
-        '每类按进行中、待验证、待开始及计划顺序列出首项。实机和 GPU 项仅供排期。', '']
+        '离线优先显示通用模拟器，其余按进行中、待验证、待开始及计划顺序列出首项。实机和 GPU 项仅供排期。', '']
+    if 'CORE-11' in tasks:
+        first = next((i for i, line in enumerate(lines) if line == '## 当前可推进的工作'), len(lines))
+        lines[first:first] = [
+            '**模拟器进度**　0.6.3 记录原型，0.6.7 验收通用整局功能。真实游戏中的一致性另见 CAL、LAND 和 SEA。'
+            '[功能范围和验证办法](docs/sim-completeness.md)。', '']
     for mode, name in MODES.items():
         queue = ready(tasks, current, mode)
+        if mode == 'local' and 'CORE-11' in tasks:
+            queue.sort(key=lambda k: not k.startswith('CORE-'))
         if queue:
             k = queue[0]
             lines.append(f'- **{name} · {k}**　{tasks[k]["accept"]}')

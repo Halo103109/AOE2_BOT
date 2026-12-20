@@ -1,5 +1,7 @@
 # 自研模拟器的边界与首批实验
 
+本文记录早期方案。当前优先级和整局验收范围见[通用模拟器](sim-completeness.md)。
+
 [里程碑和当前状态](../ROADMAP.md) · [已有模型及迁移方法](strategy-simulator.md) · [0.5.6 的实机证据](native-056-results.md)
 
 **当前已有独立的离线模拟器和诱敌对照。** [运行说明](../sim/README.md) · [本机规则](sim-profile.md) · [教师接管边界](teacher-control.md) · [首批陆海模拟](sim-lure.md) · [训练资产归档](study-archive.md)。实机仍只有以前的标准难度单局。家庭打法来自玩家描述，尚未做实机校准。未运行社区 AI，未证明胜过官方极限。

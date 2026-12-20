@@ -2,7 +2,9 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[进度维护说明](roadmap/README.md) · [自研模拟器与家庭海战案例](docs/simulator-plan.md)。先校准岸堡诱敌和城镇中心追击，再用同一局验证封港、炮击和反登陆。
+**[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
+
+**开发主线**　[独立模拟器](sim/README.md)已能运行普通对局和自选编成。当前优先补全整局系统。模拟器功能、实机校准、训练收益和游戏中实际部署分别验收。旧版模拟结果见[岛屿对局](docs/sim-islands.md)、[调工](docs/worker-clone.md)、[骑兵](docs/tactical-clone.md)和[工地增援](docs/site-policy.md)。
 
 **首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线、在 128 种局势中对照七个脚本的军令，或切换九种防守对照。
 

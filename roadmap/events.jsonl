@@ -116,3 +116,7 @@
 {"date": "2026-12-20", "id": "TEACH-07", "state": "done", "note": "48 个收费施工局面，264 对镜像一致，528 个方向均逐令重放。低血量优先完工 32/48 却多损 24 名工人。双条件攻击在 24/24 组实现中断，长枪护卫组平均损血 144/200。", "evidence": "docs/teacher-foundations.md"}
 {"date": "2026-12-20", "id": "TEACH-08", "state": "doing", "note": "固定低血量优先作为先验，对同一可见局面训练是否派人。计划单独留出 12 个布局、一名或五名可用工人，保留手写和乱序对照。", "evidence": "experiments/site-policy/plan-v1.json"}
 {"date": "2026-12-20", "id": "TEACH-08", "state": "done", "note": "已结束并保存 224 条训练、112 条验证和 168 条留出，命令行及笔记本 155 份产物一致。3 项收益标准未过，未上线。后续局部训练暂停，优先通用模拟环境。", "evidence": "docs/site-policy.md"}
+{"date": "2026-12-20", "id": "CORE-01", "state": "doing", "note": "统一席位规则、文明效果、可选科技前置和升级，保留原型兼容入口。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-02", "state": "doing", "note": "正在统一外部接管、同步发令、恢复和重放接口。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-08", "state": "doing", "note": "核对本地科技树、兵线转换和可用文明。保留未解析项和原始来源边界。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-09", "state": "doing", "note": "按自研静态脚本实际使用的语义开发脚本接口，记录不支持和近似表达。", "evidence": "docs/sim-completeness.md"}
