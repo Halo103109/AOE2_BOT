@@ -50,16 +50,16 @@ python3 -E -S -B -m tools.sim_coast_view --variant baseline --seed 41 --seat 2 -
 
 | 示例 | 帧数 | 标记数 | 末拍 | 触发阶段数 | `initial_checksum` 前 12 位 | `final_checksum` 前 12 位 | `trace_sha256` 前 12 位 | HTML 字节 |
 |---|---:|---:|---:|---:|---|---|---|---:|
-| `baseline` (`seed=41`, `every=2`) | 130 | 6 | 1000 | 5 | `b5f07256bc84` | `c8d7838885f1` | `4f85713e7221` | 1,672,365 |
-| `baseline` 镜像 (`--reverse`, `every=2`) | 130 | 6 | 1000 | 5 | `164e930d2f22` | `f298802af3ab` | `25c6bd4ed426` | 1,673,733 |
-| `port_switch` (`seed=41`, `every=2`) | 129 | 8 | 1000 | 5 | `b5f07256bc84` | `8dd932a90329` | `cf127623032c` | 1,768,323 |
+| `baseline` (`seed=41`, `every=2`) | 130 | 6 | 1000 | 5 | `b5f07256bc84` | `6aa051599a23` | `4f85713e7221` | 1,672,423 |
+| `baseline` 镜像 (`--reverse`, `every=2`) | 130 | 6 | 1000 | 5 | `164e930d2f22` | `b3de8750daf7` | `25c6bd4ed426` | 1,673,791 |
+| `port_switch` (`seed=41`, `every=2`) | 129 | 8 | 1000 | 5 | `b5f07256bc84` | `f4d66ebf930c` | `cf127623032c` | 1,768,387 |
 | 提前截断 (`--limit-s 2`) | 3 | 0 | 8 | 0 | `6f7a0ebca707` | `14a14006011a` | `14e59ecb97d8` | 100,576 |
-| 单席隔离 (`--seat 2`, `every=2`, `--stats`) | 126 | 0 | 1000 | 5 | `b5f07256bc84` | `c8d7838885f1` | `4f85713e7221` | 471,093 |
+| 单席隔离 (`--seat 2`, `every=2`, `--stats`) | 126 | 0 | 1000 | 5 | `b5f07256bc84` | `6aa051599a23` | `4f85713e7221` | 471,093 |
 
 ## 本地验证
 
 ```bash
-# 本工单专项离线单测（对比 run_chain 初末与事件、反事实、镜像、截断无事件、单席隔离、独占写入）
+# 观察室专项测试（对比 run_chain 初末与事件、反事实、镜像、截断无事件、单席隔离、独占写入）
 python3 -E -S -B -m unittest tests.test_sim_coast_view -v
 
 # 既有连续海战与观察室回归单测

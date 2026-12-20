@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
-import os
 from pathlib import Path
 from random import Random
 import shutil
@@ -209,14 +208,16 @@ class Loading(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "digest mismatch"):
             fp.load(folder, pins=pins)
 
-    @unittest.skipIf(os.name == "nt", "symlinks need privileges on Windows")
     def test_symlinked_weights_are_refused(self):
         source = self.run / "src"
         pins = write_run(source, tiny())
         link = self.run / "link"
         shutil.copytree(source, link)
         (link / "fit/model.json").unlink()
-        (link / "fit/model.json").symlink_to(source / "fit/model.json")
+        try:
+            (link / "fit/model.json").symlink_to(source / "fit/model.json")
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symlinks unavailable: {exc}")
         with self.assertRaisesRegex(ValueError, "regular file"):
             fp.load(link, pins=pins)
 
