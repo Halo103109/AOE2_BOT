@@ -251,6 +251,26 @@ class OutputProtectionTests(unittest.TestCase):
             self._refused(Path(tmp))
             self.assertTrue(Path(tmp).is_dir())
 
+    def test_error_does_not_publish_partial_output(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(UnicodeEncodeError):
+                write_new_file(root / "partial.json", "bad\ud800")
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_new_name_taken_during_write(self):
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "race.json"
+            path.write_bytes(b"other")
+            # Simulate the destination appearing just after the early check.
+            with patch("tools.sim_coast_chain.os.path.lexists", return_value=False):
+                with self.assertRaises(FileExistsError):
+                    write_new_file(path, "ours")
+            self.assertEqual(path.read_bytes(), b"other")
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
     def test_new_file_is_created_once(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "nested" / "out.json"

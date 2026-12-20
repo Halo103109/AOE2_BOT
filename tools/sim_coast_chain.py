@@ -23,6 +23,7 @@ from math import dist, floor, hypot
 from pathlib import Path
 from random import Random
 from statistics import mean
+from tempfile import NamedTemporaryFile
 
 from sim import Order, Rules, Slot, View, World
 from sim.accounting import summarize as audit_accounting
@@ -1453,14 +1454,23 @@ def _parse_seeds(raw: str) -> tuple[int, ...]:
 
 def write_new_file(path: Path, text: str) -> None:
     """Create ``path`` exclusively; an existing file, directory or symlink (even dangling) is left as is."""
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-    fd = os.open(path, flags, 0o644)
+    if os.path.lexists(path):
+        raise FileExistsError(path)
+    # Windows O_EXCL can follow a dangling symlink. Publish a complete sibling
+    # without ever opening the requested name for writing, even after a long run.
+    tmp = NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf8", newline="\n", delete=False)
+    staged = Path(tmp.name)
     try:
-        with os.fdopen(fd, "w", encoding="utf8", newline="\n") as fh:
+        with tmp as fh:
             fh.write(text)
-    except BaseException:
-        os.unlink(path)
-        raise
+        if os.name == "nt":
+            staged.rename(path)  # Windows rename refuses an existing destination.
+            staged = None
+        else:
+            os.link(staged, path)
+    finally:
+        if staged is not None:
+            staged.unlink(missing_ok=True)
 
 
 def main(argv: list[str] | None = None) -> int:
