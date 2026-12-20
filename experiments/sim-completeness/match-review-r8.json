@@ -1,0 +1,824 @@
+{
+  "games": {
+    "catalog": [
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "wood": 280
+              },
+              "used": 2,
+              "visits": 28
+            },
+            "later": {
+              "built": 4,
+              "cargo": {
+                "wood": 8594
+              },
+              "used": 4,
+              "visits": 861
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "gold": 507
+              },
+              "used": 2,
+              "visits": 51
+            },
+            "later": {
+              "built": 4,
+              "cargo": {
+                "gold": 3946
+              },
+              "used": 2,
+              "visits": 395
+            }
+          }
+        },
+        "combat": {
+          "deaths": 282,
+          "direct_building": 143,
+          "direct_building_with_worker_order": 17,
+          "direct_tc": 143,
+          "market_damage": 0,
+          "military_production_damage": 1800,
+          "rams": 0,
+          "rams_hit_building": 0,
+          "villagers_killed": 117
+        },
+        "index": 0,
+        "primary": "active_combat_mutual",
+        "rejections": [],
+        "source_sha256": [
+          "24dbd92da73b0a4bca9d692d89861a6f40ce4e7b312df2cf53dd1b139d8fb3a6",
+          "124bf26a3532a55f3d0b909531686870dfae97c4e1b361f56196e1dad0d7c117"
+        ],
+        "status": "timeout",
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open",
+        "tick": 8400
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "wood": 839
+              },
+              "used": 3,
+              "visits": 85
+            },
+            "later": {
+              "built": 7,
+              "cargo": {
+                "wood": 16424
+              },
+              "used": 7,
+              "visits": 1650
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "gold": 637,
+                "stone": 1
+              },
+              "used": 3,
+              "visits": 65
+            },
+            "later": {
+              "built": 8,
+              "cargo": {
+                "gold": 9040,
+                "stone": 230
+              },
+              "used": 7,
+              "visits": 933
+            }
+          }
+        },
+        "combat": {
+          "deaths": 292,
+          "direct_building": 97,
+          "direct_building_with_worker_order": 43,
+          "direct_tc": 97,
+          "market_damage": 920,
+          "military_production_damage": 3631.6,
+          "rams": 0,
+          "rams_hit_building": 0,
+          "villagers_killed": 97
+        },
+        "index": 1,
+        "primary": "active_combat_mutual",
+        "rejections": [],
+        "source_sha256": [
+          "9059767bc5bfd8dcc3dfa1da21dad49811af9f45dc5e8d86d70f25b9c3bf2270",
+          "81056bed844741d565c142365630674d675921c9f6b1220898c13b51733d6bc2"
+        ],
+        "status": "timeout",
+        "teams": [
+          1,
+          1,
+          2
+        ],
+        "terrain": "coast",
+        "tick": 8400
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "wood": 290
+              },
+              "used": 2,
+              "visits": 29
+            },
+            "later": {
+              "built": 4,
+              "cargo": {
+                "wood": 11455
+              },
+              "used": 4,
+              "visits": 1146
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "gold": 730,
+                "stone": 40
+              },
+              "used": 2,
+              "visits": 77
+            },
+            "later": {
+              "built": 2,
+              "cargo": {
+                "gold": 4238
+              },
+              "used": 2,
+              "visits": 425
+            }
+          }
+        },
+        "combat": {
+          "deaths": 152,
+          "direct_building": 46,
+          "direct_building_with_worker_order": 15,
+          "direct_tc": 43,
+          "market_damage": 0,
+          "military_production_damage": 593,
+          "rams": 0,
+          "rams_hit_building": 0,
+          "villagers_killed": 60
+        },
+        "index": 2,
+        "primary": "active_combat_mutual",
+        "rejections": [],
+        "source_sha256": [
+          "8f604b4619e302ca1cfc217bb3ddf345ef61645c2225f35da8ca3d393caf4094",
+          "4f1867659696d031e4c9aa76094baacb3b15d0d35d5d3f2f18abff754148dff9"
+        ],
+        "status": "timeout",
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "islands",
+        "tick": 8400
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "wood": 464
+              },
+              "used": 3,
+              "visits": 47
+            },
+            "later": {
+              "built": 11,
+              "cargo": {
+                "wood": 14822
+              },
+              "used": 10,
+              "visits": 1483
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "gold": 937,
+                "stone": 9
+              },
+              "used": 3,
+              "visits": 95
+            },
+            "later": {
+              "built": 7,
+              "cargo": {
+                "gold": 7052,
+                "stone": 330
+              },
+              "used": 7,
+              "visits": 739
+            }
+          }
+        },
+        "combat": {
+          "deaths": 239,
+          "direct_building": 65,
+          "direct_building_with_worker_order": 31,
+          "direct_tc": 65,
+          "market_damage": 2100,
+          "military_production_damage": 7150,
+          "rams": 17,
+          "rams_hit_building": 7,
+          "villagers_killed": 73
+        },
+        "index": 3,
+        "primary": "resolved_win",
+        "rejections": [],
+        "source_sha256": [
+          "906e4e63974e34a50a830c97e9d4665efb04b2c86b1d291efb2fef1a4f89d3b8",
+          "37946b76b12d203d5ddb93cd0c96ab16eb4b74c8d81e420678c302df216733b5"
+        ],
+        "status": "win",
+        "teams": [
+          null,
+          null,
+          null
+        ],
+        "terrain": "open",
+        "tick": 5864
+      }
+    ],
+    "standard": [
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "wood": 386
+              },
+              "used": 2,
+              "visits": 40
+            },
+            "later": {
+              "built": 6,
+              "cargo": {
+                "wood": 9647
+              },
+              "used": 6,
+              "visits": 966
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "gold": 3767
+              },
+              "used": 2,
+              "visits": 377
+            },
+            "later": {
+              "built": 2,
+              "cargo": {
+                "gold": 929,
+                "stone": 10
+              },
+              "used": 2,
+              "visits": 94
+            }
+          }
+        },
+        "combat": {
+          "deaths": 262,
+          "direct_building": 95,
+          "direct_building_with_worker_order": 14,
+          "direct_tc": 95,
+          "market_damage": 1600,
+          "military_production_damage": 2700,
+          "rams": 1,
+          "rams_hit_building": 1,
+          "villagers_killed": 81
+        },
+        "index": 0,
+        "primary": "resolved_win",
+        "rejections": [],
+        "source_sha256": [
+          "11bf4205f57fcae630c9d2cb26a5fad63a499352988199877a42ec6af7cd6b0f",
+          "cac3bb70e2ac89b8b4222fd67c16d60fb09313b06496099f42c0abb4e3e8116e"
+        ],
+        "status": "win",
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open",
+        "tick": 7873
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "wood": 1000
+              },
+              "used": 3,
+              "visits": 103
+            },
+            "later": {
+              "built": 12,
+              "cargo": {
+                "wood": 17132
+              },
+              "used": 12,
+              "visits": 1721
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "gold": 1745,
+                "stone": 120
+              },
+              "used": 2,
+              "visits": 187
+            },
+            "later": {
+              "built": 7,
+              "cargo": {
+                "gold": 13132,
+                "stone": 380
+              },
+              "used": 6,
+              "visits": 1353
+            }
+          }
+        },
+        "combat": {
+          "deaths": 365,
+          "direct_building": 112,
+          "direct_building_with_worker_order": 43,
+          "direct_tc": 112,
+          "market_damage": 1600,
+          "military_production_damage": 1800,
+          "rams": 0,
+          "rams_hit_building": 0,
+          "villagers_killed": 141
+        },
+        "index": 1,
+        "primary": "active_combat_mutual",
+        "rejections": [],
+        "source_sha256": [
+          "9f397a6a5464cec4b89d6a8caa3f860f0c7dcd9ceef6b06befb9c494afbe43be",
+          "76e29ee77270969e78d6e0c642101932030ff904f5c4c00dfa39093e27b1fdbb"
+        ],
+        "status": "timeout",
+        "teams": [
+          1,
+          1,
+          2
+        ],
+        "terrain": "coast",
+        "tick": 8400
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "wood": 319
+              },
+              "used": 2,
+              "visits": 33
+            },
+            "later": {
+              "built": 7,
+              "cargo": {
+                "wood": 14699
+              },
+              "used": 7,
+              "visits": 1473
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "gold": 407,
+                "stone": 839
+              },
+              "used": 2,
+              "visits": 125
+            },
+            "later": {
+              "built": 6,
+              "cargo": {
+                "gold": 10284,
+                "stone": 2145
+              },
+              "used": 6,
+              "visits": 1246
+            }
+          }
+        },
+        "combat": {
+          "deaths": 170,
+          "direct_building": 30,
+          "direct_building_with_worker_order": 5,
+          "direct_tc": 30,
+          "market_damage": 0,
+          "military_production_damage": 81,
+          "rams": 0,
+          "rams_hit_building": 0,
+          "villagers_killed": 35
+        },
+        "index": 2,
+        "primary": "active_non_combat",
+        "rejections": [],
+        "source_sha256": [
+          "6f39bc6daddf7ad8a8a43234936ce6f31dec82030229d826e4f4b7600f62cb4c",
+          "75ecfbcab4fec1b658c57bbd25310bd174ce1d7fddcf9710a86370bc7923e6db"
+        ],
+        "status": "timeout",
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "islands",
+        "tick": 8400
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "wood": 563
+              },
+              "used": 3,
+              "visits": 57
+            },
+            "later": {
+              "built": 10,
+              "cargo": {
+                "wood": 12146
+              },
+              "used": 10,
+              "visits": 1215
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "gold": 832
+              },
+              "used": 3,
+              "visits": 85
+            },
+            "later": {
+              "built": 4,
+              "cargo": {
+                "gold": 5523
+              },
+              "used": 3,
+              "visits": 553
+            }
+          }
+        },
+        "combat": {
+          "deaths": 274,
+          "direct_building": 70,
+          "direct_building_with_worker_order": 28,
+          "direct_tc": 70,
+          "market_damage": 2293,
+          "military_production_damage": 5400,
+          "rams": 4,
+          "rams_hit_building": 4,
+          "villagers_killed": 90
+        },
+        "index": 3,
+        "primary": "resolved_win",
+        "rejections": [],
+        "source_sha256": [
+          "4d665d6bd64f90e33d53744001dea4607d0facfe326d437210df880ef12c794e",
+          "b2858aa7a1493454a0f05cda1107e4ee5079b6aef27f129059f03c50cf377d9b"
+        ],
+        "status": "win",
+        "teams": [
+          null,
+          null,
+          null
+        ],
+        "terrain": "open",
+        "tick": 5329
+      }
+    ],
+    "work": [
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "wood": 516
+              },
+              "used": 2,
+              "visits": 53
+            },
+            "later": {
+              "built": 5,
+              "cargo": {
+                "wood": 9922
+              },
+              "used": 5,
+              "visits": 995
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "gold": 198
+              },
+              "used": 2,
+              "visits": 20
+            },
+            "later": {
+              "built": 2,
+              "cargo": {
+                "gold": 4055
+              },
+              "used": 2,
+              "visits": 406
+            }
+          }
+        },
+        "combat": {
+          "deaths": 197,
+          "direct_building": 20,
+          "direct_building_with_worker_order": 12,
+          "direct_tc": 20,
+          "market_damage": 2100,
+          "military_production_damage": 3300,
+          "rams": 9,
+          "rams_hit_building": 6,
+          "villagers_killed": 69
+        },
+        "index": 0,
+        "primary": "resolved_win",
+        "rejections": [],
+        "source_sha256": [
+          "069133276e104bf553837e43f841595833aea7de2307c019c326a1656349b001",
+          "6484bfb0bba7b0f95cf0f8e6c1161dbaf0984f75fd59e92203fbc2e32b2fb289"
+        ],
+        "status": "win",
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open",
+        "tick": 6407
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "wood": 1006
+              },
+              "used": 3,
+              "visits": 102
+            },
+            "later": {
+              "built": 12,
+              "cargo": {
+                "wood": 21020
+              },
+              "used": 12,
+              "visits": 2108
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "gold": 527
+              },
+              "used": 1,
+              "visits": 53
+            },
+            "later": {
+              "built": 7,
+              "cargo": {
+                "gold": 10345,
+                "stone": 10
+              },
+              "used": 7,
+              "visits": 1038
+            }
+          }
+        },
+        "combat": {
+          "deaths": 339,
+          "direct_building": 133,
+          "direct_building_with_worker_order": 65,
+          "direct_tc": 133,
+          "market_damage": 87.55,
+          "military_production_damage": 2340,
+          "rams": 0,
+          "rams_hit_building": 0,
+          "villagers_killed": 107
+        },
+        "index": 1,
+        "primary": "active_combat_one_sided",
+        "rejections": [],
+        "source_sha256": [
+          "d871b08681c3ce0031d7e8a1f62280de17c9cd58428e11d80906bbff24a9e855",
+          "eb8a532b346946b6a6172600607014da056f0a622b9e1da14a44a112183c54f5"
+        ],
+        "status": "timeout",
+        "teams": [
+          1,
+          1,
+          2
+        ],
+        "terrain": "coast",
+        "tick": 8400
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "wood": 486
+              },
+              "used": 2,
+              "visits": 50
+            },
+            "later": {
+              "built": 5,
+              "cargo": {
+                "wood": 11081
+              },
+              "used": 5,
+              "visits": 1115
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 2,
+              "cargo": {
+                "gold": 1637,
+                "stone": 20
+              },
+              "used": 2,
+              "visits": 166
+            },
+            "later": {
+              "built": 3,
+              "cargo": {
+                "gold": 6084,
+                "stone": 780
+              },
+              "used": 3,
+              "visits": 688
+            }
+          }
+        },
+        "combat": {
+          "deaths": 194,
+          "direct_building": 43,
+          "direct_building_with_worker_order": 7,
+          "direct_tc": 43,
+          "market_damage": 0,
+          "military_production_damage": 1800,
+          "rams": 0,
+          "rams_hit_building": 0,
+          "villagers_killed": 88
+        },
+        "index": 2,
+        "primary": "active_combat_one_sided",
+        "rejections": [
+          {
+            "item": "farm",
+            "moved_site": true,
+            "next_accepted_s": 9.0,
+            "owner": 2,
+            "reason": "occupied",
+            "same_actor": true,
+            "tick": 1650,
+            "verb": "build"
+          }
+        ],
+        "source_sha256": [
+          "1edc6e61ba4a190f0fb69f2120f9e621041a77ee7cf9a4c96527d21e4fd02033",
+          "fbc5de68867dcea496217e855f788f3694b81cefef189e538c2fbc109252df37"
+        ],
+        "status": "timeout",
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "islands",
+        "tick": 8400
+      },
+      {
+        "camps": {
+          "lumber_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "wood": 1502
+              },
+              "used": 3,
+              "visits": 152
+            },
+            "later": {
+              "built": 8,
+              "cargo": {
+                "wood": 19028
+              },
+              "used": 8,
+              "visits": 1906
+            }
+          },
+          "mining_camp": {
+            "initial": {
+              "built": 3,
+              "cargo": {
+                "gold": 498
+              },
+              "used": 3,
+              "visits": 50
+            },
+            "later": {
+              "built": 5,
+              "cargo": {
+                "gold": 8978
+              },
+              "used": 5,
+              "visits": 900
+            }
+          }
+        },
+        "combat": {
+          "deaths": 572,
+          "direct_building": 95,
+          "direct_building_with_worker_order": 38,
+          "direct_tc": 95,
+          "market_damage": 2090,
+          "military_production_damage": 2390,
+          "rams": 3,
+          "rams_hit_building": 3,
+          "villagers_killed": 189
+        },
+        "index": 3,
+        "primary": "active_combat_mutual",
+        "rejections": [],
+        "source_sha256": [
+          "ea8cabc8823dc4ab60a54bd8f59e90aecfd565d29715ac5628fe622a2c694e93",
+          "15bef949082cb82a35e6b1302dad233b836438018b8d6852f7a394bce6b4dbce"
+        ],
+        "status": "timeout",
+        "teams": [
+          null,
+          null,
+          null
+        ],
+        "terrain": "open",
+        "tick": 8400
+      }
+    ]
+  },
+  "paired": true,
+  "release_sha256": "dea985bb971f5a22282ca3835b4919ca62656f6f57db24b100d15195cecca8eb",
+  "schema": "sim.match.table.v1",
+  "seed": 17
+}
