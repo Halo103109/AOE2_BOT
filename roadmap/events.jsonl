@@ -120,3 +120,14 @@
 {"date": "2026-12-20", "id": "CORE-02", "state": "doing", "note": "正在统一外部接管、同步发令、恢复和重放接口。", "evidence": "docs/sim-completeness.md"}
 {"date": "2026-12-20", "id": "CORE-08", "state": "doing", "note": "核对本地科技树、兵线转换和可用文明。保留未解析项和原始来源边界。", "evidence": "docs/sim-completeness.md"}
 {"date": "2026-12-20", "id": "CORE-09", "state": "doing", "note": "按自研静态脚本实际使用的语义开发脚本接口，记录不支持和近似表达。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-01", "state": "done", "note": "按席位加载文明、科技、采集与升级，多生产地点及升代门槛通过 9 项组合测试，旧参考规则摘要未变。", "evidence": "sim/profiles.md"}
+{"date": "2026-12-20", "id": "CORE-02", "state": "done", "note": "三种入口可同步发令、换手、存档与分叉，24 项跨进程和一致性检查通过。", "evidence": "sim/session/README.md"}
+{"date": "2026-12-20", "id": "CORE-08", "state": "done", "note": "本地目录包含 136 个对象、108 项科技、56 文明。25 个文明有部分修饰，移动骡车相关的 10 项科技禁用。", "evidence": "docs/sim-catalog.md"}
+{"date": "2026-12-20", "id": "CORE-09", "state": "done", "note": "自研 0.5.6 七入口可解析，三席位的脚本接单和独立复制通过。官方和 Immortal 全量解释未验证。", "evidence": "sim/per/README.md"}
+{"date": "2026-12-20", "id": "CORE-03", "state": "doing", "note": "地图候选分支已提交，核查浅滩建造限制、树木砍伐后的通路和可见层更新。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-04", "state": "doing", "note": "并行开发不同采集来源、施工、维修、取消和集结点。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-05", "state": "doing", "note": "交易分支复核商路恢复及淘汰处理，队伍视野和过门权单独实现。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-06", "state": "doing", "note": "分开处理战场支援、范围伤害、编队与多人混编。先查共同观察和伤害同拍结算。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "CORE-07", "state": "doing", "note": "接入多种胜利、投降与目标控制，复核时限和清理逻辑。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "RUST-01", "state": "doing", "note": "根据三席运行的性能剖析开始用 Rust 实现视野、A 星寻路和软碰撞。", "evidence": "docs/sim-completeness.md"}
+{"date": "2026-12-20", "id": "LAB-03", "state": "doing", "note": "独立构造静态科技与生产前置的教师。按目标兵线划分训练与留出，暂不依赖模拟战斗结果。", "evidence": "docs/sim-completeness.md"}

@@ -1,0 +1,79 @@
+{
+  "calibrated": false,
+  "civilizations": {
+    "alternate_sites": 39,
+    "complete_bonuses": false,
+    "derived_through_age_four": 56,
+    "indexed": 56,
+    "team_effects": false,
+    "unreachable_pruned": 10,
+    "with_housing_override": 1,
+    "with_partial_modifiers": 25,
+    "with_replacements": 2
+  },
+  "index_sha256": "998d35afb0e6b18588699e6ddf9d795904c2ed6e45fab3fd3cbc05a6b36d7423",
+  "lines": {
+    "all_forms_named": 44,
+    "indexed": 98,
+    "some_form_named": 46
+  },
+  "native_trials": 0,
+  "objects": {
+    "buildings": 28,
+    "id_aliases": 176,
+    "indexed_exclusions": {
+      "area damage": 26,
+      "armor bypass or armor modification": 6,
+      "canonical_form": 2,
+      "conditional_unlock_or_alternate_site": 11,
+      "construction head or stacked object": 1,
+      "continuous fire": 1,
+      "healing, conversion or relic interaction": 3,
+      "multiple or unresolved projectiles": 25,
+      "nonstandard resource cost": 1,
+      "packing or alternate attack mode": 4,
+      "projectile hitting multiple targets": 8,
+      "rectangular footprint": 2,
+      "self-destruct": 5,
+      "special mechanics or unreviewed form": 56,
+      "unresolved base range": 1
+    },
+    "mobile_water": 10,
+    "notes": {
+      "base_capacity_only": 1,
+      "building_only_no_victory_rule": 1,
+      "continuous_stream_as_one_aimed_projectile": 2,
+      "fire_stream_as_one_aimed_projectile": 1,
+      "first_producer_only": 9,
+      "fortified_church_crew_proxy": 1,
+      "garrison_shot_count_proxy": 8,
+      "mobile_garrison_omitted": 6,
+      "no_animation_delay_assumed_zero": 16,
+      "one_cannonball_assumed": 2,
+      "production_garrison_omitted": 6,
+      "secondary_projectile_speed": 2,
+      "splash_omitted": 4,
+      "stationary_dropoff_only": 2
+    },
+    "retained_names": 32,
+    "runtime": 136,
+    "source_forms": 327
+  },
+  "research": {
+    "additional_sites": 10,
+    "conversions": 60,
+    "converted_targets": 62,
+    "multi_conversion": 17,
+    "rates": 7,
+    "retained_names": 9,
+    "runtime": 108,
+    "source_including_hidden": 1510,
+    "source_triggers": 123,
+    "supply_bonuses": 3
+  },
+  "rules_sha256": "3cc8a95b82662a4e61bab87f6c564c5332d0b6fa9beda947104b5301e9a73b7e",
+  "schema": "sim.catalog.coverage.v1",
+  "source_build": 188329,
+  "source_sha256": "e606e3904b3a648214a9828cfbf596ae5aa8f0df1e23adc6d17c13e7339b6fd7",
+  "training_updates": 0
+}
