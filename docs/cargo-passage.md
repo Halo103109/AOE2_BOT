@@ -74,11 +74,11 @@ EOF
 
 - **修复后实测与回归**：上述脚本在西岸保持 `deliveries == []`、`stock == [0, 0, 0, 0]`、`cargo == 10` 且仅触发 1 次 `blocked`；完整回归见 [sim/tests/test_ground_delivery.py](../sim/tests/test_ground_delivery.py)（覆盖 1 格水渠/悬崖、对角夹角、浅滩绕行与浅滩泊位交付、迷雾隔离、同拍地基物理拦截、镜像对称及水运不回退）。
 
-### 缺陷 3：运输船紧贴海岸停泊时，陆上单位登船提前停在内陆格并被 `blocked` 取消
+### 缺陷 3（已修复）：运输船紧贴海岸停泊时，陆上单位登船提前停在内陆格并被 `blocked` 取消
 
-- **发生拍与操作**：西岛 `x=0..11`、水域 `x=12..19`，运输船停在紧贴岸线的合法水格 `(12.25, 5.5)`（岸边陆格为 `(11, 5)`），村民从 `(8.5, 5.5)` 接 `Order(v, "board", ship)`。`travel()` 按 `stop = 0.8 + 0.25 + 0.45 = 1.50` 停在 `(10.7, 5.5)`（属内陆格 `(10, 5)`）。**拍 12** `separation <= 0.9` 直接进入岸格校验，因 `(10, 5) not in _beach(w, ship)` 发出 `blocked` 并清空指令为 `idle`。（同理在南北向岸线，如 `coastal_landing.json` 运输船停在格心 `(7.5, 24.5)` 时，南侧内陆格 `(7.5, 26.5)` 的村民也会停在 `24.5 + 1.50 = 26.0` 即内陆格 `(7, 26)` 而被 `blocked` 取消。）
-- **精确函数**：`sim/economy.py` `plan()`（先按 `separation > .9` 停止，再用 `(floor(u.x), floor(u.y)) not in _beach(w, host)` 拒登并清空订单）。
-- **精简复现**：
+- **原缺陷与成因**：西岛 `x=0..11`、水域 `x=12..19`，运输船停在紧贴岸线的合法水格 `(12.25, 5.5)`（岸边陆格为 `(11, 5)`），村民从 `(8.5, 5.5)` 接 `Order(v, "board", ship)`。原 `sim/economy.py` `plan()` 先按 `separation > .9` 与 `stop = 0.8 + 0.25 + 0.45 = 1.50` 停在内陆格 `(10.7, 5.5)`，再以 `(floor(u.x), floor(u.y)) not in _beach(w, host)` 拒登并清空订单为 `idle`（南北岸、东西岸停止边界落入内陆格及镜像情形同理）。
+- **修复方式**：在 `sim/economy.py` 中拆分运输船登船逻辑 `_board_transport()`（配 `_beach_goal()`、`_beach_groups()`、`_trim_beach_path()`、`_visible_crowd()`）：仅当单位位于 `w.travel_grid(u.owner)` 的合法岸格 `_beach()` 且 `separation <= 0.9` 时登船；尚未靠岸时仅读取同席已知路网 `w.routes[u.owner]` 与可见占位，选择可达且在登船距离内的合法岸格内点继续靠岸（并复用已规划路径避免每拍全图 A*），在满载时发 `full` 并转 `idle`，仅当无可达合法岸格或船远离超距时发 `blocked` 并转 `idle`。
+- **验证复现与回归测试**（见 [test_board_approach.py](../sim/tests/test_board_approach.py)）：
 
 ```bash
 python3 - <<'EOF'
@@ -93,7 +93,7 @@ print(dict(tick=w.tick, inside=w.units[v].inside, pos=w.units[v].pos, order=w.un
 EOF
 ```
 
-- **建议修复依据**：登运输船时若单位尚未进入 `_beach(w, host)`，应以最近可达 `_beach(w, host)` 格为寻路目标继续靠岸，仅在 `_beach(w, host)` 为空或寻路不可达时才触发 `blocked`。
+修复后上述复现脚本在拍 14 进入岸格 `(11, 5)` 顺利登船（`inside == ship`、`order == 'idle'`、`blocked == 0`），不再提前取消。
 
 ### 缺陷 4（已修复）：运输船海上沉没时，乘员 `carrier_lost` 死亡事件与船内视野保留登船点坐标
 
