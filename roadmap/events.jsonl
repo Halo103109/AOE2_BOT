@@ -174,3 +174,5 @@
 {"date": "2026-12-21", "id": "NATIVE-02", "state": "blocked", "note": "四次均停在主菜单前，尚未选择 AI。待显示输出恢复后按原设置验证单机开局。", "evidence": "docs/native-core.md"}
 {"date": "2026-12-21", "id": "EXEC-04", "state": "done", "note": "候选包三套 PPO 评分与 12,288 组合成输入逐项核对，1,718 次改序。单骑撤退请求保留原生否决。仅离线，未安装到游戏。", "evidence": "docs/learned-core.md"}
 {"date": "2026-12-21", "id": "EXEC-05", "state": "done", "note": "核对 8,715 条底座规则和两份独立分析。学习版新增 238 条，余 1,047 条。可直接删除的底座规则尚未证实。", "evidence": "docs/ab-core-rules.md"}
+{"date": "2026-12-21", "id": "XS-01", "state": "done", "note": "静态包 8,867 条，较纯 PER 节省 86 条。13,403 组离线场景逐项相同，另核对 1,040 个系数、回执与原生返回。实机未测。", "evidence": "docs/xs-core.md"}
+{"date": "2026-12-21", "id": "XS-02", "state": "doing", "note": "五个网络已从原始归档导出，45,053 行单精度复算选择相同。继续核验原始字段送入 XS 后的预处理和异常回退。"}
