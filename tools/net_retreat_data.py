@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 
 from tools import net_lure as lure, project_data
-from tools.net_retreat_job import save
-from training.net_retreat import decode_fire, digest, serialize
 
 
 def read_part(path, split, part):
@@ -27,6 +25,8 @@ def snapshot(path, raw):
 
 def prepare(paths, dest):
     """Only the training and validation partitions are packed into the notebook."""
+    from tools.net_retreat_job import save
+    from training.net_retreat import decode_fire, digest, serialize
     dest.mkdir(parents=True, exist_ok=True)
     if set(paths) != {'train', 'valid'}:
         raise ValueError('hold the test partition back')

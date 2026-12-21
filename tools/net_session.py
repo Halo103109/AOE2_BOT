@@ -90,7 +90,12 @@ def summarize(raw, *, primary, aux, fire, raid, early=None, arc=None):
     if early is not None:
         result['early'] = net_early_wire.summarize(current, orders, early)
     if arc is not None:
+        from tools.net_escape_window import measure
         result['arc'] = net_arc_wire.summarize(arcs, pursuit, arc)
+        if result['arc']['barrier_mismatch']:
+            result['escape'] = dict(acted=False, unavailable='native_branch_mismatch')
+        else:
+            result['escape'] = measure(arcs, pursuit, arc)
     return result
 
 

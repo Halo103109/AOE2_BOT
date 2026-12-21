@@ -1,7 +1,6 @@
 """Independent single-site test of an immediate withdrawal with three escape bearings."""
 import argparse
 from functools import lru_cache
-from hashlib import sha256
 import json
 import math
 from pathlib import Path

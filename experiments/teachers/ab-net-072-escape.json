@@ -1,0 +1,328 @@
+{
+  "schema": "ab.escape.results.v1",
+  "model": "42d17a89b9ded8ee5afeb7279558d865d7c9370f5111b2c0fb82368eaf8fec0e",
+  "inputs": 1024,
+  "trials": 24576,
+  "sources": [
+    {
+      "part": 0,
+      "sha256": "0683c56fd64f19304b6e26d8567b29b06f86894ec4611a89d90f055b87383f31"
+    },
+    {
+      "part": 1,
+      "sha256": "98c4a7a336dd1313a7b258acbe1059f313274c5b7f402f02e3d004b9fdca0947"
+    },
+    {
+      "part": 2,
+      "sha256": "65cdbb4aecaf301a855d098fa9b4d9a9d4f520836058860be0f76a6ab9138fc2"
+    },
+    {
+      "part": 3,
+      "sha256": "db216b8ddbf99bf1b5b12a6f413e26411cb18f8af2b4937f8593ee6f5082b37a"
+    },
+    {
+      "part": 4,
+      "sha256": "56ed7d9cd9141bc36188e7747c293be260d222e769406d6273528c865d96377e"
+    },
+    {
+      "part": 5,
+      "sha256": "3c525b906b21c7c2e71a4c7f56c32c5ff61e29013ad3d1feb449541f0f8f8d6e"
+    },
+    {
+      "part": 6,
+      "sha256": "aa3f7fefdae67b243258224dbb8ea3efabfea112aad4fe1089acc6dda579bb39"
+    },
+    {
+      "part": 7,
+      "sha256": "170afb746b77af5f189bbdb2b87f040f40bef22b63cd1e8ef80c44af9234b725"
+    },
+    {
+      "part": 8,
+      "sha256": "3567a4895fc67a8b6977b05fb08cba5d803a559fb67caf64a6701bfd7efebf27"
+    },
+    {
+      "part": 9,
+      "sha256": "2143ef0a639a851ff38c12395e4bc3faac9ba87dc855a9a59301ab465e3a8b05"
+    },
+    {
+      "part": 10,
+      "sha256": "f49e42333c0f35883ef5e729fdbc29a228805e9d1a7ffe5ef45213f19b625b7c"
+    },
+    {
+      "part": 11,
+      "sha256": "c7605655ce6c27887d9285eca9f2328112da749b503bcc144490cbcd93b56540"
+    },
+    {
+      "part": 12,
+      "sha256": "191d2f037080140e2194d33be3448e63f46d2431fa36953eb893ccd1666e5416"
+    },
+    {
+      "part": 13,
+      "sha256": "64503098ef7a62447631a3a210840ee8fd27dda5923ded8d5ab69a0c7c1a2bd9"
+    },
+    {
+      "part": 14,
+      "sha256": "f2f412ec892052e724b6fe3c50f03a0427c330ffe22bc382e678c860bf3e66ae"
+    },
+    {
+      "part": 15,
+      "sha256": "27e1a25533cea43106f6231f96626c29ada4f771918119bc3736cf74aed01c0d"
+    },
+    {
+      "part": 16,
+      "sha256": "8df461699898e19fc734dee65d3418bd3f891b40980ad29434a949ae528d38dc"
+    },
+    {
+      "part": 17,
+      "sha256": "ebcef31d7c1e0e13c349b860a4115ad3ef778f3c0dacad85aa81dcce335d43fd"
+    },
+    {
+      "part": 18,
+      "sha256": "9aa889812c73a1b22779d339f0149ad43747b2ddb6531e2452a31c655d9f6a83"
+    },
+    {
+      "part": 19,
+      "sha256": "b24924609eb98e4fad66c7c5b3d189416405da83dadb745c9b966048b4cfcfd6"
+    },
+    {
+      "part": 20,
+      "sha256": "659ea39aebc62d920519bed99e9d94a83e299c1480823f5768c109659d4ad3fd"
+    },
+    {
+      "part": 21,
+      "sha256": "4147aedccd3ba976b371f0cf433e5151072618108120897259c7fd18f19ae65c"
+    },
+    {
+      "part": 22,
+      "sha256": "c776b2fb60914f08a31cce14a81f208ac08cd5474b9459e760cf91e76ed659bd"
+    },
+    {
+      "part": 23,
+      "sha256": "6d0e16d5f4934feadae7e1fe0cf95ffde2018b858ad6c2794335f8ba6e57bd80"
+    },
+    {
+      "part": 24,
+      "sha256": "47dc24ca4071672681bd0da84eeaa691074795d7fe5a61e982809c9a60b38354"
+    },
+    {
+      "part": 25,
+      "sha256": "b31923064326d2140c0b3e39f398816a4a392427d83ad1b5fcfde565f34a06d2"
+    },
+    {
+      "part": 26,
+      "sha256": "efce0955443a4a6b9f3742ae7d6236c6a071174fc4aa6a2af8100626e293c23a"
+    },
+    {
+      "part": 27,
+      "sha256": "333620850f9f4bf5830a4341fcb12ff6e08deb412a86cc8c115d5c4e26601e74"
+    },
+    {
+      "part": 28,
+      "sha256": "821c6af050526df12a3ba0e41e18f18c7e9fa5d02f687cc57d06a7db42a4f846"
+    },
+    {
+      "part": 29,
+      "sha256": "3f743239ebef90ca66673ec6a19b5ea69a6e7ecee1efd9c8da2976e0ca125cc1"
+    },
+    {
+      "part": 30,
+      "sha256": "2c45e45a339d5f1d52d693eebb319bbdc696ec10a3a995ee71339df0925ff9ee"
+    },
+    {
+      "part": 31,
+      "sha256": "676544cc730ec654f03376ef139eba4239125311985adf7788b0ae0ab031dabb"
+    }
+  ],
+  "bearings": {
+    "straight": {
+      "totals": {
+        "focus": {
+          "withdrawals": 0,
+          "mean_net": -58.282513126627606,
+          "villagers": 2253,
+          "lost": 4198
+        },
+        "always": {
+          "withdrawals": 1024,
+          "mean_net": -17.89560076171875,
+          "villagers": 0,
+          "lost": 60
+        },
+        "edge": {
+          "withdrawals": 273,
+          "mean_net": -38.36737095377604,
+          "villagers": 1644,
+          "lost": 2254
+        },
+        "army": {
+          "withdrawals": 82,
+          "mean_net": -53.012375493164065,
+          "villagers": 2173,
+          "lost": 3552
+        },
+        "model": {
+          "withdrawals": 102,
+          "mean_net": -50.0204033577474,
+          "villagers": 2135,
+          "lost": 3292
+        }
+      },
+      "comparable": [
+        "army"
+      ],
+      "interval": {
+        "contexts": 1024,
+        "value": {
+          "mean": 8.262109768880208,
+          "low": 6.2006086648763015,
+          "high": 10.542183455891925
+        },
+        "workers": {
+          "mean": 0.017464192708333333,
+          "low": 0.011864827473958334,
+          "high": 0.022755126953124993
+        },
+        "survival": {
+          "mean": 0.1474609375,
+          "low": 0.11328125,
+          "high": 0.18425292968749996
+        }
+      },
+      "checks": {
+        "exchange": true,
+        "survival": true,
+        "pressure": true,
+        "controls": true
+      },
+      "passed": true
+    },
+    "left": {
+      "totals": {
+        "focus": {
+          "withdrawals": 0,
+          "mean_net": -58.282513126627606,
+          "villagers": 2253,
+          "lost": 4198
+        },
+        "always": {
+          "withdrawals": 1024,
+          "mean_net": -11.067340113932291,
+          "villagers": 0,
+          "lost": 32
+        },
+        "edge": {
+          "withdrawals": 273,
+          "mean_net": -36.39220741536458,
+          "villagers": 1644,
+          "lost": 2238
+        },
+        "army": {
+          "withdrawals": 82,
+          "mean_net": -52.68373506998698,
+          "villagers": 2173,
+          "lost": 3544
+        },
+        "model": {
+          "withdrawals": 102,
+          "mean_net": -49.34733088704427,
+          "villagers": 2135,
+          "lost": 3280
+        }
+      },
+      "comparable": [
+        "army"
+      ],
+      "interval": {
+        "contexts": 1024,
+        "value": {
+          "mean": 8.935182239583334,
+          "low": 6.731036740966797,
+          "high": 11.363264939453124
+        },
+        "workers": {
+          "mean": 0.017464192708333333,
+          "low": 0.011864827473958334,
+          "high": 0.022755126953124993
+        },
+        "survival": {
+          "mean": 0.1494140625,
+          "low": 0.11490885416666667,
+          "high": 0.1865315755208333
+        }
+      },
+      "checks": {
+        "exchange": true,
+        "survival": true,
+        "pressure": true,
+        "controls": true
+      },
+      "passed": true
+    },
+    "right": {
+      "totals": {
+        "focus": {
+          "withdrawals": 0,
+          "mean_net": -58.282513126627606,
+          "villagers": 2253,
+          "lost": 4198
+        },
+        "always": {
+          "withdrawals": 1024,
+          "mean_net": -11.221466471354166,
+          "villagers": 0,
+          "lost": 22
+        },
+        "edge": {
+          "withdrawals": 273,
+          "mean_net": -36.32112761393229,
+          "villagers": 1644,
+          "lost": 2238
+        },
+        "army": {
+          "withdrawals": 82,
+          "mean_net": -52.6238663688151,
+          "villagers": 2173,
+          "lost": 3542
+        },
+        "model": {
+          "withdrawals": 102,
+          "mean_net": -49.28958969563802,
+          "villagers": 2135,
+          "lost": 3280
+        }
+      },
+      "comparable": [
+        "army"
+      ],
+      "interval": {
+        "contexts": 1024,
+        "value": {
+          "mean": 8.992923430989583,
+          "low": 6.78338767618815,
+          "high": 11.463222262695313
+        },
+        "workers": {
+          "mean": 0.017464192708333333,
+          "low": 0.011864827473958334,
+          "high": 0.022755126953124993
+        },
+        "survival": {
+          "mean": 0.1494140625,
+          "low": 0.11522623697916667,
+          "high": 0.18653971354166657
+        }
+      },
+      "checks": {
+        "exchange": true,
+        "survival": true,
+        "pressure": true,
+        "controls": true
+      },
+      "passed": true
+    }
+  },
+  "seed": 720317,
+  "draws": 2000,
+  "passed": true,
+  "mode": "offline"
+}

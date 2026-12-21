@@ -13,7 +13,6 @@ M = dict(w1=[[1]*12], b1=[0], w2=[[1], [2], [0], [0]], b2=[0]*4)
 
 TARGET = parse(old.target(aligned=True))
 SCAN = parse(fire.scan(encounter=old.encounter(aligned=True)+observer.encounter(), point=old.FX))
-PRE = parse(''.join(observer.probe(M)) + per.rule([per.TRUE], fire.jump(1)))
 
 
 def run_case(c, model=M, *, sequence=False, change=None, fail=False):
@@ -40,7 +39,8 @@ def run_case(c, model=M, *, sequence=False, change=None, fail=False):
             head = net_raid_wire.ALIGNED_RAID
             stream.append(net_raid_wire.FORMAT[head].pack(head, *(g[k] for k in old.ALIGNED_TRACE), head+1))
     if sequence:
-        assert execute(PRE, g, observe=observe) == '1'
+        probe = parse(''.join(observer.probe(model)) + per.rule([per.TRUE], fire.jump(1)))
+        assert execute(probe, g, observe=observe) == '1'
     else:
         g[observer.HEALTH] = 1
     g[per.NOW] = 1100

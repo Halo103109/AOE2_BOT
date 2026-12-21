@@ -240,3 +240,4 @@
 {"date": "2026-12-22", "id": "NET-24", "state": "done", "note": "2,000 步完成，测试 32,768 笔。模型平均增益 21.74 低于固定预留 23.85，虽空闲合格仍未达全部标准，保留观察。", "evidence": "docs/net-early.md"}
 {"date": "2026-12-22", "id": "NET-25", "state": "doing", "note": "已冻结 AB-NetH 五路推断包。仅 0.6.6 控制订单，实机按订单序号核验新网络。", "evidence": "docs/net-early.md"}
 {"date": "2026-12-22", "id": "NET-27", "state": "doing", "note": "用 AB-NetH 下一局前四个时间点检验已冻结的多中心方案。", "evidence": "docs/net-colony.md"}
+{"date": "2026-12-22", "id": "NET-31", "state": "done", "note": "1,024 组独立场景、24,576 段战斗。三条退路均通过，保留 94.8% 村民击杀，尚未改变游戏内指令。", "evidence": "docs/net-escape.md"}
