@@ -1,0 +1,228 @@
+{
+  "best": [
+    {
+      "seed": 17,
+      "step": 1400,
+      "valid": {
+        "clear_pairs": 37008,
+        "clear_right": 36910,
+        "exact": 7712,
+        "model_counts": [
+          2064,
+          3150,
+          186,
+          2792
+        ],
+        "n": 8192,
+        "optimal": 7712,
+        "pairs": 43893,
+        "pairs_right": 42568,
+        "regret_bp": 12.1757,
+        "teacher_counts": [
+          2023,
+          3170,
+          249,
+          2750
+        ]
+      }
+    },
+    {
+      "seed": 41,
+      "step": 2400,
+      "valid": {
+        "clear_pairs": 37008,
+        "clear_right": 36927,
+        "exact": 7690,
+        "model_counts": [
+          1936,
+          3153,
+          107,
+          2996
+        ],
+        "n": 8192,
+        "optimal": 7690,
+        "pairs": 43893,
+        "pairs_right": 42560,
+        "regret_bp": 10.5675,
+        "teacher_counts": [
+          2023,
+          3170,
+          249,
+          2750
+        ]
+      }
+    },
+    {
+      "seed": 73,
+      "step": 2400,
+      "valid": {
+        "clear_pairs": 37008,
+        "clear_right": 36921,
+        "exact": 7788,
+        "model_counts": [
+          2079,
+          3210,
+          171,
+          2732
+        ],
+        "n": 8192,
+        "optimal": 7788,
+        "pairs": 43893,
+        "pairs_right": 42610,
+        "regret_bp": 9.8403,
+        "teacher_counts": [
+          2023,
+          3170,
+          249,
+          2750
+        ]
+      }
+    }
+  ],
+  "changes": 161,
+  "env": {
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "memory_mib": 14912,
+    "numpy": "2.4.6",
+    "torch": "2.14.1+cu130"
+  },
+  "float_test": {
+    "clear_pairs": 36916,
+    "clear_right": 36855,
+    "exact": 7778,
+    "model_counts": [
+      2021,
+      3207,
+      156,
+      2808
+    ],
+    "n": 8192,
+    "optimal": 7780,
+    "pairs": 43900,
+    "pairs_right": 42682,
+    "regret_bp": 8.0475,
+    "teacher_counts": [
+      2054,
+      3155,
+      276,
+      2707
+    ]
+  },
+  "id": [
+    "net-contact-v1",
+    "740b8ff9308c5a930bd00195113a13f8c9dd3bd0278d5833099f074f327af57a",
+    "9b52e17afbfeb70530ec9c954aeedfa4a449f176a0d4a34679eceb036a57db3f",
+    [
+      17,
+      41,
+      73
+    ],
+    24,
+    2048,
+    2400
+  ],
+  "linear_test": {
+    "clear_pairs": 36916,
+    "clear_right": 35100,
+    "exact": 6935,
+    "model_counts": [
+      2729,
+      2861,
+      19,
+      2583
+    ],
+    "n": 8192,
+    "optimal": 6937,
+    "pairs": 43900,
+    "pairs_right": 39255,
+    "regret_bp": 96.4688,
+    "teacher_counts": [
+      2054,
+      3155,
+      276,
+      2707
+    ]
+  },
+  "selected": 73,
+  "step": 2400,
+  "test": {
+    "clear_pairs": 36916,
+    "clear_right": 36847,
+    "exact": 7771,
+    "model_counts": [
+      2045,
+      3245,
+      184,
+      2718
+    ],
+    "n": 8192,
+    "optimal": 7772,
+    "pairs": 43900,
+    "pairs_right": 42612,
+    "regret_bp": 9.3783,
+    "teacher_counts": [
+      2054,
+      3155,
+      276,
+      2707
+    ]
+  },
+  "schema": "ab.net.train.v1",
+  "splits": [
+    65536,
+    8192,
+    8192
+  ],
+  "sources": {
+    "kernel_lf_sha256": "39ab8eb654c03aa5e4504ef58d74a916ff6969fcd82823906935d68705f21d6c",
+    "data": "9b52e17afbfeb70530ec9c954aeedfa4a449f176a0d4a34679eceb036a57db3f"
+  },
+  "files": {
+    "summary.json": "7abf4a53ce55d02f077cfbbbbc4be9349ad71bc6099cd378e38060c8124cf1a3",
+    "checkpoint.pt": "b00aff60aa63a0060de6c85cf1a5c575daede1c79db5d2ec31e54a98d75c41dc",
+    "model.json": "bcd9a26e905392474db76817d8bae2892e2f043829129d5f50f2509b73d303b3",
+    "log.txt": "8c11acffc681c992a5f79a73f86c7a8264571c27fd21186dc66b51c62380baae"
+  },
+  "smoke": {
+    "continuous": 48,
+    "resume_from": 24,
+    "parameters_equal": true
+  },
+  "validation_steps": [
+    200,
+    400,
+    600,
+    800,
+    1000,
+    1200,
+    1400,
+    1600,
+    1800,
+    2000,
+    2200,
+    2400
+  ],
+  "labels": "contact exchange, four-line projected utility",
+  "outputs_sha256": "0d7f07fe06cbc63fcfe5c2ed3a62955c60354e04071acab4e27bc3e4c92e493c",
+  "inputs": [
+    "own_knight",
+    "own_spearman",
+    "own_archer",
+    "own_skirmisher",
+    "enemy_knight",
+    "enemy_spearman",
+    "enemy_archer",
+    "enemy_skirmisher",
+    "pikeman",
+    "crossbowman",
+    "elite_skirmisher",
+    "castle"
+  ],
+  "actions": [
+    "knight",
+    "spearman",
+    "archer",
+    "skirmisher"
+  ]
+}

@@ -4,7 +4,7 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
-**当前主线 · AB-Net 0.6.4**　训练小型生产网络，导出为静态 XS，让 PER 读取现场兵力、核实合法候选和处理回退。以一局实机区分网络计算、队列调整和下令。这三个环节的证据分开记录。见 [NET-01 至 NET-03](ROADMAP.md)。
+**当前主线 · AB-Net 0.6.4**　训练小型生产网络，导出为静态 XS，让 PER 读取现场兵力、核实合法候选和处理回退。以一局实机区分网络计算、队列调整和下令。这三个环节的证据分开记录。见[逐版训练和实机观测](docs/per-xs-cycle.md)与 [NET-01 至 NET-03](ROADMAP.md)。
 
 **离线对照 · AB-Core-XS 0.6.2**　[三套 PPO 迁移与复现](docs/xs-core.md) · [五个神经网络的独立 XS 实验](docs/xs-neural-study.md)。生产评分迁入 XS，PER 从 8,953 条降至 8,867 条，余 1,133 条。新旧版在 13,403 组离线输入上决策一致。未安装、未跑实机。五个完整的模仿网络仅用于研究。
 

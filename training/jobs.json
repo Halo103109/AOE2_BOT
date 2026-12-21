@@ -1,5 +1,15 @@
 [
   {
+    "id": "net-064",
+    "question": "受限的四线生产网络能否在留出组超过同输入线性基准，并从 XS 返回 PER 可执行的排序？",
+    "route": "colab",
+    "notebook": "training/net_064.ipynb",
+    "config": {"version": "net-contact-v1", "seeds": [17, 41, 73], "batch": 2048, "width": 24},
+    "target": 2400,
+    "baseline": "experiments/lines-v1/kernel.json",
+    "accept": "验证断点恢复，按整数模型的验证损失选种子和步数。独立留出首选命中与估值损失均优于线性基准，另测导出一致性与实机下令。"
+  },
+  {
     "id": "raid-replication",
     "question": "回防模型换一个训练种子后，常规与窄路两组收益能否都超过手写规则？",
     "route": "colab",
