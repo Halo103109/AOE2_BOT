@@ -159,3 +159,6 @@
 {"date": "2026-12-21", "id": "LAB-02", "state": "doing", "note": "已复核两份冻结训练输入的 531 个观察和五种先验。准备三段战术搜索、可恢复分片和留出协议。单独记录自研学生和保守规则，不把推断动作当作外部教师命令。", "evidence": "docs/tactical-clone.md"}
 {"date": "2026-12-21", "id": "LAB-02", "state": "doing", "note": "T4 三起点各五次、每次 64 轮。120 个正式断点已在 NumPy 全量重算。验证 1,944 个起点选定 clone-29，但城镇中心射伤高于保守规则。候选已封存，继续固定盲测及两种压力测试。", "evidence": "experiments/knight-search/selection-v1.json"}
 {"date": "2026-12-21", "id": "LAB-02", "state": "done", "note": "预登记实验完成，18 组最终留出和两项压力测试已复验。射伤与不出手未过，不采用候选。", "evidence": "docs/knight-search-results.md"}
+{"date": "2026-12-21", "id": "DIST-01", "state": "done", "note": "独立仓库 0.6.9 与 BOT 固定版 0.6.8 通过命令行对照。GitHub 递归下载后核验子模块提交和 234 个文件。", "evidence": "experiments/simulator-source.json"}
+{"date": "2026-12-21", "id": "DIST-02", "state": "done", "note": "在 GitHub 新副本上核验默认竞技场、指定目录海岸二打一、指定回放及离线快照还原。同种子复跑竞技场逐字节一致。", "evidence": "docs/project-data.md"}
+{"date": "2026-12-21", "id": "TEACH-09", "state": "doing", "note": "已分开记录配额弱标签和四类自研对照。保留回本延迟、空城误避让、冲车空等与封港负例。下一步核对分组样本。", "evidence": "docs/apprentice-controls.md"}

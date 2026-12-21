@@ -110,7 +110,8 @@ def render(plan, events, root=ROOT):
         first = next((i for i, line in enumerate(lines) if line == '## 当前可推进的工作'), len(lines))
         lines[first:first] = [
             '**模拟器进度**　0.6.7 验收通用整局功能，0.6.8 单列[本机数值核对](docs/sim-numeric.md)。'
-            '之后先让无人格通用版学习教师特长，再用单一 Colab GPU 会话并行训练。实机一致性另见 CAL、LAND 和 SEA。'
+            '0.6.9 [独立交付模拟器](docs/project-data.md)。无人格通用版的[首批模仿技能](docs/imitation-skills.md)'
+            '和[策略复核](docs/apprentice-controls.md)单独记录。实机一致性另见 CAL、LAND 和 SEA。'
             '[功能范围和验证办法](docs/sim-completeness.md)。', '']
     for mode, name in MODES.items():
         queue = ready(tasks, current, mode)
