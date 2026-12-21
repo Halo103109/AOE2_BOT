@@ -404,6 +404,127 @@ class NativeDeployTests(unittest.TestCase):
                 install(self.local, "AtomicRenameMod", NESTED)
         self.assertEqual(list(self.local.iterdir()), [])
 
+    def test_allow_game_info_accepts_top_level_info_json_untouched(self):
+        out = install(self.local, "InfoMod", NESTED)
+        info = out / "info.json"
+        info.write_bytes(b'{"synthetic": true}')
+        mtime_before = info.stat().st_mtime_ns
+        before = snapshot(out)
+
+        # Default behaviour still rejects the extra file.
+        with self.assertRaises(FileExistsError):
+            install(self.local, "InfoMod", NESTED)
+
+        read_paths: list[pathlib.Path] = []
+        real_read = nd._read_regular_nofollow
+
+        def spy_read(path: pathlib.Path) -> bytes:
+            read_paths.append(path)
+            return real_read(path)
+
+        with patch("tools.native_deploy._read_regular_nofollow", side_effect=spy_read):
+            self.assertEqual(
+                install(self.local, "InfoMod", NESTED, allow_game_info=True), out
+            )
+        self.assertNotIn(info, read_paths)
+        self.assertEqual(len(read_paths), len(NESTED))
+        self.assertEqual(snapshot(out), before)
+        self.assertEqual(info.stat().st_mtime_ns, mtime_before)
+
+        # Flag on, no info.json present: exact match still succeeds.
+        plain = install(self.local, "PlainMod", MINIMAL, allow_game_info=True)
+        self.assertEqual(
+            install(self.local, "PlainMod", MINIMAL, allow_game_info=True), plain
+        )
+        self.assertFalse((plain / "info.json").exists())
+
+    def test_allow_game_info_still_requires_exact_ai_contents(self):
+        out = install(self.local, "InfoStrict", MINIMAL)
+        (out / "info.json").write_bytes(b"{}")
+        before = snapshot(out)
+        cases = [
+            {"Bot.ai": b"x", "Bot.per": MINIMAL["Bot.per"]},
+            {**MINIMAL, "extra.per": b"; extra\r\n"},
+            {"Other.ai": b"", "Other.per": MINIMAL["Bot.per"]},
+        ]
+        for payload in cases:
+            with self.subTest(payload=list(payload)):
+                with self.assertRaises(FileExistsError):
+                    install(self.local, "InfoStrict", payload, allow_game_info=True)
+                self.assertEqual(snapshot(out), before)
+
+    def test_allow_game_info_rejects_unsafe_or_misplaced_variants(self):
+        target = self.tmp / "outside_info.json"
+        target.write_bytes(b"{}")
+
+        def make_symlink(root):
+            (root / "info.json").symlink_to(target)
+
+        def make_dir(root):
+            (root / "info.json").mkdir()
+
+        def make_nested_root_dir(root):
+            (root / "resources/info.json").write_bytes(b"{}")
+
+        def make_nested_ai_dir(root):
+            (root / "resources/_common/ai/info.json").write_bytes(b"{}")
+
+        def make_named(name):
+            def make(root):
+                (root / name).write_bytes(b"{}")
+            return make
+
+        def make_info_plus_extra(root):
+            (root / "info.json").write_bytes(b"{}")
+            (root / "thumbnail.png").write_bytes(b"\x89PNG")
+
+        cases = [
+            ("symlink", make_symlink, ValueError),
+            ("directory", make_dir, FileExistsError),
+            ("nested_resources", make_nested_root_dir, FileExistsError),
+            ("nested_ai", make_nested_ai_dir, FileExistsError),
+            ("case_Info", make_named("Info.json"), FileExistsError),
+            ("case_JSON", make_named("info.JSON"), FileExistsError),
+            ("suffix", make_named("info.json.bak"), FileExistsError),
+            ("typo", make_named("info.jsn"), FileExistsError),
+            ("trailing_space", make_named("info.json "), FileExistsError),
+            ("plus_extra", make_info_plus_extra, FileExistsError),
+        ]
+        for idx, (label, make, exc) in enumerate(cases):
+            with self.subTest(label=label):
+                out = install(self.local, f"InfoBad{idx}", MINIMAL)
+                make(out)
+                before = snapshot(out)
+                with self.assertRaises(exc):
+                    install(self.local, f"InfoBad{idx}", MINIMAL, allow_game_info=True)
+                self.assertEqual(snapshot(out), before)
+
+        # Simulated Windows reparse point named info.json.
+        out = install(self.local, "InfoReparse", MINIMAL)
+        info = out / "info.json"
+        info.write_bytes(b"{}")
+        real_lstat = os.lstat
+
+        def fake_lstat(path, *args, **kwargs):
+            st = real_lstat(path, *args, **kwargs)
+            if pathlib.Path(path) == info:
+                return SimpleNamespace(
+                    st_mode=st.st_mode, st_file_attributes=nd._REPARSE_ATTR
+                )
+            return st
+
+        with patch("tools.native_deploy.os.lstat", side_effect=fake_lstat):
+            with self.assertRaises(ValueError):
+                install(self.local, "InfoReparse", MINIMAL, allow_game_info=True)
+        self.assertEqual(info.read_bytes(), b"{}")
+
+    def test_allow_game_info_is_keyword_only_bool(self):
+        with self.assertRaises(TypeError):
+            install(self.local, "KwMod", MINIMAL, True)  # type: ignore[misc]
+        with self.assertRaises(TypeError):
+            install(self.local, "KwMod", MINIMAL, allow_game_info="yes")  # type: ignore[arg-type]
+        self.assertEqual(list(self.local.iterdir()), [])
+
 
 if __name__ == "__main__":
     unittest.main()
