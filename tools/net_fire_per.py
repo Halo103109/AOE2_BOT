@@ -114,10 +114,11 @@ def group():
             + p.rule([p.TRUE], jump(1893)))
 
 
-def scan(*, encounter=()):
+def scan(*, encounter=(), point=15950):
     """The existing enemy-only defense scan chooses the objects, never this hook."""
     ret = jump(2427)
     x = xs.INPUTS
+    destination = 'vec2Tmp446' if point == 15950 else str(point)
     rows = [
         p.rule([p.eq(HEALTH, 1, '!=')], ret),
         p.rule([p.TRUE], p.inc(SCANS), p.put(FORT, 0)),
@@ -128,8 +129,8 @@ def scan(*, encounter=()):
         p.rule([p.TRUE], p.inc(MATCHED), copy(REACH, 15938), copy(CREW, 15940),
                p.put(DISTANCE, -1), p.put(xs.ACK, 0), copy(WORKERS, 405),
                f'(up-modify-goal {WORKERS} g:- 407)'),
-        p.rule([p.eq(i, 0, '>=') for i in (363, 364, 15950, 15951)],
-               f'(up-get-point-distance vec223 vec2Tmp446 {DISTANCE})'),
+        p.rule([p.eq(i, 0, '>=') for i in (363, 364, point, point + 1)],
+               f'(up-get-point-distance vec223 {destination} {DISTANCE})'),
         *encounter,
         p.rule([p.same(p.NOW, SKIP_TIME, '>=')], copy(SKIP_TIME, p.NOW),
                f'(up-modify-goal {SKIP_TIME} c:+ 20)', *write(4)),
@@ -160,10 +161,10 @@ def scan(*, encounter=()):
     return ''.join(rows)
 
 
-def sections(*, encounter=()):
+def sections(*, encounter=(), point=15950):
     # At #2465 the original script tests its own pullback conditions. At #2476
     # it actually starts a timer. Neither action is controlled by our scores.
-    return [group(), scan(encounter=encounter),
+    return [group(), scan(encounter=encounter, point=point),
             p.rule([p.eq(HAVE, 1)], p.inc(APPLIED), p.put(HAVE, 2), *write(2))
             + p.rule([p.TRUE], jump(2466)),
             p.rule([p.eq(HAVE, 2)], p.inc(RETREATED), p.put(HAVE, 3), *write(3))

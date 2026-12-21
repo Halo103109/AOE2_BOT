@@ -1,0 +1,182 @@
+{
+  "added_rules": 442,
+  "addresses": [
+    8716,
+    8747,
+    9053,
+    9064,
+    9066,
+    9069,
+    9124,
+    9126,
+    9128,
+    9142,
+    9144,
+    9156
+  ],
+  "aux_mode": "observe",
+  "aux_model_sha256": "6ac68847edfe2816bd5afe70d42007b0394763e7c52e2d4a4e85b497c4fb98b3",
+  "aux_probe": {
+    "x": [
+      12,
+      3,
+      4,
+      8,
+      2,
+      1,
+      9,
+      4,
+      3,
+      7,
+      13,
+      4
+    ],
+    "y": [
+      16997,
+      19391,
+      -19263,
+      17967
+    ]
+  },
+  "base_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "fire_mode": "observe",
+  "fire_model_sha256": "a86daf8cfbbccdc581641da9611372e56a02a733bab794d7bb812e201e7dd23a",
+  "fire_probe": {
+    "x": [
+      0,
+      8,
+      0,
+      0,
+      8,
+      0,
+      0,
+      2,
+      8,
+      6,
+      1,
+      3
+    ],
+    "y": [
+      -3124,
+      -30162,
+      2871,
+      15102
+    ]
+  },
+  "hooks": [
+    0,
+    6776,
+    6781,
+    1885,
+    1892,
+    2426,
+    2465,
+    2476,
+    708,
+    711,
+    2408,
+    2410
+  ],
+  "inventory": {
+    "elements": 70864,
+    "footprints": {
+      "direct_orders": 276,
+      "direct_rules": 231,
+      "dock_transport_fishing_terms": 103,
+      "goal_math": 4956,
+      "jump_only_action": 1993,
+      "jumps": 3207,
+      "navy_terms": 76,
+      "search": 1643
+    },
+    "full_rules": 385,
+    "max_elements": 32,
+    "remaining": 843,
+    "rules": 9157
+  },
+  "mod": "AOE2_BOT-Net-069b",
+  "model_sha256": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+  "name": "AB-NetG",
+  "order_audit": "reserve_and_escrow_flags",
+  "order_log": "duc_train",
+  "per_sha256": "743458b069f971609773e7da49b9fce23ac3491c5d116908c652cbb08c0f8b6a",
+  "position_audit": "object_tiles",
+  "position_source": "pre_native_precise_pair",
+  "probes": [
+    {
+      "x": [
+        0,
+        1,
+        11,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "y": [
+        21150,
+        -1652,
+        -19126,
+        -244
+      ]
+    },
+    {
+      "x": [
+        0,
+        0,
+        0,
+        13,
+        0,
+        0,
+        11,
+        12,
+        0,
+        8,
+        0,
+        8
+      ],
+      "y": [
+        16612,
+        -8119,
+        -11504,
+        3595
+      ]
+    }
+  ],
+  "raid_mode": "observe",
+  "raid_model_sha256": "df5c1f2750be0188d05e0a2809e23c50b4e981552925c0cdc4514ce32824b08c",
+  "raid_probe": {
+    "x": [
+      8,
+      0,
+      0,
+      0,
+      1,
+      5,
+      0,
+      9,
+      6,
+      6,
+      3,
+      2
+    ],
+    "y": [
+      14177,
+      -981,
+      0,
+      0
+    ]
+  },
+  "resource_bins": "floor",
+  "schema": "ab.net.shell.v1",
+  "version": "0.6.9b",
+  "xs_bytes": 70024,
+  "xs_calls": 25,
+  "xs_sha256": "1dda7543a077624ffd3e805e706ebaf6f4cddacbcc51f801db0c7c74e5d78dce",
+  "zip_sha256": "92d2fcf5fc0bc4b528e0b0bdf68b7e86103ec7bb1bee067bda6f3a6d1a529b46"
+}

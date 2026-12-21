@@ -219,3 +219,6 @@
 {"date": "2026-12-22", "id": "NET-19", "state": "doing", "note": "核对小队、村民、防御建筑三点坐标，并单独追踪真实训练动作", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-19", "state": "done", "note": "0.6.9 离线复算 4,800 个 PER 输入及全部 XS 得分，加入逐笔训练命令和三点距离观测，9,152 条规则", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-20", "state": "doing", "note": "静态包安装回读通过，安排阿拉伯对官方极限的输入和实际命令核对", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-20", "state": "review", "note": "已追到真实出兵请求与回执。旧建筑 Y 读到复用后的距离阈值，撤回两路战术距离判断，等待重测。", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-21", "state": "done", "note": "在底座复用前保存坐标，用地块独立校验。4,800 组合通过覆盖旧 Y 的回归，旧包不变。", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-23", "state": "doing", "note": "冻结配对方案与 69 食物下限。首批订单模拟和经济排程同步推进。", "evidence": "docs/net-early.md"}

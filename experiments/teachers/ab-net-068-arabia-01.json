@@ -1028,6 +1028,12 @@
     "bytes": 91692,
     "fire_frames": 89,
     "frames": 289,
+    "position_audit": {
+      "source": "post_native_reused_y",
+      "valid": false,
+      "affected": ["maneuver.distance"],
+      "exclude": ["maneuver"]
+    },
     "maneuver": {
       "counters_at_last_record": {
         "applied": 0,

@@ -1,0 +1,265 @@
+{
+  "schema": "ab.net.pressure.v1",
+  "map_base_ids": [
+    38,
+    93,
+    4,
+    7
+  ],
+  "max_lag_ms": 6000,
+  "records": {
+    "066": {
+      "source": "ab-net-066-arabia-01.json",
+      "frames_sha256": "c6ee3416d3b257fc71bb1ed5dd05bd4488347ebc38a7b466e9f877783c7b7de4",
+      "response": {
+        "seat": 1,
+        "samples": 109,
+        "first_pressure": 891,
+        "first_ratio": 891,
+        "first_redirect": 976,
+        "issued": 6,
+        "seconds_to_redirect": 85
+      },
+      "comparisons": [
+        {
+          "seat": 1,
+          "target": 2,
+          "world_ms": 977399,
+          "lag_ms": 1399,
+          "observed": [
+            0,
+            0,
+            8,
+            7
+          ],
+          "on_map": [
+            0,
+            0,
+            2,
+            8
+          ],
+          "delta": [
+            0,
+            0,
+            6,
+            -1
+          ],
+          "military": 11,
+          "excess": 4
+        },
+        {
+          "seat": 1,
+          "target": 2,
+          "world_ms": 1467680,
+          "lag_ms": 4680,
+          "observed": [
+            0,
+            0,
+            2,
+            6
+          ],
+          "on_map": [
+            0,
+            0,
+            3,
+            6
+          ],
+          "delta": [
+            0,
+            0,
+            -1,
+            0
+          ],
+          "military": 9,
+          "excess": 0
+        },
+        {
+          "seat": 1,
+          "target": 2,
+          "world_ms": 1957931,
+          "lag_ms": 4931,
+          "observed": [
+            0,
+            6,
+            0,
+            9
+          ],
+          "on_map": [
+            0,
+            1,
+            0,
+            7
+          ],
+          "delta": [
+            0,
+            5,
+            0,
+            2
+          ],
+          "military": 8,
+          "excess": 7
+        }
+      ]
+    },
+    "067": {
+      "source": "ab-net-067-arabia-01.json",
+      "frames_sha256": "4c90d99527b3160d28754a31a568fb632789a601ebccc94f341e9438626b7f84",
+      "response": {
+        "seat": 2,
+        "samples": 123,
+        "first_pressure": 950,
+        "first_ratio": 950,
+        "first_redirect": 1036,
+        "issued": 2,
+        "seconds_to_redirect": 86
+      },
+      "comparisons": [
+        {
+          "seat": 2,
+          "target": 1,
+          "world_ms": 1466604,
+          "lag_ms": 4604,
+          "observed": [
+            0,
+            0,
+            11,
+            14
+          ],
+          "on_map": [
+            0,
+            0,
+            1,
+            12
+          ],
+          "delta": [
+            0,
+            0,
+            10,
+            2
+          ],
+          "military": 13,
+          "excess": 12
+        },
+        {
+          "seat": 2,
+          "target": 1,
+          "world_ms": 1956270,
+          "lag_ms": 4270,
+          "observed": [
+            0,
+            0,
+            0,
+            15
+          ],
+          "on_map": [
+            0,
+            3,
+            0,
+            6
+          ],
+          "delta": [
+            0,
+            -3,
+            0,
+            9
+          ],
+          "military": 10,
+          "excess": 5
+        }
+      ]
+    },
+    "068": {
+      "source": "ab-net-068-arabia-01.json",
+      "frames_sha256": "37355f68ab510abf273bda7febb638e52622989dc14ff60bfb635aeb8da56041",
+      "response": {
+        "seat": 2,
+        "samples": 125,
+        "first_pressure": 891,
+        "first_ratio": 891,
+        "first_redirect": 1040,
+        "issued": 3,
+        "seconds_to_redirect": 149
+      },
+      "comparisons": [
+        {
+          "seat": 2,
+          "target": 1,
+          "world_ms": 976290,
+          "lag_ms": 5290,
+          "observed": [
+            0,
+            0,
+            8,
+            3
+          ],
+          "on_map": [
+            0,
+            0,
+            8,
+            3
+          ],
+          "delta": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "military": 11,
+          "excess": 0
+        },
+        {
+          "seat": 2,
+          "target": 1,
+          "world_ms": 1466628,
+          "lag_ms": 628,
+          "observed": [
+            0,
+            0,
+            15,
+            11
+          ],
+          "on_map": [
+            0,
+            0,
+            3,
+            7
+          ],
+          "delta": [
+            0,
+            0,
+            12,
+            4
+          ],
+          "military": 10,
+          "excess": 16
+        },
+        {
+          "seat": 2,
+          "target": 1,
+          "world_ms": 1956513,
+          "lag_ms": 513,
+          "observed": [
+            0,
+            0,
+            0,
+            7
+          ],
+          "on_map": [
+            0,
+            0,
+            0,
+            12
+          ],
+          "delta": [
+            0,
+            0,
+            0,
+            -5
+          ],
+          "military": 12,
+          "excess": 0
+        }
+      ]
+    }
+  }
+}

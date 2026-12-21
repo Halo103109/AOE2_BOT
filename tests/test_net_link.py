@@ -66,7 +66,11 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
                 elif name == 'up-modify-goal':
                     dest, op, arg = args
                     d = int(dest)
-                    x = g[int(arg)] if op[0] == 'g' else (seat if arg == 'my-player-number' else int(arg))
+                    if arg in ('my-player-number', 'with-escrow'):
+                        assert op[0] == 'c'
+                        x = seat if arg == 'my-player-number' else 0
+                    else:
+                        x = g[int(arg)] if op[0] == 'g' else int(arg)
                     if op == 'c:/':
                         g[d] = round(g[d] / x) if nearest else g[d] // x
                     else:

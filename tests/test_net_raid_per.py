@@ -83,6 +83,58 @@ class RaidHooks(unittest.TestCase):
                              [1, tag, active, active*3, 2, 1, 1, 78, 44, 80])
             self.assertTrue(all(g[k] == v for k, v in prior.items()))
 
+    def test_preserve_native_geometry(self):
+        cap = parse(p.rule([p.TRUE], *r.CAPTURE.splitlines(), fire.jump(1)))
+        scan = parse(fire.scan(encounter=r.encounter(aligned=True), point=r.FX))
+        target = parse(r.target(aligned=True))
+        count = 0
+        for cases in net_raid.design().values():
+            for case in cases:
+                g = scene(case)
+                w = villager(*case['offset'])
+                self.assertEqual(execute(target, g, obj=w), '2411')
+                self.assertEqual([g[r.W_TILE_X], g[r.W_TILE_Y]], w['tile'])
+                g[r.WORKERS] = case['workers']
+                building = villager(case['d'], 0)
+                self.assertEqual(execute(cap, g, obj=building), '1')
+                g[15951] = 310
+                self.assertEqual(execute(scan, g, fire=respond, raid=score, nearest=True), '2427')
+                self.assertEqual([g[i] for i in r.xs.INPUTS], net_raid.vector(case))
+                self.assertEqual([g[r.TX], g[r.TY]], building['tile'])
+                self.assertEqual((g[15951], g[r.FY], g[fire.DISTANCE]), (310, 3000, case['d']))
+                count += 1
+        self.assertEqual(count, 4800)
+
+    def test_audit_only(self):
+        with self.assertRaises(ValueError):
+            net_link.extension(MODEL, wide=True, aligned=True)
+        with self.assertRaises(ValueError):
+            net_link.extension(MODEL, wide=True, fire=AUX, raid=AUX, aligned=True)
+        opt = dict(wide=True, shadow=AUX, fire=AUX, raid=AUX)
+        old, addr = net_link.extension(MODEL, **opt)
+        body, new = net_link.extension(MODEL, aligned=True, **opt)
+        self.assertEqual(new[-1]-addr[-1], 5)
+        self.assertNotIn(b'action-train', body)
+        self.assertEqual(old.count(b'abNet"'), body.count(b'abNet"'))
+        g = defaultdict(int, {2: new[2], 8: 1, p.HEALTH: 1, p.SELF: 2, p.NOW: 900,
+                              r.FY: 4110, 15951: 400, r.TY: 41, r.W_TILE_Y: 38})
+        facts = dict(zip(r.s.FACTS, (62, 30, 80)))
+        self.assertEqual(execute(parse(r.before(new[2], aligned=True)), g,
+                                 available=(4, 7), facts=facts, food=62, wood=30,
+                                 obj={'object_data-train-queue-length': 0}), '709')
+        def pack(head, fields):
+            return wire.FORMAT[head].pack(head, *[g[k] for k in fields], head+1)
+        blob = pack(wire.ALIGNED_RAID, r.ALIGNED_TRACE) + pack(wire.ALIGNED_ORDER, r.ALIGNED_ORDER)
+        self.assertEqual(len(blob), 216 + 120)
+        old, rows, orders = wire.split(blob)
+        self.assertFalse(old)
+        self.assertEqual([rows[0][k] for k in ('fy', 'tile_y', 'worker_tile_y', 'reused_y')],
+                         [4110, 41, 38, 400])
+        self.assertEqual([orders[0][k] for k in wire.ESCROW], [0, 0, 1, 1, 1, 0])
+        for extra in (pack(wire.RAID, r.TRACE), pack(wire.ORDER, r.ORDER)):
+            with self.assertRaises(ValueError):
+                wire.split(blob + extra)
+
     def test_layout_and_recovery(self):
         roles = dict(wide=True, shadow=AUX, fire=AUX, raid=AUX)
         body, addr = net_link.extension(MODEL, **roles)
