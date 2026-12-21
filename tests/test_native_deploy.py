@@ -1,5 +1,6 @@
 """Offline unit tests for tools.native_deploy using temporary directories only."""
 
+import contextlib
 import os
 import pathlib
 import stat
@@ -487,7 +488,6 @@ class NativeDeployTests(unittest.TestCase):
             ("case_JSON", make_named("info.JSON"), FileExistsError),
             ("suffix", make_named("info.json.bak"), FileExistsError),
             ("typo", make_named("info.jsn"), FileExistsError),
-            ("trailing_space", make_named("info.json "), FileExistsError),
             ("plus_extra", make_info_plus_extra, FileExistsError),
         ]
         for idx, (label, make, exc) in enumerate(cases):
@@ -498,6 +498,61 @@ class NativeDeployTests(unittest.TestCase):
                 with self.assertRaises(exc):
                     install(self.local, f"InfoBad{idx}", MINIMAL, allow_game_info=True)
                 self.assertEqual(snapshot(out), before)
+
+        # Trailing-space name written to the real disk: POSIX keeps "info.json "
+        # (must be rejected); Win32 trims it to a genuine "info.json" (accepted).
+        # Assert on the name the directory listing actually reports.
+        out = install(self.local, "InfoTrailDisk", MINIMAL)
+        (out / "info.json ").write_bytes(b"{}")
+        disk_names = sorted(os.listdir(out))
+        before = snapshot(out)
+        if disk_names == ["info.json ", "resources"]:
+            with self.assertRaises(FileExistsError):
+                install(self.local, "InfoTrailDisk", MINIMAL, allow_game_info=True)
+        elif disk_names == ["info.json", "resources"]:
+            self.assertEqual(
+                install(self.local, "InfoTrailDisk", MINIMAL, allow_game_info=True),
+                out,
+            )
+        else:
+            self.fail(f"unexpected on-disk names: {disk_names!r}")
+        self.assertEqual(snapshot(out), before)
+
+        # Platform-independent: the enumeration reports "info.json " (as an
+        # unnormalized name would appear) for a real regular file; must reject.
+        out = install(self.local, "InfoTrailEnum", MINIMAL)
+        info = out / "info.json"
+        info.write_bytes(b"{}")
+        spaced = out / "info.json "
+        before = snapshot(out)
+        real_scandir = os.scandir
+        real_lstat = os.lstat
+        seen_spaced: list[bool] = []
+
+        @contextlib.contextmanager
+        def fake_scandir(path):
+            with real_scandir(path) as entries:
+                items = list(entries)
+            if pathlib.Path(path) == out:
+                items = [
+                    SimpleNamespace(name="info.json ") if e.name == "info.json" else e
+                    for e in items
+                ]
+            yield items
+
+        def fake_lstat_spaced(path, *args, **kwargs):
+            if pathlib.Path(path) == spaced:
+                seen_spaced.append(True)
+                path = info
+            return real_lstat(path, *args, **kwargs)
+
+        with patch("tools.native_deploy.os.scandir", side_effect=fake_scandir), patch(
+            "tools.native_deploy.os.lstat", side_effect=fake_lstat_spaced
+        ):
+            with self.assertRaises(FileExistsError):
+                install(self.local, "InfoTrailEnum", MINIMAL, allow_game_info=True)
+        self.assertTrue(seen_spaced)
+        self.assertEqual(snapshot(out), before)
 
         # Simulated Windows reparse point named info.json.
         out = install(self.local, "InfoReparse", MINIMAL)
