@@ -43,7 +43,7 @@ def sheet(rows):
     return DECL + SHEET_OPEN + f'<sheetData>{rows}</sheetData>' + SHEET_CLOSE
 
 
-def workbook(build_rows=BUILD_ROWS, extra_sheet=None, members=None):
+def workbook(build_rows=BUILD_ROWS, extra_sheet=None, members=None, drop=()):
     tabs = [('Build', 'rId1', 'worksheets/sheet1.xml'), ('Notes', 'rId2', 'worksheets/sheet2.xml')]
     if extra_sheet:
         tabs.append(extra_sheet)
@@ -65,12 +65,27 @@ def workbook(build_rows=BUILD_ROWS, extra_sheet=None, members=None):
                                           '<c r="B1" t="s"><v>0</v></c></row>'),
     }
     parts.update(members or {})
+    for name in drop:
+        del parts[name]
     out = BytesIO()
     with ZipFile(out, 'w') as book:
         book.comment = b'pinned-fixture'
         for name, text in parts.items():
             book.writestr(name, text, ZIP_STORED if name.startswith('[') else ZIP_DEFLATED)
     return out.getvalue()
+
+
+# xlnt-style fixture: no inlineStr, no formula; index 0 is used by A1, C1 and Notes!B1.
+SHARED_ROWS = (
+    '<row r="1" spans="1:3"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" s="2"><v>3</v></c>'
+    "<c r='C1' t='s'><v>0</v></c></row>"
+    '<row r="2"><c r="A2" t="s"><v>1</v></c><c r="D2" s="3" t="s"><v>2</v></c></row>')
+SHARED_STRINGS = STRINGS.replace('count="3" uniqueCount="2"', 'count="6" uniqueCount="3"').replace(
+    '</sst>', '<si><t>Scout</t></si></sst>')
+
+
+def shared_book(**changes):
+    return workbook(SHARED_ROWS, members={'xl/sharedStrings.xml': DECL + SHARED_STRINGS, **changes})
 
 
 def members(data):
@@ -175,6 +190,72 @@ class PatchCellsTests(unittest.TestCase):
                 book.writestr('xl/worksheets/sheet1.xml', sheet(BUILD_ROWS.replace('<v>3', '<v>8')))
         with self.assertRaises(CellError):
             patch_cells(dup.getvalue(), {('Build', 'B1'): (3, 4)})
+
+
+class SharedModeTests(unittest.TestCase):
+    def setUp(self):
+        self.book = shared_book()
+
+    def test_text_points_at_reused_or_appended_entries_and_keeps_t_s(self):
+        out = patch_cells(self.book, {
+            ('Build', 'A1'): ('Villager', 'Militia & <Archer>'),
+            ('Notes', 'B1'): ('Villager', 'Militia & <Archer>'),  # reuses the entry appended above
+            ('Build', 'A2'): ('Rich text', 'Scout'),  # reuses plain entry 2
+            ('Build', 'D2'): ('Scout', 'Scout'),  # unchanged value: cell left as is
+            ('Build', 'B1'): (3, 4),
+        }, shared=True)
+        old, order, _ = members(self.book)
+        new, new_order, _ = members(out)
+        self.assertEqual(new_order, order)
+        self.assertEqual(new['xl/styles.xml'], old['xl/styles.xml'])
+        table = new['xl/sharedStrings.xml'][0].decode()
+        self.assertEqual(table, DECL + SHARED_STRINGS.replace('uniqueCount="3"', 'uniqueCount="4"').replace(
+            '</sst>', '<si><t>Militia &amp; &lt;Archer&gt;</t></si></sst>'))
+        self.assertIn('count="6"', table)
+
+        xml = new['xl/worksheets/sheet1.xml'][0].decode()
+        self.assertTrue(xml.startswith(DECL + SHEET_OPEN) and xml.endswith('</sheetData>' + SHEET_CLOSE))
+        for cell in ('<c r="A1" s="1" t="s"><v>3</v></c>', "<c r='C1' t='s'><v>0</v></c>",
+                     '<c r="A2" t="s"><v>2</v></c>', '<c r="D2" s="3" t="s"><v>2</v></c>',
+                     '<c r="B1" s="2"><v>4</v></c>'):
+            self.assertIn(cell, xml)
+        self.assertIn('<c r="B1" t="s"><v>3</v></c>', new['xl/worksheets/sheet2.xml'][0].decode())
+        self.assertFalse(any(b'inlineStr' in data for data, *_ in new.values()))
+
+        build = read_cells(out, 'Build')
+        self.assertEqual((build['A1'], build['C1'], build['A2']),
+                         (('s', None, 'Militia & <Archer>'), ('s', None, 'Villager'), ('s', None, 'Scout')))
+        read = values(BytesIO(out))
+        self.assertEqual(read['Build'], [{'A': 'Militia & <Archer>', 'B': '4', 'C': 'Villager'},
+                                         {'A': 'Scout', 'D': 'Scout'}])
+        self.assertEqual(read['Notes'], [{'A': '7', 'B': 'Militia & <Archer>'}])
+
+    def test_whitespace_preserved_and_noop_keeps_table(self):
+        out = patch_cells(self.book, {('Build', 'C1'): ('Villager', ' padded ')}, shared=True)
+        table = members(out)[0]['xl/sharedStrings.xml'][0].decode()
+        self.assertIn('<si><t xml:space="preserve"> padded </t></si></sst>', table)
+        self.assertEqual(read_cells(out, 'Build')['A1'], ('s', None, 'Villager'))
+        self.assertEqual(read_cells(out, 'Build')['C1'], ('s', None, ' padded '))
+        same = patch_cells(self.book, {('Build', 'A1'): ('Villager', 'Villager')}, shared=True)
+        self.assertEqual(members(same)[0], members(self.book)[0])
+
+    def test_shared_mode_rejections(self):
+        cases = {
+            'missing table': (workbook(SHARED_ROWS, drop=('xl/sharedStrings.xml',)), ('Build', 'B1'), (3, 4)),
+            'inlineStr target': (workbook(), ('Build', 'D1'), ('Scout', 'Knight')),
+            'inlineStr elsewhere': (workbook(), ('Build', 'A1'), ('Villager', 'Knight')),
+            'uniqueCount mismatch': (shared_book(**{'xl/sharedStrings.xml': DECL + SHARED_STRINGS.replace(
+                'uniqueCount="3"', 'uniqueCount="9"')}), ('Build', 'A1'), ('Villager', 'Knight')),
+            'wrong expected': (self.book, ('Build', 'A1'), ('Scout', 'Knight')),
+            'text to number': (self.book, ('Build', 'A1'), ('Villager', 1)),
+        }
+        for label, (data, key, pair) in cases.items():
+            with self.subTest(label), self.assertRaises(CellError):
+                patch_cells(data, {key: pair}, shared=True)
+        with self.assertRaises(CellError):
+            patch_cells(self.book, {('Build', 'B1'): (3, 4)}, shared='yes')
+        with self.assertRaises(TypeError):
+            patch_cells(self.book, {('Build', 'B1'): (3, 4)}, True)  # keyword only
 
 
 if __name__ == '__main__':

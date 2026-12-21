@@ -10,6 +10,13 @@ references the same entry, is left untouched.
 The sheet XML is edited as bytes in place instead of being re-serialised, so
 the XML declaration, namespace prefixes and ``mc:Ignorable`` stay exactly as
 they were.  Every other ZIP member is copied with its original metadata.
+With ``shared=True`` (for readers such as xlnt that reject ``inlineStr``) text
+edits are limited to existing ``t="s"`` cells: the cell keeps ``t="s"`` and its
+style and points at an existing plain ``<si><t>`` with the same text, or at a
+new one appended to ``xl/sharedStrings.xml``.  Old entries stay in place,
+``uniqueCount`` follows the new table size and ``count`` is left unchanged; the
+output may contain no ``inlineStr`` cell at all.
+
 Anything outside this narrow contract raises ``CellError`` and nothing is
 returned: wrong expectations, missing sheets or cells, empty cells, formulas,
 booleans, errors, duplicate cells and non-finite numbers.
@@ -31,6 +38,9 @@ CELL = re.compile(r'<c(?=[\s/>])([^>]*?)(/>|>(.*?)</c>)', re.S)
 ATTR = re.compile(r'''([^\s=]+)\s*=\s*("[^"]*"|'[^']*')''')
 DECL_ENCODING = re.compile(r'''^﻿?<\?xml[^>]*encoding\s*=\s*["']([^"']+)["']''')
 SHEET_DATA = re.compile(r'<sheetData(?:\s[^>]*)?(?:/>|>(.*?)</sheetData>)', re.S)
+SST = 'xl/sharedStrings.xml'
+SST_OPEN = re.compile(r'<sst(?=[\s/>])([^>]*?)(/?)>')
+UNIQUE = re.compile(r'''(\suniqueCount\s*=\s*)("[^"]*"|'[^']*')''')
 ILLEGAL = re.compile('[^\t\n\r\x20-퟿-�\U00010000-\U0010ffff]')
 
 
@@ -137,11 +147,76 @@ class _Book:
 
     def shared(self, index):
         if self.strings is None:
-            self.strings = ([_text(si) for si in self.xml('xl/sharedStrings.xml').findall('{*}si')]
-                            if 'xl/sharedStrings.xml' in self.members else [])
+            self.strings = ([_text(si) for si in self.xml(SST).findall('{*}si')]
+                            if SST in self.members else [])
         if not 0 <= index < len(self.strings):
             raise CellError(f'shared string index {index} out of range')
         return self.strings[index]
+
+
+class _Table:
+    """Append-only edit of xl/sharedStrings.xml for shared=True."""
+
+    def __init__(self, book):
+        if SST not in book.members:
+            raise CellError(f'shared=True needs {SST}')
+        self.xml = _decode(book.read(SST), SST)
+        if '<!--' in self.xml or '<![CDATA[' in self.xml:
+            raise CellError(f'{SST}: comments or CDATA are outside the plain subset')
+        root = book.xml(SST)
+        items = root.findall('{*}si')
+        self.count = root.get('count')
+        self.old = [_text(si) for si in items]
+        self.added = []
+        self.plain = {}
+        for index, si in enumerate(items):
+            if len(si) == 1 and si[0].tag.rsplit('}', 1)[-1] == 't' and not (si.text or '').strip():
+                self.plain.setdefault(si[0].text or '', index)
+        opens = list(SST_OPEN.finditer(self.xml))
+        if len(opens) != 1:
+            raise CellError(f'{SST}: expected exactly one <sst> start tag')
+        self.open = opens[0]
+        unique = _attrs(self.open.group(1), SST).get('uniqueCount')
+        if unique is not None and unique[1:-1].strip() != str(len(items)):
+            raise CellError(f'{SST}: uniqueCount does not match its entries')
+
+    @property
+    def strings(self):
+        return self.old + self.added
+
+    def index(self, text):
+        """Reuse a plain entry holding exactly this text, else append one."""
+        if text not in self.plain:
+            self.plain[text] = len(self.old) + len(self.added)
+            self.added.append(text)
+        return self.plain[text]
+
+    def render(self):
+        xml, start = self.xml, self.open
+        space = ' xml:space="preserve"'
+        items = ''.join(f'<si><t{space if text != text.strip() else ""}>{_escape(text)}</t></si>'
+                        for text in self.added)
+        if start.group(2):  # <sst .../> becomes <sst ...>items</sst>
+            xml = xml[:start.end() - 2] + '>' + items + '</sst>' + xml[start.end():]
+        else:
+            close = xml.rfind('</sst>')
+            if close < start.end() or xml[close + 6:].strip():
+                raise CellError(f'{SST}: </sst> must close the document')
+            xml = xml[:close] + items + xml[close:]
+        tag = xml[start.start():start.end()]
+        size = len(self.strings)
+        tag = UNIQUE.sub(lambda m: f'{m.group(1)}{m.group(2)[0]}{size}{m.group(2)[0]}', tag, count=1)
+        return (xml[:start.start()] + tag + xml[start.end():]).encode('utf-8')
+
+    def verify(self, data):
+        try:
+            root = ET.fromstring(data)
+        except ET.ParseError as error:
+            raise CellError(f'{SST} is not well-formed after patching') from error
+        unique = root.get('uniqueCount')
+        if ([_text(si) for si in root.findall('{*}si')] != self.strings or root.get('count') != self.count
+                or unique is not None and unique != str(len(self.strings))):
+            raise CellError(f'{SST} did not take the appended entries')
 
 
 def read_cells(workbook, sheet):
@@ -236,7 +311,10 @@ def _current(where, attrs, state):
     return 'number', number
 
 
-def _render(attrs, new):
+def _render(attrs, new, index=None):
+    if index is not None:  # shared=True: keep t="s", style and every other attribute
+        every = ''.join(f' {name}={quoted}' for name, quoted in attrs.items())
+        return f'<c{every}><v>{index}</v></c>'
     keep = ''.join(f' {name}={quoted}' for name, quoted in attrs.items() if name != 't')
     if isinstance(new, str):
         return f'<c{keep} t="inlineStr"><is><t xml:space="preserve">{_escape(new)}</t></is></c>'
@@ -265,13 +343,20 @@ def _plan(edits):
     return plan
 
 
-def patch_cells(workbook, edits):
-    """Return workbook bytes with each (sheet, cell): (expected_old, new) applied."""
+def patch_cells(workbook, edits, *, shared=False):
+    """Return workbook bytes with each (sheet, cell): (expected_old, new) applied.
+
+    shared=False writes text as inlineStr; shared=True keeps t="s" cells and
+    references in xl/sharedStrings.xml and never emits inlineStr.
+    """
+    if not isinstance(shared, bool):
+        raise CellError('shared must be True or False')
     book = _Book(workbook)
     plan = _plan(edits)
+    table = _Table(book) if shared else None
     if not plan:
         return bytes(workbook)
-    parts = {}
+    parts, checks = {}, []
     for sheet, cells in plan.items():
         path = book.sheet(sheet)
         raw = book.read(path)
@@ -287,9 +372,26 @@ def patch_cells(workbook, edits):
                 raise CellError(f'{where} is {kind}, expected value is not')
             if current != old:
                 raise CellError(f'{where} holds {current!r}, expected {old!r}')
-            xml = xml[:begin] + _render(attrs, new) + xml[end:]
+            index = None
+            if shared and kind == 'text':
+                if before[ref][0] != 's':
+                    raise CellError(f'{where}: shared=True edits only t="s" text cells')
+                if new == current:
+                    continue
+                index = table.index(new)
+            xml = xml[:begin] + _render(attrs, new, index) + xml[end:]
         parts[path] = xml.encode('utf-8')
-        _verify(book, path, parts[path], before, cells)
+        checks.append((path, before, cells))
+    if shared and table.added:
+        parts[SST] = table.render()
+        table.verify(parts[SST])
+        book.strings = table.strings
+    for path, before, cells in checks:
+        _verify(book, path, parts[path], before, cells, shared)
+    if shared:
+        for path, kind in book.sheets.values():
+            if kind == WORKSHEET and _inline(parts.get(path) or book.read(path), path):
+                raise CellError(f'{path}: shared=True output may not contain inlineStr')
     out = BytesIO()
     with ZipFile(out, 'w') as dest:
         dest.comment = book.zip.comment
@@ -298,7 +400,15 @@ def patch_cells(workbook, edits):
     return out.getvalue()
 
 
-def _verify(book, path, data, before, cells):
+def _inline(data, path):
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as error:
+        raise CellError(f'{path} is not well-formed XML') from error
+    return any(cell.get('t') == 'inlineStr' for cell in root.iter() if cell.tag.rsplit('}', 1)[-1] == 'c')
+
+
+def _verify(book, path, data, before, cells, shared=False):
     """Re-parse the edited sheet: only the targeted cells may differ, holding the new values."""
     after = _snapshot(book, path, data)
     if after.keys() != before.keys():
@@ -310,7 +420,7 @@ def _verify(book, path, data, before, cells):
             continue
         new = cells[ref][1]
         kind, formula, value = state
-        ok = (state == ('inlineStr', None, new) if isinstance(new, str)
+        ok = (state == ('s' if shared else 'inlineStr', None, new) if isinstance(new, str)
               else kind == 'n' and formula is None and float(value) == new)
         if not ok:
             raise CellError(f'{path}!{ref} did not take the new value')
