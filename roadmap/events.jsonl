@@ -187,3 +187,6 @@
 {"date": "2026-12-22", "id": "NET-02", "state": "doing", "note": "连接 PER 原生产循环，核实独立 XS 解码与失效回退。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-02", "state": "done", "note": "81920 个输入逐分数匹配。修订版 9019 条 PER，保留 276 个原生下令动作。冷启动和失败回退已离线覆盖。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-03", "state": "doing", "note": "首包在游戏中跳过自检，已定位目标默认值为 -1，使用相同权重重建 0.6.4b 待验证。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-04", "state": "done", "note": "T4 上九个候选各 1600 步。混合样本组入选，但靶场二选一退化，不替换原权重。", "evidence": "docs/net-rank.md"}
+{"date": "2026-12-22", "id": "NET-05", "state": "doing", "note": "已按 0.6.0 和 0.6.4 两场各五个时间点比较两组经济策略，固定模拟种子 17 和两组村民目标。下一场只做复核。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-03", "state": "doing", "note": "AB-NetB 0.6.4b 已在单机第 3 秒通过两组自检，首帧输入和四分值核对一致。待核对真实出兵。", "evidence": "docs/per-xs-cycle.md"}
