@@ -8,6 +8,7 @@ import re
 from tools import learned_link as base, native_inventory, net_decode, net_emit, net_install
 from tools import net_aux, net_per as per, net_range, net_shadow, xs_archive
 from tools import net_fire_per, net_fire_xs, net_raid_per, net_raid_xs
+from tools import net_arc_per, net_arc_xs, net_early_per, net_early_xs
 from tools.learned_link import _once, _require
 
 ROOT = base.core.ROOT
@@ -43,11 +44,27 @@ RAID_ARCHIVE = ARCHIVE.with_name(net_raid_per.IDENTITY[2] + '.zip')
 ALIGNED_LOCK = TRAIN.with_name('ab-net-069b.json')
 ALIGNED_ARCHIVE = ARCHIVE.with_name(net_raid_per.ALIGNED[2] + '.zip')
 
+EARLY_MODEL = MODEL.parent.with_name('ab-net-070-v1') / 'model.json'
+EARLY_TRAIN = TRAIN.with_name('ab-net-070-train.json')
+EARLY_LOCK = TRAIN.with_name('ab-net-070.json')
+EARLY_ARCHIVE = ARCHIVE.with_name(net_early_per.IDENTITY[2] + '.zip')
 
-def identity(wide, shadow, fire=None, raid=None, aligned=False):
+ARC_MODEL = MODEL.parent.with_name('ab-net-071-v1') / 'model.json'
+ARC_TRAIN = TRAIN.with_name('ab-net-071-train.json')
+ARC_LOCK = TRAIN.with_name('ab-net-071.json')
+ARC_ARCHIVE = ARCHIVE.with_name(net_arc_per.IDENTITY[2] + '.zip')
+
+
+def identity(wide, shadow, fire=None, raid=None, aligned=False, early=None, arc=None):
+    _require(arc is None or early is not None, 'arc observation requires early order telemetry')
+    _require(early is None or aligned, 'early observation requires aligned order telemetry')
     _require(not aligned or raid is not None, 'aligned capture requires pursuit observer')
     if raid is not None:
         _require(wide and shadow is not None and fire is not None, 'pursuit requires all observers')
+        if arc is not None:
+            return net_arc_per.IDENTITY
+        if early is not None:
+            return net_early_per.IDENTITY
         return net_raid_per.ALIGNED if aligned else net_raid_per.IDENTITY
     if fire is not None:
         _require(wide and shadow is not None, 'maneuver observer requires both networks')
@@ -67,7 +84,7 @@ def read_model(path):
     return model
 
 
-def xs(model, *, shadow=None, fire=None, raid=None, aligned=False):
+def xs(model, *, shadow=None, fire=None, raid=None, aligned=False, early=None, arc=None):
     core = net_emit.render(model)
     _require(net_decode.decode(core) == model, 'read-back mismatch')
     extra = ()
@@ -84,17 +101,31 @@ def xs(model, *, shadow=None, fire=None, raid=None, aligned=False):
         fourth = net_raid_xs.render(raid)
         _require(net_raid_xs.decode(fourth) == raid, 'pursuit read-back mismatch')
         core += '\n' + fourth + '\n' + net_raid_per.logger(aligned=aligned)
+    if early is not None:
+        _require(aligned and raid is not None, 'early XS requires aligned order telemetry')
+        fifth = net_early_xs.render(early)
+        _require(net_early_xs.decode(fifth) == early, 'early read-back mismatch')
+        core += '\n' + fifth + '\n' + net_early_per.logger()
+    if arc is not None:
+        _require(early is not None, 'arc XS requires early order telemetry')
+        sixth = net_arc_xs.render(arc)
+        _require(net_arc_xs.decode(sixth) == arc, 'arc read-back mismatch')
+        core += '\n' + sixth + '\n' + net_arc_per.logger()
     return (core + '\n' + per.logger(extra=extra)).replace('\n', '\r\n').encode('ascii')
 
 
-def extension(model, *, wide=False, shadow=None, fire=None, raid=None, aligned=False):
-    identity(wide, shadow, fire, raid, aligned)
+def extension(model, *, wide=False, shadow=None, fire=None, raid=None, aligned=False, early=None, arc=None):
+    identity(wide, shadow, fire, raid, aligned, early, arc)
     if shadow is not None:
         probes = net_shadow.probe(shadow)
         if fire is not None:
             probes += net_fire_per.probe(fire)
         if raid is not None:
             probes += net_raid_per.probe(raid)
+        if early is not None:
+            probes += net_early_per.probe(early)
+        if arc is not None:
+            probes += net_arc_per.probe(arc)
         observe = net_shadow.observe(floor_bins=fire is not None)
         if fire is not None:
             observe = net_fire_per.capacity() + observe
@@ -110,7 +141,11 @@ def extension(model, *, wide=False, shadow=None, fire=None, raid=None, aligned=F
         sections = [per.bootstrap(model), per.collect() + per.decide(), per.observe_order()]
     if fire is not None:
         encounter = net_raid_per.encounter(aligned=aligned) if raid is not None else ()
-        sections += net_fire_per.sections(encounter=encounter, point=net_raid_per.FX if aligned else 15950)
+        retreat = {}
+        if arc is not None:
+            encounter += net_arc_per.encounter()
+            retreat = dict(checked=net_arc_per.phase(3), timer=net_arc_per.phase(4))
+        sections += net_fire_per.sections(encounter=encounter, point=net_raid_per.FX if aligned else 15950, **retreat)
     addr = [base.RULES + 1]
     def locate(parts):
         for text in parts:
@@ -118,8 +153,11 @@ def extension(model, *, wide=False, shadow=None, fire=None, raid=None, aligned=F
 
     locate(sections)
     if raid is not None:
-        extra = [net_raid_per.before(addr[2], aligned=aligned), net_raid_per.after(),
+        timing = net_early_per.observe() if early is not None else ()
+        extra = [net_raid_per.before(addr[2], aligned=aligned, observe=timing), net_raid_per.after(),
                  net_raid_per.target(aligned=aligned)]
+        if arc is not None:
+            extra.append(net_arc_per.enter())
         locate(extra)
         sections += extra
     _require(addr[-1] < 10000, 'exceeds rule budget')
@@ -130,9 +168,9 @@ def extension(model, *, wide=False, shadow=None, fire=None, raid=None, aligned=F
     return body.replace('\n', '\r\n').encode('ascii'), addr
 
 
-def patch(raw, model, *, reverse=False, wide=False, shadow=None, fire=None, raid=None, aligned=False):
-    body, addr = extension(model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned)
-    name, version, _ = identity(wide, shadow, fire, raid, aligned)
+def patch(raw, model, *, reverse=False, wide=False, shadow=None, fire=None, raid=None, aligned=False, early=None, arc=None):
+    body, addr = extension(model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc)
+    name, version, _ = identity(wide, shadow, fire, raid, aligned, early, arc)
     name_change = f'(up-change-name "{name} {version}")'.encode('ascii')
     include = f'(include "{name}.xs")\r\n'.encode('ascii')
     old, new = ORDER, f'(up-modify-goal ___ra1___ c:= {addr[2]})'.encode()
@@ -151,6 +189,12 @@ def patch(raw, model, *, reverse=False, wide=False, shadow=None, fire=None, raid
         if raid is not None:
             if not reverse:
                 net_raid_per.verify(raw, aligned=aligned)
+                if early is not None:
+                    net_early_per.verify(raw)
+                if arc is not None:
+                    net_arc_per.verify(raw)
+            if arc is not None:
+                raw = net_arc_per.attach(raw, addr[11], reverse)
             raw = net_raid_per.attach(raw, addr[8:11], reverse=reverse, aligned=aligned)
         raw = net_fire_per.attach(raw, addr[4:8], reverse=reverse,
                                   tile=net_raid_per.CAPTURE if aligned else net_raid_per.TILE if raid is not None else None)
@@ -177,25 +221,25 @@ def verify_source(raw):
     _require(b'(up-target-point 0 action-train g: var1275)' in raw, 'DUC train marker changed')
 
 
-def assemble(source, model, *, wide=False, shadow=None, fire=None, raid=None, aligned=False):
+def assemble(source, model, *, wide=False, shadow=None, fire=None, raid=None, aligned=False, early=None, arc=None):
     files, _ = base.core.check(source, base.core.recipe())
     original = files['AB-Core.per']
     verify_source(original)
-    return xs_archive.make_zip(identity(wide, shadow, fire, raid, aligned)[0], files['AB-Core.ai'],
-                               patch(original, model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned),
-                               xs(model, shadow=shadow, fire=fire, raid=raid, aligned=aligned))
+    return xs_archive.make_zip(identity(wide, shadow, fire, raid, aligned, early, arc)[0], files['AB-Core.ai'],
+                               patch(original, model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc),
+                               xs(model, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc))
 
 
-def receipt(blob, model, *, wide=False, shadow=None, fire=None, raid=None, aligned=False):
-    name, version, mod = identity(wide, shadow, fire, raid, aligned)
+def receipt(blob, model, *, wide=False, shadow=None, fire=None, raid=None, aligned=False, early=None, arc=None):
+    name, version, mod = identity(wide, shadow, fire, raid, aligned, early, arc)
     train = WIDE_TRAIN if wide else TRAIN
     files = xs_archive.read_zip(blob, name)
     raw, script = files[name + '.per'], files[name + '.xs']
-    _require(script == xs(model, shadow=shadow, fire=fire, raid=raid, aligned=aligned), 'XS, model or trace drift')
-    original = patch(raw, model, reverse=True, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned)
+    _require(script == xs(model, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc), 'XS, model or trace drift')
+    original = patch(raw, model, reverse=True, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc)
     verify_source(original)
-    _require(patch(original, model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned) == raw, 'PER round trip')
-    body, addr = extension(model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned)
+    _require(patch(original, model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc) == raw, 'PER round trip')
+    body, addr = extension(model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc)
     inv = native_inventory.checked(raw)
     scan = base.core.inspect_per(raw)
     _require(inv['rules'] == addr[-1] + 1 and scan['direct'] == 276 and scan['loads'] == 0,
@@ -221,6 +265,20 @@ def receipt(blob, model, *, wide=False, shadow=None, fire=None, raid=None, align
         observed.update(raid_mode='observe', order_log='duc_train',
                         raid_model_sha256=json.loads(RAID_TRAIN.read_bytes())['files']['model.json'],
                         raid_probe=dict(x=list(net_raid_per.PROBE), y=net_emit.score(raid, net_raid_per.PROBE)))
+    if early is not None:
+        record = json.loads(EARLY_TRAIN.read_bytes())
+        observed.update(early_mode='observe', early_site='before_duc_order',
+                        early_model_sha256=record['files']['model.json'],
+                        early_passed=record['test']['eligible'],
+                        early_probe=dict(x=list(net_early_per.PROBE),
+                                         y=net_emit.score(early, net_early_per.PROBE)))
+    if arc is not None:
+        record = json.loads(ARC_TRAIN.read_bytes())
+        hooks.extend(net_arc_per.HASHES)
+        observed.update(arc_mode='observe', arc_stages=[2436, 2465, 2476],
+                        arc_model_sha256=record['files']['model.json'],
+                        arc_passed=record['test']['eligible'],
+                        arc_probe=dict(x=list(net_arc_per.PROBE), y=net_emit.score(arc, net_arc_per.PROBE)))
     return dict(**observed, schema='ab.net.shell.v1', name=name, version=version, mod=mod,
                 zip_sha256=sha256(blob).hexdigest(), per_sha256=sha256(raw).hexdigest(),
                 base_sha256=sha256(original).hexdigest(), xs_sha256=sha256(script).hexdigest(),
@@ -240,6 +298,10 @@ def main(argv=None):
     modes.add_argument('--fire', action='store_true', help='AB-NetE 0.6.8 maneuver observer')
     modes.add_argument('--raid', action='store_true', help='AB-NetF 0.6.9 visible pursuit observer')
     modes.add_argument('--aligned', action='store_true', help='AB-NetG 0.6.9b paired coordinate observer')
+    modes.add_argument('--early', action='store_true', help='AB-NetH 0.7.0 Feudal order observer')
+    modes.add_argument('--arc', action='store_true', help='AB-NetI 0.7.1 multidirectional pursuit observer')
+    parser.add_argument('--arc-model', type=Path)
+    parser.add_argument('--early-model', type=Path)
     parser.add_argument('--raid-model', type=Path)
     parser.add_argument('--fire-model', type=Path)
     parser.add_argument('--aux-model', type=Path)
@@ -247,7 +309,12 @@ def main(argv=None):
     parser.add_argument('--archive', type=Path)
     parser.add_argument('--local', type=Path)
     args = parser.parse_args(argv)
-    aligned = args.aligned
+    if args.arc_model is not None and not args.arc:
+        parser.error('--arc-model requires --arc')
+    args.early = args.early or args.arc
+    aligned = args.aligned or args.early
+    if args.early_model is not None and not args.early:
+        parser.error('--early-model requires --early')
     args.raid = args.raid or aligned
     if args.command in ('install', 'verify') and args.local is None:
         parser.error('--local is required for installation and verification')
@@ -258,7 +325,7 @@ def main(argv=None):
             parser.error('--aux-model requires --shadow, --fire or --raid')
         if args.fire_model is not None and not (args.fire or args.raid):
             parser.error('--fire-model requires --fire or --raid')
-        shadow = fire = raid = None
+        shadow = fire = raid = early = arc = None
         wide = args.wide or args.shadow or args.fire or args.raid
         if wide:
             from tools.net_capture import read_wide
@@ -275,15 +342,21 @@ def main(argv=None):
                 lock, archive = RAID_LOCK, args.archive or RAID_ARCHIVE
                 if aligned:
                     lock, archive = ALIGNED_LOCK, args.archive or ALIGNED_ARCHIVE
+                if args.early:
+                    early = net_early_per.read(args.early_model or EARLY_MODEL, EARLY_TRAIN)
+                    lock, archive = EARLY_LOCK, args.archive or EARLY_ARCHIVE
+                if args.arc:
+                    arc = net_arc_per.read(args.arc_model or ARC_MODEL, ARC_TRAIN, RAID_TRAIN)
+                    lock, archive = ARC_LOCK, args.archive or ARC_ARCHIVE
         else:
             model = read_model(args.model or MODEL)
             lock, archive = LOCK, args.archive or ARCHIVE
         if args.command == 'build':
-            blob = assemble(args.source.read_bytes(), model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned)
+            blob = assemble(args.source.read_bytes(), model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc)
         else:
             with archive.open('rb') as f:
                 blob = f.read(xs_archive.MAX_BLOB + 1)
-        proof = receipt(blob, model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned)
+        proof = receipt(blob, model, wide=wide, shadow=shadow, fire=fire, raid=raid, aligned=aligned, early=early, arc=arc)
         _require(json.loads(lock.read_bytes()) == proof, 'release differs from receipt')
         if args.command == 'build':
             base.core.save(archive, blob)

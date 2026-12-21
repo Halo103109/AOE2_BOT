@@ -1,0 +1,664 @@
+{
+  "schema": "ab.early.assessment.v1",
+  "job": "5ed43138191b987459df13ef4a0f5465008b6c3b3838f2b6d6044b5598f83b90",
+  "env": {
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "numpy": "2.4.6",
+    "torch": "2.14.1+cu130"
+  },
+  "steps": 2000,
+  "selected": {
+    "arm": "utility",
+    "flips": 140,
+    "key": [
+      0.0,
+      -21.98886527819511,
+      0.24666497646233976,
+      0.008075420673076922,
+      12748
+    ],
+    "price": [
+      8,
+      0
+    ],
+    "seed": 17,
+    "step": 1200
+  },
+  "candidates": [
+    {
+      "arm": "square",
+      "flips": 228,
+      "key": [
+        0.0,
+        -21.860933513778296,
+        0.2347693810096154,
+        0.007358648838141027,
+        12645
+      ],
+      "price": [
+        8,
+        0
+      ],
+      "seed": 17,
+      "step": 2000
+    },
+    {
+      "arm": "square",
+      "flips": 224,
+      "key": [
+        0.0,
+        -21.70426681315104,
+        0.20766194661458334,
+        0.006535456730769232,
+        12530
+      ],
+      "price": [
+        8,
+        0
+      ],
+      "seed": 41,
+      "step": 600
+    },
+    {
+      "arm": "square",
+      "flips": 230,
+      "key": [
+        0.0,
+        -21.935752506666915,
+        0.24367581881009615,
+        0.00787510016025641,
+        12704
+      ],
+      "price": [
+        8,
+        0
+      ],
+      "seed": 73,
+      "step": 800
+    },
+    {
+      "arm": "robust",
+      "flips": 279,
+      "key": [
+        0.0,
+        -21.850888058158677,
+        0.23245630508814105,
+        0.007508889222756411,
+        12646
+      ],
+      "price": [
+        8,
+        0
+      ],
+      "seed": 17,
+      "step": 2000
+    },
+    {
+      "arm": "robust",
+      "flips": 73,
+      "key": [
+        0.0,
+        -21.065447908919896,
+        0.11770395132211538,
+        0.003586989182692308,
+        12176
+      ],
+      "price": [
+        2,
+        250
+      ],
+      "seed": 41,
+      "step": 1400
+    },
+    {
+      "arm": "robust",
+      "flips": 117,
+      "key": [
+        0.0,
+        -21.146966160935623,
+        0.12711275540865385,
+        0.003696539463141026,
+        12223
+      ],
+      "price": [
+        2,
+        250
+      ],
+      "seed": 73,
+      "step": 800
+    },
+    {
+      "arm": "utility",
+      "flips": 140,
+      "key": [
+        0.0,
+        -21.98886527819511,
+        0.24666497646233976,
+        0.008075420673076922,
+        12748
+      ],
+      "price": [
+        8,
+        0
+      ],
+      "seed": 17,
+      "step": 1200
+    },
+    {
+      "arm": "utility",
+      "flips": 40,
+      "key": [
+        0.0,
+        -21.937959681271284,
+        0.2458511743790064,
+        0.007793719951923077,
+        12734
+      ],
+      "price": [
+        8,
+        0
+      ],
+      "seed": 41,
+      "step": 600
+    },
+    {
+      "arm": "utility",
+      "flips": 135,
+      "key": [
+        0.0,
+        -21.89516902043269,
+        0.2341277293669872,
+        0.007552709334935897,
+        12657
+      ],
+      "price": [
+        8,
+        0
+      ],
+      "seed": 73,
+      "step": 1200
+    },
+    {
+      "arm": "separate",
+      "flips": 134,
+      "key": [
+        0.0,
+        -21.343656457441284,
+        0.15836432041266024,
+        0.00487968249198718,
+        12372
+      ],
+      "price": [
+        2,
+        250
+      ],
+      "seed": 17,
+      "step": 1600
+    },
+    {
+      "arm": "separate",
+      "flips": 141,
+      "key": [
+        0.0,
+        -21.150527174494815,
+        0.1279015174278846,
+        0.003737229567307692,
+        12214
+      ],
+      "price": [
+        2,
+        250
+      ],
+      "seed": 41,
+      "step": 1000
+    },
+    {
+      "arm": "separate",
+      "flips": 127,
+      "key": [
+        0.0,
+        -21.062455489486304,
+        0.11827361278044872,
+        0.003320938501602564,
+        12152
+      ],
+      "price": [
+        2,
+        250
+      ],
+      "seed": 73,
+      "step": 1400
+    }
+  ],
+  "signatures": {
+    "train": "b7a09a415bee378ddeb7d3520bde48996f0a825a9455dc3298fa773387945e8e",
+    "valid": "64cbde26cadbfe039e15ae9a7c6869665726be725ed0d39930dd9e6de7ee2632",
+    "test": "51a57b08f1b9986dd87becd7336962a0ba51bd13df8642d321ab61b6963cd70a"
+  },
+  "files": {
+    "train.bin": "426e2273d92627d80164e74a962805e8ed7c78dac83425ea5ef45287b3b2e8db",
+    "valid.bin": "5440e7bb736474d8f082a459572915abd4c8ecfa333aa4217a436980930b8fab",
+    "net_070.ipynb": "e1ef71d7fe32f1b3b57487a73ac24134e03058be8e3896e3d9ceff841a62f306",
+    "model.json": "d8a5bed441889d65a64a7a7369845a757e0e08e40ae4a62270c21551c8732965",
+    "summary.json": "e83ea8e58729f221e1f5beffb272485771ca5871c8dcb5791312a3150dcc1c1f",
+    "checkpoint.pt": "e31192d19326fdd3e52129aca5b67d31c2f3ad928743c7a63f0728cd3bc95c8c",
+    "sources.json": "bb75ba1e8246c8d4c12399646887808fa11a8d44135d284ae73bbff43e3f8943",
+    "log.txt": "dbe181a1e2f2b8bddab0fb46c70187a1abcf2578539069d9c20b5e3d08f702fd"
+  },
+  "test": {
+    "formations": 1024,
+    "orders": 32768,
+    "encounters": 16384,
+    "sha256": "7c00b004dfb5b9f64056e30d9b7824022f3b0fae66a9f560c19d70fc2056ff5f",
+    "sources": [
+      {
+        "split": "test",
+        "part": 0,
+        "sha256": "089309c67f4effe1fcf3a3272db4cea83569670ae99a90aac3d9bf0485110d29"
+      },
+      {
+        "split": "test",
+        "part": 1,
+        "sha256": "7dcd65d6ce9d175e17db5eee02c0fd24e98a9ef45a598f0e74baeb0d9837645d"
+      },
+      {
+        "split": "test",
+        "part": 2,
+        "sha256": "d362dec8ccfbc542902167963a633da2ec0da5873606f7400fa163fa0ec1c4d0"
+      },
+      {
+        "split": "test",
+        "part": 3,
+        "sha256": "9dd18b3f24151ee5d73b3f26b4c5304a2a74ee871ce6fc0f64a6367ce1b3c614"
+      },
+      {
+        "split": "test",
+        "part": 4,
+        "sha256": "726969798e9ee9882ee2122af3b7e46383c1efdca6f7255c6f0042d3aa14ab12"
+      },
+      {
+        "split": "test",
+        "part": 5,
+        "sha256": "3a86ea58bec30773261993751dd46a96ba72a862588a16bad4a1524869012deb"
+      },
+      {
+        "split": "test",
+        "part": 6,
+        "sha256": "c806d817b07b85c565448c6d5ff4225f66d1e5d659c284c88ba2b363894f0d1a"
+      },
+      {
+        "split": "test",
+        "part": 7,
+        "sha256": "e8d7d290d450ac54e53ea5b7d04e16eef2fe3f65ff687cfc17ef256fe1fe717a"
+      },
+      {
+        "split": "test",
+        "part": 8,
+        "sha256": "f732de6354b67d6af90e5efb5d5067bdb02c552746fca6f8cad3f63056d60cc0"
+      },
+      {
+        "split": "test",
+        "part": 9,
+        "sha256": "9fecdf3e94b6d9d6bc81255ae85d1010673d8951d12224b4a126423e9d0b94b5"
+      },
+      {
+        "split": "test",
+        "part": 10,
+        "sha256": "cfb743e73033223b45d3b1f6f7edeffa1289041cc47777784b9259f56d0c2a07"
+      },
+      {
+        "split": "test",
+        "part": 11,
+        "sha256": "e665e182568b7e3e0f13c4baeba71433be74a728ab3cdcc21ae9d8a14426785c"
+      },
+      {
+        "split": "test",
+        "part": 12,
+        "sha256": "6fac32cae9e772775681f0373a146f5832471892dd3b71a33d78098e07f0c360"
+      },
+      {
+        "split": "test",
+        "part": 13,
+        "sha256": "918a063a346793103992d038065c4cefff3e3835a5cb1fce19d09affd5e7f8e9"
+      },
+      {
+        "split": "test",
+        "part": 14,
+        "sha256": "8d41cffd418e6c6d636b849cbc11bed14fd976e6e36ced6d2178b8f4b17398dc"
+      },
+      {
+        "split": "test",
+        "part": 15,
+        "sha256": "4dcabe7eb711dca39fd42792faac7d5b9b20e92a03d2fea02babfe581ea63e49"
+      }
+    ],
+    "totals": {
+      "archer": {
+        "total": 32768,
+        "redirects": 0,
+        "per_order": {
+          "combat": 0.0,
+          "followup": 0.0,
+          "extra_idle": 0.0,
+          "fewer_villagers": 0.0,
+          "gain": 0.0,
+          "worst_phase_idle": 0.0,
+          "idle_if_tc_free": 0.0,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": null
+      },
+      "unrestricted": {
+        "total": 32768,
+        "redirects": 32768,
+        "per_order": {
+          "combat": 20.235772900389414,
+          "followup": 10.79742431640625,
+          "extra_idle": 2.5118267352764105,
+          "fewer_villagers": 0.09173583984375158,
+          "gain": 36.806968062649915,
+          "worst_phase_idle": 3.918914794921875,
+          "idle_if_tc_free": 3.918914794921875,
+          "lost_immediate_funding": 0.16119384765625
+        },
+        "per_redirect": {
+          "combat": 20.235772900389414,
+          "followup": 10.79742431640625,
+          "extra_idle": 2.5118267352764105,
+          "fewer_villagers": 0.09173583984375158,
+          "gain": 36.806968062649915,
+          "worst_phase_idle": 3.918914794921875,
+          "idle_if_tc_free": 3.918914794921875,
+          "lost_immediate_funding": 0.16119384765625
+        }
+      },
+      "reserve": {
+        "total": 32768,
+        "redirects": 20480,
+        "per_order": {
+          "combat": 12.64735806274411,
+          "followup": 6.7625732421875,
+          "extra_idle": 1.1625565748948408,
+          "fewer_villagers": 0.043691781850961085,
+          "gain": 23.847391397329428,
+          "worst_phase_idle": 1.563690185546875,
+          "idle_if_tc_free": 1.563690185546875,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 20.235772900390575,
+          "followup": 10.8201171875,
+          "extra_idle": 1.8600905198317452,
+          "fewer_villagers": 0.06990685096153773,
+          "gain": 38.15582623572708,
+          "worst_phase_idle": 2.501904296875,
+          "idle_if_tc_free": 2.501904296875,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "gatherers": {
+        "total": 32768,
+        "redirects": 14551,
+        "per_order": {
+          "combat": 9.023172796630924,
+          "followup": 4.811065673828125,
+          "extra_idle": 0.042385394756610684,
+          "fewer_villagers": 0.0014836237980769221,
+          "gain": 18.56053335477345,
+          "worst_phase_idle": 0.1478271484375,
+          "idle_if_tc_free": 0.1478271484375,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 20.31965680709244,
+          "followup": 10.834238196687513,
+          "extra_idle": 0.09544942721356738,
+          "fewer_villagers": 0.003341033923124499,
+          "gain": 41.797234346039204,
+          "worst_phase_idle": 0.33289808260600645,
+          "idle_if_tc_free": 0.33289808260600645,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "model": {
+        "total": 32768,
+        "redirects": 16772,
+        "per_order": {
+          "combat": 10.829087211608948,
+          "followup": 5.69049072265625,
+          "extra_idle": 0.23327167217548128,
+          "fewer_villagers": 0.007657564603365364,
+          "gain": 21.74352531257013,
+          "worst_phase_idle": 0.491912841796875,
+          "idle_if_tc_free": 0.491912841796875,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 21.15713866861448,
+          "followup": 11.117696160267112,
+          "extra_idle": 0.4557504265350686,
+          "fewer_villagers": 0.014960832156157658,
+          "gain": 42.48103013607787,
+          "worst_phase_idle": 0.9610660624850942,
+          "idle_if_tc_free": 0.9610660624850942,
+          "lost_immediate_funding": 0.0
+        }
+      }
+    },
+    "groups": {
+      "ranged": {
+        "total": 16384,
+        "redirects": 8604,
+        "per_order": {
+          "combat": 13.534235946655235,
+          "followup": 5.77911376953125,
+          "extra_idle": 0.26622126652644107,
+          "fewer_villagers": 0.008798452524038441,
+          "gain": 24.56002095266466,
+          "worst_phase_idle": 0.5474853515625,
+          "idle_if_tc_free": 0.5474853515625,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 25.77230610762429,
+          "followup": 11.004765225476522,
+          "extra_idle": 0.5069466795408194,
+          "fewer_villagers": 0.016754282444658975,
+          "gain": 46.76794319949533,
+          "worst_phase_idle": 1.0425383542538353,
+          "idle_if_tc_free": 1.0425383542538353,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "mixed": {
+        "total": 16384,
+        "redirects": 8168,
+        "per_order": {
+          "combat": 8.123938476562499,
+          "followup": 5.60186767578125,
+          "extra_idle": 0.20032207782451864,
+          "fewer_villagers": 0.006516676682692294,
+          "gain": 18.927029672476234,
+          "worst_phase_idle": 0.43634033203125,
+          "idle_if_tc_free": 0.43634033203125,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 16.2956180215475,
+          "followup": 11.236655239960823,
+          "extra_idle": 0.401821366684245,
+          "fewer_villagers": 0.013071649212687383,
+          "gain": 37.965285768101204,
+          "worst_phase_idle": 0.8752448579823702,
+          "idle_if_tc_free": 0.8752448579823702,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "fresh": {
+        "total": 16384,
+        "redirects": 8453,
+        "per_order": {
+          "combat": 12.480773229980471,
+          "followup": 5.7384033203125,
+          "extra_idle": 0.24708674504206593,
+          "fewer_villagers": 0.008469801682692287,
+          "gain": 23.463406380521256,
+          "worst_phase_idle": 0.52349853515625,
+          "idle_if_tc_free": 0.52349853515625,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 24.19081847864664,
+          "followup": 11.122441736661541,
+          "extra_idle": 0.47891508704237645,
+          "fewer_villagers": 0.016416565807314615,
+          "gain": 45.47787177788481,
+          "worst_phase_idle": 1.0146693481604163,
+          "idle_if_tc_free": 1.0146693481604163,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "stale": {
+        "total": 16384,
+        "redirects": 8319,
+        "per_order": {
+          "combat": 9.17740119323731,
+          "followup": 5.642578125,
+          "extra_idle": 0.2194565993088932,
+          "fewer_villagers": 0.006845327524038447,
+          "gain": 20.02364424461963,
+          "worst_phase_idle": 0.4603271484375,
+          "idle_if_tc_free": 0.4603271484375,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 18.074593238370007,
+          "followup": 11.112874143526867,
+          "extra_idle": 0.43221263650401565,
+          "fewer_villagers": 0.013481649976420955,
+          "gain": 39.435916252415915,
+          "worst_phase_idle": 0.9065993508835196,
+          "idle_if_tc_free": 0.9065993508835196,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "eligible": {
+        "total": 20480,
+        "redirects": 16772,
+        "per_order": {
+          "combat": 17.326539538574316,
+          "followup": 9.10478515625,
+          "extra_idle": 0.37323467548077005,
+          "fewer_villagers": 0.012252103365384582,
+          "gain": 34.78964050011221,
+          "worst_phase_idle": 0.787060546875,
+          "idle_if_tc_free": 0.787060546875,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 21.15713866861448,
+          "followup": 11.117696160267112,
+          "extra_idle": 0.4557504265350686,
+          "fewer_villagers": 0.014960832156157658,
+          "gain": 42.48103013607787,
+          "worst_phase_idle": 0.9610660624850942,
+          "idle_if_tc_free": 0.9610660624850942,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "food_69_74": {
+        "total": 10240,
+        "redirects": 7741,
+        "per_order": {
+          "combat": 16.13889639892577,
+          "followup": 8.4244140625,
+          "extra_idle": 0.411636117788459,
+          "fewer_villagers": 0.01501652644230766,
+          "gain": 32.164452288348954,
+          "worst_phase_idle": 0.81611328125,
+          "idle_if_tc_free": 0.81611328125,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 21.34895996964215,
+          "followup": 11.144038237953753,
+          "extra_idle": 0.5445231683443768,
+          "fewer_villagers": 0.01986425923901698,
+          "gain": 42.547990108861036,
+          "worst_phase_idle": 1.0795762821340913,
+          "idle_if_tc_free": 1.0795762821340913,
+          "lost_immediate_funding": 0.0
+        }
+      },
+      "wood_26_34": {
+        "total": 10240,
+        "redirects": 9031,
+        "per_order": {
+          "combat": 18.514182678222628,
+          "followup": 9.78515625,
+          "extra_idle": 0.3348332331730758,
+          "fewer_villagers": 0.009487680288461519,
+          "gain": 37.41482871187665,
+          "worst_phase_idle": 0.7580078125,
+          "idle_if_tc_free": 0.7580078125,
+          "lost_immediate_funding": 0.0
+        },
+        "per_redirect": {
+          "combat": 20.992717376259517,
+          "followup": 11.095116819842763,
+          "extra_idle": 0.379658100729963,
+          "fewer_villagers": 0.010757817091556411,
+          "gain": 42.42363481448532,
+          "worst_phase_idle": 0.8594839995570812,
+          "idle_if_tc_free": 0.8594839995570812,
+          "lost_immediate_funding": 0.0
+        }
+      }
+    },
+    "intervals": {
+      "archer": {
+        "groups": 1024,
+        "draws": 2000,
+        "seed": 700247,
+        "mean": 21.743525312570426,
+        "low": 20.690762082851116,
+        "high": 22.845684374923707
+      },
+      "unrestricted": {
+        "groups": 1024,
+        "draws": 2000,
+        "seed": 700247,
+        "mean": -15.063442750079814,
+        "low": -16.039871220019414,
+        "high": -14.085772171846537
+      },
+      "reserve": {
+        "groups": 1024,
+        "draws": 2000,
+        "seed": 700247,
+        "mean": -2.103866084759052,
+        "low": -2.366505558121021,
+        "high": -1.8225953181883006
+      },
+      "gatherers": {
+        "groups": 1024,
+        "draws": 2000,
+        "seed": 700247,
+        "mean": 3.1829919577965367,
+        "low": 2.9428005710044274,
+        "high": 3.4211948307125386
+      }
+    },
+    "checks": {
+      "gain": true,
+      "simple": false,
+      "idle": true,
+      "villagers": true,
+      "ranged": true
+    },
+    "eligible": false,
+    "seed_disagreement": 661
+  },
+  "mode": "observe"
+}

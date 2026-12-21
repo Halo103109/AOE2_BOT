@@ -24,7 +24,7 @@ DECISION, ORDER, INIT = (parse(t) for t in (p.decide(), p.observe_order(), p.boo
 
 def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
             food=0, wood=0, extra=None, facts=None, distance=None, fire=None, nearest=False,
-            obj=None, visible=True, raid=None):
+            obj=None, visible=True, raid=None, observe=None, strategy=None, age=1, team=(True, True, True)):
     """Small interpreter for the generated queue and self-test, no base script."""
     g = goals
     def fact(expr):
@@ -33,6 +33,12 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
         if expr.strip().startswith('(or '):
             return any(fact(a) for a in expr.strip()[4:-1].split(') ('))
         name, *args = expr.strip().strip('()').split()
+        if name == 'current-age':
+            assert args[1] == 'feudal-age'
+            return {'c:<': age < 1, 'c:>': age > 1}[args[0]]
+        if name in ('player-in-game', 'stance-toward', 'players-stance'):
+            assert args[0] == 'target'
+            return team[('player-in-game', 'stance-toward', 'players-stance').index(name)]
         if name == 'true':
             return True
         if name in ('food-amount', 'wood-amount'):
@@ -63,10 +69,15 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
                         g[int(args[-1])] = facts[' '.join(args[:-1])]
                     else:
                         g[int(args[-1])] = seat
+                elif name == 'up-modify-sn':
+                    assert args[:2] == ['sn-target-player', 'g:=']
+                    strategy[args[0]] = g[int(args[2])]
                 elif name == 'up-modify-goal':
                     dest, op, arg = args
                     d = int(dest)
-                    if arg in ('my-player-number', 'with-escrow'):
+                    if op == 's:=':
+                        x = strategy[arg]
+                    elif arg in ('my-player-number', 'with-escrow'):
                         assert op[0] == 'c'
                         x = seat if arg == 'my-player-number' else 0
                     else:
@@ -91,7 +102,9 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
                         a, b = (int(points.get(k, k)) for k in args[:2])
                         g[int(args[-1])] = round(hypot(g[a] - g[b], g[a+1] - g[b+1]))
                 elif name == 'xs-script-call':
-                    if args[0] in ('"abRaid"', '"abRaidRecord"', '"abOrderRecord"') and raid is not None:
+                    if args[0] in ('"abEarly"', '"abEarlyRecord"', '"abArc"', '"abArcRecord"') and observe:
+                        observe(args[0], g)
+                    elif args[0] in ('"abRaid"', '"abRaidRecord"', '"abOrderRecord"') and raid is not None:
                         raid(args[0], g)
                     elif args[0] in ('"abFire"', '"abFireRecord"') and fire is not None:
                         fire(args[0], g)

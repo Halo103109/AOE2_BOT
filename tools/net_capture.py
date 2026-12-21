@@ -125,9 +125,17 @@ def read_wide(path):
     return model
 
 
-def capture(path, *, slot, model, initial=False, land=False, wide=False, shadow=False, fire=False, raid=False, aligned=False):
+def capture(path, *, slot, model, initial=False, land=False, wide=False, shadow=False, fire=False, raid=False, aligned=False, early=False, arc=False):
     """Inspect a pinned AB-Net package. Initial trial only detects a skipped probe."""
-    if aligned:
+    if arc:
+        if initial or wide or shadow or fire or raid or aligned or early:
+            raise ValueError('use exactly one release label')
+        from tools.net_arc_per import IDENTITY
+    elif early:
+        if initial or wide or shadow or fire or raid or aligned:
+            raise ValueError('use exactly one release label')
+        from tools.net_early_per import IDENTITY
+    elif aligned:
         if initial or wide or shadow or fire or raid:
             raise ValueError('use exactly one release label')
         from tools.net_raid_per import ALIGNED as IDENTITY
@@ -148,7 +156,7 @@ def capture(path, *, slot, model, initial=False, land=False, wide=False, shadow=
     data = save._load(path)
     if initial:
         label = 'AB-Net 0.6.4'
-    elif shadow or fire or raid or aligned:
+    elif shadow or fire or raid or aligned or early or arc:
         label = ' '.join(IDENTITY[:2])
     elif wide:
         label = WIDE_LABEL

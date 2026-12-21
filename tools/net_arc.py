@@ -219,10 +219,10 @@ def scene(c, reverse, reaction, action, systems):
                 seed=seed, hz=HZ, limit_s=HORIZON, victory='sandbox', systems=systems, units=units, orders=orders)
 
 
-def play(context, case, reverse, reaction, action):
+def play(context, case, reverse, reaction, action, *, build=scene):
     from sim.model import Order
     scenario, rules, systems = context
-    w = scenario.reset(scene(case, reverse, reaction, action, systems), rules=rules, trace=False)
+    w = scenario.reset(build(case, reverse, reaction, action, systems), rules=rules, trace=False)
     view = w.observe(1)
     visible = [u for u in view.visible if u.kind not in FORTS.values()]
     focus = [u for u in visible if u.kind == 'villager']
@@ -295,6 +295,10 @@ def verify(record, split, part):
     rows = record['rows']
     if {k: v for k, v in record.items() if k != 'rows'} != _meta(split, part) or len(rows) != BATCH:
         raise ValueError('unexpected arc panel')
+    verify_rows(rows, expected, ACTIONS)
+
+
+def verify_rows(rows, expected, actions):
     for r, c in zip(rows, expected, strict=True):
         if r['case'] != c or r['x'] != vector(c) or r['cost'] != crew_cost(c):
             raise ValueError('wrong arc source or observer')
@@ -305,7 +309,7 @@ def verify(record, split, part):
         for s in r['samples']:
             if type(s['reverse']) is not bool:
                 raise ValueError('invalid mirror')
-            for key in ACTIONS:
+            for key in actions:
                 v = s[key]
                 if (any(type(v[k]) is not int for k in ('villagers', 'kills', 'lost'))
                         or any(type(v[k]) not in (int, float) for k in ('dealt', 'loss'))

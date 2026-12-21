@@ -82,7 +82,7 @@ def probe(model):
     ]
 
 
-def before(return_address, *, aligned=False):
+def before(return_address, *, aligned=False, observe=()):
     """Snapshot facts at the selected building. Preserve native targets and arguments."""
     rows = [
         p.rule([p.eq(p.HEALTH, 1, '!=')], f.jump(709)),
@@ -109,8 +109,13 @@ def before(return_address, *, aligned=False):
             p.rule([f'(up-can-train {WITH} c: 4)'], p.put(ALT4, 1)),
             p.rule([f'(up-can-train {WITH} c: 7)'], p.put(ALT7, 1)),
         ])
-    rows.append(p.rule([p.TRUE], *[f'(up-get-fact {s.FACTS[i]} {g})'
-                                    for i, g in enumerate((FOOD, WOOD, GOLD))], f.jump(709)))
+    facts = [f'(up-get-fact {s.FACTS[i]} {g})' for i, g in enumerate((FOOD, WOOD, GOLD))]
+    if observe:
+        if not aligned:
+            raise ValueError('early observations require flag telemetry')
+        rows.extend([p.rule([p.TRUE], *facts), *observe, p.rule([p.TRUE], f.jump(709))])
+    else:
+        rows.append(p.rule([p.TRUE], *facts, f.jump(709)))
     return ''.join(rows)
 
 

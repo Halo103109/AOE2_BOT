@@ -51,11 +51,12 @@ def _decompress(raw):
     return data
 
 
-def read_window(path, *, slot, model, land=False, shadow=False, fire=False, raid=False, aligned=False):
+def read_window(path, *, slot, model, land=False, shadow=False, fire=False, raid=False, aligned=False, early=False, arc=False):
     """Verify an AB-NetC save and attach its six range opportunity counters."""
-    if sum((fire, shadow, raid, aligned)) > 1:
+    if sum((fire, shadow, raid, aligned, early, arc)) > 1:
         raise ValueError('choose one release')
-    mode = 'aligned' if aligned else 'raid' if raid else 'fire' if fire else 'shadow' if shadow else 'wide'
+    selected = dict(arc=arc, early=early, aligned=aligned, raid=raid, fire=fire, shadow=shadow)
+    mode = next((k for k, enabled in selected.items() if enabled), 'wide')
     sig_before, _ = _read_checked(path)
     cp = net_capture.capture(path, slot=slot, model=model, land=land,
                              **{mode: True})
@@ -67,7 +68,7 @@ def read_window(path, *, slot, model, land=False, shadow=False, fire=False, raid
     data = _decompress(raw)
     matches = []
     row = ROW
-    if fire or raid or aligned:
+    if fire or raid or aligned or early or arc:
         from tools import net_fire_per
         row = struct.Struct(f'<{max(net_fire_per.AVAILABILITY.values()) - 12000 + 1}i')
     for g in net_capture._blocks(data, cp['world_ms'], row=row):
@@ -85,7 +86,7 @@ def read_window(path, *, slot, model, land=False, shadow=False, fire=False, raid
             and calls >= counts['contact'] >= counts['options']):
         raise ValueError('inconsistent AB-NetC range counters')
     network = dict(cp['network'], range=counts)
-    if fire or raid or aligned:
+    if fire or raid or aligned or early or arc:
         network['availability'] = net_fire_per.read_capacity(g, counts)
     return dict(cp, network=network)
 
@@ -96,6 +97,8 @@ def main(argv=None):
     parser.add_argument('--slot', type=int, required=True)
     parser.add_argument('--land', action='store_true', help='120x120 full-map line counts')
     parser.add_argument('--fire', action='store_true', help='read AB-NetE 0.6.8')
+    parser.add_argument('--arc', action='store_true', help='read AB-NetI 0.7.1')
+    parser.add_argument('--early', action='store_true', help='read AB-NetH 0.7.0')
     parser.add_argument('--aligned', action='store_true', help='read AB-NetG 0.6.9b')
     parser.add_argument('--raid', action='store_true', help='read AB-NetF 0.6.9')
     parser.add_argument('--shadow', action='store_true', help='read AB-NetD 0.6.7')
@@ -106,7 +109,7 @@ def main(argv=None):
                       else net_link.ROOT / 'data/training/ab-net-066-v1/model.json')
         model = net_capture.read_wide(model_path)
         row = read_window(args.save, slot=args.slot, model=model, land=args.land, shadow=args.shadow,
-                          fire=args.fire, raid=args.raid, aligned=args.aligned)
+                          fire=args.fire, raid=args.raid, aligned=args.aligned, early=args.early, arc=args.arc)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(row, allow_nan=False))

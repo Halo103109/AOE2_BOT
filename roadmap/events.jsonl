@@ -231,3 +231,12 @@
 {"date": "2026-12-22", "id": "NET-26", "state": "done", "note": "七局产能下界，六组预算方案。累计产出和存活结论不同，冻结三秒多中心对照。", "evidence": "docs/net-colony.md"}
 {"date": "2026-12-22", "id": "NET-28", "state": "doing", "note": "实机 78 次追击中，73 次方向超出原训练范围，65 次已有升级，着手补充场景。", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-28", "state": "doing", "note": "3,200 个不同输入与 76 个实机输入分离。9,600 个初始布局逐一核验视野、射程和命令，三种动作与镜像运行中。", "evidence": "docs/net-arc.md"}
+{"date": "2026-12-22", "id": "NET-23", "state": "done", "note": "3,072 组训练和 768 组验证阵容，98,304 笔训练订单全部用生成的 PER 复算，与网络输入和食物预留判定一致。留出集另存。", "evidence": "docs/net-early.md"}
+{"date": "2026-12-22", "id": "NET-24", "state": "doing", "note": "单张 Colab T4，12 个候选均通过 20 步加续训 20 步对连续 40 步的精确检查，正在并行训练至 2,000 步。", "evidence": "docs/net-early.md"}
+{"date": "2026-12-22", "id": "NET-28", "state": "done", "note": "3,200 组新输入独立核验，57,600 段模拟完成，投影结果与全部生成的 PER 输入一致。", "evidence": "docs/net-arc.md"}
+{"date": "2026-12-22", "id": "NET-29", "state": "doing", "note": "单张 Colab T4，12 组已通过 20 + 20 与连续 40 步断点测试，按整数化验证集选型。", "evidence": "docs/net-arc.md"}
+{"date": "2026-12-22", "id": "NET-29", "state": "done", "note": "12 组各训练 2,000 步。640 组留出集平均净交换改善 34.98，减员从 2,528 降到 574，村民击杀保留 82.3%，四项检查通过。", "evidence": "docs/net-arc.md"}
+{"date": "2026-12-22", "id": "NET-31", "state": "doing", "note": "冻结 1,024 组全新单建筑输入和三种撤退方向，18,432 条退路起点及终点合法。对照不改变已有网络。", "evidence": "docs/net-escape.md"}
+{"date": "2026-12-22", "id": "NET-24", "state": "done", "note": "2,000 步完成，测试 32,768 笔。模型平均增益 21.74 低于固定预留 23.85，虽空闲合格仍未达全部标准，保留观察。", "evidence": "docs/net-early.md"}
+{"date": "2026-12-22", "id": "NET-25", "state": "doing", "note": "已冻结 AB-NetH 五路推断包。仅 0.6.6 控制订单，实机按订单序号核验新网络。", "evidence": "docs/net-early.md"}
+{"date": "2026-12-22", "id": "NET-27", "state": "doing", "note": "用 AB-NetH 下一局前四个时间点检验已冻结的多中心方案。", "evidence": "docs/net-colony.md"}

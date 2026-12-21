@@ -1,0 +1,844 @@
+{
+  "schema": "ab.arc.assessment.v1",
+  "job": "58f620738231afee659d50aa0e314bfcc1361c266e5d24d74dfca3401c2d9e7c",
+  "env": {
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "numpy": "2.4.6",
+    "torch": "2.14.1+cu130"
+  },
+  "steps": 2000,
+  "selected": {
+    "arm": "joint",
+    "flips": 13,
+    "key": [
+      0.0,
+      22.122139251302084,
+      0.14583333333333331
+    ],
+    "price": 150,
+    "seed": 73,
+    "step": 1200
+  },
+  "candidates": [
+    {
+      "arm": "square",
+      "flips": 6,
+      "key": [
+        0.0,
+        22.949983802083334,
+        0.14518229166666666
+      ],
+      "price": 150,
+      "seed": 17,
+      "step": 1800
+    },
+    {
+      "arm": "square",
+      "flips": 2,
+      "key": [
+        0.0,
+        22.6113362890625,
+        0.142578125
+      ],
+      "price": 150,
+      "seed": 41,
+      "step": 500
+    },
+    {
+      "arm": "square",
+      "flips": 8,
+      "key": [
+        0.0,
+        22.34552904947917,
+        0.13802083333333331
+      ],
+      "price": 150,
+      "seed": 73,
+      "step": 1200
+    },
+    {
+      "arm": "robust",
+      "flips": 9,
+      "key": [
+        0.0,
+        22.548857395833334,
+        0.14127604166666666
+      ],
+      "price": 150,
+      "seed": 17,
+      "step": 600
+    },
+    {
+      "arm": "robust",
+      "flips": 11,
+      "key": [
+        0.0,
+        23.087931204427083,
+        0.154296875
+      ],
+      "price": 150,
+      "seed": 41,
+      "step": 1000
+    },
+    {
+      "arm": "robust",
+      "flips": 10,
+      "key": [
+        0.0,
+        22.54204333984375,
+        0.13997395833333331
+      ],
+      "price": 150,
+      "seed": 73,
+      "step": 1000
+    },
+    {
+      "arm": "utility",
+      "flips": 6,
+      "key": [
+        0.0,
+        22.352057070312497,
+        0.14192708333333331
+      ],
+      "price": 150,
+      "seed": 17,
+      "step": 2000
+    },
+    {
+      "arm": "utility",
+      "flips": 12,
+      "key": [
+        0.0,
+        22.68827279296875,
+        0.15234375
+      ],
+      "price": 150,
+      "seed": 41,
+      "step": 1300
+    },
+    {
+      "arm": "utility",
+      "flips": 10,
+      "key": [
+        0.0,
+        22.23942587239583,
+        0.14388020833333331
+      ],
+      "price": 150,
+      "seed": 73,
+      "step": 1800
+    },
+    {
+      "arm": "joint",
+      "flips": 6,
+      "key": [
+        0.0,
+        23.187284088541666,
+        0.14453125
+      ],
+      "price": 150,
+      "seed": 17,
+      "step": 1900
+    },
+    {
+      "arm": "joint",
+      "flips": 3,
+      "key": [
+        0.0,
+        22.672926861979164,
+        0.14322916666666669
+      ],
+      "price": 150,
+      "seed": 41,
+      "step": 300
+    },
+    {
+      "arm": "joint",
+      "flips": 13,
+      "key": [
+        0.0,
+        22.122139251302084,
+        0.14583333333333331
+      ],
+      "price": 150,
+      "seed": 73,
+      "step": 1200
+    }
+  ],
+  "signatures": {
+    "train": "90d5648286e2b8a632c21f6f9412ca8f9862535cb95496d2687becbdb23ccfff",
+    "valid": "5ebe5f7f0daf9bee492e1f3cd9631ac22e2a010a2db8ebabb8670089fb74ff50",
+    "test": "d56f63b67ec48fdd6b2c9cb2808e94fcbf1550ee28f06a6b08eeb0d1ffdd236c"
+  },
+  "files": {
+    "train.bin": "ddbdf9a16b1e0a2b2331712e91c8a6080505411b251044f32e90c2799bfe9248",
+    "valid.bin": "fc0e46c3411a730957f57520ead06d145a3213c45fd9f85a606b6a6048469c1c",
+    "net_071.ipynb": "dd74cb1a47544b3835c6b35921d2283aa6848c48fb325078b41e983a380ae1da",
+    "model.json": "42d17a89b9ded8ee5afeb7279558d865d7c9370f5111b2c0fb82368eaf8fec0e",
+    "summary.json": "6084a875748e75b11d50900fa172535f58bf937a23d12d1cce8b9113b8680bab",
+    "checkpoint.pt": "acf239d332c1dd07b7a4424b8546b7350ba4c37abd07a5ba9ca55d814c3b720c",
+    "sources.json": "4a95a7cec87e842892a3bcda31781a195f8dcc7456e1b9817f4508ff4065dc7c",
+    "log.txt": "f3ccbdb355c9bc7159026a4acd4f22da0a5bee5d902c5df9f69f9396c1575221"
+  },
+  "reserved_sha256": "9926f515148bd8a44e98ca30c85681b4deea71054a9aaec6843cdcddeb4f5f08",
+  "test": {
+    "n": 640,
+    "trials": 11520,
+    "sha256": "31130ddde8ff06f6aaf4114c6e2d8082bfaec52883c75b8ef9321514db64b3fd",
+    "sources": [
+      {
+        "split": "test",
+        "part": 0,
+        "sha256": "fdcbe0c4bdb0792f0025f8e25a4906c4b9ca012878326a8aa1927ca778589c99"
+      },
+      {
+        "split": "test",
+        "part": 1,
+        "sha256": "8c71c69c55222756aa7a029f5095cfcc23d23c5718df51dad66e286747fdd22a"
+      },
+      {
+        "split": "test",
+        "part": 2,
+        "sha256": "b71c50342580a02ad9cb5e703f0207a30dc4a408628f524740a9e4b99eeaa7af"
+      },
+      {
+        "split": "test",
+        "part": 3,
+        "sha256": "8aad9ad0067e6ae51ec8d79498f34affce95760d91b2b0ac8902e59f2b2b87d4"
+      },
+      {
+        "split": "test",
+        "part": 4,
+        "sha256": "0882383af683e734d73c64ad162a12b301a9bffff48444d5b77fd1c56139ebb7"
+      },
+      {
+        "split": "test",
+        "part": 5,
+        "sha256": "4aacc0edd6d871ca1039c8a422486380d9db20e9f4bc95c185a0f129f75bd3d4"
+      },
+      {
+        "split": "test",
+        "part": 6,
+        "sha256": "7a2214b89a82dda356b3b5cf032c217bc7b560eafd1041d90eca0375330b9daf"
+      },
+      {
+        "split": "test",
+        "part": 7,
+        "sha256": "0bb784038c725b3ba5c36433547bcb5a7e0e435a642ff75857f6d5ba1722c3e3"
+      },
+      {
+        "split": "test",
+        "part": 8,
+        "sha256": "6fec19cf0d6023d7151022bef0d8552c70214d822f5635274eac5e493932e0d4"
+      },
+      {
+        "split": "test",
+        "part": 9,
+        "sha256": "1b78959e3f75d1ef5455fdc11e03389538bfe726aaf6daa5dac4cdb383cbe5e0"
+      },
+      {
+        "split": "test",
+        "part": 10,
+        "sha256": "cf7894bcc7923df89bc70e2a4f4374723cec3fe992ee3172a7eb826a7ed295ac"
+      },
+      {
+        "split": "test",
+        "part": 11,
+        "sha256": "5406f38db2a4a96b00c189251351c5063697160b0c6dff22d8e14acd1451a925"
+      },
+      {
+        "split": "test",
+        "part": 12,
+        "sha256": "7e95cc7cf9aea91c1dbfc6c921b87c1ed4afcbdf594c29f8c02a6f0f9edb4656"
+      },
+      {
+        "split": "test",
+        "part": 13,
+        "sha256": "3640e616d0ef57137dda3fe3a734de90352aa3ce02d9cb57e3413feb29152bf1"
+      },
+      {
+        "split": "test",
+        "part": 14,
+        "sha256": "39fa49650b82a3f003ee776a9ef25a74e4ddf5437cfaa65f79e6961ff1a07d96"
+      },
+      {
+        "split": "test",
+        "part": 15,
+        "sha256": "cd860a4a9c15f42aece4632bfc67448b8a5efdf969d94af70a9e90e7b256f9a2"
+      },
+      {
+        "split": "test",
+        "part": 16,
+        "sha256": "3e22fca1e93aae16ee3673bf2bb3326d116855aad5ca1b2e99a78036022750be"
+      },
+      {
+        "split": "test",
+        "part": 17,
+        "sha256": "e4c26cd378cc66c61de69efd3021409fd32b204ebb6d1b8938bcb161f687ccf0"
+      },
+      {
+        "split": "test",
+        "part": 18,
+        "sha256": "9a13e2d49e66d49b2c509c387c243e2b085cf98410fe6082dfc6df1bdba596dc"
+      },
+      {
+        "split": "test",
+        "part": 19,
+        "sha256": "04a2b1d74e639ec5e947908999ea95e94b6ac02a4094836b926613490e15e21a"
+      }
+    ],
+    "totals": {
+      "focus": {
+        "n": 640,
+        "net": -55.58303927604167,
+        "villagers": 1366,
+        "lost": 2528,
+        "choices": {
+          "focus": 640,
+          "burst": 0,
+          "withdraw": 0
+        }
+      },
+      "burst": {
+        "n": 640,
+        "net": -23.52289590625,
+        "villagers": 852,
+        "lost": 518,
+        "choices": {
+          "focus": 0,
+          "burst": 640,
+          "withdraw": 0
+        }
+      },
+      "withdraw": {
+        "n": 640,
+        "net": -18.481466994791667,
+        "villagers": 0,
+        "lost": 42,
+        "choices": {
+          "focus": 0,
+          "burst": 0,
+          "withdraw": 640
+        }
+      },
+      "edge": {
+        "n": 640,
+        "net": -38.80342363020833,
+        "villagers": 1044,
+        "lost": 1490,
+        "choices": {
+          "focus": 487,
+          "burst": 0,
+          "withdraw": 153
+        }
+      },
+      "previous": {
+        "n": 640,
+        "net": -38.72517215625,
+        "villagers": 1340,
+        "lost": 1632,
+        "choices": {
+          "focus": 473,
+          "burst": 112,
+          "withdraw": 55
+        }
+      },
+      "model": {
+        "n": 640,
+        "net": -20.601372729166666,
+        "villagers": 1124,
+        "lost": 574,
+        "choices": {
+          "focus": 277,
+          "burst": 216,
+          "withdraw": 147
+        }
+      }
+    },
+    "groups": {
+      "forward": {
+        "focus": {
+          "n": 228,
+          "net": -61.08152087719297,
+          "villagers": 430,
+          "lost": 886,
+          "choices": {
+            "focus": 228,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 228,
+          "net": -43.427439576023396,
+          "villagers": 420,
+          "lost": 554,
+          "choices": {
+            "focus": 169,
+            "burst": 40,
+            "withdraw": 19
+          }
+        },
+        "model": {
+          "n": 228,
+          "net": -25.33039504385965,
+          "villagers": 334,
+          "lost": 200,
+          "choices": {
+            "focus": 96,
+            "burst": 77,
+            "withdraw": 55
+          }
+        }
+      },
+      "base": {
+        "focus": {
+          "n": 320,
+          "net": -58.5588123125,
+          "villagers": 610,
+          "lost": 1314,
+          "choices": {
+            "focus": 320,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 320,
+          "net": -44.16102227083333,
+          "villagers": 596,
+          "lost": 930,
+          "choices": {
+            "focus": 237,
+            "burst": 58,
+            "withdraw": 25
+          }
+        },
+        "model": {
+          "n": 320,
+          "net": -23.8928454375,
+          "villagers": 472,
+          "lost": 286,
+          "choices": {
+            "focus": 139,
+            "burst": 78,
+            "withdraw": 103
+          }
+        }
+      },
+      "cover_present_in_one_variant": {
+        "focus": {
+          "n": 402,
+          "net": -54.651859908789376,
+          "villagers": 846,
+          "lost": 1596,
+          "choices": {
+            "focus": 402,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 402,
+          "net": -39.18550924543947,
+          "villagers": 830,
+          "lost": 1034,
+          "choices": {
+            "focus": 295,
+            "burst": 65,
+            "withdraw": 42
+          }
+        },
+        "model": {
+          "n": 402,
+          "net": -20.259017056384746,
+          "villagers": 692,
+          "lost": 352,
+          "choices": {
+            "focus": 169,
+            "burst": 137,
+            "withdraw": 96
+          }
+        }
+      },
+      "archer": {
+        "focus": {
+          "n": 160,
+          "net": -89.02551227083333,
+          "villagers": 376,
+          "lost": 924,
+          "choices": {
+            "focus": 160,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 160,
+          "net": -62.02187452083333,
+          "villagers": 362,
+          "lost": 572,
+          "choices": {
+            "focus": 91,
+            "burst": 57,
+            "withdraw": 12
+          }
+        },
+        "model": {
+          "n": 160,
+          "net": -33.510687583333336,
+          "villagers": 282,
+          "lost": 140,
+          "choices": {
+            "focus": 31,
+            "burst": 76,
+            "withdraw": 53
+          }
+        }
+      },
+      "town_center": {
+        "focus": {
+          "n": 320,
+          "net": -53.771997020833325,
+          "villagers": 676,
+          "lost": 1322,
+          "choices": {
+            "focus": 320,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 320,
+          "net": -37.49964723958333,
+          "villagers": 662,
+          "lost": 908,
+          "choices": {
+            "focus": 239,
+            "burst": 59,
+            "withdraw": 22
+          }
+        },
+        "model": {
+          "n": 320,
+          "net": -20.990247385416666,
+          "villagers": 570,
+          "lost": 374,
+          "choices": {
+            "focus": 146,
+            "burst": 104,
+            "withdraw": 70
+          }
+        }
+      },
+      "rear": {
+        "focus": {
+          "n": 223,
+          "net": -54.070297324364724,
+          "villagers": 626,
+          "lost": 990,
+          "choices": {
+            "focus": 223,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 223,
+          "net": -33.73018191330344,
+          "villagers": 616,
+          "lost": 610,
+          "choices": {
+            "focus": 155,
+            "burst": 49,
+            "withdraw": 19
+          }
+        },
+        "model": {
+          "n": 223,
+          "net": -15.735232331838564,
+          "villagers": 534,
+          "lost": 238,
+          "choices": {
+            "focus": 95,
+            "burst": 93,
+            "withdraw": 35
+          }
+        }
+      },
+      "tower": {
+        "focus": {
+          "n": 320,
+          "net": -57.39408153125,
+          "villagers": 690,
+          "lost": 1206,
+          "choices": {
+            "focus": 320,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 320,
+          "net": -39.95069707291667,
+          "villagers": 678,
+          "lost": 724,
+          "choices": {
+            "focus": 234,
+            "burst": 53,
+            "withdraw": 33
+          }
+        },
+        "model": {
+          "n": 320,
+          "net": -20.212498072916667,
+          "villagers": 554,
+          "lost": 200,
+          "choices": {
+            "focus": 131,
+            "burst": 112,
+            "withdraw": 77
+          }
+        }
+      },
+      "side": {
+        "focus": {
+          "n": 189,
+          "net": -50.73482578483245,
+          "villagers": 310,
+          "lost": 652,
+          "choices": {
+            "focus": 189,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 189,
+          "net": -38.9461555026455,
+          "villagers": 304,
+          "lost": 468,
+          "choices": {
+            "focus": 149,
+            "burst": 23,
+            "withdraw": 17
+          }
+        },
+        "model": {
+          "n": 189,
+          "net": -20.638051146384484,
+          "villagers": 256,
+          "lost": 136,
+          "choices": {
+            "focus": 86,
+            "burst": 46,
+            "withdraw": 57
+          }
+        }
+      },
+      "upgraded": {
+        "focus": {
+          "n": 320,
+          "net": -52.607266239583325,
+          "villagers": 756,
+          "lost": 1214,
+          "choices": {
+            "focus": 320,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 320,
+          "net": -33.289322041666665,
+          "villagers": 744,
+          "lost": 702,
+          "choices": {
+            "focus": 236,
+            "burst": 54,
+            "withdraw": 30
+          }
+        },
+        "model": {
+          "n": 320,
+          "net": -17.309900020833332,
+          "villagers": 652,
+          "lost": 288,
+          "choices": {
+            "focus": 138,
+            "burst": 138,
+            "withdraw": 44
+          }
+        }
+      },
+      "crossbowman": {
+        "focus": {
+          "n": 160,
+          "net": -85.05825210416667,
+          "villagers": 416,
+          "lost": 898,
+          "choices": {
+            "focus": 160,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 160,
+          "net": -49.82909027083333,
+          "villagers": 406,
+          "lost": 460,
+          "choices": {
+            "focus": 97,
+            "burst": 52,
+            "withdraw": 11
+          }
+        },
+        "model": {
+          "n": 160,
+          "net": -24.775886354166666,
+          "villagers": 344,
+          "lost": 128,
+          "choices": {
+            "focus": 23,
+            "burst": 110,
+            "withdraw": 27
+          }
+        }
+      },
+      "single": {
+        "focus": {
+          "n": 238,
+          "net": -57.15587165266108,
+          "villagers": 520,
+          "lost": 932,
+          "choices": {
+            "focus": 238,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 238,
+          "net": -37.94762799719888,
+          "villagers": 510,
+          "lost": 598,
+          "choices": {
+            "focus": 178,
+            "burst": 47,
+            "withdraw": 13
+          }
+        },
+        "model": {
+          "n": 238,
+          "net": -21.179637352941175,
+          "villagers": 432,
+          "lost": 222,
+          "choices": {
+            "focus": 108,
+            "burst": 79,
+            "withdraw": 51
+          }
+        }
+      },
+      "skirmisher": {
+        "focus": {
+          "n": 160,
+          "net": -28.09211235416667,
+          "villagers": 234,
+          "lost": 390,
+          "choices": {
+            "focus": 160,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 160,
+          "net": -26.30017002083333,
+          "villagers": 234,
+          "lost": 358,
+          "choices": {
+            "focus": 146,
+            "burst": 1,
+            "withdraw": 13
+          }
+        },
+        "model": {
+          "n": 160,
+          "net": -14.275003291666668,
+          "villagers": 190,
+          "lost": 146,
+          "choices": {
+            "focus": 108,
+            "burst": 2,
+            "withdraw": 50
+          }
+        }
+      },
+      "elite_skirmisher": {
+        "focus": {
+          "n": 160,
+          "net": -20.156280375,
+          "villagers": 340,
+          "lost": 316,
+          "choices": {
+            "focus": 160,
+            "burst": 0,
+            "withdraw": 0
+          }
+        },
+        "previous": {
+          "n": 160,
+          "net": -16.7495538125,
+          "villagers": 338,
+          "lost": 242,
+          "choices": {
+            "focus": 139,
+            "burst": 2,
+            "withdraw": 19
+          }
+        },
+        "model": {
+          "n": 160,
+          "net": -9.8439136875,
+          "villagers": 308,
+          "lost": 160,
+          "choices": {
+            "focus": 115,
+            "burst": 28,
+            "withdraw": 17
+          }
+        }
+      }
+    },
+    "interval": {
+      "contexts": 640,
+      "value": {
+        "mean": 34.981666546875,
+        "low": 31.000995509375,
+        "high": 38.986426186718745
+      },
+      "workers": {
+        "mean": 0.02591145833333332,
+        "low": 0.014843749999999985,
+        "high": 0.03697916666666665
+      },
+      "survival": {
+        "mean": 0.5088541666666667,
+        "low": 0.4421875,
+        "high": 0.5744791666666667
+      }
+    },
+    "checks": {
+      "exchange": true,
+      "losses": true,
+      "pressure": true,
+      "controls": true
+    },
+    "eligible": true
+  },
+  "mode": "observe",
+  "baseline_sha256": "df5c1f2750be0188d05e0a2809e23c50b4e981552925c0cdc4514ce32824b08c"
+}

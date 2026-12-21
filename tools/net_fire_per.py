@@ -161,14 +161,14 @@ def scan(*, encounter=(), point=15950):
     return ''.join(rows)
 
 
-def sections(*, encounter=(), point=15950):
+def sections(*, encounter=(), point=15950, checked='', timer=''):
     # At #2465 the original script tests its own pullback conditions. At #2476
     # it actually starts a timer. Neither action is controlled by our scores.
     return [group(), scan(encounter=encounter, point=point),
             p.rule([p.eq(HAVE, 1)], p.inc(APPLIED), p.put(HAVE, 2), *write(2))
-            + p.rule([p.TRUE], jump(2466)),
+            + checked + p.rule([p.TRUE], jump(2466)),
             p.rule([p.eq(HAVE, 2)], p.inc(RETREATED), p.put(HAVE, 3), *write(3))
-            + p.rule([p.TRUE], jump(2477))]
+            + timer + p.rule([p.TRUE], jump(2477))]
 
 
 def attach(raw, addresses, reverse=False, *, tile=None):
