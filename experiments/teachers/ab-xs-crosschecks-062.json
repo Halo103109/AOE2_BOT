@@ -1,0 +1,81 @@
+{
+  "compiled": {
+    "actions": {
+      "E03": 1440,
+      "E04": 2880,
+      "cavalry": 14021,
+      "naval": 12565,
+      "siege": 14147
+    },
+    "compiler": "12.1.0",
+    "flags": [
+      "-std=c++17",
+      "-O0",
+      "-ffp-contract=off",
+      "-fno-fast-math",
+      "-fno-strict-aliasing",
+      "-pipe"
+    ],
+    "production": {
+      "rows": 13403,
+      "score_stream": "69cfb32430faf93e5167bca17a2852fd447182792f3768ad954db7b56915abe4",
+      "scores": 107224
+    },
+    "scope": "Arithmetic only. No engine emulation.",
+    "source_sha256": "5ab60bb38927f173a81f55b490714a1b0f3ecd77f6d3d9d7cb13bc850258e3d7"
+  },
+  "date": "2026-12-21",
+  "local_drivers": {
+    "compare_cpp.py": "7694c14bd12e9ba991ae3d915b27332e00f6e7df56b50acf4f6adb5f4f2bfea2",
+    "compare_terms.py": "4cdf334ca1af8ca7aba085018b6305b92d9429a47b7b3c928a55c4c01a2c2f5e"
+  },
+  "mutation_rejections": 11,
+  "schema": "ab.xs.independent.v1",
+  "sequence_digests_matched": 15,
+  "static_check": {
+    "checker": "XS Check",
+    "checker_sha256": "b317b8b4e3617053d9a566c04dda55c3c2872595beca1eef9b4769eb7be097b1",
+    "flags": [
+      "-w"
+    ],
+    "passed_sha256": {
+      "AB-Core-XS": "10a7d8dbe103ec6dea7b570fedd31783194bd4ab60a5fac1fbaa0e7e3f9a356b",
+      "E03": "fc96a35351e6233ecef08a7615404c740a9fa798ec7a0c7e86f09736e274538e",
+      "E04": "b282d5b44e70bc4d18ca3c89a36d1ac693f449523509bb92171ed531a2db8297",
+      "cavalry": "4d3df4b36f0dc1ba7dc8e06a5b9f0d4013d62a0a96ebfa4e035c1a5055968af4",
+      "naval": "5df28ef438cbb60eb9995b86e8909d00abf04cdf77390dab5f35ecf9bbd01f07",
+      "siege": "16339fad17f21db59034e9b391bf64e6363bca5f2aeac34d8a1ebba8bb0eaab8"
+    },
+    "version": "0.2.32"
+  },
+  "symbolic": {
+    "candidate_sha256": "e2252bae889a2c34db4b4824cb7474f3334a5d5ffa8a81a790f47836006fb425",
+    "conditions": "Fixed PER facts, correct Goal I/O and successful synchronous calls only",
+    "control_sha256": "44f6da847efa6f7b0e2051c7c1c31e2933a7ccc4c2e4b18645d5cd885ad776b0",
+    "modes": {
+      "abCrowd": {
+        "active_slots": 5,
+        "conditional_rows": 43,
+        "max_bound": 19294,
+        "min_bound": -20741,
+        "nonzero_terms": 215
+      },
+      "abGeneral": {
+        "active_slots": 5,
+        "conditional_rows": 43,
+        "max_bound": 16297,
+        "min_bound": -14364,
+        "nonzero_terms": 215
+      },
+      "abLines": {
+        "active_slots": 8,
+        "conditional_rows": 73,
+        "max_bound": 34169,
+        "min_bound": -30408,
+        "nonzero_terms": 578
+      }
+    },
+    "preserved_in_order": 162,
+    "shared_predicates": 73
+  }
+}
