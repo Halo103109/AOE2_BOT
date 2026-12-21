@@ -1,0 +1,89 @@
+{
+  "schema": "ab.net.shell.v1",
+  "name": "AB-NetC",
+  "version": "0.6.6",
+  "mod": "AOE2_BOT-Net-066",
+  "zip_sha256": "959c1ad2f5a2c74b4adb2e3f1c733860370a3bb9756a73dd9bada40cb6fedce0",
+  "per_sha256": "6bfdaaf6ad99a8602415d90b39b6f5f4241c57cfc58f73fd4e9a0215e031e716",
+  "base_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "xs_sha256": "22a175108a34183ffaa5192115e46740c99295110faf16edabcd007ce5f05094",
+  "model_sha256": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+  "xs_bytes": 17010,
+  "hooks": [
+    0,
+    6776,
+    6781
+  ],
+  "addresses": [
+    8716,
+    8736,
+    9022,
+    9033,
+    9035
+  ],
+  "added_rules": 321,
+  "inventory": {
+    "rules": 9036,
+    "remaining": 964,
+    "elements": 70251,
+    "max_elements": 32,
+    "full_rules": 385,
+    "footprints": {
+      "jumps": 3172,
+      "jump_only_action": 1968,
+      "direct_rules": 231,
+      "direct_orders": 276,
+      "search": 1641,
+      "goal_math": 4865,
+      "navy_terms": 76,
+      "dock_transport_fishing_terms": 103
+    }
+  },
+  "xs_calls": 8,
+  "probes": [
+    {
+      "x": [
+        0,
+        1,
+        11,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "y": [
+        21150,
+        -1652,
+        -19126,
+        -244
+      ]
+    },
+    {
+      "x": [
+        0,
+        0,
+        0,
+        13,
+        0,
+        0,
+        11,
+        12,
+        0,
+        8,
+        0,
+        8
+      ],
+      "y": [
+        16612,
+        -8119,
+        -11504,
+        3595
+      ]
+    }
+  ]
+}

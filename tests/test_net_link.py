@@ -22,13 +22,17 @@ def parse(text):
 DECISION, ORDER, INIT = (parse(t) for t in (p.decide(), p.observe_order(), p.bootstrap(MODEL)))
 
 
-def execute(parts, goals, available=(), reply=True, seconds=10, seat=2):
+def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
+            food=0, wood=0):
     """Small interpreter for the generated queue and self-test, no base script."""
     g = goals
     def fact(expr):
         name, *args = expr.strip().strip('()').split()
         if name == 'true':
             return True
+        if name in ('food-amount', 'wood-amount'):
+            assert args[0] == '>='
+            return (food if name == 'food-amount' else wood) >= int(args[1])
         if name in ('up-train-site-ready', 'up-can-train'):
             return int(args[-1]) in available
         assert name == 'up-compare-goal', name

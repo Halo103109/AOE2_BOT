@@ -79,7 +79,7 @@ def logger():
                       '        }', '    }', '}', ''])
 
 
-def bootstrap(model):
+def bootstrap(model, *, init=()):
     """Called from rule 0. Keep the experiment disabled after any bad test."""
     cp = queue.copy
     # In DE build 188329 untouched goals read -1, also used for a failed test.
@@ -87,6 +87,7 @@ def bootstrap(model):
     chunks = [rule([eq(STAMP, INITIALIZED, '!=')],
                    put(STAMP, INITIALIZED), put(HEALTH, 0), put(ARMED, 0), put(ACK, 0),
                    *[put(g, 0) for g in range(VISITS, MULTIPLE + 1)]),
+              *([rule([eq(HEALTH, 0)], *init)] if init else []),
               rule([TRUE], f'(up-get-fact game-time 0 {NOW})'),
               rule([eq(NOW, 3, '<')], RETURN),
               rule([eq(HEALTH, 1), same(NOW, TICK, '>=')],
@@ -112,12 +113,12 @@ def bootstrap(model):
     return ''.join(chunks)
 
 
-def collect():
+def collect(*, pace=None):
     cp = queue.copy
     restore = f'(up-modify-sn sn-target-player g:= {SAVE})'
     chunks = [rule([TRUE], put(ARMED, 0), inc(VISITS)),
               rule([eq(HEALTH, 1, '!=')], BACK),
-              rule([same(NOW, NEXT, '<')], BACK),
+              *(pace if pace is not None else [rule([same(NOW, NEXT, '<')], BACK)]),
               rule(['(current-age c:< feudal-age)'], BACK),
               rule(['(current-age c:> castle-age)'], BACK),
               rule([TRUE], inc(IN_AGE)),
@@ -147,7 +148,7 @@ def collect():
                     put(COUNT, 0), put(CHECKED, 0), *[put(g, 0) for g in READY])]
     return ''.join(chunks)
 
-def decide():
+def decide(*, option=()):
     """Keep the first row on a tie. Copy all three columns for any change."""
     cp = queue.copy
     chunks = []
@@ -164,7 +165,7 @@ def decide():
             chunks.append(rule([*valid, eq(CHECKED, 0), eq(OLD, unit, '!=')], put(CHECKED, 1)))
             chunks.append(rule([*valid, same(SCORES[j], BEST, '>')],
                                cp(BEST, SCORES[j]), put(WIN, i), put(WANT, unit)))
-    chunks += [rule([eq(CALLS, 1)], tell('live foe units', SEEN)),
+    chunks += [*option, rule([eq(CALLS, 1)], tell('live foe units', SEEN)),
                rule([eq(FIRST, -1)], *write(2), BACK),
                rule([TRUE], put(ARMED, 1), inc(ELIGIBLE)),
                rule([eq(CHECKED, 1)], inc(MULTIPLE)),
@@ -185,12 +186,12 @@ def decide():
     return ''.join(chunks)
 
 
-def observe_order():
+def observe_order(*, match=None):
     """DUC returns 1 after action-train. This is not evidence of completion."""
     return ''.join([
         rule([eq(ARMED, 1, '!=')], AFTER),
         rule([same(40, FIRST, '!=')], AFTER),
-        rule([same(84, WANT, '!=')], put(ARMED, 0), AFTER),
+        *(match if match is not None else [rule([same(84, WANT, '!=')], put(ARMED, 0), AFTER)]),
         rule([TRUE], put(ARMED, 0), queue.copy(COUNT, 15861)),
         rule([eq(COUNT, 1)], inc(ISSUED_ALL)),
         rule([eq(COUNT, 1), eq(CHANGED, 1)], inc(ISSUED)),
