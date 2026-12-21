@@ -123,7 +123,7 @@ class Parse(unittest.TestCase):
             ("    }\n}\n", "    }\n    xsSetGoal(12701, 2);\n}\n"),
         ]
         bad = [SOURCE.replace(a, b, 1) for a, b in swaps]
-        bad += [SOURCE[:-1], SOURCE + "\n", SOURCE + "}\n",
+        bad += [SOURCE[:-1], SOURCE[:-2], SOURCE + "\n", SOURCE + "}\n",
                 "".join(reversed(SOURCE.split("void abObserve() {\n")))]
         for i, text in enumerate(bad):
             with self.subTest(i=i), self.assertRaises(ValueError):

@@ -71,6 +71,8 @@ class Program:
     def _block(self, depth, mode):
         body, end = [], PAD * (depth - 1) + "}"
         while self._lines[self._at:self._at + 1] != [end]:
+            if self._at == len(self._lines):
+                raise ValueError("unclosed XS block")
             if body and body[-1][0] == "ok":
                 raise self._error("if (ok == 1) block must be last", self._lines[self._at])
             body.append(self._statement(self._take(depth), depth, mode))

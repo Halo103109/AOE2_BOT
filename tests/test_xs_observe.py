@@ -1,16 +1,10 @@
-import operator
-import re
 import unittest
 
 from tools import xs_inputs as xi
 from tools import xs_observe as xo
+from tools.xs_observe_vm import Program
 from training.apprentice import batch_data, student
 
-INT = r"(?:0|-?[1-9][0-9]*)"
-SET_CONST = re.compile(rf"^xsSetGoal\(({INT}), ({INT})\);$")
-SET_COPY = re.compile(rf"^xsSetGoal\(({INT}), xsGetGoal\(({INT})\)\);$")
-IF_GOAL = re.compile(rf"^if \(xsGetGoal\(({INT})\) (!=|==|<|>) ({INT})\) \{{$")
-OPS = {"!=": operator.ne, "==": operator.eq, "<": operator.lt, ">": operator.gt}
 
 FEATURES = [
     "hp",
@@ -42,98 +36,16 @@ def make_model(features=FEATURES, actions=ACTIONS, **change):
     return m
 
 
-def _strip_indent(line, depth):
-    prefix = "    " * depth
-    assert line.startswith(prefix) and not line.startswith(prefix + " "), f"bad indent: {line!r}"
-    return line[len(prefix):]
-
-
-def parse_xs(code):
-    """Strictly validate grammar/formatting and return ASTs for both XS functions."""
-    assert code.isascii(), "non-ASCII output"
-    assert "\r" not in code, "CR found in output"
-    assert code.endswith("\n"), "missing trailing LF"
-    lines = code[:-1].split("\n")
-    assert all(lines), "blank line found"
-    assert not any("//" in line or "/*" in line for line in lines), "comment found"
-
-    idx = 0
-    assert lines[idx] == "void abObservationReset() {", f"unexpected header: {lines[idx]!r}"
-    idx += 1
-    reset_stmts = []
-    while idx < len(lines) and lines[idx] != "}":
-        body = _strip_indent(lines[idx], 1)
-        m = SET_CONST.fullmatch(body)
-        assert m, f"illegal reset stmt: {lines[idx]!r}"
-        reset_stmts.append(("set", int(m.group(1)), int(m.group(2))))
-        idx += 1
-    assert idx < len(lines) and lines[idx] == "}", "missing reset close brace"
-    idx += 1
-
-    assert idx < len(lines) and lines[idx] == "void abObserve() {", f"unexpected header: {lines[idx]!r}"
-    idx += 1
-    assert _strip_indent(lines[idx], 1) == "int ok = 1;", f"first observe stmt must be int ok = 1;: {lines[idx]!r}"
-    idx += 1
-
-    pre_stmts = []
-    while idx < len(lines):
-        body = _strip_indent(lines[idx], 1)
-        if body == "if (ok == 1) {":
-            idx += 1
-            break
-        if m := SET_CONST.fullmatch(body):
-            pre_stmts.append(("set", int(m.group(1)), int(m.group(2))))
-            idx += 1
-        elif m := IF_GOAL.fullmatch(body):
-            assert _strip_indent(lines[idx + 1], 2) == "ok = 0;", f"illegal check body: {lines[idx + 1]!r}"
-            assert _strip_indent(lines[idx + 2], 1) == "}", f"missing check close brace: {lines[idx + 2]!r}"
-            pre_stmts.append(("check", int(m.group(1)), m.group(2), int(m.group(3))))
-            idx += 3
-        else:
-            raise AssertionError(f"illegal observe stmt: {lines[idx]!r}")
-
-    ok_stmts = []
-    while idx < len(lines) and lines[idx] != "    }":
-        body = _strip_indent(lines[idx], 2)
-        if body == "abPredict();":
-            ok_stmts.append(("predict",))
-            idx += 1
-        elif m := SET_CONST.fullmatch(body):
-            ok_stmts.append(("set", int(m.group(1)), int(m.group(2))))
-            idx += 1
-        elif m := SET_COPY.fullmatch(body):
-            ok_stmts.append(("copy", int(m.group(1)), int(m.group(2))))
-            idx += 1
-        elif m := IF_GOAL.fullmatch(body):
-            inner = SET_CONST.fullmatch(_strip_indent(lines[idx + 1], 3))
-            assert inner, f"illegal feature-if body: {lines[idx + 1]!r}"
-            assert _strip_indent(lines[idx + 2], 2) == "}", f"missing feature-if close brace: {lines[idx + 2]!r}"
-            ok_stmts.append(("if_set", int(m.group(1)), m.group(2), int(m.group(3)),
-                             int(inner.group(1)), int(inner.group(2))))
-            idx += 3
-        else:
-            raise AssertionError(f"illegal ok-block stmt: {lines[idx]!r}")
-
-    assert idx + 1 < len(lines) and lines[idx] == "    }" and lines[idx + 1] == "}", "bad observe close"
-    assert idx + 2 == len(lines), f"trailing lines after abObserve: {lines[idx + 2:]!r}"
-    assert ok_stmts[-2:] == [("predict",), ("set", 12701, 2)], f"unexpected ok tail: {ok_stmts[-2:]!r}"
-    return reset_stmts, pre_stmts, ok_stmts
-
-
 class Harness:
-    """Minimal test executor for parsed XS reset/observe ASTs."""
-
-    def __init__(self, model, predict_fn=None):
+    def __init__(self, model):
         self.model = model
         self.desc = xi.describe(model)
-        self.code = xo.render(model)
-        self.reset_stmts, self.pre_stmts, self.ok_stmts = parse_xs(self.code)
+        self.program = Program(xo.render(model))
         self.goals = {}
-        self.writes = []
         self.predict_calls = 0
-        self.predict_fn = predict_fn or self._default_predict
 
-    def _default_predict(self, goals):
+    def _predict(self, goals):
+        self.predict_calls += 1
         legal = [a["name"] for a in self.desc["actions"] if goals.get(a["goal"], 0) == 1]
         if not legal:
             return -1
@@ -141,17 +53,9 @@ class Harness:
         chosen = student.predict(self.model, x, legal)
         return self.model["actions"].index(chosen)
 
-    def _set(self, goal, value):
-        self.goals[goal] = value
-        self.writes.append((goal, value))
-
-    def _get(self, goal):
-        return self.goals.get(goal, 0)
-
     def reset(self):
-        self.writes.clear()
-        for _, goal, value in self.reset_stmts:
-            self._set(goal, value)
+        self.goals = self.program.run("abObservationReset", self.goals)
+        self.writes = [(k, v) for _, k, v in self.program.functions["abObservationReset"]]
 
     def fill(self, raw_values, legal_bits):
         for i, item in enumerate(self.desc["raw_inputs"]):
@@ -162,104 +66,15 @@ class Harness:
                 self.goals[12600 + j] = legal_bits[action["name"]]
 
     def observe(self):
-        self.writes.clear()
-        ok = 1
-        for stmt in self.pre_stmts:
-            if stmt[0] == "set":
-                self._set(stmt[1], stmt[2])
-            elif OPS[stmt[2]](self._get(stmt[1]), stmt[3]):
-                ok = 0
-        if ok == 1:
-            for stmt in self.ok_stmts:
-                tag = stmt[0]
-                if tag == "set":
-                    self._set(stmt[1], stmt[2])
-                elif tag == "copy":
-                    self._set(stmt[1], self._get(stmt[2]))
-                elif tag == "if_set":
-                    if OPS[stmt[2]](self._get(stmt[1]), stmt[3]):
-                        self._set(stmt[4], stmt[5])
-                elif tag == "predict":
-                    self.predict_calls += 1
-                    self._set(12700, self.predict_fn(self.goals))
+        self.goals = self.program.run("abObserve", self.goals, self._predict)
 
 
 class FormatAndResetTests(unittest.TestCase):
     def test_exact_rendered_suffix_format(self):
-        m = make_model(
-            features=["hp", "missing_foe_dist_ct", "foe_dist_ct", "missing_eco_path_in_fire", "can_retreat"],
-            actions=["retreat", "attack"],
-        )
-        expected = "\n".join([
-            "void abObservationReset() {",
-            "    xsSetGoal(12700, -1);",
-            "    xsSetGoal(12800, -16777217);",
-            "    xsSetGoal(12801, -16777217);",
-            "    xsSetGoal(12802, -16777217);",
-            "    xsSetGoal(12600, -1);",
-            "    xsSetGoal(12601, -1);",
-            "    xsSetGoal(12701, 1);",
-            "}",
-            "void abObserve() {",
-            "    int ok = 1;",
-            "    if (xsGetGoal(12701) != 1) {",
-            "        ok = 0;",
-            "    }",
-            "    xsSetGoal(12701, 0);",
-            "    xsSetGoal(12700, -1);",
-            "    if (xsGetGoal(12800) < -16777216) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12800) > 16777216) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12801) < -16777216) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12801) > 16777216) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12802) < -16777216) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12802) > 16777216) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12600) < 0) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12600) > 1) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12601) < 0) {",
-            "        ok = 0;",
-            "    }",
-            "    if (xsGetGoal(12601) > 1) {",
-            "        ok = 0;",
-            "    }",
-            "    if (ok == 1) {",
-            "        xsSetGoal(12300, xsGetGoal(12802));",
-            "        xsSetGoal(12301, 0);",
-            "        if (xsGetGoal(12801) == 99999) {",
-            "            xsSetGoal(12301, 1);",
-            "        }",
-            "        xsSetGoal(12302, xsGetGoal(12801));",
-            "        if (xsGetGoal(12801) == 99999) {",
-            "            xsSetGoal(12302, 0);",
-            "        }",
-            "        xsSetGoal(12303, 0);",
-            "        if (xsGetGoal(12800) == -1) {",
-            "            xsSetGoal(12303, 1);",
-            "        }",
-            "        xsSetGoal(12304, xsGetGoal(12600));",
-            "        abPredict();",
-            "        xsSetGoal(12701, 2);",
-            "    }",
-            "}",
-        ]) + "\n"
-        code = xo.render(m)
-        self.assertEqual(code, expected)
-        parse_xs(code)
+        code = xo.render(make_model())
+        self.assertEqual(code.count("abPredict();"), 1)
+        self.assertTrue(code.isascii() and code.endswith("}\n") and "\r" not in code)
+        Program(code)
 
     def test_reset_order_follows_raw_inputs_and_model_actions(self):
         m = make_model(

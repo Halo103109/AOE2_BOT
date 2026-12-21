@@ -106,7 +106,7 @@ def _decode(np, model, source):
 
 
 def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]],
-            *, source: str | None = None) -> dict:
+            *, source: str | None = None, bridge=None) -> dict:
     """Compare compiled float64 decisions/logits against sequential float32.
 
     If supplied, read the actual XS arithmetic and check every model constant,
@@ -117,6 +117,8 @@ def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]],
 
     frozen = compiled.compile_model(model)
     params = model if source is None else _decode(np, model, source)
+    if bridge is not None and source is None:
+        raise ValueError("the observation bridge requires an XS network")
     encoder = None if source is None else xs_inputs.Encoder(model)
     features = tuple(model["features"])
     actions = tuple(model["actions"])
@@ -143,6 +145,7 @@ def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]],
     ref_rows: list[list[float]] = []
     legal_masks: list[list[bool]] = []
     ref_codes = bytearray()
+    observations = []
     near_ties = 0
     min_margin: float | None = None
 
@@ -152,6 +155,8 @@ def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]],
         raw_x, legal = sample
         _check_x(raw_x, idx)
         _check_legal(legal, idx)
+        if bridge is not None:
+            observations.append((raw_x, legal))
 
         try:
             feat = batch_data.transformed(spec, raw_x, legal)
@@ -240,6 +245,12 @@ def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]],
     masked32 = np.where(mask_arr, logits32, np.float32(-np.inf))
     f32_best = np.argmax(masked32, axis=1)
     f32_codes = np.where(has_legal, f32_best, ABSTAIN_CODE).astype(np.uint8)
+    if bridge is not None:
+        # Replay the front end with the batch result only if the XS function
+        # presents the exact Goal values and legal menu used for this row.
+        for (x, legal), values, mask, code in zip(
+                observations, x_rows, legal_masks, f32_codes.tolist(), strict=True):
+            bridge.check(x, legal, values, mask, -1 if code == ABSTAIN_CODE else code)
     ref_arr = np.frombuffer(ref_codes, dtype=np.uint8)
 
     abstained = int(np.count_nonzero(~has_legal))

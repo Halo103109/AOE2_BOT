@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from tools import learned_controls, learned_projection as projection
-from tools import xs_float, xs_inputs, xs_mlp
+from tools import xs_bridge, xs_float, xs_mlp, xs_observe
 from training.apprentice import batch_data
 
 CHECKS = projection.RECEIPT.with_name("ab-xs-networks-062.json")
@@ -19,21 +19,30 @@ CHECKS = projection.RECEIPT.with_name("ab-xs-networks-062.json")
 
 def _artifact(model):
     """Return a report and two local files, without the original JSON weights."""
-    source = xs_mlp.render(model).encode("ascii")
-    layout = xs_inputs.describe(model)
+    network = xs_mlp.render(model)
+    adapter = xs_observe.render(model)
+    source = (network + adapter).encode("ascii")
+    layout = xs_bridge.describe(model)
     mapping = (json.dumps(layout, sort_keys=True, ensure_ascii=True, indent=2) + "\n").encode("ascii")
     f, h, a = len(layout["features"]), len(model["w1"]), len(layout["actions"])
     report = dict(model_sha256=batch_data.digest(model), inputs=f, hidden=h, actions=a,
                   raw_inputs=len(layout["raw_inputs"]), features=layout["counts"],
                   affine_parameters=(f + 1) * h + (h + 1) * a, normalization_constants=2 * f,
-                  xs_bytes=len(source), xs_sha256=sha256(source).hexdigest(),
+                  xs_bytes=len(source), adapter_bytes=len(adapter), xs_sha256=sha256(source).hexdigest(),
+                  network_sha256=sha256(network.encode("ascii")).hexdigest(),
+                  rejected_frames=xs_bridge.Bridge(adapter, layout).faults(),
                   mapping_sha256=sha256(mapping).hexdigest(), splits={})
     return report, source, mapping
 
 
 def _panel(model, source, rows):
     pairs = ((r["x"], r["legal"]) for r in rows if r["topic"] == model["topic"])
-    audit = xs_float.compare(model, pairs, source=source.decode("ascii"))
+    body, marker, tail = source.decode("ascii").partition("void abObservationReset() {")
+    bridge = xs_bridge.Bridge(marker + tail, xs_bridge.describe(model))
+    audit = xs_float.compare(model, pairs, source=body, bridge=bridge)
+    audit["choices"] = {k: v for k, v in bridge.counts.items() if k is not None}
+    if bridge.rows != audit["rows"] or bridge.counts[None] != audit["abstained"]:
+        raise ValueError("incomplete observation replay")
     if not audit["rows"] or audit["rows"] != audit["matched"] + audit["changed"] + audit["abstained"]:
         raise ValueError("missing rows or inconsistent decision counts")
     # The exact action-stream digests are locked. Round only diagnostic magnitudes.

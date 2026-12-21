@@ -36,6 +36,7 @@ class NetworkAudit(unittest.TestCase):
         data = rows()
         result = study._panel(m, src, data)
         self.assertEqual((result["rows"], result["matched"], result["abstained"]), (4, 3, 1))
+        self.assertEqual(result["choices"], {"wait": 2, "build": 1})
         # Equal scores, higher score, only one legal, no known action.
         expected = sha256(bytes([0, 1, 0, 255])).hexdigest()
         self.assertEqual(result["reference_sha256"], expected)
@@ -73,6 +74,20 @@ class NetworkAudit(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Goal mismatch"):
                     study._panel(m, src, rows()[:1])
 
+    def test_raw_suffix_must_supply_the_very_same_observation(self):
+        m = model()
+        _, src, _ = study._artifact(m)
+        for before, after in [
+            (b"xsSetGoal(12300, xsGetGoal(12801));", b"xsSetGoal(12300, xsGetGoal(12800));"),
+            (b"xsSetGoal(12701, 2);", b"xsSetGoal(12701, 1);"),
+            (b"xsSetGoal(12601, -1);", b"xsSetGoal(12601, 0);"),
+            (b"abPredict();", b"abPredict();\n        abPredict();"),
+        ]:
+            with self.subTest(text=before):
+                self.assertIn(before, src)
+                with self.assertRaises(ValueError):
+                    study._panel(m, src.replace(before, after), rows())
+
     def test_research_files_are_local_and_non_overwriting(self):
         with TemporaryDirectory() as root:
             folder = Path(root) / "research"
@@ -109,6 +124,8 @@ class NetworkAudit(unittest.TestCase):
                 self.assertEqual(audit["rows"], audit["matched"])
                 self.assertEqual(audit["reference_sha256"], audit["float32_sha256"])
                 total += audit["rows"]
+                self.assertEqual(sum(audit["choices"].values()), audit["rows"])
+        self.assertEqual(sum(net["rejected_frames"] for net in table["networks"].values()), 192)
         self.assertEqual(total, 45053)
         self.assertEqual(total, table["totals"]["matched"])
         self.assertEqual(table["near_tie_margin"], xs_float.NEAR_TIE_MARGIN)
