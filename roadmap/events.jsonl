@@ -211,3 +211,5 @@
 {"date": "2026-12-22", "id": "NET-15", "state": "doing", "note": "第三路 XS 复算 3648 组，原生分组观测和分箱修正进行中，战术网络无下令权限。", "evidence": "docs/net-lure.md"}
 {"date": "2026-12-22", "id": "NET-15", "state": "done", "note": "9,102 条规则，第三路只记战术和计时器，验证 3,648 组输入与旧版复现。", "evidence": "docs/net-lure.md"}
 {"date": "2026-12-22", "id": "NET-16", "state": "doing", "note": "红方 AB-NetE 经 Steam 首次启动，三个网络均实机通过 3 秒自检。", "evidence": "docs/net-lure.md"}
+{"date": "2026-12-22", "id": "NET-17", "state": "doing", "note": "已固定 4,800 组、三种反应、两个方向和三个动作。四路生成独立样本。", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-19", "state": "doing", "note": "16:16 时靶场两项检查同时就绪 41 次，可训练交集为零。继续核对实际下令时刻。", "evidence": "docs/net-raid.md"}
