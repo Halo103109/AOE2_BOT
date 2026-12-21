@@ -4,6 +4,14 @@
 
 用于复现实验的版本为 [0.6.8](https://github.com/Halo103109/AOE2_sim/tree/afc48bef5a3fb1e8087c159e9d6ae9966ef60394)。骑士实验会验证当时全部运行源码的摘要，其中也包含命令行文件。独立模拟器 [0.6.9](https://github.com/Halo103109/AOE2_sim/tree/31865b97f5d6919627fd91a0da71e2477c613095) 增加默认保存和 `.env` 设置，BOT 的 `tools.play` 可调用这两个经过核对的版本。旧版的 `python -m sim` 在省略输出路径时只打印 JSON。需要自动保存时在 BOT 中使用 `tools.play`，或在独立版 0.6.9 中使用 `python -m sim`。
 
+## 下载与更新
+
+新下载时使用 `git clone --recurse-submodules https://github.com/Halo103109/AOE2_BOT.git`。在已有副本中，先保存本地源码修改，执行 `git pull --ff-only` 后再执行 `git submodule update --init -- sim`。每次切换 BOT 版本后都要重新对齐子模块。用 `python -m tools.sim_source` 验证当前文件和版本。只需要运行静态游戏模组时不必下载子模块。
+
+GitHub 的主仓库源码 ZIP 不包含子模块内容。没有 Git 时可取[固定版模拟器](https://github.com/Halo103109/AOE2_sim/tree/afc48bef5a3fb1e8087c159e9d6ae9966ef60394)，将其 `sim/` 放在 BOT 根目录，确保存在 `sim/__init__.py`。制作可复查的[离线包](sim-bundle.md)和[研究快照](study-archive.md)仍需要完整 Git 副本。
+
+模拟器的改动在 [AOE2_sim](https://github.com/Halo103109/AOE2_sim) 单独开发。BOT 使用对应 `package` 分支的固定提交，`git submodule update --remote` 会越过实验记录的版本。升级需同时复核版本清单、模拟结果和既有训练的复现条件。
+
 ## 运行与查看
 
 从 BOT 项目根目录运行。以下示例使用 Python 3.11 和标准库。Windows 可将 `python` 换为 `py -3.11`。人数和队伍由当次输入决定。

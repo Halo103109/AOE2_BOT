@@ -1,6 +1,6 @@
 # 攻击时序与投射物飞行量化核对
 
-以合成 `sim.rules.v1` 配置、真实 `World`、已知边到边距离 `d` 与静止/切换目标核对 [sim/combat.py](../sim/combat.py) 与 [sim/world.py](../sim/world.py) 的离散时钟量化，验证脚本见 [sim/tests/test_combat_timing_integrated.py](../sim/tests/test_combat_timing_integrated.py)。未读取或修改游戏原始数据。
+以合成 `sim.rules.v1` 配置、真实 `World`、已知边到边距离 `d` 与静止/切换目标核对 [sim/combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py) 与 [sim/world.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/world.py) 的离散时钟量化，验证脚本见 [sim/tests/test_combat_timing_integrated.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_combat_timing_integrated.py)。未读取或修改游戏原始数据。
 
 ## 时钟基准与手算规则（仿真假设）
 
@@ -34,7 +34,7 @@
 ### 缺陷 #1（已修正）：量化后 `W >= R` 时二次攻击多扣 1 拍（含 `0 < windup < reload`）
 
 - **原根因**：`combat._launch` 原在 `T1` 拍清空 `u.aiming = 0`，下一拍 `T1 + 1` 由 `combat.plan` 重新锁定并写入 `u.windup = (T1 + 1) + W`，导致 `T2 = max(T1 + R, T1 + 1 + W)`。
-- **修正方案**：`combat._launch`（[sim/combat.py](../sim/combat.py#L119-L121)）在记录 `u.ready = w.tick + w.ticks(spec.reload)` 的同时保留 `u.aiming = target.id` 并设置 `u.windup = w.tick + w.ticks(spec.windup)`；在 `combat.plan`（[sim/combat.py](../sim/combat.py#L169-L171)）失能分支（`not armed`）同样清空 `u.aiming = u.windup = 0`。
+- **修正方案**：`combat._launch`（[sim/combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py#L119-L121)）在记录 `u.ready = w.tick + w.ticks(spec.reload)` 的同时保留 `u.aiming = target.id` 并设置 `u.windup = w.tick + w.ticks(spec.windup)`；在 `combat.plan`（[sim/combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py#L169-L171)）失能分支（`not armed`）同样清空 `u.aiming = u.windup = 0`。
 - **效果与切换不变式**：
   - 首发维持 `T1 = 1 + W`；同一静止目标连续发射间隔为 `max(1, W, R)`：原反例 `windup = 0.4, reload = 0.5` 在 `hz = 2, 4` 与 `windup = 0.5, reload = 0.5, hz = 10` 均恢复为间隔 `(1, 2, 5)` 拍，`W > R` 及极小 `R = 0` 也满足 `max(1, W, R)`。
   - **换目标、出界、目标丢失、撤退、卸载失能或偷偷切单**（如 `attack -> idle -> attack`、`attack -> guard`、`attack -> move -> attack`）均经由 `Unit.assign` 或 `plan` 清零 `u.aiming` 与 `u.windup` 且保留 `u.ready`：再次锁定必重新支付完整前摇 `W`，且不会丢掉装填冷却。
@@ -42,7 +42,7 @@
 ### 缺陷 #2（已修正）：最小射程判定缺少 `- 1e-8` 容差，导致精确临界距离拒射或多余后撤
 
 - **原根因**：最大射程在 `can_fire`、`_target` 与 `plan` 均允许 `<= spec.reach + 1e-8`，但最小射程使用严格 `d < spec.minimum`，对精确边距 `1.0` 的 IEEE-754 下溢（如 `0.9999999999999998`）误判为过近。
-- **修正方案**：将最小射程边界统一放宽 `1e-8`（`spec.minimum - 1e-8`），覆盖 `can_fire`（[sim/combat.py](../sim/combat.py#L38-L40)）、自动选敌 `_target`（[sim/combat.py](../sim/combat.py#L61-L63) 及焦点保持调用 `can_fire`）与主动追击/后撤 `plan`（[sim/combat.py](../sim/combat.py#L173-L176)）。
+- **修正方案**：将最小射程边界统一放宽 `1e-8`（`spec.minimum - 1e-8`），覆盖 `can_fire`（[sim/combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py#L38-L40)）、自动选敌 `_target`（[sim/combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py#L61-L63) 及焦点保持调用 `can_fire`）与主动追击/后撤 `plan`（[sim/combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py#L173-L176)）。
 - **已验证反例**（双方 `radius = 0.25`，`minimum = 1.0, reach = 5.0, windup = 0.0, reload = 1.0, projectile = 4.0, hz = 4`）：
   - **轴向静止/移动/守卫/强攻**：`attacker = (1.3, 10.0)`、`target = (2.8, 10.0)`（`separation() = 0.9999999999999998`）均第 `1` 拍直接出手、第 `2` 拍命中且不误后撤。
   - **斜向 3-4-5 精确临界**：`attacker = (10.0, 10.0)`、`target = (10.9, 11.2)`（`separation() = 0.9999999999999996`）第 `1` 拍正常出手。

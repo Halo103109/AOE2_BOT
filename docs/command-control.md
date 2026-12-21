@@ -42,7 +42,7 @@ while w.time < 26:
 assert w.counts["trained"] == 1 and w.observe(2).stock[0] == 0
 ```
 
-以 Python 3.11 在仓库根目录执行 `py -3.11 -m unittest discover -s tests -p test_command_control.py -v`。14 项测试均用真实的 [World](../sim/world.py)，每项结束核对经济账本。只有回执故障测试对返回值或异常进行人为干预。三方场景使用席位 2、6 同队对 15，未对人数或队伍结构设固定约束。
+以 Python 3.11 在仓库根目录执行 `py -3.11 -m unittest discover -s tests -p test_command_control.py -v`。14 项测试均用真实的 [World](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/world.py)，每项结束核对经济账本。只有回执故障测试对返回值或异常进行人为干预。三方场景使用席位 2、6 同队对 15，未对人数或队伍结构设固定约束。
 
 ## 已知边界
 

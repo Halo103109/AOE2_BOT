@@ -1,6 +1,6 @@
 # 渔船采集、提前返航与升级交付核验
 
-[测试文件](../sim/tests/test_fish_delivery.py) · [码头可达回归](../sim/tests/test_dock_access.py) · [水面交付规划](../sim/dropoff.py) · [经济时钟](../sim/economy.py) · [采集来源](../sim/harvest.py) · [对局世界](../sim/world.py)
+[测试文件](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_fish_delivery.py) · [码头可达回归](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_dock_access.py) · [水面交付规划](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py) · [经济时钟](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/economy.py) · [采集来源](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/harvest.py) · [对局世界](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/world.py)
 
 本核验使用仓库自有合成 `Rules` 与合成 `sim.harvest.v1` 配置，在真实 `World` 上逐拍推进水面采集、码头交付、研究升级与事件对账。所有参数均为人工合成值，不引用任何实际游戏数值或外部数据。
 
@@ -28,7 +28,7 @@
 
 ## 已修复缺陷与严格回归
 
-以下两条曾记录的交付路径缺陷已通过独立模块 [sim/dropoff.py](../sim/dropoff.py) 与 [sim/economy.py](../sim/economy.py) `_collect()` 内水面交付分支修复，并在 [sim/tests/test_dock_access.py](../sim/tests/test_dock_access.py) 中固化为严格回归：
+以下两条曾记录的交付路径缺陷已通过独立模块 [sim/dropoff.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py) 与 [sim/economy.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/economy.py) `_collect()` 内水面交付分支修复，并在 [sim/tests/test_dock_access.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_dock_access.py) 中固化为严格回归：
 
 - 规划层仅读取当前席位已知障碍图层 `w.routes[u.owner]`，复用 `Grid.straight` / `Grid.route` 与既有 `travel()` 接口；开放水域直达走零 A* 快路径（保留原有同水域与陆地交货时钟），绕行路径与无路阻塞态分别经 `u.path_goal` 复用，避免每拍全图扫描。
 - 实际交货前按 `w.travel_grid(u.owner)` 校验真实局部通达（禁止隔单格陆障、未见建筑/同拍地基或对角陆角夹缝交付），支持 2x2 / 3x3 码头、浅滩 `=`、四向与对角方位以及左右镜像 `facing` 对称；所有码头均不可达时保留载货并仅记一次 `blocked`。

@@ -1,6 +1,6 @@
 # 基于已验证会话的多席位训练适配器
 
-[session_adapter.py](../training/sim_env/session_adapter.py) 是可选的外部多席训练接口，复用 [IntentSpace](../training/sim_env/actions.py) 与 [Session](../sim/session/README.md)，只依赖 Python 3.11+ 标准库和仓库内 [sim/](../sim/README.md)。不引入 Gym、PyTorch 或 numpy，不修改模拟引擎，不设计奖励，也不运行正式训练。
+[session_adapter.py](../training/sim_env/session_adapter.py) 是可选的外部多席训练接口，复用 [IntentSpace](../training/sim_env/actions.py) 与 [Session](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/session/README.md)，只依赖 Python 3.11+ 标准库和仓库内 [sim/](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md)。不引入 Gym、PyTorch 或 numpy，不修改模拟引擎，不设计奖励，也不运行正式训练。
 
 ## 简短示例
 

@@ -2,7 +2,7 @@
 
 [示例实现](../tools/sim_control_swap.py) · [离线测试](../tests/test_sim_control_swap.py) · [控制层](../tools/command_control.py) · [控制层说明](command-control.md)
 
-**仅演示离线模拟器的独立执行层替换。** 本示例只使用项目公开合成规则（[reference.json](../sim/reference.json)）与 Python 3.11+ 标准库，未接入任何第三方 AI、原生 PER 脚本或实机游戏，不宣称任何实机强度。
+**仅演示离线模拟器的独立执行层替换。** 本示例只使用项目公开合成规则（[reference.json](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/reference.json)）与 Python 3.11+ 标准库，未接入任何第三方 AI、原生 PER 脚本或实机游戏，不宣称任何实机强度。
 
 ## 结构与信息边界
 

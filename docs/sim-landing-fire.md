@@ -10,7 +10,7 @@
 
 - [sim-landing.md](sim-landing.md)（SEA-04 / SEA-05）：分别测试炮舰压制岸边建筑，以及预造两艘运输船的佯攻/真登陆分流；未按单发事件区分舰炮、护航舰与陆上近战击杀，也未包含远海无射界负例与两类登陆失败对照。
 - [sim-lure.md](sim-lure.md)（LAND-01 / SEA-01）：独立测试单兵陆地诱敌或单船海面诱敌进入岸堡射界，不包含运输船登船、航行与卸载命令链。
-- [sim-islands.md](sim-islands.md) 与 [sim/coastal.md](../sim/coastal.md)：分别面向长时跨岛对局与三类基础海岸场景（`lure` / `blockade` / `landing`），未按同一登岸快照做多停追线与有/无舰掩护的成对分支归因。
+- [sim-islands.md](sim-islands.md) 与 [sim/coastal.md](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/coastal.md)：分别面向长时跨岛对局与三类基础海岸场景（`lure` / `blockade` / `landing`），未按同一登岸快照做多停追线与有/无舰掩护的成对分支归因。
 
 [tools/sim_landing_fire.py](../tools/sim_landing_fire.py) 补齐上述空白，聚焦于：**同一小地图上的真实登船、跨海、卸载、陆军追击与撤回，并严格按世界事件流分离每一笔伤害、击杀、撤回、未发生伤害、登陆失败与机会成本**。
 

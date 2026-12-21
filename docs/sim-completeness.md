@@ -4,7 +4,7 @@
 
 ## 两套规则的第一轮整局记录
 
-[验收入口](../sim/acceptance.md) · [第一轮成对汇总](../experiments/sim-completeness/early-matches-v1.json) · [独立打包](sim-bundle.md)
+[验收入口](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/acceptance.md) · [第一轮成对汇总](../experiments/sim-completeness/early-matches-v1.json) · [独立打包](sim-bundle.md)
 
 这轮冻结在 `bc09386198e9e5473b51c8766f19718a654ff653`，使用种子 17 和 4,200 秒常规局时限。先运行两份完整记录，再对同一批原始输出补算换边比较。汇总的 `source_report` 绑定实际输出，`engine_commit` 固定当时的对局逻辑。后续将新结果另存。两轮各 16 个方向，包含相同的竞技场与多方战斗对照。每轮 16 份账目通过、8 组批处理一致。开放、海岸、分岛均观察到交付、施工、训练、研究、交战和死亡。能看到补建伐木场及矿场。
 
@@ -35,15 +35,15 @@
 
 第二批整合提交 `62be7b4` 在 Windows 上跑了 1,163 项仓库测试，1,159 项通过，4 项跳过。查看器另在无头浏览器下通过 16 项测试，两组有重叠。只复制 `sim/` 的复核包含竞技场、三席海岸、手写场景和双进程 8 项批处理，逐局与单进程对照一致。该提交的批处理可装载 Rust 库，实际物理调用数为零，运行内核的验证从接入世界步之后单独计算。
 
-- [采集与施工](../sim/tests/test_integrated_economy.py)覆盖三席抢最后一份资源、续田、多人施工、撤销退款、维修和生产集结。使用 [资源对账](../sim/accounting.md) 时须保留所有事件。
-- [贸易](../sim/exchange.md)和[关系](../sim/relations.py)共同约束可见商路、支付、贡品和直连盟友视野。授予通行、锁门、失去盟约后复核的是实际移动和各席位的记忆，见[通行测试](../sim/tests/test_passage.py)。
-- [目标结算](../sim/tests/test_integrated_goals.py)和[终局测试](../sim/tests/test_endgame_settlement.py)区分同拍达成、淘汰、投降、平局、超时与未完成。超时没有默认赢家。
-- [多方编成](../sim/armies.md)、[编队控制](../sim/formations.md)与[墙和前置城镇中心案例](../sim/breach.md)复用整局内核。地势、视线和伤害参数均采用可替换的研究规则。
-- Rust 1.80 与本机稳定工具链各通过 48 项原生测试，包含可见性、路径、碰撞和 C ABI。两次是同一套用例。发布构建与 Clippy 检查通过。单元测试、批量运行和逐拍比较各自独立，复查命令见[原生内核](../sim/native/binding.md)。
+- [采集与施工](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_integrated_economy.py)覆盖三席抢最后一份资源、续田、多人施工、撤销退款、维修和生产集结。使用 [资源对账](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/accounting.md) 时须保留所有事件。
+- [贸易](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/exchange.md)和[关系](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/relations.py)共同约束可见商路、支付、贡品和直连盟友视野。授予通行、锁门、失去盟约后复核的是实际移动和各席位的记忆，见[通行测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_passage.py)。
+- [目标结算](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_integrated_goals.py)和[终局测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_endgame_settlement.py)区分同拍达成、淘汰、投降、平局、超时与未完成。超时没有默认赢家。
+- [多方编成](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/armies.md)、[编队控制](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/formations.md)与[墙和前置城镇中心案例](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/breach.md)复用整局内核。地势、视线和伤害参数均采用可替换的研究规则。
+- Rust 1.80 与本机稳定工具链各通过 48 项原生测试，包含可见性、路径、碰撞和 C ABI。两次是同一套用例。发布构建与 Clippy 检查通过。单元测试、批量运行和逐拍比较各自独立，复查命令见[原生内核](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/native/binding.md)。
 
 ## 并行开发和本机验收
 
-[席位规则](../sim/profiles.md)、[可重放会话](../sim/session/README.md)、[脚本接口](../sim/per/README.md)和[参数目录](sim-catalog.md)共用同一份世界状态。控制器只读席位观察，开发者可在裁判端保存所有控制输入。表中项目按接口集成和回归测试计进度，远程提交本身只代表已交付候选改动。
+[席位规则](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/profiles.md)、[可重放会话](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/session/README.md)、[脚本接口](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/per/README.md)和[参数目录](sim-catalog.md)共用同一份世界状态。控制器只读席位观察，开发者可在裁判端保存所有控制输入。表中项目按接口集成和回归测试计进度，远程提交本身只代表已交付候选改动。
 
 | 通用能力 | 并行模块 | 本机复核 |
 |---|---|---|
@@ -79,7 +79,7 @@ Python 保留场景配置、控制器、状态、行为参考路径和离线回�
 
 [交错原始记录](../experiments/sim-completeness/native-interleaved-v1.json)中每个方向的 8 轮均为混合内核用时更短。按交错测量，两个方向的中位耗时分别少约 21% 和 17%。方向间的差距缩小，尚无法分离电脑负载、频率和缓存的影响。此结果不代表其他场景的加速倍数，也未评估训练收益。
 
-先按[内核文档](../sim/native/binding.md)构建并核对可信的本机发布库。下列命令在仓库根目录执行，`LIB` 是可信的本机库绝对路径，输出必须是新文件。应使用上面记录的引擎版本。交错计时另检查库文件和输入指纹，若编译产物或规则不同，需先用本机生成的综合报告作为 `--reference`。不得使用来历不明的动态库。
+先按[内核文档](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/native/binding.md)构建并核对可信的本机发布库。下列命令在仓库根目录执行，`LIB` 是可信的本机库绝对路径，输出必须是新文件。应使用上面记录的引擎版本。交错计时另检查库文件和输入指纹，若编译产物或规则不同，需先用本机生成的综合报告作为 `--reference`。不得使用来历不明的动态库。
 
 ```bash
 python3 -E -S -B -m sim.native_check LIB --combined --mirror --seed 77 --output full.json
@@ -94,4 +94,4 @@ python3 -E -S -B -m unittest tests.test_sim_paired_timing -v
 2. 可并行处理不依赖模拟运动的任务，如静态科技依赖和生产可行性。合法性、代价和可达性可由独立规则核对。先比较确定性求解器，避免把猜中合法动作当作会打赢。
 3. 经用户安排后再校准真机。校准比较同一场景下实际接单、完成、路径耗时、损血和结果差异。依赖战斗物理的策略优化暂缓，不把模拟收益作为上线证据。
 
-[模拟器入口](../sim/README.md) · [当前可用的本地规则](sim-profile.md) · [训练与实机部署差别](training-scope-056.md) · [教师来源](teachers-audit.md) · [保存记录](study-archive.md)
+[模拟器入口](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md) · [当前可用的本地规则](sim-profile.md) · [训练与实机部署差别](training-scope-056.md) · [教师来源](teachers-audit.md) · [保存记录](study-archive.md)

@@ -37,6 +37,6 @@
 ## 复核与留存
 
 1. 在冻结提交按[独立打包](sim-bundle.md)生成并检查归档。该次归档含 234 份受跟踪文件和清单，文件内容合计 4,464,295 字节。包摘要为 `d911eaf1a95b833ce14c3c8d383c75c71b19d39bf33d4b9b58e927121f82bdfc`。清单绑定实际文件字节和提交。在另一个工作区检查时遇到 72 个文件换行符不同，逐份消除 CRLF 与 LF 差别后内容相同。正式复核使用原打包工作区，未跳过字节校验。
-2. 解压后用[完整换边命令](../sim/acceptance.md)运行，不加 `--summary`。三份输出分别为 `v8-standard-s17.json`、`v8-catalog-s17.json`、`v8-work-s17.json`。两份本机输入按[工种档说明](sim-work.md)配对，开局和单位规则分开记指纹。原始文件仅本机保留。
+2. 解压后用[完整换边命令](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/acceptance.md)运行，不加 `--summary`。三份输出分别为 `v8-standard-s17.json`、`v8-catalog-s17.json`、`v8-work-s17.json`。两份本机输入按[工种档说明](sim-work.md)配对，开局和单位规则分开记指纹。原始文件仅本机保留。
 3. 在冻结源码目录以 `python -m tools.sim_release_review ARCHIVE --stage v8 --probe PROFILE` 分别生成三档逐拍记录。使用 `sim.native_check --mirror` 分片检查 `choke fleet mixed team coast` 与 `duel islands crowd`，用 `sim.native_join` 复核每档组合。完整记录保留在原生后端目录。
 4. 使用 `python -m tools.sim_release_review ARCHIVE --stage v8 --folder PANELS --native-folder NATIVE --output REPORT` 汇总，再加 `--check` 对比首轮字节。工具逐项验证源码、输入、账目、换边、外部控制、共享对照、开局及轨迹。公开仓库仅存可复核的汇总和摘要，不含本机游戏文件。

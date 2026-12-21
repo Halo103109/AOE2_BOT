@@ -1,6 +1,6 @@
 # 0.5.6 正式包 PER 规则与嵌套元素预算审计
 
-审计工具：[tools/per_budget.py](../tools/per_budget.py) · 回归测试：[tests/test_per_budget.py](../tests/test_per_budget.py) · 复用解析：[sim/per/language.py](../sim/per/language.py) 与 [tools/check_static.py](../tools/check_static.py)
+审计工具：[tools/per_budget.py](../tools/per_budget.py) · 回归测试：[tests/test_per_budget.py](../tests/test_per_budget.py) · 复用解析：[sim/per/language.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/per/language.py) 与 [tools/check_static.py](../tools/check_static.py)
 
 **结论。** [0.5.6 正式包](../candidates/AOE2_BOT-Commanders-056.zip)全部 7 个自有入口均满足离线自包含扁平预算：真实 `defrule` 为 756 至 1,022 条（最小余量 8,978 条），单条嵌套元素峰值均为 23（最小余量 9），超限条数为 0，静态跳转风险为 `none`。同版本[单机诊断包](../candidates/AOE2_BOT-Commanders-056-Probe.zip)全部 7 个入口规则数为 757 至 1,024 条，均在预算内，但 `up-log-data` 探针规则已触达 32 元素上限（余量 0），新增任何条件或日志字段前必须先拆条。本审计仅检查静态语法预算与跳转风险，不执行脚本，不下载第三方资源，不给外部教师打分，也不宣称实机强度。
 
@@ -43,7 +43,7 @@
 
 1. **替换逻辑先剔除旧模块**：升级或替换经济、生产、营地或战术子模块时，必须先删除被替代的旧规则模块，再合入新模块并重新运行 `per_budget`，不要直接向前或向后堆叠新旧两套规则。直接追加不仅挤占规则预算，还会造成新旧规则在同一扫描拍内并发抢占队列或覆盖命令。
 2. **绝对跳转与相对跳转另检**：`per_budget` 仅识别静态跳转风险等级与次数。若未来模块或外部候选引入 `up-jump-direct`（从零计数的绝对规则号）、`up-jump-dynamic`、`up-get-rule-id` 或 `up-jump-rule`（相对偏移），在插入、删除或重排规则前必须另做跳转目标重定位与控制流可达性校验。
-3. **变量与控制权冲突另检**：通过规则与元素预算不代表状态槽位或发令无冲突。Goal 编号范围、战略编号（`sn-*`）、Timer 编号、本地/远端对象搜索状态与编组归属需要由独立校验（如 [tools/per_vm.py](../tools/per_vm.py)、[sim/per](../sim/per/README.md) 或静态槽位分配表）另行核验。
+3. **变量与控制权冲突另检**：通过规则与元素预算不代表状态槽位或发令无冲突。Goal 编号范围、战略编号（`sn-*`）、Timer 编号、本地/远端对象搜索状态与编组归属需要由独立校验（如 [tools/per_vm.py](../tools/per_vm.py)、[sim/per](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/per/README.md) 或静态槽位分配表）另行核验。
 4. **生成器与探针余量提醒**：现有生成器 [tools/per_program.py](../tools/per_program.py) 的 `Program.rule` 仅检查浅层子句数，未计入嵌套逻辑操作；诊断包 7 个入口的探针日志规则均为 `2 事实 + 30 动作 = 32` 元素，余量为 0，后续扩展探针字段需拆成多条规则。本单不改动生成器。
 
 ## 离线复核命令

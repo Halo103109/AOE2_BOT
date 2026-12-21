@@ -4,7 +4,18 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
-**开发主线**　[独立模拟器](sim/README.md)已能运行普通对局和自选编成。[工种数据说明](docs/sim-work.md)列出本机游戏数值、交付测试和暂缓的文明加成。[观察室](sim/viewer.md)可以回看地图、资源与军队变化。模拟器功能、实机校准、训练收益和游戏中实际部署分别验收。旧版模拟结果见[岛屿对局](docs/sim-islands.md)、[调工](docs/worker-clone.md)、[骑兵](docs/tactical-clone.md)和[工地增援](docs/site-policy.md)。
+**首次运行模拟对局**　使用 Git 下载主仓库和已验证的模拟器版本。已克隆主仓库的用户在项目目录运行 `git submodule update --init -- sim` 即可。下载静态模组无需安装模拟器。
+
+```powershell
+git clone --recurse-submodules https://github.com/Halo103109/AOE2_BOT.git
+cd AOE2_BOT
+python -m tools.sim_source
+python -m tools.play arena --left knight:4,archer:2 --right pikeman:6 --seconds 45 --seed 17 --trace
+```
+
+这局会写入 `data/simulations/` 下的新目录。加 `--output data/exports/arena.json` 保存到指定文件，或用 `--data-dir D:/matches` 更换数据目录。[配置示例](.env.example)无需密钥。
+
+**开发主线**　[独立模拟器](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md)已能运行普通对局和自选编成。[工种数据说明](docs/sim-work.md)列出本机游戏数值、交付测试和暂缓的文明加成。[观察室](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer.md)可以回看地图、资源与军队变化。模拟器功能、实机校准、训练收益和游戏中实际部署分别验收。旧版模拟结果见[岛屿对局](docs/sim-islands.md)、[调工](docs/worker-clone.md)、[骑兵](docs/tactical-clone.md)和[工地增援](docs/site-policy.md)。
 
 **首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线、在 128 种局势中对照七个脚本的军令，或切换九种防守对照。
 

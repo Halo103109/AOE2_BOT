@@ -1,6 +1,6 @@
 # 采集率、携带上限与交付数值核实边界
 
-对应单测：[test_gather_numeric.py](../sim/tests/test_gather_numeric.py)。
+对应单测：[test_gather_numeric.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_gather_numeric.py)。
 
 ## 核实范围（真实 `World` + 人工可算配置）
 

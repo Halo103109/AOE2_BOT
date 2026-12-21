@@ -1,6 +1,6 @@
 # 海岸堡诱船、抢航道、封港排队、解封/换口与岸轰连续海战基准
 
-[基准脚本](../tools/sim_coast_chain.py) · [单元测试](../tests/test_sim_coast_chain.py) · [归因反例与输出保护测试](../tests/test_sim_coast_chain_edges.py) · [海岸场景组件](../sim/coastal.py) · [港湾与封锁核验](sim-dock-blockade.md) · [港口配对试验](sim-ports.md)
+[基准脚本](../tools/sim_coast_chain.py) · [单元测试](../tests/test_sim_coast_chain.py) · [归因反例与输出保护测试](../tests/test_sim_coast_chain_edges.py) · [海岸场景组件](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/coastal.py) · [港湾与封锁核验](sim-dock-blockade.md) · [港口配对试验](sim-ports.md)
 
 本基准使用仓库公开合成规则（`Rules.load()`，即 `sim/reference.json`）与单 `World` / 同初始快照分叉，在离线 Python 3.11+ 标准库环境下连续推进五段因果衔接的海陆局面，不修改物理内核，不重置舰队，不在阶段间直接加兵加钱，也不引入外部模型或实机数据。
 

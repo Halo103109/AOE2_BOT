@@ -12,7 +12,7 @@
 | [per_profile](../tools/per_profile.py)、[teacher_flow](../tools/teacher_flow.py) | 静态命令计数和控制流 | 静态计数不填进本表。操作频率只取实测窗口内看到的命令 |
 | [duel_benchmark](../tools/duel_benchmark.py) | 自研指挥官对官方 Extreme 的单挑配对评分 | 评测对象换成教师候选本身，加入 2v1 和四人混战，只记录能否加载和行为证据，不计分 |
 | [probe_review](../tools/probe_review.py) | 自研诊断包日志 | 外部教师没有日志，只能填写画面或存档中观察到的值 |
-| [sim/preflight](../sim/preflight.py) | 模拟器规则和开局册的启动检查 | 模拟器输出不算实机证据，检查到 `source` 不是 `real` 即报错 |
+| [sim/preflight](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/preflight.py) | 模拟器规则和开局册的启动检查 | 模拟器输出不算实机证据，检查到 `source` 不是 `real` 即报错 |
 
 ## 候选分类
 

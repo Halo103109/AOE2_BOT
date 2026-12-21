@@ -1,6 +1,6 @@
 # 正常对局营地建成后生命周期与回程诊断
 
-[诊断脚本](../tools/sim_camp_lifetime.py) · [离线测试](../tests/test_sim_camp_lifetime.py) · [边界回归与独立归约核对](../tests/test_sim_camp_edges.py) · [交货与局部通道](../sim/dropoff.py) · [对账汇总](../sim/accounting.py) · [对照组：反事实营地决策](../tools/sim_camps.py) · [对照组：选址占位诊断](../tools/sim_siting.py)
+[诊断脚本](../tools/sim_camp_lifetime.py) · [离线测试](../tests/test_sim_camp_lifetime.py) · [边界回归与独立归约核对](../tests/test_sim_camp_edges.py) · [交货与局部通道](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py) · [对账汇总](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/accounting.py) · [对照组：反事实营地决策](../tools/sim_camps.py) · [对照组：选址占位诊断](../tools/sim_siting.py)
 
 本工具在**不修改 `Governor` / `IslandGovernor`、不改选址策略、不改模拟器引擎**的前提下，为正常 `Match` 整局及公开离线场景提供独立的营地建成后（post-construction）生命周期与回程交货诊断。所有结果均基于仓库内置公开合成规则（`Rules.load()`，即 `sim/reference.json`）与 Python 3.11+ 标准库离线生成，仅反映离线模拟器行为，不代表实机强度。
 

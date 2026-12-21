@@ -1,6 +1,6 @@
 # 陆海交货、跨岛、浅滩与多仓路线独立拓扑核验
 
-[独立核验测试](../sim/tests/test_delivery_topology.py) · [交付规划](../sim/dropoff.py) · [赛后对账](../sim/accounting.py) · [经济时钟](../sim/economy.py) · [网格寻路](../sim/map.py) · [既有陆地交付回归](../sim/tests/test_ground_delivery.py) · [既有滞留统计测试](../sim/tests/test_stranded_access.py) · [既有码头可达回归](../sim/tests/test_dock_access.py)
+[独立核验测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_delivery_topology.py) · [交付规划](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py) · [赛后对账](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/accounting.py) · [经济时钟](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/economy.py) · [网格寻路](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/map.py) · [既有陆地交付回归](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_ground_delivery.py) · [既有滞留统计测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_stranded_access.py) · [既有码头可达回归](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_dock_access.py)
 
 本核验基于候选提交 `0116697b699a13cce24db180e405fcb442890eff`，仅使用项目公开规则（`Rules.load()`，即 `sim/reference.json`）、人工合成规则与本机 Python 3.12 标准库离线运行。全部结论仅对应离线模拟器的离散网格与交货契约，不代表实机引擎行为，不宣称实机胜率或实机校准结论。
 
@@ -8,7 +8,7 @@
 
 ## 独立四邻连通对照（Oracle）口径
 
-在 [sim/tests/test_delivery_topology.py](../sim/tests/test_delivery_topology.py) 中独立实现四邻连通判定（不调用 `sim/dropoff.py` 或 `sim/accounting.py` 的任何内部辅助函数）：
+在 [sim/tests/test_delivery_topology.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_delivery_topology.py) 中独立实现四邻连通判定（不调用 `sim/dropoff.py` 或 `sim/accounting.py` 的任何内部辅助函数）：
 
 1. **物理可通行矩阵**：直接由 `world.grid.rows`（陆地接受 `.`/`=`，水面接受 `~`/`=`）、`world.grid.forest`（阻挡树木）、`world.grid.solid`（非 `walkable` 建筑）及 `relations` 已生效门禁权限构造布尔矩阵。
 2. **仓库四邻泊位**：对 `footprint >= 1` 的本席已完工、同介质且接收携货品种的仓库，取占地外缘四向相邻（不含仅对角相接格）以及占格内可通行格；对 `footprint == 0` 仓库，取所在格（若不可通则取四邻开放格）。
@@ -19,7 +19,7 @@
 
 ### 纳入测试套件的 5 个用例
 
-[sim/tests/test_delivery_topology.py](../sim/tests/test_delivery_topology.py) 在避开 `test_ground_delivery.py`、`test_dock_access.py`、`test_stranded_access.py` 既有布局的前提下，用独立四邻 BFS 对照覆盖跨岛带货、狭缝、浅滩、多仓、动态改道与固定种子多布局矩阵：
+[sim/tests/test_delivery_topology.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_delivery_topology.py) 在避开 `test_ground_delivery.py`、`test_dock_access.py`、`test_stranded_access.py` 既有布局的前提下，用独立四邻 BFS 对照覆盖跨岛带货、狭缝、浅滩、多仓、动态改道与固定种子多布局矩阵：
 
 | 测试方法 | 核验重点 |
 |---|---|
@@ -44,7 +44,7 @@
 
 ### 缺陷 1：阻塞态工人经“贴身立即交付”恢复后，`u.blocked` 与 `u.path_goal` 未清零，导致对账持续误报受阻
 
-- **涉及位置**：[sim/dropoff.py](../sim/dropoff.py#L218-L224)（Step 1 立即交付返回 `depot` 未重置 `u.blocked`/`u.path_goal`）与 [sim/economy.py](../sim/economy.py#L512-L522)（`_collect()` 在资源未枯竭时未重置 `u.blocked`/`u.path_goal`）。
+- **涉及位置**：[sim/dropoff.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py#L218-L224)（Step 1 立即交付返回 `depot` 未重置 `u.blocked`/`u.path_goal`）与 [sim/economy.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/economy.py#L512-L522)（`_collect()` 在资源未枯竭时未重置 `u.blocked`/`u.path_goal`）。
 - **根因**：工人因无可达仓库进入阻塞态（`u.blocked > 0`、`u.path_goal = ('dropoff_blocked', ...)`）后，若在未枯竭资源点旁新建相邻仓库完工（或紧邻仓库的障碍被移除且工人已在 `separation <= 0.85` 内），`select_dropoff()` 在 Step 1 直接返回 `depot` 完成交付，全程不调用 `travel()`，资源也未枯竭（不触发 `u.assign(idle)`），导致 `u.blocked` 保留阻塞时的历史正值。只要工人留在资源采集半径内继续采集，`accounting.summarize(w)` 就会将已恢复正常采集的工人持续计入 `end_blocked_units` / `end_blocked`。
 - **实测首次分歧**：
   - 陆地 `Rules.load()` 最小复现：第 `113` 拍首次阻塞；第 `259` 拍紧邻新建伐木场完工并成功交付 `10` 木（`deliveries == 1`, `stock[1] == 110`, `end_stranded_gatherers == 0`），**首次分歧发生在第 `259` 拍**——此时 `v.blocked` 仍为 `145`、`v.path_goal` 仍为 `('dropoff_blocked', ...)`；继续推进 20 拍至第 `279` 拍，村民已重新采集 `1` 木，`accounting.summarize(w)` 仍报告 `end_blocked_units = 1`（`blocked_ticks = 145, blocked_s = 36.25`），预期为 `0`。
@@ -79,7 +79,7 @@ print("del_tick=", del_tick, "now_tick=", w.tick, "deliveries=", w.counts["deliv
 
 ### 缺陷 2：零占地仓库（`footprint == 0`）在墙后/对角夹角处死锁停摆且不记 `blocked`（并屏蔽远处可达仓）
 
-- **涉及位置**：[sim/dropoff.py](../sim/dropoff.py#L273-L285)（`if not building.footprint:` 分支；对应对账口径见 [sim/accounting.py](../sim/accounting.py#L859-L868)）。注：公开规则 `sim/reference.json` 当前仓库均为 `footprint >= 2`，该分支面向零占地自定义/移动交货单位。
+- **涉及位置**：[sim/dropoff.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py#L273-L285)（`if not building.footprint:` 分支；对应对账口径见 [sim/accounting.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/accounting.py#L859-L868)）。注：公开规则 `sim/reference.json` 当前仓库均为 `footprint >= 2`，该分支面向零占地自定义/移动交货单位。
 - **根因**：`select_dropoff()` 对 `footprint == 0` 仓库直接调用 `routes.route(u.pos, depot.pos, spec.medium, stop, facing)`（`stop = 0.8 + spec.radius`，`radius = 0.25` 时为 `1.05`），未检查路径终点是否满足 `can_deliver_local(routes, end, depot, ...)`（即 `routes.straight(end, depot.pos)`）。`Grid.route` 找到距 `depot.pos` 欧氏距离 `<= 1.05` 的开放格（即便隔墙或隔对角夹角）即返回路径；工人抵达该格后，Step 1 因 `grid.straight` 穿墙/切角返回 `False` 拒绝交付，Step 3 跳过，Step 5 仍命中同格，而 `travel()` 因 `distance <= stop + 1e-8` 直接返回不移动，导致工人永久停摆且 `blocked == 0`。
 - **实测首次分歧**：
   - **2a（墙后可达零占地仓永久停摆）**：在 `8×8` 平地放置 `cart` `(4.5, 2.5)` 与敌墙 `(4.5, 3.5)`，工人 `(3.5, 5.5)` 采 4 木后经四邻可绕 `(3, 2)` 抵达（四邻对照与 `accounting` 均判可达、`end_stranded_gatherers == 0`）；第 `9` 拍到达 `(3.853553, 3.146447)` 后于**第 `10` 拍**起停滞不前，至第 `40` 拍仍 `deliveries = 0, blocked = 0, cargo = 4`。
@@ -136,7 +136,7 @@ python3 -E -S -B -m unittest sim.tests.test_dropoff_recovery sim.tests.test_deli
 
 ## 修复记录（routefix8d）
 
-基于 `3950284`（并入 `main` 的 `0536795`、`60c185f` 协作约定），只改 [sim/dropoff.py](../sim/dropoff.py)，新增 [sim/tests/test_dropoff_recovery.py](../sim/tests/test_dropoff_recovery.py)，旧测试与场景未改。
+基于 `3950284`（并入 `main` 的 `0536795`、`60c185f` 协作约定），只改 [sim/dropoff.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py)，新增 [sim/tests/test_dropoff_recovery.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_dropoff_recovery.py)，旧测试与场景未改。
 
 **改法**
 

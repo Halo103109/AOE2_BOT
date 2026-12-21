@@ -2,7 +2,7 @@
 
 **直航组在修正后有 128 发命中，8 艘运输船仍全部登陆。** 同样的船中途停 4 秒，8 艘全部沉没。修正解决了多算一次位移的问题，远程追击、转向和弹道仍需单独实测。这里没有使用游戏、教师对局或录像。
 
-[逐发诊断](sim-aim.md) · [同开局比较](../experiments/flight/clock-02.json) · [汇总程序](../tools/sim_flight_audit.py) · [时钟测试](../sim/tests/test_projectiles.py)
+[逐发诊断](sim-aim.md) · [同开局比较](../experiments/flight/clock-02.json) · [汇总程序](../tools/sim_flight_audit.py) · [时钟测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_projectiles.py)
 
 ## 发生了什么
 

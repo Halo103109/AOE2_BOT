@@ -1,6 +1,6 @@
 # 会话多席接管与续局一致性核对
 
-本记录对应离线集成测试 [test_session_continuity.py](../sim/tests/test_session_continuity.py)，通过 [sim.session](../sim/session/README.md) 公开入口核对常规局与独立战斗在多席中途手动接管、先存后读、席位帧重放与分叉续玩下的一致性。仅使用仓库自有 Python 3.11+ 标准库实现与公开默认规则，未读取游戏原始数据，不代表实机表现或实机胜率。
+本记录对应离线集成测试 [test_session_continuity.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_session_continuity.py)，通过 [sim.session](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/session/README.md) 公开入口核对常规局与独立战斗在多席中途手动接管、先存后读、席位帧重放与分叉续玩下的一致性。仅使用仓库自有 Python 3.11+ 标准库实现与公开默认规则，未读取游戏原始数据，不代表实机表现或实机胜率。
 
 ## 核对用例与覆盖面
 

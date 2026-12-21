@@ -2,7 +2,7 @@
 
 [8 组数据的逐席导出与去重](sim-env-export.md)已核验全部 13 份样本。需要训练时按整局分组，直接取去重后的 7 份。重复跑的 Notebook 与命令行用于验证一致性。
 
-[训练适配器](../training/sim_env/)把同一套 `reset`、`step` 和快照操作用于普通对局、自选兵种竞技场及手工场景。代码只依赖 Python 3.11 标准库和 [sim/](../sim/README.md)，模拟器可以单独复制运行。旧的 [sim_lab](sim-lab.md) 双动作实验和奖励探针维持各自的版本。
+[训练适配器](../training/sim_env/)把同一套 `reset`、`step` 和快照操作用于普通对局、自选兵种竞技场及手工场景。代码只依赖 Python 3.11 标准库和 [sim/](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md)，模拟器可以单独复制运行。旧的 [sim_lab](sim-lab.md) 双动作实验和奖励探针维持各自的版本。
 
 **这里验证采集、隔离和复算。** 内置教师是模拟器的示例控制器，尚未接入 Immortal 或官方 AI。本轮没有训练更新，也没有实机样本。每一步的 `reward` 固定为空，胜者、比分、隐蔽状态和全局伤亡不进入玩家数据。
 
@@ -21,7 +21,7 @@ py -3.11 -B -m unittest tests.test_sim_env -v
 
 - [竞技场配置](../training/sim_env/arena.json)示范两方各自用教师动作自博弈。可更换阵容、科技、地形、时长、侧向和频率。原生 `Arena` 是双边阵容。
 - [常规局配置](../training/sim_env/match.json)示范两名受控玩家同队对阵第三席。可自由配置 `teams`、`strategies` 和 `agents`。用 `null` 表示独立阵营，`--book` 可传入开局册，`--rules` 可替换规则。
-- 任意编号和多方自选兵种可用 `mode="scenario"`，把 [sim.scenario.v1 场景](../sim/examples/shore.json)放到配置的 `game` 字段。CLI 保持初始命令，不创建教师标签。通过 Python 可直接传入场景字典或 JSON 路径。
+- 任意编号和多方自选兵种可用 `mode="scenario"`，把 [sim.scenario.v1 场景](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/examples/shore.json)放到配置的 `game` 字段。CLI 保持初始命令，不创建教师标签。通过 Python 可直接传入场景字典或 JSON 路径。
 - [collect.ipynb](../training/sim_env/collect.ipynb)示范同一拍分支、生成一方的教师示例和离线复核。运行 Notebook 另需本地 Python 内核。命令行不需要 Jupyter。
 
 ## 接入策略
