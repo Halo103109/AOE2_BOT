@@ -1,7 +1,7 @@
 import unittest
 from sim.match import Match, setup, openings
 from sim.run import run
-from tools.net_pace import sample
+from tools.net_pace import _strategies, sample
 
 
 class TempoSample(unittest.TestCase):
@@ -21,6 +21,16 @@ class TempoSample(unittest.TestCase):
             self.assertEqual(p['produced'].get('villager', 0) + 3, r['villagers_created'])
             self.assertEqual(p['totals']['delivered'][0], r['food_total'])
             self.assertNotIn('kills_vs_players', r)
+
+    def test_controller_stays_with_slot(self):
+        players = [{'slot': k} for k in (3, 1, 2)]
+        self.assertEqual(_strategies(players, 1), ('boom', 'rush', 'rush'))
+        self.assertEqual(_strategies(players, 2), ('rush', 'boom', 'rush'))
+        for k in (0, 4, True, 2.0):
+            with self.assertRaises(ValueError):
+                _strategies(players, k)
+        with self.assertRaises(ValueError):
+            _strategies(players[:2], 1)
 
     def test_invalid_or_late_clocks(self):
         cfg = Match(limit_s=30)

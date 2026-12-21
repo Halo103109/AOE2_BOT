@@ -51,7 +51,10 @@ def design():
 
 
 def run(sim_root, profile, split, part, *, limit=None):
-    entries = design()[split, part]
+    return play_entries(sim_root, profile, split, part, design()[split, part][:limit])
+
+
+def play_entries(sim_root, profile, split, part, entries):
     def git(*args):
         return subprocess.check_output(['git', '-C', str(sim_root), *args]).decode().strip()
     if git('rev-parse', 'HEAD') != report.ENGINE or git('status', '--porcelain'):
@@ -64,7 +67,7 @@ def run(sim_root, profile, split, part, *, limit=None):
                     spearman=dict(cost=[26, 19, 0, 0], seconds=22),
                     scout=dict(cost=[80, 0, 0, 0], seconds=30))
     values = None
-    for case in entries[:limit]:
+    for case in entries:
         enemy = {k: n for k, n in zip(LABELS, case['actual'], strict=True) if n}
 
         def force(units, tactic):
