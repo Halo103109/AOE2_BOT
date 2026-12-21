@@ -9,7 +9,7 @@ from tools import net_early as pairs, project_data
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def lookup(index, root, split, part):
+def lookup(index, root, split, part, *, pairs=pairs):
     if (split not in pairs.SPLITS or type(part) is not int
             or not 0 <= part < pairs.SPLITS[split]):
         raise ValueError('invalid split or index')
@@ -29,7 +29,7 @@ def lookup(index, root, split, part):
     return target
 
 
-def part_file(index, root, split, part, sim_root, profile):
+def part_file(index, root, split, part, sim_root, profile, *, pairs=pairs):
     # Validate indices before forming a path. A bad existing part is never overwritten.
     if (split not in pairs.SPLITS or type(part) is not int
             or not 0 <= part < pairs.SPLITS[split]):
@@ -43,10 +43,10 @@ def part_file(index, root, split, part, sim_root, profile):
                     sha256=sha256(path.read_bytes()).hexdigest())
         with ref.open('x', encoding='utf8', newline='\n') as f:
             f.write(json.dumps(meta) + '\n')
-    return lookup(index, root, split, part)
+    return lookup(index, root, split, part, pairs=pairs)
 
 
-def status(index, root):
+def status(index, root, *, pairs=pairs, per_case=None):
     summary = {}
     for split, n in pairs.SPLITS.items():
         todo = []
@@ -54,9 +54,9 @@ def status(index, root):
             if not (index / f'{split}-{i}.json').exists():
                 todo.append(i)
                 continue
-            lookup(index, root, split, i)
+            lookup(index, root, split, i, pairs=pairs)
         summary[split] = dict(completed=n-len(todo), parts=n, remaining=todo,
-                              encounters=(n-len(todo))*pairs.BATCH*pairs.REPEATS*4)
+                              encounters=(n-len(todo))*pairs.BATCH*(per_case or pairs.REPEATS*4))
     return summary
 
 

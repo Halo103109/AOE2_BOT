@@ -230,3 +230,4 @@
 {"date": "2026-12-22", "id": "NET-16", "state": "review", "note": "0.6.9b 实机 18 次计分均与复算相同，全部面对驻军标志为零的城镇中心，撤退计时分支未触发。", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-26", "state": "done", "note": "七局产能下界，六组预算方案。累计产出和存活结论不同，冻结三秒多中心对照。", "evidence": "docs/net-colony.md"}
 {"date": "2026-12-22", "id": "NET-28", "state": "doing", "note": "实机 78 次追击中，73 次方向超出原训练范围，65 次已有升级，着手补充场景。", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-28", "state": "doing", "note": "3,200 个不同输入与 76 个实机输入分离。9,600 个初始布局逐一核验视野、射程和命令，三种动作与镜像运行中。", "evidence": "docs/net-arc.md"}

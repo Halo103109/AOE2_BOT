@@ -10,16 +10,21 @@ from tools.net_retreat_report import scores
 from training import net_raid as train, net_raid_interval
 
 
-def recheck(folder):
+def recheck(folder, *, arc=False):
+    if arc:
+        from training.net_arc import arc_decode
+        decode = arc_decode
+    else:
+        decode = train.raid_decode
     meta = json.loads((folder / 'sources.json').read_bytes())
     run = json.loads((folder / 'summary.json').read_bytes())
     model = json.loads((folder / 'model.json').read_bytes())
-    panels = {k: train.raid_decode((folder / (k + '.bin')).read_bytes(), k)
+    panels = {k: decode((folder / (k + '.bin')).read_bytes(), k)
               for k in ('train', 'valid')}
     arms = [[arm, seed] for arm in ('square', 'robust', 'utility', 'joint') for seed in (17, 41, 73)]
     steps = list(range(100, 2001, 100))
     if (net_emit.validate(model) != (12, 32) or meta['digest'] != train.digest(panels)
-            or meta['job'] != net_raid_job.program(folder)[0] or len(meta['sources']) != 80
+            or meta['job'] != net_raid_job.program(folder, arc=arc)[0] or len(meta['sources']) != 80
             or run['id'] != ['ab.net.raid.v1', meta['job'], meta['digest'], arms, 2000, 512]
             or run['step'] != 2000 or [s['step'] for s in run['history']] != steps
             or [[s['arm'], s['seed']] for s in run['candidates']] != arms):

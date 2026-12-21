@@ -10,20 +10,26 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ('net_budget', 'net_choice', 'net_choice_fit', 'net_raid', 'net_raid_fit')
 
 
-def program(folder):
+def program(folder, *, arc=False):
+    if arc:
+        from training.net_arc import arc_decode
+        decoder = arc_decode
+    else:
+        decoder = raid_decode
+    names = (*SOURCES, 'net_arc') if arc else SOURCES
     sources = [(ROOT / 'training' / (stem + '.py')).read_text(encoding='utf8')
-               for stem in SOURCES]
+               for stem in names]
     blobs = {k: (folder / (k + '.bin')).read_bytes() for k in ('train', 'valid')}
-    expected = digest({k: raid_decode(v, k) for k, v in blobs.items()})
+    expected = digest({k: decoder(v, k) for k, v in blobs.items()})
     job = sha256(b'\0'.join(s.encode() for s in sources) + expected.encode()).hexdigest()
     init = f"""import base64, zlib
 job = '{job}'
 env = environment()
 encoded = { {k: pack(v) for k, v in blobs.items()}!r}
-datasets = {{k: raid_decode(zlib.decompress(base64.b64decode(v, validate=True)), k)
+datasets = {{k: {decoder.__name__}(zlib.decompress(base64.b64decode(v, validate=True)), k)
             for k, v in encoded.items()}}
 assert digest(datasets) == '{expected}'
-folder = Path('ab-net-069') / job[:16]
+folder = Path('ab-net-{'071' if arc else '069'}') / job[:16]
 folder.mkdir(parents=True, exist_ok=True)
 print(job, env, digest(datasets), {{k: len(v['x']) for k, v in datasets.items()}})
 """
@@ -34,14 +40,16 @@ print(job, env, digest(datasets), {{k: len(v['x']) for k, v in datasets.items()}
     return job, ['\n'.join(sources), init, 'raid_smoke(datasets, folder, job)\n', train, save]
 
 
-def notebook(folder):
-    job, sources = program(folder)
+def notebook(folder, *, arc=False):
+    job, sources = program(folder, arc=arc)
     title = ('# AB-Net 0.6.9 · 短打、追击和撤退选择\n'
              '在同一个 GPU 会话中先核对数据和精确续训，再并行训练四种配置和三个种子。'
              '只按验证集量化结果选型，最终留出集保留在本机。\n')
+    if arc:
+        title = title.replace('0.6.9 · 短打、追击和撤退选择', '0.7.1 · 多方向追击与火力威胁')
     rows = [dict(cell_type='markdown', metadata={}, source=title.splitlines(keepends=True))]
     for src in sources:
-        compile(src, 'net_069.ipynb', 'exec')
+        compile(src, 'net_071.ipynb' if arc else 'net_069.ipynb', 'exec')
         rows.append(dict(cell_type='code', execution_count=None, metadata={}, outputs=[],
                          source=src.splitlines(keepends=True)))
     return job, dict(nbformat=4, nbformat_minor=0, cells=rows,
@@ -49,9 +57,9 @@ def notebook(folder):
                                'kernelspec': dict(name='python3', display_name='Python 3')})
 
 
-def save(folder):
-    job, nb = notebook(folder)
-    path = folder / 'net_069.ipynb'
+def save(folder, *, arc=False):
+    job, nb = notebook(folder, arc=arc)
+    path = folder / ('net_071.ipynb' if arc else 'net_069.ipynb')
     raw = (json.dumps(nb, ensure_ascii=False, indent=1) + '\n').encode('utf8')
     if not path.exists():
         path.write_bytes(raw)
