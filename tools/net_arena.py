@@ -53,8 +53,10 @@ def exchange(record, values, own, enemy):
                 seconds=record['time'], status=record['status'], winners=record['winners'])
 
 
-def play_seed(sim_root, folder, seed, *, limit=None):
+def play_seed(sim_root, folder, seed, *, limit=None, seconds=40):
     from training.net_field_panel import cases, reinforce
+    if seconds not in (12, 40):
+        raise ValueError('expected the primary or follow-up horizon')
     if seed not in SEEDS:
         raise ValueError('use a registered seed')
     arena, rules, systems, settings_sha = load(sim_root, folder)
@@ -69,7 +71,7 @@ def play_seed(sim_root, folder, seed, *, limit=None):
         for unit in (4, 7):
             own = reinforce(case, unit)
             config = arena.Arena(army(own, case['tactic']), army(enemy, tactic), terrain='open',
-                                 distance=case['distance'], limit_s=40, hz=10, jitter=.15,
+                                 distance=case['distance'], limit_s=seconds, hz=10, jitter=.15,
                                  interval=.5, systems=systems)
             if values is None:
                 w, _ = arena.setup(config, seed=seed, rules=rules, trace=False)
@@ -82,6 +84,7 @@ def play_seed(sim_root, folder, seed, *, limit=None):
             result[str(unit)] = pair
         rows.append(result)
     return dict(schema='ab.net.arena.v1', seed=seed, fingerprint=PROFILE,
+                **({'limit_s': seconds} if seconds != 40 else {}),
                 systems_sha256=settings_sha, values=values, rows=rows)
 
 
@@ -97,8 +100,9 @@ def main():
     parser.add_argument('profile', type=Path)
     parser.add_argument('--sim-root', type=Path, required=True)
     parser.add_argument('--seed', type=int, choices=SEEDS, required=True)
+    parser.add_argument('--seconds', type=int, choices=(12, 40), default=40)
     args = parser.parse_args()
-    record = play_seed(args.sim_root, args.profile, args.seed)
+    record = play_seed(args.sim_root, args.profile, args.seed, seconds=args.seconds)
     if len(record['rows']) != 48:
         raise ValueError('incomplete panel')
     path = project_data.save_json('simulations', 'ab-range-arenas', record)
