@@ -1,6 +1,6 @@
 # 骑士多步决策实验预登记
 
-[固定计划](../experiments/knight-search/plan-v1.json) · [已冻结的骑士学生](tactical-clone.md) · [地图隔离](../training/tactical_clone/search_layouts.py) · [模拟器验收](sim-release-r8.md)
+[最终评估与压力测试](knight-search-results.md) · [固定计划](../experiments/knight-search/plan-v1.json) · [已冻结的骑士学生](tactical-clone.md) · [地图隔离](../training/tactical_clone/search_layouts.py) · [模拟器验收](sim-release-r8.md)
 
 要回答的问题是，在相同的骑士、目标执行器和信息范围内，加入三次决策的长期反馈后，能否兼顾安全撤退和实际袭扰。教师来源为项目此前的短期分支搜索。实验只使用自研合成布局、参考数值和已封存的学习器。没有读取真人录像、官方指令或社区 AI 的决策记录。实验结果不能用作实际游戏强度或部署依据。
 
