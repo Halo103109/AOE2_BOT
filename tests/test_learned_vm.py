@@ -124,10 +124,10 @@ class RejectionTests(unittest.TestCase):
         self.assertEqual(run('; only a comment\n', {1: 2}, {}), {1: 2})
 
     def test_goal_ids_and_signed_32_bit_range(self):
-        for goal in ('0', '513', '-1', 'score'):
+        for goal in ('0', '16001', '-1', 'score'):
             self.rejects(rule('(true)', f'(set-goal {goal} 1)'))
-        self.assertEqual(run(rule('(true)', f'(set-goal 512 {LOW}) (set-goal 1 {HIGH})'), {}, {}),
-                         {512: LOW, 1: HIGH})
+        self.assertEqual(run(rule('(true)', f'(set-goal 16000 {LOW}) (set-goal 1 {HIGH})'), {}, {}),
+                         {16000: LOW, 1: HIGH})
         for value in (HIGH+1, LOW-1, 10**20):
             self.rejects(rule('(true)', f'(set-goal 1 {value})'))
         goals = {1: HIGH}
@@ -149,7 +149,7 @@ class SourceTests(unittest.TestCase):
                 imported |= {a.name.split('.')[0] for a in node.names}
             elif isinstance(node, ast.ImportFrom):
                 imported.add((node.module or '').split('.')[0])
-        self.assertEqual(imported, {'operator', 're'})
+        self.assertEqual(imported, {'functools', 'operator', 're'})
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         self.assertFalse(names & {'eval', 'exec', 'compile', '__import__'})
 

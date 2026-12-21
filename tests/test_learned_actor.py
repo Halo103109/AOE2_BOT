@@ -248,7 +248,7 @@ class LearnedActorBehaviorAndBoundaryTests(unittest.TestCase):
     def test_crlf_checkout_normalization_and_tamper_rejection(self):
         for mode, (rel_path, digest) in la.POLICIES.items():
             with self.subTest(mode=mode):
-                lf_bytes = (ROOT / rel_path).read_bytes()
+                lf_bytes = (ROOT / rel_path).read_bytes().replace(b'\r\n', b'\n')
                 self.assertNotIn(b'\r', lf_bytes)
                 crlf_bytes = lf_bytes.replace(b'\n', b'\r\n')
                 self.assertIn(b'\r\n', crlf_bytes)

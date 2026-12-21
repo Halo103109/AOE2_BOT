@@ -7,12 +7,13 @@ program is checked before the first rule runs, so a rejected construct fails
 even when its rule would not fire. This is not an implementation of the AoE
 engine and it never evaluates text as Python.
 """
+from functools import lru_cache
 import operator
 import re
 
 
 LOW, HIGH = -2**31, 2**31-1
-GOALS = 512
+GOALS = 16000  # DE, same range as the linked ABI
 COMPARE = {'==': operator.eq, '!=': operator.ne, '<': operator.lt, '>': operator.gt,
            '<=': operator.le, '>=': operator.ge}
 MODIFY = {'=': lambda _, y: y, '+': operator.add, '-': operator.sub}
@@ -112,31 +113,27 @@ def _condition(node, facts):
     head = _head(node, 'a fact')
     if head == 'true':
         _args(node, 0)
-        return lambda goals: True
+        return lambda goals, values: True
     if head == 'not':
         inner = _condition(_args(node, 1)[0], facts)
-        return lambda goals: not inner(goals)
+        return lambda goals, values: not inner(goals, values)
     if head in ('and', 'or'):
         a, b = (_condition(x, facts) for x in _args(node, 2))
         if head == 'and':
-            return lambda goals: a(goals) and b(goals)
-        return lambda goals: a(goals) or b(goals)
+            return lambda goals, values: a(goals, values) and b(goals, values)
+        return lambda goals, values: a(goals, values) or b(goals, values)
     if head == 'goal':
         goal, value = _args(node, 2)
         goal, value = _goal(goal), _int(value)
-        return lambda goals: goals.get(goal, 0) == value
+        return lambda goals, values: goals.get(goal, 0) == value
     if head == 'up-compare-goal':
         goal, op, operand = _args(node, 3)
         goal, (kind, compare) = _goal(goal), _op(op, COMPARE)
         read = _operand(kind, operand)
-        return lambda goals: compare(goals.get(goal, 0), read(goals))
+        return lambda goals, values: compare(goals.get(goal, 0), read(goals))
     key = _text(node)
-    if key not in facts:
-        raise PerError(f'fact {key} needs an explicit boolean value')
-    value = facts[key]
-    if not isinstance(value, bool):
-        raise PerError(f'fact {key} must be True or False')
-    return lambda goals: value
+    facts.add(key)
+    return lambda goals, values: values[key]
 
 
 def _action(node):
@@ -183,13 +180,28 @@ def _check_inputs(goals, facts):
         _bound(value)
 
 
+@lru_cache(maxsize=12)
+def _program(program):
+    # Cache only syntax and external names. Never retain observations or state.
+    required = set()
+    rules = [_rule(form, required) for form in _parse(_tokens(program))]
+    return rules, frozenset(required)
+
+
 def run(program: str, goals: dict[int, int], facts: dict[str, bool]) -> dict[int, int]:
     """Run every defrule once in order and return the new goals; inputs stay unchanged."""
     _check_inputs(goals, facts)
-    rules = [_rule(form, facts) for form in _parse(_tokens(program))]
+    if not isinstance(program, str):
+        raise PerError('program must be a string')
+    rules, required = _program(program)
+    for key in required:
+        if key not in facts:
+            raise PerError(f'fact {key} needs an explicit boolean value')
+        if not isinstance(facts[key], bool):
+            raise PerError(f'fact {key} must be True or False')
     state = dict(goals)
     for tests, actions in rules:
-        if all(test(state) for test in tests):
+        if all(test(state, facts) for test in tests):
             for act in actions:
                 act(state)
     return state
