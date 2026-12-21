@@ -1,0 +1,98 @@
+{
+  "camp": {
+    "audit": "daf7de0d155c110bfeab69a5989204e2df65b30f21bafd0687f7f48db64e1e0a",
+    "excluded": {},
+    "groups": {
+      "final": 72,
+      "train": 336,
+      "validation": 72
+    },
+    "mirrors": 180,
+    "package": "472b7a850337d50a9792ee9022a5e96c60543010",
+    "planned_branches": 13500,
+    "run": "d7ce952627fa6c15ed3511f4eec64a26ee64abf59d8067c1bf0ba08d8160eb54",
+    "source_sha256": {
+      "tools/sim_camp_lifetime.py": "1281a310c5622d51bf2a9c07f43669b52d81238d7d96b9b448a8ad11d1656feb",
+      "tools/sim_camp_payback.py": "d599d7c8a2d581d7ffb3b3d5ec1c8c422db7e3e91b6383e80b5fac34745c6bb3",
+      "training/apprentice/camp_set.py": "00fc8b9e865de2fd2fdd4b883fb2cc555e0c72f4f1428affe2dfe65f84557c53",
+      "training/apprentice/camp_teacher.py": "cf772ef363912a4700dca874489eb3da28c7654653d81e00781dbd5da4df9d58",
+      "training/apprentice/dataset.py": "e8f947200cbd561902fc62671f236f217c146b2330912c95f0a8bb0e4011e397",
+      "training/apprentice/split_check.py": "da1a785e2d3254360ffb740481a32e4424d39dec84bc8fdd79387eaeae74fded"
+    },
+    "splits": {
+      "final": {
+        "rows": 648,
+        "sha256": "2e6b45ba233cfd22b4ebf0b25db3db1228a01e91851982bda0bccc456fe82692"
+      },
+      "train": {
+        "rows": 3024,
+        "sha256": "266145f11dd5b7283a0ab308ae9ca37915d5e939e033f121a391b11fd5ab51aa"
+      },
+      "validation": {
+        "rows": 648,
+        "sha256": "59b6fd25d9c1b02d3520067e050b6b7c00a0d6e5aa6c53121c27a5f1cf8f0ce9"
+      }
+    },
+    "totals": {
+      "errors": 0,
+      "groups": 480,
+      "rows": 4320,
+      "shared_groups_across_topics": 480,
+      "topics": 2,
+      "valid_rows": 4320,
+      "warnings": 0,
+      "within_group_duplicate_rows": 0
+    }
+  },
+  "quota": {
+    "local_artifacts_sha256": {
+      "folds": "e2437927822058e19adcee5e4fbe1f457f1a2202cde72e1f83235732400ec82d",
+      "metrics": "4ddf15a34e636b199e1738474073828a1d689afc63f53c8dedba4c480a5d50a4",
+      "points": "c4e8f968e01d892566833c66f036777917ea86569d5e487c3151dad4d3ca2b56",
+      "report": "a7f47e9c28742c88a66996077fff495f5e3002accb5e622515fb9ce7de2c1d7f",
+      "rows": "12db433ab800a54b6f9e138a6965f440790a80dfd28c909000730d83ae5f3d1d"
+    },
+    "result": {
+      "better": 12,
+      "folds": 35,
+      "groups": 35,
+      "independent_rollout": {
+        "prior": {
+          "exact": 0.05238095238095238,
+          "shift_fraction": 0.12265070814502381
+        },
+        "tree": {
+          "exact": 0.08095238095238096,
+          "shift_fraction": 0.15251664094685854
+        }
+      },
+      "points": 49,
+      "rows": 1318,
+      "rows_sha256": "12db433ab800a54b6f9e138a6965f440790a80dfd28c909000730d83ae5f3d1d",
+      "schema": "apprentice.quota-control.v1",
+      "teacher_prefix": {
+        "paired_group_delta_ci95": [
+          -0.019669,
+          0.161558
+        ],
+        "prior": 0.47553,
+        "tree": 0.542658
+      },
+      "tied": 3,
+      "topic": "E02",
+      "worse": 20
+    },
+    "source_sha256": {
+      "tools/teacher_schedule.py": "b71094631c597112c577f4cadd82f6c977d3535356c167325d86eb5b8b359842",
+      "training/apprentice/dataset.py": "e8f947200cbd561902fc62671f236f217c146b2330912c95f0a8bb0e4011e397",
+      "training/apprentice/metrics.py": "e15c5f4291e74608ab17ca5f227e20138733083cf2be31c1a1aa507d5e6787a0",
+      "training/apprentice/quota.py": "3debcb05c5a60db6003cfc776c75d440d7a84936a52b5f97b16bc8a9522b58fe",
+      "training/apprentice/quota_control.py": "00a09e32e2bd83982fbdb242d3ef23ca70ae57a99217dc0524565853bdcd74fd",
+      "training/apprentice/split_check.py": "da1a785e2d3254360ffb740481a32e4424d39dec84bc8fdd79387eaeae74fded",
+      "training/apprentice/tree.py": "87a3a42d2741086e4c4cc1e298e64632d9d9eac37373c2f5d748703452216534",
+      "training/worker_clone/model.py": "637e1671fea3d366e310c34be30790c6cb772ce6e88b629c0916c1def378c340"
+    }
+  },
+  "schema": "apprentice.economy-check.v1",
+  "scope": "synthetic camp dataset and local quota imitation, no original AI gameplay"
+}
