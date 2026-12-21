@@ -6,16 +6,12 @@ import json
 from pathlib import Path
 import unittest
 
-try:
-    from tools import native_inventory as inv, native_pressure as pressure
-except ImportError:  # the evidence files live on a separate branch until merged
-    inv = pressure = None
+from tools import native_inventory as inv, native_pressure as pressure
 
 ROOT = Path(__file__).resolve().parents[1]
 TEACHERS = ROOT / 'experiments/teachers'
 INTS = ('id', 'section', 'equal', 'facts', 'actions', 'size', 'entry', 'relative_zone')
-FILES = [TEACHERS / n for n in ('ab-core-signatures.csv', 'ab-core-pressure.json',
-                                'ab-core-inventory.json')]
+
 
 
 def parse(text):
@@ -33,8 +29,6 @@ def write(i, size=2, section=0, entry=0, zone=0, effect='literal_write'):
                 size=size, condition='true', effect=effect, entry=entry, relative_zone=zone)
 
 
-@unittest.skipIf(pressure is None or not all(p.is_file() for p in FILES),
-                 'native pressure evidence is not checked out')
 class TestNativePressure(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

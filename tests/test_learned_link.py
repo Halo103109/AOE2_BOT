@@ -111,6 +111,28 @@ class Link(unittest.TestCase):
         original = probe.queue([93, 7, 38])
         self.assertEqual(probe.evaluate(None, state, original)['after'], 38)
 
+    def test_same_input_ablation_keeps_scores_and_distinguishes_line_totals(self):
+        class Fragment:
+            @staticmethod
+            def run(entry, state, facts):
+                return vm.run(policy.decision(), state, facts)
+
+        for scene, orders in (
+            (probe.Scene(donjon=2, camels=2, halberdiers=2), (True, True, True)),
+            (probe.Scene(halberdiers=3), (True, False, False)),
+            (probe.Scene(seen=(0, 1, 0, 0, 2, 0, 0)), (True, True, False)),
+            (probe.Scene(camels=3), (True, True, False)),
+            (probe.Scene(donjon=3), (True, True, False)),
+        ):
+            with self.subTest(scene=scene):
+                rows = probe.queue()
+                record = probe.evaluate(None, scene, rows)
+                self.assertEqual(record['pick'], 'knight')
+                self.assertEqual(probe.compare_veto(Fragment, scene, rows, record), orders)
+        study = json.loads(probe.CHECKS.read_bytes())
+        self.assertEqual(sum(x['changed'] for x in study['layouts'].values()),
+                         study['order_changes']['live_lines'])
+
     def test_route_and_nonparticipating_modes_clear_stale_intent(self):
         facts, *_ = probe.game_facts(probe.Scene(others='a-x--n'))
         state = probe.memory(probe.queue())

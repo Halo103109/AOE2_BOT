@@ -4,9 +4,11 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
-**当前主线 · 无人格版 AB-Core 0.6.0**　先把成熟的经济和战斗执行层用进真实对局。基于 [AI Strategy Builder](https://github.com/TMB-2197/aoe2-ai-strategy-builder) 的 Immortal 衍生框架，改了三套开局和七个防守参数。已生成并安装，尚未进入单机对局。[构建、安装和实机检查](docs/native-core.md) · [策略差异](experiments/teachers/ab-core-060.json) · [哪些训练成果已进游戏](docs/learning-transfer.md)。游戏内只用静态脚本。作者对 Alpha 生成物有暂缓分发的说明，本仓库提供配方和构建工具，成品只留在本机。
+**当前离线候选 · AB-Core-Learn 0.6.1**　[训练成果接入与验收](docs/learned-core.md) · [规则统计和两份独立评审](docs/ab-core-rules.md) · [原模型对反骑兵的反应](docs/learned-production-risks.md)。三套 PPO 给底座已有的候选兵种排序。骑兵模仿模型在受限情形下请求原生撤退。8,953 条规则，剩余 1,047 条。已验证本机构建及临时目录并存，未安装到真实游戏或验证实战。
 
-**通用 AI 训练**　[五项模仿的留出表现](docs/apprentice-results.md) · [骑兵追击和冲车让路的独立复测](docs/apprentice-followup.md)。这一轮只评估离线策略，未修改下面的游戏包。
+**固定对照 · 无人格版 AB-Core 0.6.0**　先把成熟的经济和战斗执行层用进真实对局。基于 [AI Strategy Builder](https://github.com/TMB-2197/aoe2-ai-strategy-builder) 的 Immortal 衍生框架，改了三套开局和七个防守参数。已生成并安装，尚未进入单机对局。[构建、安装和实机检查](docs/native-core.md) · [策略差异](experiments/teachers/ab-core-060.json) · [哪些训练成果已进游戏](docs/learning-transfer.md)。游戏内只用静态脚本。作者对 Alpha 生成物有暂缓分发的说明，本仓库提供配方和构建工具，成品只留在本机。
+
+**通用 AI 训练**　[五项模仿的留出表现](docs/apprentice-results.md) · [骑兵追击和冲车让路的独立复测](docs/apprentice-followup.md)。原实验只评估离线策略。后续候选版使用了其中一项骑兵判断。
 
 **首次运行模拟对局**　使用 Git 下载主仓库和已验证的模拟器版本。已克隆主仓库的用户在项目目录运行 `git submodule update --init -- sim` 即可。下载静态模组无需安装模拟器。
 

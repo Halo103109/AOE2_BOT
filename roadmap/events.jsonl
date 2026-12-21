@@ -172,3 +172,5 @@
 {"date": "2026-12-21", "id": "NATIVE-01", "state": "done", "note": "本地重建 ZIP 字节一致，13 个单项改动分别改变产物。与旧版并存，游戏登记为启用。", "evidence": "docs/native-core.md"}
 {"date": "2026-12-21", "id": "NATIVE-02", "state": "doing", "note": "正在验证单人小试锋芒，记录加载与行为。早期启动停在主菜单之前，暂不计为对局。", "evidence": "docs/native-core.md"}
 {"date": "2026-12-21", "id": "NATIVE-02", "state": "blocked", "note": "四次均停在主菜单前，尚未选择 AI。待显示输出恢复后按原设置验证单机开局。", "evidence": "docs/native-core.md"}
+{"date": "2026-12-21", "id": "EXEC-04", "state": "done", "note": "候选包三套 PPO 评分与 12,288 组合成输入逐项核对，1,718 次改序。单骑撤退请求保留原生否决。仅离线，未安装到游戏。", "evidence": "docs/learned-core.md"}
+{"date": "2026-12-21", "id": "EXEC-05", "state": "done", "note": "核对 8,715 条底座规则和两份独立分析。学习版新增 238 条，余 1,047 条。可直接删除的底座规则尚未证实。", "evidence": "docs/ab-core-rules.md"}

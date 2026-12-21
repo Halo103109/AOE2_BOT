@@ -2,7 +2,7 @@
 
 2026-12-21 · [路线图](../ROADMAP.md) · [教师来源核验](teachers-audit.md) · [训练与复现](persistent.md) · [0.5.6 实战问题](native-056-results.md)
 
-[训练成果和实际部署](learning-transfer.md)分开记录。当前优先验证 [AB-Core](native-core.md)，核对[营地补建的接入条件](camp-transfer.md)。
+[训练成果和实际部署](learning-transfer.md)分开记录。当前对照为 [AB-Core](native-core.md)。[AB-Core-Learn](learned-core.md) 将单骑进入城镇中心或瞭望塔射程时的撤退请求接入底座，另接入历史生产策略。[营地补建](camp-transfer.md)、冲车和战船仍由底座控制。
 
 **先学会在什么局面做什么，再决定哪些选择值得强化。** 这张表列出要学的行为。成熟执行器能稳定完成的动作继续复用。这里的编号用于跟踪技能，和路线图的小目标、模型数量、训练次数分别统计。
 

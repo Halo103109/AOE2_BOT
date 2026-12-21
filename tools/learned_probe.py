@@ -279,16 +279,44 @@ def examples(trace):
     return json.loads(json.dumps(samples))
 
 
+def compare_veto(trace, scene, rows, record):
+    """Same synthetic rows and scores, varying only the three promotion gates."""
+    if record['pick'] != 'knight':
+        return (record['changed'],) * 3
+    facts, _, _, researched, trainable, ready, target = game_facts(scene)
+    expected = reference.choose_slot(rows, 'knight', researched, trainable, ready) is not None
+    gates = [f'(players-unit-type-count target-player {name} < 3)'
+             for name in ('spearman-line', 'donjon-spearman-line', 'camel-rider-line')]
+    earlier = max(scene.seen[1], scene.seen[4], scene.halberdiers) < 3
+    observed = []
+    state = memory(rows)
+    state[tr.ENEMY] = target
+    for allowed in (True, earlier):
+        changes = dict.fromkeys(gates, allowed)
+        out = trace.run(link.ENTRY, state, {**facts, **changes})
+        tr.need(out[policy.PICK] == 1 and tuple(out[n] for n in range(12010, 12018)) ==
+                tuple(record['scores'][:-1]) + (-(2**30),) * (8 - len(record['scores'])) +
+                (record['scores'][-1],), 'veto must never change scores')
+        promoted = out[policy.SWAPPED] >= 0
+        tr.need(promoted == (expected and allowed), 'ablation order')
+        observed.append(promoted)
+    tr.need(not record['changed'] or all(observed), 'veto added a promotion')
+    return (*observed, record['changed'])
+
+
 def audit(blob):
     raw = link.native_zip.read_zip(blob, link.NAME)[link.NAME + '.per']
     trace = tr.Trace(raw)
     report = dict(schema='ab.learn.probes.v1', zip_sha256=link.sha256(blob).hexdigest(),
                   controls=controls(trace), defensive=defensive(trace), examples=examples(trace),
-                  seed=6116, layouts={})
+                  seed=6116, layouts={}, order_changes=Counter())
     for scene, rows in scenes():
         stats = report['layouts'].setdefault(scene.others,
             dict(mode=LAYOUTS[scene.others], rows=0, changed=0, veto_signals=0, choices=Counter()))
         record = evaluate(trace, scene, rows)
+        for key, changed in zip(('no_veto', 'individual_spear_tiers', 'live_lines'),
+                                compare_veto(trace, scene, rows, record), strict=True):
+            report['order_changes'][key] += int(changed)
         stats['rows'] += 1
         stats['changed'] += int(record['changed'])
         stats['veto_signals'] += int(record['veto'])

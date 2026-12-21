@@ -166,6 +166,11 @@
       "veto_signals": 366
     }
   },
+  "order_changes": {
+    "individual_spear_tiers": 1824,
+    "live_lines": 1718,
+    "no_veto": 2541
+  },
   "schema": "ab.learn.probes.v1",
   "seed": 6116,
   "zip_sha256": "44f6da847efa6f7b0e2051c7c1c31e2933a7ccc4c2e4b18645d5cd885ad776b0"

@@ -109,8 +109,8 @@ def render(plan, events, root=ROOT):
     if 'CORE-11' in tasks:
         first = next((i for i, line in enumerate(lines) if line == '## 当前可推进的工作'), len(lines))
         lines[first:first] = [
-            '**当前主线**　先交付能在决定版对局的[无人格 AB-Core](docs/native-core.md)。'
-            '分别跟踪本机编译安装、实机开局和强度评测。', '',
+            '**当前主线**　保留[无人格 AB-Core](docs/native-core.md)对照，'
+            '对[学习版](docs/learned-core.md)分别跟踪[规则预算](docs/ab-core-rules.md)、离线决策、实机开局和强度。', '',
             '**模拟器进度**　0.6.7 验收通用整局功能，0.6.8 单列[本机数值核对](docs/sim-numeric.md)。'
             '0.6.9 [独立交付模拟器](docs/project-data.md)。无人格通用版的[首批模仿技能](docs/imitation-skills.md)'
             '和[策略复核](docs/apprentice-controls.md)单独记录。实机一致性另见 CAL、LAND 和 SEA。'

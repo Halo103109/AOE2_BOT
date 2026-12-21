@@ -1,5 +1,7 @@
 # 学到的决策与直接复用的底座
 
+**0.6.1 离线更新**　[AB-Core-Learn](learned-core.md) 接入了三套生产 PPO 的原有量化参数和一项由骑兵模仿模型提炼的防诱敌判断。尚未安装到真实游戏。以下保留 0.6.0 对照的历史记录。
+
 2026-12-21 · 仓库 `8cf5f52` · AB-Core 0.6.0 · Strategy Builder `da13a74` · 模拟器 0.6.8 训练包提交 `472b7a8`
 
 **AB-Core 0.6.0 没有接入项目训练出的策略。** [构建代码](../tools/native_core.py)使用[配方](../experiments/teachers/ab-core-060.json)和作者输入。后续五项模仿训练采用自研示范，尚无实战收益记录。
