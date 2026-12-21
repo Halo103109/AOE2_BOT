@@ -1,0 +1,837 @@
+{
+  "schema": "aoe2.net.single.v1",
+  "setup": {
+    "map": "Arabia",
+    "size": "tiny",
+    "mode": "single_player_random_map",
+    "speed": "normal",
+    "population_limit": 200,
+    "resources": "standard",
+    "visibility": "normal",
+    "start": "dark",
+    "end": "imperial",
+    "victory": "conquest",
+    "cheats": false,
+    "handicap": false,
+    "locked_teams": true,
+    "seed": null,
+    "paired": false,
+    "players": [
+      {
+        "slot": 1,
+        "team": 1,
+        "civilization": "Byzantines",
+        "ai": "AB-NetB 0.6.4b"
+      },
+      {
+        "slot": 2,
+        "team": 2,
+        "civilization": "Byzantines",
+        "ai": "DE AI"
+      }
+    ],
+    "difficulty": "Extreme",
+    "per_sha256": "84b9dbb08ad685d07b0a6ffeb90c4cda8d6eff1f53f2cc2c9a18c95f1f335284",
+    "trained_policy": true,
+    "xs_sha256": "2029f0d6126c854b4d96e28fa587affbf94b068bd7aff1d54ec300f9b75267c1",
+    "model_sha256": "bcd9a26e905392474db76817d8bae2892e2f043829129d5f50f2509b73d303b3",
+    "orders_changed": false
+  },
+  "result": {
+    "build": 188329,
+    "date_utc": "2026-12-21",
+    "time": "00:44:00",
+    "winner": 1,
+    "score": {
+      "fields": [
+        "military",
+        "economy",
+        "technology",
+        "society",
+        "total"
+      ],
+      "rows": [
+        [
+          2878,
+          4789,
+          3803,
+          390,
+          11860
+        ],
+        [
+          1244,
+          1627,
+          2576,
+          130,
+          5577
+        ]
+      ]
+    },
+    "military": {
+      "fields": [
+        "units_killed",
+        "units_lost",
+        "buildings_razed",
+        "buildings_lost",
+        "conversions",
+        "largest_army"
+      ],
+      "rows": [
+        [
+          221,
+          73,
+          5,
+          0,
+          0,
+          68
+        ],
+        [
+          72,
+          221,
+          0,
+          5,
+          0,
+          31
+        ]
+      ]
+    },
+    "economy": {
+      "fields": [
+        "food",
+        "wood",
+        "stone",
+        "gold",
+        "trade",
+        "tribute_sent",
+        "tribute_received"
+      ],
+      "rows": [
+        [
+          20678,
+          16922,
+          3113,
+          10353,
+          0,
+          0,
+          0
+        ],
+        [
+          15563,
+          15146,
+          1338,
+          5258,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "technology": {
+      "fields": [
+        "feudal",
+        "castle",
+        "imperial",
+        "explored_percent",
+        "technologies",
+        "research_percent"
+      ],
+      "rows": [
+        [
+          "00:10:48",
+          "00:24:23",
+          "00:35:40",
+          76,
+          39,
+          48
+        ],
+        [
+          "00:10:04",
+          "00:26:55",
+          "00:40:39",
+          70,
+          31,
+          38
+        ]
+      ]
+    },
+    "society": {
+      "fields": [
+        "wonders",
+        "castles",
+        "relics",
+        "relic_gold",
+        "peak_villagers",
+        "survived"
+      ],
+      "rows": [
+        [
+          0,
+          3,
+          0,
+          0,
+          134,
+          true
+        ],
+        [
+          0,
+          1,
+          2,
+          209,
+          118,
+          true
+        ]
+      ]
+    }
+  },
+  "checkpoints": [
+    {
+      "world_ms": 486639,
+      "players": [
+        {
+          "slot": 1,
+          "age": 0,
+          "research_count": 1,
+          "civilian_population": 21,
+          "military_population": 1,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 1089.74,
+          "wood_total": 436.227,
+          "stone_total": 0,
+          "gold_total": 0,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 21,
+          "villager_idle_seconds": 0,
+          "kills_vs_players": 0,
+          "lost_to_players": 0,
+          "unit_kill_value": 0,
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 0,
+            "town_center": 1,
+            "barracks": 0,
+            "archery_range": 0,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 0,
+          "research_count": 1,
+          "civilian_population": 21,
+          "military_population": 1,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 1259.411,
+          "wood_total": 380.343,
+          "stone_total": 0,
+          "gold_total": 0,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 21,
+          "villager_idle_seconds": 0,
+          "kills_vs_players": 0,
+          "lost_to_players": 0,
+          "unit_kill_value": 0,
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 0,
+            "town_center": 1,
+            "barracks": 0,
+            "archery_range": 0,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 486,
+        "status": "probe_only",
+        "visits": 0,
+        "in_age": 0,
+        "target_checks": 0,
+        "missed": 0,
+        "calls": 0,
+        "eligible": 0,
+        "alternatives": 0,
+        "changes": 0,
+        "issued": 0,
+        "issued_all": 0,
+        "last": {
+          "kind": 1,
+          "seconds": 3,
+          "target": 0,
+          "x": [
+            0,
+            0,
+            0,
+            13,
+            0,
+            0,
+            11,
+            12,
+            0,
+            8,
+            0,
+            8
+          ],
+          "scores": [
+            24077,
+            -13601,
+            -16771,
+            5992
+          ]
+        }
+      }
+    },
+    {
+      "world_ms": 977122,
+      "players": [
+        {
+          "slot": 1,
+          "age": 1,
+          "research_count": 5,
+          "civilian_population": 34,
+          "military_population": 12,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 2250.415,
+          "wood_total": 2513.538,
+          "stone_total": 0,
+          "gold_total": 751.574,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 34,
+          "villager_idle_seconds": 43.834,
+          "kills_vs_players": 3,
+          "lost_to_players": 1,
+          "unit_kill_value": 145,
+          "map_base_ids": [
+            0,
+            0,
+            12,
+            0
+          ],
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 2,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 1,
+          "research_count": 5,
+          "civilian_population": 32,
+          "military_population": 17,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 2229.633,
+          "wood_total": 2180.584,
+          "stone_total": 0,
+          "gold_total": 540.383,
+          "villagers_killed_by_ai": 2,
+          "villagers_created": 34,
+          "villager_idle_seconds": 52.787,
+          "kills_vs_players": 1,
+          "lost_to_players": 3,
+          "unit_kill_value": 80,
+          "buildings": {
+            "lumber_camp": 3,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 2,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 976,
+        "status": "live",
+        "visits": 600,
+        "in_age": 66,
+        "target_checks": 66,
+        "missed": 0,
+        "calls": 13,
+        "eligible": 1,
+        "alternatives": 0,
+        "changes": 0,
+        "issued": 0,
+        "issued_all": 1,
+        "last": {
+          "kind": 3,
+          "seconds": 973,
+          "target": 2,
+          "x": [
+            0,
+            0,
+            12,
+            0,
+            0,
+            0,
+            11,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scores": [
+            18692,
+            -13721,
+            -16714,
+            11725
+          ]
+        }
+      }
+    },
+    {
+      "world_ms": 1467395,
+      "players": [
+        {
+          "slot": 1,
+          "age": 2,
+          "research_count": 11,
+          "civilian_population": 45,
+          "military_population": 12,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 4669.023,
+          "wood_total": 4517.822,
+          "stone_total": 231.387,
+          "gold_total": 2037.747,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 45,
+          "villager_idle_seconds": 45.513,
+          "kills_vs_players": 29,
+          "lost_to_players": 25,
+          "unit_kill_value": 1810,
+          "map_base_ids": [
+            0,
+            0,
+            12,
+            0
+          ],
+          "buildings": {
+            "lumber_camp": 3,
+            "mining_camp": 3,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 4,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 1,
+          "research_count": 7,
+          "civilian_population": 46,
+          "military_population": 20,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 4215.988,
+          "wood_total": 4218.16,
+          "stone_total": 0,
+          "gold_total": 1466.612,
+          "villagers_killed_by_ai": 4,
+          "villagers_created": 50,
+          "villager_idle_seconds": 56.029,
+          "kills_vs_players": 25,
+          "lost_to_players": 29,
+          "unit_kill_value": 1760,
+          "map_base_ids": [
+            0,
+            0,
+            10,
+            10
+          ],
+          "buildings": {
+            "lumber_camp": 5,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 2,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 1467,
+        "status": "live",
+        "visits": 1470,
+        "in_age": 164,
+        "target_checks": 164,
+        "missed": 0,
+        "calls": 111,
+        "eligible": 4,
+        "alternatives": 0,
+        "changes": 0,
+        "issued": 0,
+        "issued_all": 4,
+        "last": {
+          "kind": 2,
+          "seconds": 1463,
+          "target": 2,
+          "x": [
+            0,
+            0,
+            12,
+            0,
+            0,
+            0,
+            9,
+            12,
+            0,
+            0,
+            0,
+            8
+          ],
+          "scores": [
+            27944,
+            -9447,
+            -23462,
+            4831
+          ]
+        }
+      }
+    },
+    {
+      "world_ms": 1957200,
+      "players": [
+        {
+          "slot": 1,
+          "age": 2,
+          "research_count": 19,
+          "civilian_population": 86,
+          "military_population": 14,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 8441.989,
+          "wood_total": 9062.127,
+          "stone_total": 749.607,
+          "gold_total": 3033.301,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 86,
+          "villager_idle_seconds": 283.132,
+          "kills_vs_players": 54,
+          "lost_to_players": 29,
+          "unit_kill_value": 3310,
+          "map_base_ids": [
+            0,
+            0,
+            9,
+            4
+          ],
+          "buildings": {
+            "lumber_camp": 4,
+            "mining_camp": 3,
+            "town_center": 4,
+            "barracks": 1,
+            "archery_range": 4,
+            "stable": 1,
+            "siege_workshop": 1
+          }
+        },
+        {
+          "slot": 2,
+          "age": 2,
+          "research_count": 18,
+          "civilian_population": 69,
+          "military_population": 20,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 7312.214,
+          "wood_total": 8194.148,
+          "stone_total": 104,
+          "gold_total": 2666.294,
+          "villagers_killed_by_ai": 4,
+          "villagers_created": 73,
+          "villager_idle_seconds": 60.439,
+          "kills_vs_players": 29,
+          "lost_to_players": 54,
+          "unit_kill_value": 1990,
+          "map_base_ids": [
+            0,
+            0,
+            6,
+            14
+          ],
+          "buildings": {
+            "lumber_camp": 7,
+            "mining_camp": 2,
+            "town_center": 3,
+            "barracks": 1,
+            "archery_range": 3,
+            "stable": 0,
+            "siege_workshop": 1
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 1957,
+        "status": "live",
+        "visits": 2340,
+        "in_age": 262,
+        "target_checks": 262,
+        "missed": 0,
+        "calls": 209,
+        "eligible": 5,
+        "alternatives": 0,
+        "changes": 0,
+        "issued": 0,
+        "issued_all": 5,
+        "last": {
+          "kind": 2,
+          "seconds": 1953,
+          "target": 2,
+          "x": [
+            0,
+            0,
+            10,
+            4,
+            0,
+            0,
+            6,
+            3,
+            0,
+            8,
+            0,
+            8
+          ],
+          "scores": [
+            22046,
+            -12027,
+            -15640,
+            5330
+          ]
+        }
+      }
+    },
+    {
+      "world_ms": 2447119,
+      "players": [
+        {
+          "slot": 1,
+          "age": 3,
+          "research_count": 36,
+          "civilian_population": 131,
+          "military_population": 45,
+          "razings": 1,
+          "razed_by_others": 0,
+          "food_total": 16989.637,
+          "wood_total": 14528.721,
+          "stone_total": 2318.561,
+          "gold_total": 7565.024,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 131,
+          "villager_idle_seconds": 310.075,
+          "kills_vs_players": 97,
+          "lost_to_players": 47,
+          "unit_kill_value": 6510
+        },
+        {
+          "slot": 2,
+          "age": 3,
+          "research_count": 26,
+          "civilian_population": 114,
+          "military_population": 21,
+          "razings": 0,
+          "razed_by_others": 1,
+          "food_total": 14322.234,
+          "wood_total": 13577.131,
+          "stone_total": 959.851,
+          "gold_total": 4602.646,
+          "villagers_killed_by_ai": 10,
+          "villagers_created": 123,
+          "villager_idle_seconds": 171.845,
+          "kills_vs_players": 47,
+          "lost_to_players": 97,
+          "unit_kill_value": 3436
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 2446,
+        "status": "live",
+        "visits": 3209,
+        "in_age": 299,
+        "target_checks": 299,
+        "missed": 0,
+        "calls": 246,
+        "eligible": 6,
+        "alternatives": 0,
+        "changes": 0,
+        "issued": 0,
+        "issued_all": 6,
+        "last": {
+          "kind": 2,
+          "seconds": 2138,
+          "target": 2,
+          "x": [
+            1,
+            0,
+            8,
+            4,
+            0,
+            0,
+            0,
+            15,
+            0,
+            8,
+            8,
+            8
+          ],
+          "scores": [
+            34194,
+            -8757,
+            -28519,
+            3074
+          ]
+        }
+      }
+    }
+  ],
+  "source": {
+    "setup": "skirmish and loading screens, local SHA-256",
+    "result": "postgame statistics, rows in slot order",
+    "checkpoints": "aggregate single-player saves, DE 188329",
+    "replay_used": false,
+    "technology": "? denotes clipped final digit, null means age not reached",
+    "map_base_ids": [
+      38,
+      93,
+      4,
+      7
+    ],
+    "trace": "own instrumented PER and XS, independent score check, 0-based frame indices"
+  },
+  "trace": {
+    "schema": "ab.net.frames.v1",
+    "bytes": 33396,
+    "frames": 253,
+    "sha256": "90267469df06696286f73b159886beab178d462bc65c41d40c907ab82979d8cb",
+    "summary": {
+      "seat": 1,
+      "calls": 246,
+      "eligible": 6,
+      "changed": 0,
+      "receipts": 6,
+      "issued_all": 6,
+      "issued": 0,
+      "pending": 0,
+      "first_call_s": 913,
+      "first_change_s": null,
+      "first_issue_s": null,
+      "distinct_inputs": 62,
+      "by_pair": [
+        {
+          "old": 4,
+          "want": 4,
+          "calls": 4,
+          "receipts": 4,
+          "issued_all": 4
+        },
+        {
+          "old": 7,
+          "want": 7,
+          "calls": 2,
+          "receipts": 2,
+          "issued_all": 2
+        }
+      ]
+    },
+    "checkpoint_frames": [
+      0,
+      14,
+      115,
+      214,
+      252
+    ],
+    "first": {
+      "kind": 2,
+      "seat": 1,
+      "seconds": 913,
+      "target": 2,
+      "ack": 2,
+      "x": [
+        0,
+        0,
+        10,
+        0,
+        0,
+        0,
+        5,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scores": [
+        18501,
+        -14771,
+        -16434,
+        12741
+      ],
+      "first": -1,
+      "win": -1,
+      "old": 0,
+      "want": 0,
+      "changed": 0,
+      "count": 0,
+      "calls": 1,
+      "changes": 0,
+      "issued": 0,
+      "issued_all": 0
+    },
+    "last": {
+      "kind": 2,
+      "seat": 1,
+      "seconds": 2138,
+      "target": 2,
+      "ack": 2,
+      "x": [
+        1,
+        0,
+        8,
+        4,
+        0,
+        0,
+        0,
+        15,
+        0,
+        8,
+        8,
+        8
+      ],
+      "scores": [
+        34194,
+        -8757,
+        -28519,
+        3074
+      ],
+      "first": -1,
+      "win": -1,
+      "old": 0,
+      "want": 0,
+      "changed": 0,
+      "count": 0,
+      "calls": 246,
+      "changes": 0,
+      "issued": 0,
+      "issued_all": 6
+    },
+    "changed_orders": []
+  }
+}

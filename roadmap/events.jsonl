@@ -190,3 +190,8 @@
 {"date": "2026-12-22", "id": "NET-04", "state": "done", "note": "T4 上九个候选各 1600 步。混合样本组入选，但靶场二选一退化，不替换原权重。", "evidence": "docs/net-rank.md"}
 {"date": "2026-12-22", "id": "NET-05", "state": "doing", "note": "已按 0.6.0 和 0.6.4 两场各五个时间点比较两组经济策略，固定模拟种子 17 和两组村民目标。下一场只做复核。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-03", "state": "doing", "note": "AB-NetB 0.6.4b 已在单机第 3 秒通过两组自检，首帧输入和四分值核对一致。待核对真实出兵。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-03", "state": "done", "note": "AB-NetB 44:00 胜官方极限。253 帧、5 份存档对齐，246 次现场推断，6 次原有下令，改令 0 次。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-05", "state": "done", "note": "独立对局村民生产误差 2.434 降至 1.424，军力误差近乎不变。末次模拟村民 29 与 9，实机 131 与 114。仅验收复核，经济校准仍有差距。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-06", "state": "done", "note": "单 T4 四组各三种子。0.6.6 在 16384 新样本综合损失 8.08 降到 5.33，旧集靶场小幅退化。", "evidence": "docs/net-wide.md"}
+{"date": "2026-12-22", "id": "NET-07", "state": "done", "note": "实装回读一致，9036 条规则。通过独立判定对照、XS 检查、原包复现和模拟下令回执检查。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-08", "state": "doing", "note": "0.6.6 实机试验包已并装，待核对现场触发与改令。", "evidence": "docs/per-xs-cycle.md"}
