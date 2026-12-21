@@ -6,7 +6,7 @@ from . import battle
 REQUIRED = frozenset(("outcome", "issued", "decisions", "tick", "commands_sha256"))
 
 
-def verify(topic, index, variant, report, *, mirror=False):
+def verify(topic, index, variant, report, *, mirror=False, trace=None, group="example:0"):
     """Replay recorded action strings via battle.play and verify every report field."""
     if type(report) is not dict or set(report) - {"features_sha256"} != REQUIRED:
         raise ValueError("invalid report type or keys")
@@ -39,7 +39,10 @@ def verify(topic, index, variant, report, *, mirror=False):
         step += 1
         return action
 
-    _, actual = battle.play(topic, index, variant, replay, mirror=mirror)
+    seen = [] if trace is not None else None
+    _, actual = battle.play(topic, index, variant, replay, mirror=mirror, group=group, trace=seen)
+    if trace is not None and seen != trace:
+        raise ValueError("observations or legal menus differ at replay")
     got = actual["decisions"]
     if len(recorded) != len(got):
         raise ValueError(f"decision count mismatch: recorded {len(recorded)}, replayed {len(got)}")

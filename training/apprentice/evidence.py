@@ -38,15 +38,15 @@ def _report(report, metrics, where):
         raise ValueError(f"{where}: report fields do not match battle.play")
     tick = _count(report["tick"], f"{where}.tick")
     decisions = report["decisions"]
-    if not isinstance(decisions, (list, tuple)):
+    if not isinstance(decisions, (list, tuple)) or not decisions:
         raise ValueError(f"{where}: decisions must be a list")
-    last, issued = 0, 0
+    last, issued = -1, 0
     for item in decisions:
         if (not isinstance(item, (list, tuple)) or len(item) != 3 or type(item[1]) is not str
                 or type(item[2]) is not bool):
             raise ValueError(f"{where}: malformed decision {item!r}")
         at = _count(item[0], f"{where}.decision tick")
-        if at < last or at > tick:
+        if at <= last or at >= tick or not item[1].strip():
             raise ValueError(f"{where}: decision ticks out of order")
         last, issued = at, issued + item[2]
     if _count(report["issued"], f"{where}.issued") != issued:
