@@ -1,0 +1,5 @@
+[submodule "sim"]
+	path = sim
+	url = https://github.com/Halo103109/AOE2_sim.git
+	branch = package
+	ignore = untracked
