@@ -34,7 +34,15 @@ def _num(text):
     canon = "0.0"
     if value != 0.0:
         mag = abs(value)
-        short = next(s for s in (f"{mag:.{p}g}" for p in range(1, 10)) if _f32(float(s)) == mag)
+        for precision in range(1, 10):
+            short = f"{mag:.{precision}g}"
+            try:
+                if struct.pack("<f", float(short)) == struct.pack("<f", mag):
+                    break
+            except OverflowError:
+                continue
+        else:
+            raise ValueError("no canonical float32 literal")
         canon = format(Decimal(short), "f")
         canon = ("-" if value < 0 else "") + (canon if "." in canon else canon + ".0")
     if text != canon:

@@ -4,7 +4,7 @@ import re
 import struct
 import unittest
 
-from tools import xs_mlp
+from tools import xs_mlp, xs_readback
 from training.apprentice import student
 
 
@@ -18,28 +18,19 @@ def toy():
 
 
 def run(source, x, legal):
-    """Translate the regular XS output to Python and run abPredict with stub goals."""
-    py, depth = [], 0
-    for line in source.split("\n"):
-        s = line.strip()
-        if not s or s.startswith("//"):
-            continue
-        if s == "}":
-            depth -= 1
-            continue
-        head = re.fullmatch(r"(?:float|void) (\w+)\(\) \{", s) or re.fullmatch(r"if \((.*)\) \{", s)
-        if head:
-            py.append("    " * depth + (f"def {head[1]}():" if s[0] in "fv" else f"if {head[1]}:"))
-            depth += 1
-            continue
-        s = re.sub(r"^(?:float|int) ", "", s.rstrip(";"))
-        py.append("    " * depth + s.replace("return(a)", "return a"))
-    goals = {xs_mlp.FEATURE + i: v for i, v in enumerate(x)}
-    goals.update({xs_mlp.LEGAL + j: int(j in legal) for j in range(64)})
-    env = {"xsGetGoal": goals.__getitem__, "xsSetGoal": goals.__setitem__}
-    exec("\n".join(py), env)
-    env["abPredict"]()
-    return goals[xs_mlp.OUT]
+    """Check the parsed function and its toy parameters without executing input text."""
+    p = xs_readback.decode(source)
+    if not legal:
+        return -1
+    z = [(v - m) / d for v, m, d in zip(x, p["mean"], p["scale"], strict=True)]
+
+    def layer(inputs, weights, bias):
+        return [b + sum(x * w for x, w in zip(inputs, row, strict=True))
+                for b, row in zip(bias, weights, strict=True)]
+
+    h = [max(0.0, v) for v in layer(z, p["w1"], p["b1"])]
+    logits = layer(h, p["w2"], p["b2"])
+    return max(sorted(legal), key=logits.__getitem__)
 
 
 class RenderTests(unittest.TestCase):
@@ -102,13 +93,16 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(all(re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", n) for n in names))
 
     def test_literals_restore_float32(self):
-        for v in (0.1, -1e-7, 3.4e38, 1.17549435e-38, 123456789.0, 2.0, -0.0, 1 / 3):
+        for v in (0.1, -1e-7, 3.4e38, 3.4028234663852886e38, 1.17549435e-38, 123456789.0, 2.0, -0.0, 1 / 3):
             lit = xs_mlp._lit(v)
             self.assertRegex(lit, r"^-?\d+\.\d+$")
             f32 = struct.unpack("<f", struct.pack("<f", v))[0]
             self.assertEqual(struct.unpack("<f", struct.pack("<f", float(lit)))[0], f32)
         self.assertEqual(xs_mlp._lit(0.1), "0.1")
         self.assertEqual(xs_mlp._lit(-2), "-2.0")
+        model = toy()
+        model["b1"][0] = -3.4028234663852886e38
+        self.assertEqual(xs_readback.decode(xs_mlp.render(model))["b1"][0], model["b1"][0])
 
     def test_rejects(self):
         for path, value in ((("w1", 0, 0), float("nan")), (("b2", 1), float("inf")),

@@ -6,6 +6,7 @@ legal action index (strictly greater wins, so ties keep the earliest) or -1.
 Float literals are the shortest positional decimal that restores the float32 value.
 """
 from decimal import Decimal
+import math
 import struct
 
 from training.apprentice import student
@@ -15,9 +16,12 @@ FEATURE, LEGAL, OUT = 12300, 12600, 12700
 
 def _f32(value):
     try:
-        return struct.unpack("<f", struct.pack("<f", value))[0]
+        result = struct.unpack("<f", struct.pack("<f", value))[0]
     except OverflowError:
-        raise ValueError(f"{value!r} overflows float32") from None
+        result = math.inf
+    if not math.isfinite(result):
+        raise ValueError(f"{value!r} overflows float32")
+    return result
 
 
 def _lit(value):
@@ -26,7 +30,16 @@ def _lit(value):
         if value != 0.0:
             raise ValueError(f"{value!r} underflows float32")
         return "0.0"
-    text = next(s for s in (f"{abs(f):.{p}g}" for p in range(1, 10)) if _f32(float(s)) == abs(f))
+    for precision in range(1, 10):
+        text = f"{abs(f):.{precision}g}"
+        try:
+            if _f32(float(text)) == abs(f):
+                break
+        except ValueError:
+            # Coarse rounding near FLT_MAX can itself exceed float32.
+            continue
+    else:
+        raise ValueError(f"cannot represent {value!r} as a float32 literal")
     text = format(Decimal(text), "f")
     return ("-" if f < 0 else "") + (text if "." in text else text + ".0")
 
