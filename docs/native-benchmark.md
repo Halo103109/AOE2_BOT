@@ -1,6 +1,6 @@
 # 在游戏中验证指挥官的计划
 
-**官方极限（Extreme）尚无实测胜率。** [0.5.6 标准局一胜](native-056-results.md)只用于加载和行为诊断。先用[短局校准与海岸实验](simulator-plan.md)筛掉错误策略，把完整实战留给定版候选。工具可离线创建和核对表格，不启动游戏。
+**[AB-Core 0.6.0 首场对极限获胜](native-core-060-results.md)，尚无同种子换边胜率。** [0.5.6 标准局一胜](native-056-results.md)只用于加载和行为诊断。先用[短局校准与海岸实验](simulator-plan.md)筛掉错误策略，把完整实战留给定版候选。工具可离线创建和核对表格，不启动游戏。
 
 本机资源 `resources/zh/strings/key-value/key-value-strings-utf8.txt` 与 `en` 目录同名文件把 10786、11216 对应为极难 Hardest，把 11365 对应为极限 Extreme。正式目标为极限。极难仅作独立对照，不合并成绩。早期[本地教师实验](offline-lab.md)的额外规则现也默认在 Hardest 生效。游戏引擎能否正确加载额外规则仍未验证。
 
