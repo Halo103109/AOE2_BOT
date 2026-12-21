@@ -58,7 +58,7 @@
 
 本机 `build/viewer/strait-pursuit.html` 和 `build/viewer/strait-reserve.html` 可直接离线打开。在裁判视角点击事件会暂停并跳到准确时刻。两局使用同一帝王基础档和同一开发种子，分别有 16 和 13 处标记。一个重点是观察登陆后长枪兵是否离开内线，是否进入舰船的有效火力区。
 
-切换席位会隐藏标记和额外时刻，但完整文件仍含全部视角。需要隔离信息时，使用 `--seat` 从源头单独导出。[复盘说明](../sim/viewer.md)列出了具体格式。这个命令在当前仓库运行，读取归档中的旧内核和轨迹，先比对摘要，再按已记录的指令和结算复核画面。只有公开仓库时可用下面的新开示例。
+切换席位会隐藏标记和额外时刻，但完整文件仍含全部视角。需要隔离信息时，使用 `--seat` 从源头单独导出。[复盘说明](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer.md)列出了具体格式。这个命令在当前仓库运行，读取归档中的旧内核和轨迹，先比对摘要，再按已记录的指令和结算复核画面。只有公开仓库时可用下面的新开示例。
 
 ```powershell
 py -3.11 -m tools.sim_campaign_view pursue build/viewer/strait-pursuit.html --check

@@ -1,6 +1,6 @@
 # 常规对局验收与镜像偏差
 
-[运行方法](../sim/README.md) · [运行器](../tools/sim_matches.py) · [内置参数摘要](../experiments/matches/reference-01.json) · [本机参数摘要](../experiments/matches/castle-01.json) · [空目录检查](../tests/test_sim_portable.py)
+[运行方法](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md) · [运行器](../tools/sim_matches.py) · [内置参数摘要](../experiments/matches/reference-01.json) · [本机参数摘要](../experiments/matches/castle-01.json) · [空目录检查](../tests/test_sim_portable.py)
 
 ## 第一轮开发样本
 
@@ -15,11 +15,11 @@
 
 **结论限于流程验证。** 16 局都有实际伤害，12 局正常结束，4 局超时。出现补营、扩产、升代到帝王、驻军、出港及战损。只有一对镜像保持同一终局分类。方向偏差未解决前，不用胜负做训练标签。内置参数下首对开局，双方城镇中心分别位于横坐标 16 和 52，第一所房屋分别建在 12 和 48，均偏左，未随势力方向翻转。第 25 秒新村民的坐标也未镜像。左右两端至资源点的实际距离因此不同。另有射程、移动、建筑形态以及文明加成不完整等独立局限。
 
-初版调试曾出现工人无法绕过城镇中心拐角，一整个开局未能补房，修正后同局胜方变化。另一个问题是两边都能升到帝王，房屋占据了进攻点，整局未交火。[回归测试](../sim/tests/test_navigation.py)分别检查浮点角点和被占领的集结点。未获胜不能直接归因于策略。拒单、受阻和超时都保留在逐局摘要中。
+初版调试曾出现工人无法绕过城镇中心拐角，一整个开局未能补房，修正后同局胜方变化。另一个问题是两边都能升到帝王，房屋占据了进攻点，整局未交火。[回归测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_navigation.py)分别检查浮点角点和被占领的集结点。未获胜不能直接归因于策略。拒单、受阻和超时都保留在逐局摘要中。
 
 ## 第二轮方向检查
 
-[首轮提交](https://github.com/Halo103109/AOE2_BOT/tree/900733aa7f34ce1c6ffc2e143a08343d07b56c14) · [新内置参数摘要](../experiments/matches/reference-02.json) · [新本机参数摘要](../experiments/matches/castle-02.json) · [方向回归](../sim/tests/test_symmetry.py)
+[首轮提交](https://github.com/Halo103109/AOE2_BOT/tree/900733aa7f34ce1c6ffc2e143a08343d07b56c14) · [新内置参数摘要](../experiments/matches/reference-02.json) · [新本机参数摘要](../experiments/matches/castle-02.json) · [方向回归](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_symmetry.py)
 
 相同配置、种子和时限，双方分别独立运行。起始朝向加入席位配置，选址、扩张点、新单位出口、等长路线、相撞分离、搜索目标以各自朝向处理横向平局。对齐到细分的二进制位置，明确整数横坐标落在相邻哪一格。每条事件先恢复横向坐标再保留六位小数，使用同一顺序核对全局日志。另外单独比较终局状态与玩家报表。第一轮之后也修正了视野和沿岸限制，不能把每局胜方变化都归于方向。
 

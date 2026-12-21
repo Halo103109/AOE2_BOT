@@ -1,6 +1,6 @@
 # 研究与生产花费、计时实际口径与最小反例
 
-对应独立核对测试：[sim/tests/test_research_clock.py](../sim/tests/test_research_clock.py)（使用人工可算合成 `Rules` 与 `sim/reference.json`、`sim/standard.json` 公开配置）。
+对应独立核对测试：[sim/tests/test_research_clock.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_research_clock.py)（使用人工可算合成 `Rules` 与 `sim/reference.json`、`sim/standard.json` 公开配置）。
 
 ## 实际口径
 

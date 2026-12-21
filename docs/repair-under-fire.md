@@ -1,6 +1,6 @@
 # 建造维修与交战同拍边界核验记录
 
-对应独立离线测试：[test_repair_under_fire.py](../sim/tests/test_repair_under_fire.py)（基于 `sim/standard.json` 与真实 `World` 逐拍校验，不代表决定版实机参数或胜率）。
+对应独立离线测试：[test_repair_under_fire.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_repair_under_fire.py)（基于 `sim/standard.json` 与真实 `World` 逐拍校验，不代表决定版实机参数或胜率）。
 
 ## 已核验的高风险组合
 
@@ -26,7 +26,7 @@
 
 ### 现象与根因
 
-在 [sim/construction.py](../sim/construction.py#L508-L511) 中，当修理达到满血（`finishing=True`）时，引擎立即弹出 `self._repair[host.id]` 账本并仅将**当前完成者 `u`** 置为 `idle`，未同步将本拍先前已参与修理该目标的其余工人（`ledger.workers`）置为 `idle`：
+在 [sim/construction.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/construction.py#L508-L511) 中，当修理达到满血（`finishing=True`）时，引擎立即弹出 `self._repair[host.id]` 账本并仅将**当前完成者 `u`** 置为 `idle`，未同步将本拍先前已参与修理该目标的其余工人（`ledger.workers`）置为 `idle`：
 
 - 若**第 1 名**工人（`va`）先触达满血，同拍后执行的第 2 名工人（`vb`）会在 `combat.resolve()` 之前命中 `host.hp >= target.hp - 1e-9` 一并转 `idle`；同拍战损发生后次拍无人继续修理。
 - 若**第 2 名**工人（`vb`）触达满血，`va` 在本拍已执行完毕而保留 `repair` 指令；若同拍 `combat.resolve()` 立即对该建筑造成伤害，则次拍 `va` 不会看到满血，而是自动沿用 `repair` 并**重建全新 `_RepairLedger`**，在总修血远不足 1 单位资源覆盖量时触发**第 2 次向上取整扣费**（同时 `vb` 保持 `idle`）。
@@ -71,7 +71,7 @@ for label, start_hp in (("va_finishes_first", 548.0), ("vb_finishes_second", 546
 
 ### 附注：统一修满停工修复与模拟引擎约定
 
-- **修复方案**（[sim/construction.py](../sim/construction.py)）：在 `Construction._finish_repair(w, host, moves)` 中统一处理修满收尾——目标达到满血（`finishing=True`，以及进入 `plan()` 时已达满血或 `missing <= 0`）时，立即弹出 `self._repair[host.id]` 账本，并仅在该完成时刻将所有仍指向该目标的同席 `repair` 工人（含本拍已执行过回血或已写入 `moves` 的在途步行工人，以及本拍尚未轮到的同目标工人）同步置为 `idle`，同时撤销其本拍挂起的 `moves` 移动项。
+- **修复方案**（[sim/construction.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/construction.py)）：在 `Construction._finish_repair(w, host, moves)` 中统一处理修满收尾——目标达到满血（`finishing=True`，以及进入 `plan()` 时已达满血或 `missing <= 0`）时，立即弹出 `self._repair[host.id]` 账本，并仅在该完成时刻将所有仍指向该目标的同席 `repair` 工人（含本拍已执行过回血或已写入 `moves` 的在途步行工人，以及本拍尚未轮到的同目标工人）同步置为 `idle`，同时撤销其本拍挂起的 `moves` 移动项。
 - **隔离与复杂度边界**：
   - 仅在修满完成时刻清理关联同席工人，**不做逐拍全表扫描**；未满目标与普通修理拍不触发扫描。
   - 对同席其他修理目标及其账本、未满目标、修理途中受损、工人已改派的其他在途命令、其他单位与地图的寻路缓存（`path` / `path_goal` / `routes.revision`）以及多人向上取整材料结算均不产生影响。
@@ -80,4 +80,4 @@ for label, start_hp in (("va_finishes_first", 548.0), ("vb_finishes_second", 546
   - 单拍阶段顺序固定为：`issue()` -> `plan()`（修理与移动规划）-> `combat.move()` -> `combat.release()` -> `combat.resolve()`。
   - 目标修满即结束该目标的本轮修理并令同席关联修理工人全部回空闲；同拍后到的战斗伤害不会自动延续或重开已结束的修理账本。
   - 多人修理的递减速率（`repair_extra_worker_rate`）与按轮次向上取整扣费（每轮独立 `_RepairLedger` 累计 `ceil(acc) - paid`，修满或目标死亡时清账）属于模拟引擎的统一抽象约定。
-- **回归验证**：上述最小复现两种初血及互换工人顺序现均输出一致的 `t1=(546.0, 9, 'idle', 'idle', 1, 1)`、`t2=(546.0, 9, 'idle', 'idle', 1, 1)`；完整隔离与回归用例见 [test_repair_finish.py](../sim/tests/test_repair_finish.py)。
+- **回归验证**：上述最小复现两种初血及互换工人顺序现均输出一致的 `t1=(546.0, 9, 'idle', 'idle', 1, 1)`、`t2=(546.0, 9, 'idle', 'idle', 1, 1)`；完整隔离与回归用例见 [test_repair_finish.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_repair_finish.py)。

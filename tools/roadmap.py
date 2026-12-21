@@ -83,6 +83,14 @@ def ready(tasks, current, mode):
 def render(plan, events, root=ROOT):
     tasks = index(plan)
     current = replay(tasks, events, root)
+    # Validate evidence on disk first. GitHub cannot follow a path through a gitlink.
+    manifest = root / 'experiments/simulator-source.json'
+    sim_prefix = ''
+    if manifest.is_file():
+        commit = json.loads(manifest.read_bytes())['commit']
+        if not isinstance(commit, str) or not re.fullmatch('[a-f0-9]{40}', commit):
+            raise ValueError('invalid simulator source commit')
+        sim_prefix = f'https://github.com/Halo103109/AOE2_sim/blob/{commit}/'
     counts = Counter(e['state'] for e in current.values())
     day = events[-1]['date'] if events else '暂无记录'
     lines = [
@@ -133,7 +141,10 @@ def render(plan, events, root=ROOT):
             needs = '、'.join(waiting(item, current)) or '—'
             note = f'{event["date"]} {event["note"]}' if 'date' in event else '—'
             if 'evidence' in event:
-                note += f' [证据]({event["evidence"]})'
+                proof = event['evidence']
+                if proof.startswith('sim/'):
+                    proof = sim_prefix + proof
+                note += f' [证据]({proof})'
             details.append(f'| {k} | {STATES[event["state"]]} | {MODES[item["mode"]]} | '
                            f'{item["accept"]} | {needs} | {note} |')
     return '\n'.join(lines + details) + '\n'

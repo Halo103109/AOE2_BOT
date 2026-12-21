@@ -1,6 +1,6 @@
 # 采集、转岗和科技效果的边界测试
 
-[工种测试](../tests/test_work_profile_edges.py) · [科技统计](../tests/test_work_census.py) · [开局对账](../sim/tests/test_initial_civ_tech.py) · [数据范围](sim-work.md)
+[工种测试](../tests/test_work_profile_edges.py) · [科技统计](../tests/test_work_census.py) · [开局对账](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_initial_civ_tech.py) · [数据范围](sim-work.md)
 
 三处曾经失败的断言已全部转为常规回归。测试使用公开规则或合成切片。另用本机 Build 188329 的数据检查转换结果，二者均不含实机对局。
 

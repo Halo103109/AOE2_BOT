@@ -84,6 +84,23 @@ class RoadmapTests(unittest.TestCase):
         self.assertEqual(ready(self.tasks, current, 'game'), [])
         self.assertIn('**2/4**', render(sample(), events, self.root))
 
+    def test_simulator_evidence_uses_release_commit_and_local_checks(self):
+        proof = self.root / "sim/example.md"
+        proof.parent.mkdir()
+        proof.write_text("test", encoding="utf8")
+        events = [dict(done('A-01'), evidence='sim/example.md'), done('B-01')]
+        self.assertIn('[证据](sim/example.md)', render(sample(), events, self.root))
+        pin = self.root / 'experiments/simulator-source.json'
+        pin.parent.mkdir()
+        sha = 'a7' * 20
+        pin.write_text(json.dumps({'commit': sha}), encoding='utf8')
+        page = render(sample(), events, self.root)
+        self.assertIn(f'[证据](https://github.com/Halo103109/AOE2_sim/blob/{sha}/sim/example.md)', page)
+        self.assertIn('[证据](proof.md)', page)
+        self.assertEqual(events[0]['evidence'], 'sim/example.md')
+        proof.unlink()
+        self.assertRaises(ValueError, render, sample(), events, self.root)
+
     def test_bad_plan_or_journal(self):
         for changes in [dict(id='A-01'), dict(needs=['A-02']), dict(mode='unknown'),
                         dict(needs=['A-03']), dict(needs=['ZZ-01']), dict(accept='a|b')]:

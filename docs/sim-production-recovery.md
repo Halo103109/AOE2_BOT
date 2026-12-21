@@ -1,6 +1,6 @@
 # 升级未完成时怎样继续生产
 
-[生产逻辑](../sim/settlement.py) · [局部回归](../sim/tests/test_production_recovery.py) · [原整局测试](../sim/tests/test_progression_match.py)
+[生产逻辑](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/settlement.py) · [局部回归](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_production_recovery.py) · [原整局测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_progression_match.py)
 
 公开合成场景中，席位 2 无法建造马厩、房屋、磨坊和普通营地。在种子 19 下，旧版于第 1,588 秒进入城堡时代，开始时只剩 18 食物。补村民与存升代费用使兵营没能完成需要 160 食物、90 黄金的 `pikes` 研究。生产计划只尝试升级后的单位，错过可以按正常价格训练的长矛兵与弓兵。直到第 2,600 秒只产出了不消耗食物的冲车。
 

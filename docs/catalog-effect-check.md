@@ -1,6 +1,6 @@
 # 规则目录效果映射合成核对说明
 
-对应测试：[test_catalog_effect_roundtrip.py](../tests/test_catalog_effect_roundtrip.py) · 相关实现：[sim_catalog_effects.py](../tools/sim_catalog_effects.py)、[sim_catalog.py](../tools/sim_catalog.py)、[civilizations.py](../sim/civilizations.py)
+对应测试：[test_catalog_effect_roundtrip.py](../tests/test_catalog_effect_roundtrip.py) · 相关实现：[sim_catalog_effects.py](../tools/sim_catalog_effects.py)、[sim_catalog.py](../tools/sim_catalog.py)、[civilizations.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/civilizations.py)
 
 本说明记录完全离线的合成 cache 片段如何串联 `catalog.convert` -> `catalog.validate` -> `Rules.from_dict` -> `derive`，将映射后的实际派生数值与手算结果核对，不依赖本机 `build/` 目录或游戏安装。
 

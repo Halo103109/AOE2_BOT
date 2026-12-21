@@ -1,6 +1,6 @@
 # 独立模拟器离线包
 
-[打包与校验工具](../tools/sim_bundle.py) · [离线测试](../tests/test_sim_bundle.py) · [模拟器说明](../sim/README.md)
+[打包与校验工具](../tools/sim_bundle.py) · [离线测试](../tests/test_sim_bundle.py) · [模拟器说明](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md)
 
 本工具仅用 Python 3.11+ 标准库，从当前仓库版本控制下的 `sim/` 生成可直接解压运行、同输入字节一致的独立 ZIP 离线包，并支持按实际内容、包内清单与本地受跟踪源做一致性校验。
 

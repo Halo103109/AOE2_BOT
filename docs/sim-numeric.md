@@ -1,6 +1,6 @@
 # 本机规则怎样进入模拟器
 
-[来源核验](sim-data.md) · [常规目录](sim-catalog.md) · [核对程序](../tools/sim_numeric_audit.py) · [公开计数](../experiments/catalog/numeric-audit-v1.json) · [负例测试](../tests/test_sim_numeric_audit.py) · [观察室](../sim/viewer.md)
+[来源核验](sim-data.md) · [常规目录](sim-catalog.md) · [核对程序](../tools/sim_numeric_audit.py) · [公开计数](../experiments/catalog/numeric-audit-v1.json) · [负例测试](../tests/test_sim_numeric_audit.py) · [观察室](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer.md)
 
 **游戏文件的数值、转换后的可运行参数和一局实际发生的结果分别核对。** `genieutils-py` 用来读取本机数据。路径规划、视野、同拍裁决和战斗由本项目的 Python 与可选 Rust 内核计算。常规档使用已映射的对象和研究，无法凭安装文件还原全部引擎行为。
 
@@ -41,7 +41,7 @@
 
 ## 复现
 
-在已有本机缓存和匹配版本的目录中，从仓库根目录运行。第一条核对安装文件，第二条核对转换结果，第三条独立比较数值，最后执行含篡改字段的回归测试。只有合成测试和公开计数不依赖本机数据。复算陆地对照的两条命令见[查看器](../sim/viewer.md)。
+在已有本机缓存和匹配版本的目录中，从仓库根目录运行。第一条核对安装文件，第二条核对转换结果，第三条独立比较数值，最后执行含篡改字段的回归测试。只有合成测试和公开计数不依赖本机数据。复算陆地对照的两条命令见[查看器](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer.md)。
 
 ```powershell
 py -3.11 -E -S -B -m tools.sim_data check $game --legacy

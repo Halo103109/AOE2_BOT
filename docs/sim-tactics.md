@@ -1,6 +1,6 @@
 # TACT-01 · 五类战术与无进攻对照
 
-[场景工厂](../tools/sim_tactics.py) · [回归测试](../tests/test_sim_tactics.py) · [模拟器](../sim/README.md) · [本机参数](sim-profile.md)
+[场景工厂](../tools/sim_tactics.py) · [回归测试](../tests/test_sim_tactics.py) · [模拟器](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md) · [本机参数](sim-profile.md)
 
 场景从一段已布置好基地的局部对局开始，固定观察 180 游戏秒。每对的初态用 `World.checksum()` 核对。威胁分支与对照分支共享兵力、库存、席位、地形、出生点和随机种子。防守方默认采集，并在第 20 秒派出侦察骑兵。脚本在同一模拟内核中下达移动、建造、协建、驻军、生产和攻击订单，付费、排队、路径与伤害由内核处理。
 

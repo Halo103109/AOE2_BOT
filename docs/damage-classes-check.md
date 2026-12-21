@@ -1,6 +1,6 @@
 # 战斗加成与护甲类别核对记录
 
-本记录对应独立离线测试 [test_damage_classes_match.py](../sim/tests/test_damage_classes_match.py)，仅核实当前模拟器（[combat.py](../sim/combat.py)、[rules.py](../sim/rules.py)、[civilizations.py](../sim/civilizations.py)、[world.py](../sim/world.py)、[economy.py](../sim/economy.py)）对多伤害类别与科技/驻军边界的执行一致性。所有用例均使用手算合成规则，**不代表决定版实机伤害或胜率准确**。
+本记录对应独立离线测试 [test_damage_classes_match.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_damage_classes_match.py)，仅核实当前模拟器（[combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py)、[rules.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/rules.py)、[civilizations.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/civilizations.py)、[world.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/world.py)、[economy.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/economy.py)）对多伤害类别与科技/驻军边界的执行一致性。所有用例均使用手算合成规则，**不代表决定版实机伤害或胜率准确**。
 
 ## 核实结论
 

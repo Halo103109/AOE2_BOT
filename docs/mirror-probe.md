@@ -7,7 +7,7 @@
 ## 核查基线与输入
 
 - 代码基准：`origin/main`（`bc09386`），纯 Python 3.11+ 标准库离线运行。
-- 构造入口：`sim.match.setup`，规则 [sim/standard.json](../sim/standard.json)（指纹 `24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583`），开局 [sim/combined.json](../sim/combined.json)（摘要 `d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb`）。
+- 构造入口：`sim.match.setup`，规则 [sim/standard.json](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/standard.json)（指纹 `24ddde3f958eca968e93975b2f2f37be3dfd255d7c7562459f721c00cb6d9583`），开局 [sim/combined.json](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combined.json)（摘要 `d536ca1564b378468a8ea1cb14224ecc1826b6bacf3e6db9d5f5483edd61cddb`）。
 - 主场景：`seed=17`、`terrain="open"`、`teams=(None, None)`、默认策略 `("balanced", "balanced")`、`limit_s=4200`（`hz=2`、`interval=3`、地图 `68×68`）。
 - 备选场景：当主场景未检出实质差异时，`--case auto` 自动回退至同种子开地三人 FFA（`teams=(None, None, None)`、`strategies=("balanced", "rush", "boom")`）。本轮主场景已直接复现，未触发回退。
 
@@ -34,8 +34,8 @@
 
 ## 根因倒追与后续扩散
 
-1. **地形本身严格镜像**：[sim/landscape.py](../sim/landscape.py) 在镜像时对高程数组整行反转，农田 `8589934658` 的 2×2 占地高程在两方向严格互为镜像（forward 为 `[(42,34)=2, 其余=1]`，mirrored 为 `[(25,34)=2, 其余=1]`）。
-2. **偶数占地中心落在整数横坐标，触发 `floor(x)` 单边偏置**：所有偶数占地建筑（`footprint` 为 2 或 4，如 `farm`、`house`、`mill`、`town_center`、`gate` 等）的中心横坐标都是精确整数（此处 `43.0` 与 `68 - 43.0 = 25.0`）。[sim/battlefield.py](../sim/battlefield.py) 的 `Battlefield.adjust()` 通过 [sim/map.py](../sim/map.py) 的 `Grid.elevation(point)` 以单点 `heights[floor(y)][floor(x)]` 读取高程。在整数 `x` 上，`floor(43.0) = 43` 与 `floor(25.0) = 25` 都偏向世界坐标 `+x` 一侧，而不是互为镜像格（`43` 的镜像格是 `68 - 1 - 43 = 24`，`25` 实际对应 forward 的 `42`）。
+1. **地形本身严格镜像**：[sim/landscape.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/landscape.py) 在镜像时对高程数组整行反转，农田 `8589934658` 的 2×2 占地高程在两方向严格互为镜像（forward 为 `[(42,34)=2, 其余=1]`，mirrored 为 `[(25,34)=2, 其余=1]`）。
+2. **偶数占地中心落在整数横坐标，触发 `floor(x)` 单边偏置**：所有偶数占地建筑（`footprint` 为 2 或 4，如 `farm`、`house`、`mill`、`town_center`、`gate` 等）的中心横坐标都是精确整数（此处 `43.0` 与 `68 - 43.0 = 25.0`）。[sim/battlefield.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/battlefield.py) 的 `Battlefield.adjust()` 通过 [sim/map.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/map.py) 的 `Grid.elevation(point)` 以单点 `heights[floor(y)][floor(x)]` 读取高程。在整数 `x` 上，`floor(43.0) = 43` 与 `floor(25.0) = 25` 都偏向世界坐标 `+x` 一侧，而不是互为镜像格（`43` 的镜像格是 `68 - 1 - 43 = 24`，`25` 实际对应 forward 的 `42`）。
 3. **高地系数在混合高程建筑上分叉**：农田跨过高程 1 与高程 2 的坡线，导致 `Battlefield.adjust()` 读出 forward 目标高程 `1`（高差 `2 - 1 = +1`，套用 `high_multiplier = 1.15`，伤害 `11 × 1.15 = 12.65`），而 mirrored 读出目标高程 `2`（高差 `2 - 2 = 0`，伤害 `11`）。此前第 5009–5056 拍弩手多次命中同一农田却未分叉，是因为那些弩手站在高程 `0`，无论目标高程是 `1` 还是 `2`，高差均小于 0，统一套用 `low_multiplier = 0.85`（`5.1` 伤害）。
 4. **后续级联到战损与驻军计数**：由于正向每击多 1.65 伤害，农田 `8589934658` 在正向提前于第 5070 拍（2535.0 秒）被毁，同拍决策中席位 1 的 4 名弩手立即改换攻击目标，反向仍在攻击残血农田；此后战斗节奏逐步错位，整局至 4200 秒结束时演变为开火次数（`5906` 对 `11799`）及城镇中心驻军进出次数（`boarded`/`unloaded` 为 `164` 对 `123`）等宏观计数差异。
 
@@ -64,7 +64,7 @@ python3 -m unittest tests.test_sim_mirror_probe -v
 
 ### 取样修复与未标定说明
 
-- 在 [sim/battlefield.py](../sim/battlefield.py) 的 `_elevation_at(grid, point)` 中，保留 `Grid` 的通行、落点、视野与 `Grid.elevation(point)` 原始行为不变；当连续坐标的 `x` 或 `y` 恰落在地图内部整数边界（`x == floor(x)` 且 `floor(x) > 0`，或 `y == floor(y)` 且 `floor(y) > 0`）时，对几何中心相邻的对称格子（2 格或 4 格）高程求算术平均。
+- 在 [sim/battlefield.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/battlefield.py) 的 `_elevation_at(grid, point)` 中，保留 `Grid` 的通行、落点、视野与 `Grid.elevation(point)` 原始行为不变；当连续坐标的 `x` 或 `y` 恰落在地图内部整数边界（`x == floor(x)` 且 `floor(x) > 0`，或 `y == floor(y)` 且 `floor(y) > 0`）时，对几何中心相邻的对称格子（2 格或 4 格）高程求算术平均。
 - 该规则同时用于 `Battlefield.adjust()` 中的攻击方与目标地势计算，并满足：
   - 2×2、4×4 等偶数占地建筑（几何中心为整数）以及恰好落在整数坐标上的移动单位，在水平、垂直与两轴镜像下取样结果一致；
   - 1×1、3×3 等奇数占地建筑中心、普通非整数地面、地图边缘、无高度场旧网格以及关闭 `elevation` 时的行为保持不变。
@@ -86,8 +86,8 @@ python3 -m unittest tests.test_sim_mirror_probe -v
 
 ## 走位半刻度舍入修复与 FFA 复测
 
-- **根因与最小修复**：`ffa` 第 5216 拍超差最早源于第 5179 拍长枪兵 `4294967404`（地图宽 74）从 `(53.149387527257204, 17.1869622990489)`（反向 `20.850612472742796`）向 `(54.5, 17.5)` 前进 0.5 格。旧算式直接将 `dx * ratio` 加到不同量级的绝对坐标 `u.x`，乘 `2^28` 后两方向小数分别为 `.5` 与 `.500001`，在 `_steering` 量化时产生 `2^-28` 最小刻度差并在后续软接触中放大。在 [sim/combat.py](../sim/combat.py) 的 `travel` 中新增 `_step_x`：仅对有朝向（`axis != 0`）、`u.x` 位于 `2^-28` 固定点格上且局部增量 `axis * (dx * ratio) * 2^28` 落在半刻度容带 `ulp(float(width)) * 2^28` 内的提案，先在共同局部参考系 `round(local)` 后叠加到 `u.x`（若落到整格边则按 `axis / 2^28` 偏移）；其余提案、无朝向单位、非网格起点及原生 `native` 路径均保持不变。
-- **回归测试**：新增 [sim/tests/test_travel_mirror.py](../sim/tests/test_travel_mirror.py)，固定第 5179 拍精确反例（证明旧算式失配、新实现双侧物理一致），并覆盖正反向半刻度、非半刻度保原、无朝向与非网格起点、墙体障碍与地图边界、贴身软接触及纯移动落点。
+- **根因与最小修复**：`ffa` 第 5216 拍超差最早源于第 5179 拍长枪兵 `4294967404`（地图宽 74）从 `(53.149387527257204, 17.1869622990489)`（反向 `20.850612472742796`）向 `(54.5, 17.5)` 前进 0.5 格。旧算式直接将 `dx * ratio` 加到不同量级的绝对坐标 `u.x`，乘 `2^28` 后两方向小数分别为 `.5` 与 `.500001`，在 `_steering` 量化时产生 `2^-28` 最小刻度差并在后续软接触中放大。在 [sim/combat.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combat.py) 的 `travel` 中新增 `_step_x`：仅对有朝向（`axis != 0`）、`u.x` 位于 `2^-28` 固定点格上且局部增量 `axis * (dx * ratio) * 2^28` 落在半刻度容带 `ulp(float(width)) * 2^28` 内的提案，先在共同局部参考系 `round(local)` 后叠加到 `u.x`（若落到整格边则按 `axis / 2^28` 偏移）；其余提案、无朝向单位、非网格起点及原生 `native` 路径均保持不变。
+- **回归测试**：新增 [sim/tests/test_travel_mirror.py](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_travel_mirror.py)，固定第 5179 拍精确反例（证明旧算式失配、新实现双侧物理一致），并覆盖正反向半刻度、非半刻度保原、无朝向与非网格起点、墙体障碍与地图边界、贴身软接触及纯移动落点。
 - **整局复测结果**（纯 Python、`standard.json` + `combined.json`、`seed=17`、`open`、`limit_s=4200`、`pos_tol=1e-5`）：
   - `python3 -m tools.sim_mirror_probe --case ffa --max-wall-s 400 --json`：`status=matched`，完整跑至正常终局 **第 5668 拍（2834.0 秒）**，`elapsed=230.999s`，`max_pos_error=0.0`。
   - `python3 -m tools.sim_mirror_probe --case primary --max-wall-s 300 --json`：`status=matched`，完整跑至正常终局 **第 7815 拍（3907.5 秒）**，`elapsed=125.875s`，`max_pos_error=0.0`。

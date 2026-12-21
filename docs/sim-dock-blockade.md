@@ -1,6 +1,6 @@
 # 封锁下造船出港、人口与未出港船只账目核验
 
-[核验测试](../sim/tests/test_dock_blockade.py) · [经济与生产](../sim/economy.py) · [水域靠泊与交货](../sim/dropoff.py) · [寻路与出港格](../sim/map.py) · [对账汇总](../sim/accounting.py) · [世界内核](../sim/world.py)
+[核验测试](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/tests/test_dock_blockade.py) · [经济与生产](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/economy.py) · [水域靠泊与交货](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py) · [寻路与出港格](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/map.py) · [对账汇总](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/accounting.py) · [世界内核](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/world.py)
 
 本核验使用仓库内置公开规则（`Rules.load()`，即 `sim/reference.json`）与真实 `World` 接口，在离线标准库环境下核对码头水面出港、进港驻扎、人口预留、事件与 `accounting.summarize()` 对账结果。以下相邻泊位与局部水域可通行规则均为**离线模拟器约定（待实机校准）**，不声称等同实机规则或实机胜率。
 

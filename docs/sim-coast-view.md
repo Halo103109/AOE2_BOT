@@ -1,8 +1,8 @@
 # 岸堡堵港五阶段二维观察室复盘导出
 
-[导出工具](../tools/sim_coast_view.py) · [单元测试](../tests/test_sim_coast_view.py) · [连续海战基准](sim-coast-chain.md) · [二维观察室](../sim/viewer.md)
+[导出工具](../tools/sim_coast_view.py) · [单元测试](../tests/test_sim_coast_view.py) · [连续海战基准](sim-coast-chain.md) · [二维观察室](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer.md)
 
-本工具将 [`tools/sim_coast_chain.py`](../tools/sim_coast_chain.py) 的五阶段连续海战基准直接接入现有 [`sim.viewer`](../sim/viewer/__init__.py) 离线 HTML 页面，仅使用仓库公开合成规则（`sim/reference.json`）与 Python 3.11+ 标准库，不新增前端，不依赖冻结私有数据、外部脚本、网络或浏览器。
+本工具将 [`tools/sim_coast_chain.py`](../tools/sim_coast_chain.py) 的五阶段连续海战基准直接接入现有 [`sim.viewer`](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer/__init__.py) 离线 HTML 页面，仅使用仓库公开合成规则（`sim/reference.json`）与 Python 3.11+ 标准库，不新增前端，不依赖冻结私有数据、外部脚本、网络或浏览器。
 
 > 所有单位参数与策略均为**离线研究代理（未经实机校准）**；导出页面仅用于复盘模拟过程，不代表实机平衡或强度结论。生成的 `.html` 属于本地离线产物，**不要提交到仓库**。
 
