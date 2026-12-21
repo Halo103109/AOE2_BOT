@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FORMAT = "sim.bundle.v1"
 MANIFEST = "sim-bundle.json"
 PREFIX = "sim"
+SOURCE_META_PATH = "experiments/simulator-source.json"
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 FIXED_MODE = 0o100644 << 16
 COMPRESS_LEVEL = 9
@@ -25,6 +26,22 @@ ALLOWED_SUFFIXES = frozenset(
     {".py", ".json", ".md", ".txt", ".html", ".css", ".js", ".mjs", ".svg", ".rs", ".toml"}
 )
 ALLOWED_NAMES = frozenset({".gitignore"})
+ALLOWED_UNTRACKED_CACHE_DIRS = frozenset(
+    {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".cache", "target"}
+)
+ALLOWED_UNTRACKED_CACHE_SUFFIXES = (".pyc", ".pyo", ".pyd")
+_GIT_ENV_STRIP = frozenset(
+    {
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_COMMON_DIR",
+        "GIT_SUPER_PREFIX",
+        "GIT_PREFIX",
+    }
+)
 FORBIDDEN_SEGMENTS = frozenset(
     {
         ".git",
@@ -100,10 +117,12 @@ class SourceSnapshot:
 
 
 def _run_git(root: Path, *args: str) -> bytes:
+    env = {k: v for k, v in os.environ.items() if k not in _GIT_ENV_STRIP}
     proc = subprocess.run(
         ["git", "-C", str(root), *args],
         capture_output=True,
         check=False,
+        env=env,
     )
     if proc.returncode != 0:
         detail = proc.stderr.decode("utf-8", errors="replace").strip() or f"exit {proc.returncode}"
@@ -190,8 +209,275 @@ def _read_regular_file(root_resolved: Path, rel: str, parts: tuple[str, ...]) ->
     return cur.read_bytes()
 
 
+def _parse_stage_entries(raw_stage: bytes) -> list[tuple[str, str, str, str]]:
+    entries: list[tuple[str, str, str, str]] = []
+    for item in raw_stage.split(b"\x00"):
+        if not item:
+            continue
+        meta_raw, sep, path_raw = item.partition(b"\t")
+        if not sep:
+            raise BundleError("malformed git ls-files -s output")
+        try:
+            meta = meta_raw.decode("ascii", errors="strict").split(" ")
+        except UnicodeDecodeError as exc:
+            raise BundleError("malformed git index metadata") from exc
+        if len(meta) != 3:
+            raise BundleError("malformed git index metadata")
+        mode, oid, stage = meta
+        rel = _decode_path(path_raw)
+        if not HEX40_RE.fullmatch(oid):
+            raise BundleError(f"invalid git index object id for {rel}")
+        if stage != "0":
+            raise BundleError(f"unmerged git index entry not allowed: {rel}")
+        entries.append((mode, oid, stage, rel))
+    return entries
+
+
+def _parse_single_ls_tree(raw: bytes, expected_path: str) -> tuple[str, str, str]:
+    items = [item for item in raw.split(b"\x00") if item]
+    if len(items) != 1:
+        raise BundleError(f"missing or unexpected HEAD:{expected_path} tree entry")
+    meta_raw, sep, path_raw = items[0].partition(b"\t")
+    if not sep:
+        raise BundleError(f"malformed git ls-tree output for {expected_path}")
+    try:
+        meta = meta_raw.decode("ascii", errors="strict").split(" ")
+    except UnicodeDecodeError as exc:
+        raise BundleError(f"malformed git ls-tree metadata for {expected_path}") from exc
+    if len(meta) != 3:
+        raise BundleError(f"malformed git ls-tree metadata for {expected_path}")
+    mode, obj_type, oid = meta
+    rel = _decode_path(path_raw)
+    if rel != expected_path:
+        raise BundleError(f"unexpected HEAD tree path {rel!r} (expected {expected_path!r})")
+    if not HEX40_RE.fullmatch(oid):
+        raise BundleError(f"invalid HEAD object id for {expected_path}: {oid!r}")
+    return mode, obj_type, oid
+
+
+def _load_head_simulator_source(root_resolved: Path) -> tuple[str, str]:
+    raw_tree = _run_git(root_resolved, "ls-tree", "-z", "HEAD", "--", SOURCE_META_PATH)
+    mode, obj_type, blob_oid = _parse_single_ls_tree(raw_tree, SOURCE_META_PATH)
+    if mode == "120000":
+        raise BundleError(f"HEAD:{SOURCE_META_PATH} must not be a symlink")
+    if mode not in ("100644", "100755") or obj_type != "blob":
+        raise BundleError(f"HEAD:{SOURCE_META_PATH} must be a regular blob")
+
+    raw_blob = _run_git(root_resolved, "cat-file", "blob", blob_oid)
+    meta = _loads_no_dups(raw_blob, label=f"HEAD:{SOURCE_META_PATH}")
+    if not isinstance(meta, dict):
+        raise BundleError(f"HEAD:{SOURCE_META_PATH} must be a JSON object")
+    package_commit = meta.get("package_commit")
+    sim_tree = meta.get("sim_tree")
+    if not isinstance(package_commit, str) or not HEX40_RE.fullmatch(package_commit):
+        raise BundleError(f"invalid package_commit in HEAD:{SOURCE_META_PATH}: {package_commit!r}")
+    if not isinstance(sim_tree, str) or not HEX40_RE.fullmatch(sim_tree):
+        raise BundleError(f"invalid sim_tree in HEAD:{SOURCE_META_PATH}: {sim_tree!r}")
+    return package_commit, sim_tree
+
+
+def _check_untracked_cache_entry(sim_dir_resolved: Path, rel: str) -> None:
+    if not rel or "\x00" in rel or "\\" in rel or rel.startswith("/"):
+        raise BundleError(f"unsafe untracked path in sim gitlink: {rel!r}")
+    if rel.endswith("/"):
+        raise BundleError(f"untracked nested repository or directory not allowed in sim gitlink: {rel}")
+    parts = rel.split("/")
+    if any(part in ("", ".", "..", ".git") for part in parts):
+        raise BundleError(f"invalid untracked path in sim gitlink: {rel}")
+
+    cur = sim_dir_resolved
+    for idx, part in enumerate(parts):
+        cur = cur / part
+        try:
+            st = os.lstat(cur)
+        except FileNotFoundError as exc:
+            raise BundleError(f"untracked path missing on disk in sim gitlink: {rel}") from exc
+        if stat.S_ISLNK(st.st_mode):
+            raise BundleError(f"symlink not allowed in sim gitlink: {PREFIX}/{rel}")
+        if idx == len(parts) - 1:
+            if not stat.S_ISREG(st.st_mode):
+                raise BundleError(f"untracked non-regular entry not allowed in sim gitlink: {rel}")
+        elif not stat.S_ISDIR(st.st_mode):
+            raise BundleError(f"invalid parent directory in sim gitlink: {rel}")
+
+    if not cur.resolve().is_relative_to(sim_dir_resolved):
+        raise BundleError(f"untracked path escapes sim gitlink: {rel}")
+
+    lower_parts = [part.lower() for part in parts]
+    in_cache_dir = any(seg in ALLOWED_UNTRACKED_CACHE_DIRS for seg in lower_parts[:-1])
+    is_cache_file = lower_parts[-1].endswith(ALLOWED_UNTRACKED_CACHE_SUFFIXES)
+    if not (in_cache_dir or is_cache_file):
+        raise BundleError(f"untracked file not allowed in sim gitlink: {rel}")
+
+
+def _check_sim_repo_clean(sim_dir_resolved: Path) -> None:
+    raw_status = _run_git(
+        sim_dir_resolved,
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+        "--ignored=no",
+        "--ignore-submodules=none",
+    )
+    tokens = raw_status.split(b"\x00")
+    idx = 0
+    while idx < len(tokens):
+        token = tokens[idx]
+        idx += 1
+        if not token:
+            continue
+        if len(token) < 4 or token[2:3] != b" ":
+            raise BundleError("malformed git status output in sim gitlink")
+        xy = token[:2].decode("ascii", errors="replace")
+        rel = _decode_path(token[3:])
+        if xy == "??":
+            _check_untracked_cache_entry(sim_dir_resolved, rel)
+            continue
+        if "U" in xy or xy in ("AA", "DD"):
+            raise BundleError(f"unmerged git entry not allowed in sim gitlink: {rel}")
+        if "T" in xy:
+            target = sim_dir_resolved / rel
+            try:
+                if stat.S_ISLNK(os.lstat(target).st_mode):
+                    raise BundleError(f"symlink not allowed in sim gitlink: {PREFIX}/{rel}")
+            except OSError:
+                pass
+            raise BundleError(f"tracked file type change not allowed in sim gitlink: {rel}")
+        if "D" in xy:
+            raise BundleError(f"tracked file missing or deleted in sim gitlink: {rel}")
+        raise BundleError(f"uncommitted changes not allowed in sim gitlink: {rel}")
+
+
+def _collect_gitlink_source(
+    root_resolved: Path, parent_commit: str, index_sim_commit: str
+) -> SourceSnapshot:
+    raw_head_sim = _run_git(root_resolved, "ls-tree", "-z", "HEAD", "--", PREFIX)
+    head_mode, head_type, head_sim_commit = _parse_single_ls_tree(raw_head_sim, PREFIX)
+    if head_mode != "160000" or head_type != "commit":
+        raise BundleError(f"HEAD:{PREFIX} is not a gitlink commit")
+    if head_sim_commit != index_sim_commit:
+        raise BundleError(
+            f"parent HEAD:{PREFIX} ({head_sim_commit}) does not match index ({index_sim_commit})"
+        )
+
+    meta_commit, meta_tree = _load_head_simulator_source(root_resolved)
+    if meta_commit != head_sim_commit:
+        raise BundleError(
+            f"HEAD:{SOURCE_META_PATH} package_commit ({meta_commit}) does not match "
+            f"HEAD:{PREFIX} ({head_sim_commit})"
+        )
+
+    sim_dir = root_resolved / PREFIX
+    try:
+        sim_st = os.lstat(sim_dir)
+    except FileNotFoundError as exc:
+        raise BundleError(f"{PREFIX} gitlink directory is missing or uninitialized") from exc
+    if stat.S_ISLNK(sim_st.st_mode):
+        raise BundleError(f"symlink not allowed: {PREFIX}")
+    if not stat.S_ISDIR(sim_st.st_mode):
+        raise BundleError(f"{PREFIX} gitlink path is not a directory")
+    sim_dir_resolved = sim_dir.resolve()
+    if sim_dir_resolved != sim_dir or not sim_dir_resolved.is_relative_to(root_resolved):
+        raise BundleError(f"resolved {PREFIX} gitlink path escapes repository")
+
+    dotgit = sim_dir_resolved / ".git"
+    try:
+        dotgit_st = os.lstat(dotgit)
+    except FileNotFoundError as exc:
+        raise BundleError(f"{PREFIX} gitlink repository is not initialized") from exc
+    if stat.S_ISLNK(dotgit_st.st_mode):
+        raise BundleError(f"symlink not allowed: {PREFIX}/.git")
+    if not (stat.S_ISREG(dotgit_st.st_mode) or stat.S_ISDIR(dotgit_st.st_mode)):
+        raise BundleError(f"invalid {PREFIX}/.git entry")
+
+    inside = _run_git(sim_dir_resolved, "rev-parse", "--is-inside-work-tree").decode("utf-8").strip()
+    if inside != "true":
+        raise BundleError(f"{PREFIX} gitlink is not a working tree")
+    is_bare = _run_git(sim_dir_resolved, "rev-parse", "--is-bare-repository").decode("utf-8").strip()
+    if is_bare != "false":
+        raise BundleError(f"{PREFIX} gitlink must not be a bare repository")
+    sim_toplevel = Path(
+        _run_git(sim_dir_resolved, "rev-parse", "--show-toplevel").decode("utf-8").strip()
+    ).resolve()
+    if sim_toplevel != sim_dir_resolved:
+        raise BundleError(f"{PREFIX} gitlink repository is not initialized at {sim_dir_resolved}")
+
+    parent_git_dir = Path(
+        _run_git(root_resolved, "rev-parse", "--absolute-git-dir").decode("utf-8").strip()
+    ).resolve()
+    sim_git_dir = Path(
+        _run_git(sim_dir_resolved, "rev-parse", "--absolute-git-dir").decode("utf-8").strip()
+    ).resolve()
+    if sim_git_dir == parent_git_dir:
+        raise BundleError(f"{PREFIX} gitlink shares parent git directory")
+
+    sim_head_commit = (
+        _run_git(sim_dir_resolved, "rev-parse", "--verify", "HEAD^{commit}").decode("utf-8").strip()
+    )
+    if not HEX40_RE.fullmatch(sim_head_commit):
+        raise BundleError(f"invalid {PREFIX} HEAD commit: {sim_head_commit!r}")
+    if sim_head_commit != head_sim_commit:
+        raise BundleError(
+            f"{PREFIX} HEAD ({sim_head_commit}) does not match expected commit ({head_sim_commit})"
+        )
+
+    sim_head_tree = (
+        _run_git(sim_dir_resolved, "rev-parse", "--verify", "HEAD^{tree}").decode("utf-8").strip()
+    )
+    if not HEX40_RE.fullmatch(sim_head_tree):
+        raise BundleError(f"invalid {PREFIX} HEAD tree: {sim_head_tree!r}")
+    if sim_head_tree != meta_tree:
+        raise BundleError(
+            f"{PREFIX} HEAD tree ({sim_head_tree}) does not match "
+            f"HEAD:{SOURCE_META_PATH} sim_tree ({meta_tree})"
+        )
+
+    raw_sim_paths = _run_git(sim_dir_resolved, "ls-files", "-z")
+    sim_listed = [_decode_path(item) for item in raw_sim_paths.split(b"\x00") if item]
+    if not sim_listed:
+        raise BundleError(f"no tracked files found in {PREFIX} gitlink repository")
+
+    raw_sim_stage = _run_git(sim_dir_resolved, "ls-files", "-s", "-z")
+    sim_stage_entries = _parse_stage_entries(raw_sim_stage)
+    if len(sim_listed) != len(set(sim_listed)):
+        raise BundleError(f"duplicate entries returned by git ls-files in {PREFIX} gitlink")
+    if len(sim_listed) != len({p.lower() for p in sim_listed}):
+        raise BundleError(f"case-colliding paths in {PREFIX} gitlink")
+
+    staged_sim_paths: list[str] = []
+    for mode, _oid, _stage, sim_rel in sim_stage_entries:
+        if mode == "120000":
+            raise BundleError(f"tracked symlink not allowed: {PREFIX}/{sim_rel}")
+        if mode == "160000":
+            raise BundleError(f"nested gitlink not allowed in {PREFIX}: {sim_rel}")
+        if mode not in ("100644", "100755"):
+            raise BundleError(f"unsupported git index mode {mode} for {PREFIX}/{sim_rel}")
+        staged_sim_paths.append(sim_rel)
+    if sorted(staged_sim_paths) != sorted(sim_listed):
+        raise BundleError(f"git ls-files and index stage listing mismatch in {PREFIX} gitlink")
+
+    entries: list[FileEntry] = []
+    for sim_rel in sorted(sim_listed):
+        rel = f"{PREFIX}/{sim_rel}"
+        parts = validate_relpath(rel)
+        data = _read_regular_file(root_resolved, rel, parts)
+        validate_text_bytes(rel, data)
+        entries.append(
+            FileEntry(
+                path=rel,
+                data=data,
+                sha256=sha256(data).hexdigest(),
+                size=len(data),
+            )
+        )
+
+    _check_sim_repo_clean(sim_dir_resolved)
+    return SourceSnapshot(commit=parent_commit, tracked_changes=False, files=tuple(entries))
+
+
 def collect_source(root: Path = ROOT) -> SourceSnapshot:
-    """Collect and validate all git-tracked files under sim/."""
+    """Collect and validate all git-tracked files under sim/ (or initialized sim gitlink)."""
     root_resolved = Path(root).resolve()
     toplevel = Path(_run_git(root_resolved, "rev-parse", "--show-toplevel").decode("utf-8").strip())
     if toplevel.resolve() != root_resolved:
@@ -205,33 +491,27 @@ def collect_source(root: Path = ROOT) -> SourceSnapshot:
     listed = [_decode_path(item) for item in raw_paths.split(b"\x00") if item]
     if not listed:
         raise BundleError(f"no tracked files found under {PREFIX}/")
+
+    raw_stage = _run_git(root_resolved, "ls-files", "-s", "-z", "--", PREFIX)
+    stage_entries = _parse_stage_entries(raw_stage)
     if len(listed) != len(set(listed)):
         raise BundleError("duplicate entries returned by git ls-files")
     if len(listed) != len({p.lower() for p in listed}):
         raise BundleError("case-colliding paths in git ls-files")
 
-    raw_stage = _run_git(root_resolved, "ls-files", "-s", "-z", "--", PREFIX)
-    staged_paths: list[str] = []
-    for item in raw_stage.split(b"\x00"):
-        if not item:
-            continue
-        meta_raw, sep, path_raw = item.partition(b"\t")
-        if not sep:
-            raise BundleError("malformed git ls-files -s output")
-        meta = meta_raw.decode("ascii", errors="strict").split(" ")
-        if len(meta) != 3:
-            raise BundleError("malformed git index metadata")
-        mode, _oid, stage = meta
-        rel = _decode_path(path_raw)
-        if stage != "0":
-            raise BundleError(f"unmerged git index entry not allowed: {rel}")
+    if sorted(rel for _, _, _, rel in stage_entries) != sorted(listed):
+        raise BundleError("git ls-files and index stage listing mismatch")
+
+    if len(stage_entries) == 1 and stage_entries[0][0] == "160000" and stage_entries[0][3] == PREFIX:
+        return _collect_gitlink_source(root_resolved, commit, stage_entries[0][1])
+
+    for mode, _oid, _stage, rel in stage_entries:
         if mode == "120000":
             raise BundleError(f"tracked symlink not allowed: {rel}")
+        if mode == "160000":
+            raise BundleError(f"unexpected gitlink not allowed: {rel}")
         if mode not in ("100644", "100755"):
             raise BundleError(f"unsupported git index mode {mode} for {rel}")
-        staged_paths.append(rel)
-    if sorted(staged_paths) != sorted(listed):
-        raise BundleError("git ls-files and index stage listing mismatch")
 
     status = _run_git(
         root_resolved, "status", "--porcelain=v1", "-z", "--untracked-files=no", "--", PREFIX
@@ -314,20 +594,23 @@ def build_bundle(output: Path, root: Path = ROOT) -> dict[str, object]:
     }
 
 
-def _loads_no_dups(raw: bytes) -> object:
+def _loads_no_dups(raw: bytes, label: str = "manifest") -> object:
     def hook(pairs: list[tuple[str, object]]) -> dict[str, object]:
         obj: dict[str, object] = {}
         for key, value in pairs:
             if key in obj:
-                raise BundleError(f"duplicate JSON key in manifest: {key!r}")
+                raise BundleError(f"duplicate JSON key in {label}: {key!r}")
             obj[key] = value
         return obj
 
+    def bad_constant(token: str) -> object:
+        raise BundleError(f"invalid JSON constant {token!r} in {label}")
+
     try:
         text = raw.decode("utf-8")
-        return json.loads(text, object_pairs_hook=hook)
+        return json.loads(text, object_pairs_hook=hook, parse_constant=bad_constant)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise BundleError(f"invalid manifest JSON: {exc}") from exc
+        raise BundleError(f"invalid {label} JSON: {exc}") from exc
 
 
 def _parse_manifest(raw: bytes) -> tuple[str, bool, list[dict[str, object]]]:
