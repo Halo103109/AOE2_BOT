@@ -1,0 +1,136 @@
+{
+  "controls": "a7297b8dbd0a7e02405b21a7d5fec9490ac0b07654178a10638341908fb5aaa5",
+  "panels": {
+    "battle": {
+      "final": {
+        "rows": 5813,
+        "sha256": "8ee4fedf605e8acc4c65fd1fc1d2e6bff7eff1570e2795d1f8346cdb65f59c12"
+      },
+      "train": {
+        "rows": 29085,
+        "sha256": "40651cc850755336a85017b7c83e19af21b83a1e882bc1fa4a8558d87ff5e18b"
+      },
+      "validation": {
+        "rows": 5835,
+        "sha256": "5bf0e4edf9fef14f7bdfcfa271d500e817994954a139a413242e5084399e807b"
+      }
+    },
+    "camp": {
+      "final": {
+        "rows": 648,
+        "sha256": "2e6b45ba233cfd22b4ebf0b25db3db1228a01e91851982bda0bccc456fe82692"
+      },
+      "train": {
+        "rows": 3024,
+        "sha256": "266145f11dd5b7283a0ab308ae9ca37915d5e939e033f121a391b11fd5ab51aa"
+      },
+      "validation": {
+        "rows": 648,
+        "sha256": "59b6fd25d9c1b02d3520067e050b6b7c00a0d6e5aa6c53121c27a5f1cf8f0ce9"
+      }
+    }
+  },
+  "schema": "ab.tables.v1",
+  "tables": {
+    "E03": {
+      "final": {
+        "fallback": 0,
+        "matched": 216,
+        "rows": 216
+      },
+      "rules": 63,
+      "sha256": "775774c5edee396872df64f482b60652020941cf8f33e17ce293c7b7027abd92",
+      "source": "ad8520d75eeaadd047c7c5a40b0ff8190635e0c570aad8a73b67a4a4dbba430c",
+      "train": {
+        "fallback": 0,
+        "matched": 1008,
+        "rows": 1008
+      },
+      "validation": {
+        "fallback": 0,
+        "matched": 216,
+        "rows": 216
+      }
+    },
+    "E04": {
+      "final": {
+        "fallback": 0,
+        "matched": 432,
+        "rows": 432
+      },
+      "rules": 83,
+      "sha256": "fd6a21dbb86126c84b5f142a5c15b77027267bfe252e823da276098c1918b875",
+      "source": "611823b3ef1b23771831a323a329b6e0307e836e0d626036d1f9e1e1bae80ad6",
+      "train": {
+        "fallback": 0,
+        "matched": 2016,
+        "rows": 2016
+      },
+      "validation": {
+        "fallback": 0,
+        "matched": 432,
+        "rows": 432
+      }
+    },
+    "cavalry": {
+      "final": {
+        "fallback": 0,
+        "matched": 1990,
+        "rows": 1990
+      },
+      "rules": 23,
+      "sha256": "9c1b470f9d0024667bacdb8e1c00855180a65fa5437f771ac2d5c99325343a9a",
+      "source": "973f3a804bf3b89920209162a7b70b05fb5433492cca1cb2f240640db4dd8e22",
+      "train": {
+        "fallback": 0,
+        "matched": 10012,
+        "rows": 10012
+      },
+      "validation": {
+        "fallback": 0,
+        "matched": 2019,
+        "rows": 2019
+      }
+    },
+    "naval": {
+      "final": {
+        "fallback": 0,
+        "matched": 1797,
+        "rows": 1797
+      },
+      "rules": 26,
+      "sha256": "74c5982647fb59296669cb9da33f343df6dee06852fcd65eeaa730d346a79bde",
+      "source": "d306b0f64e54e39b97f88e22e12e9935c2ccd35c96328c1aa64c4e2afcb0570a",
+      "train": {
+        "fallback": 0,
+        "matched": 8953,
+        "rows": 8953
+      },
+      "validation": {
+        "fallback": 0,
+        "matched": 1815,
+        "rows": 1815
+      }
+    },
+    "siege": {
+      "final": {
+        "fallback": 1,
+        "matched": 2025,
+        "rows": 2026
+      },
+      "rules": 41,
+      "sha256": "dd5c41111735cb645d56c129970ae3c61e4509c60577677030f0a8b342db2ec4",
+      "source": "26c7bbd9c964532c73d418499612826a37bebce914a233712e3eb52002e8bafa",
+      "train": {
+        "fallback": 0,
+        "matched": 10120,
+        "rows": 10120
+      },
+      "validation": {
+        "fallback": 0,
+        "matched": 2001,
+        "rows": 2001
+      }
+    }
+  }
+}

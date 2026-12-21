@@ -49,11 +49,15 @@ def observe(actions):
     common += [f'(up-compare-goal {p}_{axis} c:>= 0)'
                for p in ('vec223', 'vec2Tmp446') for axis in ('x', 'y')]
     parts = []
-    for key, test in threats.items():
-        if actions.get(key) == 'withdraw':
-            parts.append(rule([*common, *test],
-                              [f'(up-get-point-distance vec223 vec2Tmp446 {DISTANCE})']))
-    if parts:
+    enabled = [test for key, test in threats.items() if actions.get(key) == 'withdraw']
+    if enabled:
+        if len(enabled) == 2:
+            tc, (tower, watch) = enabled
+            conditions = [f'(or {tc[0]} (and {tower} {watch}))']
+        else:
+            conditions = enabled[0]
+        parts.append(rule([*common, *conditions],
+                          [f'(up-get-point-distance vec223 vec2Tmp446 {DISTANCE})']))
         # Reset distance every invocation; do not carry the last defense's
         # distance into a second defense with a different range or type.
         parts.insert(0, rule(['(true)'], [put(DISTANCE, -1)]))

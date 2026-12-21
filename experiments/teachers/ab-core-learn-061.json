@@ -1,0 +1,65 @@
+{
+  "actors": {
+    "crowd": {
+      "actions": 5,
+      "inputs": 44,
+      "scale": 1024,
+      "sha256": "6347943066731766adeee80af89b7e7eb472e311832cb5a9b0a1cd07a8b7a3f3"
+    },
+    "general": {
+      "actions": 5,
+      "inputs": 44,
+      "scale": 1024,
+      "sha256": "617453c9a2248060f06d188f5e710fc37a6fa16c9395343417d7fae1ee746673"
+    },
+    "lines": {
+      "actions": 8,
+      "inputs": 75,
+      "scale": 1024,
+      "sha256": "0487543b2b0ca9ea6fc54e9f5a059b089b7a44c04d5eed94c937ae6b162dbeb4"
+    }
+  },
+  "base_rules": 8715,
+  "base_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "base_zip": "57575ef351f1a19fcfbee71795cd3675c5a861059f83b44f4b78b1b108bf0ba8",
+  "extension_sha256": "dc112ccbe7375dd2e1a59cc9cc6dd3841a7f6b4498194773d98526728d284f55",
+  "hooks": [
+    1885,
+    2426,
+    2465,
+    6776
+  ],
+  "inventory": {
+    "elements": 70274,
+    "footprints": {
+      "direct_orders": 276,
+      "direct_rules": 231,
+      "dock_transport_fishing_terms": 103,
+      "goal_math": 4782,
+      "jump_only_action": 1960,
+      "jumps": 3150,
+      "navy_terms": 76,
+      "search": 1641
+    },
+    "full_rules": 385,
+    "max_elements": 32,
+    "remaining": 1047,
+    "rules": 8953
+  },
+  "mod": "AOE2_BOT-Core-Learn-061",
+  "modules": {
+    "clock_target_return": 7,
+    "diplomacy": 29,
+    "reorder": 19,
+    "scoring": 162,
+    "selection": 13,
+    "skip_and_end": 2,
+    "withdrawal": 6
+  },
+  "name": "AB-Core-Learn",
+  "per_sha256": "f881388e25571dce3fa3802083a6a1a6f542281bc7cd77006f6c15c4a2f8a481",
+  "projection": "23c13c0d513ba455d0b47c03cf10ffea7099c3b610e05a3517f0b81b6caa43d8",
+  "schema": "ab.core.learn.v1",
+  "version": "0.6.1",
+  "zip_sha256": "44f6da847efa6f7b0e2051c7c1c31e2933a7ccc4c2e4b18645d5cd885ad776b0"
+}

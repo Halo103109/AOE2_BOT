@@ -1,7 +1,6 @@
 from contextlib import contextmanager
 from hashlib import sha256
-import sys
-import types
+from tools import learned_tree, learned_vm
 import unittest
 from unittest import mock
 
@@ -67,19 +66,18 @@ def _table_stub_run(table, *, features, legal, codes, gate, output):
 
 @contextmanager
 def _inject_stubs(compile_table, run):
-    fake_tree = types.SimpleNamespace(compile_table=compile_table)
-    fake_vm = types.SimpleNamespace(run=run)
-    with mock.patch.dict(
-        sys.modules,
-        {"tools.learned_tree": fake_tree, "tools.learned_vm": fake_vm},
-    ):
+    with mock.patch.object(learned_tree, 'compile_table', compile_table), \
+         mock.patch.object(learned_vm, 'run', run):
         yield
 
 
 class LearnedTableAuditTests(unittest.TestCase):
-    def test_lazy_imports_not_loaded_at_module_import(self):
-        self.assertNotIn("tools.learned_tree", sys.modules)
-        self.assertNotIn("tools.learned_vm", sys.modules)
+    def test_real_compiler_and_vm_at_boundary(self):
+        samples = [({"gold": gold, "wood": 0}, legal)
+                   for gold in (3, 4, 5) for legal in (["raid", "wall"], ["hold"], ["wall"])]
+        result = table_audit.audit(_sample_table(), samples)
+        self.assertEqual((result["rows"], result["matched"], result["fallback"]), (9, 6, 3))
+        self.assertEqual(result["rules"], 3)
 
     def test_matches_priority_and_independent_leaf_fallback(self):
         table = _sample_table()

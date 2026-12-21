@@ -1,0 +1,73 @@
+{
+  "blocked_second_entries": {
+    "8073": [
+      8071
+    ]
+  },
+  "common_tail": {
+    "ideal_net_before_relocation": 7,
+    "length": 8,
+    "starts": [
+      1521,
+      1544
+    ]
+  },
+  "direct_and_return_entries": 2270,
+  "indirect_returns": 130,
+  "literal_next_rule": 572,
+  "repeated_loop": {
+    "estimated_with_shared_exit": 31,
+    "ideal_net_before_relocation": 94,
+    "length": 5,
+    "original_rules": 125,
+    "starts": [
+      461,
+      492,
+      507,
+      625,
+      815,
+      873,
+      1028,
+      1077,
+      4780,
+      4797,
+      4812,
+      4897,
+      4948,
+      5014,
+      5077,
+      5103,
+      5143,
+      5181,
+      5241,
+      5277,
+      5344,
+      5427,
+      5453,
+      5468,
+      5513
+    ]
+  },
+  "review_in_place": [
+    8386,
+    8403,
+    8441,
+    8553
+  ],
+  "schema": "ab.reuse.v1",
+  "signature_source": "ab-core-signatures.csv",
+  "true_noop": {
+    "1062": [
+      1055
+    ],
+    "8386": [],
+    "8403": [],
+    "8441": [],
+    "8464": [
+      8461
+    ],
+    "8553": []
+  },
+  "unexpected_operations": [],
+  "validated_deletions": 0
+}

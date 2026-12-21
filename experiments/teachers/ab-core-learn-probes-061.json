@@ -1,0 +1,172 @@
+{
+  "controls": 11,
+  "defensive": 15,
+  "examples": {
+    "crossbowman": {
+      "after": 38,
+      "before": 7,
+      "changed": true,
+      "pick": "knight",
+      "scores": [
+        5620,
+        1781,
+        -627,
+        1986,
+        3328,
+        -3799,
+        927,
+        -8092
+      ],
+      "veto": false
+    },
+    "knight": {
+      "after": 93,
+      "before": 7,
+      "changed": true,
+      "pick": "pikeman",
+      "scores": [
+        2530,
+        8149,
+        70,
+        -1218,
+        6512,
+        -3022,
+        -2376,
+        -7895
+      ],
+      "veto": false
+    },
+    "rich_against_pikes": {
+      "after": 7,
+      "before": 7,
+      "changed": false,
+      "pick": "knight",
+      "scores": [
+        9490,
+        3463,
+        -2113,
+        -5148,
+        5414,
+        -6182,
+        -214,
+        -14170
+      ],
+      "veto": true
+    }
+  },
+  "layouts": {
+    "a-e-e": {
+      "changed": 160,
+      "choices": {
+        "archer": 16,
+        "crossbowman": 38,
+        "elite_skirmisher": 120,
+        "knight": 710,
+        "pikeman": 270,
+        "skirmisher": 85,
+        "spearman": 144,
+        "wait": 153
+      },
+      "mode": "lines",
+      "rows": 1536,
+      "veto_signals": 562
+    },
+    "e": {
+      "changed": 202,
+      "choices": {
+        "archer": 15,
+        "crossbowman": 42,
+        "elite_skirmisher": 130,
+        "knight": 696,
+        "pikeman": 245,
+        "skirmisher": 98,
+        "spearman": 171,
+        "wait": 139
+      },
+      "mode": "lines",
+      "rows": 1536,
+      "veto_signals": 525
+    },
+    "ea": {
+      "changed": 230,
+      "choices": {
+        "crossbowman": 53,
+        "elite_skirmisher": 104,
+        "knight": 429,
+        "pikeman": 628,
+        "wait": 322
+      },
+      "mode": "general",
+      "rows": 1536,
+      "veto_signals": 318
+    },
+    "ee": {
+      "changed": 239,
+      "choices": {
+        "crossbowman": 46,
+        "elite_skirmisher": 115,
+        "knight": 426,
+        "pikeman": 625,
+        "wait": 324
+      },
+      "mode": "general",
+      "rows": 1536,
+      "veto_signals": 316
+    },
+    "eee": {
+      "changed": 234,
+      "choices": {
+        "crossbowman": 50,
+        "elite_skirmisher": 121,
+        "knight": 455,
+        "pikeman": 621,
+        "wait": 289
+      },
+      "mode": "general",
+      "rows": 1536,
+      "veto_signals": 347
+    },
+    "eeee": {
+      "changed": 225,
+      "choices": {
+        "crossbowman": 12,
+        "elite_skirmisher": 352,
+        "knight": 102,
+        "pikeman": 291,
+        "wait": 779
+      },
+      "mode": "crowd",
+      "rows": 1536,
+      "veto_signals": 75
+    },
+    "eeeeeee": {
+      "changed": 199,
+      "choices": {
+        "crossbowman": 8,
+        "elite_skirmisher": 301,
+        "knight": 105,
+        "pikeman": 316,
+        "wait": 806
+      },
+      "mode": "crowd",
+      "rows": 1536,
+      "veto_signals": 72
+    },
+    "eexan": {
+      "changed": 229,
+      "choices": {
+        "crossbowman": 35,
+        "elite_skirmisher": 105,
+        "knight": 480,
+        "pikeman": 589,
+        "wait": 327
+      },
+      "mode": "general",
+      "rows": 1536,
+      "veto_signals": 366
+    }
+  },
+  "schema": "ab.learn.probes.v1",
+  "seed": 6116,
+  "zip_sha256": "44f6da847efa6f7b0e2051c7c1c31e2933a7ccc4c2e4b18645d5cd885ad776b0"
+}
