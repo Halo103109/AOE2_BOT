@@ -1,0 +1,45 @@
+{
+  "schema": "apprentice.parallel.v1",
+  "topics": [
+    "E03",
+    "E04",
+    "cavalry",
+    "siege",
+    "naval"
+  ],
+  "seeds": [
+    17,
+    41,
+    73
+  ],
+  "hidden": 64,
+  "steps": 1200,
+  "batch": 512,
+  "interval": 40,
+  "checkpoint": 200,
+  "learning_rate": 0.004,
+  "betas": [
+    0.9,
+    0.999
+  ],
+  "epsilon": 1e-8,
+  "compute": "float64",
+  "pilot_steps": 24,
+  "restart_step": 11,
+  "max_group_reweight": 3,
+  "min_recall_support": 5,
+  "selection": "0.5*(group accuracy + macro recall over validation labels with >=5 rows)",
+  "ties": "higher group accuracy, lower loss, earlier step, smaller seed",
+  "numerical_tolerance": 1e-8,
+  "development": {
+    "camp": {
+      "train": "266145f11dd5b7283a0ab308ae9ca37915d5e939e033f121a391b11fd5ab51aa",
+      "validation": "59b6fd25d9c1b02d3520067e050b6b7c00a0d6e5aa6c53121c27a5f1cf8f0ce9"
+    },
+    "battle": {
+      "train": "40651cc850755336a85017b7c83e19af21b83a1e882bc1fa4a8558d87ff5e18b",
+      "validation": "5bf0e4edf9fef14f7bdfcfa271d500e817994954a139a413242e5084399e807b"
+    }
+  },
+  "adoption": "No automatic promotion. Freeze all validation choices before any final panel. Require independent outcome comparisons per topic."
+}

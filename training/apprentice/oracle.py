@@ -101,7 +101,7 @@ def evaluate(model, rows) -> dict:
         weight = {j: exp(logit[j] - top) for j in legal}
         total = fsum(weight.values())
         label = index[row["label"]]
-        losses.append(top + log(total) - logit[label])
+        losses.append((top - logit[label]) + log(total))
         d_h = [0.0] * len(b1)
         for j in legal:
             d = (weight[j] / total - (j == label)) * inv

@@ -78,6 +78,10 @@ class HandComputed(unittest.TestCase):
         m = model([[1]], [0], [[0], [0]], [1000, 1000 + log(3)])
         self.assertAlmostEqual(evaluate(m, [row("hold")])["loss"], log(4), places=9)
 
+    def test_equal_large_legal_logits(self):
+        m = model([[1]], [0], [[0], [0]], [1e25, 1e25])
+        self.assertAlmostEqual(evaluate(m, [row("hold")])["loss"], log(2), places=12)
+
     def test_relu_zero_has_zero_gradient(self):
         m = model([[0]], [0], [[1], [-1]], [0, 0])
         g = evaluate(m, [row("hold")])["gradient"]
