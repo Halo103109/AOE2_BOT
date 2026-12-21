@@ -61,7 +61,9 @@ class NetDataTests(unittest.TestCase):
             self.assertEqual(status(folder)['phase'], 'incomplete')
             for name in ('checkpoint.pt', 'model.json'):
                 (folder / name).write_bytes(b'placeholder')
-            self.assertEqual(status(folder)['selected'], 73)
+            info = status(folder)
+            self.assertEqual(info['phase'], 'unverified')
+            self.assertEqual(info['selected'], 73)
 
     def test_notebook(self):
         self.assertEqual(notebook(), json.loads((ROOT / 'training/net_064.ipynb').read_bytes()))

@@ -1,11 +1,15 @@
 """Build a self-contained Colab notebook from the two audited training sources."""
 import base64
+import errno
 import hashlib
 import json
+import os
 from pathlib import Path
+import stat
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
+TRAIN = ROOT / 'experiments/teachers/ab-net-064-train.json'
 
 
 def code():
@@ -53,9 +57,34 @@ def notebook():
 
 def status(folder):
     """Summarize local Colab output without opening a PyTorch checkpoint."""
-    if folder.name == 'summary.json':
-        folder = folder.parent
-    result = json.loads((folder / 'summary.json').read_bytes())
+    reparse = getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x400)
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_BINARY', 0)
+    def check(st, is_dir=False):
+        if (not (stat.S_ISDIR if is_dir else stat.S_ISREG)(st.st_mode)
+                or getattr(st, 'st_reparse_tag', 0) or (getattr(st, 'st_file_attributes', 0) & reparse)):
+            raise ValueError('expected a regular local path')
+    def open_regular(path):
+        check(os.lstat(path))
+        try:
+            fd = os.open(path, flags)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(f'symlink not allowed: {path.name}') from exc
+            raise
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            raise ValueError(f'not a regular file: {path.name}')
+        return os.fdopen(fd, 'rb')
+
+    folder = Path(folder)
+    folder = folder.parent if folder.name == 'summary.json' else folder
+    check(os.lstat(folder), True)
+    with open_regular(folder / 'summary.json') as stream:
+        if os.fstat(stream.fileno()).st_size > 1 << 20:
+            raise ValueError('oversized summary.json')
+        digests = {'summary.json': hashlib.file_digest(stream, 'sha256').hexdigest()}
+        stream.seek(0)
+        result = json.load(stream)
     identity = result['id']
     run_id = code()[2].split("run_id = '", 1)[1].split("'", 1)[0]
     if (identity[:2] != ['net-contact-v1', run_id] or
@@ -68,11 +97,20 @@ def status(folder):
                                                e['step'], e['seed']))
     if [best['seed'], best['step']] != [result['selected'], result['step']]:
         raise ValueError('selection mismatch')
-    artifacts = all((folder / name).is_file() and (folder / name).stat().st_size
-                    for name in ('checkpoint.pt', 'model.json'))
-    return dict(phase='completed' if artifacts else 'incomplete', step=steps[-1],
-                target=2400, selected=best['seed'], selected_step=best['step'],
-                test=result['test'], linear=result['linear_test'])
+    for name in ('model.json', 'checkpoint.pt'):
+        try:
+            with open_regular(folder / name) as stream:
+                if os.fstat(stream.fileno()).st_size:
+                    digests[name] = hashlib.file_digest(stream, 'sha256').hexdigest()
+        except FileNotFoundError:
+            pass
+    if len(digests) < 3:
+        phase = 'incomplete'
+    else:
+        expected = json.loads(TRAIN.read_bytes())['files']
+        phase = 'completed' if all(digests[n] == expected[n] for n in digests) else 'unverified'
+    return dict(phase=phase, step=steps[-1], target=2400, selected=best['seed'],
+                selected_step=best['step'], test=result['test'], linear=result['linear_test'])
 
 
 if __name__ == '__main__':
