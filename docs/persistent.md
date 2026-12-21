@@ -53,7 +53,8 @@ python -m training.colab_jobs --job ppo-crowd --status <运行目录> --watch 30
 python -m tools.check_studies       # 使用本地 Git 历史复核依赖清单
 python -m tools.check_studies --cpu # 另需 NumPy 和 PyTorch，在全新目录中测试依赖与恢复
 python -m training.studies          # 修改清单后重新生成仓库内的复训笔记本
-python -m tools.training_report    # 从运行索引、评测、曲线和 0.5.5 静态包重建看板
+python -m tools.training_report --check  # 校验已发布的看板，不覆盖文件
+python -m tools.training_report          # 在 data/training/ 下新建本地看板
 ```
 
 ## 早期单种子复验

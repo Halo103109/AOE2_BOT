@@ -1,0 +1,648 @@
+{
+  "schema": "aoes.knight-search.report.v1",
+  "plan": "8b1ba07bcbecc7422bfd0d97601466f7742369efd599b94142b3dca070746faf",
+  "selection": "11509fba475e2eae6acd3a5d60b28a0448604e74c585ed4153bb69d3f142c2f9",
+  "selected": "clone-29",
+  "training": "7343188fc83eafe095039259a6aff31543d43d11faa3fc771c14a0f367401c1b",
+  "release": false,
+  "calibrated": false,
+  "real_game_trials": 0,
+  "phases": {
+    "validation": {
+      "sha256": "0e93398d6d19da49810698e6fadd4864f275eb96963c609e4d486cbeb6763a5c",
+      "groups": 18,
+      "candidate": {
+        "all_withdraw": 0.444444,
+        "never_fired": 0.479424,
+        "orders": 9.210905,
+        "rider_hp": 17.081276,
+        "spear_damage": 8.707819,
+        "tc_received": 8.373457,
+        "utility": 9.117918,
+        "worker_kills": 0.324074
+      },
+      "controls": {
+        "blind": {
+          "utility": {
+            "baseline": -73.32084,
+            "better": "higher",
+            "candidate": 9.117918,
+            "ci95": [
+              79.668026,
+              84.965979
+            ],
+            "delta": 82.438758,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.0,
+            "never_fired": 0.009259,
+            "orders": 6.082305,
+            "rider_hp": 110.529835,
+            "spear_damage": 88.313786,
+            "tc_received": 22.216049,
+            "worker_kills": 0.433128
+          },
+          "delta": {
+            "all_withdraw": 0.444444,
+            "never_fired": 0.470165,
+            "orders": 3.128601,
+            "rider_hp": -93.44856,
+            "spear_damage": -79.605967,
+            "tc_received": -13.842593,
+            "worker_kills": -0.109053
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "clone": {
+          "utility": {
+            "baseline": -9.21631,
+            "better": "higher",
+            "candidate": 9.117918,
+            "ci95": [
+              14.562774,
+              22.195676
+            ],
+            "delta": 18.334228,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.324074,
+            "never_fired": 0.371399,
+            "orders": 8.338477,
+            "rider_hp": 36.951646,
+            "spear_damage": 23.239712,
+            "tc_received": 13.711934,
+            "worker_kills": 0.549383
+          },
+          "delta": {
+            "all_withdraw": 0.12037,
+            "never_fired": 0.108025,
+            "orders": 0.872428,
+            "rider_hp": -19.87037,
+            "spear_damage": -14.531893,
+            "tc_received": -5.338477,
+            "worker_kills": -0.225309
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "manual": {
+          "utility": {
+            "baseline": -6.486114,
+            "better": "higher",
+            "candidate": 9.117918,
+            "ci95": [
+              9.284706,
+              22.735588
+            ],
+            "delta": 15.604033,
+            "layouts_better": 16,
+            "layouts_tied": 0,
+            "layouts_worse": 2
+          },
+          "baseline": {
+            "all_withdraw": 0.188272,
+            "never_fired": 0.458848,
+            "orders": 9.44856,
+            "rider_hp": 18.81893,
+            "spear_damage": 15.559671,
+            "tc_received": 3.259259,
+            "worker_kills": 0.150206
+          },
+          "delta": {
+            "all_withdraw": 0.256173,
+            "never_fired": 0.020576,
+            "orders": -0.237654,
+            "rider_hp": -1.737654,
+            "spear_damage": -6.851852,
+            "tc_received": 5.114198,
+            "worker_kills": 0.173868
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "shuffled": {
+          "utility": {
+            "baseline": -44.54386,
+            "better": "higher",
+            "candidate": 9.117918,
+            "ci95": [
+              41.312081,
+              64.523471
+            ],
+            "delta": 53.661778,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.737654,
+            "never_fired": 0.737654,
+            "orders": 8.219136,
+            "rider_hp": 44.595679,
+            "spear_damage": 42.565844,
+            "tc_received": 2.029835,
+            "worker_kills": 0.002058
+          },
+          "delta": {
+            "all_withdraw": -0.29321,
+            "never_fired": -0.25823,
+            "orders": 0.99177,
+            "rider_hp": -27.514403,
+            "spear_damage": -33.858025,
+            "tc_received": 6.343621,
+            "worker_kills": 0.322016
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "withdraw": {
+          "utility": {
+            "baseline": -0.666667,
+            "better": "higher",
+            "candidate": 9.117918,
+            "ci95": [
+              6.578965,
+              12.79892
+            ],
+            "delta": 9.784585,
+            "layouts_better": 15,
+            "layouts_tied": 0,
+            "layouts_worse": 3
+          },
+          "baseline": {
+            "all_withdraw": 1.0,
+            "never_fired": 1.0,
+            "orders": 7.805556,
+            "rider_hp": 0.493827,
+            "spear_damage": 0.493827,
+            "tc_received": 0.0,
+            "worker_kills": 0.0
+          },
+          "delta": {
+            "all_withdraw": -0.555556,
+            "never_fired": -0.520576,
+            "orders": 1.40535,
+            "rider_hp": 16.587449,
+            "spear_damage": 8.213992,
+            "tc_received": 8.373457,
+            "worker_kills": 0.324074
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        }
+      },
+      "failed": [
+        "tc_received"
+      ],
+      "passed": false,
+      "roots": 1944,
+      "paths": 38880,
+      "direct_replays": 540,
+      "inventory": "011e021f37ca4a8833bdecdac38322b8e4dbf2069a30526a113354cef47867dd",
+      "branch_checks": 36
+    },
+    "final": {
+      "sha256": "23365e3e56c0cc223fa8ba2593361d34dca010f5526719981dd21060d4996d89",
+      "groups": 18,
+      "candidate": {
+        "all_withdraw": 0.444444,
+        "never_fired": 0.487654,
+        "orders": 9.436214,
+        "rider_hp": 18.414609,
+        "spear_damage": 10.320988,
+        "tc_received": 8.093621,
+        "utility": 6.546313,
+        "worker_kills": 0.308642
+      },
+      "controls": {
+        "blind": {
+          "utility": {
+            "baseline": -74.623723,
+            "better": "higher",
+            "candidate": 6.546313,
+            "ci95": [
+              74.759225,
+              86.349436
+            ],
+            "delta": 81.170037,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.0,
+            "never_fired": 0.015432,
+            "orders": 5.957819,
+            "rider_hp": 111.029835,
+            "spear_damage": 87.90535,
+            "tc_received": 23.124486,
+            "worker_kills": 0.42284
+          },
+          "delta": {
+            "all_withdraw": 0.444444,
+            "never_fired": 0.472222,
+            "orders": 3.478395,
+            "rider_hp": -92.615226,
+            "spear_damage": -77.584362,
+            "tc_received": -15.030864,
+            "worker_kills": -0.114198
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "clone": {
+          "utility": {
+            "baseline": -12.456728,
+            "better": "higher",
+            "candidate": 6.546313,
+            "ci95": [
+              13.80618,
+              25.326552
+            ],
+            "delta": 19.003041,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.314815,
+            "never_fired": 0.369342,
+            "orders": 8.472222,
+            "rider_hp": 39.753086,
+            "spear_damage": 26.561728,
+            "tc_received": 13.191358,
+            "worker_kills": 0.529835
+          },
+          "delta": {
+            "all_withdraw": 0.12963,
+            "never_fired": 0.118313,
+            "orders": 0.963992,
+            "rider_hp": -21.338477,
+            "spear_damage": -16.240741,
+            "tc_received": -5.097737,
+            "worker_kills": -0.221193
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "manual": {
+          "utility": {
+            "baseline": -14.449189,
+            "better": "higher",
+            "candidate": 6.546313,
+            "ci95": [
+              14.158417,
+              28.798271
+            ],
+            "delta": 20.995503,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.20679,
+            "never_fired": 0.376543,
+            "orders": 9.979424,
+            "rider_hp": 26.62963,
+            "spear_damage": 23.592593,
+            "tc_received": 3.037037,
+            "worker_kills": 0.158436
+          },
+          "delta": {
+            "all_withdraw": 0.237654,
+            "never_fired": 0.111111,
+            "orders": -0.54321,
+            "rider_hp": -8.215021,
+            "spear_damage": -13.271605,
+            "tc_received": 5.056584,
+            "worker_kills": 0.150206
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "shuffled": {
+          "utility": {
+            "baseline": -48.499546,
+            "better": "higher",
+            "candidate": 6.546313,
+            "ci95": [
+              45.559438,
+              62.920951
+            ],
+            "delta": 55.04586,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.731481,
+            "never_fired": 0.731481,
+            "orders": 7.95679,
+            "rider_hp": 47.653292,
+            "spear_damage": 45.73251,
+            "tc_received": 1.920782,
+            "worker_kills": 0.0
+          },
+          "delta": {
+            "all_withdraw": -0.287037,
+            "never_fired": -0.243827,
+            "orders": 1.479424,
+            "rider_hp": -29.238683,
+            "spear_damage": -35.411523,
+            "tc_received": 6.17284,
+            "worker_kills": 0.308642
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "withdraw": {
+          "utility": {
+            "baseline": -3.533333,
+            "better": "higher",
+            "candidate": 6.546313,
+            "ci95": [
+              7.064369,
+              13.384869
+            ],
+            "delta": 10.079647,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 1.0,
+            "never_fired": 1.0,
+            "orders": 7.75,
+            "rider_hp": 2.617284,
+            "spear_damage": 2.617284,
+            "tc_received": 0.0,
+            "worker_kills": 0.0
+          },
+          "delta": {
+            "all_withdraw": -0.555556,
+            "never_fired": -0.512346,
+            "orders": 1.686214,
+            "rider_hp": 15.797325,
+            "spear_damage": 7.703704,
+            "tc_received": 8.093621,
+            "worker_kills": 0.308642
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        }
+      },
+      "failed": [
+        "never_fired",
+        "tc_received"
+      ],
+      "passed": false,
+      "roots": 1944,
+      "paths": 11664,
+      "direct_replays": 216,
+      "inventory": "81b78300b09a55822a04357c5d6f07fdca49739653c3afd5252367e84221c455",
+      "branch_checks": 36
+    },
+    "stress-0": {
+      "sha256": "90ad14356e7ca613fcca17eca2e4cf89bb7c31afc2c082741fdacef6ac5e9718",
+      "groups": 18,
+      "candidate": {
+        "all_withdraw": 0.427984,
+        "never_fired": 0.450617,
+        "orders": 16.116255,
+        "rider_hp": 30.106996,
+        "spear_damage": 17.204733,
+        "tc_received": 12.902263,
+        "utility": -4.674872,
+        "worker_kills": 0.421811
+      },
+      "controls": {
+        "clone": {
+          "utility": {
+            "baseline": -23.382813,
+            "better": "higher",
+            "candidate": -4.674872,
+            "ci95": [
+              14.675565,
+              23.238992
+            ],
+            "delta": 18.707941,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.311728,
+            "never_fired": 0.334362,
+            "orders": 14.853909,
+            "rider_hp": 53.047325,
+            "spear_damage": 34.757202,
+            "tc_received": 18.290123,
+            "worker_kills": 0.617284
+          },
+          "delta": {
+            "all_withdraw": 0.116255,
+            "never_fired": 0.116255,
+            "orders": 1.262346,
+            "rider_hp": -22.940329,
+            "spear_damage": -17.552469,
+            "tc_received": -5.38786,
+            "worker_kills": -0.195473
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "manual": {
+          "utility": {
+            "baseline": -36.489277,
+            "better": "higher",
+            "candidate": -4.674872,
+            "ci95": [
+              26.198068,
+              36.718695
+            ],
+            "delta": 31.814405,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.111111,
+            "never_fired": 0.194444,
+            "orders": 15.824074,
+            "rider_hp": 54.743827,
+            "spear_damage": 49.283951,
+            "tc_received": 5.459877,
+            "worker_kills": 0.226337
+          },
+          "delta": {
+            "all_withdraw": 0.316872,
+            "never_fired": 0.256173,
+            "orders": 0.292181,
+            "rider_hp": -24.636831,
+            "spear_damage": -32.079218,
+            "tc_received": 7.442387,
+            "worker_kills": 0.195473
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        }
+      },
+      "failed": [],
+      "passed": true,
+      "config": {
+        "blocks": [
+          5,
+          5,
+          5
+        ],
+        "horizon_s": 30
+      },
+      "episodes": 5832
+    },
+    "stress-1": {
+      "sha256": "806e67f41312d32cb752c2227187b91f69b68c1849bfea67d801879ff60696d3",
+      "groups": 18,
+      "candidate": {
+        "all_withdraw": 0.444444,
+        "never_fired": 0.494856,
+        "orders": 10.312757,
+        "rider_hp": 16.157407,
+        "spear_damage": 10.781893,
+        "tc_received": 5.375514,
+        "utility": 7.090106,
+        "worker_kills": 0.273663
+      },
+      "controls": {
+        "clone": {
+          "utility": {
+            "baseline": -7.553618,
+            "better": "higher",
+            "candidate": 7.090106,
+            "ci95": [
+              11.691219,
+              18.13767
+            ],
+            "delta": 14.643724,
+            "layouts_better": 18,
+            "layouts_tied": 0,
+            "layouts_worse": 0
+          },
+          "baseline": {
+            "all_withdraw": 0.290123,
+            "never_fired": 0.395062,
+            "orders": 9.430041,
+            "rider_hp": 34.533951,
+            "spear_damage": 23.04321,
+            "tc_received": 11.490741,
+            "worker_kills": 0.522634
+          },
+          "delta": {
+            "all_withdraw": 0.154321,
+            "never_fired": 0.099794,
+            "orders": 0.882716,
+            "rider_hp": -18.376543,
+            "spear_damage": -12.261317,
+            "tc_received": -6.115226,
+            "worker_kills": -0.248971
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        },
+        "manual": {
+          "utility": {
+            "baseline": 4.357613,
+            "better": "higher",
+            "candidate": 7.090106,
+            "ci95": [
+              0.292967,
+              5.161009
+            ],
+            "delta": 2.732493,
+            "layouts_better": 14,
+            "layouts_tied": 0,
+            "layouts_worse": 4
+          },
+          "baseline": {
+            "all_withdraw": 0.111111,
+            "never_fired": 0.797325,
+            "orders": 11.074074,
+            "rider_hp": 3.234568,
+            "spear_damage": 2.617284,
+            "tc_received": 0.617284,
+            "worker_kills": 0.135802
+          },
+          "delta": {
+            "all_withdraw": 0.333333,
+            "never_fired": -0.302469,
+            "orders": -0.761317,
+            "rider_hp": 12.92284,
+            "spear_damage": 8.164609,
+            "tc_received": 4.75823,
+            "worker_kills": 0.13786
+          },
+          "mirrors": {
+            "baseline": 0,
+            "candidate": 0
+          }
+        }
+      },
+      "failed": [],
+      "passed": true,
+      "config": {
+        "blocks": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "horizon_s": 20
+      },
+      "episodes": 5832
+    }
+  },
+  "failed": [
+    "validation.tc_received",
+    "final.never_fired",
+    "final.tc_received"
+  ],
+  "eligible_for_calibration": false
+}

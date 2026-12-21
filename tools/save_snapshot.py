@@ -13,7 +13,10 @@ from pathlib import Path
 import re
 from statistics import median
 import struct
+import sys
 import zlib
+
+from tools import project_data
 
 
 # Observed DE save format. Refuse other builds instead of guessing offsets.
@@ -200,13 +203,18 @@ def read_snapshot(path, *, land=False):
     return dict(kind="checkpoint", build=BUILD, world_ms=tick, players=counters)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--land", action="store_true",
                         help="Also inspect S0's 120 x 120 land map and villager counts")
     parser.add_argument("save", type=Path, nargs="+")
-    args = parser.parse_args()
-    print(json.dumps([read_snapshot(p, land=args.land) for p in args.save], indent=2, allow_nan=False))
+    parser.add_argument("--stdout-only", action="store_true", help="skip local archiving")
+    args = parser.parse_args(argv)
+    rows = [read_snapshot(p, land=args.land) for p in args.save]
+    if not args.stdout_only:
+        path = project_data.save_json("matches", "checkpoint", rows)
+        print(path, file=sys.stderr)
+    print(json.dumps(rows, indent=2, allow_nan=False))
 
 
 if __name__ == "__main__":

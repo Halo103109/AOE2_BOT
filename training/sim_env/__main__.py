@@ -51,16 +51,24 @@ def main(argv=None):
     tasks = parser.add_subparsers(dest="task", required=True)
     run = tasks.add_parser("collect", help="follow built-in policies or keep initial scenario orders")
     run.add_argument("plan", type=Path)
-    run.add_argument("directory", type=Path)
+    run.add_argument("directory", type=Path, nargs="?", help="default: fresh project simulation folder")
     run.add_argument("--rules", type=Path)
     run.add_argument("--book", type=Path, help="custom openings for a match")
     tasks.add_parser("verify").add_argument("directory", type=Path)
     write = tasks.add_parser("export", help="write a new single-seat JSONL dataset")
     write.add_argument("directory", type=Path)
     write.add_argument("seat", type=int)
-    write.add_argument("output", type=Path)
+    write.add_argument("output", type=Path, nargs="?", help="default: fresh per-seat training dataset")
     args = parser.parse_args(argv)
+    generated = None
     try:
+        if args.task == "collect" and args.directory is None:
+            from tools.project_data import next_folder
+            generated = args.directory = next_folder("simulations", "episode")
+        if args.task == "export" and args.output is None:
+            from tools.project_data import next_folder
+            folder = next_folder("training", "demonstration")
+            generated = args.output = folder / f"seat-{args.seat}.jsonl"
         if args.task == "collect":
             episode = collect(args.plan, args.directory, rules=args.rules, book=args.book)
         else:
@@ -70,6 +78,8 @@ def main(argv=None):
             summary["seat_sha256"] = export_seat(episode, args.seat, args.output)
     except (KeyError, OSError, TypeError, ValueError) as exc:
         parser.error(str(exc))
+    if generated is not None:
+        summary["output"] = str(generated)
     print(json.dumps(summary, sort_keys=True))
 
 

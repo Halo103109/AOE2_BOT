@@ -9,6 +9,9 @@ from pathlib import Path
 from random import Random
 from statistics import mean
 from zipfile import BadZipFile, ZipFile
+import sys
+
+from tools import project_data
 
 # Standard land-map evaluation. Each side plays the same civilization within a game.
 MAPS = ('Arabia', 'Arena')
@@ -146,21 +149,32 @@ def analyse(rows, planned):
     return info
 
 
-def main():
+def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('action', choices=('plan', 'score'))
     cli.add_argument('package', type=Path)
-    cli.add_argument('sheet', type=Path)
+    cli.add_argument('sheet', type=Path, nargs='?', help='required when scoring an existing sheet')
+    cli.add_argument('--stdout-only', action='store_true', help='skip local archiving when scoring')
     cli.add_argument('--actor', choices=COMMANDERS, default='AB-Control')
     cli.add_argument('--stage', choices=STAGES, default='pilot')
     cli.add_argument('--difficulty', choices=DIFFICULTIES, default=DEFAULT_DIFFICULTY)
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
+    if args.action == 'score' and args.sheet is None:
+        cli.error("score requires the path to an existing sheet")
     try:
         digest = check_package(args.package, args.actor)
         expected = plan(digest, args.actor, args.stage, args.difficulty)
+        sheet = args.sheet or project_data.sheet_path("duel")
         if args.action == 'plan':
-            create(args.sheet, expected)
-        print(json.dumps(analyse(read(args.sheet), expected), indent=2))
+            create(sheet, expected)
+            if args.sheet is None:
+                print(sheet, file=sys.stderr)
+        rows = read(sheet)
+        report = analyse(rows, expected)
+        if report["complete_games"] and not args.stdout_only:
+            path = project_data.save_json("matches", "duel", {"rows": rows, "report": report})
+            print(path, file=sys.stderr)
+        print(json.dumps(report, indent=2))
     except (OSError, BadZipFile, csv.Error, KeyError, ValueError) as exc:
         cli.error(str(exc))
 

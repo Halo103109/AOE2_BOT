@@ -10,7 +10,7 @@ if __name__ == '__main__':
 
 import numpy as np
 
-from training.campaign import (Campaign, EXP, DATA, TABLE, STEP, STEPS,
+from training.campaign import (Campaign, DATA, TABLE, STEP, STEPS,
                                PERIOD, NAMES, TEST, WAIT)
 from training.train_campaign import choose, observe
 
@@ -115,12 +115,16 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--batch', type=int, default=1024)
     p.add_argument('--seed', type=int, default=819200)
-    p.add_argument('--out', type=Path, default=EXP / 'layouts')
+    p.add_argument('--out', type=Path, help='default: unique run in project data/simulations')
     p.add_argument('--layout', choices=LAYOUTS)
     p.add_argument('--record', type=int)
     args = p.parse_args()
     if args.batch < 2 or (args.record is not None and args.layout is None):
         p.error('batch >= 2 and --layout for --record')
+    if args.out is None:
+        from tools.project_data import next_folder
+        args.out = next_folder("simulations", "layouts")
+        print(args.out)
     def v2(env):
         return legacy(env, V2)
     args.out.mkdir(parents=True, exist_ok=True)

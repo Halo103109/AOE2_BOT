@@ -1,0 +1,25 @@
+{
+  "version": "0.6.8",
+  "repository": "https://github.com/Halo103109/AOE2_sim.git",
+  "commit": "afc48bef5a3fb1e8087c159e9d6ae9966ef60394",
+  "package_branch": "package",
+  "package_commit": "472b7a850337d50a9792ee9022a5e96c60543010",
+  "source_project_commit": "c6f2dacec339513c8d9e3f70888b15eb4763113a",
+  "sim_tree": "4308a6a0e7ea05bf6ea90742b78eade85f90ca5d",
+  "content": {
+    "files": 234,
+    "sha256": "5cb5b1858c99d75fb4274a328daf8608c378a338730ce13537b75032a7b43c33"
+  },
+  "compatible_cli": [
+    {
+      "version": "0.6.9",
+      "commit": "31865b97f5d6919627fd91a0da71e2477c613095",
+      "package_commit": "946e1534de743d7a090d26c6e3299edf9c5c5b64",
+      "sim_tree": "68fc6d7316ab6e8f1a417aa57fdda4013eb08395",
+      "content": {
+        "files": 237,
+        "sha256": "a19fe24905a72791c6e2e41dc47c4c9476029f5a6f844c235c1d151f58871bb5"
+      }
+    }
+  ]
+}
