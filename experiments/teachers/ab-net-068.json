@@ -1,0 +1,147 @@
+{
+  "added_rules": 387,
+  "addresses": [
+    8716,
+    8743,
+    9049,
+    9060,
+    9062,
+    9065,
+    9097,
+    9099,
+    9101
+  ],
+  "aux_mode": "observe",
+  "aux_model_sha256": "6ac68847edfe2816bd5afe70d42007b0394763e7c52e2d4a4e85b497c4fb98b3",
+  "aux_probe": {
+    "x": [
+      12,
+      3,
+      4,
+      8,
+      2,
+      1,
+      9,
+      4,
+      3,
+      7,
+      13,
+      4
+    ],
+    "y": [
+      16997,
+      19391,
+      -19263,
+      17967
+    ]
+  },
+  "base_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "fire_mode": "observe",
+  "fire_model_sha256": "a86daf8cfbbccdc581641da9611372e56a02a733bab794d7bb812e201e7dd23a",
+  "fire_probe": {
+    "x": [
+      0,
+      8,
+      0,
+      0,
+      8,
+      0,
+      0,
+      2,
+      8,
+      6,
+      1,
+      3
+    ],
+    "y": [
+      -3124,
+      -30162,
+      2871,
+      15102
+    ]
+  },
+  "hooks": [
+    0,
+    6776,
+    6781,
+    1885,
+    1892,
+    2426,
+    2465,
+    2476
+  ],
+  "inventory": {
+    "elements": 70602,
+    "footprints": {
+      "direct_orders": 276,
+      "direct_rules": 231,
+      "dock_transport_fishing_terms": 103,
+      "goal_math": 4914,
+      "jump_only_action": 1984,
+      "jumps": 3194,
+      "navy_terms": 76,
+      "search": 1641
+    },
+    "full_rules": 385,
+    "max_elements": 32,
+    "remaining": 898,
+    "rules": 9102
+  },
+  "mod": "AOE2_BOT-Net-068",
+  "model_sha256": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+  "name": "AB-NetE",
+  "per_sha256": "a207348e0569e5314b247d0569a179bbfb263b37e114d5fc96b66d1f1314c000",
+  "probes": [
+    {
+      "x": [
+        0,
+        1,
+        11,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "y": [
+        21150,
+        -1652,
+        -19126,
+        -244
+      ]
+    },
+    {
+      "x": [
+        0,
+        0,
+        0,
+        13,
+        0,
+        0,
+        11,
+        12,
+        0,
+        8,
+        0,
+        8
+      ],
+      "y": [
+        16612,
+        -8119,
+        -11504,
+        3595
+      ]
+    }
+  ],
+  "resource_bins": "floor",
+  "schema": "ab.net.shell.v1",
+  "version": "0.6.8",
+  "xs_bytes": 49945,
+  "xs_calls": 19,
+  "xs_sha256": "4d458a119552620b24b884ca04a11cb50649d0c5131d8d6fa47a15fd7963ed5a",
+  "zip_sha256": "f3e57bfb96514ee4122fbf31a5638ed96e0fb31183f5e3d7a9e3c7269b25b775"
+}

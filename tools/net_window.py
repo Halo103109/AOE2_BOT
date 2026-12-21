@@ -51,11 +51,14 @@ def _decompress(raw):
     return data
 
 
-def read_window(path, *, slot, model, land=False, shadow=False):
+def read_window(path, *, slot, model, land=False, shadow=False, fire=False):
     """Verify an AB-NetC save and attach its six range opportunity counters."""
+    if fire and shadow:
+        raise ValueError('choose one release')
+    mode = 'fire' if fire else 'shadow' if shadow else 'wide'
     sig_before, _ = _read_checked(path)
     cp = net_capture.capture(path, slot=slot, model=model, land=land,
-                             **({'shadow': True} if shadow else {'wide': True}))
+                             **{mode: True})
     if cp['network']['status'] == 'probe_failed':
         return cp
     sig_after, raw = _read_checked(path)
@@ -63,7 +66,11 @@ def read_window(path, *, slot, model, land=False, shadow=False):
         raise ValueError('save file changed during read')
     data = _decompress(raw)
     matches = []
-    for g in net_capture._blocks(data, cp['world_ms'], row=ROW):
+    row = ROW
+    if fire:
+        from tools import net_fire_per
+        row = struct.Struct(f'<{max(net_fire_per.AVAILABILITY.values()) - 12000 + 1}i')
+    for g in net_capture._blocks(data, cp['world_ms'], row=row):
         if g[p.STAMP - 12000] == p.INITIALIZED and g[1] == slot:
             if net_capture._summarize(g, slot, len(cp['players']), model) != cp['network']:
                 raise ValueError('AB-Net goal block changed during read')
@@ -77,7 +84,10 @@ def read_window(path, *, slot, model, land=False, shadow=False):
             >= counts['options'] >= counts['redirected'] >= 0
             and calls >= counts['contact'] >= counts['options']):
         raise ValueError('inconsistent AB-NetC range counters')
-    return dict(cp, network=dict(cp['network'], range=counts))
+    network = dict(cp['network'], range=counts)
+    if fire:
+        network['availability'] = net_fire_per.read_capacity(g, counts)
+    return dict(cp, network=network)
 
 
 def main(argv=None):
@@ -85,6 +95,7 @@ def main(argv=None):
     parser.add_argument('save', type=Path)
     parser.add_argument('--slot', type=int, required=True)
     parser.add_argument('--land', action='store_true', help='120x120 full-map line counts')
+    parser.add_argument('--fire', action='store_true', help='read AB-NetE 0.6.8')
     parser.add_argument('--shadow', action='store_true', help='read AB-NetD 0.6.7')
     parser.add_argument('--model', type=Path, default=None)
     args = parser.parse_args(argv)
@@ -92,7 +103,7 @@ def main(argv=None):
         model_path = (args.model if args.model is not None
                       else net_link.ROOT / 'data/training/ab-net-066-v1/model.json')
         model = net_capture.read_wide(model_path)
-        row = read_window(args.save, slot=args.slot, model=model, land=args.land, shadow=args.shadow)
+        row = read_window(args.save, slot=args.slot, model=model, land=args.land, shadow=args.shadow, fire=args.fire)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(row, allow_nan=False))

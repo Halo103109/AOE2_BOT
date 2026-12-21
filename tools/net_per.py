@@ -64,11 +64,11 @@ def write(kind):
             '(xs-script-call "abRecord")')
 
 
-def logger(*, extra=()):
+def logger(*, extra=(), head=MAGIC, foot=FOOT, trace=TRACE, name='abRecord'):
     """Append only the numeric trace. Neither model nor PER ever read a file."""
-    ops = [f'xsWriteInt({MAGIC});', *[f'xsWriteInt(xsGetGoal({g}));' for g in TRACE],
-           f'xsWriteInt({FOOT});', *extra]
-    return '\n'.join(['void abRecord() {', f'    int ownerId = xsGetGoal({SELF});',
+    ops = [f'xsWriteInt({head});', *[f'xsWriteInt(xsGetGoal({g}));' for g in trace],
+           f'xsWriteInt({foot});', *extra]
+    return '\n'.join([f'void {name}() {{', f'    int ownerId = xsGetGoal({SELF});',
                       '    if ((ownerId > 0) && (ownerId < 9)) {',
                       '        xsSetContextPlayer(ownerId);',
                       '        if (xsCreateFile(true)) {',

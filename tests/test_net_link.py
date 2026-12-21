@@ -23,10 +23,12 @@ DECISION, ORDER, INIT = (parse(t) for t in (p.decide(), p.observe_order(), p.boo
 
 
 def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
-            food=0, wood=0, extra=None, facts=None):
+            food=0, wood=0, extra=None, facts=None, distance=None, fire=None, nearest=False):
     """Small interpreter for the generated queue and self-test, no base script."""
     g = goals
     def fact(expr):
+        if expr.strip().startswith('(or '):
+            return any(fact(a) for a in expr.strip()[4:-1].split(') ('))
         name, *args = expr.strip().strip('()').split()
         if name == 'true':
             return True
@@ -57,12 +59,17 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
                     d = int(dest)
                     x = g[int(arg)] if op[0] == 'g' else (seat if arg == 'my-player-number' else int(arg))
                     if op == 'c:/':
-                        g[d] //= x
+                        g[d] = round(g[d] / x) if nearest else g[d] // x
                     else:
-                        g[d] = {'=': x, '+': g[d] + x, '*': g[d] * x,
+                        g[d] = {'=': x, '+': g[d] + x, '-': g[d] - x, '*': g[d] * x,
                                 'min': min(g[d], x), 'max': max(g[d], x)}[op[2:]]
+                elif name == 'up-get-point-distance':
+                    assert args[:-1] == ['vec223', 'vec2Tmp446'] and distance is not None
+                    g[int(args[-1])] = distance
                 elif name == 'xs-script-call':
-                    if args[0] == '"abChoice"' and extra is not None:
+                    if args[0] in ('"abFire"', '"abFireRecord"') and fire is not None:
+                        fire(args[0], g)
+                    elif args[0] == '"abChoice"' and extra is not None:
                         extra(g)
                     elif args[0] == '"abNet"' and reply and g[p.ACK] == 1:
                         g.update(zip(p.SCORES, net_decode.score(MODEL, [g[i] for i in p.INPUTS])))

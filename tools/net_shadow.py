@@ -50,7 +50,7 @@ def intel():
                    f'(up-get-player-fact target unit-type-count scout-cavalry-line {SCOUT})')]
 
 
-def observe():
+def observe(*, floor_bins=False):
     chunks = [p.rule([p.TRUE], p.put(a.ACK, 0), q.copy(OPTION, r.ACTION))]
     for offset in (0, 6):
         ops = []
@@ -64,6 +64,10 @@ def observe():
         ops = []
         for j in range(i, min(i + 4, 12)):
             g = a.INPUTS[j]
+            if floor_bins and j in (6, 7, 8):
+                from tools.net_divider import chunks as division
+                ops.extend(division(g, 15 if j == 8 else 10))
+                continue
             ops.append(f'(up-modify-goal {g} c:max 0)')
             if j in (6, 7, 8):
                 ops.append(f'(up-modify-goal {g} c:/ {15 if j == 8 else 10})')
