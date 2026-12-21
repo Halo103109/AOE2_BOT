@@ -1,0 +1,729 @@
+{
+  "active_slot": 2,
+  "active_actual": [
+    {
+      "world_ms": 486805,
+      "created": 21,
+      "civilians": 21,
+      "military": 1,
+      "centers": 1
+    },
+    {
+      "world_ms": 977099,
+      "created": 35,
+      "civilians": 35,
+      "military": 14,
+      "centers": 1
+    },
+    {
+      "world_ms": 1467259,
+      "created": 45,
+      "civilians": 45,
+      "military": 23,
+      "centers": 1
+    },
+    {
+      "world_ms": 1957098,
+      "created": 91,
+      "civilians": 91,
+      "military": 9,
+      "centers": 4
+    }
+  ],
+  "cycle_s": 25,
+  "limits": [
+    {
+      "start": 486805,
+      "end": 977099,
+      "ms": 490294,
+      "ceiling": 20,
+      "players": [
+        {
+          "slot": 1,
+          "created": 14,
+          "required": 1,
+          "endpoints": [
+            1,
+            1
+          ]
+        },
+        {
+          "slot": 2,
+          "created": 14,
+          "required": 1,
+          "endpoints": [
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "start": 977099,
+      "end": 1467259,
+      "ms": 490160,
+      "ceiling": 20,
+      "players": [
+        {
+          "slot": 1,
+          "created": 14,
+          "required": 1,
+          "endpoints": [
+            1,
+            1
+          ]
+        },
+        {
+          "slot": 2,
+          "created": 10,
+          "required": 1,
+          "endpoints": [
+            1,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "start": 1467259,
+      "end": 1957098,
+      "ms": 489839,
+      "ceiling": 20,
+      "players": [
+        {
+          "slot": 1,
+          "created": 16,
+          "required": 1,
+          "endpoints": [
+            1,
+            2
+          ]
+        },
+        {
+          "slot": 2,
+          "created": 46,
+          "required": 3,
+          "endpoints": [
+            1,
+            4
+          ]
+        }
+      ]
+    }
+  ],
+  "arms": {
+    "adjusted": {
+      "seed": 17,
+      "hz": 2,
+      "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "missing": 0,
+      "active": [
+        {
+          "world_ms": 486805,
+          "created": 20,
+          "civilians": 20,
+          "military": 1,
+          "centers": null
+        },
+        {
+          "world_ms": 977099,
+          "created": 29,
+          "civilians": 27,
+          "military": 2,
+          "centers": null
+        },
+        {
+          "world_ms": 1467259,
+          "created": 38,
+          "civilians": 36,
+          "military": 4,
+          "centers": null
+        },
+        {
+          "world_ms": 1957098,
+          "created": 51,
+          "civilians": 44,
+          "military": 5,
+          "centers": null
+        }
+      ],
+      "active_mae": {
+        "created": 13.5,
+        "civilians": 16.25,
+        "military": 8.75
+      },
+      "both_mae": {
+        "food_per_min": 88.2019691038995,
+        "wood_per_min": 118.19723941968336,
+        "gold_per_min": 52.42955885977716,
+        "stone_per_min": 11.599982404027175,
+        "villagers_created_per_min": 0.979684247052658,
+        "military_population_net_per_min": 1.142632165561091,
+        "kills_per_min": null,
+        "losses_per_min": null
+      }
+    },
+    "initial": {
+      "seed": 17,
+      "hz": 2,
+      "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "missing": 0,
+      "active": [
+        {
+          "world_ms": 486805,
+          "created": 20,
+          "civilians": 20,
+          "military": 1,
+          "centers": 1
+        },
+        {
+          "world_ms": 977099,
+          "created": 29,
+          "civilians": 27,
+          "military": 2,
+          "centers": 1
+        },
+        {
+          "world_ms": 1467259,
+          "created": 38,
+          "civilians": 36,
+          "military": 4,
+          "centers": 1
+        },
+        {
+          "world_ms": 1957098,
+          "created": 66,
+          "civilians": 52,
+          "military": 5,
+          "centers": 3
+        }
+      ],
+      "active_mae": {
+        "created": 9.75,
+        "civilians": 14.25,
+        "military": 8.75
+      },
+      "both_mae": {
+        "food_per_min": 86.36463071312214,
+        "wood_per_min": 108.35727159352007,
+        "gold_per_min": 51.20466659925891,
+        "stone_per_min": 11.804131114113552,
+        "villagers_created_per_min": 0.673461181923095,
+        "military_population_net_per_min": 1.1630470365697283,
+        "kills_per_min": null,
+        "losses_per_min": null
+      }
+    },
+    "wood": {
+      "seed": 17,
+      "hz": 2,
+      "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "missing": 0,
+      "active": [
+        {
+          "world_ms": 486805,
+          "created": 20,
+          "civilians": 20,
+          "military": 1,
+          "centers": 1
+        },
+        {
+          "world_ms": 977099,
+          "created": 29,
+          "civilians": 27,
+          "military": 2,
+          "centers": 1
+        },
+        {
+          "world_ms": 1467259,
+          "created": 40,
+          "civilians": 35,
+          "military": 7,
+          "centers": 2
+        },
+        {
+          "world_ms": 1957098,
+          "created": 66,
+          "civilians": 59,
+          "military": 6,
+          "centers": 2
+        }
+      ],
+      "active_mae": {
+        "created": 9.25,
+        "civilians": 12.75,
+        "military": 7.75
+      },
+      "both_mae": {
+        "food_per_min": 71.96944602149173,
+        "wood_per_min": 107.79092224199844,
+        "gold_per_min": 50.338787459709444,
+        "stone_per_min": 9.824516221126558,
+        "villagers_created_per_min": 0.7142909239403701,
+        "military_population_net_per_min": 1.0406112883503968,
+        "kills_per_min": null,
+        "losses_per_min": null
+      }
+    },
+    "align": {
+      "seed": 17,
+      "hz": 2,
+      "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "missing": 0,
+      "active": [
+        {
+          "world_ms": 486805,
+          "created": 20,
+          "civilians": 20,
+          "military": 1,
+          "centers": 1
+        },
+        {
+          "world_ms": 977099,
+          "created": 29,
+          "civilians": 29,
+          "military": 1,
+          "centers": 1
+        },
+        {
+          "world_ms": 1467259,
+          "created": 46,
+          "civilians": 45,
+          "military": 3,
+          "centers": 2
+        },
+        {
+          "world_ms": 1957098,
+          "created": 69,
+          "civilians": 26,
+          "military": 7,
+          "centers": 1
+        }
+      ],
+      "active_mae": {
+        "created": 7.5,
+        "civilians": 18.0,
+        "military": 8.75
+      },
+      "both_mae": {
+        "food_per_min": 96.81561062204219,
+        "wood_per_min": 113.67481142788505,
+        "gold_per_min": 67.12716778663815,
+        "stone_per_min": 13.15167303418111,
+        "villagers_created_per_min": 0.9183594172780047,
+        "military_population_net_per_min": 1.203890148045127,
+        "kills_per_min": null,
+        "losses_per_min": null
+      }
+    },
+    "stock": {
+      "seed": 17,
+      "hz": 2,
+      "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "missing": 0,
+      "active": [
+        {
+          "world_ms": 486805,
+          "created": 21,
+          "civilians": 21,
+          "military": 1,
+          "centers": 1
+        },
+        {
+          "world_ms": 977099,
+          "created": 31,
+          "civilians": 31,
+          "military": 0,
+          "centers": 1
+        },
+        {
+          "world_ms": 1467259,
+          "created": 48,
+          "civilians": 35,
+          "military": 7,
+          "centers": 2
+        },
+        {
+          "world_ms": 1957098,
+          "created": 87,
+          "civilians": 36,
+          "military": 4,
+          "centers": 2
+        }
+      ],
+      "active_mae": {
+        "created": 2.75,
+        "civilians": 17.25,
+        "military": 8.75
+      },
+      "both_mae": {
+        "food_per_min": 98.59084993652716,
+        "wood_per_min": 106.89521589833822,
+        "gold_per_min": 52.43138629117433,
+        "stone_per_min": 14.070140918016994,
+        "villagers_created_per_min": 0.6325300600814665,
+        "military_population_net_per_min": 1.2243529210456243,
+        "kills_per_min": null,
+        "losses_per_min": null
+      }
+    },
+    "earlier": {
+      "seed": 17,
+      "hz": 2,
+      "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "missing": 0,
+      "active": [
+        {
+          "world_ms": 486805,
+          "created": 20,
+          "civilians": 20,
+          "military": 1,
+          "centers": 1
+        },
+        {
+          "world_ms": 977099,
+          "created": 30,
+          "civilians": 30,
+          "military": 2,
+          "centers": 1
+        },
+        {
+          "world_ms": 1467259,
+          "created": 42,
+          "civilians": 37,
+          "military": 4,
+          "centers": 1
+        },
+        {
+          "world_ms": 1957098,
+          "created": 65,
+          "civilians": 52,
+          "military": 6,
+          "centers": 2
+        }
+      ],
+      "active_mae": {
+        "created": 8.75,
+        "civilians": 13.25,
+        "military": 8.5
+      },
+      "both_mae": {
+        "food_per_min": 80.42924290161618,
+        "wood_per_min": 113.62663178910778,
+        "gold_per_min": 47.51324093515081,
+        "stone_per_min": 13.968281243984734,
+        "villagers_created_per_min": 0.7755411128069166,
+        "military_population_net_per_min": 1.1630470365697285,
+        "kills_per_min": null,
+        "losses_per_min": null
+      }
+    },
+    "strong": {
+      "seed": 17,
+      "hz": 2,
+      "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "missing": 0,
+      "active": [
+        {
+          "world_ms": 486805,
+          "created": 20,
+          "civilians": 20,
+          "military": 1,
+          "centers": 1
+        },
+        {
+          "world_ms": 977099,
+          "created": 29,
+          "civilians": 27,
+          "military": 2,
+          "centers": 1
+        },
+        {
+          "world_ms": 1467259,
+          "created": 41,
+          "civilians": 37,
+          "military": 7,
+          "centers": 1
+        },
+        {
+          "world_ms": 1957098,
+          "created": 65,
+          "civilians": 46,
+          "military": 7,
+          "centers": 2
+        }
+      ],
+      "active_mae": {
+        "created": 9.25,
+        "civilians": 15.5,
+        "military": 7.5
+      },
+      "both_mae": {
+        "food_per_min": 89.24626934799903,
+        "wood_per_min": 116.35776191560625,
+        "gold_per_min": 54.0422133443364,
+        "stone_per_min": 10.479075561382807,
+        "villagers_created_per_min": 0.7755221675081593,
+        "military_population_net_per_min": 1.0406112883503968,
+        "kills_per_min": null,
+        "losses_per_min": null
+      }
+    }
+  },
+  "schema": "ab.net.colony.exploration.v1",
+  "engine": "eeb684a7a3c7be5d7b9498f06872a566036da0f7",
+  "settings": {
+    "initial": {},
+    "wood": {
+      "labor": [
+        46,
+        34,
+        13,
+        7
+      ]
+    },
+    "align": {
+      "interval": 5
+    },
+    "stock": {
+      "workers": [
+        21,
+        35,
+        100,
+        136
+      ],
+      "interval": 5,
+      "labor": [
+        46,
+        34,
+        13,
+        7
+      ]
+    },
+    "earlier": {
+      "workers": [
+        21,
+        35,
+        100,
+        136
+      ]
+    },
+    "strong": {
+      "hands": 6,
+      "workers": [
+        20,
+        34,
+        90,
+        136
+      ]
+    }
+  },
+  "source": "ab-net-069b-arabia-01.json",
+  "raw_sample_count": 7,
+  "freeze": "initial",
+  "real_windows": {
+    "064": {
+      "active_slot": 1,
+      "last": {
+        "start": 1424924,
+        "end": 1915039,
+        "ms": 490115,
+        "ceiling": 20,
+        "players": [
+          {
+            "slot": 1,
+            "created": 36,
+            "required": 2,
+            "endpoints": [
+              1,
+              4
+            ]
+          },
+          {
+            "slot": 2,
+            "created": 20,
+            "required": 1,
+            "endpoints": [
+              1,
+              1
+            ]
+          }
+        ]
+      }
+    },
+    "064b": {
+      "active_slot": 1,
+      "last": {
+        "start": 1467395,
+        "end": 1957200,
+        "ms": 489805,
+        "ceiling": 20,
+        "players": [
+          {
+            "slot": 1,
+            "created": 41,
+            "required": 3,
+            "endpoints": [
+              1,
+              4
+            ]
+          },
+          {
+            "slot": 2,
+            "created": 23,
+            "required": 2,
+            "endpoints": [
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    "066": {
+      "active_slot": 1,
+      "last": {
+        "start": 1467680,
+        "end": 1957931,
+        "ms": 490251,
+        "ceiling": 20,
+        "players": [
+          {
+            "slot": 1,
+            "created": 42,
+            "required": 3,
+            "endpoints": [
+              1,
+              3
+            ]
+          },
+          {
+            "slot": 2,
+            "created": 18,
+            "required": 1,
+            "endpoints": [
+              1,
+              2
+            ]
+          }
+        ]
+      }
+    },
+    "067": {
+      "active_slot": 2,
+      "last": {
+        "start": 1466604,
+        "end": 1956270,
+        "ms": 489666,
+        "ceiling": 20,
+        "players": [
+          {
+            "slot": 1,
+            "created": 34,
+            "required": 2,
+            "endpoints": [
+              1,
+              3
+            ]
+          },
+          {
+            "slot": 2,
+            "created": 37,
+            "required": 2,
+            "endpoints": [
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    "068": {
+      "active_slot": 2,
+      "last": {
+        "start": 1466628,
+        "end": 1956513,
+        "ms": 489885,
+        "ceiling": 20,
+        "players": [
+          {
+            "slot": 1,
+            "created": 17,
+            "required": 1,
+            "endpoints": [
+              1,
+              3
+            ]
+          },
+          {
+            "slot": 2,
+            "created": 39,
+            "required": 2,
+            "endpoints": [
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    "069": {
+      "active_slot": 2,
+      "last": {
+        "start": 1467581,
+        "end": 1957769,
+        "ms": 490188,
+        "ceiling": 20,
+        "players": [
+          {
+            "slot": 1,
+            "created": 13,
+            "required": 1,
+            "endpoints": [
+              1,
+              1
+            ]
+          },
+          {
+            "slot": 2,
+            "created": 45,
+            "required": 3,
+            "endpoints": [
+              1,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    "069b": {
+      "active_slot": 2,
+      "last": {
+        "start": 1467259,
+        "end": 1957098,
+        "ms": 489839,
+        "ceiling": 20,
+        "players": [
+          {
+            "slot": 1,
+            "created": 16,
+            "required": 1,
+            "endpoints": [
+              1,
+              2
+            ]
+          },
+          {
+            "slot": 2,
+            "created": 46,
+            "required": 3,
+            "endpoints": [
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

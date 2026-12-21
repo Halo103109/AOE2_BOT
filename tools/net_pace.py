@@ -27,7 +27,7 @@ def _point(w, ms, initial):
     return dict(world_ms=ms, tick=w.tick, source='sim', players=rows)
 
 
-def sample(cfg, rules, book, milliseconds, seed=17):
+def sample(cfg, rules, book, milliseconds, seed=17, *, adapter=None, buildings=False):
     from sim.match import setup
     from sim.economy import audit
 
@@ -37,6 +37,8 @@ def sample(cfg, rules, book, milliseconds, seed=17):
     if cfg.terrain != 'open':
         raise ValueError('calibration assumes land matches')
     w, controllers = setup(cfg, seed=seed, rules=rules, book=book)
+    if adapter is not None:
+        controllers = {k: adapter(v) for k, v in controllers.items()}
     initial = {k: sum(u.owner == k and u.kind == 'villager' for u in w.units.values())
                for k in w.players}
     interval = w.ticks(cfg.interval)
@@ -55,7 +57,12 @@ def sample(cfg, rules, book, milliseconds, seed=17):
             w.advance(actions, until=end / w.hz)
         if w.tick < tick:
             break
-        points.append(_point(w, ms, initial))
+        point = _point(w, ms, initial)
+        if buildings:
+            for p in point['players']:
+                centers = [u for u in w.units.values() if u.owner == p['slot'] and u.kind == book['base']]
+                p['buildings'] = dict(town_center=len(centers), finished=sum(not u.builders_needed for u in centers))
+        points.append(point)
     audit(w)
     return points
 
