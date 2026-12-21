@@ -13,8 +13,11 @@ SCORES = tuple(range(12010, 12014))
 INPUTS = tuple(range(12100, 12112))
 READY = tuple(range(12014, 12018))
 HEALTH, SELF, NOW, NEXT, SAVE, TARGET, KIND, CALLS, CHANGES, ISSUED = range(12000, 12010)
-FIRST, WIN, OLD, WANT, BEST, ARMED, SEEN, KIND_COUNT, COUNT, ACK = range(12018, 12028)
+FIRST, WIN, OLD, WANT, BEST, ARMED, SEEN, STAMP, COUNT, ACK = range(12018, 12028)
 CHANGED, TICK, PACK, MISSED, ISSUED_ALL = range(12028, 12033)
+VISITS, IN_AGE, HAS_TARGET, CHECKED, ELIGIBLE, MULTIPLE = range(12033, 12039)
+INITIALIZED = 64021604
+LAST = 12050
 SCRATCH = 12040
 COPY = 12044
 PROBES = ((0, 1, 11, 0, 0, 0, 0, 3, 0, 0, 0, 0),
@@ -55,7 +58,10 @@ def tell(message, goal):
 
 
 def write(kind):
-    return put(KIND, kind), '(xs-script-call "abRecord")'
+    # Keep metadata, inputs and scores for saves even when file logging is off.
+    # Queue fields and cumulative counters already persist in their own goals.
+    return (put(KIND, kind), *[queue.copy(LAST + i, g) for i, g in enumerate(TRACE[:21])],
+            '(xs-script-call "abRecord")')
 
 
 def logger():
@@ -76,7 +82,12 @@ def logger():
 def bootstrap(model):
     """Called from rule 0. Keep the experiment disabled after any bad test."""
     cp = queue.copy
-    chunks = [rule([TRUE], f'(up-get-fact game-time 0 {NOW})'),
+    # In DE build 188329 untouched goals read -1, also used for a failed test.
+    # A separate tag disambiguates a cold start from a latched failure.
+    chunks = [rule([eq(STAMP, INITIALIZED, '!=')],
+                   put(STAMP, INITIALIZED), put(HEALTH, 0), put(ARMED, 0), put(ACK, 0),
+                   *[put(g, 0) for g in range(VISITS, MULTIPLE + 1)]),
+              rule([TRUE], f'(up-get-fact game-time 0 {NOW})'),
               rule([eq(NOW, 3, '<')], RETURN),
               rule([eq(HEALTH, 1), same(NOW, TICK, '>=')],
                    cp(PACK, CALLS), f'(up-modify-goal {PACK} c:* 1000)',
@@ -86,7 +97,7 @@ def bootstrap(model):
                    tell('calls/moves/orders', PACK), cp(TICK, NOW),
                    f'(up-modify-goal {TICK} c:+ 480)'),
               rule([eq(HEALTH, 0, '!=')], RETURN),
-              rule([TRUE], f'(up-get-fact player-number 0 {SELF})', put(HEALTH, -1),
+              rule([TRUE], put(SELF, 'my-player-number'), put(HEALTH, -1),
                    put(TICK, 960), put(CALLS, 0), put(CHANGES, 0), put(ISSUED, 0),
                    put(ISSUED_ALL, 0), put(MISSED, 0), put(NEXT, 0), put(TARGET, 0))]
     for n, probe in enumerate(PROBES):
@@ -104,18 +115,19 @@ def bootstrap(model):
 def collect():
     cp = queue.copy
     restore = f'(up-modify-sn sn-target-player g:= {SAVE})'
-    chunks = [rule([TRUE], put(ARMED, 0), put(ACK, 0)),
+    chunks = [rule([TRUE], put(ARMED, 0), inc(VISITS)),
               rule([eq(HEALTH, 1, '!=')], BACK),
               rule([same(NOW, NEXT, '<')], BACK),
               rule(['(current-age c:< feudal-age)'], BACK),
               rule(['(current-age c:> castle-age)'], BACK),
+              rule([TRUE], inc(IN_AGE)),
               rule(['(or (up-compare-sn 363 c:< 1) (up-compare-sn 363 c:> 8))'], BACK),
               rule([TRUE], f'(up-modify-goal {SAVE} s:= sn-target-player)',
                    f'(up-modify-goal {TARGET} s:= 363)', '(up-modify-sn sn-target-player s:= 363)'),
               rule(['(not (and (player-in-game target) (and (stance-toward target diplomacy_stance-enemy) '
                     '(players-stance target diplomacy_stance-enemy))))'], restore, BACK),
-              rule([TRUE], cp(NEXT, NOW), f'(up-modify-goal {NEXT} c:+ {INTERVAL})',
-                   put(SEEN, 0), *[put(g, 0) for g in INPUTS[8:]])]
+              rule([TRUE], inc(HAS_TARGET), cp(NEXT, NOW), f'(up-modify-goal {NEXT} c:+ {INTERVAL})',
+                   put(SEEN, 0), put(ACK, 0), *[put(g, 0) for g in INPUTS[8:]])]
     for j, line in enumerate(LINES):
         a, b = INPUTS[j], INPUTS[4 + j]
         chunks.append(rule([TRUE], put(a, 0), put(b, 0),
@@ -132,7 +144,7 @@ def collect():
                rule([eq(ACK, 2, '!=')], inc(MISSED), BACK),
                rule([TRUE], inc(CALLS), put(FIRST, -1), put(WIN, -1), put(WANT, 0),
                     put(OLD, 0), put(CHANGED, 0), put(BEST, -500000000),
-                    put(COUNT, 0), *[put(g, 0) for g in READY])]
+                    put(COUNT, 0), put(CHECKED, 0), *[put(g, 0) for g in READY])]
     return ''.join(chunks)
 
 def decide():
@@ -149,11 +161,13 @@ def decide():
             valid = [eq(READY[j], 1), eq(queue.TYPE + i, unit),
                      eq(queue.WEIGHTED + i, 0, '>=')]
             chunks.append(rule([*valid, eq(FIRST, -1)], put(FIRST, i), put(OLD, unit)))
+            chunks.append(rule([*valid, eq(CHECKED, 0), eq(OLD, unit, '!=')], put(CHECKED, 1)))
             chunks.append(rule([*valid, same(SCORES[j], BEST, '>')],
                                cp(BEST, SCORES[j]), put(WIN, i), put(WANT, unit)))
     chunks += [rule([eq(CALLS, 1)], tell('live foe units', SEEN)),
                rule([eq(FIRST, -1)], *write(2), BACK),
-               rule([TRUE], put(ARMED, 1)),
+               rule([TRUE], put(ARMED, 1), inc(ELIGIBLE)),
+               rule([eq(CHECKED, 1)], inc(MULTIPLE)),
                rule([same(FIRST, WIN)], *write(2), BACK)]
     # For a non-tie, FIRST and WIN are guaranteed different valid row indices.
     for i in range(queue.TOP + 1):

@@ -165,6 +165,10 @@ def _verify_slot(data, blocks, expected_ai):
 
 def read_snapshot(path, *, land=False, expected_ai=None):
     """Read a specified save only. Fail closed on unexpected or partial layouts."""
+    return _snapshot(_load(path), land=land, expected_ai=expected_ai)
+
+
+def _load(path):
     path = Path(path)
     if path.suffix.lower() != ".aoe2spgame":
         raise ValueError("Expected a single-player .aoe2spgame save")
@@ -177,6 +181,10 @@ def read_snapshot(path, *, land=False, expected_ai=None):
         raise ValueError("Invalid DE save") from exc
     if not decoder.eof or decoder.unused_data or len(data) > LIMIT or not data.startswith(HEADER):
         raise ValueError("Incomplete or unsupported save, expected DE build 188329")
+    return data
+
+
+def _snapshot(data, *, land=False, expected_ai=None):
     blocks = list(islice(re.finditer(re.escape(BLOCK), data), 10))
     seats = len(blocks) - 1
     if (not 1 <= seats <= 8 or blocks[-1].end() + ATTRS.size > len(data)

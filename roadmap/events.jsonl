@@ -185,3 +185,5 @@
 {"date": "2026-12-22", "id": "NET-01", "state": "doing", "note": "实机问题暂存。下一局先验证四线神经网络在 XS 推理、由 PER 采用。", "evidence": "docs/native-core-060-results.md"}
 {"date": "2026-12-22", "id": "NET-01", "state": "done", "note": "T4 并行三个种子各 2400 步。整数留出首选 7771/8192，线性 6935，量化改动 161 个首选。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-02", "state": "doing", "note": "连接 PER 原生产循环，核实独立 XS 解码与失效回退。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-02", "state": "done", "note": "81920 个输入逐分数匹配。修订版 9019 条 PER，保留 276 个原生下令动作。冷启动和失败回退已离线覆盖。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-03", "state": "doing", "note": "首包在游戏中跳过自检，已定位目标默认值为 -1，使用相同权重重建 0.6.4b 待验证。", "evidence": "docs/per-xs-cycle.md"}

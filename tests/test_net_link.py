@@ -22,7 +22,7 @@ def parse(text):
 DECISION, ORDER, INIT = (parse(t) for t in (p.decide(), p.observe_order(), p.bootstrap(MODEL)))
 
 
-def execute(parts, goals, available=(), reply=True):
+def execute(parts, goals, available=(), reply=True, seconds=10, seat=2):
     """Small interpreter for the generated queue and self-test, no base script."""
     g = goals
     def fact(expr):
@@ -42,11 +42,11 @@ def execute(parts, goals, available=(), reply=True):
                 if name == 'up-jump-direct':
                     return args[-1]
                 if name == 'up-get-fact':
-                    g[int(args[-1])] = 10 if args[0] == 'game-time' else 2
+                    g[int(args[-1])] = seconds if args[0] == 'game-time' else seat
                 elif name == 'up-modify-goal':
                     dest, op, arg = args
                     d = int(dest)
-                    x = g[int(arg)] if op[0] == 'g' else int(arg)
+                    x = g[int(arg)] if op[0] == 'g' else (seat if arg == 'my-player-number' else int(arg))
                     g[d] = {'=': x, '+': g[d] + x, '*': g[d] * x}[op[2:]]
                 elif name == 'xs-script-call':
                     if args[0] == '"abNet"' and reply and g[p.ACK] == 1:
@@ -77,6 +77,23 @@ class PerBridge(unittest.TestCase):
         self.assertIn(p.eq(p.ACK, 2, '!='), text)
         self.assertIn('(up-modify-sn sn-target-player g:= 12004)', text)
 
+    def test_de_cold_start_and_durable_self_test(self):
+        for default in (-1, 0):
+            for ok in (False, True):
+                g = defaultdict(lambda: default)
+                execute(INIT, g, reply=ok, seconds=0)
+                self.assertEqual((g[p.STAMP], g[p.HEALTH]), (p.INITIALIZED, 0))
+                execute(INIT, g, reply=ok, seconds=3, seat=7)
+                self.assertEqual((g[p.SELF], g[p.HEALTH]), (7, 1 if ok else -1))
+                if ok:
+                    frame = [g[p.LAST + i] for i in range(21)]
+                    self.assertEqual(frame[:5], [1, 7, 3, 0, 2])
+                    self.assertEqual(frame[5:17], list(p.PROBES[-1]))
+                g[p.CALLS] = 37
+                execute(INIT, g, reply=not ok, seconds=1200)
+                self.assertEqual((g[p.CALLS], g[p.HEALTH]), (37, 1 if ok else -1))
+                self.assertEqual(g[p.SELF], 7)
+
     def test_all_unit_orders_mask_and_ties(self):
         for ids in permutations(p.UNITS):
             for bits in range(16):
@@ -100,6 +117,8 @@ class PerBridge(unittest.TestCase):
                     self.assertEqual(g[p.CHANGED], int(top != win))
                 self.assertEqual(g[p.ARMED], int(bool(options)))
                 self.assertEqual(records(g), before)
+                self.assertEqual(g[p.ELIGIBLE], int(bool(options)))
+                self.assertEqual(g[p.MULTIPLE], int(len(options) > 1))
 
     def test_issue_needs_matching_return(self):
         for index, unit, result, moved in ((5, 7, 1, 1), (6, 7, 1, 1), (5, 38, 1, 1),

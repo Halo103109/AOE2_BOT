@@ -10,12 +10,12 @@ from tools import net_per as per, xs_archive
 from tools.learned_link import _once, _require
 
 ROOT = base.core.ROOT
-NAME, VERSION, MOD = 'AB-Net', '0.6.4', 'AOE2_BOT-Net-064'
+NAME, VERSION, MOD = 'AB-NetB', '0.6.4b', 'AOE2_BOT-Net-064b'
 SOURCE = base.core.ARCHIVE
 ARCHIVE = SOURCE.with_name(MOD + '.zip')
 MODEL = ROOT / 'data/training/ab-net-064-v1/model.json'
 TRAIN = ROOT / 'experiments/teachers/ab-net-064-train.json'
-LOCK = TRAIN.with_name('ab-net-064.json')
+LOCK = TRAIN.with_name('ab-net-064b.json')
 IDENTITY = f'(up-change-name "{NAME} {VERSION}")'.encode('ascii')
 INCLUDE = f'(include "{NAME}.xs")\r\n'.encode('ascii')
 START = b'; Rule #0\r\n'
