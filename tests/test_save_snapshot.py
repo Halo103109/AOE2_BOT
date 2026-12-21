@@ -6,11 +6,11 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 import zlib
 
-from tools.save_snapshot import read_snapshot
+from tools.save_snapshot import main, read_snapshot
 
 
 def synthetic(seats=2, *, inconsistent=False, bad_clock=False, build=188329,
-              time_ms=2430664, particles=3, bad_value=False, with_units=False):
+              time_ms=2430664, particles=3, bad_value=False, with_units=False, names=None):
     header = struct.pack("<8sfII", b"VER 9.4", -1.0, 4515430, build)
     tick = struct.pack("<III31xB", time_ms, time_ms - 13, 13, seats + 1)
     rounded = time_ms // 1000 * 1000 + 1000 * bad_clock
@@ -22,7 +22,7 @@ def synthetic(seats=2, *, inconsistent=False, bad_clock=False, build=188329,
                                 2 if hp else 4, instance, 0, *xy))
 
     for i in range(seats + 1):
-        name = b"Gaia" if i == 0 else b"private-player"
+        name = b"Gaia" if i == 0 else (names or {}).get(i, b"private-player")
         data += bytes(7 + 5 * (seats + 1)) + struct.pack("<H", len(name) + 1) + name
         data += b"\x00\x16\x59\x02\x00\x00\x21"
         values = [0] * 601
@@ -56,11 +56,11 @@ def synthetic(seats=2, *, inconsistent=False, bad_clock=False, build=188329,
 
 
 class SaveSnapshotTests(TestCase):
-    def check_save(self, payload, land=False):
+    def check_save(self, payload, land=False, **kwargs):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "test.aoe2spgame"
             path.write_bytes(payload)
-            return read_snapshot(path, land=land)
+            return read_snapshot(path, land=land, **kwargs)
 
     def test_garrison_camps_and_distances_include_zero_hp_separately(self):
         payload = synthetic(with_units=True)
@@ -104,6 +104,30 @@ class SaveSnapshotTests(TestCase):
                         synthetic(inconsistent=True), synthetic(bad_value=True)):
             with self.assertRaises(ValueError):
                 self.check_save(payload)
+
+    def test_slot_label_is_exact_and_never_exported(self):
+        label = "示例-AI 1.0"
+        payload = synthetic(3, names={2: label.encode(), 3: b"private-player 1.0"})
+        result = self.check_save(payload, expected_ai=(2, label))
+        self.assertEqual(result, self.check_save(payload))
+        for expected in [(1, label), (2, "AI 1.0"), (2, "示例-AI"), (2, ""),
+                         (2, label + "\0"), (3, label), (4, label), (0, label), (True, label)]:
+            with self.subTest(expected=expected), self.assertRaises(ValueError) as caught:
+                self.check_save(payload, expected_ai=expected)
+            self.assertNotIn("private", str(caught.exception))
+            self.assertNotIn(label, str(caught.exception))
+
+    def test_batch_mismatch_does_not_archive_partial_results(self):
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as directory:
+            paths = [Path(directory) / f"{i}.aoe2spgame" for i in (1, 2)]
+            for i, path in enumerate(paths, 1):
+                path.write_bytes(synthetic(names={i: b"Example 2"}))
+            with patch("tools.save_snapshot.project_data.save_json") as save:
+                with self.assertRaisesRegex(ValueError, "does not match slot 1"):
+                    main(["--expect-ai", "1", "Example 2", *map(str, paths)])
+                save.assert_not_called()
 
     def test_recording_rejected_before_opening_file(self):
         with self.assertRaisesRegex(ValueError, "single-player"):

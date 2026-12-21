@@ -147,7 +147,23 @@ def _clock(data, gaia, seats):
     return times.pop()
 
 
-def read_snapshot(path, *, land=False):
+def _verify_slot(data, blocks, expected_ai):
+    """Check a length-prefixed display label adjacent to the requested player's block."""
+    slot, label = expected_ai
+    if type(slot) is not int or not 1 <= slot < len(blocks):
+        raise ValueError("Expected AI slot is not present")
+    if not isinstance(label, str) or not label.strip() or "\0" in label:
+        raise ValueError("Invalid expected AI label")
+    encoded = label.encode("utf-8")
+    end = blocks[slot].start()
+    start = end - len(encoded) - 2
+    if (len(encoded) >= 65535 or start < blocks[slot-1].end() + ATTRS.size
+            or data[start:end] != struct.pack("<H", len(encoded) + 1) + encoded):
+        # Never return the actual name or the supplied label, even on mismatch.
+        raise ValueError(f"Expected AI label does not match slot {slot}")
+
+
+def read_snapshot(path, *, land=False, expected_ai=None):
     """Read a specified save only. Fail closed on unexpected or partial layouts."""
     path = Path(path)
     if path.suffix.lower() != ".aoe2spgame":
@@ -169,6 +185,8 @@ def read_snapshot(path, *, land=False):
     gaia = blocks[0].start() - 4
     if data[gaia-2:gaia+4] != b"\x05\x00Gaia":
         raise ValueError("Gaia not found before player data")
+    if expected_ai is not None:
+        _verify_slot(data, blocks, expected_ai)
     tick = _clock(data, gaia, seats)
     rows = [ATTRS.unpack_from(data, m.end()) for m in blocks[1:]]
     counters = []
@@ -207,10 +225,18 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--land", action="store_true",
                         help="Also inspect S0's 120 x 120 land map and villager counts")
+    parser.add_argument("--expect-ai", nargs=2, metavar=("SLOT", "LABEL"),
+                        help="require this exact AI display label in a 1-based slot before archiving")
     parser.add_argument("save", type=Path, nargs="+")
     parser.add_argument("--stdout-only", action="store_true", help="skip local archiving")
     args = parser.parse_args(argv)
-    rows = [read_snapshot(p, land=args.land) for p in args.save]
+    expected = None
+    if args.expect_ai is not None:
+        slot, label = args.expect_ai
+        if not re.fullmatch("[1-8]", slot):
+            parser.error("expected AI slot must be 1 through 8")
+        expected = (int(slot), label)
+    rows = [read_snapshot(p, land=args.land, expected_ai=expected) for p in args.save]
     if not args.stdout_only:
         path = project_data.save_json("matches", "checkpoint", rows)
         print(path, file=sys.stderr)
