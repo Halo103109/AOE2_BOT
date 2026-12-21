@@ -268,6 +268,8 @@ def run_probe(root: Path, command: tuple[str, ...], mode: str, tmp_dir: Path, si
         args.extend(["--output", str(output_path)])
 
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
+    # Newer releases may keep an automatic copy of stdout. Contain it in this probe.
+    env["AOE2_DATA_DIR"] = str(tmp_dir / (side + "_results"))
     cmd = [sys.executable, "-B", "-E", "-S", "-X", "utf8", "-m", *args]
     try:
         proc = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True,

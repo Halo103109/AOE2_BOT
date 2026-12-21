@@ -389,8 +389,9 @@ def simulator(root, revision, entries, links):
         raise ValueError('sim Git directory lies outside the project')
     if sim_git(repo, 'sim HEAD unreadable', 'rev-parse', '--verify', 'HEAD^{commit}') != commit:
         raise ValueError(f'sim checkout differs from pinned commit {commit}')
+    # CPython bytecode caches were not covered by the original package tree's ignore files.
     if sim_git(repo, 'sim status unreadable', 'status', '--porcelain', '--untracked-files=all',
-               '--ignore-submodules=none'):
+               '--ignore-submodules=none', '--', '.', ':(exclude,glob)**/__pycache__/*.pyc'):
         raise ValueError('sim has uncommitted or untracked changes')
     actual = sim_git(repo, f'sim commit {commit} is not available locally', 'rev-parse', '--verify', commit+'^{tree}')
     if actual != expected:

@@ -35,11 +35,18 @@ class GitlinkArchiveTests(unittest.TestCase):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
-        env = patch.dict(os.environ, ISOLATED)
-        env.start()
-        self.addCleanup(env.stop)
-        for name in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY'):
-            os.environ.pop(name, None)
+        # Restore just the affected keys. Clearing os.environ can lose unrelated
+        # empty environment variables in Windows subprocesses.
+        keys = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY")
+        for name, value in (dict.fromkeys(keys) | ISOLATED).items():
+            if name in os.environ:
+                self.addCleanup(os.environ.__setitem__, name, os.environ[name])
+            else:
+                self.addCleanup(os.environ.pop, name, None)
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
         self.root = self.base/'project'
         self.sim = self.root/'sim'
         self.sim.mkdir(parents=True)
@@ -145,6 +152,8 @@ class GitlinkArchiveTests(unittest.TestCase):
         write(self.sim/'world.py', b'WORLD = "edited"\n')
         self.rejects('uncommitted or untracked')
         git(self.sim, 'checkout', '-q', '--', 'world.py')
+        write(self.sim/'__pycache__'/'world.cpython-311.pyc', b'cache')
+        archive.sources(self.root, 'HEAD')
         write(self.sim/'scratch.py', b'')
         self.rejects('uncommitted or untracked')
         (self.sim/'scratch.py').unlink()
@@ -175,9 +184,17 @@ class GitlinkArchiveTests(unittest.TestCase):
         self.sim_change('world.py')
         self.rejects('nested Git link inside sim: inner')
         git(self.sim, 'update-index', '--force-remove', 'inner')
-        write(self.sim/'bad:name.py', b'')
-        self.sim_change()
-        self.rejects('unsafe path')
+        self.sim_change('world.py')
+        # A colon creates an alternate stream on NTFS, not a directory entry.
+        # Exercise the NUL-delimited tree parser without creating such a path.
+        fetch = archive.git
+        def unsafe_listing(repo, *args):
+            listing = fetch(repo, *args)
+            if repo == self.sim and args[0] == 'ls-tree':
+                return listing.replace(b'\tworld.py\0', b'\tbad:name.py\0')
+            return listing
+        with patch.object(archive, 'git', side_effect=unsafe_listing):
+            self.rejects('unsafe path')
 
     def test_simulator_root_layout_and_modes(self):
         write(self.sim/'run.sh', b'#!/bin/sh\n')
