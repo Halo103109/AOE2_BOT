@@ -199,3 +199,6 @@
 {"date": "2026-12-22", "id": "NET-09", "state": "doing", "note": "完成 1152 场 40 秒配对试验及等量 12 秒补充试验。识别打村民与打远程的差异，排程基准已到位。", "evidence": "docs/net-arena.md"}
 {"date": "2026-12-22", "id": "NET-08", "state": "done", "note": "AB-NetC 39:43 胜官方极限。266 帧与四次存档核对，251 次推理，14 笔实发，6 笔改令，4 个窗口掷矛净增，单兵完工无法归因。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-09", "state": "doing", "note": "阵容按观测和真实组合分隔。经济排程经 1 万次逐项对照，继续生成独立交战样本。", "evidence": "docs/net-choice.md"}
+{"date": "2026-12-22", "id": "NET-09", "state": "done", "note": "完成 9728 场配对短战、经济参考验证与分组隔离。教师区分交战和排程，不假设知道当前攻击目标。", "evidence": "docs/net-choice.md"}
+{"date": "2026-12-22", "id": "NET-10", "state": "done", "note": "单 T4 跑完 12 个候选各 2800 步。独立留出平均收益 −0.203，未通过干预准入。保留原模型。", "evidence": "docs/net-choice.md"}
+{"date": "2026-12-22", "id": "NET-11", "state": "doing", "note": "接入 0.6.7 旁路打分和采样。新模型无生产权限，保留 0.6.6 订单。", "evidence": "docs/net-choice.md"}
