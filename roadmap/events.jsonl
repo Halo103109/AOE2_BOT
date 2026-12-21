@@ -178,3 +178,8 @@
 {"date": "2026-12-21", "id": "XS-02", "state": "doing", "note": "五个网络已从原始归档导出，45,053 行单精度复算选择相同。继续核验原始字段送入 XS 后的预处理和异常回退。"}
 {"date": "2026-12-21", "id": "XS-02", "state": "done", "note": "五套完整网络独立导出 XS。45,053 条归档观测无动作变化，192 次异常输入全部放弃。归一化复用局部变量，未接管实机。", "evidence": "docs/xs-neural-study.md"}
 {"date": "2026-12-21", "id": "NATIVE-02", "state": "done", "note": "无人格 0.6.0 在阿拉伯拜占庭镜像 45:31 胜官方极限。核对版本、作者链接、开局、军事建筑、交战、五个存档和终局六页。另一行署名未完整读出。建房警告单列。未换边，未载入学习策略。", "evidence": "docs/native-core-060-results.md"}
+{"date": "2026-12-22", "id": "FID-01", "state": "done", "note": "核对旧战斗模仿数据生成入口，核清前摇字段缺失与显式零。", "evidence": "docs/sim-improvements.md"}
+{"date": "2026-12-22", "id": "FID-02", "state": "done", "note": "独立仓库 eeb684a 已接通普通对局和指定战斗，检验读档和旧输入。", "evidence": "docs/sim-improvements.md"}
+{"date": "2026-12-22", "id": "FID-03", "state": "done", "note": "本机 188329 生成可选规则和系统摘要，列出时序缺口及近似项。", "evidence": "docs/sim-improvements.md"}
+{"date": "2026-12-22", "id": "FID-04", "state": "done", "note": "864 组同次发射分叉中 729 组受方向影响。真实命中率待校准。", "evidence": "docs/sim-improvements.md"}
+{"date": "2026-12-22", "id": "NET-01", "state": "doing", "note": "实机问题暂存。下一局先验证四线神经网络在 XS 推理、由 PER 采用。", "evidence": "docs/native-core-060-results.md"}

@@ -80,7 +80,7 @@ def summarize(docs):
         "launch_groups": {"per_row_per_mode": rel, "per_hz_per_mode": len(shooters) * len(gaps) * rel,
                           "total_per_mode": len(recs) * rel, "directions_share_launch": True,
                           "independent_direction_launches": False,
-                          "note": "directions share sampled launches; do not treat direction counts as independent launches"},
+                          "note": "Each direction reuses the same sampled launch. Counts across directions are dependent."},
         "disagreements": {m: {"total": sum(r[2][m][1] for r in recs),
                               "by_hz": {str(h): sum(r[2][m][1] for r in recs if r[0][2] == h) for h in hzs}}
                           for m in MODES},
