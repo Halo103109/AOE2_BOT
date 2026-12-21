@@ -195,3 +195,5 @@
 {"date": "2026-12-22", "id": "NET-06", "state": "done", "note": "单 T4 四组各三种子。0.6.6 在 16384 新样本综合损失 8.08 降到 5.33，旧集靶场小幅退化。", "evidence": "docs/net-wide.md"}
 {"date": "2026-12-22", "id": "NET-07", "state": "done", "note": "实装回读一致，9036 条规则。通过独立判定对照、XS 检查、原包复现和模拟下令回执检查。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-08", "state": "doing", "note": "0.6.6 实机试验包已并装，待核对现场触发与改令。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-08", "state": "doing", "note": "0.6.6 进行中。16:16 首次在原生下令时核实步弓改掷矛，仍需核对全局出兵。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-09", "state": "doing", "note": "完成 1152 场 40 秒配对试验及等量 12 秒补充试验。识别打村民与打远程的差异，排程基准已到位。", "evidence": "docs/net-arena.md"}

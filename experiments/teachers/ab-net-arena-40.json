@@ -1,0 +1,1382 @@
+{
+  "engine": "eeb684a7a3c7be5d7b9498f06872a566036da0f7",
+  "fingerprint": "cbefa8024c398bab936547d7f554dfc9beec48431e8ffc9849f5164749387d9e",
+  "groups": [
+    {
+      "all": {
+        "favours_archer": 12,
+        "favours_skirm": 49,
+        "kills": 0.34722,
+        "n": 72,
+        "net": 48.41321,
+        "ties": 11,
+        "time_4": 23.9792,
+        "time_7": 26.8986
+      },
+      "enemy": [
+        6,
+        0,
+        0
+      ],
+      "per_case": [
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 0,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 1.0,
+          "n": 6,
+          "net": 135.66668,
+          "ties": 0,
+          "time_4": 29.1,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 1,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 1.5,
+          "n": 6,
+          "net": 177.79168,
+          "ties": 0,
+          "time_4": 28.7833,
+          "time_7": 39.2167
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 2,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.66667,
+          "n": 6,
+          "net": 98.98612,
+          "ties": 0,
+          "time_4": 30.9667,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 3,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 1.0,
+          "n": 6,
+          "net": 138.09723,
+          "ties": 0,
+          "time_4": 34.4667,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 16,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 3,
+          "kills": 0,
+          "n": 6,
+          "net": 8.30558,
+          "ties": 2,
+          "time_4": 20.6167,
+          "time_7": 20.5
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 17,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 2,
+          "favours_skirm": 3,
+          "kills": 0,
+          "n": 6,
+          "net": 6.125,
+          "ties": 1,
+          "time_4": 22.6333,
+          "time_7": 22.5667
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 18,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 3,
+          "favours_skirm": 2,
+          "kills": 0,
+          "n": 6,
+          "net": -8.02777,
+          "ties": 1,
+          "time_4": 24.6167,
+          "time_7": 25.4667
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 19,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 2,
+          "favours_skirm": 3,
+          "kills": 0,
+          "n": 6,
+          "net": -4.13888,
+          "ties": 1,
+          "time_4": 25.8333,
+          "time_7": 25.6167
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 32,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 2,
+          "kills": 0,
+          "n": 6,
+          "net": 3.76388,
+          "ties": 4,
+          "time_4": 16.0833,
+          "time_7": 15.8333
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 33,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 3,
+          "favours_skirm": 3,
+          "kills": 0,
+          "n": 6,
+          "net": 3.2639,
+          "ties": 0,
+          "time_4": 17.6333,
+          "time_7": 17.7333
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 34,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 4,
+          "kills": 0,
+          "n": 6,
+          "net": 8.95835,
+          "ties": 1,
+          "time_4": 17.9167,
+          "time_7": 17.6833
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              6,
+              0,
+              0
+            ],
+            "id": 35,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 5,
+          "kills": 0,
+          "n": 6,
+          "net": 12.16668,
+          "ties": 1,
+          "time_4": 19.1,
+          "time_7": 18.1667
+        }
+      ],
+      "per_tactic": {
+        "focus": {
+          "favours_archer": 5,
+          "favours_skirm": 23,
+          "kills": 0.27778,
+          "n": 36,
+          "net": 41.27548,
+          "ties": 8,
+          "time_4": 23.2167,
+          "time_7": 26.5806
+        },
+        "kite": {
+          "favours_archer": 7,
+          "favours_skirm": 26,
+          "kills": 0.41667,
+          "n": 36,
+          "net": 55.55094,
+          "ties": 3,
+          "time_4": 24.7417,
+          "time_7": 27.2167
+        }
+      }
+    },
+    {
+      "all": {
+        "favours_archer": 5,
+        "favours_skirm": 67,
+        "kills": 0.36111,
+        "n": 72,
+        "net": 49.1331,
+        "ties": 0,
+        "time_4": 34.2903,
+        "time_7": 34.7861
+      },
+      "enemy": [
+        3,
+        4,
+        0
+      ],
+      "per_case": [
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 4,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.0,
+          "n": 6,
+          "net": 30.125,
+          "ties": 0,
+          "time_4": 22.7333,
+          "time_7": 25.4333
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 5,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.33333,
+          "n": 6,
+          "net": 41.30555,
+          "ties": 0,
+          "time_4": 22.6833,
+          "time_7": 26.4667
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 6,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.16667,
+          "n": 6,
+          "net": 33.90278,
+          "ties": 0,
+          "time_4": 25.8167,
+          "time_7": 29.35
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 7,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.16667,
+          "n": 6,
+          "net": 38.88888,
+          "ties": 0,
+          "time_4": 25.4,
+          "time_7": 30.3
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 20,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.83333,
+          "n": 6,
+          "net": 93.125,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 21,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.5,
+          "n": 6,
+          "net": 73.87502,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 22,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.5,
+          "n": 6,
+          "net": 62.18057,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 23,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.66667,
+          "n": 6,
+          "net": 56.79165,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 36,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.16667,
+          "n": 6,
+          "net": 33.37502,
+          "ties": 0,
+          "time_4": 37.5833,
+          "time_7": 35.0333
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 37,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.16667,
+          "n": 6,
+          "net": 36.47223,
+          "ties": 0,
+          "time_4": 38.1667,
+          "time_7": 34.5
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 38,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.33333,
+          "n": 6,
+          "net": 34.38888,
+          "ties": 0,
+          "time_4": 39.1167,
+          "time_7": 37.6667
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              3,
+              4,
+              0
+            ],
+            "id": 39,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.5,
+          "n": 6,
+          "net": 55.16665,
+          "ties": 0,
+          "time_4": 39.9833,
+          "time_7": 38.6833
+        }
+      ],
+      "per_tactic": {
+        "focus": {
+          "favours_archer": 2,
+          "favours_skirm": 34,
+          "kills": 0.33333,
+          "n": 36,
+          "net": 47.84954,
+          "ties": 0,
+          "time_4": 34.2083,
+          "time_7": 34.5806
+        },
+        "kite": {
+          "favours_archer": 3,
+          "favours_skirm": 33,
+          "kills": 0.38889,
+          "n": 36,
+          "net": 50.41666,
+          "ties": 0,
+          "time_4": 34.3722,
+          "time_7": 34.9917
+        }
+      }
+    },
+    {
+      "all": {
+        "favours_archer": 3,
+        "favours_skirm": 69,
+        "kills": 0.56944,
+        "n": 72,
+        "net": 59.93519,
+        "ties": 0,
+        "time_4": 34.6764,
+        "time_7": 35.7556
+      },
+      "enemy": [
+        0,
+        6,
+        0
+      ],
+      "per_case": [
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 8,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.5,
+          "n": 6,
+          "net": 41.625,
+          "ties": 0,
+          "time_4": 22.3,
+          "time_7": 25.3833
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 9,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.5,
+          "n": 6,
+          "net": 41.75,
+          "ties": 0,
+          "time_4": 24.0333,
+          "time_7": 26.8833
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 10,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.66667,
+          "n": 6,
+          "net": 42.5,
+          "ties": 0,
+          "time_4": 24.65,
+          "time_7": 28.5833
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 11,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.66667,
+          "n": 6,
+          "net": 39.25,
+          "ties": 0,
+          "time_4": 25.1333,
+          "time_7": 28.2833
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 24,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.16667,
+          "n": 6,
+          "net": 112.99998,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 25,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.83333,
+          "n": 6,
+          "net": 80.7361,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 26,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.83333,
+          "n": 6,
+          "net": 91.04168,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 27,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.83333,
+          "n": 6,
+          "net": 66.48612,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 40,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.5,
+          "n": 6,
+          "net": 50.38888,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 39.9333
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 41,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 6,
+          "kills": 0.33333,
+          "n": 6,
+          "net": 64.5139,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 42,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.5,
+          "n": 6,
+          "net": 31.81945,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              6,
+              0
+            ],
+            "id": 43,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 1,
+          "favours_skirm": 5,
+          "kills": 0.5,
+          "n": 6,
+          "net": 56.11112,
+          "ties": 0,
+          "time_4": 40.0,
+          "time_7": 40.0
+        }
+      ],
+      "per_tactic": {
+        "focus": {
+          "favours_archer": 1,
+          "favours_skirm": 35,
+          "kills": 0.52778,
+          "n": 36,
+          "net": 61.72917,
+          "ties": 0,
+          "time_4": 34.4917,
+          "time_7": 35.65
+        },
+        "kite": {
+          "favours_archer": 2,
+          "favours_skirm": 34,
+          "kills": 0.61111,
+          "n": 36,
+          "net": 58.14121,
+          "ties": 0,
+          "time_4": 34.8611,
+          "time_7": 35.8611
+        }
+      }
+    },
+    {
+      "all": {
+        "favours_archer": 0,
+        "favours_skirm": 0,
+        "kills": 0,
+        "n": 72,
+        "net": 0.0,
+        "ties": 72,
+        "time_4": 20.3833,
+        "time_7": 21.3444
+      },
+      "enemy": [
+        0,
+        0,
+        5
+      ],
+      "per_case": [
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 12,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 23.9,
+          "time_7": 24.8
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 13,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 23.85,
+          "time_7": 25.9833
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 14,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 28.9,
+          "time_7": 31.65
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 15,
+            "own": [
+              4,
+              0
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 30.3,
+          "time_7": 31.6667
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 28,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 15.45,
+          "time_7": 15.9833
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 29,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 15.9667,
+          "time_7": 16.9
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 30,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 21.8167,
+          "time_7": 22.6167
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 31,
+            "own": [
+              7,
+              1
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 22.9833,
+          "time_7": 23.6
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 44,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 12.75,
+          "time_7": 13.1167
+        },
+        {
+          "case": {
+            "distance": 5,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 45,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 13.05,
+          "time_7": 13.2333
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 46,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "focus"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 17.3,
+          "time_7": 18.1167
+        },
+        {
+          "case": {
+            "distance": 9,
+            "enemy": [
+              0,
+              0,
+              5
+            ],
+            "id": 47,
+            "own": [
+              10,
+              2
+            ],
+            "tactic": "kite"
+          },
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 6,
+          "net": 0.0,
+          "ties": 6,
+          "time_4": 18.3333,
+          "time_7": 18.4667
+        }
+      ],
+      "per_tactic": {
+        "focus": {
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 36,
+          "net": 0.0,
+          "ties": 36,
+          "time_4": 20.0194,
+          "time_7": 21.0472
+        },
+        "kite": {
+          "favours_archer": 0,
+          "favours_skirm": 0,
+          "kills": 0,
+          "n": 36,
+          "net": 0.0,
+          "ties": 36,
+          "time_4": 20.7472,
+          "time_7": 21.6417
+        }
+      }
+    }
+  ],
+  "limit_s": 40,
+  "primary": true,
+  "schema": "ab.net.range.panel.v1",
+  "seeds": [
+    {
+      "seed": 1917,
+      "sha256": "7593186a5aa750b5313614d299be5a68ab9a7d1e1f9938b9686c0c2b86fe9cdd"
+    },
+    {
+      "seed": 1941,
+      "sha256": "db54cb84b4adea76e68e11c13788ca6e8743e75c7c0675f33a4bdb4d38ef342a"
+    },
+    {
+      "seed": 1973,
+      "sha256": "c78ba9cc8aeaf4e4ea5a9cc171c2cc73cbbf738b6e81d66067aba39eebd64cba"
+    },
+    {
+      "seed": 2017,
+      "sha256": "ed3dd353c228219bcb17f07ce797e0d20c6ae849fec40361ade3b13b72745497"
+    },
+    {
+      "seed": 2041,
+      "sha256": "9d4c8d459ce2ecb5e758526288da2b429d1b7ce8856ffa84837b30f2a810f8b4"
+    },
+    {
+      "seed": 2073,
+      "sha256": "0e9e40f29e7dcfeb18a7d79d652a19845a3229e0ed145b2d33dc10b48f7a83be"
+    }
+  ],
+  "spec": "ac5e7e10bb0f42c05e542714c44fdaab66ad23a6",
+  "systems_sha256": "217dc466486361b1127d09d6a5ceba499e8cffaebda9847a763158fa5df06412",
+  "values": {
+    "archer": {
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "seconds": 35
+    },
+    "skirmisher": {
+      "cost": [
+        19,
+        26,
+        0,
+        0
+      ],
+      "seconds": 26
+    },
+    "villager": {
+      "cost": [
+        50,
+        0,
+        0,
+        0
+      ],
+      "seconds": 25
+    }
+  }
+}

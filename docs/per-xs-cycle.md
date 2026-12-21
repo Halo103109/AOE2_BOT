@@ -106,6 +106,10 @@ python -m tools.net_capture $saveFile --slot 1 --land
 - 平时每五秒采样，满足生产条件时可在正常间隔内提前刷新。改令仅改变这次 DUC 调用的训练参数，保持原订单数量、排队数据和位置参数。若入口与预期不符则原样执行。单次替换时 `first == win == 15` 且 `old == 4, want == 7`，现有队列重排时 `first != win`。两者都要等 `kind=3, count=1` 才能计入已下达。
 - 本地已有底座及模型时使用 `python -m tools.net_link build --wide`、`python -m tools.net_link check --wide`，指定本机模组目录做 `install --wide --local <目录>` 和 `verify --wide --local <目录>`。存档检查为 `python -m tools.net_capture <存档> --slot <席位> --wide`。不带 `--wide` 保持 0.6.4b 行为。个人配置和模型断点留在本机。
 
+### 0.6.6 现场分解
+
+`python -m tools.net_window <单机存档> --slot <席位> --model <0.6.6 模型>` 同时读取 6 个额外计数。它们分别记录最高优先行为步弓、两者可训、预算满足、观察到交战条件、满足替换条件以及实际改写调用参数。交战条件是单独计数，和前三项取交集后还须满足冷却及原队列排序约束。不把累计计数当作成品单位。训练下一版的[对照实验与排程基准](net-arena.md)分开记录。
+
 ## 后续梯次
 
 | 训练方向 | 教师和目标 | 对战时先量什么 |
