@@ -23,22 +23,10 @@ from dataclasses import dataclass
 
 __all__ = ("Request", "Arbiter", "TOPICS", "DEFER", "POINT")
 
-# training/apprentice/camp_score.ARMS; model order in docs/xs-neural-study.md is sorted.
-_CAMP = frozenset(("delayed", "immediate", "none"))
-# training/apprentice/intents.menu keys; extras come from training/apprentice/doctrine.observe.
-_GROUPS = ("infantry", "cavalry", "archer", "skirmisher", "siege", "ship", "support")
-_BATTLE = frozenset((
-    "keep", "guard", "withdraw", "attack_threat", "attack_economy",
-    *(f"attack_{g}" for g in _GROUPS),
-    "attack_building", "attack_defense", "attack_production", "attack_eco_building",
-))
-TOPICS = {
-    "E03": _CAMP,
-    "E04": _CAMP,
-    "cavalry": _BATTLE | {"attack_second_worker"},
-    "siege": _BATTLE,
-    "naval": _BATTLE | {"flank"},
-}
+from tools.bridge_actions import ACTIONS
+
+# Enforce the exact *trained* menu. The simulator also has out-of-vocabulary actions.
+TOPICS = {name: frozenset(keys) for name, keys in ACTIONS.items()}
 DEFER = frozenset(("keep", "none", "guard", "delayed"))
 # Moves to a point rather than an object: target -1 stands for that point.
 POINT = frozenset(("withdraw", "guard", "flank"))

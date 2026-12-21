@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 GOALS = range(12200, 14000)  # Only local scratch Goals may be written.
-FOCUS = 'sn-focus-player-number'  # The only SN that may change (save/restore).
+FOCUS = ('sn-focus-player-number', 'sn-focus-player')  # The only SN that may change (save/restore).
 LOG = ('0', '"AB63 %d"', 'g:', '12208')
 CALL_RE = re.compile(r'"ab[A-Za-z0-9_]*"')
 MATH_RE = re.compile(r'[cgs]:(=|\+|-|\*|/|z/|mod|min|max|neg|%\*|%/)')
@@ -36,7 +36,7 @@ ACTIONS = {
     'up-remove-objects': 'aaaa',
     'up-clean-search': 'aaa',
     'up-set-target-object': 'aaa',
-    'up-set-target-point': 'a',
+    'up-set-target-point': 'a', 'up-set-precise-target-point': 'a',
     'up-get-object-data': 'a1',
     'up-get-object-target-data': 'a1',
     'up-get-target-fact': 'aa1',
@@ -51,6 +51,7 @@ ACTIONS = {
 FACTS = {
     'true': 0, 'false': 0, 'goal': 2, 'up-compare-goal': 3, 'up-compare-sn': 3,
     'up-compare-const': 3, 'game-time': 2, 'current-age': 2,
+    'player-in-game': 1, 'stance-toward': 2, 'up-set-target-object': 3, 'up-point-explored': 3,
 }
 LOGIC = {'and', 'or', 'nand', 'nor'}
 
@@ -125,9 +126,9 @@ def _action(form, out):
         pass
     elif head == 'up-jump-direct' and len(args) == 2 and args[0] == 'c:' and _atom(args[1]) and args[1].isdigit():
         out['jumps'].append((int(args[1]), line))
-    elif head == 'up-modify-sn' and len(args) == 3 and args[0] == FOCUS and args[1] in ('c:=', 'g:=') and _atom(args[2]):
+    elif head == 'up-modify-sn' and len(args) == 3 and args[0] in FOCUS and args[1] in ('c:=', 'g:=', 's:=') and _atom(args[2]):
         out['focus'] += 1
-    elif head == 'set-strategic-number' and len(args) == 2 and args[0] == FOCUS and _atom(args[1]):
+    elif head == 'set-strategic-number' and len(args) == 2 and args[0] in FOCUS and _atom(args[1]):
         out['focus'] += 1
     elif head in ACTIONS and len(ACTIONS[head]) == len(args) and all(map(_atom, args)):
         for kind, arg in zip(ACTIONS[head], args):

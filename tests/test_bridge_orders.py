@@ -43,12 +43,12 @@ class VocabularyTest(unittest.TestCase):
         intents = (ROOT / "training/apprentice/intents.py").read_text(encoding="utf-8")
         doctrine = (ROOT / "training/apprentice/doctrine.py").read_text(encoding="utf-8")
         for topic in ("cavalry", "siege", "naval"):
-            self.assertLessEqual(base | {f"attack_{g}" for g in groups}, TOPICS[topic])
+            self.assertLessEqual(base, TOPICS[topic])
             for action in TOPICS[topic] - base:
                 self.assertTrue(f'"{action}"' in intents or f'"{action}"' in doctrine
                                 or action.startswith("attack_") and action[7:] in groups, action)
-        self.assertEqual(TOPICS["cavalry"] - TOPICS["siege"], {"attack_second_worker"})
-        self.assertEqual(TOPICS["naval"] - TOPICS["siege"], {"flank"})
+        self.assertNotIn("attack_ship", TOPICS["cavalry"])
+        self.assertNotIn("attack_ship", TOPICS["siege"])
         doc = (ROOT / "docs/xs-neural-study.md").read_text(encoding="utf-8")
         self.assertTrue(all(f"| {t}" in doc or f"{t}-" in doc for t in TOPICS))
         # Every action the five exported networks chose on archived rows is supported.
@@ -56,7 +56,7 @@ class VocabularyTest(unittest.TestCase):
         for topic, net in study["networks"].items():
             chosen = set().union(*(split["choices"] for split in net["splits"].values()))
             self.assertLessEqual(chosen, TOPICS[topic], topic)
-            self.assertGreaterEqual(len(TOPICS[topic]), net["actions"], topic)
+            self.assertEqual(len(TOPICS[topic]), net["actions"], topic)
         self.assertEqual(DEFER, {"keep", "none", "guard", "delayed"})
         self.assertLessEqual(POINT, TOPICS["naval"])
 

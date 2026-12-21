@@ -1,38 +1,31 @@
 """Static tests for tools.bridge_camp_xs: the XS text is transpiled to Python and
-run on synthetic Goals, then compared with camp_teacher.features (sim stubbed)."""
-import importlib
+run on synthetic Goals, then compared with camp_teacher.features (sim not imported)."""
+import ast
 import math
 import random
 import re
-import sys
+from pathlib import Path
 import types
 import unittest
 
 from tools import bridge_camp_xs as B
 
-T = None  # training.apprentice.camp_teacher, imported with sim stubbed out
+def teacher():
+    """Extract the actual pure function without changing global sim/package imports."""
+    path = Path(__file__).resolve().parents[1] / "training/apprentice/camp_teacher.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    items = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "features"]
+    env = {"__builtins__": {}, "dist": math.dist, "round": round, "str": str, "int": int,
+           "sum": sum, "min": min, "max": max, "sorted": sorted, "len": len, "dict": dict,
+           "zip": zip, "ValueError": ValueError}
+    for stmt in tree.body:
+        if isinstance(stmt, ast.Assign) and getattr(stmt.targets[0], "id", None) in ("CAMP", "TOPIC"):
+            env[stmt.targets[0].id] = ast.literal_eval(stmt.value)
+    exec(compile(ast.Module(body=items, type_ignores=[]), str(path), "exec"), env)
+    return types.SimpleNamespace(**env)
 
 
-def setUpModule():
-    global T
-    names = ("sim", "tools.sim_camp_payback", "training.apprentice.camp_teacher")
-    saved = {k: sys.modules.get(k) for k in names}
-    sim = types.ModuleType("sim")
-    sim.Rules = object
-    pay = types.ModuleType("tools.sim_camp_payback")
-    pay.ARMS = ("none", "immediate", "delayed")
-    for k in ("OWNER", "DepotSpec", "NodeSpec", "ScenarioSpec", "build_initial_world", "run_scenario"):
-        setattr(pay, k, None)
-    sys.modules.update({"sim": sim, "tools.sim_camp_payback": pay})
-    sys.modules.pop(names[2], None)
-    try:
-        T = importlib.import_module(names[2])
-    finally:
-        for k, v in saved.items():
-            if v is None:
-                sys.modules.pop(k, None)
-            else:
-                sys.modules[k] = v
+T = teacher()
 
 
 class I(int):
@@ -103,7 +96,7 @@ def run(goals):
         goals[int(n)] = int(v)
 
     ns = {
-        "I": I,
+        "I": I, "__builtins__": {}, "float": float,
         "sqrt": math.sqrt,
         "abRound": lambda v: I(round(v)),
         "xsGetGoal": lambda n: I(goals.get(int(n), 0)),
