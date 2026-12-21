@@ -33,11 +33,11 @@ def recheck(folder):
     return m, s, panels
 
 
-def scores(model, x):
-    source = net_fire_xs.render(model)
-    copy = net_fire_xs.decode(source)
+def scores(model, x, *, codec=net_fire_xs):
+    source = codec.render(model)
+    copy = codec.decode(source)
     if copy != model:
-        raise ValueError('fire parameter mismatch')
+        raise ValueError('XS parameter mismatch')
     ref = net_choice.score_policy(model, x)
     restored = np.array([net_decode.score(copy, row.tolist()) for row in x], dtype='<i8')
     if not np.array_equal(restored, ref):

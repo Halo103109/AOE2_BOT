@@ -114,7 +114,7 @@ def group():
             + p.rule([p.TRUE], jump(1893)))
 
 
-def scan():
+def scan(*, encounter=()):
     """The existing enemy-only defense scan chooses the objects, never this hook."""
     ret = jump(2427)
     x = xs.INPUTS
@@ -130,6 +130,7 @@ def scan():
                f'(up-modify-goal {WORKERS} g:- 407)'),
         p.rule([p.eq(i, 0, '>=') for i in (363, 364, 15950, 15951)],
                f'(up-get-point-distance vec223 vec2Tmp446 {DISTANCE})'),
+        *encounter,
         p.rule([p.same(p.NOW, SKIP_TIME, '>=')], copy(SKIP_TIME, p.NOW),
                f'(up-modify-goal {SKIP_TIME} c:+ 20)', *write(4)),
         p.rule([p.TRUE], copy(DELTA, DISTANCE), f'(up-modify-goal {DELTA} g:- {REACH})'),
@@ -159,23 +160,29 @@ def scan():
     return ''.join(rows)
 
 
-def sections():
+def sections(*, encounter=()):
     # At #2465 the original script tests its own pullback conditions. At #2476
     # it actually starts a timer. Neither action is controlled by our scores.
-    return [group(), scan(),
+    return [group(), scan(encounter=encounter),
             p.rule([p.eq(HAVE, 1)], p.inc(APPLIED), p.put(HAVE, 2), *write(2))
             + p.rule([p.TRUE], jump(2466)),
             p.rule([p.eq(HAVE, 2)], p.inc(RETREATED), p.put(HAVE, 3), *write(3))
             + p.rule([p.TRUE], jump(2477))]
 
 
-def attach(raw, addresses, reverse=False):
+def attach(raw, addresses, reverse=False, *, tile=None):
     if len(addresses) != 4:
         raise ValueError('four observer entry points expected')
     hooks = {1885: (p.inc(SERIAL), p.put(HAVE, 0)),
              **{n: (jump(addr),) for n, addr in zip((1892, 2426, 2465, 2476), addresses, strict=True)}}
+    return extend(raw, HASHES, hooks, reverse, prefaces={2426: tile} if tile else {})
+
+
+def extend(raw, hashes, hooks, reverse, *, prefaces=None):
+    """Check the untouched native rule before adding or removing observer actions."""
     end = b')\r\n\t'
-    for n, digest in HASHES.items():
+    marker = b'\r\n\t\t=>\r\n\t\t'
+    for n, digest in hashes.items():
         first, after = (f'; Rule #{i}\r\n'.encode() for i in (n, n + 1))
         if raw.count(first) != 1 or raw.count(after) != 1:
             raise ValueError('non-unique observer hook')
@@ -186,8 +193,16 @@ def attach(raw, addresses, reverse=False):
         if not block.endswith(suffix):
             raise ValueError('observer actions changed')
         base = block[:-len(suffix)] + end
+        if prefaces and n in prefaces:
+            prefix = marker + prefaces[n].encode('ascii') + b'\r\n\t\t'
+            if base.count(prefix if reverse else marker) != 1:
+                raise ValueError('observer prefix changed')
+            if reverse:
+                base = base.replace(prefix, marker)
         if sha256(base).hexdigest() != digest:
             raise ValueError('wrong observer anchor')
+        if not reverse and prefaces and n in prefaces:
+            base = base.replace(marker, prefix)
         raw = raw[:start] + (base if reverse else base[:-len(end)] + added + end) + raw[stop:]
     return raw
 

@@ -217,3 +217,5 @@
 {"date": "2026-12-22", "id": "NET-17", "state": "done", "note": "100 批 4,800 个不重复输入，三种命令和六个相同起点变体，共 86,400 段，跨集合零交叉", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-18", "state": "done", "note": "T4 同时训练 12 个候选，960 个留出输入保留 86.1% 村民击杀，己方阵亡 3,667 降至 1,060", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-19", "state": "doing", "note": "核对小队、村民、防御建筑三点坐标，并单独追踪真实训练动作", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-19", "state": "done", "note": "0.6.9 离线复算 4,800 个 PER 输入及全部 XS 得分，加入逐笔训练命令和三点距离观测，9,152 条规则", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-20", "state": "doing", "note": "静态包安装回读通过，安排阿拉伯对官方极限的输入和实际命令核对", "evidence": "docs/net-raid.md"}

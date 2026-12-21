@@ -4,7 +4,7 @@ import json
 
 import numpy as np
 
-from tools import net_raid_data as data, net_raid_job, net_emit
+from tools import net_raid_data as data, net_raid_job, net_emit, net_raid_xs
 from tools.net_raid import ACTIONS, UNIT, FORT
 from tools.net_retreat_report import scores
 from training import net_raid as train, net_raid_interval
@@ -72,7 +72,7 @@ def evaluate(folder, paths):
     x = np.concatenate([d['x'] for d in panels.values()])
     if len(set(map(tuple, x))) != len(x):
         raise ValueError('overlap between split inputs')
-    signatures = {k: scores(m, d['x']) for k, d in panels.items()}
+    signatures = {k: scores(m, d['x'], codec=net_raid_xs) for k, d in panels.items()}
     result = outcomes(rows, panel, train.raid_pick(m, panel))
     names = ('train.bin', 'valid.bin', 'net_069.ipynb', 'model.json', 'summary.json',
              'checkpoint.pt', 'sources.json', 'log.txt')
