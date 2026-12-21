@@ -77,8 +77,8 @@ def _call():
     return ANCHOR.replace(b'(do-nothing)', f'(up-jump-direct c: {RULES + 1})'.encode('ascii'))
 
 
-def extension():
-    body = policy.block(RESUME)
+def extension(*, scoring=None):
+    body = policy.block(RESUME, scoring=scoring)
     micro, hooks = guard.subroutines(RULES + 1 + body.count('(defrule'))
     body += micro
     _require(body.isascii() and '\r' not in body and max(map(len, body.splitlines())) < 255,

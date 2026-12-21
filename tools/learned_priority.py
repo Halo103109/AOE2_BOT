@@ -95,10 +95,11 @@ def reorder():
     return ''.join(parts)
 
 
-def decision():
+def decision(*, scoring=None):
     """Pure production fragment, run after the target and clock checks."""
     text = ''.join(part.strip() + '\n' for part in (
-        learned_route.render(), learned_scores.render(), select(), reorder()))
+        learned_route.render(), learned_scores.render() if scoring is None else scoring,
+        select(), reorder()))
     # The historical exporter used ri-crossbow, while the pinned Builder
     # defines ri-crossbowman. Resolve all three using verified numeric IDs.
     for name, number in TECH.items():
@@ -111,7 +112,7 @@ def decision():
 SAVED = 12026
 
 
-def block(resume):
+def block(resume, *, scoring=None):
     """Use the native strategic target, restoring the caller's temporary target."""
     back = f'(up-jump-direct c: {resume})'
     # AB-Core's castle siting code uses SN 249 as a scratch slot. SN 363
@@ -129,5 +130,5 @@ def block(resume):
               '(and (stance-toward target-player enemy) (players-stance target-player enemy))))'],
              [restore, back]),
         rule(['(true)'], [copy(NEXT, NOW), f'(up-modify-goal {NEXT} c:+ {PERIOD})']),
-        decision(), rule(['(true)'], [restore, back])]
+        decision(scoring=scoring), rule(['(true)'], [restore, back])]
     return ''.join(parts)

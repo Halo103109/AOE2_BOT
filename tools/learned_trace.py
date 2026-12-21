@@ -52,9 +52,16 @@ def translate(form):
 
 
 class Trace:
+    @staticmethod
+    def _source(raw):
+        return link.unlink(raw), raw.split(link.BEGIN)[1].split(link.FINISH)[0].decode('ascii')
+
+    @staticmethod
+    def _execute(code, state, facts):
+        return vm.run(code, state, facts)
+
     def __init__(self, raw):
-        self.base = link.unlink(raw)
-        extra = raw.split(link.BEGIN)[1].split(link.FINISH)[0].decode('ascii')
+        self.base, extra = self._source(raw)
         forms = vm._parse(vm._tokens(extra))
         self.last = link.RULES + len(forms) - 1
         self.blocks = {}
@@ -108,7 +115,7 @@ class Trace:
             if 'target-player ' in code and '(players-unit-type-count ' in code:
                 need(state[TARGET] == state[ENEMY], 'incorrect opponent during scoring')
             state[EXIT] = fall
-            state = vm.run(code, state, facts)
+            state = self._execute(code, state, facts)
             pc = state.pop(EXIT)
             if pc == self.last or pc in BACK:
                 need(pc == (self.last if caller is None else caller + 1), 'bad return')
