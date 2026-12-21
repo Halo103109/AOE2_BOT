@@ -1,0 +1,28 @@
+{
+  "copies_by_effect": {
+    "direct": 12,
+    "jump": 57,
+    "literal_write": 29,
+    "noop": 7,
+    "other": 264
+  },
+  "distinct": 8346,
+  "duplicate_surplus": 369,
+  "flow": {
+    "absolute_jumps": 2843,
+    "indirect_returns": 130,
+    "known_entries": 2271,
+    "literal_return_addresses": 572
+  },
+  "noops": {
+    "stateful": 46,
+    "true": 6
+  },
+  "pack_candidates": [],
+  "possible_savings": 0,
+  "possible_savings_by_area": {},
+  "repeated_classes": 89,
+  "schema": "ab.rule.pressure.v1",
+  "total": 8715,
+  "validated_deletions": 0
+}

@@ -1,0 +1,94 @@
+{
+  "elements": 68320,
+  "footprints": {
+    "direct_orders": 276,
+    "direct_rules": 231,
+    "dock_transport_fishing_terms": 103,
+    "goal_math": 4574,
+    "jump_only_action": 1954,
+    "jumps": 3140,
+    "navy_terms": 76,
+    "search": 1641
+  },
+  "full_rules": 385,
+  "groups": {
+    "building": {
+      "direct_orders": 21,
+      "entry": 0,
+      "functions": 195,
+      "main": 596,
+      "rules": 791,
+      "title": "建筑选址与施工"
+    },
+    "defense": {
+      "direct_orders": 45,
+      "entry": 0,
+      "functions": 93,
+      "main": 707,
+      "rules": 800,
+      "title": "基地防御与驻扎"
+    },
+    "economy": {
+      "direct_orders": 63,
+      "entry": 0,
+      "functions": 618,
+      "main": 985,
+      "rules": 1603,
+      "title": "村民、采集与资源营地"
+    },
+    "micro": {
+      "direct_orders": 89,
+      "entry": 0,
+      "functions": 2093,
+      "main": 190,
+      "rules": 2283,
+      "title": "陆军微操与编组"
+    },
+    "movement": {
+      "direct_orders": 47,
+      "entry": 0,
+      "functions": 83,
+      "main": 680,
+      "rules": 763,
+      "title": "侦察、调兵与运输"
+    },
+    "production": {
+      "direct_orders": 5,
+      "entry": 0,
+      "functions": 173,
+      "main": 526,
+      "rules": 699,
+      "title": "生产、科技与前置建设"
+    },
+    "strategy": {
+      "direct_orders": 0,
+      "entry": 0,
+      "functions": 360,
+      "main": 695,
+      "rules": 1055,
+      "title": "战略、敌情与配兵"
+    },
+    "system": {
+      "direct_orders": 6,
+      "entry": 1,
+      "functions": 0,
+      "main": 497,
+      "rules": 498,
+      "title": "初始化、地图与收尾"
+    },
+    "trade": {
+      "direct_orders": 0,
+      "entry": 0,
+      "functions": 12,
+      "main": 211,
+      "rules": 223,
+      "title": "市场、贸易与援助"
+    }
+  },
+  "max_elements": 32,
+  "named_helpers": 58,
+  "per_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "remaining": 1285,
+  "rules": 8715,
+  "schema": "ab.inventory.v1"
+}
