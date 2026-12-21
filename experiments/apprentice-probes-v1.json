@@ -1,0 +1,208 @@
+{
+  "deployment": false,
+  "ledger": "6147803fc85ac81dd434da0055fcc9ae186e5d351b382783fa242023d9ad7727",
+  "mirror_pairs": 960,
+  "mismatches": 0,
+  "panel": "3280a78918030625563ff65688f43761b9870ecd5a0a2903461bf5e79435ad86",
+  "protocol": "b1340692ec87af701e6121a7f06df2056b753ae74f9a383fb655ead91cd84910",
+  "schema": "apprentice.probes.v1",
+  "skills": {
+    "B02": {
+      "benefit": false,
+      "changed": 77,
+      "layouts": 120,
+      "metrics": {
+        "dead": {
+          "baseline": 0.075,
+          "candidate": 0.075,
+          "delta": 0.0,
+          "hi": 0.0,
+          "lo": 0.0,
+          "negative": 0,
+          "positive": 0,
+          "tied": 120
+        },
+        "escort_dead": {
+          "baseline": 0.1125,
+          "candidate": 0.09166666666666666,
+          "delta": -0.020833333333333332,
+          "hi": -0.008333333333333333,
+          "lo": -0.035416666666666666,
+          "negative": 9,
+          "positive": 0,
+          "tied": 111
+        },
+        "escort_lost_hp": {
+          "baseline": 11.122916666666667,
+          "candidate": 10.60625,
+          "delta": -0.5166666666666667,
+          "hi": -0.16869791666666697,
+          "lo": -0.9583854166666667,
+          "negative": 11,
+          "positive": 3,
+          "tied": 106
+        },
+        "market": {
+          "baseline": 26.9875,
+          "candidate": 26.9875,
+          "delta": 0.0,
+          "hi": 0.0,
+          "lo": 0.0,
+          "negative": 0,
+          "positive": 0,
+          "tied": 120
+        },
+        "never_fired": {
+          "baseline": 0.14375,
+          "candidate": 0.1125,
+          "delta": -0.03125,
+          "hi": -0.016666666666666666,
+          "lo": -0.04791666666666667,
+          "negative": 14,
+          "positive": 0,
+          "tied": 106
+        },
+        "production": {
+          "baseline": 577.0541666666667,
+          "candidate": 589.7541666666667,
+          "delta": 12.7,
+          "hi": 19.579166666666666,
+          "lo": 6.879166666666666,
+          "negative": 0,
+          "positive": 15,
+          "tied": 105
+        }
+      },
+      "no_fire_at_30s": {
+        "lost": [],
+        "pairs": 100,
+        "rescued": [
+          [
+            40001,
+            1
+          ],
+          [
+            40011,
+            1
+          ],
+          [
+            40018,
+            3
+          ],
+          [
+            40025,
+            1
+          ],
+          [
+            40027,
+            1
+          ],
+          [
+            40057,
+            1
+          ],
+          [
+            40073,
+            1
+          ],
+          [
+            40074,
+            1
+          ],
+          [
+            40075,
+            3
+          ],
+          [
+            40082,
+            3
+          ],
+          [
+            40089,
+            1
+          ],
+          [
+            40091,
+            3
+          ],
+          [
+            40099,
+            1
+          ],
+          [
+            40105,
+            1
+          ],
+          [
+            40105,
+            3
+          ]
+        ],
+        "still_no_fire": 69
+      },
+      "pairs": 480,
+      "regressions": [],
+      "screen_passed": false
+    },
+    "L04": {
+      "benefit": false,
+      "changed": 213,
+      "layouts": 120,
+      "metrics": {
+        "dead": {
+          "baseline": 0.2,
+          "candidate": 0.14791666666666667,
+          "delta": -0.052083333333333336,
+          "hi": -0.03125,
+          "lo": -0.07291666666666667,
+          "negative": 29,
+          "positive": 4,
+          "tied": 87
+        },
+        "never_fired": {
+          "baseline": 0.010416666666666666,
+          "candidate": 0.010416666666666666,
+          "delta": 0.0,
+          "hi": 0.0,
+          "lo": 0.0,
+          "negative": 0,
+          "positive": 0,
+          "tied": 120
+        },
+        "shore": {
+          "baseline": 0.53125,
+          "candidate": 0.53125,
+          "delta": 0.0,
+          "hi": 0.0,
+          "lo": 0.0,
+          "negative": 0,
+          "positive": 0,
+          "tied": 120
+        },
+        "spears": {
+          "baseline": 44.083333333333336,
+          "candidate": 41.24166666666667,
+          "delta": -2.841666666666667,
+          "hi": -2.033333333333333,
+          "lo": -3.6335416666666664,
+          "negative": 53,
+          "positive": 8,
+          "tied": 59
+        },
+        "worker": {
+          "baseline": 12.03125,
+          "candidate": 13.864583333333334,
+          "delta": 1.8333333333333333,
+          "hi": 2.1458333333333335,
+          "lo": 1.5416666666666667,
+          "negative": 0,
+          "positive": 72,
+          "tied": 48
+        }
+      },
+      "pairs": 480,
+      "regressions": [],
+      "screen_passed": false
+    }
+  }
+}

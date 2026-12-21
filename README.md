@@ -4,6 +4,8 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
+**通用 AI 训练**　[五项模仿的留出表现](docs/apprentice-results.md) · [骑兵追击和冲车让路的独立复测](docs/apprentice-followup.md)。这一轮只评估离线策略，未修改下面的游戏包。
+
 **首次运行模拟对局**　使用 Git 下载主仓库和已验证的模拟器版本。已克隆主仓库的用户在项目目录运行 `git submodule update --init -- sim` 即可。下载静态模组无需安装模拟器。
 
 ```powershell

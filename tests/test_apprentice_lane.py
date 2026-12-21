@@ -114,4 +114,4 @@ class Lane(unittest.TestCase):
                         counts[bool(got)] += 1
                         w.step()
         self.assertGreater(counts[1], 0, counts)
-        print("lane battle ticks empty/nonempty:", counts)
+        self.assertGreater(counts[0], 0, counts)
