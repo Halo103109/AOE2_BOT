@@ -263,7 +263,6 @@ class ReadZipTests(unittest.TestCase):
             [(AI, b""), (PERP, PER), ("/" + XSP, XS)],
             [(AI, b""), (PERP, PER), ("\\" + XSP, XS)],
             [(AI, b""), (PERP, PER), ("C:" + XSP, XS)],
-            [(AI, b""), (PERP, PER), (XSP.replace("/", "\\"), XS)],
             [(AI, b""), (PERP, PER), ("resources/_common/ai/AB-Core.xs", XS)],
             [("AB-Core/1/" + AI, b""), ("AB-Core/1/" + PERP, PER), ("AB-Core/1/" + XSP, XS)],
             [(PERP, PER), (AI, b""), (XSP, XS)],
@@ -273,7 +272,11 @@ class ReadZipTests(unittest.TestCase):
         for entries in cases:
             with self.subTest(entries=[e for e, _ in entries]):
                 self.rejects_before_open(craft(entries))
-        self.rejects_before_open(make_zip("AB-Core", b"", PER, XS), "AB-Other")
+        # Build then alter BOTH stored names. ZipInfo(...) would otherwise
+        # canonicalize the malformed test case before it reaches the reader.
+        valid = make_zip("AB-Core", b"", PER, XS)
+        self.rejects_before_open(valid.replace(XSP.encode(), XSP.replace("/", "\\").encode()))
+        self.rejects_before_open(valid, "AB-Other")
 
     def test_rejects_bad_name_on_read(self):
         blob = make_zip("AB-Core", b"", PER, XS)

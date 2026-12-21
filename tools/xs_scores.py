@@ -201,8 +201,13 @@ def _render_mode(
 
     for slot_idx, (action, _goal) in enumerate(slot_items):
         idx = action_index.get(action)
-        init_val = bias_row[idx] if idx is not None else UNUSED_SCORE
+        init_val = bias_row[idx] if idx is not None else UNUSED_SCORE // 2
         lines.append(f"    int s{slot_idx} = {init_val};")
+    # XS Check rejects ten-digit integer literals. Construct the exact
+    # unused score -2**30 with two nine-digit operands instead.
+    for slot_idx, (action, _) in enumerate(slot_items):
+        if action not in action_index:
+            lines.append(f"    s{slot_idx} = s{slot_idx} - {-(UNUSED_SCORE // 2)};")
 
     for feat, row in zip(features[1:], weights[1:]):
         updates: list[str] = []

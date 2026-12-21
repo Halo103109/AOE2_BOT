@@ -98,7 +98,9 @@ def read_zip(blob: bytes, name: str) -> dict[str, bytes]:
             if archive.comment:
                 raise XsArchiveError("压缩包含非规范注释")
             infos = archive.infolist()
-            names = [info.filename for info in infos]
+            # On Windows ZipInfo normalizes backslashes. Check the original
+            # central directory spelling before opening even the first member.
+            names = [info.orig_filename for info in infos]
             if len(set(names)) != len(names):
                 raise XsArchiveError("压缩包含重复条目")
             for item in names:

@@ -1,0 +1,69 @@
+{
+  "actors": {
+    "crowd": {
+      "actions": 5,
+      "inputs": 44,
+      "scale": 1024,
+      "sha256": "6347943066731766adeee80af89b7e7eb472e311832cb5a9b0a1cd07a8b7a3f3"
+    },
+    "general": {
+      "actions": 5,
+      "inputs": 44,
+      "scale": 1024,
+      "sha256": "617453c9a2248060f06d188f5e710fc37a6fa16c9395343417d7fae1ee746673"
+    },
+    "lines": {
+      "actions": 8,
+      "inputs": 75,
+      "scale": 1024,
+      "sha256": "0487543b2b0ca9ea6fc54e9f5a059b089b7a44c04d5eed94c937ae6b162dbeb4"
+    }
+  },
+  "base_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "extension_sha256": "c07a0c0c5a3a563f37f2d2ff161c713e1d80ee6ade3ef0a91012af916a9eee65",
+  "hooks": [
+    1885,
+    2426,
+    2465,
+    6776
+  ],
+  "inventory": {
+    "elements": 69148,
+    "footprints": {
+      "direct_orders": 276,
+      "direct_rules": 231,
+      "dock_transport_fishing_terms": 103,
+      "goal_math": 4623,
+      "jump_only_action": 1960,
+      "jumps": 3150,
+      "navy_terms": 76,
+      "search": 1641
+    },
+    "full_rules": 385,
+    "max_elements": 32,
+    "remaining": 1133,
+    "rules": 8867
+  },
+  "mod": "AOE2_BOT-Core-XS-062",
+  "modules": {
+    "clock_target_return": 7,
+    "collect_and_call": 76,
+    "diplomacy": 29,
+    "reorder": 19,
+    "selection": 13,
+    "skip_and_end": 2,
+    "withdrawal": 6
+  },
+  "name": "AB-Core-XS",
+  "per_sha256": "234fd551bec8183f3a0803a7cae8e69563b41fd575c82c7dfa6ab9c71ae7f9f1",
+  "saved": 86,
+  "schema": "ab.core.xs.v1",
+  "score_rules_before": 162,
+  "source_per": "f881388e25571dce3fa3802083a6a1a6f542281bc7cd77006f6c15c4a2f8a481",
+  "source_zip": "44f6da847efa6f7b0e2051c7c1c31e2933a7ccc4c2e4b18645d5cd885ad776b0",
+  "version": "0.6.2",
+  "xs_bytes": 24595,
+  "xs_calls": 2,
+  "xs_sha256": "10a7d8dbe103ec6dea7b570fedd31783194bd4ab60a5fac1fbaa0e7e3f9a356b",
+  "zip_sha256": "e2252bae889a2c34db4b4824cb7474f3334a5d5ffa8a81a790f47836006fb425"
+}
