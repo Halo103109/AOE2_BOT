@@ -1,4 +1,4 @@
-"""Rebuild or install the local-only AB-Core AI. Only restore uses the network."""
+"""Rebuild or install the local-only AB-Core or AB-Stock AI. Only restore uses the network."""
 from __future__ import annotations
 
 import argparse
@@ -18,9 +18,12 @@ from tools.native_usage import usage
 
 ROOT = Path(__file__).resolve().parents[1]
 RECIPE = ROOT / 'experiments/teachers/ab-core-060.json'
+CHECKS = ROOT / 'experiments/teachers/ab-core-060-checks.json'
 CACHE = ROOT / 'build/teacher-source/strategy-builder-1.0'
 VENDOR = ROOT / 'build/native-core/vendor'
 ARCHIVE = ROOT / 'build/releases/AOE2_BOT-Core-060.zip'
+STOCK_ARCHIVE = ROOT / 'build/releases/AOE2_BOT-Stock-060.zip'
+STOCK_ZIP_SHA256 = '9d69604ba5c4977a4573b61dc3337575f5945676c3247562f976adc519c8ed2f'
 CREDITS = (b'(chat-to-all "using AI Strategy Builder")',
            b'(chat-to-all "see github.com/TMB-2197/aoe2-ai-strategy-builder")')
 
@@ -35,6 +38,19 @@ def recipe():
     if not set(p['openings']) <= set(teacher_audit.ORDERS) - {'generic'}:
         raise ValueError('unsupported opening or change to fallback')
     return p
+
+
+def stock_recipe():
+    return dict(
+        recipe(),
+        name='AB-Stock',
+        version='0.6.0',
+        mod='AOE2_BOT-Stock-060',
+        global_options={},
+        options={},
+        openings={},
+        zip_sha256=teacher_audit.check_digest(STOCK_ZIP_SHA256),
+    )
 
 
 def sources(cache, vendor, *, restore=False):
@@ -132,10 +148,27 @@ def build(files, p, scratch):
         return collect(folder, compile_de(folder), p)
 
 
+def verify_stock(raw: bytes):
+    if not isinstance(raw, bytes):
+        raise ValueError('expected PER bytes')
+    stock = b'(up-change-name "AB-Stock 0.6.0")'
+    core = b'(up-change-name "AB-Core 0.6.0")'
+    if raw.count(stock) != 1 or core in raw:
+        raise ValueError('expected one AB-Stock identity change')
+    checks = json.loads(CHECKS.read_bytes())
+    if not isinstance(checks, dict):
+        raise ValueError('invalid checks file')
+    teacher_audit.verify_file(raw.replace(stock, core, 1), checks.get('stock_per_sha256'), 'AB-Stock PER')
+
+
 def check(blob, p):
-    teacher_audit.verify_file(blob, p['zip_sha256'], 'AB-Core ZIP')
+    teacher_audit.verify_file(blob, p['zip_sha256'], f"{p['name']} ZIP")
     files = native_zip.read_zip(blob, p['name'])
-    return files, inspect_script(files[p['name'] + '.per'], p)
+    per = files[p['name'] + '.per']
+    scan = inspect_script(per, p)
+    if p['name'] == 'AB-Stock':
+        verify_stock(per)
+    return files, scan
 
 
 def save(archive, blob):
@@ -157,7 +190,7 @@ def deploy(local, files, p):
     return install(local, p['mod'], files, allow_game_info=True)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='cmd', required=True)
     for action in ('restore', 'build', 'check', 'install'):
@@ -166,23 +199,25 @@ def main():
             command.add_argument('--cache', type=Path, default=CACHE)
             command.add_argument('--vendor', type=Path, default=VENDOR)
         if action != 'restore':
-            command.add_argument('--archive', type=Path, default=ARCHIVE)
+            command.add_argument('--stock', action='store_true')
+            command.add_argument('--archive', type=Path, default=None)
         if action == 'install':
             command.add_argument('local', type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
-        p = recipe()
+        p = stock_recipe() if getattr(args, 'stock', False) else recipe()
         if args.cmd == 'restore':
             sources(args.cache, args.vendor, restore=True)
             print('Pinned data and unsigned compiler verified. No executable was run.')
             return
+        archive = args.archive if args.archive is not None else (STOCK_ARCHIVE if args.stock else ARCHIVE)
         if args.cmd == 'build':
             files = sources(args.cache, args.vendor)
             blob, limits = build(files, p, ROOT / 'build/native-core')
             check(blob, p)
-            save(args.archive, blob)
+            save(archive, blob)
             print(json.dumps(limits))
-        with args.archive.open('rb') as stream:
+        with archive.open('rb') as stream:
             blob = stream.read(native_zip.MAX_BLOB + 1)
         pair, summary = check(blob, p)
         print(json.dumps({'zip_sha256': sha256(blob).hexdigest(), 'per': summary}))
