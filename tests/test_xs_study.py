@@ -119,6 +119,9 @@ class NetworkAudit(unittest.TestCase):
             self.assertEqual(net["run"], selection["models"][topic])
             self.assertEqual(net["model_sha256"], runs[net["run"]]["model"])
             self.assertEqual(net["inputs"], sum(net["features"].values()))
+            self.assertEqual(net["feature_reads"], net["inputs"])
+            self.assertEqual(net["expanded_feature_reads"], net["inputs"] * net["hidden"])
+            self.assertLess(net["xs_bytes"], net["expanded_bytes"])
             self.assertEqual(set(net["splits"]), {"train", "validation", "final"})
             for audit in net["splits"].values():
                 self.assertEqual(audit["rows"], audit["matched"])

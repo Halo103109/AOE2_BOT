@@ -1,7 +1,7 @@
 import random
 import unittest
 
-from tools import xs_expand, xs_mlp
+from tools import xs_expand, xs_local, xs_mlp
 
 
 def toy():
@@ -11,29 +11,6 @@ def toy():
         "w1": [[1, 0, -1e-30], [0.5, 1, -1]], "b1": [-0.5, 3e38],
         "w2": [[1, 1], [2, 0.5], [-1, 1], [3, -1]], "b2": [0, 1, -0.25, 0],
     }
-
-
-def signed(v):
-    lit = xs_mlp._lit(v)
-    return ("- " + lit[1:]) if lit.startswith("-") else ("+ " + lit)
-
-
-def compact(m):
-    """Synthetic compact single-function form, written from the protocol (not from expand)."""
-    f, a = len(m["features"]), len(m["actions"])
-    src = xs_mlp.render(m).split("\n")
-    start = src.index("void abPredict() {")
-    lines = src[:2] + src[start:start + 4 + a] + [f"    float z{j} = 0.0;" for j in range(f)]
-    for j, (mu, s) in enumerate(zip(m["mean"], m["scale"])):
-        op = signed(-mu) if mu else "- 0.0"
-        lines += [f"    z{j} = xsGetGoal({12300 + j});", f"    z{j} = (z{j} {op}) / {xs_mlp._lit(s)};"]
-    for i, (row, b) in enumerate(zip(m["w1"], m["b1"])):
-        lines.append(f"    h = {xs_mlp._lit(b)};")
-        lines += [f"    h = h {signed(w)} * z{j};" for j, w in enumerate(row)]
-        lines += ["    if (h < 0.0) {", "        h = 0.0;", "    }"]
-        lines += [f"    s{k} = s{k} + h * {xs_mlp._lit(m['w2'][k][i])};".replace("+ h * -", "- h * ")
-                  for k in range(a)]
-    return "\n".join(lines + src[src.index("    if (xsGetGoal(12600) == 1) {"):])
 
 
 def rand_model(rng):
@@ -49,7 +26,7 @@ def rand_model(rng):
 class ExpandTests(unittest.TestCase):
     def test_toy_round_trip_bytes(self):
         m = toy()
-        text = compact(m)
+        text = xs_local.render(m)
         self.assertEqual(text.count("xsGetGoal(123"), 3)  # each input loaded once, not per neuron
         self.assertIn("    z2 = (z2 + 3.0) / 4.0;", text)
         self.assertIn("    h = h - 0.000000000000000000000000000001 * z2;", text)
@@ -59,10 +36,10 @@ class ExpandTests(unittest.TestCase):
         rng = random.Random(13)
         for _ in range(60):
             m = rand_model(rng)
-            self.assertEqual(xs_expand.expand(compact(m)), xs_mlp.render(m))
+            self.assertEqual(xs_expand.expand(xs_local.render(m)), xs_mlp.render(m))
 
     def test_rejects_malformed(self):
-        good = compact(toy())
+        good = xs_local.render(toy())
         lines = good.split("\n")
         z0 = lines.index("    z0 = xsGetGoal(12300);")
         h0 = lines.index("    h = -0.5;")

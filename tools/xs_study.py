@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from tools import learned_controls, learned_projection as projection
-from tools import xs_bridge, xs_float, xs_mlp, xs_observe
+from tools import xs_bridge, xs_expand, xs_float, xs_local, xs_mlp, xs_observe
 from training.apprentice import batch_data
 
 CHECKS = projection.RECEIPT.with_name("ab-xs-networks-062.json")
@@ -19,7 +19,10 @@ CHECKS = projection.RECEIPT.with_name("ab-xs-networks-062.json")
 
 def _artifact(model):
     """Return a report and two local files, without the original JSON weights."""
-    network = xs_mlp.render(model)
+    expanded = xs_mlp.render(model)
+    network = xs_local.render(model)
+    if xs_expand.expand(network) != expanded:
+        raise ValueError("cached XS does not restore the original forward pass")
     adapter = xs_observe.render(model)
     source = (network + adapter).encode("ascii")
     layout = xs_bridge.describe(model)
@@ -30,6 +33,10 @@ def _artifact(model):
                   affine_parameters=(f + 1) * h + (h + 1) * a, normalization_constants=2 * f,
                   xs_bytes=len(source), adapter_bytes=len(adapter), xs_sha256=sha256(source).hexdigest(),
                   network_sha256=sha256(network.encode("ascii")).hexdigest(),
+                  expanded_sha256=sha256(expanded.encode("ascii")).hexdigest(),
+                  expanded_bytes=len(expanded) + len(adapter),
+                  feature_reads=network.count(" = xsGetGoal("),
+                  expanded_feature_reads=expanded.count(" = xsGetGoal("),
                   rejected_frames=xs_bridge.Bridge(adapter, layout).faults(),
                   mapping_sha256=sha256(mapping).hexdigest(), splits={})
     return report, source, mapping
@@ -39,7 +46,7 @@ def _panel(model, source, rows):
     pairs = ((r["x"], r["legal"]) for r in rows if r["topic"] == model["topic"])
     body, marker, tail = source.decode("ascii").partition("void abObservationReset() {")
     bridge = xs_bridge.Bridge(marker + tail, xs_bridge.describe(model))
-    audit = xs_float.compare(model, pairs, source=body, bridge=bridge)
+    audit = xs_float.compare(model, pairs, source=xs_expand.expand(body), bridge=bridge)
     audit["choices"] = {k: v for k, v in bridge.counts.items() if k is not None}
     if bridge.rows != audit["rows"] or bridge.counts[None] != audit["abstained"]:
         raise ValueError("incomplete observation replay")

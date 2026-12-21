@@ -58,3 +58,43 @@ class Candidate(unittest.TestCase):
             self.assertEqual(actual[12027], 2)
             for n in (reference.keys() | actual.keys()) - xs_probe.PRIVATE:
                 self.assertEqual(reference.get(n), actual.get(n), n)
+
+
+@unittest.skipUnless(old.ARCHIVE.is_file() and xs_link.ARCHIVE.is_file(),
+                     'optional frozen local AB-Core-Learn and AB-Core-XS archives')
+class PackageIntegrity(unittest.TestCase):
+    def test_reversible_pair_and_corrupted_candidates(self):
+        source = old.ARCHIVE.read_bytes()
+        candidate = xs_link.ARCHIVE.read_bytes()
+        self.assertEqual(candidate, xs_link.assemble(source))
+        old_per = old.check(source)[0][old.NAME + '.per']
+        name = xs_link.NAME
+        files = xs_archive.read_zip(candidate, name)
+        ai, per, xs = (files[name + ext] for ext in ('.ai', '.per', '.xs'))
+        original = xs_link.unlink(per)
+        self.assertEqual(old.unlink(old_per), original)
+        self.assertEqual(old.link(original), old_per)
+        self.assertEqual(xs_link.link(original), per)
+
+        def changes():
+            for token, replacement in (
+                (xs_link.INCLUDE, b''), (b'abPpoReset', b'abPpoResetX'),
+                (b'abPpoScore', b'abPpoScory'), (b'(goal 12027 2)', b'(goal 12027 1)'),
+                (xs_link.IDENTITY, old.NEW_ID),
+            ):
+                self.assertIn(token, per)
+                yield token, xs_archive.make_zip(name, ai, per.replace(token, replacement, 1), xs)
+            for token, replacement in (
+                (b'xsSetGoal(12027, 2)', b'xsSetGoal(12027, 1)'),
+                (b'xsGetGoal(12000)', b'xsGetGoal(12001)'),
+                (b'xsSetGoal(12010', b'xsSetGoal(12011'),
+            ):
+                self.assertIn(token, xs)
+                yield token, xs_archive.make_zip(name, ai, per, xs.replace(token, replacement, 1))
+            yield 'trailing byte', candidate + b'\x00'
+            yield 'missing end', candidate[:-29]
+            yield 'wrong version', source
+
+        for mutation, blob in changes():
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                xs_link.check(blob)
