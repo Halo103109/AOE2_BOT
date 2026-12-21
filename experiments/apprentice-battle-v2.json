@@ -1,0 +1,735 @@
+{
+  "audit": "d1ff3d29382278dad43950bbf9de89630bbf3eeb41a5b13fd3a4a6fd768edcc2",
+  "development": {
+    "run": "e9f73204ef2cc045ff3c561210ab6effd7fd3cd39762aa2242482e0c4c32f9f3",
+    "scope": "pilot vs naive chase, per-layout mean delta",
+    "topics": {
+      "cavalry": {
+        "draws": 2000,
+        "groups": 60,
+        "metrics": {
+          "dead": {
+            "baseline": 0.65,
+            "candidate": 0.19583333333333333,
+            "delta": -0.45416666666666666,
+            "hi": -0.4041666666666667,
+            "lo": -0.5041666666666667,
+            "negative": 60,
+            "positive": 0,
+            "tied": 0
+          },
+          "dealt": {
+            "baseline": 62.65833333333333,
+            "candidate": 46.145833333333336,
+            "delta": -16.5125,
+            "hi": -10.11197916666667,
+            "lo": -23.079270833333332,
+            "negative": 45,
+            "positive": 13,
+            "tied": 2
+          },
+          "defense": {
+            "baseline": 9.866666666666667,
+            "candidate": 0.0,
+            "delta": -9.866666666666667,
+            "hi": -6.591666666666667,
+            "lo": -12.992291666666667,
+            "negative": 24,
+            "positive": 0,
+            "tied": 36
+          },
+          "fired": {
+            "baseline": 7.1625,
+            "candidate": 5.025,
+            "delta": -2.1375,
+            "hi": -1.4875,
+            "lo": -2.7875,
+            "negative": 49,
+            "positive": 11,
+            "tied": 0
+          },
+          "hp": {
+            "baseline": 32.3625,
+            "candidate": 51.708333333333336,
+            "delta": 19.345833333333335,
+            "hi": 25.683333333333334,
+            "lo": 13.770208333333334,
+            "negative": 0,
+            "positive": 60,
+            "tied": 0
+          },
+          "market": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "military": {
+            "baseline": 10.875,
+            "candidate": 33.895833333333336,
+            "delta": 23.020833333333332,
+            "hi": 27.02135416666666,
+            "lo": 19.061458333333334,
+            "negative": 0,
+            "positive": 60,
+            "tied": 0
+          },
+          "military_kills": {
+            "baseline": 0.1375,
+            "candidate": 0.5125,
+            "delta": 0.375,
+            "hi": 0.44166666666666665,
+            "lo": 0.30833333333333335,
+            "negative": 0,
+            "positive": 47,
+            "tied": 13
+          },
+          "never_fired": {
+            "baseline": 0.0,
+            "candidate": 0.008333333333333333,
+            "delta": 0.008333333333333333,
+            "hi": 0.020833333333333332,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 2,
+            "tied": 58
+          },
+          "other": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "other_building": {
+            "baseline": 6.708333333333333,
+            "candidate": 0.0,
+            "delta": -6.708333333333333,
+            "hi": -3.7072916666666726,
+            "lo": -10.084375,
+            "negative": 16,
+            "positive": 0,
+            "tied": 44
+          },
+          "production": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "production_kills": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "received": {
+            "baseline": 66.1375,
+            "candidate": 46.791666666666664,
+            "delta": -19.345833333333335,
+            "hi": -13.770208333333338,
+            "lo": -25.683333333333334,
+            "negative": 60,
+            "positive": 0,
+            "tied": 0
+          },
+          "shore": {
+            "baseline": 19.1625,
+            "candidate": 0.575,
+            "delta": -18.5875,
+            "hi": -12.187291666666669,
+            "lo": -25.504270833333333,
+            "negative": 34,
+            "positive": 2,
+            "tied": 24
+          },
+          "spears": {
+            "baseline": 44.9,
+            "candidate": 43.875,
+            "delta": -1.025,
+            "hi": 2.1587499999999977,
+            "lo": -3.9042708333333334,
+            "negative": 42,
+            "positive": 18,
+            "tied": 0
+          },
+          "worker": {
+            "baseline": 35.208333333333336,
+            "candidate": 12.25,
+            "delta": -22.958333333333332,
+            "hi": -19.79114583333334,
+            "lo": -26.083854166666665,
+            "negative": 60,
+            "positive": 0,
+            "tied": 0
+          },
+          "worker_kills": {
+            "baseline": 1.3166666666666667,
+            "candidate": 0.4666666666666667,
+            "delta": -0.85,
+            "hi": -0.7458333333333333,
+            "lo": -0.9541666666666667,
+            "negative": 60,
+            "positive": 0,
+            "tied": 0
+          }
+        },
+        "rows": 240,
+        "seed": 17
+      },
+      "naval": {
+        "draws": 2000,
+        "groups": 60,
+        "metrics": {
+          "advance_ct": {
+            "baseline": 14.820833333333333,
+            "candidate": -42.170833333333334,
+            "delta": -56.99166666666667,
+            "hi": -0.27406250000000515,
+            "lo": -110.77760416666668,
+            "negative": 32,
+            "positive": 18,
+            "tied": 10
+          },
+          "advanced_alive": {
+            "baseline": 0.0,
+            "candidate": 0.1,
+            "delta": 0.1,
+            "hi": 0.15,
+            "lo": 0.05,
+            "negative": 0,
+            "positive": 12,
+            "tied": 48
+          },
+          "dead": {
+            "baseline": 0.625,
+            "candidate": 0.275,
+            "delta": -0.35,
+            "hi": -0.28322916666666725,
+            "lo": -0.42083333333333334,
+            "negative": 41,
+            "positive": 0,
+            "tied": 19
+          },
+          "dealt": {
+            "baseline": 38.67916666666667,
+            "candidate": 45.59583333333333,
+            "delta": 6.916666666666667,
+            "hi": 10.216979166666665,
+            "lo": 3.3707291666666666,
+            "negative": 21,
+            "positive": 35,
+            "tied": 4
+          },
+          "defense": {
+            "baseline": 0.475,
+            "candidate": 0.0,
+            "delta": -0.475,
+            "hi": -0.30833333333333335,
+            "lo": -0.6541666666666667,
+            "negative": 20,
+            "positive": 0,
+            "tied": 40
+          },
+          "fired": {
+            "baseline": 5.608333333333333,
+            "candidate": 5.958333333333333,
+            "delta": 0.35,
+            "hi": 0.7,
+            "lo": -0.03333333333333333,
+            "negative": 20,
+            "positive": 31,
+            "tied": 9
+          },
+          "hp": {
+            "baseline": 35.333333333333336,
+            "candidate": 67.9125,
+            "delta": 32.579166666666666,
+            "hi": 40.025104166666665,
+            "lo": 25.4415625,
+            "negative": 1,
+            "positive": 41,
+            "tied": 18
+          },
+          "market": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "military": {
+            "baseline": 38.204166666666666,
+            "candidate": 42.09583333333333,
+            "delta": 3.8916666666666666,
+            "hi": 7.08395833333333,
+            "lo": 0.5664583333333333,
+            "negative": 21,
+            "positive": 25,
+            "tied": 14
+          },
+          "military_kills": {
+            "baseline": 0.24583333333333332,
+            "candidate": 0.32916666666666666,
+            "delta": 0.08333333333333333,
+            "hi": 0.13333333333333333,
+            "lo": 0.0375,
+            "negative": 1,
+            "positive": 11,
+            "tied": 48
+          },
+          "never_fired": {
+            "baseline": 0.0,
+            "candidate": 0.075,
+            "delta": 0.075,
+            "hi": 0.11666666666666667,
+            "lo": 0.03333333333333333,
+            "negative": 0,
+            "positive": 9,
+            "tied": 51
+          },
+          "other": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "other_building": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "production": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "production_kills": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "received": {
+            "baseline": 74.66666666666667,
+            "candidate": 42.0875,
+            "delta": -32.579166666666666,
+            "hi": -25.4415625,
+            "lo": -40.025104166666665,
+            "negative": 41,
+            "positive": 1,
+            "tied": 18
+          },
+          "shore": {
+            "baseline": 22.916666666666668,
+            "candidate": 2.625,
+            "delta": -20.291666666666668,
+            "hi": -13.375,
+            "lo": -27.666666666666668,
+            "negative": 20,
+            "positive": 0,
+            "tied": 40
+          },
+          "spears": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "worker": {
+            "baseline": 0.0,
+            "candidate": 3.5,
+            "delta": 3.5,
+            "hi": 5.625,
+            "lo": 1.7,
+            "negative": 0,
+            "positive": 10,
+            "tied": 50
+          },
+          "worker_kills": {
+            "baseline": 0.0,
+            "candidate": 0.09583333333333334,
+            "delta": 0.09583333333333334,
+            "hi": 0.15416666666666667,
+            "lo": 0.04583333333333333,
+            "negative": 0,
+            "positive": 10,
+            "tied": 50
+          }
+        },
+        "rows": 240,
+        "seed": 17
+      },
+      "siege": {
+        "draws": 2000,
+        "groups": 60,
+        "metrics": {
+          "dead": {
+            "baseline": 0.05,
+            "candidate": 0.0,
+            "delta": -0.05,
+            "hi": -0.025,
+            "lo": -0.075,
+            "negative": 12,
+            "positive": 0,
+            "tied": 48
+          },
+          "dealt": {
+            "baseline": 605.275,
+            "candidate": 326.55833333333334,
+            "delta": -278.71666666666664,
+            "hi": -215.72208333333333,
+            "lo": -347.2979166666667,
+            "negative": 53,
+            "positive": 6,
+            "tied": 1
+          },
+          "defense": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "fired": {
+            "baseline": 4.783333333333333,
+            "candidate": 2.6333333333333333,
+            "delta": -2.15,
+            "hi": -1.6582291666666673,
+            "lo": -2.6835416666666663,
+            "negative": 53,
+            "positive": 6,
+            "tied": 1
+          },
+          "hp": {
+            "baseline": 142.95833333333334,
+            "candidate": 157.99166666666667,
+            "delta": 15.033333333333333,
+            "hi": 18.929375,
+            "lo": 10.916458333333333,
+            "negative": 12,
+            "positive": 47,
+            "tied": 1
+          },
+          "market": {
+            "baseline": 304.8,
+            "candidate": 3.7041666666666666,
+            "delta": -301.09583333333336,
+            "hi": -212.18260416666672,
+            "lo": -392.1257291666667,
+            "negative": 24,
+            "positive": 0,
+            "tied": 36
+          },
+          "military": {
+            "baseline": 0.0,
+            "candidate": 0.0625,
+            "delta": 0.0625,
+            "hi": 0.1,
+            "lo": 0.029166666666666667,
+            "negative": 0,
+            "positive": 11,
+            "tied": 49
+          },
+          "military_kills": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "never_fired": {
+            "baseline": 0.09583333333333334,
+            "candidate": 0.2833333333333333,
+            "delta": 0.1875,
+            "hi": 0.26666666666666666,
+            "lo": 0.10822916666666668,
+            "negative": 7,
+            "positive": 30,
+            "tied": 23
+          },
+          "other": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "other_building": {
+            "baseline": 138.02083333333334,
+            "candidate": 0.0,
+            "delta": -138.02083333333334,
+            "hi": -71.875,
+            "lo": -210.9765625,
+            "negative": 17,
+            "positive": 0,
+            "tied": 43
+          },
+          "production": {
+            "baseline": 162.45416666666668,
+            "candidate": 322.7916666666667,
+            "delta": 160.3375,
+            "hi": 230.2007291666666,
+            "lo": 96.8375,
+            "negative": 15,
+            "positive": 36,
+            "tied": 9
+          },
+          "production_kills": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "received": {
+            "baseline": 32.041666666666664,
+            "candidate": 17.008333333333333,
+            "delta": -15.033333333333333,
+            "hi": -10.916458333333335,
+            "lo": -18.929375,
+            "negative": 47,
+            "positive": 12,
+            "tied": 1
+          },
+          "shore": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "spears": {
+            "baseline": 1.65,
+            "candidate": 3.0,
+            "delta": 1.35,
+            "hi": 2.0378124999999985,
+            "lo": 0.7625,
+            "negative": 0,
+            "positive": 18,
+            "tied": 42
+          },
+          "worker": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          },
+          "worker_kills": {
+            "baseline": 0.0,
+            "candidate": 0.0,
+            "delta": 0.0,
+            "hi": 0.0,
+            "lo": 0.0,
+            "negative": 0,
+            "positive": 0,
+            "tied": 60
+          }
+        },
+        "rows": 240,
+        "seed": 17
+      }
+    }
+  },
+  "excluded": {},
+  "groups": "fa0a12e3a6275131eda538406d86e1bdc6f9b0b92e57d3bdebea278b7d28997d",
+  "mirrors": 5040,
+  "observation_overlap": {
+    "train_vs_final": {
+      "conflicting_observations": 0,
+      "left_conflicting_rows": 0,
+      "left_rows": 1726,
+      "right_conflicting_rows": 0,
+      "right_rows": 851,
+      "shared_observations": 529
+    },
+    "train_vs_validation": {
+      "conflicting_observations": 0,
+      "left_conflicting_rows": 0,
+      "left_rows": 1728,
+      "right_conflicting_rows": 0,
+      "right_rows": 830,
+      "shared_observations": 506
+    },
+    "validation_vs_final": {
+      "conflicting_observations": 0,
+      "left_conflicting_rows": 0,
+      "left_rows": 375,
+      "right_conflicting_rows": 0,
+      "right_rows": 363,
+      "shared_observations": 159
+    }
+  },
+  "protocol": "apprentice.battle-study.v2",
+  "rows": {
+    "cavalry": {
+      "final": 1990,
+      "train": 10012,
+      "validation": 2019
+    },
+    "naval": {
+      "final": 1797,
+      "train": 8953,
+      "validation": 1815
+    },
+    "siege": {
+      "final": 2026,
+      "train": 10120,
+      "validation": 2001
+    }
+  },
+  "run": "c27f636516e88a1d10ae6602a0d594a337d499ddd8e0303578818d8ffee8cbf5",
+  "simulator": "472b7a850337d50a9792ee9022a5e96c60543010",
+  "sources": {
+    "training/apprentice/battle.py": "a2a49fcfbb28d4f96447f869c38748bc208166caca1168a344793245f0be5e97",
+    "training/apprentice/battle_set.py": "56313bd39d41a0f4a75a96c0f205ba79d6e16078ba6a25cbbcd60fd516351e31",
+    "training/apprentice/cavalry.py": "d2b3b6745caf2d10feed0da6bc1174d5164c9755646d4b950c4f36194baf66a4",
+    "training/apprentice/dataset.py": "e8f947200cbd561902fc62671f236f217c146b2330912c95f0a8bb0e4011e397",
+    "training/apprentice/doctrine.py": "cfb260ff724747557541d9b90e565256328e4420271930552cebd2852515882d",
+    "training/apprentice/intents.py": "f5c78a087547ef02c1e15adee2e1f4cddda0d12f26b26e2057cc08f36a3f1c97",
+    "training/apprentice/local_view.py": "a2c07b396c6eb636527a57f2706392167f1a1518fbbb13c99e31a35d8b3a80c3",
+    "training/apprentice/naval.py": "aaaefed329a9a0b9137a2e63441f67ad66513691aed854ca0b778c4b221b4bc7",
+    "training/apprentice/siege.py": "890b2bcc7b5aad556d48acc1839911842b90d4c51f8313f0ac36d9fbc38506dd",
+    "training/apprentice/split_check.py": "da1a785e2d3254360ffb740481a32e4424d39dec84bc8fdd79387eaeae74fded"
+  },
+  "splits": {
+    "final": {
+      "rows": 5813,
+      "sha256": "8ee4fedf605e8acc4c65fd1fc1d2e6bff7eff1570e2795d1f8346cdb65f59c12"
+    },
+    "train": {
+      "rows": 29085,
+      "sha256": "40651cc850755336a85017b7c83e19af21b83a1e882bc1fa4a8558d87ff5e18b"
+    },
+    "validation": {
+      "rows": 5835,
+      "sha256": "5bf0e4edf9fef14f7bdfcfa271d500e817994954a139a413242e5084399e807b"
+    }
+  },
+  "totals": {
+    "errors": 0,
+    "groups": 420,
+    "rows": 40733,
+    "shared_groups_across_topics": 420,
+    "topics": 3,
+    "valid_rows": 40733,
+    "warnings": 0,
+    "within_group_duplicate_rows": 2536
+  },
+  "training": {
+    "cavalry": {
+      "conflict_examples": [],
+      "conflicting_decisions": 0,
+      "conflicting_states": 0,
+      "decisions": 10012,
+      "groups": 300,
+      "labels": {
+        "attack_economy": 2563,
+        "attack_second_worker": 210,
+        "attack_threat": 850,
+        "guard": 3519,
+        "withdraw": 2870
+      },
+      "max_decision_accuracy": 1.0,
+      "max_group_accuracy": 1.0,
+      "repeated_states": 845,
+      "states": 8107
+    },
+    "naval": {
+      "conflict_examples": [],
+      "conflicting_decisions": 0,
+      "conflicting_states": 0,
+      "decisions": 8953,
+      "groups": 300,
+      "labels": {
+        "attack_economy": 300,
+        "attack_threat": 6424,
+        "flank": 223,
+        "guard": 826,
+        "keep": 166,
+        "withdraw": 1014
+      },
+      "max_decision_accuracy": 1.0,
+      "max_group_accuracy": 1.0,
+      "repeated_states": 1409,
+      "states": 6667
+    },
+    "siege": {
+      "conflict_examples": [],
+      "conflicting_decisions": 0,
+      "conflicting_states": 0,
+      "decisions": 10120,
+      "groups": 300,
+      "labels": {
+        "attack_building": 3652,
+        "attack_production": 4572,
+        "guard": 109,
+        "keep": 7,
+        "withdraw": 1780
+      },
+      "max_decision_accuracy": 1.0,
+      "max_group_accuracy": 1.0,
+      "repeated_states": 3,
+      "states": 10117
+    }
+  }
+}
