@@ -6,7 +6,9 @@ from hashlib import sha256
 import itertools
 import json
 from math import isclose, isfinite
+import os
 from pathlib import Path
+import sys
 from zipfile import ZipFile
 
 import numpy as np
@@ -15,6 +17,7 @@ from tools.package_pending import NAME, readers
 from tools.package_roster import SHELF, bundles
 from tools.per_vm import Machine
 from tools.roster import PLAY
+from tools.sim_output import write_new_file
 from training.campaign import EXP
 from training.pending_fit import POLICY
 from training.per_eval import setup
@@ -168,8 +171,8 @@ def finding(key, folder):
     return result(trial[name], '迟到损失上限为 32 秒时相对规则的收益', '模拟收益', 5)
 
 
-def studies_data(index=INDEX):
-    saved = read(index)
+def studies_data(index=None, *, runs=None):
+    saved = read(INDEX if index is None else index) if runs is None else runs
     specs = {s['id']: s for s in studies()}
     if set(specs) != set(saved) or set(specs) != set(JOBS):
         raise ValueError('incomplete experiment inventory')
@@ -263,8 +266,8 @@ def defense_data():
                 versions=['0.5.5', '0.5.6', '0.5.7'], chosen='0.5.7' if report['decision']['passed'] else '0.5.6')
 
 
-def data():
-    rows = studies_data()
+def data(index=None, *, runs=None):
+    rows = studies_data(index, runs=runs)
     ppo = sum(r['total'] for r in rows if r['key'].startswith('ppo'))
     archive = bundles(SHELF, NAME)[0]
     details = read(POLICY.with_name('verification-055.json'))
@@ -285,13 +288,167 @@ def page(payload):
     return body.replace('<!--REPORT_DATA-->', raw)
 
 
-if __name__ == '__main__':
-    cli = argparse.ArgumentParser(description=__doc__)
+def format_index(runs):
+    return json.dumps(runs, indent=2, allow_nan=False)+'\n'
+
+
+def default_output_dir():
+    from tools.project_data import next_folder
+    return Path(next_folder('training', 'dashboard'))
+
+
+def _is_html_path(path):
+    return path.suffix.lower() in {'.html', '.htm'} and not path.is_dir()
+
+
+def _ensure_not_published(path):
+    if path.resolve() in (PAGE.resolve(), INDEX.resolve()):
+        raise ValueError(f'refusing to overwrite published file without --publish: {path}')
+
+
+def _check_file(path, expected, label):
+    if not path.is_file():
+        raise ValueError(f'missing {label}: {path}')
+    if path.read_text(encoding='utf8') != expected:
+        raise ValueError(f'{label} differs from generated output: {path}')
+
+
+def _write_file(path, text, *, exclusive=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if exclusive:
+        write_new_file(path, text)
+    else:
+        path.write_text(text, encoding='utf8', newline='\n')
+
+
+def run(*, capture_dir=None, output=None, page_path=None, index_path=None, check=False, publish=False):
+    capture_dir = Path(capture_dir) if capture_dir is not None else None
+    output = Path(output) if output is not None else None
+    page_path = Path(page_path) if page_path is not None else None
+    index_path = Path(index_path) if index_path is not None else None
+    if check and publish:
+        raise ValueError('--check and --publish cannot be used together')
+    if publish and output is not None:
+        raise ValueError('--publish cannot be combined with --output')
+    if publish and page_path is not None:
+        raise ValueError('--publish cannot be combined with --page')
+    if publish and capture_dir is not None and index_path is not None:
+        raise ValueError('--publish with --capture writes to the tracked index; do not pass --index')
+    if output is not None and page_path is not None:
+        raise ValueError('--output and --page cannot be used together')
+    if output is not None and output.exists() and not output.is_dir() and not _is_html_path(output):
+        raise ValueError(f'--output must be a directory or .html file path: {output}')
+    if page_path is not None and page_path.is_dir():
+        raise ValueError(f'--page must be a file path, not a directory: {page_path}')
+    if index_path is not None and index_path.is_dir():
+        raise ValueError(f'--index must be a file path, not a directory: {index_path}')
+
+    target_page = None
+    target_index = None
+    needs_default_dir = False
+    if check:
+        if output is not None:
+            if _is_html_path(output):
+                target_page = output
+                target_index = (index_path or output.with_name(INDEX.name)) if capture_dir is not None else None
+            else:
+                target_page = output/PAGE.name
+                target_index = (index_path or (output/INDEX.name)) if capture_dir is not None else None
+        else:
+            target_page = page_path or PAGE
+            target_index = (index_path or INDEX) if capture_dir is not None else None
+    elif publish:
+        target_page = PAGE
+        target_index = INDEX if capture_dir is not None else None
+    elif output is not None:
+        if _is_html_path(output):
+            target_page = output
+            target_index = (index_path or output.with_name(INDEX.name)) if capture_dir is not None else None
+        else:
+            target_page = output/PAGE.name
+            target_index = (index_path or (output/INDEX.name)) if capture_dir is not None else None
+    elif page_path is not None:
+        target_page = page_path
+        target_index = (index_path or page_path.with_name(INDEX.name)) if capture_dir is not None else None
+    else:
+        needs_default_dir = True
+        target_index = index_path if capture_dir is not None else None
+
+    if target_page is not None and target_index is not None and target_page.resolve() == target_index.resolve():
+        raise ValueError('--page and --index must refer to different files')
+    if not check and not publish:
+        if target_page is not None:
+            _ensure_not_published(target_page)
+        if target_index is not None:
+            _ensure_not_published(target_index)
+
+    inspected = capture(capture_dir) if capture_dir is not None else None
+    payload = data(runs=inspected) if inspected is not None else data(index=index_path)
+    html = page(payload)
+    runs_text = format_index(inspected) if inspected is not None else None
+
+    if check:
+        if runs_text is not None:
+            _check_file(target_index, runs_text, 'runs index')
+        _check_file(target_page, html, 'dashboard page')
+        return dict(mode='check', page=str(target_page),
+                    index=str(target_index) if runs_text is not None else None,
+                    summary=payload['summary'])
+
+    page_exclusive = False
+    index_exclusive = False
+    if needs_default_dir:
+        folder = default_output_dir()
+        target_page = folder/PAGE.name
+        page_exclusive = True
+        if runs_text is not None and target_index is None:
+            target_index = folder/INDEX.name
+            index_exclusive = True
+    if target_index is not None and target_page.resolve() == target_index.resolve():
+        raise ValueError('--page and --index must refer to different files')
+    if not publish:
+        _ensure_not_published(target_page)
+        if target_index is not None:
+            _ensure_not_published(target_index)
+    if index_exclusive and os.path.lexists(target_index):
+        raise FileExistsError(target_index)
+    if page_exclusive and os.path.lexists(target_page):
+        raise FileExistsError(target_page)
+    if runs_text is not None:
+        _write_file(target_index, runs_text, exclusive=index_exclusive)
+    _write_file(target_page, html, exclusive=page_exclusive)
+    return dict(mode='publish' if publish else 'local', page=str(target_page),
+                index=str(target_index) if runs_text is not None else None,
+                summary=payload['summary'])
+
+
+def build_parser():
+    cli = argparse.ArgumentParser(prog='python -m tools.training_report', description=__doc__)
     cli.add_argument('--capture', type=Path, help='directory with all seven original Colab archives')
-    args = cli.parse_args()
-    if args.capture:
-        inspected = capture(args.capture)
-        INDEX.write_text(json.dumps(inspected, indent=2, allow_nan=False)+'\n', encoding='utf8', newline='\n')
-    payload = data()
-    PAGE.write_text(page(payload), encoding='utf8', newline='\n')
-    print(payload['summary'])
+    cli.add_argument('--output', type=Path,
+                     help='output directory (or .html file path); defaults to a new folder in project data')
+    cli.add_argument('--page', type=Path,
+                     help='explicit dashboard HTML path (output path, or target file to compare with --check)')
+    cli.add_argument('--index', type=Path,
+                     help='runs index JSON path (input without --capture; output or --check target with --capture)')
+    cli.add_argument('--check', action='store_true',
+                     help='compare generated output against existing files without writing anything')
+    cli.add_argument('--publish', action='store_true',
+                     help='explicitly update tracked published files under docs/ and experiments/')
+    return cli
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    try:
+        result = run(capture_dir=args.capture, output=args.output, page_path=args.page,
+                     index_path=args.index, check=args.check, publish=args.publish)
+    except (ValueError, OSError) as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
