@@ -1,16 +1,13 @@
 from copy import deepcopy
 from itertools import product
 import json
-from pathlib import Path
 import unittest
 
 from training.apprentice import ram_review
 from training.apprentice.ram_review import diagnose
 
-try:
-    from training.apprentice import battle, doctrine
-except ImportError:
-    battle = None
+from training.apprentice import battle, doctrine
+
 MENU = ("keep", "guard", "withdraw", "attack_economy", "attack_building")
 
 
@@ -55,8 +52,12 @@ class Buckets(unittest.TestCase):
     def test_intercept_threshold_matches_doctrine(self):
         r = diagnose(*episode([("guard", True, 299), ("keep", False, 300), ("keep", False, 99999)]))
         self.assertEqual(r["intercept_steps"], 1)
-        source = (Path(__file__).parents[1] / "training/apprentice/doctrine.py").read_text("utf-8")
-        self.assertIn(f'x["enemy_melee_threat_dist_ct"] < {ram_review.INTERCEPT_CT}', source)
+        x = dict(home_dist_ct=800, enemy_in_reach=0, defense_fire_margin_ct=99999, ally_same_medium_near=0,
+                 enemy_threatening_here=0, recent_loss=0, self_hp_pct=100, primary_is_market=0)
+        for melee, expected in [(ram_review.INTERCEPT_CT-1, "withdraw"),
+                                (ram_review.INTERCEPT_CT, "attack_building")]:
+            x["enemy_melee_threat_dist_ct"] = melee
+            self.assertEqual(doctrine.advise("siege", x, MENU), expected)
 
     def test_json_round_trip_and_no_mutation(self):
         trace, report = episode([("attack_building", True, 100), ("keep", False, 9), ("withdraw", True, 90)])
@@ -93,7 +94,6 @@ class Invalid(unittest.TestCase):
             self.assertRaises(ValueError, diagnose, *args)
 
 
-@unittest.skipIf(battle is None, "sim package unavailable")
 class RealPlay(unittest.TestCase):
     def test_play_outputs_reconcile(self):
         policies = (doctrine.advise, lambda topic, x, legal: "withdraw", battle.blind)

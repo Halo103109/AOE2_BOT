@@ -2,7 +2,7 @@
 
 2026-12-21 · [训练协议](../experiments/apprentice-parallel-v1.json) · [15 份模型的验证记录](../experiments/apprentice-gpu-v1.json) · [笔记本](../training/apprentice/parallel.ipynb) · [执行评估协议](../experiments/apprentice-execution-v1.json)
 
-**这一轮学到了多少示范**　5 项任务各用 3 个种子，全部完成 1,200 步。下表是验证集选择，尚不包含最终留出表现。经济示范来自[三个补建时机的分支结算](apprentice-economy.md)，战斗示范来自[只用本席观察的规则](apprentice-battle.md)。没有直接运行官方极限或 Immortal，也没有做强化学习。这批模型没有写入游戏包。
+**这一轮学到了多少示范**　5 项任务各用 3 个种子，全部完成 1,200 步。下表是验证集选择。[另见留出组表现和断开教师的执行评估](apprentice-results.md)。经济示范来自[三个补建时机的分支结算](apprentice-economy.md)，战斗示范来自[只用本席观察的规则](apprentice-battle.md)。没有直接运行官方极限或 Immortal，也没有做强化学习。这批模型没有写入游戏包。
 
 | 任务 | 种子 | 选定步数 | 验证行数 | 按布局平均的命中率 | 各动作平均召回率 |
 |---|---:|---:|---:|---:|---:|
