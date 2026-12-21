@@ -1,0 +1,59 @@
+{
+  "description": "Local Strategy Builder DE compilation. Same identity and display settings for all variants. Hash comparisons only, no strength inference.",
+  "compiler_commit": "da13a7413e017d31bdb681a2df7f3f78f1c1c450",
+  "name": "AB-Core",
+  "version": "0.6.0",
+  "per_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "zip_sha256": "57575ef351f1a19fcfbee71795cd3675c5a861059f83b44f4b78b1b108bf0ba8",
+  "compiler_usage": {
+    "rules": [
+      8715,
+      10000
+    ],
+    "timers": [
+      39,
+      50
+    ],
+    "sn": [
+      296,
+      302
+    ],
+    "STANDARD_MEMORY": [
+      483,
+      15849
+    ],
+    "FUNCTION_A_MEMORY": [
+      37,
+      38
+    ],
+    "FUNCTION_B_MEMORY": [
+      41,
+      47
+    ],
+    "FUNCTION_C_MEMORY": [
+      37,
+      45
+    ],
+    "FUNCTION_D_MEMORY": [
+      18,
+      20
+    ]
+  },
+  "without_change_per_sha256": {
+    "ff-arabia-archer/E14": "08ccb92f4ff8985c768ef2eb38cdd21ad8a3b065d2b05fc101d774f82e7ecf07",
+    "ff-arabia-archer/E15": "96f7e09ca3e1feab7b878439cdcbe993e868fcca5f362fefeb8d05374efba133",
+    "fc-arabia-knight/C12": "e75f5186ae96512a2ad6fe41facdb41a920257d47d02caccf5de72bb9aa8f69b",
+    "fc-arabia-knight/D18": "74d2768c53e72b41b09c516c31fce89b8db15db1b5728e692afaf500748bfd2c",
+    "ff-islands-galley/B4": "16a3a61633944441c15ca404c8aa2a1b13c1bc7056ccf1b7c96e9b5a13f5db7f",
+    "ff-islands-galley/E11": "fcaa720e3e8d2a792843c4439565cfb557ec3676cc90921889b54c2bbe22ea65",
+    "options/Defence::RETREAT_MIN_ENEMY_UNITS_LOW": "dfcc008d1556f972846882759bd67f5c4c4f07f1648c0d1e30daaf8e2c5684c5",
+    "options/Defence::RETREAT_MIN_ENEMY_UNITS_HIGH": "bf81bdaf8a65d5b80acd93e3e29f093a6e3efeb7611c4fc96260e753eaec95c9",
+    "options/Defence::KILL_RAM_AVOID_ENEMY_DIST": "f35995a2056289b13e6822f0feaf155be6caf17e8f8e237ee20df59cca13daaa",
+    "options/Defence::KILL_RAM_VILLAGER_DIST": "25af218eb260f73603cd1882b66bcf9d2ca15374c0c8aef7296d963662b3b60a",
+    "options/Defence::ATTACK_SIEGE_VILLAGER_DIST": "f1e5b72305a4d3236e070271a933588e125ef35ff6444290611e0cb1b332e640",
+    "options/Defence::ATTACK_SIEGE_VILLAGER_DIST_HIGH_PRIORITY": "6f7c8fecaef46140f84dc8f2857f6ada11df988e360ab1a06a897d88cdfadd2e",
+    "options/Defence::MAX_SEIGE_REPAIRER_DIST": "6f6c22ced863f4ffb78aecfb554e9bd87a98c8674698ddb6e8a1dc74f895b5f0"
+  },
+  "without_explicit_defaults_per_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "stock_per_sha256": "1a9bf14c948cd7ca716d8a1caeda61874c98d52eff5ee3dd278105db06f2fa84"
+}
