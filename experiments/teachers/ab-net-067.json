@@ -1,0 +1,113 @@
+{
+  "added_rules": 332,
+  "addresses": [
+    8716,
+    8738,
+    9033,
+    9044,
+    9046
+  ],
+  "aux_mode": "observe",
+  "aux_model_sha256": "6ac68847edfe2816bd5afe70d42007b0394763e7c52e2d4a4e85b497c4fb98b3",
+  "aux_probe": {
+    "x": [
+      12,
+      3,
+      4,
+      8,
+      2,
+      1,
+      9,
+      4,
+      3,
+      7,
+      13,
+      4
+    ],
+    "y": [
+      16997,
+      19391,
+      -19263,
+      17967
+    ]
+  },
+  "base_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "hooks": [
+    0,
+    6776,
+    6781
+  ],
+  "inventory": {
+    "elements": 70343,
+    "footprints": {
+      "direct_orders": 276,
+      "direct_rules": 231,
+      "dock_transport_fishing_terms": 103,
+      "goal_math": 4876,
+      "jump_only_action": 1968,
+      "jumps": 3172,
+      "navy_terms": 76,
+      "search": 1641
+    },
+    "full_rules": 385,
+    "max_elements": 32,
+    "remaining": 953,
+    "rules": 9047
+  },
+  "mod": "AOE2_BOT-Net-067",
+  "model_sha256": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+  "name": "AB-NetD",
+  "per_sha256": "0634fce201094e1fd22b77827bd5feff61ddce1c0e583c00217fe336c1c3a0f2",
+  "probes": [
+    {
+      "x": [
+        0,
+        1,
+        11,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "y": [
+        21150,
+        -1652,
+        -19126,
+        -244
+      ]
+    },
+    {
+      "x": [
+        0,
+        0,
+        0,
+        13,
+        0,
+        0,
+        11,
+        12,
+        0,
+        8,
+        0,
+        8
+      ],
+      "y": [
+        16612,
+        -8119,
+        -11504,
+        3595
+      ]
+    }
+  ],
+  "schema": "ab.net.shell.v1",
+  "version": "0.6.7",
+  "xs_bytes": 30003,
+  "xs_calls": 10,
+  "xs_sha256": "006464a065242759a756c6c9039995615c742f3a6bcda86b2de9a88dfd77bf8c",
+  "zip_sha256": "b330802b478c9ee6f1661b3b8a8c61d6096c72f60c5d78c0336073f6f9fce502"
+}

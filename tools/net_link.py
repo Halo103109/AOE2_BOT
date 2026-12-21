@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from tools import learned_link as base, native_inventory, net_decode, net_emit, net_install
-from tools import net_per as per, net_range, xs_archive
+from tools import net_aux, net_per as per, net_range, net_shadow, xs_archive
 from tools.learned_link import _once, _require
 
 ROOT = base.core.ROOT
@@ -25,6 +25,17 @@ WIDE_MODEL = MODEL.parent.with_name('ab-net-066-v1') / 'model.json'
 WIDE_TRAIN = TRAIN.with_name('ab-net-066-train.json')
 WIDE_LOCK = TRAIN.with_name('ab-net-066.json')
 WIDE_ARCHIVE = ARCHIVE.with_name(WIDE[2] + '.zip')
+SHADOW_MODEL = MODEL.parent.with_name('ab-net-067-v1') / 'model.json'
+SHADOW_TRAIN = TRAIN.with_name('ab-net-067-train.json')
+SHADOW_LOCK = TRAIN.with_name('ab-net-067.json')
+SHADOW_ARCHIVE = ARCHIVE.with_name(net_shadow.IDENTITY[2] + '.zip')
+
+
+def identity(wide, shadow):
+    if shadow is not None:
+        _require(wide, 'shadow observations require the 0.6.6 active model')
+        return net_shadow.IDENTITY
+    return WIDE if wide else (NAME, VERSION, MOD)
 
 
 def read_model(path):
@@ -36,14 +47,26 @@ def read_model(path):
     return model
 
 
-def xs(model):
+def xs(model, *, shadow=None):
     core = net_emit.render(model)
     _require(net_decode.decode(core) == model, 'read-back mismatch')
-    return (core + '\n' + per.logger()).replace('\n', '\r\n').encode('ascii')
+    extra = ()
+    if shadow is not None:
+        second = net_aux.render(shadow)
+        _require(net_aux.decode(second) == shadow, 'auxiliary read-back mismatch')
+        core += '\n' + second
+        extra = net_shadow.LOG
+    return (core + '\n' + per.logger(extra=extra)).replace('\n', '\r\n').encode('ascii')
 
 
-def extension(model, *, wide=False):
-    if wide:
+def extension(model, *, wide=False, shadow=None):
+    identity(wide, shadow)
+    if shadow is not None:
+        sections = [per.bootstrap(model, init=net_range.init(), extra=net_shadow.probe(shadow)),
+                    per.collect(pace=net_range.pace(), intel=net_shadow.intel())
+                    + per.decide(option=net_range.option() + net_shadow.observe()),
+                    per.observe_order(match=net_range.match()), net_range.before_duc()]
+    elif wide:
         sections = [per.bootstrap(model, init=net_range.init()),
                     per.collect(pace=net_range.pace()) + per.decide(option=net_range.option()),
                     per.observe_order(match=net_range.match()), net_range.before_duc()]
@@ -60,16 +83,16 @@ def extension(model, *, wide=False):
     return body.replace('\n', '\r\n').encode('ascii'), addr
 
 
-def patch(raw, model, *, reverse=False, wide=False):
-    body, addr = extension(model, wide=wide)
-    name, version, _ = WIDE if wide else (NAME, VERSION, MOD)
-    identity = f'(up-change-name "{name} {version}")'.encode('ascii')
+def patch(raw, model, *, reverse=False, wide=False, shadow=None):
+    body, addr = extension(model, wide=wide, shadow=shadow)
+    name, version, _ = identity(wide, shadow)
+    name_change = f'(up-change-name "{name} {version}")'.encode('ascii')
     include = f'(include "{name}.xs")\r\n'.encode('ascii')
     old, new = ORDER, f'(up-modify-goal ___ra1___ c:= {addr[2]})'.encode()
     if wide:
         old += b'\r\n\t\t' + net_range.NATIVE.encode()
         new += f'\r\n\t\t(up-jump-direct c: {addr[3]})'.encode()
-    edits = [(base.OLD_ID, identity), (START, include + START),
+    edits = [(base.OLD_ID, name_change), (START, include + START),
              (per.RETURN.encode(), f'(up-jump-direct c: {addr[0]})'.encode()),
              (base.ANCHOR, base.ANCHOR.replace(b'(do-nothing)',
                                               f'(up-jump-direct c: {addr[1]})'.encode())),
@@ -98,30 +121,36 @@ def verify_source(raw):
     _require(b'(up-target-point 0 action-train g: var1275)' in raw, 'DUC train marker changed')
 
 
-def assemble(source, model, *, wide=False):
+def assemble(source, model, *, wide=False, shadow=None):
     files, _ = base.core.check(source, base.core.recipe())
     original = files['AB-Core.per']
     verify_source(original)
-    return xs_archive.make_zip(WIDE[0] if wide else NAME, files['AB-Core.ai'],
-                               patch(original, model, wide=wide), xs(model))
+    return xs_archive.make_zip(identity(wide, shadow)[0], files['AB-Core.ai'],
+                               patch(original, model, wide=wide, shadow=shadow),
+                               xs(model, shadow=shadow))
 
 
-def receipt(blob, model, *, wide=False):
-    name, version, mod = WIDE if wide else (NAME, VERSION, MOD)
+def receipt(blob, model, *, wide=False, shadow=None):
+    name, version, mod = identity(wide, shadow)
     train = WIDE_TRAIN if wide else TRAIN
     files = xs_archive.read_zip(blob, name)
     raw, script = files[name + '.per'], files[name + '.xs']
-    _require(script == xs(model), 'XS, model or trace drift')
-    original = patch(raw, model, reverse=True, wide=wide)
+    _require(script == xs(model, shadow=shadow), 'XS, model or trace drift')
+    original = patch(raw, model, reverse=True, wide=wide, shadow=shadow)
     verify_source(original)
-    _require(patch(original, model, wide=wide) == raw, 'PER round trip')
-    body, addr = extension(model, wide=wide)
+    _require(patch(original, model, wide=wide, shadow=shadow) == raw, 'PER round trip')
+    body, addr = extension(model, wide=wide, shadow=shadow)
     inv = native_inventory.checked(raw)
     scan = base.core.inspect_per(raw)
     _require(inv['rules'] == addr[-1] + 1 and scan['direct'] == 276 and scan['loads'] == 0,
              'native orders, includes or addresses changed')
     _require(scan['xs'] == body.count(b'(xs-script-call '), 'unexpected XS call count')
-    return dict(schema='ab.net.shell.v1', name=name, version=version, mod=mod,
+    observed = {}
+    if shadow is not None:
+        observed = dict(aux_mode='observe', aux_model_sha256=json.loads(
+            SHADOW_TRAIN.read_bytes())['files']['model.json'],
+            aux_probe=dict(x=list(net_shadow.PROBE), y=net_emit.score(shadow, net_shadow.PROBE)))
+    return dict(**observed, schema='ab.net.shell.v1', name=name, version=version, mod=mod,
                 zip_sha256=sha256(blob).hexdigest(), per_sha256=sha256(raw).hexdigest(),
                 base_sha256=sha256(original).hexdigest(), xs_sha256=sha256(script).hexdigest(),
                 model_sha256=json.loads(train.read_bytes())['files']['model.json'],
@@ -134,7 +163,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['build', 'check', 'install', 'verify'])
     parser.add_argument('--source', type=Path, default=SOURCE)
-    parser.add_argument('--wide', action='store_true', help='AB-NetC 0.6.6 guarded range trial')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--wide', action='store_true', help='AB-NetC 0.6.6 guarded range trial')
+    modes.add_argument('--shadow', action='store_true', help='AB-NetD 0.6.7 observer, active 0.6.6')
+    parser.add_argument('--aux-model', type=Path)
     parser.add_argument('--model', type=Path)
     parser.add_argument('--archive', type=Path)
     parser.add_argument('--local', type=Path)
@@ -142,19 +174,26 @@ def main(argv=None):
     if args.command in ('install', 'verify') and args.local is None:
         parser.error('--local is required for installation and verification')
     try:
-        if args.wide:
+        if args.aux_model is not None and not args.shadow:
+            parser.error('--aux-model requires --shadow')
+        shadow = None
+        wide = args.wide or args.shadow
+        if wide:
             from tools.net_capture import read_wide
             model = read_wide(args.model or WIDE_MODEL)
             lock, archive = WIDE_LOCK, args.archive or WIDE_ARCHIVE
+            if args.shadow:
+                shadow = net_shadow.read(args.aux_model or SHADOW_MODEL, SHADOW_TRAIN)
+                lock, archive = SHADOW_LOCK, args.archive or SHADOW_ARCHIVE
         else:
             model = read_model(args.model or MODEL)
             lock, archive = LOCK, args.archive or ARCHIVE
         if args.command == 'build':
-            blob = assemble(args.source.read_bytes(), model, wide=args.wide)
+            blob = assemble(args.source.read_bytes(), model, wide=wide, shadow=shadow)
         else:
             with archive.open('rb') as f:
                 blob = f.read(xs_archive.MAX_BLOB + 1)
-        proof = receipt(blob, model, wide=args.wide)
+        proof = receipt(blob, model, wide=wide, shadow=shadow)
         _require(json.loads(lock.read_bytes()) == proof, 'release differs from receipt')
         if args.command == 'build':
             base.core.save(archive, blob)

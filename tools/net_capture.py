@@ -125,13 +125,19 @@ def read_wide(path):
     return model
 
 
-def capture(path, *, slot, model, initial=False, land=False, wide=False):
+def capture(path, *, slot, model, initial=False, land=False, wide=False, shadow=False):
     """Inspect a pinned AB-Net package. Initial trial only detects a skipped probe."""
+    if shadow:
+        if initial or wide:
+            raise ValueError('use exactly one release label')
+        from tools.net_shadow import IDENTITY
     if initial and wide:
         raise ValueError('initial and wide cannot be combined')
     data = save._load(path)
     if initial:
         label = 'AB-Net 0.6.4'
+    elif shadow:
+        label = ' '.join(IDENTITY[:2])
     elif wide:
         label = WIDE_LABEL
     else:

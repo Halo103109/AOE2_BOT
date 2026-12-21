@@ -64,10 +64,10 @@ def write(kind):
             '(xs-script-call "abRecord")')
 
 
-def logger():
+def logger(*, extra=()):
     """Append only the numeric trace. Neither model nor PER ever read a file."""
     ops = [f'xsWriteInt({MAGIC});', *[f'xsWriteInt(xsGetGoal({g}));' for g in TRACE],
-           f'xsWriteInt({FOOT});']
+           f'xsWriteInt({FOOT});', *extra]
     return '\n'.join(['void abRecord() {', f'    int ownerId = xsGetGoal({SELF});',
                       '    if ((ownerId > 0) && (ownerId < 9)) {',
                       '        xsSetContextPlayer(ownerId);',
@@ -79,7 +79,7 @@ def logger():
                       '        }', '    }', '}', ''])
 
 
-def bootstrap(model, *, init=()):
+def bootstrap(model, *, init=(), extra=()):
     """Called from rule 0. Keep the experiment disabled after any bad test."""
     cp = queue.copy
     # In DE build 188329 untouched goals read -1, also used for a failed test.
@@ -108,12 +108,13 @@ def bootstrap(model, *, init=()):
         chunks.append(rule([eq(ACK, 2, '!=')], tell('XS no reply', ACK), RETURN))
         for i, (g, value) in enumerate(zip(SCORES, expected)):
             chunks.append(rule([eq(g, value, '!=')], tell(f'XS fail {n}-{i}', g), RETURN))
+    chunks.extend(extra)
     chunks.append(rule([TRUE], put(HEALTH, 1), tell('XS ready seat', SELF),
                        *write(1), put(ACK, 0), RETURN))
     return ''.join(chunks)
 
 
-def collect(*, pace=None):
+def collect(*, pace=None, intel=()):
     cp = queue.copy
     restore = f'(up-modify-sn sn-target-player g:= {SAVE})'
     chunks = [rule([TRUE], put(ARMED, 0), inc(VISITS)),
@@ -137,7 +138,7 @@ def collect(*, pace=None):
                            f'(up-modify-goal {a} c:max 0)', f'(up-modify-goal {a} c:min 15)',
                            f'(up-modify-goal {b} c:max 0)', f'(up-modify-goal {b} c:min 15)',
                            f'(up-modify-goal {SEEN} g:+ {b})'))
-    chunks += [rule([TRUE], restore), rule([eq(SEEN, 0)], BACK)]
+    chunks += [*intel, rule([TRUE], restore), rule([eq(SEEN, 0)], BACK)]
     for g, tech in zip(INPUTS[8:11], TECHS):
         chunks.append(rule([f'(up-research-status c: {tech} c:== research-complete)'], put(g, 8)))
     chunks += [rule(['(current-age c:== castle-age)'], put(INPUTS[-1], 8)),

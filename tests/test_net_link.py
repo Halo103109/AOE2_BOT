@@ -23,7 +23,7 @@ DECISION, ORDER, INIT = (parse(t) for t in (p.decide(), p.observe_order(), p.boo
 
 
 def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
-            food=0, wood=0):
+            food=0, wood=0, extra=None, facts=None):
     """Small interpreter for the generated queue and self-test, no base script."""
     g = goals
     def fact(expr):
@@ -45,15 +45,26 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
                 name, *args = expr.strip().strip('()').split()
                 if name == 'up-jump-direct':
                     return args[-1]
-                if name == 'up-get-fact':
-                    g[int(args[-1])] = seconds if args[0] == 'game-time' else seat
+                if name in ('up-get-fact', 'up-get-player-fact'):
+                    if args[0] == 'game-time':
+                        g[int(args[-1])] = seconds
+                    elif facts is not None:
+                        g[int(args[-1])] = facts[' '.join(args[:-1])]
+                    else:
+                        g[int(args[-1])] = seat
                 elif name == 'up-modify-goal':
                     dest, op, arg = args
                     d = int(dest)
                     x = g[int(arg)] if op[0] == 'g' else (seat if arg == 'my-player-number' else int(arg))
-                    g[d] = {'=': x, '+': g[d] + x, '*': g[d] * x}[op[2:]]
+                    if op == 'c:/':
+                        g[d] //= x
+                    else:
+                        g[d] = {'=': x, '+': g[d] + x, '*': g[d] * x,
+                                'min': min(g[d], x), 'max': max(g[d], x)}[op[2:]]
                 elif name == 'xs-script-call':
-                    if args[0] == '"abNet"' and reply and g[p.ACK] == 1:
+                    if args[0] == '"abChoice"' and extra is not None:
+                        extra(g)
+                    elif args[0] == '"abNet"' and reply and g[p.ACK] == 1:
                         g.update(zip(p.SCORES, net_decode.score(MODEL, [g[i] for i in p.INPUTS])))
                         g[p.ACK] = 2
                     else:
