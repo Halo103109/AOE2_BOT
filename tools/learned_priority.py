@@ -100,6 +100,10 @@ def decision(*, scoring=None):
     text = ''.join(part.strip() + '\n' for part in (
         learned_route.render(), learned_scores.render() if scoring is None else scoring,
         select(), reorder()))
+    return resolve_tech(text)
+
+
+def resolve_tech(text):
     # The historical exporter used ri-crossbow, while the pinned Builder
     # defines ri-crossbowman. Resolve all three using verified numeric IDs.
     for name, number in TECH.items():

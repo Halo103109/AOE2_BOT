@@ -1,0 +1,101 @@
+{
+  "boundaries": {
+    "choices": {
+      "archer": 2,
+      "crossbowman": 27,
+      "elite_skirmisher": 56,
+      "knight": 777,
+      "pikeman": 164,
+      "skirmisher": 2,
+      "spearman": 9,
+      "wait": 78
+    },
+    "modes": {
+      "crowd": 331,
+      "general": 365,
+      "lines": 419
+    },
+    "reorders": 674,
+    "rows": 1115,
+    "sha256": "7283306b7e6dd1ee67b1a49af07a0832f469aa99640cf533fe79311f2eb23fab",
+    "vetoes": 132
+  },
+  "candidate_zip": "e2252bae889a2c34db4b4824cb7474f3334a5d5ffa8a81a790f47836006fb425",
+  "coefficients": {
+    "active_features": 73,
+    "cases": 261,
+    "checks": {
+      "all_features": 3,
+      "complementary": 6,
+      "dirty_switch": 10,
+      "invalid_mode": 5,
+      "missing_receipt": 12,
+      "single_feature": 222,
+      "zero_input": 3
+    },
+    "external_goals_checked": 11,
+    "features": 74,
+    "modes": {
+      "crowd": {
+        "actions": 5,
+        "cases": 81,
+        "features": 43,
+        "mode_id": 2,
+        "sha256": "6347943066731766adeee80af89b7e7eb472e311832cb5a9b0a1cd07a8b7a3f3",
+        "verified_weights": 220
+      },
+      "general": {
+        "actions": 5,
+        "cases": 81,
+        "features": 43,
+        "mode_id": 1,
+        "sha256": "617453c9a2248060f06d188f5e710fc37a6fa16c9395343417d7fae1ee746673",
+        "verified_weights": 220
+      },
+      "lines": {
+        "actions": 8,
+        "cases": 82,
+        "features": 74,
+        "mode_id": 3,
+        "sha256": "0487543b2b0ca9ea6fc54e9f5a059b089b7a44c04d5eed94c937ae6b162dbeb4",
+        "verified_weights": 600
+      }
+    },
+    "resets": 244,
+    "scores": 261,
+    "skipped_features": [
+      "foundation_archery-range>=1"
+    ],
+    "skipped_goals": [
+      12165
+    ],
+    "verified_weights": 1040
+  },
+  "controls": 11,
+  "defensive": 15,
+  "incomplete_calls": 9,
+  "schema": "ab.xs.probes.v1",
+  "source_zip": "44f6da847efa6f7b0e2051c7c1c31e2933a7ccc4c2e4b18645d5cd885ad776b0",
+  "stress": {
+    "choices": {
+      "archer": 31,
+      "crossbowman": 284,
+      "elite_skirmisher": 1348,
+      "knight": 3403,
+      "pikeman": 3585,
+      "skirmisher": 183,
+      "spearman": 315,
+      "wait": 3139
+    },
+    "modes": {
+      "crowd": 3072,
+      "general": 6144,
+      "lines": 3072
+    },
+    "reorders": 1718,
+    "rows": 12288,
+    "sha256": "c1bfce90333a9cc561aa0bf09263905e9199d1811099ed98fe421729eee718d3",
+    "vetoes": 2581
+  },
+  "xs": "10a7d8dbe103ec6dea7b570fedd31783194bd4ab60a5fac1fbaa0e7e3f9a356b"
+}
