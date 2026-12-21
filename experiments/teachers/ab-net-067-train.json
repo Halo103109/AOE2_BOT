@@ -1,0 +1,511 @@
+{
+  "candidates": [
+    {
+      "arm": "mse",
+      "flips": 0,
+      "key": [
+        10.156839477539064,
+        0
+      ],
+      "seed": 17,
+      "step": 200
+    },
+    {
+      "arm": "mse",
+      "flips": 0,
+      "key": [
+        10.156839477539064,
+        0
+      ],
+      "seed": 41,
+      "step": 200
+    },
+    {
+      "arm": "mse",
+      "flips": 1,
+      "key": [
+        10.176861263020832,
+        8
+      ],
+      "seed": 73,
+      "step": 200
+    },
+    {
+      "arm": "robust",
+      "flips": 3,
+      "key": [
+        10.142333447265623,
+        9
+      ],
+      "seed": 17,
+      "step": 1200
+    },
+    {
+      "arm": "robust",
+      "flips": 0,
+      "key": [
+        10.156839477539064,
+        0
+      ],
+      "seed": 41,
+      "step": 200
+    },
+    {
+      "arm": "robust",
+      "flips": 8,
+      "key": [
+        10.129900341796876,
+        50
+      ],
+      "seed": 73,
+      "step": 400
+    },
+    {
+      "arm": "components",
+      "flips": 0,
+      "key": [
+        10.154235310872396,
+        1
+      ],
+      "seed": 17,
+      "step": 200
+    },
+    {
+      "arm": "components",
+      "flips": 0,
+      "key": [
+        10.156839477539064,
+        0
+      ],
+      "seed": 41,
+      "step": 200
+    },
+    {
+      "arm": "components",
+      "flips": 1,
+      "key": [
+        10.187420336914064,
+        16
+      ],
+      "seed": 73,
+      "step": 200
+    },
+    {
+      "arm": "separate",
+      "flips": 0,
+      "key": [
+        10.156839477539064,
+        0
+      ],
+      "seed": 17,
+      "step": 200
+    },
+    {
+      "arm": "separate",
+      "flips": 6,
+      "key": [
+        10.120555159505209,
+        121
+      ],
+      "seed": 41,
+      "step": 1200
+    },
+    {
+      "arm": "separate",
+      "flips": 0,
+      "key": [
+        10.218240836588542,
+        10
+      ],
+      "seed": 73,
+      "step": 200
+    }
+  ],
+  "data": {
+    "test": {
+      "input_sha256": "c4abb07620c3c311c34fedc264a12f644c6ff88ac9869e6611628a4c3c9a43af",
+      "rosters": 512,
+      "rows": 16384,
+      "samples": "c201d5a03c5557ed5ed8b4eae732cb358bb2f9df713aa544b5eab4b865519eee",
+      "simulations": [
+        "acd9d687294d81947f603736e712178445ac467304438deba5ec1ced431cef2b",
+        "8bb910480acf4e150a1b2482bd0b255d8a87dc75226179fd8d9614d07e324b7a",
+        "49e67c175521342dac7468bbacf3a3a913550b0a2f84033ebbb5bf8e2195ba15",
+        "d2f80f62eff42e5877d9f36cf34b95ef1a3e052b22dbbba3c37bed8ee319a370",
+        "ff5ac153430368f7f19f96afd6df7b0a68a7d0249d300f9794304d05054ad3ea",
+        "d0365af2995724b74f65f3a86d8831c381777ce509c031293497dc0c6e9f0bb5",
+        "ba4709ff7005e5a893e7efa277c6a223e7f37bd5a0324f9c4ad155a175ee5039",
+        "5ef29fa713b36da6ee80055cec87b71016d263eafa402a09ac2f168ccf16abfc"
+      ]
+    },
+    "train": {
+      "input_sha256": "b1653235546a72ecf891172a4ea54593fb54e1713b2ab2f79f3f8fcb185c90b5",
+      "rosters": 1536,
+      "rows": 49152,
+      "samples": "83c87a3aea81bfcf81627413ce13998968694d524023bb524dd6c89497ce4699",
+      "simulations": [
+        "5a544b689dbfa3c945d4d025501f63e44b6700c086a9280b91515feeb1aa6c2a",
+        "8d8daafd7bf85af309184c2a9f3ab0d95c7e283ff99ffb4d96848adbc384d168",
+        "bd1f3bcaf9a641bc0e7626280f67714d692a8652094889cc28de223e539f2eca",
+        "c4b76a55cc32b6bd4333097ce64ba9bb77b362a4c60a4a791d5c0516ef6870e0",
+        "ea7f5990cfb2d45c7c51afe7f8e0087638a61c5e13586263ffebedae7d9098fd",
+        "c6e94c9b06b8a580da5fd84f2623f8b164ca2f3b180fe592136d7f5ad255b79e",
+        "cf3510f7b6fee0bc4552f3b29412cdb64d28838718353d34a10fff06661e27c6",
+        "82c195b979009dd7f7623baf64012540cff8f72060f2a2f93437a0ef8d1b5f82",
+        "b1d6ccdba93851c59335109bb486c48c505eccc48716c8065a3d144346af777a",
+        "1d29e357970c409825f61d63e455dbcc2fb8229bcca9213f152f208f606cd658",
+        "8fc8c7edac07db51caa777359951f4180a11685f55c608aad867eea2c6c489c7",
+        "7b8820b487b390ec0848b5bea1ba30cae507e2522d8faa2e97e0c70167994e33",
+        "b6e55baa294250936fd3a84aab8494db42ea6779e2b22022c3f46e77aefdd3f1",
+        "fcab85553db5813bba46669de294c64848f85dcfc47fda1b518e32035188d601",
+        "c61e3bf78546ad0419e543b2f106de800b942cfcb32f4eb6726c203adb3a0084",
+        "ed24460f7e65ef6a143b63abd04f864ea2df78d2090787a211c8c825e98614d9",
+        "719887b31ad2b32dc70dfff588660f5d5999f59b0f4c0fa2ba480dcce867c85e",
+        "540f640eee22458b36d64a185a753dc837d0178a09aeda6126855703e3b31219",
+        "c8e46f686dc6685a570fc885fda1358c8b8ad341a45cdc210d1076d9d9554432",
+        "10943985d04a06056df18081304664ae9182f6b8b8d61dee9d40b373337d493b",
+        "59534f2c47383d792c74a60c4d327916b3a30741c4210427c709d3d896097293",
+        "56d1552019270be6a4b095e07c40823a491f77fa78fc58bf20c767cec5a2530f",
+        "ba52b198aeeabaaef2c7b7ced400a60ea97408d4a779ecd428b26c1818fff2b9",
+        "7f88da5a662eb5bc4ecdbb09bf67a3b978f951b72c9ea32d252d8fe1a0ceb991"
+      ]
+    },
+    "valid": {
+      "input_sha256": "7df5ebed321f5fb6cf6f1471e955a617f6c4b52593bcb0ce85a82a35c663c4cd",
+      "rosters": 384,
+      "rows": 12288,
+      "samples": "0ef92b576be1c79ff4dc96bbe3ed18572f50bd8dc09fe138a70897b1bb96420c",
+      "simulations": [
+        "5b1dd495cadf7a25cc530c57aaa86b40d948b82fcfdcfa18fe4563ba2b472dda",
+        "f8181859263530754a14177f32e7f0e464fd7df5e646ea702157a409bb8321c2",
+        "0373d137e72a9b4b074ccabcdc4f42e3f98b0732bca756a7b393ce354147c043",
+        "498f65ed7663f12749acd62ef670a2091bdbc8b41b6bcd1082302c8240f68244",
+        "27efe9003dd0744366bf301c0de78d2a965326aece3ab54cbab821503c79117a",
+        "9aece834642e828c9942c74d9bc6dbea2922f4560fbd040daaf1d7acd0b03a02"
+      ]
+    }
+  },
+  "env": {
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "numpy": "2.4.6",
+    "torch": "2.14.1+cu130"
+  },
+  "files": {
+    "checkpoint.pt": "09ce2e3d251d082dc1e88db17165f69a0bb316c0161ca8cf83fc13c399a077d5",
+    "model.json": "6ac68847edfe2816bd5afe70d42007b0394763e7c52e2d4a4e85b497c4fb98b3",
+    "sources.json": "2c44703b7dba8d99fa3c89ee004de47145b61d104763ac8c37de477858bff0d6",
+    "summary.json": "d36ac528c39e5b9b81087404d623c1302effa603e90ad14c5c382429bf64de5e"
+  },
+  "job": "34eacb0873793739d5733e6cbaa003fcab9b3399d318271753e6bc22758411ce",
+  "schema": "ab.net.choice.v1",
+  "selected": {
+    "arm": "separate",
+    "flips": 6,
+    "key": [
+      10.120555159505209,
+      121
+    ],
+    "seed": 41,
+    "step": 1200
+  },
+  "step": 2800,
+  "test": {
+    "checks": {
+      "beats_simple": true,
+      "positive_gain": false,
+      "pure_exchange": true,
+      "villager_idle": true
+    },
+    "groups": {
+      "clean": {
+        "archer": {
+          "mistakes": 6463,
+          "regret": 50.92045759277344,
+          "skirms": 0,
+          "worst": 361.1666
+        },
+        "baseline": {
+          "mistakes": 1726,
+          "regret": 8.397536499023438,
+          "skirms": 8192,
+          "worst": 171.4723
+        },
+        "candidate": {
+          "mistakes": 1747,
+          "regret": 8.467445666503906,
+          "skirms": 8067,
+          "worst": 171.4723
+        },
+        "change": {
+          "better": 52,
+          "count": 125,
+          "gain": -0.06990916748046874,
+          "worse": 73
+        },
+        "n": 8192,
+        "skirmisher": {
+          "mistakes": 1726,
+          "regret": 8.397536499023438,
+          "skirms": 8192,
+          "worst": 171.4723
+        },
+        "ties": 3
+      },
+      "low_food": {
+        "archer": {
+          "mistakes": 1846,
+          "regret": 42.38011942587495,
+          "skirms": 0,
+          "worst": 361.1666
+        },
+        "baseline": {
+          "mistakes": 695,
+          "regret": 10.647333031852144,
+          "skirms": 2543,
+          "worst": 197.0
+        },
+        "candidate": {
+          "mistakes": 703,
+          "regret": 10.958896421549351,
+          "skirms": 2465,
+          "worst": 197.0
+        },
+        "change": {
+          "better": 35,
+          "count": 78,
+          "gain": -0.31156338969720804,
+          "worse": 43
+        },
+        "n": 2543,
+        "skirmisher": {
+          "mistakes": 695,
+          "regret": 10.647333031852144,
+          "skirms": 2543,
+          "worst": 197.0
+        },
+        "ties": 2
+      },
+      "noisy": {
+        "archer": {
+          "mistakes": 6636,
+          "regret": 47.111452648925784,
+          "skirms": 0,
+          "worst": 304.8057
+        },
+        "baseline": {
+          "mistakes": 1551,
+          "regret": 7.208319055175781,
+          "skirms": 8192,
+          "worst": 197.0
+        },
+        "candidate": {
+          "mistakes": 1595,
+          "regret": 7.54529404296875,
+          "skirms": 8102,
+          "worst": 197.0
+        },
+        "change": {
+          "better": 23,
+          "count": 90,
+          "gain": -0.33697498779296875,
+          "worse": 67
+        },
+        "n": 8192,
+        "skirmisher": {
+          "mistakes": 1551,
+          "regret": 7.208319055175781,
+          "skirms": 8192,
+          "worst": 197.0
+        },
+        "ties": 5
+      },
+      "pure": {
+        "archer": {
+          "mistakes": 6838,
+          "regret": 49.68979681396485,
+          "skirms": 0,
+          "worst": 361.1666
+        },
+        "baseline": {
+          "mistakes": 1352,
+          "regret": 4.619241735839844,
+          "skirms": 8192,
+          "worst": 143.25
+        },
+        "candidate": {
+          "mistakes": 1361,
+          "regret": 4.647501000976562,
+          "skirms": 8177,
+          "worst": 143.25
+        },
+        "change": {
+          "better": 3,
+          "count": 15,
+          "gain": -0.02825926513671875,
+          "worse": 12
+        },
+        "n": 8192,
+        "skirmisher": {
+          "mistakes": 1352,
+          "regret": 4.619241735839844,
+          "skirms": 8192,
+          "worst": 143.25
+        },
+        "ties": 2
+      },
+      "scout": {
+        "archer": {
+          "mistakes": 3208,
+          "regret": 44.50687624511719,
+          "skirms": 0,
+          "worst": 304.8057
+        },
+        "baseline": {
+          "mistakes": 886,
+          "regret": 10.064107495117188,
+          "skirms": 4096,
+          "worst": 171.4723
+        },
+        "candidate": {
+          "mistakes": 892,
+          "regret": 10.024929931640624,
+          "skirms": 4026,
+          "worst": 171.4723
+        },
+        "change": {
+          "better": 32,
+          "count": 70,
+          "gain": 0.0391775634765625,
+          "worse": 38
+        },
+        "n": 4096,
+        "skirmisher": {
+          "mistakes": 886,
+          "regret": 10.064107495117188,
+          "skirms": 4096,
+          "worst": 171.4723
+        },
+        "ties": 2
+      },
+      "spear": {
+        "archer": {
+          "mistakes": 3053,
+          "regret": 52.17735061035156,
+          "skirms": 0,
+          "worst": 294.8333
+        },
+        "baseline": {
+          "mistakes": 1039,
+          "regret": 11.909120141601562,
+          "skirms": 4096,
+          "worst": 197.0
+        },
+        "candidate": {
+          "mistakes": 1089,
+          "regret": 12.705547485351563,
+          "skirms": 3966,
+          "worst": 197.0
+        },
+        "change": {
+          "better": 40,
+          "count": 130,
+          "gain": -0.79642734375,
+          "worse": 90
+        },
+        "n": 4096,
+        "skirmisher": {
+          "mistakes": 1039,
+          "regret": 11.909120141601562,
+          "skirms": 4096,
+          "worst": 197.0
+        },
+        "ties": 4
+      }
+    },
+    "mean_tc_idle_penalty_s": {
+      "new": 1.815673828125,
+      "old": 1.86981201171875
+    },
+    "paired": {
+      "group_size": 32,
+      "groups": 512,
+      "high": 0.11915251525878878,
+      "low": -0.5391362358093261,
+      "mean": -0.20344207763671876,
+      "repeats": 2000,
+      "seed": 670041
+    },
+    "promote": false,
+    "pure_exchange_loss": 0.00921629638671875,
+    "versus_old": {
+      "archer": {
+        "mistakes": 13099,
+        "regret": 49.01595512084961,
+        "skirms": 0,
+        "worst": 361.1666
+      },
+      "baseline": {
+        "mistakes": 3277,
+        "regret": 7.802927777099609,
+        "skirms": 16384,
+        "worst": 197.0
+      },
+      "candidate": {
+        "mistakes": 3342,
+        "regret": 8.006369854736327,
+        "skirms": 16169,
+        "worst": 197.0
+      },
+      "change": {
+        "better": 75,
+        "count": 215,
+        "gain": -0.20344207763671876,
+        "worse": 140
+      },
+      "n": 16384,
+      "skirmisher": {
+        "mistakes": 3277,
+        "regret": 7.802927777099609,
+        "skirms": 16384,
+        "worst": 197.0
+      },
+      "ties": 8
+    },
+    "versus_simple": {
+      "archer": {
+        "mistakes": 13099,
+        "regret": 49.01595512084961,
+        "skirms": 0,
+        "worst": 361.1666
+      },
+      "baseline": {
+        "mistakes": 4428,
+        "regret": 12.728249786376953,
+        "skirms": 13841,
+        "worst": 361.1666
+      },
+      "candidate": {
+        "mistakes": 3342,
+        "regret": 8.006369854736327,
+        "skirms": 16169,
+        "worst": 197.0
+      },
+      "change": {
+        "better": 1843,
+        "count": 2602,
+        "gain": 4.721879931640625,
+        "worse": 757
+      },
+      "n": 16384,
+      "skirmisher": {
+        "mistakes": 3277,
+        "regret": 7.802927777099609,
+        "skirms": 16384,
+        "worst": 197.0
+      },
+      "ties": 8
+    }
+  },
+  "valid_scores": "edbe5c781891f885786d2ad6f6f0605902b86a093485f56c32a2955bdc2bd4aa"
+}
