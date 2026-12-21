@@ -276,7 +276,14 @@ class Receive(unittest.TestCase):
                      "run-١.txt", "RUN-1.txt", "run-1.txt.gz", "results/smoke/finish.json",
                      "results/", "input/smoke/fitness.json.gz", "archive.zip", "receive.json"):
             with self.subTest(name=name):
-                self.refuse(self.craft([*files.items(), (name, LOG)]), "unexpected entry")
+                # ZipInfo normalizes Windows separators on construction. Preserve the
+                # literal name on disk so this tests the same bad input on every OS.
+                bad = zipfile.ZipInfo("placeholder")
+                bad.filename = name
+                archive = self.craft([*files.items(), (bad, LOG)])
+                with zipfile.ZipFile(archive) as z:
+                    self.assertEqual(z.infolist()[-1].orig_filename, name)
+                self.refuse(archive, "unexpected entry")
         self.refuse(self.craft([*files.items(), ("run-1766188800000000001.txt", LOG)]), "duplicate")
         self.refuse(self.craft([*files.items(), ("results/smoke/FINISH.json.gz", LOG)]), "duplicate")
         link = zipfile.ZipInfo("run-5.txt")

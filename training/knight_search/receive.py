@@ -150,7 +150,7 @@ def _checkpoint(block, prior, seed, end, cfg, previous, key):
     _require(type(records) is list and len(records) == every, f"{key}: wrong number of generations")
     for i, rec in enumerate(records):
         _require(type(rec) is dict and set(rec) == {"generation", "population", "scores"}
-                 and rec["generation"] == end - every + i, f"{key}: generation record {i}")
+                 and type(rec["generation"]) is int and rec["generation"] == end - every + i, f"{key}: generation record {i}")
         _population(rec["population"], seed, size, key)
         scores = rec["scores"]
         _require(type(scores) is list and len(scores) == size and all(type(s) is int for s in scores),
