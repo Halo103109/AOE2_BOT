@@ -8,7 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from sim import Rules, View
+from sim import Order, Rules, View
+from sim.model import Contact, Own
 from sim.run import run
 from tools.sim_town_guard import (
     ARMS,
@@ -26,6 +27,23 @@ class TownGuardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rules = Rules.load()
+
+    def test_melee_guard_does_not_chase_boats_instead_of_safe_workers(self):
+        unit = Own(7, "knight", (10., 10.), 100., Order(7, "idle"), 0, 0, 0, True, (), 0, "")
+        boat = Contact(8, 2, "fishing_ship", (11., 10.), 60., 0, True)
+        worker = Contact(9, 2, "villager", (12., 10.), 40., 0, True)
+        bait = Contact(10, 2, "villager", (25., 10.), 40., 0, True)
+        fort = Contact(11, 2, "town_center", (26., 10.), 2400., 0, True)
+        for target, contacts, expected in (
+            (boat, (boat,), Order(7, "guard")),
+            (boat, (boat, worker), Order(7, "attack", 9)),
+            (bait, (boat, bait, fort), Order(7, "guard")),
+            (bait, (boat, bait, fort, worker), Order(7, "attack", 9)),
+        ):
+            with self.subTest(target=target.id, visible=len(contacts)):
+                view = View(0, 4, 1, (1,), (0, 0, 0, 0), 3, 1, 20, (), (unit,), contacts, (), ())
+                guard = TownGuard(lambda v: (Order(7, "attack", target.id),), self.rules)
+                self.assertEqual(guard(view), (expected,))
 
     def test_single_controller_across_all_conflicting_conditions(self):
         """One unmodified TownGuard configuration handles all six opposing conditions."""

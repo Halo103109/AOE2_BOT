@@ -1,8 +1,10 @@
 # 可见火力保护与短步城镇中心避火控制（TownGuard）
 
-[控制模块](../tools/sim_town_guard.py) · [离线测试](../tests/test_sim_town_guard.py) · [战术场景](../tools/sim_tactics.py) · [模拟器](../sim/README.md)
+[控制模块](../tools/sim_town_guard.py) · [离线测试](../tests/test_sim_town_guard.py) · [战术场景](../tools/sim_tactics.py) · [模拟器](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md)
 
 **仅为离线模拟对照，不代表实机胜率或游戏内强度。** 本文记录基于本仓 `sim` 与 `tools.sim_tactics` 的独立可插拔短步控制包装器 `TownGuard`，在同一模拟执行器（`sim.run.run(..., interval=0.5)`）与同一基础控制器（`Raider` 或 `tools.sim_tactics` 守方控制器）下，单独比较无保护、可见火力保护与全程撤退三组规则在互相冲突条件下的表现与代价。
+
+当原目标不可攻击或落入火力区时，优先改选模拟规则允许攻击的安全目标。海岸场景中近战骑士不能转而追逐船只。没有合适目标时退回集结点或原地警戒。
 
 ## 信息边界与有界记忆
 

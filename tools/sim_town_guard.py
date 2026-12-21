@@ -8,7 +8,7 @@ from pathlib import Path
 from random import Random
 
 from sim import Grid, Order, Rules, Slot, View, World
-from sim.combat import damage
+from sim.combat import can_target, damage
 from sim.economy import audit
 from sim.rules import digest, integer
 from sim.run import run
@@ -161,6 +161,7 @@ class TownGuard:
             uspec = self.types[u.kind]
             vis = sum(damage(self.types[e.kind], uspec) * max(1, ceil(dt / self.types[e.kind].reload))
                       for e in enemies if not self.types[e.kind].footprint and self.types[e.kind].attack
+                      and can_target(self.types[e.kind], uspec)
                       and edge_gap(e.pos, u.pos, self.types[e.kind], uspec)
                       <= self.types[e.kind].reach + self.types[e.kind].speed * dt + 0.5)
             if loss > vis:
@@ -195,6 +196,7 @@ class TownGuard:
         for u in actors:
             uspec = self.types[u.kind]
             safe_targets = [e for e in enemies if not self.types[e.kind].footprint
+                            and can_target(uspec, self.types[e.kind])
                             and not _unsafe(e.pos, uspec, forts, self.hazards, self.types, self.buffer)]
             if u.id not in self.retreating and _unsafe(u.pos, uspec, forts, (), self.types, 0.15):
                 self.retreating.add(u.id)
@@ -211,7 +213,8 @@ class TownGuard:
             eff = plan.get(u.id, u.order)
             tgt = by_id.get(eff.target) if eff.verb == "attack" else None
             goal = tgt.pos if tgt else (eff.point if eff.verb in ("move", "assault") else None)
-            if goal is not None and _unsafe(goal, uspec, forts, self.hazards, self.types, self.buffer):
+            unreachable = tgt is not None and not can_target(uspec, self.types[tgt.kind])
+            if unreachable or (goal is not None and _unsafe(goal, uspec, forts, self.hazards, self.types, self.buffer)):
                 if safe_targets:
                     pick = min(safe_targets, key=lambda c: (c.kind != "villager", round(dist(u.pos, c.pos), 6), c.id))
                     if _path_unsafe(u.pos, pick.pos, uspec, forts, self.hazards, self.types, self.buffer):

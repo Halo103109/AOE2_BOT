@@ -1,22 +1,10 @@
-# 离线海岸舰队控制对照：盲目追击 vs 仅本席可见岸防脱离与集结
+# 遇到岸堡诱敌时，舰队如何安全集结并争夺航道
 
-> **范围声明**：本报告仅基于仓库自有公开规则与离线合成世界（`tools/sim_coast_chain.py` + `sim/`）的 16 局配对实验，不代表《帝国时代 II》实机强度，也不冒充教师或真实对局行为。
+使用 [五阶段海岸基准](sim-coast-chain.md) 的同一开局，比较[抢先追击和发现危险后重新集结](../tools/sim_fleet_control.py)。共 16 次离线模拟，每次运行 250 秒。统计只反映这段时间内的损失、封锁与航道控制。
 
-## 1. 现有海军模块检索与防重复结论
+## 1. 谁接管了哪些船
 
-新增前先核查了仓库现有海军实验与控制器：
-
-- `tools/sim_coast_chain.py`：5 阶段海岸基准世界（`setup_world`）、`DefenderPolicy`、`AttackerPolicy`（含 `unblock` / `port_switch`）及只读 `ChainReferee`。
-- `tools/sim_coast_view.py`：复用 `sim_coast_chain.py` 导出离线 HTML 回放。
-- `tools/sim_lure.py` / `tools/sim_ports.py` / `tools/sim_pursuit.py` / `tools/sim_landing_control.py`：分别覆盖诱船视野标定、港口封锁经济实验、追击时钟审计与登陆控制。
-
-仓库中尚无在 `sim_coast_chain.py` 相同快照上隔离比较进攻方初始舰队“盲目追击连送 vs 按本席可见岸防脱离集结再争夺”的独立对照，因此仅新增：
-
-- `tools/sim_fleet_control.py`
-- `tests/test_sim_fleet_control.py`
-- `docs/sim-fleet-control.md`
-
-未改动 `tools/sim_coast_chain.py` 或任何既有控制器、配置与基线结果。
+只有机动武装舰艇由战斗控制器接管。原策略继续控制渔船、运输船和初始的解封预备队。敌方民船仍可能成为目标。[测试](../tests/test_sim_fleet_control.py)覆盖这两个方向。
 
 ## 2. 对照设计与视角隔离约束
 

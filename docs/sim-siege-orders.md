@@ -1,8 +1,8 @@
 # 可组合冲车微操订单修饰器（离线模拟对照）
 
-[核心实现](../tools/sim_siege_orders.py) · [离线测试](../tests/test_sim_siege_orders.py) · [基线宏观控制器](../sim/settlement.py) · [模拟循环](../sim/run.py)
+[核心实现](../tools/sim_siege_orders.py) · [离线测试](../tests/test_sim_siege_orders.py) · [基线宏观控制器](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/settlement.py) · [模拟循环](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/run.py)
 
-**仅面向离线模拟器的自研微操实验。** 全部逻辑仅使用项目公开合成规则（[reference.json](../sim/reference.json)、[standard.json](../sim/standard.json)）与本机 Python 3.11+ 标准库，未改动 `sim/` 内核，未接入第三方教师、原生 `.per` 脚本或实机游戏，不宣称任何实机强度。
+**仅面向离线模拟器的自研微操实验。** 全部逻辑仅使用项目公开合成规则（[reference.json](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/reference.json)、[standard.json](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/standard.json)）与本机 Python 3.11+ 标准库，未改动 `sim/` 内核，未接入第三方教师、原生 `.per` 脚本或实机游戏，不宣称任何实机强度。
 
 ## 接口与信息边界
 

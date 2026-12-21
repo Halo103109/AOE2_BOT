@@ -22,7 +22,7 @@
 | `immortal` | 对手（可选） | 操作者提供的本机包目录、版本、来源地址和预期摘要。作者渠道始终记为未核实 |
 | `AB-Control` | 候选 | 候选 ZIP 的 SHA-256 和普通指挥官入口 |
 
-原版只在游戏后端运行。`host(name, backend)` 对任何非 `game` 后端都拒绝，包括大小写和连字符的变体。模拟器（如 [sim/per](../sim/per/README.md)）不能以 `immortal` 或 `official-extreme` 的名义代跑，模拟结果也不能记成原版结果。
+原版只在游戏后端运行。`host(name, backend)` 对任何非 `game` 后端都拒绝，包括大小写和连字符的变体。模拟器（如 [sim/per](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/per/README.md)）不能以 `immortal` 或 `official-extreme` 的名义代跑，模拟结果也不能记成原版结果。
 
 ## 官方 Extreme：校验脚本树
 

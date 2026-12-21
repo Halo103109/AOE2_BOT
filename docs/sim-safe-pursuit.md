@@ -1,8 +1,8 @@
 # 整局可开关追农停损与绕过枪阵战术控制器（离线模拟器）
 
-[控制器实现](../tools/sim_safe_pursuit.py) · [离线测试](../tests/test_sim_safe_pursuit.py) · [基线总督](../sim/settlement.py) · [控制层替换对照](sim-control-swap.md)
+[控制器实现](../tools/sim_safe_pursuit.py) · [离线测试](../tests/test_sim_safe_pursuit.py) · [基线总督](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/settlement.py) · [控制层替换对照](sim-control-swap.md)
 
-**仅面向离线模拟器 `sim.settlement.Governor` 普通对局的独立战术过滤层。** 本模块只依赖项目公开合成规则（[reference.json](../sim/reference.json)）、公开地形网格与 Python 3.11+ 标准库，不修改 `sim/`，不读取任何训练集或评估布局，不做训练，不接入实机游戏，不宣称任何实机强度。
+**仅面向离线模拟器 `sim.settlement.Governor` 普通对局的独立战术过滤层。** 本模块只依赖项目公开合成规则（[reference.json](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/reference.json)）、公开地形网格与 Python 3.11+ 标准库，不修改 `sim/`，不读取任何训练集或评估布局，不做训练，不接入实机游戏，不宣称任何实机强度。
 
 ## 设计与信息边界
 

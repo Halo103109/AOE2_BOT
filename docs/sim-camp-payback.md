@@ -1,6 +1,6 @@
 # 第二座营地的回本时间与被分流交付测量
 
-[测量脚本](../tools/sim_camp_payback.py) · [离线测试](../tests/test_sim_camp_payback.py) · [已有营地反事实试验](../tools/sim_camps.py) · [已有建成后生命周期诊断](../tools/sim_camp_lifetime.py) · [选址与派工接口](../sim/settlement.py) · [安全独占写入](../tools/sim_output.py)
+[测量脚本](../tools/sim_camp_payback.py) · [离线测试](../tests/test_sim_camp_payback.py) · [已有营地反事实试验](../tools/sim_camps.py) · [已有建成后生命周期诊断](../tools/sim_camp_lifetime.py) · [选址与派工接口](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/settlement.py) · [安全独占写入](../tools/sim_output.py)
 
 本工具在不修改 `sim/` 引擎、不复刻既有空置营地诊断、不使用无限资源的前提下，在小型受控地图上为第二座伐木场或采矿营地测量**实际净交付差（分资源口径）**、**建造费用**、**首次回本与持续回本时间**、**未回本负例**以及**被第二座营地分流的交付**。全部数据由仓库内置公开合成规则（`Rules.load()`，即 `sim/reference.json`）与本机 Python 3.11+ 标准库离线生成，仅反映离线模拟器内的局部经济账，不代表实机强度。
 

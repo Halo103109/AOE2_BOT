@@ -1,8 +1,8 @@
 # 承诺营地与实际交付断层核查
 
-[诊断脚本](../tools/sim_unused_camps.py) · [合成单测](../tests/test_sim_unused_camps.py) · [营地生命周期基线](../tools/sim_camp_lifetime.py) · [基线说明](sim-camp-lifetime.md) · [公开验收场景](../sim/acceptance.py) · [交货与局部通道](../sim/dropoff.py)
+[诊断脚本](../tools/sim_unused_camps.py) · [合成单测](../tests/test_sim_unused_camps.py) · [营地生命周期基线](../tools/sim_camp_lifetime.py) · [基线说明](sim-camp-lifetime.md) · [公开验收场景](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/acceptance.py) · [交货与局部通道](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/dropoff.py)
 
-本工具在**不修改 `Governor` / `IslandGovernor`、不改选址策略、不改模拟器内核**的前提下，复用 [`tools/sim_camp_lifetime.py`](../tools/sim_camp_lifetime.py) 的 `CampLifetimeTracker` 与真实 `world.events` 事件流，只读采集已建成但零交付营地的缺口证据。所有数据均基于仓库内置公开规则 [`sim/standard.json`](../sim/standard.json) 与综合开局 [`sim/combined.json`](../sim/combined.json) 及本机 Python 3.11+ 标准库离线复现，仅反映离线模拟器行为，不代表实机强度。
+本工具在**不修改 `Governor` / `IslandGovernor`、不改选址策略、不改模拟器内核**的前提下，复用 [`tools/sim_camp_lifetime.py`](../tools/sim_camp_lifetime.py) 的 `CampLifetimeTracker` 与真实 `world.events` 事件流，只读采集已建成但零交付营地的缺口证据。所有数据均基于仓库内置公开规则 [`sim/standard.json`](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/standard.json) 与综合开局 [`sim/combined.json`](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/combined.json) 及本机 Python 3.11+ 标准库离线复现，仅反映离线模拟器行为，不代表实机强度。
 
 ## 只读观测与归因口径
 

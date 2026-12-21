@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import redirect_stderr, redirect_stdout
-from dataclasses import fields
+from dataclasses import fields, replace
 import io
 import json
 from pathlib import Path
@@ -14,6 +14,7 @@ from tools.sim_coast_chain import AttackerPolicy, ChainConfig, run_chain, setup_
 from tools.sim_fleet_control import (
     GuardedFleetController,
     PublicSeaBrief,
+    PluggableAttackerPolicy,
     main,
     run_matrix,
     run_trial,
@@ -39,6 +40,20 @@ class FleetControlTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rules = Rules.load()
+
+    def test_army_commands_leave_fish_and_transport_to_the_economic_controller(self):
+        brief = PublicSeaBrief((36.5, 22.5), (50.5, 15.5), (50.5, 18.0))
+        fighter = _own_galley(10, (39.5, 21.5))
+        own = (fighter, replace(_own_galley(11, fighter.pos), kind="fishing_ship"),
+               replace(_own_galley(12, fighter.pos), kind="transport"))
+        foe = Contact(901, 4, "fishing_ship", (40.0, 21.5), 60.0, 0, True)
+        view = _view(0, own, visible=(foe,))
+        fleet = GuardedFleetController(brief, self.rules)
+        self.assertEqual(fleet(view), (Order(10, "attack", target=901),))
+        self.assertEqual(fleet.vanguard_ids, {10})
+        base_orders = (Order(11, "move", point=(50.0, 15.0)), Order(12, "guard"))
+        policy = PluggableAttackerPolicy(lambda v: base_orders, fleet, self.rules)
+        self.assertEqual(tuple(o for o in policy(view) if o.actor != 10), base_orders)
 
     def test_public_brief_excludes_hidden_fort_and_defender(self):
         _, coast = setup_world(ChainConfig("baseline", seed=41, reverse=False), rules=self.rules)

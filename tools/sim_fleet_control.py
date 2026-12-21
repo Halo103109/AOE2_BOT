@@ -42,6 +42,10 @@ class PublicSeaBrief:
 def _is_ship(spec) -> bool:
     return spec.medium == "water" and not spec.footprint and spec.speed > 0
 
+def _warship(spec) -> bool:
+    return _is_ship(spec) and spec.attack > 0
+
+
 def _edge_gap(a: tuple[float, float], sa, b: tuple[float, float], sb) -> float:
     w = (sa.footprint + sb.footprint) / 2.0
     r = (0.0 if sa.footprint else sa.radius) + (0.0 if sb.footprint else sb.radius)
@@ -84,7 +88,7 @@ class GuardedFleetController:
     def __call__(self, view: View) -> tuple[Order, ...]:
         orders, types, allies = {}, self.rules.types, set(view.allies)
         hostiles = tuple(c for c in view.visible if c.owner not in allies)
-        ships = sorted((u for u in view.own if not u.inside and _is_ship(types[u.kind])), key=lambda u: u.id)
+        ships = sorted((u for u in view.own if not u.inside and _warship(types[u.kind])), key=lambda u: u.id)
         if not self.initialized:
             self.vanguard_ids, self.initialized = {u.id for u in ships}, True
         self.known_forts = {c.id: (c.pos, c.kind) for c in (*view.memory, *view.visible) if c.owner not in allies and types[c.kind].footprint and types[c.kind].medium == "land" and types[c.kind].attack}
@@ -136,7 +140,7 @@ class PluggableAttackerPolicy:
     def __call__(self, view: View) -> tuple[Order, ...]:
         if self.relief_ids is None:
             self.relief_ids = {u.id for u in view.own if u.kind == "fire_ship" and not u.inside}
-        controlled = {u.id for u in view.own if not u.inside and _is_ship(self.rules.types[u.kind]) and u.id not in self.relief_ids}
+        controlled = {u.id for u in view.own if not u.inside and _warship(self.rules.types[u.kind]) and u.id not in self.relief_ids}
         out = {o.actor: o for o in self.base(view) if o.actor not in controlled}
         for order in self.fleet(replace(view, own=tuple(u for u in view.own if u.id not in self.relief_ids))):
             out[order.actor] = order

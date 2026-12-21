@@ -1,6 +1,6 @@
 # 断开教师后的整局配对离线评估（`tools/sim_policy_pair.py`）
 
-[工具实现](../tools/sim_policy_pair.py) · [离线测试](../tests/test_sim_policy_pair.py) · [对局生成](../sim/match.py) · [赛后对账](../sim/accounting.md) · [突袭复盘](../sim/raid_report.md) · [超时归因](../sim/timeout_report.md)
+[工具实现](../tools/sim_policy_pair.py) · [离线测试](../tests/test_sim_policy_pair.py) · [对局生成](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/match.py) · [赛后对账](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/accounting.md) · [突袭复盘](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/raid_report.md) · [超时归因](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/timeout_report.md)
 
 **仅用于离线模拟器的策略配对回归，不创建学生、不额外拟合、不写原始轨迹文件，也不宣称任何实机强度。** 模块仅依赖 Python 3.11+ 标准库与 `sim/` 公开接口，独立于具体模型与 `training/` 代码。
 

@@ -2,7 +2,7 @@
 
 [独立边界测试](../tests/test_control_swap_boundaries.py) · [被复核示例](../tools/sim_control_swap.py) · [原对照说明](sim-control-swap.md) · [控制层](../tools/command_control.py) · [控制层说明](command-control.md) · [脚本接口证据](teacher-control.md)
 
-**复核结论。** 在 `tools/sim_control_swap.py` 现有实现未修改的前提下，以公开合成规则（[reference.json](../sim/reference.json)）和正常对局操作构造多组成对反例后确认：
+**复核结论。** 在 `tools/sim_control_swap.py` 现有实现未修改的前提下，以公开合成规则（[reference.json](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/reference.json)）和正常对局操作构造多组成对反例后确认：
 1. **未发现偷看隐藏信息。** 在隐藏驻军（含迷雾内正常 `board`）、迷雾内完工地基、隐藏敌方射程科技（`fletching`）、目标逃入迷雾和 2v1 盟友视野隔离反例中，`BlindChase`、`CautiousPursuit` 与 `EconomyController` 均仅依赖本席 `View`、授权与公开 `Rules` 决策。
 2. **未发现重复付款。** 所有正常、低库存、队列撤销交接与 `TimeoutError` 后立即重授用例均满足 `duplicate_payments = 0` 且通过 `sim.economy.audit(world)` 复式账本核验。
 3. **发现 4 项实现边界缺陷与 2 项停追副作用**（见下文最小复现），均属于 `tools/sim_control_swap.py` 控制器/驱动层问题，未破坏 `CommandControl` 底层原子锁与账本不变量。
@@ -76,9 +76,9 @@
 
 ## 5. 模拟器与原生 PER 能力边界对照
 
-下表严格依据仓库已有静态/离线证据（[command-control.md](command-control.md)、[teacher-control.md](teacher-control.md)、[sim/per/README.md](../sim/per/README.md)、[per_vm.py](../tools/per_vm.py)），不作未实测的外推。
+下表严格依据仓库已有静态/离线证据（[command-control.md](command-control.md)、[teacher-control.md](teacher-control.md)、[sim/per/README.md](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/per/README.md)、[per_vm.py](../tools/per_vm.py)），不作未实测的外推。
 
-| 能力维度 | 离线模拟器 + `CommandControl`（本单复核范围） | 模拟内 PER 子集 / 静态校验器（`sim/per`、`per_vm.py`） | 原生 AoE2 DE PER 引擎（仅静态接口证据，未跑实机） |
+| 能力维度 | 离线模拟器 + `CommandControl` | 模拟内 PER 子集 / 静态校验器（`sim/per`、`per_vm.py`） | 原生 AoE2 DE PER 引擎（仅静态接口证据，未跑实机） |
 |---|---|---|---|
 | 同席位拆权（编队 vs 生产）与互斥 `Lease` | 已验证：同一席位可授独立 `squad`/`queue` 授权，单拍单对象唯一写入 | 不支持多控制器同席互斥授权（每席单个 `Controller`） | 无内置 `Lease` 协议或第三方组授权交接机制；单脚本内全权执行 |
 | 同步回执、失败关闭与撤销（`accepted`/`rejected`/`unknown`/`revoke`） | 已验证：每步同步返回逐单回执，超时/拒单触发 `hold` 或 `preserve_queue` | `sim/per` 仅本地记录 `blocked`；`per_vm.py` 为规则语法与顺序求值器，非引擎 | 无逐单同步回执；规则扫描、命令生效与引擎执行存在时差且未在实机校准 |
