@@ -1,0 +1,55 @@
+{
+  "schema": "aoes.knight-search.device.v1",
+  "plan": "8b1ba07bcbecc7422bfd0d97601466f7742369efd599b94142b3dca070746faf",
+  "code_commit": "32c1f1f9d498b1b60555c81386445e17ff45b645",
+  "generator": "b9b910a426c87b24e97559a23086716f3ca6ae92926178fd414174f25c5fa21e",
+  "fit_source": "79dff9d54668b6348da15a919dd2e90c10233a2df6a0ad3cc9be83f5bf6bd055",
+  "notebook_lf_sha256": "4d08e0a7c03c9f76c1ed715cd4bb99574fa6a5fc59cff135630ac98d4b832c71",
+  "input_zip_sha256": "92ed780bbf92e5f82c29d9ab585b94e5a5127dc96a8ea37d857638ef581ff109",
+  "output_zip_sha256": "73bd516a9fffaffe7718fde7e03bc225509edc5df2ac0ccda0e7cd50fcf18c49",
+  "output_bytes": 2401861,
+  "runtime": {
+    "service": "Colab",
+    "date_utc": "2026-12-21",
+    "backend": "cuda",
+    "device": "Tesla T4",
+    "count": 1,
+    "memory_bytes": 15637086208,
+    "platform": "Linux",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0"
+  },
+  "independent_replay": {
+    "platform": "Windows",
+    "python": "3.11.5",
+    "numpy": "1.24.3",
+    "replay_all_scores": true
+  },
+  "smoke": {
+    "input": "e2fb543d81381daa1b7ffc242f3ede08e13c7c42a5db4e1a8105699c817e9da7",
+    "corpus": "cef2a1b790e87c3a58aeb17f5e23f2fba8f0ab2ffc02bd6aa893b800b16fc2c8",
+    "result": "22247a2ebd9ccf8213aca7d306cbf99a32dac0928cfb8fd7c9d6f2567863b354",
+    "checks": [
+      "cuda_stop_2",
+      "cuda_resume_4",
+      "colab_python_replay",
+      "windows_numpy_replay"
+    ]
+  },
+  "train": {
+    "input": "4580c2894f7e844a045763be0f4c6239f92fa723483b2cd4c472efa8c812e9b8",
+    "corpus": "d3fa8005d485fa6a4e6c5a6582d9bc2c4682af4dc08e0f14ec04f6e5ccdd1ed1",
+    "result": "7343188fc83eafe095039259a6aff31543d43d11faa3fc771c14a0f367401c1b",
+    "start_utc": "2026-12-21T00:05:22.837422+00:00",
+    "last_checkpoint_seconds": 22.11,
+    "checkpoints": 120,
+    "candidates": 245760,
+    "roots": 3888,
+    "leaves": 104976,
+    "candidate_root_scores": 955514880
+  },
+  "release": false,
+  "calibrated": false,
+  "real_game_trials": 0
+}

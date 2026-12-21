@@ -1,0 +1,103 @@
+{
+  "schema": "aoes.knight-search.lock.v1",
+  "selection": "11509fba475e2eae6acd3a5d60b28a0448604e74c585ed4153bb69d3f142c2f9",
+  "plan": "8b1ba07bcbecc7422bfd0d97601466f7742369efd599b94142b3dca070746faf",
+  "fit": "7343188fc83eafe095039259a6aff31543d43d11faa3fc771c14a0f367401c1b",
+  "validation": "011e021f37ca4a8833bdecdac38322b8e4dbf2069a30526a113354cef47867dd",
+  "roots": 1944,
+  "candidates": "25e3add8704bcdde15f9c201d8d0c2ab6b9dc3a642947850f5583e700047f844",
+  "selected": "clone-29",
+  "policy": "6438ccbd217faebd341b3c901b0a50c006a973351a8ce621d932ab9d724a88ad",
+  "ranking": [
+    {
+      "id": "clone-29",
+      "score": 17725233332,
+      "l1": 25,
+      "candidate": "a1e1cc09ace6b279ee75f8d1eac6f7d0093d4b442a711d34f3dc4e68c761cbd1"
+    },
+    {
+      "id": "clone-53",
+      "score": 17725233332,
+      "l1": 26,
+      "candidate": "39d843a746255bab336ba5d3794469aaea58be6471fe8ab151202a2a57fa3769"
+    },
+    {
+      "id": "clone-67",
+      "score": 17725233332,
+      "l1": 26,
+      "candidate": "716bd51f95828f21a1e5002fbf3c55141c10d3a4c696acb03f9f73c2135495cc"
+    },
+    {
+      "id": "clone-79",
+      "score": 17725233332,
+      "l1": 26,
+      "candidate": "e2d26f69491d0567dc1478c62a4bd393af8752dfe94d2d7cfcdfe9fe17088d9f"
+    },
+    {
+      "id": "clone-41",
+      "score": 17725233332,
+      "l1": 29,
+      "candidate": "72fcbc27a576e402399dcd3ae8a7fd03f3314f6812d8836bff7d9a8042be3523"
+    },
+    {
+      "id": "manual-53",
+      "score": -5325706040,
+      "l1": 15,
+      "candidate": "9eabfbcc511feae643f4d27a029b5be6272f4f60996e75d58c3082b37be00efc"
+    },
+    {
+      "id": "manual-41",
+      "score": -5325706040,
+      "l1": 17,
+      "candidate": "775aa23aea76057a323d98a4ae1a41b4c0fd205c7f150180a9ea432de9a688b2"
+    },
+    {
+      "id": "manual-79",
+      "score": -5325706040,
+      "l1": 17,
+      "candidate": "97a48da425da4cacde654f6077415739505da7721c7efd2f5fe61a6fbbfa0e30"
+    },
+    {
+      "id": "manual-29",
+      "score": -5500906040,
+      "l1": 15,
+      "candidate": "238a0dbc24ce0aa38806177061c674fdc7dd748e55b2bf88c72160bf6d4e2327"
+    },
+    {
+      "id": "manual-67",
+      "score": -5500906040,
+      "l1": 15,
+      "candidate": "19c620b6725b34e6381e5401166987acac2cb1337650b1c14f0f8467a0976d80"
+    },
+    {
+      "id": "blind-41",
+      "score": -9007515126,
+      "l1": 23,
+      "candidate": "40b95af70498b119443f101435258a40143f43ae4dca8c17e7726c6960eb6cf4"
+    },
+    {
+      "id": "blind-67",
+      "score": -9007515126,
+      "l1": 23,
+      "candidate": "1c56fdb5945b553644f2353f3901797fcf59d707f36018eec2d0f208faead8eb"
+    },
+    {
+      "id": "blind-79",
+      "score": -9007515126,
+      "l1": 27,
+      "candidate": "410490b26213248db9ad0b45456cc480f17cb938249c9a66dab9e2baa922e829"
+    },
+    {
+      "id": "blind-53",
+      "score": -9007515126,
+      "l1": 29,
+      "candidate": "eddedfefc5947aab9ed466ac61eb3d99fff2c9ff38b3036bc430428f329c520a"
+    },
+    {
+      "id": "blind-29",
+      "score": -11737248446,
+      "l1": 21,
+      "candidate": "35055c24696f9584f2b930db61b4e9239d52ca1a3c40f45c98fbe112b45eea5a"
+    }
+  ]
+}
