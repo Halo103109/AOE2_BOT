@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 import sys
 
+from tools import project_data
+
 MANIFEST = Path(__file__).resolve().parents[1]/'experiments/teachers/sources.json'
 STUDY = 'teacher-trials-v1'
 LIMIT = 3600
@@ -333,18 +335,26 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('plan', help='write a blank sheet; never overwrites')
-    p.add_argument('out')
+    p.add_argument('out', nargs='?', help='optional, defaults to the project plan folder')
     p.add_argument('--scope', default='all')
     c = sub.add_parser('check', help='validate a sheet and print a JSON report')
     c.add_argument('sheet')
+    c.add_argument('--stdout-only', action='store_true', help='skip local archiving')
     args = ap.parse_args(argv)
     try:
         if args.cmd == 'plan':
             rows = plan(args.scope)
-            write(args.out, rows)
+            path = args.out or project_data.sheet_path("teacher")
+            write(path, rows)
+            if not args.out:
+                print(path, file=sys.stderr)
             print(json.dumps(dict(rows=len(rows), runs=len({r['run_id'] for r in rows}), scope=args.scope)))
             return 0
-        result = check(read(args.sheet))
+        rows = read(args.sheet)
+        result = check(rows)
+        if not args.stdout_only and result["filled_runs"] and not result["errors"]:
+            path = project_data.save_json("matches", "teacher", {"rows": rows, "report": result})
+            print(path, file=sys.stderr)
     except (OSError, ValueError, UnicodeDecodeError, csv.Error) as e:
         print(f'error: {e}', file=sys.stderr)
         return 2

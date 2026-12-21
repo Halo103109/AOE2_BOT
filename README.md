@@ -2,7 +2,7 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
+**[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
 **开发主线**　[独立模拟器](sim/README.md)已能运行普通对局和自选编成。[工种数据说明](docs/sim-work.md)列出本机游戏数值、交付测试和暂缓的文明加成。[观察室](sim/viewer.md)可以回看地图、资源与军队变化。模拟器功能、实机校准、训练收益和游戏中实际部署分别验收。旧版模拟结果见[岛屿对局](docs/sim-islands.md)、[调工](docs/worker-clone.md)、[骑兵](docs/tactical-clone.md)和[工地增援](docs/site-policy.md)。
 
