@@ -1,4 +1,9 @@
 /build/
+.env
+.env.*
+!.env.example
+/data/*
+!/data/README.md
 __pycache__/
 *.py[cod]
 .venv/

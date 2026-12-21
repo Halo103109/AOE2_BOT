@@ -11,7 +11,7 @@ if __name__ == '__main__':
 import numpy as np
 
 from training.campaign import (Campaign, NAMES, HP, VALUE, SLOT, STEPS, STEP, PERIOD,
-                               TRAIN, TEST, DATA, WAIT, COUNTER, RESEARCH, TIME)
+                               TRAIN, TEST, WAIT, COUNTER, RESEARCH, TIME)
 
 FEATURES = (['bias', 'remaining', 'until_contact', 'efficiency', 'food', 'wood', 'gold']
             + [f'{field}_{u}' for field in ['own', 'enemy', 'unlocked', 'busy', 'training', 'researching']
@@ -158,10 +158,14 @@ def main():
     parser.add_argument('--pairs', type=int, default=512)
     parser.add_argument('--runs', type=int, default=5)
     parser.add_argument('--bias-only', action='store_true')
-    parser.add_argument('--output', type=Path, default=DATA)
+    parser.add_argument('--output', type=Path, help='default: unique run in project data/training')
     args = parser.parse_args()
     if args.runs < 1 or args.updates < 1 or args.batch < 4 or args.batch % 4 or args.pairs < 2:
         parser.error('positive runs and updates, batch divisible by four, at least two pairs required')
+    if args.output is None:
+        from tools.project_data import next_folder
+        args.output = next_folder("training", "campaign")
+        print(args.output)
     if args.bias_only:
         args.output = args.output / 'bias'
     w, curve = train(args.seed, args.updates, args.batch, args.bias_only)
