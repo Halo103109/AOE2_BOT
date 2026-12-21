@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from hashlib import sha256
 import math
 
+from tools import xs_inputs, xs_readback
 from training.apprentice import batch_data, compiled, student
 
 __all__ = ["compare"]
@@ -94,11 +95,29 @@ def _forward_f32(np, x_mat, mean32, scale32, w1_32, b1_32, w2_32, b2_32):
     return _affine_f32(np, h, w2_32, b2_32, "logits")
 
 
-def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]]) -> dict:
-    """Compare compiled float64 MLP decisions/logits against sequential float32."""
+def _decode(np, model, source):
+    """Use the numbers recovered from the source, checking every scalar including zeros."""
+    decoded = xs_readback.decode(source)
+    for key in ("mean", "scale", "w1", "b1", "w2", "b2"):
+        original = np.asarray(model[key], dtype=np.float32)
+        if not np.array_equal(np.asarray(decoded[key], dtype=np.float64), original):
+            raise ValueError(f"exported {key} differs from frozen float32 values")
+    return decoded
+
+
+def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]],
+            *, source: str | None = None) -> dict:
+    """Compare compiled float64 decisions/logits against sequential float32.
+
+    If supplied, read the actual XS arithmetic and check every model constant,
+    feature Goal and legal bit before feeding the encoded data to the float32 path.
+    This does not model the engine's XS runtime.
+    """
     import numpy as np
 
     frozen = compiled.compile_model(model)
+    params = model if source is None else _decode(np, model, source)
+    encoder = None if source is None else xs_inputs.Encoder(model)
     features = tuple(model["features"])
     actions = tuple(model["actions"])
     n_features = len(features)
@@ -107,14 +126,14 @@ def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]]) ->
     if n_actions >= ABSTAIN_CODE:
         raise ValueError(f"too many actions for 1-byte index encoding: {n_actions}")
 
-    mean32 = _to_f32(np, model["mean"], (n_features,), "mean")
-    scale32 = _to_f32(np, model["scale"], (n_features,), "scale")
+    mean32 = _to_f32(np, params["mean"], (n_features,), "mean")
+    scale32 = _to_f32(np, params["scale"], (n_features,), "scale")
     if not np.all(scale32 > np.float32(0.0)):
         raise ValueError("scale must remain strictly positive in float32")
-    w1_32 = _to_f32(np, model["w1"], (n_hidden, n_features), "w1")
-    b1_32 = _to_f32(np, model["b1"], (n_hidden,), "b1")
-    w2_32 = _to_f32(np, model["w2"], (n_actions, n_hidden), "w2")
-    b2_32 = _to_f32(np, model["b2"], (n_actions,), "b2")
+    w1_32 = _to_f32(np, params["w1"], (n_hidden, n_features), "w1")
+    b1_32 = _to_f32(np, params["b1"], (n_hidden,), "b1")
+    w2_32 = _to_f32(np, params["w2"], (n_actions, n_hidden), "w2")
+    b2_32 = _to_f32(np, params["b2"], (n_actions,), "b2")
 
     if isinstance(samples, (str, bytes, bytearray, dict)):
         raise TypeError("samples must be an iterable of (x, legal) pairs")
@@ -141,11 +160,20 @@ def compare(model: dict, samples: Iterable[tuple[dict[str, int], list[str]]]) ->
 
         ref_table = frozen.scores(feat)
         ref_scores = [ref_table[name] for name in actions]
-        x_rows.append([feat[name] for name in features])
+        x_row = [feat[name] for name in features]
         ref_rows.append(ref_scores)
 
         allowed = frozenset(legal)
         mask_row = [name in allowed for name in actions]
+        if encoder is not None:
+            goals = encoder.encode(raw_x, legal)
+            values = [goals[xs_readback.FEATURE + i] for i in range(n_features)]
+            bits = [goals[xs_readback.LEGAL + i] for i in range(n_actions)]
+            if (values != x_row or bits != mask_row or len(goals) != n_features + n_actions
+                    or any(type(v) is not int for v in goals.values())):
+                raise ValueError(f"sample {idx}: XS feature or menu Goal mismatch")
+            x_row, mask_row = values, [v == 1 for v in bits]
+        x_rows.append(x_row)
         legal_masks.append(mask_row)
         known_indices = [i for i, ok in enumerate(mask_row) if ok]
 
