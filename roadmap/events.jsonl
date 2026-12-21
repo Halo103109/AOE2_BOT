@@ -224,3 +224,4 @@
 {"date": "2026-12-22", "id": "NET-23", "state": "doing", "note": "冻结配对方案与 69 食物下限。首批订单模拟和经济排程同步推进。", "evidence": "docs/net-early.md"}
 {"date": "2026-12-22", "id": "NET-20", "state": "review", "note": "AB-NetF 42:20 胜官方极限，5 笔改令均有回执。建筑距离失真，战术网络待 0.6.9b 实测。", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-22", "state": "doing", "note": "修正版 XS Check 通过，旧日志已隔离。将核对建筑、村民、训练许可和两路决策。", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-23", "state": "doing", "note": "已逐秒复核 13,312 个排程、冻结 260 个外部情境。配对场景仍在并行生成，按分区和来源指纹恢复。", "evidence": "docs/net-early.md"}
