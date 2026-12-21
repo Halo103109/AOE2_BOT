@@ -33,10 +33,11 @@
 
 [运行索引](../experiments/colab-runs.json)记录代码版本、每个训练包的 SHA-256、完成时间和各个种子的训练终点。[复训清单](../training/studies.json)固定了每项训练所需文件、参数和种子。看板为完成时的快照。实时跟踪见[训练流程](persistent.md)。原始断点包只留在本机，不提交账号或可执行的模型序列化文件。
 
-在仓库根目录用 Python 3.11 和 NumPy 执行以下命令。前两项使用 Git 历史和已提交的数值文件。最后一项只适用于有本次七个原始 ZIP 的环境，会逐行比对归档和 CSV 内共 1,255 行记录，包括中间轮次，然后重建索引及看板。
+在仓库根目录用 Python 3.11 和 NumPy 执行以下命令。前两项使用 Git 历史和已提交的数值文件。看板和新索引默认放在独立的 `data/training/` 子目录。`--check` 只核对现有文件，需要有意更新公开快照时再使用 `--publish`。最后一项只适用于有本次七个原始 ZIP 的环境，会逐行比对归档和 CSV 内共 1,255 行记录，包括中间轮次，然后重建索引及看板。
 
 ```powershell
 py -3.11 -m tools.check_studies
+py -3.11 -m tools.training_report --check
 py -3.11 -m tools.training_report
 py -3.11 -m tools.training_report --capture build/colab
 ```

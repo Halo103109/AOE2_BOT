@@ -58,6 +58,8 @@ class TrainingReportLocalIsolation(unittest.TestCase):
         cls.base_runs = tr.read(tr.INDEX)
         cls.base_index_bytes = tr.INDEX.read_bytes()
         cls.base_page_bytes = tr.PAGE.read_bytes()
+        # Git may check the baseline out with CRLF. Newly generated artifacts use LF.
+        cls.expected_page_bytes = cls.base_page_bytes.replace(b"\r\n", b"\n")
         cls.stories = tr.vignettes()
 
     def tearDown(self):
@@ -93,8 +95,8 @@ class TrainingReportLocalIsolation(unittest.TestCase):
             self.assertNotEqual(page1.parent, page2.parent)
             self.assertEqual(page1.name, tr.PAGE.name)
             self.assertEqual(page2.name, tr.PAGE.name)
-            self.assertEqual(page1.read_bytes(), self.base_page_bytes)
-            self.assertEqual(page2.read_bytes(), self.base_page_bytes)
+            self.assertEqual(page1.read_bytes(), self.expected_page_bytes)
+            self.assertEqual(page2.read_bytes(), self.expected_page_bytes)
             self.assertFalse((page1.parent / tr.INDEX.name).exists())
             self.assertIsNone(res1['index'])
             self.assertEqual(res1['mode'], 'local')
@@ -121,8 +123,8 @@ class TrainingReportLocalIsolation(unittest.TestCase):
             self.assertEqual(code_page, 0, err_page)
             self.assertEqual(code_chk, 0, err_chk)
             self.assertEqual(Path(json.loads(out_dir_stdout)['page']), out_dir / tr.PAGE.name)
-            self.assertEqual((out_dir / tr.PAGE.name).read_bytes(), self.base_page_bytes)
-            self.assertEqual(out_html.read_bytes(), self.base_page_bytes)
+            self.assertEqual((out_dir / tr.PAGE.name).read_bytes(), self.expected_page_bytes)
+            self.assertEqual(out_html.read_bytes(), self.expected_page_bytes)
             embedded = _embedded_payload(page_html)
             self.assertEqual(embedded['summary']['finished'], '2026-12-21T00:00:00+00:00')
 
@@ -222,7 +224,7 @@ class TrainingReportLocalIsolation(unittest.TestCase):
                 code_pub, out_pub, err_pub = _run_cli(['--publish'])
                 self.assertEqual(code_pub, 0, err_pub)
                 self.assertEqual(json.loads(out_pub)['mode'], 'publish')
-                self.assertEqual(fake_page.read_bytes(), self.base_page_bytes)
+                self.assertEqual(fake_page.read_bytes(), self.expected_page_bytes)
                 self.assertEqual(fake_index.read_bytes(), self.base_index_bytes)
 
                 with patch.object(tr, 'capture', return_value=altered):
