@@ -197,3 +197,5 @@
 {"date": "2026-12-22", "id": "NET-08", "state": "doing", "note": "0.6.6 实机试验包已并装，待核对现场触发与改令。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-08", "state": "doing", "note": "0.6.6 进行中。16:16 首次在原生下令时核实步弓改掷矛，仍需核对全局出兵。", "evidence": "docs/per-xs-cycle.md"}
 {"date": "2026-12-22", "id": "NET-09", "state": "doing", "note": "完成 1152 场 40 秒配对试验及等量 12 秒补充试验。识别打村民与打远程的差异，排程基准已到位。", "evidence": "docs/net-arena.md"}
+{"date": "2026-12-22", "id": "NET-08", "state": "done", "note": "AB-NetC 39:43 胜官方极限。266 帧与四次存档核对，251 次推理，14 笔实发，6 笔改令，4 个窗口掷矛净增，单兵完工无法归因。", "evidence": "docs/per-xs-cycle.md"}
+{"date": "2026-12-22", "id": "NET-09", "state": "doing", "note": "阵容按观测和真实组合分隔。经济排程经 1 万次逐项对照，继续生成独立交战样本。", "evidence": "docs/net-choice.md"}

@@ -109,9 +109,9 @@ def render(plan, events, root=ROOT):
     if 'CORE-11' in tasks:
         first = next((i for i, line in enumerate(lines) if line == '## 当前可推进的工作'), len(lines))
         lines[first:first] = [
-            '**当前主线**　[AB-Core 0.6.0 对官方极限首胜](docs/native-core-060-results.md)。保留无人格版对照，推进 NET-01 至 NET-03。小型神经网络在 Colab 训练，导出到 XS 推理，PER 校验后交给原生生产循环。目标是实测一局。'
+            '**当前主线**　[AB-Core 0.6.0 对官方极限首胜](docs/native-core-060-results.md)。保留无人格版对照。[AB-NetC 0.6.6](docs/per-xs-cycle.md)在实机确认 6 笔改令。下一版用[独立交战和经济留出](docs/net-choice.md)验证靶场第二个网络。'
             '用[纯 PER 学习版](docs/learned-core.md)核对[XS 候选](docs/xs-core.md)的决策与[规则预算](docs/ab-core-rules.md)。'
-            '[五个模仿网络](docs/xs-neural-study.md)仅离线研究，学习版实机效果待验。', '',
+            '[五个模仿网络](docs/xs-neural-study.md)仍限离线研究。单场实机胜利无法量出胜率增益。', '',
             '**模拟器进度**　0.6.7 验收通用整局功能，0.6.8 单列[本机数值核对](docs/sim-numeric.md)。'
             '0.6.9 [独立交付模拟器](docs/project-data.md)，0.6.10 [精细战斗与待校准项](docs/sim-improvements.md)。'
             '转兵、建房和攻城观察见[首场记录](docs/native-core-060-results.md#后续安排)，专项改动暂缓。'
