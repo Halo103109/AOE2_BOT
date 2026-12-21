@@ -15,7 +15,7 @@ All lengths are floats in hundredths of a tile; the formulas are scale-free, so
 * ``abRound(v)``: nearest integer, ties to even, for negative values too.
 
 Negative ``halfSide`` or ``radii`` are clamped to zero.  Only int/float, if,
-the four operations, ``sqrt`` and ``floor`` are used; no arrays, globals,
+the four operations, ``sqrt``, ``floor`` and ``xsCeilToInt`` are used; no arrays, globals,
 casts, ternaries or Goals.  For C++ the host provides ``<cmath>``.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ FUNCTIONS = ("abGap", "abSegment", "abRound")
 
 _SOURCE = """\
 // AB-Core 0.6.3 local geometry; lengths in hundredths of a tile.
-// Common subset of XS and C++17 (host includes <cmath>).
+// Common subset of XS and C++17 (host provides <cmath> and xsCeilToInt).
 
 float abGap(float dx = 0.0, float dy = 0.0, float halfSide = 0.0, float radii = 0.0) {
     float w = 0.0;
@@ -141,7 +141,7 @@ int abRound(float v = 0.0) {
             f = f + 1.0;
         }
     }
-    n = f;
+    n = xsCeilToInt(f);
     return (n);
 }
 """

@@ -25,7 +25,7 @@ ASSIGN = re.compile(rf"({NAME}) = (.+);")
 IF = re.compile(r"if \((.+)\) \{")
 RETURN = re.compile(r"return \((.+)\);")
 TOKEN = re.compile(rf"\s*({NAME}|\d+\.\d+|\d+|==|!=|<=|>=|[-+*/(),<>])")
-BUILTINS = {"sqrt": "_sqrt", "floor": "_floor"}
+BUILTINS = {"sqrt": "_sqrt", "floor": "_floor", "xsCeilToInt": "_ceil"}
 
 
 def tokens(expr):
@@ -91,7 +91,7 @@ def transpile(src):
             raise ValueError(f"outside the subset: {s!r}")
     if depth:
         raise ValueError("unbalanced braces")
-    env = {"_sqrt": math.sqrt, "_floor": lambda v: float(math.floor(v)),
+    env = {"__builtins__": {}, "_ceil": math.ceil, "_sqrt": math.sqrt, "_floor": lambda v: float(math.floor(v)),
            "_float": float, "_int": lambda v: int(math.trunc(v))}
     exec("\n".join(out), env)  # in-process translation of our own text, no subprocess
     return env, funcs
@@ -102,7 +102,7 @@ def reference():
     path = ROOT / "training" / "apprentice" / "local_view.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     keep = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("_sep", "_seg_sep")]
-    env = {"hypot": math.hypot, "Point": tuple, "Spec": Spec}
+    env = {"__builtins__": {}, "float": float, "abs": abs, "min": min, "max": max, "hypot": math.hypot, "Point": tuple, "Spec": Spec}
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(path), "exec"), env)
     return env["_sep"], env["_seg_sep"]
 
@@ -137,7 +137,7 @@ class SourceTests(unittest.TestCase):
                        "(int)", "(float)", "&&", "||", "++", "--", "+=", "-=", "else"):
             self.assertNotIn(banned, code, banned)
         calls = set(re.findall(r"([A-Za-z_]\w*)\(", code)) - {"if", "return"}
-        self.assertEqual(calls - set(DEFINED), {"sqrt", "floor"})
+        self.assertEqual(calls - set(DEFINED), {"sqrt", "floor", "xsCeilToInt"})
 
     def test_signatures(self):
         src = bridge_geometry.render()
