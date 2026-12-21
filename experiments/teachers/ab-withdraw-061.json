@@ -1,0 +1,107 @@
+{
+  "actions": {
+    "galley_castle": "withdraw",
+    "knight_tc": "withdraw",
+    "knight_tower": "withdraw"
+  },
+  "minimum_train_groups": 20,
+  "panels": {
+    "final": {
+      "galley_castle": {
+        "groups": 20,
+        "rows": 50,
+        "votes": {
+          "withdraw": 50
+        }
+      },
+      "knight_tc": {
+        "groups": 24,
+        "rows": 82,
+        "votes": {
+          "withdraw": 82
+        }
+      },
+      "knight_tower": {
+        "groups": 12,
+        "rows": 14,
+        "votes": {
+          "withdraw": 14
+        }
+      }
+    },
+    "train": {
+      "galley_castle": {
+        "groups": 100,
+        "rows": 250,
+        "votes": {
+          "withdraw": 250
+        }
+      },
+      "knight_tc": {
+        "groups": 120,
+        "rows": 378,
+        "votes": {
+          "withdraw": 378
+        }
+      },
+      "knight_tower": {
+        "groups": 59,
+        "rows": 104,
+        "votes": {
+          "withdraw": 104
+        }
+      }
+    },
+    "validation": {
+      "galley_castle": {
+        "groups": 20,
+        "rows": 50,
+        "votes": {
+          "withdraw": 50
+        }
+      },
+      "knight_tc": {
+        "groups": 24,
+        "rows": 82,
+        "votes": {
+          "withdraw": 82
+        }
+      },
+      "knight_tower": {
+        "groups": 12,
+        "rows": 20,
+        "votes": {
+          "withdraw": 20
+        }
+      }
+    }
+  },
+  "schema": "ab.withdraw.v1",
+  "sources": {
+    "controls": "a7297b8dbd0a7e02405b21a7d5fec9490ac0b07654178a10638341908fb5aaa5",
+    "models": {
+      "cavalry": {
+        "run": "cavalry-41",
+        "sha256": "c04158b8e6b8d24a98c558a62fb154371f37200fa7fd8df9c45ef05281e4984e"
+      },
+      "naval": {
+        "run": "naval-17",
+        "sha256": "d27be5f768ea3b8f57478e3aef4413d1ecc185c769b6065d547e9a169a1985b5"
+      }
+    },
+    "splits": {
+      "final": {
+        "rows": 5813,
+        "sha256": "8ee4fedf605e8acc4c65fd1fc1d2e6bff7eff1570e2795d1f8346cdb65f59c12"
+      },
+      "train": {
+        "rows": 29085,
+        "sha256": "40651cc850755336a85017b7c83e19af21b83a1e882bc1fa4a8558d87ff5e18b"
+      },
+      "validation": {
+        "rows": 5835,
+        "sha256": "5bf0e4edf9fef14f7bdfcfa271d500e817994954a139a413242e5084399e807b"
+      }
+    }
+  }
+}
