@@ -45,6 +45,8 @@ SUFFIXES = frozenset(('.json .jsonl .npz .npy .pt .pth .csv .tsv .md .zip .ipynb
                       '.yml .dsl .whl .xlsx .parquet .safetensors .onnx .txt .lock .js .mjs .cjs '
                       '.ckpt .pkl .pickle .h5 .bin .gz .zst .ai .per .xs .lua').split())
 INDEX = 'manifest.json'
+SIM = 'sim'
+SIM_PIN = 'experiments/simulator-source.json'
 
 
 def safe_name(name):
@@ -242,6 +244,21 @@ def meta(z, name):
     return json.loads(z.read(name), object_pairs_hook=_unique)
 
 
+def sim_record(sim, files):
+    """Archives made before the gitlink layout carry no simulator record."""
+    if sim is None or sim == dict(path='project/sim', source='tree', in_history_bundle=True):
+        return
+    try:
+        if (set(sim) != {'path', 'source', 'commit', 'tree', 'in_history_bundle'} or sim['path'] != 'project/sim'
+                or sim['source'] != 'gitlink' or sim['in_history_bundle'] is not False):
+            raise ValueError
+        digest(sim['commit'], 40), digest(sim['tree'], 40)
+    except (ValueError, TypeError):
+        raise ValueError('invalid simulator source record') from None
+    if 'project/sim/world.py' not in files:
+        raise ValueError('gitlinked simulator sources missing from archive')
+
+
 def validate(z):
     """Verify the inventory and bytes before creating a single restored file."""
     entries = z.infolist()
@@ -263,6 +280,7 @@ def validate(z):
     if (record['format'] != FORMAT or not isinstance(files, dict) or set(files) != set(z.namelist()) - {INDEX}
             or not {'history.bundle', 'environment.json', 'project/training/studies.json'} <= set(files)):
         raise ValueError('inconsistent archive index')
+    sim_record(record.get('simulator'), files)
     for path, row in files.items():
         size = z.getinfo(path).file_size
         if size != row['bytes']:
@@ -316,19 +334,85 @@ def pinned(job):
         yield f'frozen/{key}/{name}', rev+':'+name, digest(expected)
 
 
-def tree(root, revision):
-    raw = git(root, 'ls-tree', '-rz', revision)
+def tree(root, revision, links=None):
+    """Regular blobs only. Gitlinks go to links when given, else are skipped (old notebook commits)."""
+    raw = git(root, 'ls-tree', '-rz', '--full-tree', revision)
     for entry in raw.split(b'\0'):
         if entry:
             item, name = entry.split(b'\t', 1)
             mode, obj, oid = item.decode('ascii').split()
+            path = safe_name(name.decode('utf8'))
+            if mode == '160000' and obj == 'commit':
+                if links is not None:
+                    links[path] = digest(oid, 40)
+                continue
             if obj != 'blob' or mode not in ('100644', '100755'):
-                raise ValueError('unhandled Git link, submodule or mode')
-            yield safe_name(name.decode('utf8')), digest(oid, 40)
+                raise ValueError(f'unhandled Git link or mode {mode} at {path}')
+            yield path, digest(oid, 40)
 
 
-def git_sources(root, revision, jobs):
-    for filename, oid in tree(root, revision):
+def sim_git(repo, reason, *args):
+    try:
+        return subprocess.check_output(['git', *args], cwd=repo, stderr=subprocess.DEVNULL).decode().strip()
+    except (OSError, subprocess.CalledProcessError):
+        raise ValueError(reason) from None
+
+
+def simulator(root, revision, entries, links):
+    """Expand the one sim gitlink from the initialized local submodule. No fetch, no working-tree files."""
+    if not links:
+        return None  # Legacy layout: sim/ is ordinary blobs of the parent tree and of history.bundle.
+    if set(links) != {SIM}:
+        raise ValueError('unexpected Git link: '+', '.join(sorted(set(links) - {SIM})))
+    commit = links[SIM]
+    pins = dict(entries)
+    if SIM_PIN not in pins:
+        raise ValueError(f'sim gitlink without {SIM_PIN} at {revision}')
+    try:
+        pin = json.loads(git(root, 'cat-file', 'blob', pins[SIM_PIN]), object_pairs_hook=_unique)
+        expected = digest(pin['sim_tree'], 40)
+        package_commit = digest(pin['package_commit'], 40)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f'invalid {SIM_PIN}: {exc}') from None
+    if package_commit != commit:
+        raise ValueError(f'sim gitlink {commit} differs from package_commit {package_commit}')
+    repo = root/SIM
+    if linked(repo) or not repo.is_dir() or not (repo/'.git').exists() or linked(repo/'.git'):
+        raise ValueError('sim submodule is not initialized as a local repository')
+    top = sim_git(repo, 'sim is not a Git repository', 'rev-parse', '--show-toplevel')
+    if Path(top).resolve() != repo.resolve():
+        raise ValueError('sim submodule is not initialized as a local repository')
+    gitdir = Path(sim_git(repo, 'sim Git directory unreadable', 'rev-parse', '--absolute-git-dir')).resolve()
+    parents = [Path(git(root, 'rev-parse', '--absolute-git-dir').decode().strip()),
+               (root/git(root, 'rev-parse', '--git-common-dir').decode().strip())]
+    if gitdir not in {(repo/'.git').resolve(), *((p/'modules'/SIM).resolve() for p in parents)}:
+        raise ValueError('sim Git directory lies outside the project')
+    if sim_git(repo, 'sim HEAD unreadable', 'rev-parse', '--verify', 'HEAD^{commit}') != commit:
+        raise ValueError(f'sim checkout differs from pinned commit {commit}')
+    if sim_git(repo, 'sim status unreadable', 'status', '--porcelain', '--untracked-files=all',
+               '--ignore-submodules=none'):
+        raise ValueError('sim has uncommitted or untracked changes')
+    actual = sim_git(repo, f'sim commit {commit} is not available locally', 'rev-parse', '--verify', commit+'^{tree}')
+    if actual != expected:
+        raise ValueError(f'sim tree {actual} differs from sim_tree {expected}')
+    nested = {}
+    files = list(tree(repo, commit, nested))
+    if nested:
+        raise ValueError('nested Git link inside sim: '+', '.join(sorted(nested)))
+    if not {'__init__.py', 'world.py'} <= {name for name, _ in files}:
+        raise ValueError('sim repository root must contain __init__.py and world.py')
+    return dict(repo=repo, files=files, record=dict(path='project/sim', source='gitlink', commit=commit,
+                                                    tree=expected, in_history_bundle=False))
+
+
+def sources(root, revision):
+    links = {}
+    entries = list(tree(root, revision, links))
+    return entries, simulator(root, revision, entries, links)
+
+
+def git_sources(root, revision, jobs, entries):
+    for filename, oid in entries:
         yield 'project/'+filename, oid, None
     for job in [PILOT, *jobs]:
         yield from pinned(job)
@@ -341,8 +425,31 @@ def git_sources(root, revision, jobs):
                 yield f'notebooks/{rev}/{path}', oid, None
 
 
+def read_blobs(repo, items, add):
+    # Batch blob reads avoid executing repository code and preserve the original Git bytes.
+    with subprocess.Popen(['git', 'cat-file', '--batch'], cwd=repo,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
+        try:
+            for name, obj, expected in items:
+                proc.stdin.write((obj+'\n').encode('utf8'))
+                proc.stdin.flush()
+                header = proc.stdout.readline().split()
+                if len(header) != 3 or header[1] != b'blob':
+                    raise ValueError(f'missing Git blob for {name}, check local history')
+                add(name, proc.stdout, int(header[-1]), expected)
+                if proc.stdout.read(1) != b'\n':
+                    raise ValueError('truncated Git response')
+            proc.stdin.close()
+            if proc.wait():
+                raise ValueError('Git read failed')
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
 def package(root, output, revision, bundle):
     jobs = json.loads(git(root, 'show', revision+':training/studies.json'))
+    entries, sim = sources(root, revision)  # Check the simulator pin before writing anything.
     local = list(local_files(root))
     files = {}
     total = 0
@@ -361,25 +468,9 @@ def package(root, output, revision, bundle):
 
         runtime = encoded(environment(root))
         add('environment.json', io.BytesIO(runtime), len(runtime))
-        # Batch blob reads avoid executing repository code and preserve the original Git bytes.
-        with subprocess.Popen(['git', 'cat-file', '--batch'], cwd=root,
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-            try:
-                for name, obj, expected in git_sources(root, revision, jobs):
-                    proc.stdin.write((obj+'\n').encode('utf8'))
-                    proc.stdin.flush()
-                    header = proc.stdout.readline().split()
-                    if len(header) != 3 or header[1] != b'blob':
-                        raise ValueError('missing Git blob, check local history')
-                    add(name, proc.stdout, int(header[-1]), expected)
-                    if proc.stdout.read(1) != b'\n':
-                        raise ValueError('truncated Git response')
-                proc.stdin.close()
-                if proc.wait():
-                    raise ValueError('Git read failed')
-            finally:
-                if proc.poll() is None:
-                    proc.kill()
+        read_blobs(root, git_sources(root, revision, jobs, entries), add)
+        if sim:
+            read_blobs(sim['repo'], (('project/sim/'+name, oid, None) for name, oid in sim['files']), add)
         for item in [bundle, *local]:
             name = 'history.bundle' if item == bundle else 'project/'+item.relative_to(root).as_posix()
             initial = item.stat()
@@ -387,7 +478,9 @@ def package(root, output, revision, bundle):
                 add(name, src, initial.st_size)
                 if src.read(1) or initial.st_mtime_ns != item.stat().st_mtime_ns:
                     raise ValueError('local data changed while reading')
-        record = encoded(dict(format=FORMAT, revision=revision, files=files))
+        # history.bundle holds parent commits only. A gitlinked simulator is present as project/sim files.
+        pin = sim['record'] if sim else dict(path='project/sim', source='tree', in_history_bundle=True)
+        record = encoded(dict(format=FORMAT, revision=revision, files=files, simulator=pin))
         if len(record) > MAX_META:
             raise ValueError('oversized archive metadata')
         z.writestr(INDEX, record)
@@ -461,6 +554,7 @@ def summary(z, record, archive_sha256):
         rules['rules_match'] = rules['rules'] == digest(meta(z, checks)['rules_sha256'])
     return dict(format=FORMAT, revision=record['revision'], archive_sha256=archive_sha256,
                 history_sha256=stamp('history.bundle'), runtime_sha256=stamp('environment.json'),
+                simulator_source=record.get('simulator'),
                 teachers=provenance, rules=rules,
                 payload_files=len(files), payload_bytes=sum(row['bytes'] for row in files.values()),
                 tracked=dict(training=count('project/training/'), data=count('project/experiments/'),
