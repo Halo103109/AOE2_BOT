@@ -8,6 +8,7 @@ from unittest import mock
 from sim import Rules
 from tools.sim_camp_payback import OWNER, build_initial_world
 from training.apprentice import camp_teacher as T
+from training.apprentice.split_check import audit
 
 FORBIDDEN = ("group", "map", "seed", "seat", "id", "label", "none", "immediate", "delayed", "i")
 
@@ -116,6 +117,25 @@ class SampleTests(unittest.TestCase):
         self.assertFalse(ev["trainable"])
         self.assertIn("immediate not built: insufficient_resources", ev["failure"])
         self.assertEqual(ev["arms"]["immediate"]["score"], 0)
+
+    def test_both_topics_pass_the_real_training_boundary(self):
+        rows = [T.sample("wood", 0)[0], T.sample("stone", 2)[0]]
+        checked = audit(dict(train=rows, validation=[], final=[]), strict=True)
+        self.assertTrue(checked["ok"])
+        self.assertTrue(all("haul_min_tenths" in row["x"] for row in rows))
+
+    def test_rejected_orders_cannot_teach(self):
+        actual = T.run_scenario
+
+        def reject(*args, **kwargs):
+            report = actual(*args, **kwargs)
+            report["arms"]["none"]["rejected_orders"].append({"reason": "fixture"})
+            return report
+
+        with mock.patch.object(T, "run_scenario", reject):
+            row, evidence = T.sample("wood", 0)
+        self.assertIsNone(row)
+        self.assertIn("rejected orders", evidence["failure"])
 
     def test_rules_fingerprint_is_the_public_reference(self):
         self.assertEqual(T._rules().fingerprint, Rules.load().fingerprint)

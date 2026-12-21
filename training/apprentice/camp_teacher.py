@@ -150,12 +150,12 @@ def features(resource: str, view, types) -> dict[str, int]:
         "patch_nodes": len(patch),
         "patch_amount": amount,
         "amount_per_worker": amount // len(workers),
-        "haul_min_x10": round(10 * hauls[0]),
-        "haul_max_x10": round(10 * hauls[-1]),
+        "haul_min_tenths": round(10 * hauls[0]),
+        "haul_max_tenths": round(10 * hauls[-1]),
         "accepting_depots": len(depots),
         "depots_within_8": sum(1 for d in depots if dist(d.pos, c) <= 8),
-        "crew_to_patch_x10": round(10 * dist(crew, c)),
-        "spread_x10": round(10 * max(dist(n[2], c) for n in patch)),
+        "crew_to_patch_tenths": round(10 * dist(crew, c)),
+        "spread_tenths": round(10 * max(dist(n[2], c) for n in patch)),
         "cost_wood": camp.cost[1],
         "bank_margin": min((have - need for have, need in zip(view.stock, camp.cost) if need), default=0),
     }
@@ -258,6 +258,10 @@ def sample(resource: str, i: int, *, mirror: bool = False):
         problems.append(f"immediate not built: {imm['build_skipped_reason'] or imm['build_state']}")
     if not dly["paid"] and dly["build_skipped_reason"] != "depleted_before_order":
         problems.append(f"delayed stopped: {dly['build_skipped_reason'] or dly['build_state']}")
+    if dly["paid"] and dly["camp_ready_s"] is None:
+        problems.append("delayed paid but unfinished")
+    if any(arms[a]["rejected_orders"] for a in ARMS):
+        problems.append("rejected orders")
     if any(arms[a]["lifetime"]["illegal_cross_barrier_deliveries"] for a in ARMS):
         problems.append("illegal cross-barrier delivery")
     if problems:
