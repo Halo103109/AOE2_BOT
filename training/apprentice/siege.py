@@ -61,7 +61,9 @@ def _rows(trees, mirror):
 def make(i: int, variant: int = 0, mirror: bool = False) -> dict:
     if type(i) is not int or i < 0:
         raise ValueError("i must be a non-negative int")
-    if variant not in (0, 1, 2, 3):
+    if type(mirror) is not bool:
+        raise ValueError("mirror must be a bool")
+    if type(variant) is not int or variant not in (0, 1, 2, 3):
         raise ValueError("variant must be 0, 1, 2 or 3")
     L = _layout(i)
     v = Random(f"apprentice.siege/{i}/{variant}")
