@@ -204,3 +204,4 @@
 {"date": "2026-12-22", "id": "NET-11", "state": "doing", "note": "接入 0.6.7 旁路打分和采样。新模型无生产权限，保留 0.6.6 订单。", "evidence": "docs/net-choice.md"}
 {"date": "2026-12-22", "id": "NET-11", "state": "done", "note": "双网络旁路版 9047 条规则，保留 276 个原生动作。旧包复现、静态 XS 检查和异常回退通过。", "evidence": "docs/net-choice.md"}
 {"date": "2026-12-22", "id": "NET-12", "state": "doing", "note": "换至红方 2 号位，双方拜占庭对官方极限。两个网络探针已通过，按时钟比对观察值与存档。", "evidence": "docs/net-choice.md"}
+{"date": "2026-12-22", "id": "NET-13", "state": "doing", "note": "首分片 576 场通过，按 3648 组互斥输入、三种子、两方向和两种订单采集。", "evidence": "docs/net-lure.md"}
