@@ -209,3 +209,5 @@
 {"date": "2026-12-22", "id": "NET-13", "state": "done", "note": "76 份数据归档，3648 个互斥输入，共 43776 场，两方向配对三种子，训练及验证数据与留出分开。", "evidence": "docs/net-lure.md"}
 {"date": "2026-12-22", "id": "NET-14", "state": "done", "note": "12 份模型各 2000 步，独立留出在 768 组平均后悔值 0.00920，压制未达标。仅限观测。", "evidence": "docs/net-lure.md"}
 {"date": "2026-12-22", "id": "NET-15", "state": "doing", "note": "第三路 XS 复算 3648 组，原生分组观测和分箱修正进行中，战术网络无下令权限。", "evidence": "docs/net-lure.md"}
+{"date": "2026-12-22", "id": "NET-15", "state": "done", "note": "9,102 条规则，第三路只记战术和计时器，验证 3,648 组输入与旧版复现。", "evidence": "docs/net-lure.md"}
+{"date": "2026-12-22", "id": "NET-16", "state": "doing", "note": "红方 AB-NetE 经 Steam 首次启动，三个网络均实机通过 3 秒自检。", "evidence": "docs/net-lure.md"}
