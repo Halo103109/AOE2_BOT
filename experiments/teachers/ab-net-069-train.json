@@ -1,0 +1,425 @@
+{
+  "candidates": [
+    {
+      "arm": "square",
+      "flips": 18,
+      "key": [
+        0.0,
+        20.033602552083334,
+        0.16471354166666666
+      ],
+      "price": 400,
+      "seed": 17,
+      "step": 2000
+    },
+    {
+      "arm": "square",
+      "flips": 9,
+      "key": [
+        0.0,
+        20.007505694444447,
+        0.16189236111111108
+      ],
+      "price": 400,
+      "seed": 41,
+      "step": 1800
+    },
+    {
+      "arm": "square",
+      "flips": 18,
+      "key": [
+        0.0,
+        19.798748901909722,
+        0.1538628472222222
+      ],
+      "price": 400,
+      "seed": 73,
+      "step": 1400
+    },
+    {
+      "arm": "robust",
+      "flips": 14,
+      "key": [
+        0.0,
+        20.687021098090277,
+        0.16840277777777776
+      ],
+      "price": 400,
+      "seed": 17,
+      "step": 1300
+    },
+    {
+      "arm": "robust",
+      "flips": 12,
+      "key": [
+        0.0,
+        20.017936215277782,
+        0.16927083333333334
+      ],
+      "price": 400,
+      "seed": 41,
+      "step": 1600
+    },
+    {
+      "arm": "robust",
+      "flips": 24,
+      "key": [
+        0.0,
+        19.799367404513887,
+        0.1640625
+      ],
+      "price": 350,
+      "seed": 73,
+      "step": 1500
+    },
+    {
+      "arm": "utility",
+      "flips": 9,
+      "key": [
+        0.0,
+        19.98369072482639,
+        0.17013888888888892
+      ],
+      "price": 400,
+      "seed": 17,
+      "step": 800
+    },
+    {
+      "arm": "utility",
+      "flips": 14,
+      "key": [
+        0.0,
+        19.49583427083333,
+        0.15885416666666666
+      ],
+      "price": 400,
+      "seed": 41,
+      "step": 1500
+    },
+    {
+      "arm": "utility",
+      "flips": 13,
+      "key": [
+        0.0,
+        19.692219366319446,
+        0.1675347222222222
+      ],
+      "price": 400,
+      "seed": 73,
+      "step": 1900
+    },
+    {
+      "arm": "joint",
+      "flips": 20,
+      "key": [
+        0.0,
+        19.875334778645833,
+        0.1714409722222222
+      ],
+      "price": 400,
+      "seed": 17,
+      "step": 2000
+    },
+    {
+      "arm": "joint",
+      "flips": 13,
+      "key": [
+        0.0,
+        20.085634149305555,
+        0.17057291666666666
+      ],
+      "price": 400,
+      "seed": 41,
+      "step": 1800
+    },
+    {
+      "arm": "joint",
+      "flips": 10,
+      "key": [
+        0.0,
+        20.231429548611114,
+        0.16796875
+      ],
+      "price": 400,
+      "seed": 73,
+      "step": 1900
+    }
+  ],
+  "env": {
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "numpy": "2.4.6",
+    "torch": "2.14.1+cu130"
+  },
+  "files": {
+    "checkpoint.pt": "5a8d25088a81ed741c8fcf97e9ee3887e3bbedad80902845cf088995f0d37801",
+    "log.txt": "fc2b228ca7ca4103b51aa27348f692f57e83e03c7a6b7a2ba8209bc6941fbc31",
+    "model.json": "df5c1f2750be0188d05e0a2809e23c50b4e981552925c0cdc4514ce32824b08c",
+    "net_069.ipynb": "981987d9bfab6cbe3b7bc1effdc1bda0eeb3f7f6e5eeb949be257ac29ecab7ad",
+    "sources.json": "8638f07806dd48f542091945c1f50cfea2163c26b613c4b80a3762d22ab12480",
+    "summary.json": "f041c736b1f68402857e648e27dfa63a77495f265b22b6ad91f2e060071f9981",
+    "train.bin": "c6c1b159926b45cc6092014fa04dff0de37cb5504136f4830201691d4dfe0046",
+    "valid.bin": "2ea782129f82ac658e134f3ed2d4732851943bef02715227bd601fe8bffba0e5"
+  },
+  "job": "761788f7cf6d14a8954fc50bc43f1033c92fb74aa305ca0625d78aa2f6d9af55",
+  "mode": "observe",
+  "schema": "ab.raid.assessment.v1",
+  "selected": {
+    "arm": "utility",
+    "flips": 14,
+    "key": [
+      0.0,
+      19.49583427083333,
+      0.15885416666666666
+    ],
+    "price": 400,
+    "seed": 41,
+    "step": 1500
+  },
+  "signatures": {
+    "test": "581630c642ef278f450c1c3de8989a97251ba00cb2e164f29e45211b3437374e",
+    "train": "34588efcb55dc3eaea73bc5f327d724001d5badd40d31ebe64debfe3574167d1",
+    "valid": "191d2120fe34792dd4dd432efded5c9de59cbfe1646550c5361e59d12757f594"
+  },
+  "steps": 2000,
+  "test": {
+    "checks": {
+      "controls": true,
+      "economy": true,
+      "net": true,
+      "survival": true
+    },
+    "eligible": true,
+    "groups": {
+      "archer": {
+        "contexts": 240,
+        "focus_villagers": 402,
+        "net_gain": 44.97896881944444,
+        "saved": 922,
+        "villagers": 358
+      },
+      "castle": {
+        "contexts": 320,
+        "focus_villagers": 418,
+        "net_gain": 92.376870625,
+        "saved": 2297,
+        "villagers": 226
+      },
+      "knight": {
+        "contexts": 240,
+        "focus_villagers": 482,
+        "net_gain": 24.890086805555555,
+        "saved": 159,
+        "villagers": 418
+      },
+      "scout": {
+        "contexts": 240,
+        "focus_villagers": 282,
+        "net_gain": 49.503703763888886,
+        "saved": 836,
+        "villagers": 220
+      },
+      "skirmisher": {
+        "contexts": 240,
+        "focus_villagers": 254,
+        "net_gain": 21.2297405,
+        "saved": 690,
+        "villagers": 226
+      },
+      "tower": {
+        "contexts": 320,
+        "focus_villagers": 510,
+        "net_gain": 5.273292822916667,
+        "saved": 122,
+        "villagers": 510
+      },
+      "town_center": {
+        "contexts": 320,
+        "focus_villagers": 492,
+        "net_gain": 7.80171146875,
+        "saved": 188,
+        "villagers": 486
+      }
+    },
+    "interval": {
+      "contexts": 960,
+      "survival": {
+        "high": 0.5053819444444445,
+        "low": 0.39947916666666666,
+        "mean": 0.45260416666666664
+      },
+      "value": {
+        "high": 39.092256903168405,
+        "low": 31.186914496831598,
+        "mean": 35.150624972222225
+      },
+      "workers": {
+        "high": 0.033682725694444415,
+        "low": 0.020833333333333322,
+        "mean": 0.02725694444444443
+      }
+    },
+    "n": 960,
+    "paired_trials": 5760,
+    "sha256": "7bc74c6237b44381e180b239973f3f5c896bd386d5b5b9cb887cbe233c273eb3",
+    "sources": [
+      {
+        "part": 0,
+        "sha256": "b7d5f3c8cb53d537c3775942d00db0eb9ad165c4d1e5dbb29766b9bdc2c796cf",
+        "split": "test"
+      },
+      {
+        "part": 1,
+        "sha256": "60fb2686b5c1bdbea2bed0a7bd6d69fec84dc5f072b548e7dfde715291dfeb61",
+        "split": "test"
+      },
+      {
+        "part": 2,
+        "sha256": "e49b7bf112fc5089aa38fbe35a8b1c71fa2cf326287d520bfe856953e2c325a0",
+        "split": "test"
+      },
+      {
+        "part": 3,
+        "sha256": "6858f0b33f60bcbb72a2ba20a052cb76e1b7d0a6930d7c2d911435804b66929c",
+        "split": "test"
+      },
+      {
+        "part": 4,
+        "sha256": "cd746783e012267c308b55546c46158b9b05e65d6f7ea983060421c2c5465f76",
+        "split": "test"
+      },
+      {
+        "part": 5,
+        "sha256": "a0415818fc53cd8195e357c9add52b9492824222ae5f2700c514155146e6a4d2",
+        "split": "test"
+      },
+      {
+        "part": 6,
+        "sha256": "519ee33c93a056fc28fd0e5b34576c6878db6d4153b8638f891d9b4d96284689",
+        "split": "test"
+      },
+      {
+        "part": 7,
+        "sha256": "5997f22899c658ca48db3233191f67b4fa15f471db54952f2c1d596422d9eeef",
+        "split": "test"
+      },
+      {
+        "part": 8,
+        "sha256": "e1426bf110e74cf250c849dd9eeff077b8fc2ac6f9af2be482c1c5c2ef151467",
+        "split": "test"
+      },
+      {
+        "part": 9,
+        "sha256": "11d10c2697e5a29c753b765191dfac32d05939357c94bce9f8900f5f2db4c731",
+        "split": "test"
+      },
+      {
+        "part": 10,
+        "sha256": "401a58b8c7a30c3b234104ab900af0bbd24081e6707204bfc3bb98ccdd615a61",
+        "split": "test"
+      },
+      {
+        "part": 11,
+        "sha256": "72d07cfcfa10c30471a4d9595d6a768bee7564909bb5de81d385a9b090e112ba",
+        "split": "test"
+      },
+      {
+        "part": 12,
+        "sha256": "89104885b616f70ef6aa951f677707521830b51e9af3ef0484d2c077fbce0af8",
+        "split": "test"
+      },
+      {
+        "part": 13,
+        "sha256": "9ff47ad802691e12f60af03b8da906a61b82d2cdc9745fb2c7102aafb4e235a4",
+        "split": "test"
+      },
+      {
+        "part": 14,
+        "sha256": "5174c238554fd615ae48637be65d9283d3bfc0c9e3b9d371700923f90743f7cb",
+        "split": "test"
+      },
+      {
+        "part": 15,
+        "sha256": "815af33846115c70dd1b90e68a63cac1b3c34ce6c4dd35866b6833c64f74bade",
+        "split": "test"
+      },
+      {
+        "part": 16,
+        "sha256": "016a267dbfe98e928a00aedfdfb6eb8d60040869838cd4013726af9e837c43fc",
+        "split": "test"
+      },
+      {
+        "part": 17,
+        "sha256": "8c8e015d06f8188e0a15f51057f84cb5b3f0358c40120737258206164acbfdf2",
+        "split": "test"
+      },
+      {
+        "part": 18,
+        "sha256": "0a66a75256131c99aa9dc71622e00bd43117059d66fed3b9b1dea9474d54912b",
+        "split": "test"
+      },
+      {
+        "part": 19,
+        "sha256": "184aab6d53ac06961dd57404e2b2c6063d6e16c67eb532bfe8e6de9864689a4b",
+        "split": "test"
+      }
+    ],
+    "totals": {
+      "burst": {
+        "choices": {
+          "burst": 960,
+          "focus": 0,
+          "withdraw": 0
+        },
+        "kills": 302,
+        "lost": 1110,
+        "net": -23.796116532986108,
+        "villagers": 302
+      },
+      "focus": {
+        "choices": {
+          "burst": 0,
+          "focus": 960,
+          "withdraw": 0
+        },
+        "kills": 1420,
+        "lost": 3667,
+        "net": -56.666589916666666,
+        "villagers": 1420
+      },
+      "model": {
+        "choices": {
+          "burst": 97,
+          "focus": 625,
+          "withdraw": 238
+        },
+        "kills": 1222,
+        "lost": 1060,
+        "net": -21.515964944444445,
+        "villagers": 1222
+      },
+      "range": {
+        "choices": {
+          "burst": 0,
+          "focus": 509,
+          "withdraw": 451
+        },
+        "kills": 804,
+        "lost": 865,
+        "net": -18.098869953125003,
+        "villagers": 804
+      },
+      "withdraw": {
+        "choices": {
+          "burst": 0,
+          "focus": 0,
+          "withdraw": 960
+        },
+        "kills": 0,
+        "lost": 0,
+        "net": -5.166617503472223,
+        "villagers": 0
+      }
+    }
+  }
+}
