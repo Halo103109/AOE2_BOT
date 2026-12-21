@@ -165,3 +165,5 @@
 {"date": "2026-12-21", "id": "TEACH-09", "state": "doing", "note": "完成补建营地 480 组独立布局、4,320 条示范与 180 条镜像。调工逐人策略在独立执行中的换岗率高于总量对照，暂不采用。待验证骑兵、冲车和海军。", "evidence": "docs/apprentice-economy.md"}
 {"date": "2026-12-21", "id": "TEACH-09", "state": "done", "note": "封存 480 组补建和 420 组战斗示范，合计 45,053 条。5,040 次战斗开局镜像一致，旧版重复轨迹批次停用，保留局部观察重叠和示范局限的记录。", "evidence": "docs/apprentice-battle.md"}
 {"date": "2026-12-21", "id": "TEACH-10", "state": "doing", "note": "准备在同一 GPU 上拟合补伐木场、补采矿场、骑兵、冲车及舰船。模型选定前只读 32,109 条训练和 6,483 条验证，6,461 条最终留出保存在本地。", "evidence": "docs/apprentice-battle.md"}
+{"date": "2026-12-21", "id": "TEACH-10", "state": "done", "note": "单张 Colab T4 上 5 项各 3 个种子完成 1,200 步，24 步预跑串并行最大差约 3.05e-16，断点恢复一致，复算 19,449 次验证选择无分歧，保存 15 份最佳权重。", "evidence": "docs/apprentice-gpu.md"}
+{"date": "2026-12-21", "id": "TEACH-11", "state": "doing", "note": "锁定五项模型和执行判据，先用验证组检查动作、镜像和失败样本。最终组仅报告结果，不据此另选模型或挑强化目标。", "evidence": "experiments/apprentice-execution-v1.json"}

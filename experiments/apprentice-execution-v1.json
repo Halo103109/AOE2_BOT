@@ -1,0 +1,140 @@
+{
+  "schema": "apprentice.execution.v1",
+  "receipt": "67184caf4f83d8d11425151d92eb8a60451825572727d7203b2de34a77314632",
+  "split_order": [
+    "validation",
+    "final"
+  ],
+  "simulator": "472b7a850337d50a9792ee9022a5e96c60543010",
+  "models": "one preselected GPU checkpoint per topic",
+  "comparison": [
+    "student",
+    "rule",
+    "mask",
+    "guard",
+    "demonstrator",
+    "tree"
+  ],
+  "camps": [
+    "student",
+    "rule",
+    "mask",
+    "immediate",
+    "delayed",
+    "demonstrator",
+    "tree"
+  ],
+  "rule": {
+    "camp": "none",
+    "battle": "blind"
+  },
+  "tree": {
+    "max_depth": 6,
+    "min_leaf": 4,
+    "max_nodes": 127
+  },
+  "seed": 17,
+  "draws": 2000,
+  "repeat": "same layout, four variants, both directions, average within layout",
+  "deployment": false,
+  "environment": "uncalibrated_sim",
+  "thresholds": {
+    "min_layouts": 20,
+    "min_cases_per_layout": 4,
+    "require_balanced_layouts": true,
+    "max_layout_imbalance_ratio": 1,
+    "require_mirrors": true,
+    "mirror_tolerance": 1e-9,
+    "max_mirror_mismatches": 0,
+    "max_unexplained_diff": 0,
+    "max_rejection_rate": 0,
+    "max_execution_error_rate": 0,
+    "require_ci_excludes_zero": true,
+    "min_worse_layout_share": 0.5,
+    "bootstrap_seed": 17,
+    "bootstrap_draws": 2000,
+    "max_regression": 0,
+    "max_rejection_delta": 0
+  },
+  "skills": {
+    "L02": [
+      "cavalry",
+      "spears",
+      "lower",
+      5
+    ],
+    "L03": [
+      "cavalry",
+      "shore",
+      "lower",
+      5
+    ],
+    "L04": [
+      "cavalry",
+      "worker",
+      "higher",
+      5
+    ],
+    "B01": [
+      "siege",
+      "production",
+      "higher",
+      30
+    ],
+    "B02": [
+      "siege",
+      "never_fired",
+      "lower",
+      0.05
+    ],
+    "B03": [
+      "siege",
+      "dead",
+      "lower",
+      0.05
+    ],
+    "N02": [
+      "naval",
+      "shore",
+      "lower",
+      5
+    ],
+    "N03": [
+      "naval",
+      "military",
+      "higher",
+      5
+    ],
+    "N04": [
+      "naval",
+      "advanced_alive",
+      "higher",
+      0.05
+    ]
+  },
+  "guards": {
+    "cavalry": {
+      "dead": "lower",
+      "shore": "lower",
+      "spears": "lower",
+      "never_fired": "lower",
+      "worker": "higher"
+    },
+    "siege": {
+      "dead": "lower",
+      "never_fired": "lower",
+      "production": "higher",
+      "market": "lower"
+    },
+    "naval": {
+      "dead": "lower",
+      "never_fired": "lower",
+      "shore": "lower",
+      "military": "higher",
+      "advanced_alive": "higher"
+    }
+  },
+  "naval_subset": "only the corresponding N02/N03/N04 family in the validation evidence gate",
+  "economy": "No reinforcement from one-shot choices. Retain a model for further offline comparison only if the CI vs no build and the stronger of immediate/delayed is positive on equal-value net resources. Report ore weights 0.5 and 2 separately.",
+  "limits": "Diagnostics only. Validation determines weaknesses. Final evidence is never used to select a new target. No claim about native opponents."
+}
