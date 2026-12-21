@@ -199,7 +199,8 @@ def main(argv=None):
             command.add_argument('--cache', type=Path, default=CACHE)
             command.add_argument('--vendor', type=Path, default=VENDOR)
         if action != 'restore':
-            command.add_argument('--stock', action='store_true')
+            command.add_argument('--stock', action='store_true',
+                                 help='use AB-Stock with the original default strategy and its own archive')
             command.add_argument('--archive', type=Path, default=None)
         if action == 'install':
             command.add_argument('local', type=Path)

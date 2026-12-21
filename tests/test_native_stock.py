@@ -6,17 +6,13 @@ from itertools import product
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 from tools import native_core as core
 
 CORE_ID, STOCK_ID = (f'(up-change-name "AB-{n} 0.6.0")'.encode() for n in ('Core', 'Stock'))
-CHECKS = core.ROOT / 'experiments/teachers/ab-core-060-checks.json'
-STOCK_SHA = json.loads(CHECKS.read_bytes())['stock_per_sha256']
-REAL = hashlib.sha256
-PINNED = (core.ARCHIVE, getattr(core, 'STOCK_ARCHIVE', None))
+PINNED = (core.ARCHIVE, core.STOCK_ARCHIVE)
 STOCK = {'name': 'AB-Stock', 'version': '0.6.0', 'mod': 'AOE2_BOT-Stock-060', 'global_options': {},
          'options': {}, 'openings': {},
          'zip_sha256': '9d69604ba5c4977a4573b61dc3337575f5945676c3247562f976adc519c8ed2f'}
@@ -24,12 +20,6 @@ STOCK = {'name': 'AB-Stock', 'version': '0.6.0', 'mod': 'AOE2_BOT-Stock-060', 'g
 
 def per(*idents):
     return b'\n'.join([b'(defrule (true) =>', *core.CREDITS, *idents, b'(up-target-objects 0 1 2 3))'])
-
-
-def fake_sha256(data=b''):
-    """Only these restored bytes reproduce the pinned stock digest: a lone and a doubled identity."""
-    hexed = STOCK_SHA if bytes(data) in (per(CORE_ID), per(CORE_ID, CORE_ID)) else REAL(data).hexdigest()
-    return SimpleNamespace(hexdigest=lambda: hexed, digest=lambda: bytes.fromhex(hexed))
 
 
 class TestNativeStock(unittest.TestCase):
@@ -45,13 +35,12 @@ class TestNativeStock(unittest.TestCase):
         new = {'ARCHIVE': self.paths['Core'], 'STOCK_ARCHIVE': self.paths['Stock'],
                'sources': Mock(return_value={}), 'build': Mock(return_value=(self.zips['Stock'], {}))}
         for name in ('ARCHIVE', 'STOCK_ARCHIVE', 'deploy', 'sources', 'build', 'compile_de'):
-            kw = dict(new=new[name], create=True) if name in new else dict(side_effect=AssertionError(name))
+            kw = dict(new=new[name]) if name in new else dict(side_effect=AssertionError(name))
             setattr(self, name, self.enterContext(patch.object(core, name, **kw)))  # stray calls raise
 
     def run_cli(self, *argv):
-        with patch('sys.argv', ['native_core', *argv]), redirect_stdout(io.StringIO()), \
-                redirect_stderr(io.StringIO()):
-            core.main()
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            core.main(list(argv))
 
     def test_two_recipes_and_unchanged_default(self):
         base, stock = core.recipe(), core.stock_recipe()
@@ -64,7 +53,7 @@ class TestNativeStock(unittest.TestCase):
                                        for n in ('Core', 'Stock')))
 
     def test_check_routes_identity_and_rejects_the_other_package(self):
-        p = {n: dict(r, zip_sha256=REAL(self.zips[n]).hexdigest())
+        p = {n: dict(r, zip_sha256=hashlib.sha256(self.zips[n]).hexdigest())
              for n, r in (('Core', core.recipe()), ('Stock', core.stock_recipe()))}
         with patch.object(core, 'verify_stock') as verify:
             core.check(self.zips['Core'], p['Core'])
@@ -80,13 +69,24 @@ class TestNativeStock(unittest.TestCase):
     def test_verify_stock_restores_unique_identity(self):
         with self.assertRaises(ValueError):
             core.verify_stock(per(STOCK_ID))  # synthetic bytes never match the real pinned digest
-        with patch('hashlib.sha256', fake_sha256), patch.object(core, 'sha256', fake_sha256), \
-                patch.object(core.teacher_audit, 'sha256', fake_sha256):
+        checks = self.dir / 'reference.json'
+
+        def pin(raw):
+            checks.write_text(json.dumps({'stock_per_sha256': hashlib.sha256(raw).hexdigest()}),
+                              encoding='utf8')
+
+        with patch.object(core, 'CHECKS', checks):
+            pin(per(CORE_ID))
             core.verify_stock(per(STOCK_ID))
             near = [per(STOCK_ID.replace(a, b)) for a, b in ((b'0.6.0', b'0.6.1'), (b'AB-', b'ab-'))]
             for forged in (per(CORE_ID), per(STOCK_ID, STOCK_ID), per(STOCK_ID).replace(b'3)', b'4)'), *near):
                 with self.subTest(forged=forged), self.assertRaises(ValueError):
                     core.verify_stock(forged)
+            # Reject repeated identities even if a reference accepts two replacements.
+            pin(per(CORE_ID, CORE_ID))
+            for invalid in (per(STOCK_ID, STOCK_ID), per(STOCK_ID, CORE_ID)):
+                with self.assertRaises(ValueError):
+                    core.verify_stock(invalid)
 
     def test_cli_selects_package_and_explicit_archive(self):
         cases = [(('check',), 'Core', b'core'), (('check', '--stock'), 'Stock', b'stock'),

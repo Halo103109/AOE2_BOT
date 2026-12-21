@@ -2,6 +2,8 @@
 
 2026-12-21 · [路线图](../ROADMAP.md) · [教师来源核验](teachers-audit.md) · [训练与复现](persistent.md) · [0.5.6 实战问题](native-056-results.md)
 
+[训练成果和实际部署](learning-transfer.md)分开记录。当前优先验证 [AB-Core](native-core.md)，核对[营地补建的接入条件](camp-transfer.md)。
+
 **先学会在什么局面做什么，再决定哪些选择值得强化。** 这张表列出要学的行为。成熟执行器能稳定完成的动作继续复用。这里的编号用于跟踪技能，和路线图的小目标、模型数量、训练次数分别统计。
 
 [断开教师后的独立评估](apprentice-results.md)记录了补建净收益、九项作战指标和失败案例。只把 L04 和 B02 列为下一轮离线研究目标。[两项复测](apprentice-followup.md)的收益都未达到门槛，保留原对照。
