@@ -1,0 +1,554 @@
+{
+  "schema": "aoe2.net.single.v1",
+  "setup": {
+    "map": "Arabia",
+    "size": "tiny",
+    "mode": "single_player_random_map",
+    "speed": "normal",
+    "population_limit": 200,
+    "resources": "standard",
+    "visibility": "normal",
+    "start": "dark",
+    "end": "imperial",
+    "victory": "conquest",
+    "cheats": false,
+    "handicap": false,
+    "locked_teams": true,
+    "seed": null,
+    "paired": false,
+    "players": [
+      {
+        "slot": 1,
+        "team": 1,
+        "civilization": "Byzantines",
+        "ai": "AB-Net 0.6.4"
+      },
+      {
+        "slot": 2,
+        "team": 2,
+        "civilization": "Byzantines",
+        "ai": "DE AI"
+      }
+    ],
+    "difficulty": "Extreme",
+    "per_sha256": "0701b9c1098be04e8a72fee997564ffbf02d5d5c288081f86fb65d0e7ad0f777",
+    "trained_policy": false,
+    "xs_sha256": "2029f0d6126c854b4d96e28fa587affbf94b068bd7aff1d54ec300f9b75267c1",
+    "model_sha256": "bcd9a26e905392474db76817d8bae2892e2f043829129d5f50f2509b73d303b3"
+  },
+  "result": {
+    "build": 188329,
+    "date_utc": "2026-12-21",
+    "time": "00:44:31",
+    "winner": 1,
+    "score": {
+      "fields": [
+        "military",
+        "economy",
+        "technology",
+        "society",
+        "total"
+      ],
+      "rows": [
+        [
+          3586,
+          4684,
+          4363,
+          520,
+          13153
+        ],
+        [
+          1162,
+          676,
+          2255,
+          0,
+          4093
+        ]
+      ]
+    },
+    "military": {
+      "fields": [
+        "units_killed",
+        "units_lost",
+        "buildings_razed",
+        "buildings_lost",
+        "conversions",
+        "largest_army"
+      ],
+      "rows": [
+        [
+          240,
+          64,
+          8,
+          0,
+          0,
+          71
+        ],
+        [
+          66,
+          243,
+          0,
+          8,
+          0,
+          41
+        ]
+      ]
+    },
+    "economy": {
+      "fields": [
+        "food",
+        "wood",
+        "stone",
+        "gold",
+        "trade",
+        "tribute_sent",
+        "tribute_received"
+      ],
+      "rows": [
+        [
+          22900,
+          16253,
+          3277,
+          10304,
+          0,
+          0,
+          0
+        ],
+        [
+          13890,
+          14569,
+          420,
+          6185,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "technology": {
+      "fields": [
+        "feudal",
+        "castle",
+        "imperial",
+        "explored_percent",
+        "technologies",
+        "research_percent"
+      ],
+      "rows": [
+        [
+          "00:10:0?",
+          "00:22:50",
+          "00:36:4?",
+          79,
+          42,
+          51
+        ],
+        [
+          "00:10:29",
+          "00:22:1?",
+          null,
+          90,
+          26,
+          48
+        ]
+      ]
+    },
+    "society": {
+      "fields": [
+        "wonders",
+        "castles",
+        "relics",
+        "relic_gold",
+        "peak_villagers",
+        "survived"
+      ],
+      "rows": [
+        [
+          0,
+          4,
+          0,
+          0,
+          134,
+          true
+        ],
+        [
+          0,
+          0,
+          3,
+          561,
+          99,
+          true
+        ]
+      ]
+    }
+  },
+  "checkpoints": [
+    {
+      "world_ms": 443852,
+      "players": [
+        {
+          "slot": 1,
+          "age": 0,
+          "research_count": 0,
+          "civilian_population": 20,
+          "military_population": 1,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 1015.142,
+          "wood_total": 389.784,
+          "stone_total": 0,
+          "gold_total": 0,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 20,
+          "villager_idle_seconds": 0,
+          "kills_vs_players": 0,
+          "lost_to_players": 0,
+          "unit_kill_value": 0
+        },
+        {
+          "slot": 2,
+          "age": 0,
+          "research_count": 0,
+          "civilian_population": 20,
+          "military_population": 1,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 974.985,
+          "wood_total": 273.407,
+          "stone_total": 0,
+          "gold_total": 0,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 20,
+          "villager_idle_seconds": 0,
+          "kills_vs_players": 0,
+          "lost_to_players": 0,
+          "unit_kill_value": 0
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 443,
+        "status": "uninitialized"
+      }
+    },
+    {
+      "world_ms": 934464,
+      "players": [
+        {
+          "slot": 1,
+          "age": 1,
+          "research_count": 5,
+          "civilian_population": 33,
+          "military_population": 14,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 2095.917,
+          "wood_total": 2319.002,
+          "stone_total": 0,
+          "gold_total": 773.146,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 33,
+          "villager_idle_seconds": 45.754,
+          "kills_vs_players": 2,
+          "lost_to_players": 0,
+          "unit_kill_value": 100,
+          "map_base_ids": [
+            0,
+            0,
+            13,
+            0
+          ],
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 2,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 1,
+          "research_count": 5,
+          "civilian_population": 31,
+          "military_population": 13,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 2421.226,
+          "wood_total": 2156.693,
+          "stone_total": 0,
+          "gold_total": 350,
+          "villagers_killed_by_ai": 2,
+          "villagers_created": 33,
+          "villager_idle_seconds": 100.455,
+          "kills_vs_players": 0,
+          "lost_to_players": 2,
+          "unit_kill_value": 0,
+          "map_base_ids": [
+            0,
+            0,
+            7,
+            5
+          ],
+          "buildings": {
+            "lumber_camp": 3,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 2,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 934,
+        "status": "uninitialized"
+      }
+    },
+    {
+      "world_ms": 1424924,
+      "players": [
+        {
+          "slot": 1,
+          "age": 2,
+          "research_count": 15,
+          "civilian_population": 44,
+          "military_population": 14,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 4786.496,
+          "wood_total": 4715.484,
+          "stone_total": 26,
+          "gold_total": 2001.927,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 44,
+          "villager_idle_seconds": 47.733,
+          "kills_vs_players": 18,
+          "lost_to_players": 18,
+          "unit_kill_value": 1170,
+          "map_base_ids": [
+            0,
+            0,
+            13,
+            1
+          ],
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 3,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 3,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 2,
+          "research_count": 14,
+          "civilian_population": 37,
+          "military_population": 14,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 4643.43,
+          "wood_total": 3806.819,
+          "stone_total": 0,
+          "gold_total": 1244.709,
+          "villagers_killed_by_ai": 5,
+          "villagers_created": 42,
+          "villager_idle_seconds": 104.358,
+          "kills_vs_players": 18,
+          "lost_to_players": 18,
+          "unit_kill_value": 1270,
+          "map_base_ids": [
+            0,
+            0,
+            0,
+            14
+          ],
+          "buildings": {
+            "lumber_camp": 4,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 3,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 1424,
+        "status": "uninitialized"
+      }
+    },
+    {
+      "world_ms": 1915039,
+      "players": [
+        {
+          "slot": 1,
+          "age": 2,
+          "research_count": 22,
+          "civilian_population": 80,
+          "military_population": 9,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 8359.962,
+          "wood_total": 8106.552,
+          "stone_total": 911.664,
+          "gold_total": 3031.795,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 80,
+          "villager_idle_seconds": 52.236,
+          "kills_vs_players": 26,
+          "lost_to_players": 36,
+          "unit_kill_value": 1720,
+          "map_base_ids": [
+            0,
+            0,
+            0,
+            4
+          ],
+          "buildings": {
+            "lumber_camp": 3,
+            "mining_camp": 3,
+            "town_center": 4,
+            "barracks": 1,
+            "archery_range": 4,
+            "stable": 2,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 2,
+          "research_count": 19,
+          "civilian_population": 55,
+          "military_population": 40,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 7028.959,
+          "wood_total": 7552.006,
+          "stone_total": 0,
+          "gold_total": 2407.703,
+          "villagers_killed_by_ai": 7,
+          "villagers_created": 62,
+          "villager_idle_seconds": 108.315,
+          "kills_vs_players": 36,
+          "lost_to_players": 26,
+          "unit_kill_value": 2577,
+          "map_base_ids": [
+            0,
+            6,
+            9,
+            19
+          ],
+          "buildings": {
+            "lumber_camp": 6,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 2,
+            "archery_range": 3,
+            "stable": 0,
+            "siege_workshop": 1
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 1914,
+        "status": "uninitialized"
+      }
+    },
+    {
+      "world_ms": 2404787,
+      "players": [
+        {
+          "slot": 1,
+          "age": 3,
+          "research_count": 34,
+          "civilian_population": 127,
+          "military_population": 39,
+          "razings": 1,
+          "razed_by_others": 0,
+          "food_total": 16583.889,
+          "wood_total": 13509.572,
+          "stone_total": 2460.44,
+          "gold_total": 6673.081,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 127,
+          "villager_idle_seconds": 236.429,
+          "kills_vs_players": 67,
+          "lost_to_players": 49,
+          "unit_kill_value": 5235,
+          "buildings": {
+            "lumber_camp": 4,
+            "mining_camp": 4,
+            "town_center": 4,
+            "barracks": 1,
+            "archery_range": 4,
+            "stable": 2,
+            "siege_workshop": 1
+          }
+        },
+        {
+          "slot": 2,
+          "age": 2,
+          "research_count": 25,
+          "civilian_population": 91,
+          "military_population": 36,
+          "razings": 0,
+          "razed_by_others": 1,
+          "food_total": 12719.404,
+          "wood_total": 12364.79,
+          "stone_total": 80,
+          "gold_total": 4889.948,
+          "villagers_killed_by_ai": 19,
+          "villagers_created": 110,
+          "villager_idle_seconds": 476.405,
+          "kills_vs_players": 49,
+          "lost_to_players": 67,
+          "unit_kill_value": 3572,
+          "map_base_ids": [
+            0,
+            1,
+            9,
+            19
+          ],
+          "buildings": {
+            "lumber_camp": 9,
+            "mining_camp": 3,
+            "town_center": 2,
+            "barracks": 3,
+            "archery_range": 3,
+            "stable": 1,
+            "siege_workshop": 1
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 2404,
+        "status": "uninitialized"
+      }
+    }
+  ],
+  "source": {
+    "setup": "skirmish and loading screens, local SHA-256",
+    "result": "postgame statistics, rows in slot order",
+    "checkpoints": "aggregate single-player saves, DE 188329",
+    "replay_used": false,
+    "technology": "? denotes clipped final digit, null means age not reached",
+    "map_base_ids": [
+      38,
+      93,
+      4,
+      7
+    ]
+  }
+}

@@ -1,0 +1,393 @@
+{
+  "after": {
+    "castle_mix": {
+      "exact": 117,
+      "full": 34.8281,
+      "n": 128,
+      "objective": 19.526627,
+      "range_pair": 8.734375,
+      "subsets": 17.272017
+    },
+    "castle_sparse": {
+      "exact": 117,
+      "full": 22.5234,
+      "n": 128,
+      "objective": 19.312668,
+      "range_pair": 8.734375,
+      "subsets": 22.996449
+    },
+    "feudal_skirm": {
+      "exact": 128,
+      "full": 0.0,
+      "n": 128,
+      "objective": 0.0,
+      "range_pair": 0.0,
+      "subsets": 0.0
+    },
+    "feudal_sparse": {
+      "exact": 111,
+      "full": 9.2969,
+      "n": 128,
+      "objective": 6.972663,
+      "range_pair": 9.296875,
+      "subsets": 4.648438
+    },
+    "old_test": {
+      "exact": 7685,
+      "full": 8.6266,
+      "n": 8192,
+      "objective": 6.865496,
+      "range_pair": 6.259888,
+      "subsets": 6.287747
+    },
+    "probes": {
+      "exact": 9,
+      "full": 0.0,
+      "n": 9,
+      "objective": 0.0,
+      "range_pair": 0.0,
+      "subsets": 0.0
+    },
+    "test": {
+      "exact": 7819,
+      "full": 8.282,
+      "n": 8192,
+      "objective": 5.986277,
+      "range_pair": 3.91272,
+      "subsets": 5.875194
+    }
+  },
+  "before": {
+    "castle_mix": {
+      "exact": 115,
+      "full": 41.8203,
+      "n": 128,
+      "objective": 23.872511,
+      "range_pair": 6.476562,
+      "subsets": 23.596591
+    },
+    "castle_sparse": {
+      "exact": 119,
+      "full": 23.875,
+      "n": 128,
+      "objective": 16.227273,
+      "range_pair": 8.734375,
+      "subsets": 16.149858
+    },
+    "feudal_skirm": {
+      "exact": 126,
+      "full": 4.1094,
+      "n": 128,
+      "objective": 2.054694,
+      "range_pair": 0.0,
+      "subsets": 2.054688
+    },
+    "feudal_sparse": {
+      "exact": 111,
+      "full": 9.2969,
+      "n": 128,
+      "objective": 18.032233,
+      "range_pair": 9.296875,
+      "subsets": 26.767578
+    },
+    "old_test": {
+      "exact": 7771,
+      "full": 9.3783,
+      "n": 8192,
+      "objective": 6.759069,
+      "range_pair": 4.249756,
+      "subsets": 6.70411
+    },
+    "probes": {
+      "exact": 9,
+      "full": 0.0,
+      "n": 9,
+      "objective": 0.0,
+      "range_pair": 0.0,
+      "subsets": 0.0
+    },
+    "test": {
+      "exact": 7760,
+      "full": 13.3031,
+      "n": 8192,
+      "objective": 8.312385,
+      "range_pair": 3.221191,
+      "subsets": 8.362624
+    }
+  },
+  "best": [
+    {
+      "arm": "resume",
+      "seed": 17,
+      "step": 600,
+      "valid": {
+        "exact": 7717,
+        "full": 13.9327,
+        "n": 8192,
+        "objective": 9.449502,
+        "range_pair": 6.526001,
+        "subsets": 8.669653
+      }
+    },
+    {
+      "arm": "resume",
+      "seed": 41,
+      "step": 600,
+      "valid": {
+        "exact": 7742,
+        "full": 13.7981,
+        "n": 8192,
+        "objective": 9.396548,
+        "range_pair": 6.822021,
+        "subsets": 8.483035
+      }
+    },
+    {
+      "arm": "resume",
+      "seed": 73,
+      "step": 1400,
+      "valid": {
+        "exact": 7768,
+        "full": 11.774,
+        "n": 8192,
+        "objective": 7.928892,
+        "range_pair": 4.682983,
+        "subsets": 7.629292
+      }
+    },
+    {
+      "arm": "mixed",
+      "seed": 17,
+      "step": 1400,
+      "valid": {
+        "exact": 7737,
+        "full": 10.5201,
+        "n": 8192,
+        "objective": 7.765112,
+        "range_pair": 6.493896,
+        "subsets": 7.023227
+      }
+    },
+    {
+      "arm": "mixed",
+      "seed": 41,
+      "step": 800,
+      "valid": {
+        "exact": 7776,
+        "full": 9.9349,
+        "n": 8192,
+        "objective": 7.09411,
+        "range_pair": 5.946167,
+        "subsets": 6.247686
+      }
+    },
+    {
+      "arm": "mixed",
+      "seed": 73,
+      "step": 1000,
+      "valid": {
+        "exact": 7823,
+        "full": 7.6376,
+        "n": 8192,
+        "objective": 6.000903,
+        "range_pair": 5.045776,
+        "subsets": 5.660117
+      }
+    },
+    {
+      "arm": "ranking",
+      "seed": 17,
+      "step": 1200,
+      "valid": {
+        "exact": 7770,
+        "full": 11.3574,
+        "n": 8192,
+        "objective": 7.831825,
+        "range_pair": 5.087036,
+        "subsets": 7.441431
+      }
+    },
+    {
+      "arm": "ranking",
+      "seed": 41,
+      "step": 600,
+      "valid": {
+        "exact": 7844,
+        "full": 8.3862,
+        "n": 8192,
+        "objective": 6.269789,
+        "range_pair": 5.445068,
+        "subsets": 5.623943
+      }
+    },
+    {
+      "arm": "ranking",
+      "seed": 73,
+      "step": 600,
+      "valid": {
+        "exact": 7820,
+        "full": 7.8419,
+        "n": 8192,
+        "objective": 6.130566,
+        "range_pair": 5.54187,
+        "subsets": 5.569247
+      }
+    }
+  ],
+  "env": {
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "memory_mib": 14912,
+    "numpy": "2.4.6",
+    "torch": "2.14.1+cu130"
+  },
+  "floating": {
+    "castle_mix": {
+      "exact": 117,
+      "full": 34.8281,
+      "n": 128,
+      "objective": 19.741293,
+      "range_pair": 6.601562,
+      "subsets": 18.767756
+    },
+    "castle_sparse": {
+      "exact": 117,
+      "full": 22.5234,
+      "n": 128,
+      "objective": 19.238805,
+      "range_pair": 8.734375,
+      "subsets": 22.848722
+    },
+    "feudal_skirm": {
+      "exact": 124,
+      "full": 8.2188,
+      "n": 128,
+      "objective": 4.109388,
+      "range_pair": 0.0,
+      "subsets": 4.109375
+    },
+    "feudal_sparse": {
+      "exact": 110,
+      "full": 11.3516,
+      "n": 128,
+      "objective": 13.854502,
+      "range_pair": 9.296875,
+      "subsets": 17.384766
+    },
+    "old_test": {
+      "exact": 7756,
+      "full": 8.4967,
+      "n": 8192,
+      "objective": 6.144976,
+      "range_pair": 4.612671,
+      "subsets": 5.735266
+    },
+    "probes": {
+      "exact": 9,
+      "full": 0.0,
+      "n": 9,
+      "objective": 0.0,
+      "range_pair": 0.0,
+      "subsets": 0.0
+    },
+    "test": {
+      "exact": 7822,
+      "full": 8.9833,
+      "n": 8192,
+      "objective": 6.065422,
+      "range_pair": 3.064453,
+      "subsets": 6.106967
+    }
+  },
+  "id": [
+    "net-rank-v1",
+    "dd4967f2d9828c7d3be1455484695459b45d564cd6638075c3f2f0d57c57921b",
+    "23c27ce6f7c89d8ca3316e1d6765b1501e12e1c2a0449183a4707f2bc22a0f2f",
+    "b00aff60aa63a0060de6c85cf1a5c575daede1c79db5d2ec31e54a98d75c41dc",
+    [
+      [
+        "resume",
+        17
+      ],
+      [
+        "resume",
+        41
+      ],
+      [
+        "resume",
+        73
+      ],
+      [
+        "mixed",
+        17
+      ],
+      [
+        "mixed",
+        41
+      ],
+      [
+        "mixed",
+        73
+      ],
+      [
+        "ranking",
+        17
+      ],
+      [
+        "ranking",
+        41
+      ],
+      [
+        "ranking",
+        73
+      ]
+    ],
+    2048,
+    1600
+  ],
+  "promote": false,
+  "selected": {
+    "arm": "mixed",
+    "seed": 73,
+    "step": 1000,
+    "valid": {
+      "exact": 7823,
+      "full": 7.6376,
+      "n": 8192,
+      "objective": 6.000903,
+      "range_pair": 5.045776,
+      "subsets": 5.660117
+    }
+  },
+  "step": 1600,
+  "files": {
+    "castle_mix.npz": "9520f96596d5391bbc86c738eb50cd329719ff4e63d012071e97a4bec94ebc87",
+    "castle_sparse.npz": "ca0d0333d95bdfe57b1ae299d1cf57be14441863c65747265323a688cf3fee1f",
+    "checkpoint.pt": "f3bed6fb5de02c5ac544711fc33140cb9f73d38c23db6e9653df53f93e9c3e10",
+    "feudal_skirm.npz": "c8e9916d329e6bfa9dcf39f140a280ce592688cc9c41074b8a7e4c07ceadf721",
+    "feudal_sparse.npz": "4d910978d86d08c7c015d8ae6a7dd6ee8c754964583bee4ccb9e08183539e1c2",
+    "log.txt": "d60a99c6a03baeb915c000c6d51a20b5790951cffbb95bcab4b292c346d0d887",
+    "model.json": "a7a58560f5b2ad79d9e539a06d230c7e9e4e0eb00f31be673b2ae87d335f898f",
+    "net_065.ipynb": "3f0bf2cc227e8c2081a90c53f8f4d727e080182182a8ac72e66ef508d702fcc7",
+    "old_test.npz": "1900e9c66976cc4209aed2e6cf07d973a632f6beab92e4f8823e0c0e24d2a502",
+    "probes.npz": "1e005a99c410c89d290f9f8394b3269e7226614c6f7e377817adfac8575bdce6",
+    "summary.json": "5b4d603e52e295633deb42b68e8b57a9efa3ff3ed869f6ca32f7f28196d8faea",
+    "test.npz": "52b1d8cde8ea6d52212c06f760c3745d57b6d4d4305c76c4c9a8252a12d00919",
+    "train.npz": "84b8d05d3891891d342c952488a45d07804d0287c087115de15504f4bfe322db",
+    "valid.npz": "7a8a3c1a33db3596fdf2e28139ff9ab0dbbc98d5a9b35da5e3403b1d530ecc70"
+  },
+  "steps": [
+    200,
+    400,
+    600,
+    800,
+    1000,
+    1200,
+    1400,
+    1600
+  ],
+  "resume_exact_at": 48,
+  "peak_smoke_mib": 26,
+  "wall_train_s": 9.52,
+  "source_commit": "3396877f054defbf9b9681ee2c0900db4a8eaa0e"
+}

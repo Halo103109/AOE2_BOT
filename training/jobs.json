@@ -10,6 +10,16 @@
     "accept": "验证断点恢复，按整数模型的验证损失选种子和步数。独立留出首选命中与估值损失均优于线性基准，另测导出一致性与实机下令。"
   },
   {
+    "id": "net-065",
+    "question": "用上轮权重补充少量交战和远程集群样本后，当前可选兵种的排序是否改善？",
+    "route": "colab",
+    "notebook": "training/net_065.ipynb",
+    "config": {"version": "net-rank-v1", "seeds": [17, 41, 73], "arms": ["resume", "mixed", "ranking"], "batch": 2048, "width": 24},
+    "target": 1600,
+    "baseline": "experiments/teachers/ab-net-064-train.json",
+    "accept": "验证集选一个整数网络。新留出组综合损失、子集损失均下降，靶场二选一损失不升高，旧留出组全候选损失增加不超过一个基点。"
+  },
+  {
     "id": "raid-replication",
     "question": "回防模型换一个训练种子后，常规与窄路两组收益能否都超过手写规则？",
     "route": "colab",

@@ -61,6 +61,27 @@ def notebook(parent=None):
                           'kernelspec': dict(name='python3', display_name='Python 3')})
 
 
+def status(path):
+    """Verify the exact archived comparison without deserializing a checkpoint."""
+    folder = path.parent if path.name == 'summary.json' else path
+    receipt = json.loads((ROOT / 'experiments/teachers/ab-net-065-train.json').read_bytes())
+    for name in ('summary.json', 'model.json', 'checkpoint.pt'):
+        f = folder / name
+        if folder.is_symlink() or f.is_symlink():
+            return dict(phase='unverified')
+        if not f.is_file():
+            return dict(phase='incomplete')
+        h = sha256()
+        with f.open('rb') as stream:
+            for chunk in iter(lambda: stream.read(65536), b''):
+                h.update(chunk)
+        if h.hexdigest() != receipt['files'][name]:
+            return dict(phase='unverified')
+    return dict(phase='completed', step=receipt['step'], target=1600,
+                selected=receipt['selected'], promote=receipt['promote'],
+                test=receipt['after']['test'], prior=receipt['before']['test'])
+
+
 if __name__ == '__main__':
     path = ROOT / 'training/net_065.ipynb'
     path.write_text(json.dumps(notebook(), ensure_ascii=False, indent=1) + '\n',

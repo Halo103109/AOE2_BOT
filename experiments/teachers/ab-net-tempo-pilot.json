@@ -1,0 +1,682 @@
+{
+  "source_commit": "eeb684a7a3c7be5d7b9498f06872a566036da0f7",
+  "input_profile": "work-v1",
+  "map": "open",
+  "strategies": [
+    "boom",
+    "rush"
+  ],
+  "workers": {
+    "boom": [
+      20,
+      32,
+      60,
+      108
+    ],
+    "rush": [
+      20,
+      30,
+      50,
+      92
+    ]
+  },
+  "split": "exploratory",
+  "cases": {
+    "ab-core-060": {
+      "reference": {
+        "seed": 17,
+        "hz": 2,
+        "fingerprint": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+        "checkpoints": [
+          {
+            "world_ms": 469873,
+            "tick": 939,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 0,
+                "civilian_population": 16,
+                "military_population": 1,
+                "villagers_created": 16,
+                "food_total": 786,
+                "wood_total": 453,
+                "gold_total": 0,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 0,
+                "civilian_population": 12,
+                "military_population": 1,
+                "villagers_created": 12,
+                "food_total": 606,
+                "wood_total": 413,
+                "gold_total": 0,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 960135,
+            "tick": 1920,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 1,
+                "civilian_population": 24,
+                "military_population": 0,
+                "villagers_created": 25,
+                "food_total": 2221,
+                "wood_total": 1363,
+                "gold_total": 288,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 1,
+                "civilian_population": 18,
+                "military_population": 2,
+                "villagers_created": 18,
+                "food_total": 1404,
+                "wood_total": 1063,
+                "gold_total": 170,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 1449856,
+            "tick": 2899,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 30,
+                "military_population": 6,
+                "villagers_created": 33,
+                "food_total": 3901,
+                "wood_total": 2603,
+                "gold_total": 1101,
+                "stone_total": 40
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 19,
+                "military_population": 2,
+                "villagers_created": 19,
+                "food_total": 3084,
+                "wood_total": 2193,
+                "gold_total": 730,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 1939660,
+            "tick": 3879,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 33,
+                "military_population": 6,
+                "villagers_created": 44,
+                "food_total": 5912,
+                "wood_total": 3999,
+                "gold_total": 2407,
+                "stone_total": 190
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 12,
+                "military_population": 1,
+                "villagers_created": 24,
+                "food_total": 3617,
+                "wood_total": 2663,
+                "gold_total": 1059,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 2431469,
+            "tick": 4862,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 28,
+                "military_population": 7,
+                "villagers_created": 56,
+                "food_total": 7992,
+                "wood_total": 5349,
+                "gold_total": 3483,
+                "stone_total": 330
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 6,
+                "military_population": 0,
+                "villagers_created": 24,
+                "food_total": 3766,
+                "wood_total": 2790,
+                "gold_total": 1154,
+                "stone_total": 0
+              }
+            ]
+          }
+        ],
+        "missing_after_end": 0,
+        "mae": {
+          "food_per_min": 325.1770934697429,
+          "wood_per_min": 295.43956735923086,
+          "gold_per_min": 103.65502610725807,
+          "stone_per_min": 29.78998368140749,
+          "villagers_created_per_min": 2.612501591698625,
+          "military_population_net_per_min": 1.191560439037655,
+          "kills_per_min": null,
+          "losses_per_min": null
+        }
+      },
+      "adjusted": {
+        "seed": 17,
+        "hz": 2,
+        "fingerprint": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+        "checkpoints": [
+          {
+            "world_ms": 469873,
+            "tick": 939,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 0,
+                "civilian_population": 19,
+                "military_population": 1,
+                "villagers_created": 19,
+                "food_total": 786,
+                "wood_total": 453,
+                "gold_total": 0,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 0,
+                "civilian_population": 19,
+                "military_population": 2,
+                "villagers_created": 19,
+                "food_total": 741,
+                "wood_total": 403,
+                "gold_total": 0,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 960135,
+            "tick": 1920,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 1,
+                "civilian_population": 29,
+                "military_population": 1,
+                "villagers_created": 29,
+                "food_total": 2520,
+                "wood_total": 1533,
+                "gold_total": 217,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 1,
+                "civilian_population": 27,
+                "military_population": 1,
+                "villagers_created": 27,
+                "food_total": 2454,
+                "wood_total": 1463,
+                "gold_total": 230,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 1449856,
+            "tick": 2899,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 38,
+                "military_population": 6,
+                "villagers_created": 39,
+                "food_total": 4684,
+                "wood_total": 3163,
+                "gold_total": 1310,
+                "stone_total": 40
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 37,
+                "military_population": 2,
+                "villagers_created": 38,
+                "food_total": 4839,
+                "wood_total": 3173,
+                "gold_total": 1097,
+                "stone_total": 60
+              }
+            ]
+          },
+          {
+            "world_ms": 1939660,
+            "tick": 3879,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 45,
+                "military_population": 4,
+                "villagers_created": 57,
+                "food_total": 7189,
+                "wood_total": 4729,
+                "gold_total": 2747,
+                "stone_total": 240
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 14,
+                "military_population": 0,
+                "villagers_created": 56,
+                "food_total": 6623,
+                "wood_total": 4189,
+                "gold_total": 1692,
+                "stone_total": 127
+              }
+            ]
+          },
+          {
+            "world_ms": 2431469,
+            "tick": 4862,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 30,
+                "military_population": 6,
+                "villagers_created": 83,
+                "food_total": 9544,
+                "wood_total": 6309,
+                "gold_total": 3493,
+                "stone_total": 390
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 9,
+                "military_population": 2,
+                "villagers_created": 74,
+                "food_total": 6988,
+                "wood_total": 4200,
+                "gold_total": 1812,
+                "stone_total": 127
+              }
+            ]
+          }
+        ],
+        "missing_after_end": 0,
+        "mae": {
+          "food_per_min": 280.6450462299995,
+          "wood_per_min": 259.0093144406868,
+          "gold_per_min": 102.80903791966671,
+          "stone_per_min": 28.764843067731036,
+          "villagers_created_per_min": 1.5885903831494212,
+          "military_population_net_per_min": 1.0999171589818975,
+          "kills_per_min": null,
+          "losses_per_min": null
+        }
+      }
+    },
+    "ab-net-064": {
+      "reference": {
+        "seed": 17,
+        "hz": 2,
+        "fingerprint": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+        "checkpoints": [
+          {
+            "world_ms": 443852,
+            "tick": 887,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 0,
+                "civilian_population": 16,
+                "military_population": 1,
+                "villagers_created": 16,
+                "food_total": 726,
+                "wood_total": 403,
+                "gold_total": 0,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 0,
+                "civilian_population": 12,
+                "military_population": 1,
+                "villagers_created": 12,
+                "food_total": 596,
+                "wood_total": 383,
+                "gold_total": 0,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 934464,
+            "tick": 1868,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 1,
+                "civilian_population": 24,
+                "military_population": 0,
+                "villagers_created": 25,
+                "food_total": 2167,
+                "wood_total": 1323,
+                "gold_total": 237,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 1,
+                "civilian_population": 18,
+                "military_population": 2,
+                "villagers_created": 18,
+                "food_total": 1404,
+                "wood_total": 1003,
+                "gold_total": 140,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 1424924,
+            "tick": 2849,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 29,
+                "military_population": 6,
+                "villagers_created": 32,
+                "food_total": 3821,
+                "wood_total": 2513,
+                "gold_total": 1041,
+                "stone_total": 30
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 18,
+                "military_population": 2,
+                "villagers_created": 18,
+                "food_total": 3014,
+                "wood_total": 2143,
+                "gold_total": 690,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 1915039,
+            "tick": 3830,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 33,
+                "military_population": 6,
+                "villagers_created": 43,
+                "food_total": 5797,
+                "wood_total": 3949,
+                "gold_total": 2347,
+                "stone_total": 180
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 12,
+                "military_population": 0,
+                "villagers_created": 24,
+                "food_total": 3597,
+                "wood_total": 2653,
+                "gold_total": 1049,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 2404787,
+            "tick": 4809,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 28,
+                "military_population": 7,
+                "villagers_created": 54,
+                "food_total": 7857,
+                "wood_total": 5269,
+                "gold_total": 3483,
+                "stone_total": 330
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 6,
+                "military_population": 0,
+                "villagers_created": 24,
+                "food_total": 3766,
+                "wood_total": 2790,
+                "gold_total": 1154,
+                "stone_total": 0
+              }
+            ]
+          }
+        ],
+        "missing_after_end": 0,
+        "mae": {
+          "food_per_min": 271.4546793049448,
+          "wood_per_min": 274.5461516579504,
+          "gold_per_min": 114.47295013818696,
+          "stone_per_min": 33.96466129268446,
+          "villagers_created_per_min": 2.250124852684645,
+          "military_population_net_per_min": 1.499563565442333,
+          "kills_per_min": null,
+          "losses_per_min": null
+        }
+      },
+      "adjusted": {
+        "seed": 17,
+        "hz": 2,
+        "fingerprint": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+        "checkpoints": [
+          {
+            "world_ms": 443852,
+            "tick": 887,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 0,
+                "civilian_population": 18,
+                "military_population": 1,
+                "villagers_created": 18,
+                "food_total": 726,
+                "wood_total": 403,
+                "gold_total": 0,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 0,
+                "civilian_population": 18,
+                "military_population": 2,
+                "villagers_created": 18,
+                "food_total": 666,
+                "wood_total": 363,
+                "gold_total": 0,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 934464,
+            "tick": 1868,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 1,
+                "civilian_population": 28,
+                "military_population": 0,
+                "villagers_created": 28,
+                "food_total": 2488,
+                "wood_total": 1463,
+                "gold_total": 175,
+                "stone_total": 0
+              },
+              {
+                "slot": 2,
+                "age": 1,
+                "civilian_population": 27,
+                "military_population": 1,
+                "villagers_created": 27,
+                "food_total": 2309,
+                "wood_total": 1383,
+                "gold_total": 190,
+                "stone_total": 0
+              }
+            ]
+          },
+          {
+            "world_ms": 1424924,
+            "tick": 2849,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 37,
+                "military_population": 6,
+                "villagers_created": 38,
+                "food_total": 4574,
+                "wood_total": 3093,
+                "gold_total": 1230,
+                "stone_total": 40
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 37,
+                "military_population": 1,
+                "villagers_created": 37,
+                "food_total": 4729,
+                "wood_total": 3083,
+                "gold_total": 1047,
+                "stone_total": 50
+              }
+            ]
+          },
+          {
+            "world_ms": 1915039,
+            "tick": 3830,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 46,
+                "military_population": 6,
+                "villagers_created": 56,
+                "food_total": 7049,
+                "wood_total": 4639,
+                "gold_total": 2707,
+                "stone_total": 230
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 13,
+                "military_population": 1,
+                "villagers_created": 55,
+                "food_total": 6583,
+                "wood_total": 4189,
+                "gold_total": 1692,
+                "stone_total": 127
+              }
+            ]
+          },
+          {
+            "world_ms": 2404787,
+            "tick": 4809,
+            "source": "sim",
+            "players": [
+              {
+                "slot": 1,
+                "age": 2,
+                "civilian_population": 31,
+                "military_population": 4,
+                "villagers_created": 81,
+                "food_total": 9434,
+                "wood_total": 6229,
+                "gold_total": 3493,
+                "stone_total": 380
+              },
+              {
+                "slot": 2,
+                "age": 2,
+                "civilian_population": 11,
+                "military_population": 2,
+                "villagers_created": 73,
+                "food_total": 6988,
+                "wood_total": 4200,
+                "gold_total": 1802,
+                "stone_total": 127
+              }
+            ]
+          }
+        ],
+        "missing_after_end": 0,
+        "mae": {
+          "food_per_min": 220.9931606569146,
+          "wood_per_min": 239.51590945321863,
+          "gold_per_min": 109.64712686832254,
+          "stone_per_min": 35.448360955875565,
+          "villagers_created_per_min": 1.2399712668415588,
+          "military_population_net_per_min": 1.56078855476586,
+          "kills_per_min": null,
+          "losses_per_min": null
+        }
+      }
+    }
+  }
+}

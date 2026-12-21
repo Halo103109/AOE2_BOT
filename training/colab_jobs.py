@@ -24,6 +24,9 @@ def jobs():
 
 def prepare(job):
     """Create a notebook for the existing CUDA trainer, with matching pilot and resume settings."""
+    if job['id'] == 'net-065':
+        from tools.net_rank_job import notebook as build_rank
+        return build_rank()
     if job['id'] == 'net-064':
         from tools.net_notebook import notebook as build_net
         return build_net()
@@ -132,7 +135,10 @@ def main():
             parser.error('choose a Colab job')
         while True:
             try:
-                if job and job['id'] == 'net-064':
+                if job and job['id'] == 'net-065':
+                    from tools.net_rank_job import status as rank_status
+                    info = rank_status(args.status)
+                elif job and job['id'] == 'net-064':
                     from tools.net_notebook import status as net_status
                     info = net_status(args.status)
                 elif job and 'seeds' in job:

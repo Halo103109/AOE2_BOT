@@ -5,7 +5,9 @@ import unittest
 import numpy as np
 
 from training import net_data as orig, net_rank as rank
-from tools.net_rank_job import ROOT, cells, notebook
+from tools.net_rank_job import ROOT, cells, notebook, status
+from tempfile import TemporaryDirectory
+from pathlib import Path
 
 
 class Ranking(unittest.TestCase):
@@ -51,6 +53,13 @@ class Ranking(unittest.TestCase):
         for key in ok['test']:
             self.assertFalse(rank.promote(before, dict(ok, test=dict(ok['test'], **{key: 5.}))))
         self.assertFalse(rank.promote(before, dict(ok, old_test={'full': 2.01})))
+
+    def test_missing_and_unverified_run(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertEqual(status(base)['phase'], 'incomplete')
+            (base / 'summary.json').write_bytes(b'placeholder')
+            self.assertEqual(status(base / 'summary.json')['phase'], 'unverified')
 
     def test_notebook_and_parent(self):
         self.assertEqual(notebook(), json.loads((ROOT / 'training/net_065.ipynb').read_bytes()))
