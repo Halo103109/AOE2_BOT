@@ -22,14 +22,14 @@ COUNTERS = {
 }
 
 
-def _blocks(data, tick):
+def _blocks(data, tick, *, row=ROW):
     # ABI for this pinned base. Goals 8 through 13 include _true_, loop count,
     # interval, previous and current clock. Require agreement with world time.
     for high in {tick >> 16, max(0, tick - 3000) >> 16}:
         for m in re.finditer(re.escape(struct.pack('<H', high)), data):
             base = m.start() - 2 - 4 * 13
             start = base + 12000 * 4
-            if base < 0 or start + ROW.size > len(data):
+            if base < 0 or start + max(row.size, 12) > len(data):
                 continue
             now = struct.unpack_from('<i', data, base + 13 * 4)[0]
             if not max(1, tick - 3000) <= now <= tick:
@@ -39,7 +39,7 @@ def _blocks(data, tick):
                 continue
             sec = struct.unpack_from('<i', data, start + 8)[0]
             if 0 <= sec <= tick // 1000 and abs(sec * 1000 - now) < 2000:
-                yield ROW.unpack_from(data, start)
+                yield row.unpack_from(data, start)
 
 
 def _summarize(g, slot, seats, model):
