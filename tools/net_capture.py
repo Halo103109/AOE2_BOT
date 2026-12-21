@@ -4,14 +4,16 @@ No replay, game process, other AI's actions, input paths or player labels
 appear in the result. The log may be unavailable. An order is not a spawn.
 """
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
 import struct
 
-from tools import net_decode, net_link, net_per as p, save_snapshot as save
+from tools import net_decode, net_emit, net_link, net_per as p, save_snapshot as save
 
 ROW = struct.Struct('<71i')
+WIDE_LABEL = 'AB-NetC 0.6.6'
 COUNTERS = {
     'visits': p.VISITS, 'in_age': p.IN_AGE, 'target_checks': p.HAS_TARGET,
     'missed': p.MISSED, 'calls': p.CALLS, 'eligible': p.ELIGIBLE,
@@ -104,10 +106,36 @@ def _composition(data, cp):
                 row['map_base_ids'] = counts
 
 
-def capture(path, *, slot, model, initial=False, land=False):
+def read_wide(path):
+    """Read the promoted 12x32 AB-NetC model verified against ab-net-066-train.json."""
+    train = net_link.ROOT / 'experiments/teachers/ab-net-066-train.json'
+    receipt = json.loads(train.read_bytes())
+    if not isinstance(receipt, dict) or receipt.get('promote') is not True:
+        raise ValueError('wide model is not promoted')
+    files = receipt.get('files')
+    expected = files.get('model.json') if isinstance(files, dict) else None
+    if not isinstance(expected, str):
+        raise ValueError('missing wide model digest')
+    raw = Path(path).read_bytes()
+    if sha256(raw).hexdigest() != expected:
+        raise ValueError('unexpected wide model bytes')
+    model = json.loads(raw)
+    if net_emit.validate(model) != (12, 32):
+        raise ValueError('unexpected wide architecture')
+    return model
+
+
+def capture(path, *, slot, model, initial=False, land=False, wide=False):
     """Inspect a pinned AB-Net package. Initial trial only detects a skipped probe."""
+    if initial and wide:
+        raise ValueError('initial and wide cannot be combined')
     data = save._load(path)
-    label = 'AB-Net 0.6.4' if initial else f'{net_link.NAME} {net_link.VERSION}'
+    if initial:
+        label = 'AB-Net 0.6.4'
+    elif wide:
+        label = WIDE_LABEL
+    else:
+        label = f'{net_link.NAME} {net_link.VERSION}'
     cp = save._snapshot(data, expected_ai=(slot, label))
     if land:
         _composition(data, cp)
@@ -128,13 +156,24 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('save', type=Path)
     parser.add_argument('--slot', type=int, required=True)
-    parser.add_argument('--initial', action='store_true', help='only for the first 0.6.4 build')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--initial', action='store_true', help='only for the first 0.6.4 build')
+    mode.add_argument('--wide', action='store_true', help='only for the wide 0.6.6 build')
     parser.add_argument('--land', action='store_true', help='120x120 full-map line counts')
-    parser.add_argument('--model', type=Path, default=net_link.MODEL)
+    parser.add_argument('--model', type=Path, default=None)
     args = parser.parse_args(argv)
     try:
-        model = None if args.initial else net_link.read_model(args.model)
-        row = capture(args.save, slot=args.slot, model=model, initial=args.initial, land=args.land)
+        if args.initial:
+            model = None
+        elif args.wide:
+            model_path = (args.model if args.model is not None
+                          else net_link.ROOT / 'data/training/ab-net-066-v1/model.json')
+            model = read_wide(model_path)
+        else:
+            model_path = args.model if args.model is not None else net_link.MODEL
+            model = net_link.read_model(model_path)
+        row = capture(args.save, slot=args.slot, model=model,
+                      initial=args.initial, land=args.land, wide=args.wide)
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     print(json.dumps(row, allow_nan=False))
