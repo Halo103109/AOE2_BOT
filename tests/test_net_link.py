@@ -1,0 +1,132 @@
+from collections import defaultdict
+from itertools import permutations
+import json
+from pathlib import Path
+import unittest
+
+from tools import learned_priority as q, native_inventory, net_decode, net_emit
+from tools import net_link as link, net_per as p
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL = dict(w1=[[1] + [0] * 11], b1=[-1], w2=[[2], [-1], [3], [0]], b2=[0] * 4)
+
+
+def parse(text):
+    parts = []
+    for chunk in text.split('(defrule\n')[1:]:
+        facts, actions = chunk.strip()[:-1].split('=>')
+        parts.append((facts.strip().splitlines(), actions.strip().splitlines()))
+    return parts
+
+
+DECISION, ORDER, INIT = (parse(t) for t in (p.decide(), p.observe_order(), p.bootstrap(MODEL)))
+
+
+def execute(parts, goals, available=(), reply=True):
+    """Small interpreter for the generated queue and self-test, no base script."""
+    g = goals
+    def fact(expr):
+        name, *args = expr.strip().strip('()').split()
+        if name == 'true':
+            return True
+        if name in ('up-train-site-ready', 'up-can-train'):
+            return int(args[-1]) in available
+        assert name == 'up-compare-goal', name
+        lhs, op, rhs = args
+        a, b = g[int(lhs)], g[int(rhs)] if op[0] == 'g' else int(rhs)
+        return {'==': a == b, '!=': a != b, '>': a > b, '<': a < b, '>=': a >= b}[op[2:]]
+    for checks, ops in parts:
+        if all(fact(expr) for expr in checks):
+            for expr in ops:
+                name, *args = expr.strip().strip('()').split()
+                if name == 'up-jump-direct':
+                    return args[-1]
+                if name == 'up-get-fact':
+                    g[int(args[-1])] = 10 if args[0] == 'game-time' else 2
+                elif name == 'up-modify-goal':
+                    dest, op, arg = args
+                    d = int(dest)
+                    x = g[int(arg)] if op[0] == 'g' else int(arg)
+                    g[d] = {'=': x, '+': g[d] + x, '*': g[d] * x}[op[2:]]
+                elif name == 'xs-script-call':
+                    if args[0] == '"abNet"' and reply and g[p.ACK] == 1:
+                        g.update(zip(p.SCORES, net_decode.score(MODEL, [g[i] for i in p.INPUTS])))
+                        g[p.ACK] = 2
+                    else:
+                        assert args[0] == '"abRecord"' or not reply
+                else:
+                    assert name == 'up-chat-data-to-all', name
+    raise AssertionError('fell through into next function')
+
+
+def records(goals):
+    return [tuple(goals[c + i] for c in q.COLUMNS) for i in range(16)]
+
+
+class PerBridge(unittest.TestCase):
+    def test_self_test_and_failure_latch(self):
+        for ok in (False, True):
+            g = defaultdict(int)
+            self.assertEqual(execute(INIT, g, reply=ok), '_fcn_script_body_')
+            self.assertEqual(g[p.HEALTH], 1 if ok else -1)
+            self.assertEqual(execute(INIT, g), '_fcn_script_body_')
+            self.assertEqual(g[p.HEALTH], 1 if ok else -1)
+        text = p.collect()
+        self.assertLess(text.index(p.eq(p.HEALTH, 1, '!=')), text.index('xs-script-call'))
+        self.assertLess(text.index(p.eq(p.SEEN, 0)), text.index('xs-script-call'))
+        self.assertIn(p.eq(p.ACK, 2, '!='), text)
+        self.assertIn('(up-modify-sn sn-target-player g:= 12004)', text)
+
+    def test_all_unit_orders_mask_and_ties(self):
+        for ids in permutations(p.UNITS):
+            for bits in range(16):
+                g = defaultdict(int, {p.FIRST: -1, p.WIN: -1, p.BEST: -500000000,
+                                      p.INPUTS[-1]: 8, p.ACK: 2})
+                scores = [6, 6, -2, 11]
+                g.update(zip(p.SCORES, scores))
+                legal = [u for j, u in enumerate(p.UNITS) if bits & (1 << j)]
+                for i, unit in zip((15, 10, 5, 0), ids):
+                    for c, value in zip(q.COLUMNS, (unit, i - 3, -1 if i == 15 else 1 + i)):
+                        g[c + i] = value
+                before = records(g)
+                options = [i for i in (10, 5, 0) if before[i][0] in legal]
+                self.assertEqual(execute(DECISION, g, legal), '6777')
+                if options:
+                    top = options[0]
+                    win = max(options, key=lambda i: scores[p.UNITS.index(before[i][0])])
+                    self.assertEqual((g[p.FIRST], g[p.WIN]), (top, win))
+                    before[top], before[win] = before[win], before[top]
+                    self.assertEqual(g[p.WANT], before[top][0])
+                    self.assertEqual(g[p.CHANGED], int(top != win))
+                self.assertEqual(g[p.ARMED], int(bool(options)))
+                self.assertEqual(records(g), before)
+
+    def test_issue_needs_matching_return(self):
+        for index, unit, result, moved in ((5, 7, 1, 1), (6, 7, 1, 1), (5, 38, 1, 1),
+                                           (5, 7, 0, 1), (5, 7, 1, 0)):
+            g = defaultdict(int, {p.ARMED: 1, p.FIRST: 5, p.WANT: 7, p.CHANGED: moved,
+                                  40: index, 84: unit, 15861: result})
+            self.assertEqual(execute(ORDER, g), '6782')
+            self.assertEqual(execute(ORDER, g), '6782')
+            self.assertEqual(g[p.ISSUED], int(index == 5 and unit == 7 and result and moved))
+
+    def test_base_offsets_and_no_new_orders(self):
+        body, addr = link.extension(MODEL)
+        self.assertEqual(addr[0], 8716)
+        self.assertEqual(native_inventory.checked(body)['footprints']['direct_orders'], 0)
+        fake = b'\r\n'.join((link.START, link.base.OLD_ID,
+                              p.RETURN.encode(), link.base.ANCHOR, link.ORDER, link.base.END))
+        self.assertEqual(link.patch(link.patch(fake, MODEL), MODEL, reverse=True), fake)
+        with self.assertRaises(ValueError):
+            link.patch(fake.replace(link.ORDER, b''), MODEL)
+        self.assertEqual(net_decode.decode(net_emit.render(MODEL)), MODEL)
+        self.assertIn('xsCreateFile(true)', p.logger())
+        self.assertNotIn('xsRead', p.logger())
+
+    def test_actual_release_if_available(self):
+        if not (link.SOURCE.exists() and link.MODEL.exists()):
+            self.skipTest('local source and weights needed')
+        model = link.read_model(link.MODEL)
+        blob = link.assemble(link.SOURCE.read_bytes(), model)
+        release = link.receipt(blob, model)
+        self.assertEqual(release, json.loads(link.LOCK.read_bytes()))
