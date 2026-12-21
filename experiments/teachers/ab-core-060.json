@@ -1,0 +1,39 @@
+{
+  "schema": "aoe2.native-core.v1",
+  "name": "AB-Core",
+  "version": "0.6.0",
+  "mod": "AOE2_BOT-Core-060",
+  "builder": "da13a7413e017d31bdb681a2df7f3f78f1c1c450",
+  "global_options": {
+    "EnableEcoMicro": 1,
+    "EnableSoilderMicro": 1,
+    "EnableDefenceMicro": 1,
+    "EnableScoutMicro": 1,
+    "EcoReassignment::reassignFarWalkers": 1,
+    "EcoReassignment::reassignDangerousGatherers": 1
+  },
+  "options": {
+    "Defence::RETREAT_MIN_ENEMY_UNITS_LOW": 2,
+    "Defence::RETREAT_MIN_ENEMY_UNITS_HIGH": 4,
+    "Defence::KILL_RAM_AVOID_ENEMY_DIST": 9,
+    "Defence::KILL_RAM_VILLAGER_DIST": 10,
+    "Defence::ATTACK_SIEGE_VILLAGER_DIST": 12,
+    "Defence::ATTACK_SIEGE_VILLAGER_DIST_HIGH_PRIORITY": 17,
+    "Defence::MAX_SEIGE_REPAIRER_DIST": 12
+  },
+  "openings": {
+    "ff-arabia-archer": {
+      "E14": ["6 class-archery", "4 class-archery"],
+      "E15": ["14 class-archery", "10 class-archery"]
+    },
+    "fc-arabia-knight": {
+      "C12": [44, 40],
+      "D18": [250, 200]
+    },
+    "ff-islands-galley": {
+      "B4": [7, 6],
+      "E11": ["blacksmith, 10 class-warship", "blacksmith, 7 class-warship"]
+    }
+  },
+  "zip_sha256": "57575ef351f1a19fcfbee71795cd3675c5a861059f83b44f4b78b1b108bf0ba8"
+}
