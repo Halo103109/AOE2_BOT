@@ -222,3 +222,5 @@
 {"date": "2026-12-22", "id": "NET-20", "state": "review", "note": "已追到真实出兵请求与回执。旧建筑 Y 读到复用后的距离阈值，撤回两路战术距离判断，等待重测。", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-21", "state": "done", "note": "在底座复用前保存坐标，用地块独立校验。4,800 组合通过覆盖旧 Y 的回归，旧包不变。", "evidence": "docs/net-raid.md"}
 {"date": "2026-12-22", "id": "NET-23", "state": "doing", "note": "冻结配对方案与 69 食物下限。首批订单模拟和经济排程同步推进。", "evidence": "docs/net-early.md"}
+{"date": "2026-12-22", "id": "NET-20", "state": "review", "note": "AB-NetF 42:20 胜官方极限，5 笔改令均有回执。建筑距离失真，战术网络待 0.6.9b 实测。", "evidence": "docs/net-raid.md"}
+{"date": "2026-12-22", "id": "NET-22", "state": "doing", "note": "修正版 XS Check 通过，旧日志已隔离。将核对建筑、村民、训练许可和两路决策。", "evidence": "docs/net-raid.md"}
