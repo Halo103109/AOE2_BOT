@@ -1,0 +1,28 @@
+{
+  "attacking_types": 120,
+  "ballistics": 42,
+  "build": 188329,
+  "calibrated": false,
+  "catalog_sha256": "3cc8a95b82662a4e61bab87f6c564c5332d0b6fa9beda947104b5301e9a73b7e",
+  "civilizations": 56,
+  "delay": {
+    "explicit_zero": 45,
+    "nonzero": 59,
+    "unknown": 16
+  },
+  "excluded": 146,
+  "fingerprint": "cbefa8024c398bab936547d7f554dfc9beec48431e8ffc9849f5164749387d9e",
+  "index_sha256": "998d35afb0e6b18588699e6ddf9d795904c2ed6e45fab3fd3cbc05a6b36d7423",
+  "projectiles": {
+    "ground": 6,
+    "line": 56,
+    "pierce": 2
+  },
+  "rules_sha256": "57b17bd66fa1f9faf58f5f76f944083a41772ed3c5f6e36010de82960874e4b6",
+  "source_sha256": "e606e3904b3a648214a9828cfbf596ae5aa8f0df1e23adc6d17c13e7339b6fd7",
+  "splash": 8,
+  "systems_sha256": "217dc466486361b1127d09d6a5ceba499e8cffaebda9847a763158fa5df06412",
+  "techs": 113,
+  "thumb_ring": 29,
+  "types": 142
+}

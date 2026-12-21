@@ -109,11 +109,13 @@ def render(plan, events, root=ROOT):
     if 'CORE-11' in tasks:
         first = next((i for i, line in enumerate(lines) if line == '## 当前可推进的工作'), len(lines))
         lines[first:first] = [
-            '**当前主线**　[AB-Core 0.6.0 对官方极限首胜](docs/native-core-060-results.md)。先完善模拟环境，再安排并行训练。保留无人格版对照，'
+            '**当前主线**　[AB-Core 0.6.0 对官方极限首胜](docs/native-core-060-results.md)。保留无人格版对照，推进 NET-01 至 NET-03。小型神经网络在 Colab 训练，导出到 XS 推理，PER 校验后交给原生生产循环。目标是实测一局。'
             '用[纯 PER 学习版](docs/learned-core.md)核对[XS 候选](docs/xs-core.md)的决策与[规则预算](docs/ab-core-rules.md)。'
             '[五个模仿网络](docs/xs-neural-study.md)仅离线研究，学习版实机效果待验。', '',
             '**模拟器进度**　0.6.7 验收通用整局功能，0.6.8 单列[本机数值核对](docs/sim-numeric.md)。'
-            '0.6.9 [独立交付模拟器](docs/project-data.md)。无人格通用版的[首批模仿技能](docs/imitation-skills.md)'
+            '0.6.9 [独立交付模拟器](docs/project-data.md)，0.6.10 [精细战斗与待校准项](docs/sim-improvements.md)。'
+            '转兵、建房和攻城观察见[首场记录](docs/native-core-060-results.md#后续安排)，专项改动暂缓。'
+            '无人格通用版的[首批模仿技能](docs/imitation-skills.md)'
             '和[策略复核](docs/apprentice-controls.md)单独记录。实机一致性另见 CAL、LAND 和 SEA。'
             '[功能范围和验证办法](docs/sim-completeness.md)。', '']
     for mode, name in MODES.items():

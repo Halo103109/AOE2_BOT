@@ -1,0 +1,57 @@
+{
+  "different": 82,
+  "header_differs": true,
+  "per_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+  "roles": {
+    "building": {
+      "different": 14,
+      "rules": 791,
+      "same": 777
+    },
+    "defense": {
+      "different": 9,
+      "rules": 800,
+      "same": 791
+    },
+    "economy": {
+      "different": 7,
+      "rules": 1603,
+      "same": 1596
+    },
+    "micro": {
+      "different": 0,
+      "rules": 2283,
+      "same": 2283
+    },
+    "movement": {
+      "different": 2,
+      "rules": 763,
+      "same": 761
+    },
+    "production": {
+      "different": 10,
+      "rules": 699,
+      "same": 689
+    },
+    "strategy": {
+      "different": 34,
+      "rules": 1055,
+      "same": 1021
+    },
+    "system": {
+      "different": 6,
+      "rules": 498,
+      "same": 492
+    },
+    "trade": {
+      "different": 0,
+      "rules": 223,
+      "same": 223
+    }
+  },
+  "rules": 8715,
+  "same": 8633,
+  "schema": "ab.stock-delta.v1",
+  "stock_per_sha256": "1a9bf14c948cd7ca716d8a1caeda61874c98d52eff5ee3dd278105db06f2fa84",
+  "version": "0.6.0"
+}

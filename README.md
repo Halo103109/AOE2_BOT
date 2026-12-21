@@ -4,13 +4,17 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
-**当前离线候选 · AB-Core-XS 0.6.2**　[三套 PPO 迁移与复现](docs/xs-core.md) · [五个神经网络的独立 XS 实验](docs/xs-neural-study.md)。生产评分迁入 XS，PER 从 8,953 条降至 8,867 条，余 1,133 条。新旧版在 13,403 组离线输入上决策一致。未安装、未跑实机。五个完整的模仿网络仅用于研究。
+**当前主线 · AB-Net 0.6.4**　训练小型生产网络，导出为静态 XS，让 PER 读取现场兵力、核实合法候选和处理回退。以一局实机区分网络计算、队列调整和下令。这三个环节的证据分开记录。见[逐版训练和实机观测](docs/per-xs-cycle.md)与 [NET-01 至 NET-03](ROADMAP.md)。
+
+**离线对照 · AB-Core-XS 0.6.2**　[三套 PPO 迁移与复现](docs/xs-core.md) · [五个神经网络的独立 XS 实验](docs/xs-neural-study.md)。生产评分迁入 XS，PER 从 8,953 条降至 8,867 条，余 1,133 条。新旧版在 13,403 组离线输入上决策一致。未安装、未跑实机。五个完整的模仿网络仅用于研究。
 
 **纯 PER 对照 · AB-Core-Learn 0.6.1**　[训练成果接入与验收](docs/learned-core.md) · [规则统计和两份独立评审](docs/ab-core-rules.md) · [原模型对反骑兵的反应](docs/learned-production-risks.md)。三套 PPO 给底座已有的候选兵种排序。骑兵模仿模型在受限情形下请求原生撤退。8,953 条规则，剩余 1,047 条。已验证本机构建及临时目录并存，未安装到真实游戏或验证实战。
 
-**固定对照 · 无人格版 AB-Core 0.6.0**　先把成熟的经济和战斗执行层用进真实对局。基于 [AI Strategy Builder](https://github.com/TMB-2197/aoe2-ai-strategy-builder) 的 Immortal 衍生框架，改了三套开局和七个防守参数。[阿拉伯首场实测](docs/native-core-060-results.md)用时 45:31，拜占庭镜像战胜官方极限。此局未启用训练模型，未换边。[构建、安装和实机检查](docs/native-core.md) · [策略差异](experiments/teachers/ab-core-060.json) · [哪些训练成果已进游戏](docs/learning-transfer.md)。游戏内只用静态脚本。作者对 Alpha 生成物有暂缓分发的说明，本仓库提供配方和构建工具，成品只留在本机。
+**固定对照 · 无人格版 AB-Core 0.6.0**　先把成熟的经济和战斗执行层用进真实对局。基于 [AI Strategy Builder](https://github.com/TMB-2197/aoe2-ai-strategy-builder) 的 Immortal 衍生框架，改了三套开局和七个防守参数。[阿拉伯首场实测](docs/native-core-060-results.md)用时 45:31，拜占庭镜像战胜官方极限。此局未启用训练模型，未换边。[默认底座对照](docs/native-core.md#和作者默认配置对照)中，8,715 条规则有 8,633 条同编号正文相同。[构建、安装和实机检查](docs/native-core.md) · [策略差异](experiments/teachers/ab-core-060.json) · [哪些训练成果已进游戏](docs/learning-transfer.md)。游戏内只用静态脚本。作者对 Alpha 生成物有暂缓分发的说明，本仓库提供配方和构建工具，成品只留在本机。
 
 **通用 AI 训练**　[五项模仿的留出表现](docs/apprentice-results.md) · [骑兵追击和冲车让路的独立复测](docs/apprentice-followup.md)。原实验只评估离线策略。后续候选版使用了其中一项骑兵判断。
+
+**独立模拟器 0.6.10**　[精细战斗配置与实测边界](docs/sim-improvements.md)覆盖时序、移动命中、范围伤害、齐射和光环。旧训练使用原先固定的子模块。新功能在独立仓库运行，实机校准另排。
 
 **首次运行模拟对局**　使用 Git 下载主仓库和已验证的模拟器版本。已克隆主仓库的用户在项目目录运行 `git submodule update --init -- sim` 即可。下载静态模组无需安装模拟器。
 

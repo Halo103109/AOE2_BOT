@@ -1,0 +1,118 @@
+{
+  "dimensions": {
+    "directions": [
+      "still",
+      "toward",
+      "away",
+      "cross_a",
+      "cross_b"
+    ],
+    "gaps": [
+      1.5,
+      2.5,
+      3.5
+    ],
+    "hz": [
+      4,
+      10,
+      20
+    ],
+    "shooters": [
+      "archer",
+      "hand_cannoneer",
+      "skirmisher"
+    ]
+  },
+  "disagreements": {
+    "legacy": {
+      "by_hz": {
+        "10": 0,
+        "20": 0,
+        "4": 0
+      },
+      "total": 0
+    },
+    "swept": {
+      "by_hz": {
+        "10": 243,
+        "20": 243,
+        "4": 243
+      },
+      "total": 729
+    }
+  },
+  "inputs": {
+    "calibrated": false,
+    "directions_share_launch": true,
+    "files": 3,
+    "first_seed": 0,
+    "releases_per_mode": 32,
+    "rows": 27,
+    "rules": "95514f8a1d7b4049c8109f4c6c197150ff1719f184c678ccf2ae66365916dadc",
+    "schema": "sim.motion.v1",
+    "seed_range": [
+      0,
+      31
+    ],
+    "spread": 0.75,
+    "target": "knight"
+  },
+  "launch_groups": {
+    "directions_share_launch": true,
+    "independent_direction_launches": false,
+    "note": "Each direction reuses the same sampled launch. Counts across directions are dependent.",
+    "per_hz_per_mode": 288,
+    "per_row_per_mode": 32,
+    "total_per_mode": 864
+  },
+  "schema": "sim.direction_audit.v1",
+  "table": {
+    "columns": [
+      "shooter",
+      "gap",
+      "hz",
+      "accurate",
+      "legacy_still",
+      "legacy_toward",
+      "legacy_away",
+      "legacy_cross_a",
+      "legacy_cross_b",
+      "legacy_disagreements",
+      "swept_still",
+      "swept_toward",
+      "swept_away",
+      "swept_cross_a",
+      "swept_cross_b",
+      "swept_disagreements"
+    ],
+    "rows": [
+      ["archer", 1.5, 4, 24, 24, 24, 24, 24, 24, 0, 26, 26, 1, 2, 0, 27],
+      ["archer", 1.5, 10, 24, 24, 24, 24, 24, 24, 0, 26, 26, 1, 2, 0, 27],
+      ["archer", 1.5, 20, 24, 24, 24, 24, 24, 24, 0, 26, 26, 1, 2, 0, 27],
+      ["archer", 2.5, 4, 24, 24, 0, 0, 0, 0, 0, 25, 25, 1, 1, 0, 26],
+      ["archer", 2.5, 10, 24, 24, 0, 0, 0, 0, 0, 25, 25, 1, 1, 0, 26],
+      ["archer", 2.5, 20, 24, 24, 0, 0, 0, 0, 0, 25, 25, 1, 1, 0, 26],
+      ["archer", 3.5, 4, 24, 24, 0, 0, 0, 0, 0, 25, 25, 0, 0, 0, 25],
+      ["archer", 3.5, 10, 24, 24, 0, 0, 0, 0, 0, 25, 25, 0, 0, 0, 25],
+      ["archer", 3.5, 20, 24, 24, 0, 0, 0, 0, 0, 25, 25, 0, 0, 0, 25],
+      ["hand_cannoneer", 1.5, 4, 24, 24, 24, 24, 24, 24, 0, 26, 26, 1, 3, 0, 27],
+      ["hand_cannoneer", 1.5, 10, 24, 24, 24, 24, 24, 24, 0, 26, 26, 1, 3, 0, 27],
+      ["hand_cannoneer", 1.5, 20, 24, 24, 24, 24, 24, 24, 0, 26, 26, 1, 3, 0, 27],
+      ["hand_cannoneer", 2.5, 4, 24, 24, 0, 0, 0, 0, 0, 25, 25, 1, 1, 0, 26],
+      ["hand_cannoneer", 2.5, 10, 24, 24, 0, 0, 0, 0, 0, 25, 25, 1, 1, 0, 26],
+      ["hand_cannoneer", 2.5, 20, 24, 24, 0, 0, 0, 0, 0, 25, 25, 1, 1, 0, 26],
+      ["hand_cannoneer", 3.5, 4, 24, 24, 0, 0, 0, 0, 0, 25, 25, 0, 0, 0, 25],
+      ["hand_cannoneer", 3.5, 10, 24, 24, 0, 0, 0, 0, 0, 25, 25, 0, 0, 0, 25],
+      ["hand_cannoneer", 3.5, 20, 24, 24, 0, 0, 0, 0, 0, 25, 25, 0, 0, 0, 25],
+      ["skirmisher", 1.5, 4, 28, 28, 28, 28, 28, 28, 0, 29, 29, 0, 2, 0, 30],
+      ["skirmisher", 1.5, 10, 28, 28, 28, 28, 28, 28, 0, 29, 29, 0, 2, 0, 30],
+      ["skirmisher", 1.5, 20, 28, 28, 28, 28, 28, 28, 0, 29, 29, 0, 2, 0, 30],
+      ["skirmisher", 2.5, 4, 28, 28, 0, 0, 0, 0, 0, 28, 28, 0, 1, 0, 29],
+      ["skirmisher", 2.5, 10, 28, 28, 0, 0, 0, 0, 0, 28, 28, 0, 1, 0, 29],
+      ["skirmisher", 2.5, 20, 28, 28, 0, 0, 0, 0, 0, 28, 28, 0, 1, 0, 29],
+      ["skirmisher", 3.5, 4, 28, 28, 0, 0, 0, 0, 0, 28, 28, 0, 0, 0, 28],
+      ["skirmisher", 3.5, 10, 28, 28, 0, 0, 0, 0, 0, 28, 28, 0, 0, 0, 28],
+      ["skirmisher", 3.5, 20, 28, 28, 0, 0, 0, 0, 0, 28, 28, 0, 0, 0, 28]
+    ]
+  }
+}
