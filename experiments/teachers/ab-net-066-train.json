@@ -1,0 +1,401 @@
+{
+  "after": {
+    "old_test": {
+      "exact": 7790,
+      "full": 7.6538,
+      "n": 8192,
+      "objective": 5.459258,
+      "range_pair": 4.973022,
+      "subsets": 4.605105
+    },
+    "prior_test": {
+      "exact": 7879,
+      "full": 6.9536,
+      "n": 8192,
+      "objective": 4.857775,
+      "range_pair": 3.401978,
+      "subsets": 4.537761
+    },
+    "probes": {
+      "exact": 9,
+      "full": 0.0,
+      "n": 9,
+      "objective": 0.0,
+      "range_pair": 0.0,
+      "subsets": 0.0
+    },
+    "test": {
+      "exact": 15710,
+      "full": 7.5516,
+      "n": 16384,
+      "objective": 5.328305,
+      "range_pair": 4.163147,
+      "subsets": 4.799236
+    },
+    "valid": {
+      "exact": 15774,
+      "full": 6.2994,
+      "n": 16384,
+      "objective": 4.6483,
+      "range_pair": 3.95105,
+      "subsets": 4.171376
+    }
+  },
+  "before": {
+    "old_test": {
+      "exact": 7771,
+      "full": 9.3783,
+      "n": 8192,
+      "objective": 6.759069,
+      "range_pair": 4.249756,
+      "subsets": 6.70411
+    },
+    "prior_test": {
+      "exact": 7760,
+      "full": 13.3031,
+      "n": 8192,
+      "objective": 8.312385,
+      "range_pair": 3.221191,
+      "subsets": 8.362624
+    },
+    "probes": {
+      "exact": 9,
+      "full": 0.0,
+      "n": 9,
+      "objective": 0.0,
+      "range_pair": 0.0,
+      "subsets": 0.0
+    },
+    "test": {
+      "exact": 15566,
+      "full": 12.0089,
+      "n": 16384,
+      "objective": 8.082551,
+      "range_pair": 4.415955,
+      "subsets": 7.952674
+    },
+    "valid": {
+      "exact": 15599,
+      "full": 11.5552,
+      "n": 16384,
+      "objective": 7.891243,
+      "range_pair": 4.352356,
+      "subsets": 7.828708
+    }
+  },
+  "best": [
+    {
+      "arm": "control24",
+      "seed": 17,
+      "step": 2000,
+      "valid": {
+        "exact": 15596,
+        "full": 9.2,
+        "n": 16384,
+        "objective": 6.750036,
+        "range_pair": 5.050476,
+        "subsets": 6.374835
+      }
+    },
+    {
+      "arm": "control24",
+      "seed": 41,
+      "step": 1800,
+      "valid": {
+        "exact": 15676,
+        "full": 9.6314,
+        "n": 16384,
+        "objective": 6.503641,
+        "range_pair": 3.900085,
+        "subsets": 6.24154
+      }
+    },
+    {
+      "arm": "control24",
+      "seed": 73,
+      "step": 2400,
+      "valid": {
+        "exact": 15698,
+        "full": 7.8729,
+        "n": 16384,
+        "objective": 5.653922,
+        "range_pair": 3.959167,
+        "subsets": 5.391811
+      }
+    },
+    {
+      "arm": "wide32",
+      "seed": 17,
+      "step": 600,
+      "valid": {
+        "exact": 15618,
+        "full": 8.9296,
+        "n": 16384,
+        "objective": 6.141951,
+        "range_pair": 3.705688,
+        "subsets": 5.966259
+      }
+    },
+    {
+      "arm": "wide32",
+      "seed": 41,
+      "step": 1800,
+      "valid": {
+        "exact": 15674,
+        "full": 9.064,
+        "n": 16384,
+        "objective": 6.174633,
+        "range_pair": 4.20636,
+        "subsets": 5.714086
+      }
+    },
+    {
+      "arm": "wide32",
+      "seed": 73,
+      "step": 3000,
+      "valid": {
+        "exact": 15774,
+        "full": 6.2994,
+        "n": 16384,
+        "objective": 4.6483,
+        "range_pair": 3.95105,
+        "subsets": 4.171376
+      }
+    },
+    {
+      "arm": "edge32",
+      "seed": 17,
+      "step": 2000,
+      "valid": {
+        "exact": 15744,
+        "full": 7.554,
+        "n": 16384,
+        "objective": 4.873926,
+        "range_pair": 2.54657,
+        "subsets": 4.697568
+      }
+    },
+    {
+      "arm": "edge32",
+      "seed": 41,
+      "step": 400,
+      "valid": {
+        "exact": 15651,
+        "full": 9.2066,
+        "n": 16384,
+        "objective": 6.144973,
+        "range_pair": 3.648315,
+        "subsets": 5.862488
+      }
+    },
+    {
+      "arm": "edge32",
+      "seed": 73,
+      "step": 1200,
+      "valid": {
+        "exact": 15749,
+        "full": 6.9763,
+        "n": 16384,
+        "objective": 5.267848,
+        "range_pair": 3.698364,
+        "subsets": 5.198364
+      }
+    },
+    {
+      "arm": "gap32",
+      "seed": 17,
+      "step": 3200,
+      "valid": {
+        "exact": 15727,
+        "full": 6.6758,
+        "n": 16384,
+        "objective": 4.972762,
+        "range_pair": 3.247437,
+        "subsets": 4.983906
+      }
+    },
+    {
+      "arm": "gap32",
+      "seed": 41,
+      "step": 1000,
+      "valid": {
+        "exact": 15776,
+        "full": 6.7508,
+        "n": 16384,
+        "objective": 4.692901,
+        "range_pair": 2.457214,
+        "subsets": 4.781795
+      }
+    },
+    {
+      "arm": "gap32",
+      "seed": 73,
+      "step": 1800,
+      "valid": {
+        "exact": 15676,
+        "full": 8.0255,
+        "n": 16384,
+        "objective": 5.641948,
+        "range_pair": 3.401489,
+        "subsets": 5.570401
+      }
+    }
+  ],
+  "env": {
+    "cuda": "13.0",
+    "gpu": "Tesla T4",
+    "memory_mib": 14912,
+    "numpy": "2.4.6",
+    "torch": "2.14.1+cu130"
+  },
+  "floating": {
+    "old_test": {
+      "exact": 7834,
+      "full": 6.3396,
+      "n": 8192,
+      "objective": 4.443473,
+      "range_pair": 3.429077,
+      "subsets": 4.002608
+    },
+    "prior_test": {
+      "exact": 7867,
+      "full": 6.9103,
+      "n": 8192,
+      "objective": 4.621163,
+      "range_pair": 2.633667,
+      "subsets": 4.470342
+    },
+    "probes": {
+      "exact": 9,
+      "full": 0.0,
+      "n": 9,
+      "objective": 0.0,
+      "range_pair": 0.0,
+      "subsets": 0.0
+    },
+    "test": {
+      "exact": 15739,
+      "full": 6.7629,
+      "n": 16384,
+      "objective": 4.672154,
+      "range_pair": 3.039795,
+      "subsets": 4.442961
+    },
+    "valid": {
+      "exact": 15788,
+      "full": 6.0219,
+      "n": 16384,
+      "objective": 4.245247,
+      "range_pair": 2.953186,
+      "subsets": 4.002952
+    }
+  },
+  "id": [
+    "net-wide-v1",
+    "6fb240b61a1fb4ec285c865e34ec91b2e7ad6ca6ae28c969dabdd304226f6d79",
+    "8e14be248f347fd11696d9e0139204e349268591822645b495b483263f75e412",
+    "b00aff60aa63a0060de6c85cf1a5c575daede1c79db5d2ec31e54a98d75c41dc",
+    [
+      [
+        "control24",
+        17
+      ],
+      [
+        "control24",
+        41
+      ],
+      [
+        "control24",
+        73
+      ],
+      [
+        "wide32",
+        17
+      ],
+      [
+        "wide32",
+        41
+      ],
+      [
+        "wide32",
+        73
+      ],
+      [
+        "edge32",
+        17
+      ],
+      [
+        "edge32",
+        41
+      ],
+      [
+        "edge32",
+        73
+      ],
+      [
+        "gap32",
+        17
+      ],
+      [
+        "gap32",
+        41
+      ],
+      [
+        "gap32",
+        73
+      ]
+    ],
+    2048,
+    3200
+  ],
+  "promote": true,
+  "selected": {
+    "arm": "wide32",
+    "seed": 73,
+    "step": 3000,
+    "valid": {
+      "exact": 15774,
+      "full": 6.2994,
+      "n": 16384,
+      "objective": 4.6483,
+      "range_pair": 3.95105,
+      "subsets": 4.171376
+    }
+  },
+  "step": 3200,
+  "files": {
+    "checkpoint.pt": "77ee97a063a3c741728ee03cc44645822cfb4fdc49f817bad828ca7b3081a095",
+    "log.txt": "d30ea8ddce3d7cd298f4978ce502318cacd230c57f039a5ac2c7b5f1da7ed412",
+    "model.json": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+    "net_066.ipynb": "651ec451ce473cde09cc5e99019f63b82b8d3c35840e609e9a180786bcdc171c",
+    "old_test.npz": "1900e9c66976cc4209aed2e6cf07d973a632f6beab92e4f8823e0c0e24d2a502",
+    "prior_test.npz": "52b1d8cde8ea6d52212c06f760c3745d57b6d4d4305c76c4c9a8252a12d00919",
+    "probes.npz": "1e005a99c410c89d290f9f8394b3269e7226614c6f7e377817adfac8575bdce6",
+    "summary.json": "48c5693cd487b5aeaeeb93ac7768d06d51fbf83316774d0626b4aedf11870fa8",
+    "test.npz": "f97a78fc91088ecd5b5388a90ea637430f6d5c7714294ac6c64297bcd3c0595e",
+    "train.npz": "4e2fdea9c779e64d65bfd8b985a13b9127a70d629540eb7cc005b55c54566e34",
+    "valid.npz": "feb39f5f25f63406f0d8e01f1ed04ada846df0a4b3c6a516b69fc17c6ec0fa61"
+  },
+  "steps": [
+    200,
+    400,
+    600,
+    800,
+    1000,
+    1200,
+    1400,
+    1600,
+    1800,
+    2000,
+    2200,
+    2400,
+    2600,
+    2800,
+    3000,
+    3200
+  ],
+  "resume_exact_at": 48,
+  "peak_smoke_mib": 33,
+  "wall_train_s": 12.88,
+  "source_commit": "f813e5ac7dc9209676d380115f14521d3472bdc2"
+}
