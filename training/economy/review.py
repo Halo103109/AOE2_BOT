@@ -6,6 +6,8 @@ from pathlib import Path
 from statistics import fmean
 
 from tools.net_eco_audit import audit
+from tools.net_eco_changes import historical_support
+from tools.net_eco_verify import verify
 from tools.net_eco_gate import SAFETY_LIMITS
 from tools.net_eco_horizon import select
 from tools.net_eco_pairs import summarize
@@ -45,6 +47,33 @@ def forecast(directory):
                          issues=reasons(summaries['joint']['metrics']))
     return dict(schema='ab.eco.forecast.v1', start=5, end=reinforce.ROUNDS,
                 test_joint_next=not any(a['issues'] for a in arms.values()), arms=arms)
+
+
+def support(directory):
+    """Measure decisions on unchanged validation states, never in holdout games."""
+    data = batch.read(directory/'paired.json')
+    fit = batch.read(directory/'clone/result.json')
+    if fit['job'] != batch.digest(data) or data['history'] != labels.HISTORY:
+        raise ValueError('unexpected imitation input')
+    proof = verify(data, fit)
+    for arm, offset in (('C', 0), ('C0', len(fit['seeds']))):
+        if fit['models'][proof['index']+offset] != reinforce.model_at(directory, arm, 0):
+            raise ValueError('unexpected imitation weights')
+
+    def inspect(model):
+        return historical_support(model, data['valid'])
+
+    n = len(fit['seeds'])
+    pairs = [dict(seed=seed, C=inspect(fit['models'][i]), C0=inspect(fit['models'][i+n]))
+             for i, seed in enumerate(fit['seeds'])]
+    updates = {}
+    for arm in reinforce.BASE:
+        updates[arm] = {}
+        for index in progress.STOPS:
+            model = reinforce.model_at(directory, arm, index)
+            updates[arm][str(index)] = dict(model=batch.digest(model), **inspect(model))
+    return dict(schema='ab.eco.support.v1', scope='imitation validation only',
+                job=fit['job'], selected=proof['seed'], pairs=pairs, updates=updates)
 
 
 def production(directory):
@@ -100,12 +129,13 @@ def summarize_test(directory, group):
 if __name__ == '__main__':
     p = ArgumentParser(description=__doc__)
     p.add_argument('directory', type=Path)
-    p.add_argument('study', choices=('duel','team','forecast','production'))
+    p.add_argument('study', choices=('duel','team','forecast','production','support'))
     p.add_argument('output', type=Path)
     args = p.parse_args()
     if args.study in ('duel','team'):
         result = summarize_test(args.directory, args.study)
     else:
-        result = (production if args.study=='production' else forecast)(args.directory)
+        study = {'production': production, 'forecast': forecast, 'support': support}
+        result = study[args.study](args.directory)
     batch.save(args.output, result)
     print(args.study, batch.digest(result))
