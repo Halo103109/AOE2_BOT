@@ -1,0 +1,574 @@
+{
+  "control": {
+    "base_map_sha256": "3ef810ec1347e160ce0f4543ce8ba86977f6e0a0c7b0df23210102895b2ab30b",
+    "herd_food": [
+      676,
+      676
+    ],
+    "offsets": [
+      [
+        0,
+        0
+      ],
+      [
+        -1,
+        0
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        -1,
+        -1
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        -1,
+        1
+      ],
+      [
+        -2,
+        0
+      ]
+    ]
+  },
+  "hz": 2,
+  "samples": {
+    "core-immortal": {
+      "input_digest": "2fdc4ebf90402b041a356c68ca868d4b950b04b02b431c0edfd09ba7e9a1f557",
+      "raw_digest": "786a8b36304cfcd2d37b984dec6b2baf1569ddb05d67e4e7731575ee9072a684",
+      "report_sha256": "65e546bffc108500f2c87cba6f83329dc712918fb6867d94d19fe6aaf99cfe5a",
+      "seats": {
+        "1": {
+          "built": {
+            "barracks": 1,
+            "farm": 10,
+            "house": 14,
+            "mill": 6,
+            "mining_camp": 3,
+            "range": 2,
+            "smith": 1
+          },
+          "direct_attacks": 337,
+          "ending_inside": 15,
+          "final_age": 3,
+          "first_ticks": {
+            "attack": 1547,
+            "contact": 1534,
+            "observed/range": 1750,
+            "reached_age/2": 1558,
+            "reached_age/3": 3138,
+            "train/archer": 2105
+          },
+          "idle_at_1500": 2,
+          "idle_outside_seconds": 116,
+          "idle_with_cargo_seconds": 43,
+          "manager_passes": 1800,
+          "name": "core060",
+          "population": 62,
+          "removed": {},
+          "scans": 1800,
+          "script": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+          "shelter": {
+            "boarded": 18,
+            "exited": 3,
+            "exited_to_resource": 0,
+            "inside_peak": 15,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {}
+          },
+          "sheltered_seconds": 3939,
+          "tags": {
+            "cargo": 1,
+            "contact": 6,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 3,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 6,
+            "object": 4,
+            "order": 5,
+            "point": 3,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 166
+          },
+          "trained": {
+            "archer": 8,
+            "villager": 50
+          },
+          "villagers": 53,
+          "worker_seconds": 52229,
+          "workers": {
+            "food": 4,
+            "gold": 4,
+            "idle": 15,
+            "move": 4,
+            "stone": 6,
+            "wood": 20
+          },
+          "xs_calls": 0,
+          "xs_requests": 0
+        },
+        "2": {
+          "built": {
+            "barracks": 1,
+            "farm": 14,
+            "house": 16,
+            "lumber_camp": 1,
+            "market": 1,
+            "mill": 1,
+            "mining_camp": 3,
+            "palisade": 2,
+            "range": 2,
+            "smith": 1,
+            "town_center": 1,
+            "workshop": 1
+          },
+          "direct_attacks": 0,
+          "ending_inside": 0,
+          "final_age": 3,
+          "first_ticks": {
+            "contact": 1534,
+            "observed/range": 2154,
+            "reached_age/2": 2048,
+            "reached_age/3": 3302,
+            "train/archer": 2157
+          },
+          "idle_at_1500": 0,
+          "idle_outside_seconds": 451,
+          "idle_with_cargo_seconds": 9438,
+          "manager_passes": 1800,
+          "name": "mirror010f",
+          "population": 74,
+          "removed": {
+            "retire/palisade": 2
+          },
+          "scans": 1800,
+          "script": "ff412faaab922dd348c5cc547275a002388992fb896b33e4495e7f9db136b42f",
+          "shelter": {
+            "boarded": 13,
+            "exited": 13,
+            "exited_to_resource": 2,
+            "inside_peak": 4,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {
+              "hold_inside/-1": 62,
+              "hold_inside/0": 99,
+              "return_work": 8
+            }
+          },
+          "sheltered_seconds": 43,
+          "tags": {
+            "cargo": 1,
+            "contact": 5,
+            "count": 1,
+            "exploration": 1,
+            "labor": 1,
+            "manager": 3,
+            "math": 1,
+            "movement": 1,
+            "node": 7,
+            "object": 3,
+            "order": 2,
+            "point": 3,
+            "private": 4,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 86
+          },
+          "trained": {
+            "archer": 13,
+            "skirmisher": 6,
+            "spearman": 1,
+            "villager": 51
+          },
+          "villagers": 53,
+          "worker_seconds": 57604,
+          "workers": {
+            "food": 5,
+            "gold": 1,
+            "idle": 1,
+            "move": 2,
+            "stone": 1,
+            "wood": 43
+          },
+          "xs_calls": 0,
+          "xs_requests": 0
+        }
+      },
+      "session_digest": "a3a611ead449b70b28dbc745f874205393f44219a15d101415107d6b5bab88bd"
+    },
+    "k-official": {
+      "input_digest": "f8629e8f16b5253e5d3e59c3b011990b1cb4a1b6b5ff3c115f2270789faf9800",
+      "raw_digest": "17b7561f4f8cbbdbbedf4e24a2770b7aa10121309ea0510b1580336caab8770c",
+      "report_sha256": "9c308d17a72a2748a8bba10c1833da34ae75ee6337b2efe3742a70de623c0c2f",
+      "seats": {
+        "1": {
+          "built": {
+            "barracks": 1,
+            "farm": 12,
+            "house": 12,
+            "mill": 11,
+            "mining_camp": 3,
+            "palisade": 3,
+            "range": 2,
+            "smith": 1
+          },
+          "direct_attacks": 328,
+          "ending_inside": 15,
+          "final_age": 3,
+          "first_ticks": {
+            "attack": 1083,
+            "contact": 858,
+            "observed/range": 2024,
+            "reached_age/2": 1778,
+            "reached_age/3": 3206,
+            "train/archer": 2145
+          },
+          "idle_at_1500": 4,
+          "idle_outside_seconds": 100,
+          "idle_with_cargo_seconds": 32,
+          "manager_passes": 1800,
+          "name": "net075",
+          "population": 53,
+          "removed": {
+            "retire/palisade": 3
+          },
+          "scans": 1800,
+          "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+          "shelter": {
+            "boarded": 18,
+            "exited": 3,
+            "exited_to_resource": 0,
+            "inside_peak": 15,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {}
+          },
+          "sheltered_seconds": 4859,
+          "tags": {
+            "cargo": 1,
+            "contact": 6,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "labor": 1,
+            "manager": 3,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 6,
+            "object": 4,
+            "order": 4,
+            "point": 3,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 167
+          },
+          "trained": {
+            "archer": 3,
+            "spearman": 1,
+            "villager": 45
+          },
+          "villagers": 48,
+          "worker_seconds": 52091,
+          "workers": {
+            "finish": 1,
+            "food": 7,
+            "gold": 5,
+            "idle": 15,
+            "stone": 2,
+            "wood": 18
+          },
+          "xs_calls": 1872,
+          "xs_requests": 1872
+        },
+        "2": {
+          "built": {
+            "barracks": 1,
+            "farm": 24,
+            "house": 16,
+            "lumber_camp": 3,
+            "market": 1,
+            "mill": 1,
+            "mining_camp": 2,
+            "monastery": 1,
+            "range": 1,
+            "smith": 1,
+            "stable": 2,
+            "town_center": 2,
+            "workshop": 1
+          },
+          "direct_attacks": 0,
+          "ending_inside": 0,
+          "final_age": 3,
+          "first_ticks": {
+            "contact": 858,
+            "observed/range": 1702,
+            "reached_age/2": 1560,
+            "reached_age/3": 2470
+          },
+          "idle_at_1500": 1,
+          "idle_outside_seconds": 193,
+          "idle_with_cargo_seconds": 99,
+          "manager_passes": 1800,
+          "name": "official",
+          "population": 66,
+          "removed": {},
+          "scans": 1800,
+          "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+          "shelter": {
+            "boarded": 0,
+            "exited": 1,
+            "exited_to_resource": 0,
+            "inside_peak": 1,
+            "lost_inside": 0,
+            "recruited_inside": 1,
+            "settings": {
+              "hold_inside/0": 1,
+              "hold_inside/1": 75
+            }
+          },
+          "sheltered_seconds": 0,
+          "tags": {
+            "cargo": 1,
+            "contact": 2,
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "farm": 1,
+            "group": 1,
+            "manager": 11,
+            "map": 1,
+            "movement": 1,
+            "order": 1,
+            "placement": 1,
+            "player": 1,
+            "point": 3,
+            "private": 2,
+            "register": 1,
+            "resource": 5,
+            "threat": 1,
+            "unavailable": 221,
+            "unobserved": 1,
+            "victory": 2,
+            "walls": 1
+          },
+          "trained": {
+            "spearman": 1,
+            "villager": 73
+          },
+          "villagers": 65,
+          "worker_seconds": 58251,
+          "workers": {
+            "food": 24,
+            "gold": 17,
+            "stone": 5,
+            "wood": 19
+          },
+          "xs_calls": 462,
+          "xs_requests": 462
+        }
+      },
+      "session_digest": "bd6bcb6a0f406cea2bc3e5f3d7a8f54ba113cf49d34e4ba789ca62d68664fa09"
+    },
+    "rehoboam-official": {
+      "input_digest": "508313c31283abb218881c3722a97509e9ecf8b5875fcc590d9cff4245fddcc1",
+      "raw_digest": "d930baeb3c91d63e38b7f39045e1181ea676f84cbf7b2de37ebddf0e61aa7206",
+      "report_sha256": "407c31fb3beffdefde7f822430d99febef13c0455e058f7294e7e274d3d521b7",
+      "seats": {
+        "1": {
+          "built": {
+            "barracks": 1,
+            "farm": 11,
+            "house": 14,
+            "lumber_camp": 2,
+            "market": 1,
+            "mill": 1,
+            "mining_camp": 1,
+            "range": 2,
+            "smith": 1,
+            "stable": 2,
+            "town_center": 1
+          },
+          "direct_attacks": 2,
+          "ending_inside": 0,
+          "final_age": 3,
+          "first_ticks": {
+            "attack": 2787,
+            "contact": 883,
+            "observed/range": 2716,
+            "reached_age/2": 2578,
+            "reached_age/3": 3298,
+            "train/archer": 2717
+          },
+          "idle_at_1500": 0,
+          "idle_outside_seconds": 5393,
+          "idle_with_cargo_seconds": 151,
+          "manager_passes": 1800,
+          "name": "rehoboam180k",
+          "population": 62,
+          "removed": {},
+          "scans": 1800,
+          "script": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+          "shelter": {
+            "boarded": 0,
+            "exited": 0,
+            "exited_to_resource": 0,
+            "inside_peak": 0,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {
+              "hold_inside/0": 1349
+            }
+          },
+          "sheltered_seconds": 0,
+          "tags": {
+            "contact": 2,
+            "flag": 1,
+            "manager": 6,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 2,
+            "number": 1,
+            "object": 1,
+            "order": 3,
+            "placement": 1,
+            "point": 1,
+            "private": 2,
+            "register": 1,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 28
+          },
+          "trained": {
+            "archer": 10,
+            "knight": 1,
+            "villager": 52
+          },
+          "villagers": 50,
+          "worker_seconds": 48593,
+          "workers": {
+            "food": 6,
+            "idle": 43,
+            "move": 1
+          },
+          "xs_calls": 0,
+          "xs_requests": 0
+        },
+        "2": {
+          "built": {
+            "barracks": 1,
+            "farm": 8,
+            "house": 15,
+            "lumber_camp": 3,
+            "market": 1,
+            "mill": 1,
+            "mining_camp": 2,
+            "monastery": 1,
+            "range": 1,
+            "smith": 1,
+            "stable": 1,
+            "town_center": 2,
+            "workshop": 1
+          },
+          "direct_attacks": 1,
+          "ending_inside": 17,
+          "final_age": 3,
+          "first_ticks": {
+            "attack": 1717,
+            "contact": 878,
+            "observed/range": 1790,
+            "reached_age/2": 1610,
+            "reached_age/3": 2368
+          },
+          "idle_at_1500": 5,
+          "idle_outside_seconds": 118,
+          "idle_with_cargo_seconds": 4,
+          "manager_passes": 1800,
+          "name": "official",
+          "population": 75,
+          "removed": {
+            "cancel_build/mining_camp": 3
+          },
+          "scans": 1800,
+          "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+          "shelter": {
+            "boarded": 15,
+            "exited": 7,
+            "exited_to_resource": 0,
+            "inside_peak": 17,
+            "lost_inside": 0,
+            "recruited_inside": 9,
+            "settings": {
+              "hold_inside/1": 68
+            }
+          },
+          "sheltered_seconds": 6540,
+          "tags": {
+            "cargo": 1,
+            "contact": 2,
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "farm": 1,
+            "group": 1,
+            "manager": 10,
+            "map": 1,
+            "movement": 1,
+            "order": 1,
+            "placement": 1,
+            "player": 1,
+            "point": 4,
+            "private": 2,
+            "register": 1,
+            "resource": 5,
+            "threat": 1,
+            "unavailable": 223,
+            "unobserved": 1,
+            "victory": 2,
+            "walls": 1
+          },
+          "trained": {
+            "knight": 9,
+            "ram": 2,
+            "villager": 61
+          },
+          "villagers": 64,
+          "worker_seconds": 55365,
+          "workers": {
+            "board": 4,
+            "finish": 1,
+            "food": 8,
+            "gold": 12,
+            "idle": 15,
+            "stone": 1,
+            "wood": 23
+          },
+          "xs_calls": 414,
+          "xs_requests": 414
+        }
+      },
+      "session_digest": "cbe40feac28c2c873a3ab0d300a0616cb5c978056919321b106ef79f4ed254a2"
+    }
+  },
+  "samples_sha256": "14b461afbf76b3fad323b0b218f20860c1703e1d082dede56e02bea97b45cf35",
+  "schema": "ab.host.windows.v1",
+  "seconds": 1800,
+  "seed": 11,
+  "training_eligible": false,
+  "unfinished": true
+}
