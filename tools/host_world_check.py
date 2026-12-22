@@ -16,7 +16,7 @@ RECORDS = RECEIPT.parents[1] / "catalog"
 DURATION = 180
 
 
-def bind_classes(index, raw, expected_digest):
+def bind_classes(index, raw, expected_digest, *, frames=False):
     """Attach local engine classes only after source identity and all entries agree."""
     if sha256(raw).hexdigest() != expected_digest:
         raise ValueError("local game catalog changed")
@@ -30,12 +30,19 @@ def bind_classes(index, raw, expected_digest):
                 or type(value) is not int or not 0 <= value < 70
                 or ("class_id" in spec and spec["class_id"] != value)):
             raise ValueError(f"missing or inconsistent object class for {name}")
-        checked[name] = value
-    for name, value in checked.items():
-        index["types"][name]["class_id"] = value
+        fields = {"class_id": value}
+        if frames:
+            delay = row.get("frame_delay")
+            if (type(delay) is not int or delay < 0
+                    or "frame_delay" in spec and spec["frame_delay"] != delay):
+                raise ValueError(f"missing or inconsistent frame delay for {name}")
+            fields["frame_delay"] = delay
+        checked[name] = fields
+    for name, fields in checked.items():
+        index["types"][name].update(fields)
 
 
-def profile(home, *, classes=False):
+def profile(home, *, classes=False, frames=False):
     """Bind the pinned work profile, including its one extra structure (tools.sim_work)."""
     from sim.per.host_catalog import Catalog
     from sim.rules import Rules, digest
@@ -59,8 +66,8 @@ def profile(home, *, classes=False):
     index["types"]["fish_trap"] = dict(id=199, form_id=199, production_id=199, notes=[])
     index["unit_keys"]["id199"] = "fish_trap"
     index["rules_sha256"] = sha256(rules_file.read_bytes()).hexdigest()
-    if classes:
-        bind_classes(index, (home / "rules.json").read_bytes(), coverage["source_sha256"])
+    if classes or frames:
+        bind_classes(index, (home / "rules.json").read_bytes(), coverage["source_sha256"], frames=frames)
     return Catalog(rules, index), book
 
 

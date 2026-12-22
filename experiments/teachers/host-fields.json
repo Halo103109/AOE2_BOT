@@ -1,0 +1,1090 @@
+{
+  "evidence": {
+    "catalog": "039de27abc7d2d270b68b8cdd8e26be85fea8c8f10e30365c85e2c1c8b64f4f5",
+    "cuts": {
+      "core060": {
+        "attempts": {
+          "scout": [
+            0,
+            1
+          ],
+          "spearman": [
+            0,
+            1
+          ]
+        },
+        "field": 79,
+        "rule": 1813
+      },
+      "mirror010f": {
+        "attempts": {
+          "scout": [
+            0,
+            1
+          ],
+          "spearman": [
+            0,
+            1
+          ]
+        },
+        "field": 79,
+        "rule": 1499
+      },
+      "net075": {
+        "attempts": {
+          "scout": [
+            0,
+            1
+          ],
+          "spearman": [
+            0,
+            1
+          ]
+        },
+        "field": 79,
+        "rule": 1813
+      },
+      "rehoboam180k": {
+        "after": 0,
+        "before": 1,
+        "field": 70,
+        "rule": 1152
+      }
+    },
+    "fields": {
+      "object": {
+        "-1": 1740,
+        "0": 1898,
+        "1": 503,
+        "10": 565,
+        "11": 104,
+        "12": 256,
+        "13": 149,
+        "14": 10,
+        "15": 38,
+        "16": 428,
+        "17": 12,
+        "18": 124,
+        "19": 171,
+        "2": 751,
+        "20": 200,
+        "21": 67,
+        "22": 4,
+        "23": 407,
+        "24": 6,
+        "25": 6,
+        "26": 18,
+        "27": 23,
+        "28": 337,
+        "29": 6,
+        "3": 94,
+        "30": 13,
+        "31": 22,
+        "32": 375,
+        "33": 33,
+        "35": 50,
+        "36": 6,
+        "38": 484,
+        "39": 481,
+        "4": 13,
+        "40": 8,
+        "41": 8,
+        "44": 1098,
+        "45": 136,
+        "46": 330,
+        "47": 86,
+        "48": 2,
+        "49": 47,
+        "5": 520,
+        "50": 100,
+        "51": 95,
+        "52": 97,
+        "53": 83,
+        "54": 30,
+        "55": 188,
+        "58": 6,
+        "59": 6,
+        "6": 73,
+        "60": 77,
+        "61": 138,
+        "62": 13,
+        "63": 16,
+        "64": 5,
+        "65": 3,
+        "7": 382,
+        "70": 5,
+        "71": 135,
+        "72": 199,
+        "73": 1987,
+        "75": 1,
+        "77": 1,
+        "78": 1,
+        "79": 15,
+        "8": 75,
+        "80": 466,
+        "81": 517,
+        "82": 52,
+        "9": 73,
+        "90": 3
+      },
+      "type": {
+        "11": 8,
+        "12": 6,
+        "13": 3,
+        "2": 12,
+        "56": 9,
+        "57": 4,
+        "58": 3,
+        "62": 6,
+        "81": 4,
+        "82": 9
+      }
+    },
+    "probes": {
+      "own/archer": {
+        "failed": [],
+        "tagged": {
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "64": [
+            "object:unmodeled-tech:heresy"
+          ],
+          "65": [
+            "object:unmodeled-tech:faith"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "f4fb02585dccc6e69ed23e604f8e5d420d7ca60af77d54604e82e24fffe0d026"
+      },
+      "own/scout": {
+        "failed": [],
+        "tagged": {
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "64": [
+            "object:unmodeled-tech:heresy"
+          ],
+          "65": [
+            "object:unmodeled-tech:faith"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "24c26e5daf024bfee6fe60d94ec411daf0f8ec565b5d5722be6ae0fa2b385fe8"
+      },
+      "own/spearman": {
+        "failed": [],
+        "tagged": {
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "64": [
+            "object:unmodeled-tech:heresy"
+          ],
+          "65": [
+            "object:unmodeled-tech:faith"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "9bb986208e75f8d979895ec9f09f021ac8e7bf12d5a7156e13e195cb43d90283"
+      },
+      "own/town_center": {
+        "failed": [],
+        "tagged": {
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "64": [
+            "object:unmodeled-tech:heresy"
+          ],
+          "65": [
+            "object:unmodeled-tech:faith"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "ec9c64839393205d3644783f8f375a7f827ce45455f3b2ef3cedbb9ec95cef0a"
+      },
+      "own/villager": {
+        "failed": [],
+        "tagged": {
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "64": [
+            "object:unmodeled-tech:heresy"
+          ],
+          "65": [
+            "object:unmodeled-tech:faith"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "71f0c42f999956463c27bf0aaaedd9c83677d3ac46702133194881ec74c1aaf7"
+      },
+      "type/archer": {
+        "failed": [],
+        "tagged": {
+          "58": [
+            "object:base-blast"
+          ]
+        },
+        "total": 10,
+        "values_sha256": "c175dac9b9ed83f6d96257302f8cf05ac76ec598b1ead45f102f9eb3e1a1f20c"
+      },
+      "type/scout": {
+        "failed": [],
+        "tagged": {
+          "58": [
+            "object:base-blast"
+          ]
+        },
+        "total": 10,
+        "values_sha256": "419496784c19141d9d4e6fcbe7757ad48aac829295008bcd1a4593f524795052"
+      },
+      "type/spearman": {
+        "failed": [],
+        "tagged": {
+          "58": [
+            "object:base-blast"
+          ]
+        },
+        "total": 10,
+        "values_sha256": "a07b891f0943f66d40701886adfffab3fa21be599bdb2361cd349c9552ffc4c0"
+      },
+      "type/town_center": {
+        "failed": [],
+        "tagged": {
+          "58": [
+            "object:base-blast"
+          ]
+        },
+        "total": 10,
+        "values_sha256": "1106626f4bd6e2372e77678f2d104c575c72be88a7a42ae9bb6e519867ad619e"
+      },
+      "type/villager": {
+        "failed": [],
+        "tagged": {
+          "58": [
+            "object:base-blast"
+          ]
+        },
+        "total": 10,
+        "values_sha256": "6935d5f2a9d332766b72a8f3f9f6f88bee00656264b1277d7e0f2d44ca5a7c88"
+      },
+      "visible/archer": {
+        "failed": [],
+        "tagged": {
+          "11": [
+            "contact:base-stats"
+          ],
+          "12": [
+            "contact:base-stats"
+          ],
+          "13": [
+            "contact:base-stats"
+          ],
+          "17": [
+            "contact:unknown-activity"
+          ],
+          "18": [
+            "contact:unknown-activity"
+          ],
+          "22": [
+            "contact:visible-activity-only"
+          ],
+          "26": [
+            "contact:base-stats"
+          ],
+          "27": [
+            "contact:base-stats"
+          ],
+          "28": [
+            "contact:base-stats"
+          ],
+          "30": [
+            "contact:unknown-carrier"
+          ],
+          "31": [
+            "contact:unknown-activity"
+          ],
+          "32": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "41": [
+            "contact:unknown-activity"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "49": [
+            "contact:unknown-activity"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "54": [
+            "contact:base-stats"
+          ],
+          "55": [
+            "contact:assume-ready"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "60": [
+            "contact:unknown-activity"
+          ],
+          "61": [
+            "object:progress-unavailable"
+          ],
+          "62": [
+            "contact:base-stats"
+          ],
+          "63": [
+            "contact:unknown-target-time"
+          ],
+          "64": [
+            "contact:unknown-tech:heresy"
+          ],
+          "65": [
+            "contact:unknown-tech:faith"
+          ],
+          "70": [
+            "contact:unknown-projectile-lead"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ],
+          "79": [
+            "contact:visible-activity-only"
+          ],
+          "90": [
+            "contact:base-stats"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "4586953c0ea6a9b5bf3d2446378c41cfa6e0922878fbf7ceac19c9e4723929b6"
+      },
+      "visible/scout": {
+        "failed": [],
+        "tagged": {
+          "11": [
+            "contact:base-stats"
+          ],
+          "12": [
+            "contact:base-stats"
+          ],
+          "13": [
+            "contact:base-stats"
+          ],
+          "17": [
+            "contact:unknown-activity"
+          ],
+          "18": [
+            "contact:unknown-activity"
+          ],
+          "22": [
+            "contact:visible-activity-only"
+          ],
+          "26": [
+            "contact:base-stats"
+          ],
+          "27": [
+            "contact:base-stats"
+          ],
+          "28": [
+            "contact:base-stats"
+          ],
+          "30": [
+            "contact:unknown-carrier"
+          ],
+          "31": [
+            "contact:unknown-activity"
+          ],
+          "32": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "41": [
+            "contact:unknown-activity"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "49": [
+            "contact:unknown-activity"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "54": [
+            "contact:base-stats"
+          ],
+          "55": [
+            "contact:assume-ready"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "60": [
+            "contact:unknown-activity"
+          ],
+          "61": [
+            "object:progress-unavailable"
+          ],
+          "62": [
+            "contact:base-stats"
+          ],
+          "63": [
+            "contact:unknown-target-time"
+          ],
+          "64": [
+            "contact:unknown-tech:heresy"
+          ],
+          "65": [
+            "contact:unknown-tech:faith"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ],
+          "79": [
+            "contact:visible-activity-only"
+          ],
+          "90": [
+            "contact:base-stats"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "812ae74b5a89e26def98dd9b1df1e718dfb25b025eaa75852b06ca32c49033dc"
+      },
+      "visible/spearman": {
+        "failed": [],
+        "tagged": {
+          "11": [
+            "contact:base-stats"
+          ],
+          "12": [
+            "contact:base-stats"
+          ],
+          "13": [
+            "contact:base-stats"
+          ],
+          "17": [
+            "contact:unknown-activity"
+          ],
+          "18": [
+            "contact:unknown-activity"
+          ],
+          "22": [
+            "contact:visible-activity-only"
+          ],
+          "26": [
+            "contact:base-stats"
+          ],
+          "27": [
+            "contact:base-stats"
+          ],
+          "28": [
+            "contact:base-stats"
+          ],
+          "30": [
+            "contact:unknown-carrier"
+          ],
+          "31": [
+            "contact:unknown-activity"
+          ],
+          "32": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "41": [
+            "contact:unknown-activity"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "49": [
+            "contact:unknown-activity"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "54": [
+            "contact:base-stats"
+          ],
+          "55": [
+            "contact:assume-ready"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "60": [
+            "contact:unknown-activity"
+          ],
+          "61": [
+            "object:progress-unavailable"
+          ],
+          "62": [
+            "contact:base-stats"
+          ],
+          "63": [
+            "contact:unknown-target-time"
+          ],
+          "64": [
+            "contact:unknown-tech:heresy"
+          ],
+          "65": [
+            "contact:unknown-tech:faith"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ],
+          "79": [
+            "contact:visible-activity-only"
+          ],
+          "90": [
+            "contact:base-stats"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "dbce64efd2d1b7e9859bb49e9ec9fab1996b04ec3af5a2a74e0e17f1150a02c7"
+      },
+      "visible/town_center": {
+        "failed": [],
+        "tagged": {
+          "11": [
+            "contact:base-stats"
+          ],
+          "12": [
+            "contact:base-stats"
+          ],
+          "13": [
+            "contact:base-stats"
+          ],
+          "17": [
+            "contact:unknown-activity"
+          ],
+          "18": [
+            "contact:unknown-activity"
+          ],
+          "22": [
+            "contact:visible-activity-only"
+          ],
+          "26": [
+            "contact:base-stats"
+          ],
+          "27": [
+            "contact:base-stats"
+          ],
+          "28": [
+            "contact:base-stats"
+          ],
+          "30": [
+            "contact:unknown-carrier"
+          ],
+          "31": [
+            "contact:unknown-activity"
+          ],
+          "32": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "41": [
+            "contact:unknown-activity"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "49": [
+            "contact:unknown-activity"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "54": [
+            "contact:base-stats"
+          ],
+          "55": [
+            "contact:assume-ready"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "60": [
+            "contact:unknown-activity"
+          ],
+          "61": [
+            "object:progress-unavailable"
+          ],
+          "62": [
+            "contact:base-stats"
+          ],
+          "63": [
+            "contact:unknown-target-time"
+          ],
+          "64": [
+            "contact:unknown-tech:heresy"
+          ],
+          "65": [
+            "contact:unknown-tech:faith"
+          ],
+          "70": [
+            "contact:unknown-projectile-lead"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ],
+          "79": [
+            "contact:visible-activity-only"
+          ],
+          "90": [
+            "contact:base-stats"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "f8b3dda7aa1d10d849f60c08ae31dd34e0040a71c568edc9f2dcfec41c9e399a"
+      },
+      "visible/villager": {
+        "failed": [],
+        "tagged": {
+          "11": [
+            "contact:base-stats"
+          ],
+          "12": [
+            "contact:base-stats"
+          ],
+          "13": [
+            "contact:base-stats"
+          ],
+          "17": [
+            "contact:unknown-activity"
+          ],
+          "18": [
+            "contact:unknown-activity"
+          ],
+          "22": [
+            "contact:visible-activity-only"
+          ],
+          "26": [
+            "contact:base-stats"
+          ],
+          "27": [
+            "contact:base-stats"
+          ],
+          "28": [
+            "contact:base-stats"
+          ],
+          "30": [
+            "contact:unknown-carrier"
+          ],
+          "31": [
+            "contact:unknown-activity"
+          ],
+          "32": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "33": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "36": [
+            "contact:tasks-or-attacker-unknown"
+          ],
+          "41": [
+            "contact:unknown-activity"
+          ],
+          "47": [
+            "point:medium-only"
+          ],
+          "48": [
+            "point:medium-only"
+          ],
+          "49": [
+            "contact:unknown-activity"
+          ],
+          "50": [
+            "movement:destination"
+          ],
+          "51": [
+            "movement:destination"
+          ],
+          "52": [
+            "movement:destination"
+          ],
+          "53": [
+            "movement:destination"
+          ],
+          "54": [
+            "contact:base-stats"
+          ],
+          "55": [
+            "contact:assume-ready"
+          ],
+          "58": [
+            "object:base-blast"
+          ],
+          "59": [
+            "object:base-blast"
+          ],
+          "60": [
+            "contact:unknown-activity"
+          ],
+          "61": [
+            "object:progress-unavailable"
+          ],
+          "62": [
+            "contact:base-stats"
+          ],
+          "63": [
+            "contact:unknown-target-time"
+          ],
+          "64": [
+            "contact:unknown-tech:heresy"
+          ],
+          "65": [
+            "contact:unknown-tech:faith"
+          ],
+          "72": [
+            "object:unknown-language-id"
+          ],
+          "75": [
+            "object:hero-flags-unavailable"
+          ],
+          "77": [
+            "object:hero-flags-unavailable"
+          ],
+          "79": [
+            "contact:visible-activity-only"
+          ],
+          "90": [
+            "contact:base-stats"
+          ]
+        },
+        "total": 73,
+        "values_sha256": "48623ee0ab32031531628525f5626272f3f14dc13ec60bac84b6bd25c0a96f2f"
+      }
+    },
+    "source": {
+      "core060": {
+        "references": {
+          "object": 3539,
+          "type": 25
+        },
+        "script": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1"
+      },
+      "mirror010f": {
+        "references": {
+          "object": 3258,
+          "type": 14
+        },
+        "script": "ae89aa7d159c6891dc201b5293483cf9e269803af7823293333ea15b7df65fb5"
+      },
+      "net075": {
+        "references": {
+          "object": 3545,
+          "type": 25
+        },
+        "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6"
+      },
+      "official": {
+        "references": {
+          "object": 1661,
+          "type": 0
+        },
+        "script": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5"
+      },
+      "rehoboam180k": {
+        "references": {
+          "object": 4468,
+          "type": 0
+        },
+        "script": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e"
+      }
+    }
+  },
+  "isolated": true,
+  "schema": "ab.host.fields.v1",
+  "sha256": "1909f55c7507065765ce769edad3adddc120648c08d552cfdd23ac75e13ae819",
+  "training_eligible": false
+}
