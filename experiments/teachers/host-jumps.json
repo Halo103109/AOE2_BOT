@@ -1,0 +1,95 @@
+{
+  "indirect": [
+    {
+      "after": 1,
+      "before": 0,
+      "fired": [
+        559
+      ]
+    },
+    {
+      "after": 4,
+      "before": 3,
+      "fired": [
+        559
+      ]
+    },
+    {
+      "after": 4,
+      "before": 4,
+      "fired": []
+    }
+  ],
+  "inventory": {
+    "core060": {
+      "positions": {},
+      "script": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+      "trailing": {}
+    },
+    "mirror010f": {
+      "positions": {},
+      "script": "ae89aa7d159c6891dc201b5293483cf9e269803af7823293333ea15b7df65fb5",
+      "trailing": {}
+    },
+    "net075": {
+      "positions": {},
+      "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+      "trailing": {}
+    },
+    "official": {
+      "positions": {
+        "up-jump-rule": 12
+      },
+      "script": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5",
+      "trailing": {
+        "disable-self": 7,
+        "set-goal": 4,
+        "set-strategic-number": 1
+      }
+    },
+    "rehoboam180k": {
+      "positions": {
+        "up-jump-direct": 106,
+        "up-jump-rule": 28
+      },
+      "script": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+      "trailing": {
+        "disable-self": 22,
+        "do-nothing": 1,
+        "set-goal": 5,
+        "up-modify-goal": 126
+      }
+    }
+  },
+  "isolated": true,
+  "official": {
+    "approximations": [
+      "point:map-estimate"
+    ],
+    "disabled": [
+      208,
+      209,
+      210,
+      211
+    ],
+    "failure": null,
+    "passes": 2,
+    "scans": [
+      {
+        "fired": [
+          208,
+          209,
+          210,
+          211
+        ],
+        "steps": 19
+      },
+      {
+        "fired": [],
+        "steps": 5
+      }
+    ]
+  },
+  "schema": "ab.host.jump.v1",
+  "training_eligible": false
+}

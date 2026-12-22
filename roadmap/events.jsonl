@@ -322,3 +322,4 @@
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "三组半小时检查的独立复跑逐项一致。六席都完成村民和铁匠铺。K 对官方达到窗口，另外两组在第 1,575 和 1,665 秒停止。保留失败对照，继续核对排队和出入建筑。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "五份脚本的对象和类型字段共 780 次定向查询，266 次标明近似。四份脚本的原始指令验证了首次出手和目标过滤。完整分组与自然控制仍待核对。", "evidence": "docs/host-fields.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "Rehoboam 同输入升封建提前 85 秒，队列等待减少 75 秒。保留前版 1,665 秒中断与后版 1,800 秒窗口，独立记录驻留和复工。", "evidence": "docs/host-queue.md"}
+{"date": "2026-12-23", "id": "HOST-02", "state": "done", "note": "原包回归新增跳转尾部动作。官方第 207 条循环由超限变为首轮 19 步、次轮 5 步，Rehoboam 第 559 条按条件递增。旧版失败和新版均独立复核。", "evidence": "docs/host-opening.md"}

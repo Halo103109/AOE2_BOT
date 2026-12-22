@@ -211,6 +211,22 @@ py -3.11 -B -E -S -X utf8 -m tools.host_development_check --sim ../AOE2_sim --re
 
 [排队与驻留](host-queue.md)保留了两个版本的受控对照。Rehoboam 原包在第二版跨过 1,665 秒的中断位置，完成 30 分钟运行窗口。升级本身用时相同，排队等待少了 75 秒。
 
+## 跳转后的动作与第 2,132 秒中断
+
+[冻结摘要](../experiments/teachers/host-jumps.json) · [两处原始指令复查工具](../tools/host_jump_check.py) · [模拟器修订](https://github.com/Halo103109/AOE2_sim/commit/3e237b55c449c140b1dd90b0346c2f570ac8c19b)
+
+旧版 K 对官方的长时间快速诊断在第二席第 4,264 tick、规则 207 报单轮执行超预算。该诊断直接驱动世界，未进行完整会话的事务校验。这里取官方原脚本第 207 至 211 条单独复现。输入一个有效计数和已经探索过的候选区域。旧解释器遇到跳转就丢弃本条余下动作，错过 `disable-self`，进入重复选点。修订版先保存跳转目标，执行到当前规则末尾再转移。
+
+- 对同一输入设 64 步验证预算。[ea5a482](https://github.com/Halo103109/AOE2_sim/tree/ea5a48200a732cf1d5997808bd06a3518991e71b) 复现第 207 条超限，整轮回滚。3e237b5 第一轮用 19 步，四个备选规则各触发一次并禁用自身。第二轮只用 5 步。选点仍标记地图估计。这个切片验证控制流，不验证地形判断。
+- Rehoboam 第 559 条的间接跳转用给定的目标地址。旧版会漏掉后面的计数增量。新版使输入 0、3、4 分别得到 1、4、4，末项未进入该分支。
+- 五份第一席程序中，官方有 12 条相对跳转后仍有动作，Rehoboam 有 28 条相对跳转和 106 条直接跳转后仍有动作。其余三份未发现同类写法。出现次数不代表触发次数。
+- 参考 [AI Scripting Reference](https://airef.github.io/) 的跳转、禁用自身条目及本地原包的控制流。上述证据不等于逐指令实机标定。旧版的开局和经济观察保留原提交号，不用新版覆盖。窗口验证与切片测试分别统计。
+
+```powershell
+py -3.11 -B -E -S -X utf8 -m tools.host_jump_check --sim ../sim-ea5a482 --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --historical --check
+py -3.11 -B -E -S -X utf8 -m tools.host_jump_check --sim ../sim-3e237b5 --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
+```
+
 ## 后续验收
 
 1. 扩展生产检查至资源预留、可见敌情变化、队列取消、工人选址及持续采集。从视野到自然发令都要能追溯。
