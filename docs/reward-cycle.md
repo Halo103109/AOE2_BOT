@@ -65,3 +65,30 @@
 py -3.11 -B -E -S -X utf8 -m tools.net_reward_batch --sim-root build/sim-notes14 --profile build/sim-data/work-v1 --workers 2 --smoke
 py -3.11 -B -E -S -X utf8 -m tools.net_reward_audit data/simulations/20261222T051041495009Z-study-plan-60308b0ee6
 ```
+
+## 怎样复现实验
+
+本机需要 0.7.6 原始模拟记录、同一份工作数据和指定版本的模拟器。模拟引擎在独立目录。以下命令从项目根目录执行。已有模拟记录时可以跳过第一条。中断恢复时在第一条后加 `--resume` 和上面的完整计划摘要。新生成的目录带有自己的时间戳，用程序打印的计划目录替换示例。
+
+```powershell
+py -3.11 -B -E -S -X utf8 -m tools.net_reward_batch --sim-root build/sim-notes14 --profile build/sim-data/work-v1 --workers 4
+py -3.11 -B -E -s -X utf8 -m tools.net_reward_job data/simulations/20261222T051347685827Z-study-plan-ffbf06dee0
+```
+
+[笔记本生成器](../tools/net_reward_job.py)按计划、记录与源文件摘要检查开发分区，生成本地 `data/training/ab-net-076-v1/net_076.ipynb`。训练只接收两次观察、可行动作和三组奖励。验证另外含 108 秒的参考分数。使用单个 Colab GPU 依次执行五个代码单元，候选在同一批次并行。试跑分别在两个阶段内部和阶段交界处重新加载断点，与不间断的 40 步试跑比较权重、优化器、随机状态和损失。另用 NumPy 在 CPU 上独立重算第一步的全部目标，允许最大绝对误差 0.00001。正式训练保存两阶段的参数，收到原任务断点时可从最近的百步记录继续。
+
+原始 `candidates.json`、`checkpoint.pt`、`summary.json`、`smoke.json` 与程序输出 `log.txt` 保存在同一训练目录。先运行[选择复算](../tools/net_reward_freeze.py)，再运行[独立核查](../tools/net_reward_report.py)。冻结文件保存所有输入的来源、九份验证决策的摘要、选择、简单阈值和返回文件的哈希。新实验用新目录，已有文件与复算不一致时停止。
+
+```powershell
+py -3.11 -B -E -s -X utf8 -m tools.net_reward_freeze data/simulations/20261222T051347685827Z-study-plan-ffbf06dee0
+py -3.11 -B -E -s -X utf8 -m tools.net_reward_report data/simulations/20261222T051347685827Z-study-plan-ffbf06dee0
+```
+
+## 怎样定位策略失误
+
+每一条比较都在相同开局上进行。先比较完整方案，再做下列事后检查。拥有未来结果的计算不进入模型输入。
+
+- [评分与选择](../tools/net_reward_alignment.py)检查选中的路径是否同时位于训练目标和未来参考的最高分集合。若最高分集合完全不相交，即使精准优化了这个开局的训练目标，也不能选到最好的后续结果。若训练目标能选中好方案而模型没有选择，还要查观测覆盖、行动限制与拟合误差。
+- [机会损失](../tools/net_reward_regret.py)从所有可行路径最佳值开始，依次固定生产、第一步战术、第二步战术，记录每一步差了多少。拆分顺序会影响各项数值，合计为实际选择落后该开局事后最优的分数。这不要求实战 AI 预知未来。
+- [生产对照](../tools/net_reward_production.py)固定两次战术指令，只比较三种资源开支。失去全部军队时，同义动作按待命处理。这个比较不会推断“换个生产计划后 AI 会改用什么战术”，所以同时报告允许重选行动的机会损失。
+- [可见状态检查](../tools/net_reward_visibility.py)要求开局可见输入完全一样时给出同一个首选动作，再让后续动作各自取最好结果。这只能估计在这批开局上由首次输入相同造成的最低损失。没有相同输入或最低损失为零，都不能证明输入足够用于新地图。
