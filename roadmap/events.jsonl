@@ -330,3 +330,4 @@
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "五组资源窗口另见 host-sites。Rehoboam 同输入三轮，辅助停工 30→0→0，室外空手闲置 5265→2294→4076 村民秒。保留整局未解问题。", "evidence": "docs/host-windows.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "不列颠及拜占庭两组窗口都看见至少 3 名掷矛手，35 次步弓手检查全部早于这一条件。模型分别调用 0、18 次，均由原逻辑下令。", "evidence": "docs/host-visibility.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "四版共 20 个驻防切片，指定一人恢复采集后交木 40。K 的四个 30 分钟窗口驻留 1315、1264、41、13 村民秒，末版人口回落。", "evidence": "docs/host-exits.md"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "34 个自然请求做 238 次副本扫描。增加 3 名可见掷矛手后 29 次仍拟造步弓手，5 次改拟掷矛手。保留未进入检查与无拟单的反例。", "evidence": "docs/host-request.md"}

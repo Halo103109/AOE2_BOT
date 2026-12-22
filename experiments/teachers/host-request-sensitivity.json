@@ -1,0 +1,376 @@
+{
+  "engine": "e605e8a98fda6a96634862b0bfc513c6e7999460",
+  "extra_orders_committed": false,
+  "hypothetical": true,
+  "hz": 2,
+  "runs": {
+    "britons": {
+      "cases": {
+        "control": {
+          "advice": {},
+          "calls": 0,
+          "checks": 17,
+          "inputs": {
+            "0": 17
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 17
+          },
+          "score_changes": 0,
+          "switches": []
+        },
+        "elite": {
+          "advice": {},
+          "calls": 0,
+          "checks": 17,
+          "inputs": {
+            "3": 17
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 15,
+            "skirmisher": 2
+          },
+          "score_changes": 0,
+          "switches": [
+            2122,
+            2166
+          ]
+        },
+        "remembered": {
+          "advice": {},
+          "calls": 0,
+          "checks": 17,
+          "inputs": {
+            "0": 17
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 17
+          },
+          "score_changes": 0,
+          "switches": []
+        },
+        "six": {
+          "advice": {},
+          "calls": 0,
+          "checks": 16,
+          "inputs": {
+            "6": 16
+          },
+          "no_check": [
+            1656
+          ],
+          "no_order": [
+            1656
+          ],
+          "proposed": {
+            "archer": 14,
+            "none": 1,
+            "skirmisher": 2
+          },
+          "score_changes": 0,
+          "switches": [
+            2122,
+            2166
+          ]
+        },
+        "spears": {
+          "advice": {},
+          "calls": 0,
+          "checks": 17,
+          "inputs": {
+            "0": 17
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 17
+          },
+          "score_changes": 0,
+          "switches": []
+        },
+        "three": {
+          "advice": {},
+          "calls": 0,
+          "checks": 17,
+          "inputs": {
+            "3": 17
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 15,
+            "skirmisher": 2
+          },
+          "score_changes": 0,
+          "switches": [
+            2122,
+            2166
+          ]
+        },
+        "two": {
+          "advice": {},
+          "calls": 0,
+          "checks": 17,
+          "inputs": {
+            "2": 17
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 15,
+            "skirmisher": 2
+          },
+          "score_changes": 0,
+          "switches": [
+            2122,
+            2166
+          ]
+        }
+      },
+      "civ": "britons",
+      "first": {
+        "seen": 2640,
+        "three_seen": 2642
+      },
+      "input_digest": "67c1230522628fdb80bed4cfbefb808508d76fa2554dc65ef9b353492eb3fbb0",
+      "raw_digest": "ace78b47e27310443cd85c843c3c58d1998c7603379a7e80cffbf33ff2977788",
+      "raw_window_digest": "604ddb2407acc12e2307c38001f247f25b9489b0230fa83f623bf0870a0171b9",
+      "scripts": {
+        "1": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+        "2": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d"
+      },
+      "session_digest": "4072b378fae5550e59c6755c747045ccd5daffc589e1dc78c2f62880b4ce1a57",
+      "three_to_six": [
+        1656
+      ],
+      "ticks": [
+        1654,
+        1656,
+        1668,
+        1670,
+        1724,
+        1762,
+        1830,
+        1832,
+        1878,
+        1882,
+        1986,
+        1998,
+        2078,
+        2088,
+        2122,
+        2166,
+        2322
+      ],
+      "two_to_three": []
+    },
+    "byzantines": {
+      "cases": {
+        "control": {
+          "advice": {
+            "1": 17
+          },
+          "calls": 17,
+          "checks": 17,
+          "inputs": {
+            "0": 16,
+            "1": 1
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 17
+          },
+          "score_changes": 0,
+          "switches": []
+        },
+        "elite": {
+          "advice": {
+            "1": 17
+          },
+          "calls": 17,
+          "checks": 17,
+          "inputs": {
+            "3": 16,
+            "4": 1
+          },
+          "no_check": [],
+          "no_order": [
+            1578
+          ],
+          "proposed": {
+            "archer": 13,
+            "none": 1,
+            "skirmisher": 3
+          },
+          "score_changes": 17,
+          "switches": [
+            1724,
+            2218,
+            2268
+          ]
+        },
+        "remembered": {
+          "advice": {
+            "1": 17
+          },
+          "calls": 17,
+          "checks": 17,
+          "inputs": {
+            "0": 16,
+            "1": 1
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 17
+          },
+          "score_changes": 0,
+          "switches": []
+        },
+        "six": {
+          "advice": {
+            "0": 2,
+            "1": 14
+          },
+          "calls": 16,
+          "checks": 16,
+          "inputs": {
+            "6": 15,
+            "7": 1
+          },
+          "no_check": [
+            1576
+          ],
+          "no_order": [
+            1576
+          ],
+          "proposed": {
+            "archer": 13,
+            "none": 1,
+            "skirmisher": 3
+          },
+          "score_changes": 16,
+          "switches": [
+            1724,
+            2218,
+            2268
+          ]
+        },
+        "spears": {
+          "advice": {
+            "1": 17
+          },
+          "calls": 17,
+          "checks": 17,
+          "inputs": {
+            "0": 16,
+            "1": 1
+          },
+          "no_check": [],
+          "no_order": [
+            1578
+          ],
+          "proposed": {
+            "archer": 16,
+            "none": 1
+          },
+          "score_changes": 0,
+          "switches": []
+        },
+        "three": {
+          "advice": {
+            "1": 17
+          },
+          "calls": 17,
+          "checks": 17,
+          "inputs": {
+            "3": 16,
+            "4": 1
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 14,
+            "skirmisher": 3
+          },
+          "score_changes": 17,
+          "switches": [
+            1724,
+            2218,
+            2268
+          ]
+        },
+        "two": {
+          "advice": {
+            "1": 17
+          },
+          "calls": 17,
+          "checks": 17,
+          "inputs": {
+            "2": 16,
+            "3": 1
+          },
+          "no_check": [],
+          "no_order": [],
+          "proposed": {
+            "archer": 14,
+            "skirmisher": 3
+          },
+          "score_changes": 17,
+          "switches": [
+            1724,
+            2218,
+            2268
+          ]
+        }
+      },
+      "civ": "byzantines",
+      "first": {
+        "seen": 2264,
+        "three_seen": 2412
+      },
+      "input_digest": "dcb738c91738c86974d0132cdda1e33da8114636e545cfaed0c6c7ad940179e6",
+      "raw_digest": "9173bfd12822332b950f35fb4866a9235acc73fd0adeeb54c8f7b3269425f924",
+      "raw_window_digest": "4545ad5aa95708a29cd39d6777e156fdbf6a57b2ab0c7f01bde4c6dc372c146d",
+      "scripts": {
+        "1": "c70a1c7f54b8cc52418e7273bed40aa031ac5860f42650e75e88f4f9eb6efa65",
+        "2": "ad66018f45dbf21b514f321a25e8b426d7d68d8c25e4cb12b5ed06cb95ebb7a9"
+      },
+      "session_digest": "3f1ebe0e4d60fdf156cd39d22e6cd10d174459b8bf733cfb79cfc58f256c9daa",
+      "three_to_six": [
+        1576
+      ],
+      "ticks": [
+        1576,
+        1578,
+        1626,
+        1648,
+        1666,
+        1678,
+        1724,
+        1826,
+        1928,
+        1992,
+        2042,
+        2100,
+        2120,
+        2172,
+        2190,
+        2218,
+        2268
+      ],
+      "two_to_three": []
+    }
+  },
+  "schema": "ab.host.request-comparison.v1",
+  "seconds": 1500,
+  "seed": 11,
+  "training_eligible": false
+}
