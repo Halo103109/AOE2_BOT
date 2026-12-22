@@ -77,7 +77,7 @@ def summarize_test(directory, group):
             batch.digest(jobs) != freeze['schedules'][group]):
         raise ValueError('wrong holdout schedule or model')
     rows = labels.records(folder,jobs)
-    results = holdout.report(rows)
+    results = holdout.report(rows, group=group)
     if batch.digest(results) != batch.digest(batch.read(folder/'report.json')):
         raise ValueError('unreproduced results')
     gate = results.pop('gate', None)
