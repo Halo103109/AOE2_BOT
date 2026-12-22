@@ -49,3 +49,25 @@ foreach ($case in 'k-official', 'core-immortal', 'rehoboam-official') {
 }
 py -3.11 -B -E -S -X utf8 -m tools.host_window_check build/k-official.json build/core-immortal.json build/rehoboam-official.json --check
 ```
+
+## 分开验证 Rehoboam 的两处停工
+
+[三轮汇总](../experiments/teachers/host-workers.json) · [复核工具](../tools/host_worker_check.py)
+
+同一个输入摘要、开局布局、双方原包和脚本扫描频率。只更新模拟器，沿用未拆树林、启用驻留、试验种子 11 的环境。各轮都在第 1,800 秒截断。每秒抽样一次，每名村民在某种状态下一秒记 1 村民秒。表内只列 Rehoboam，另一席的结果一并归档。
+
+| 环境提交 | 辅助发出的停工 | 室外空手闲置 | 室外带货闲置 | 总村民秒 | 截止时闲置 / 在场 | 食物 / 木材交付 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [1a1330b](https://github.com/Halo103109/AOE2_sim/tree/1a1330bc71d2d756031a4a57b184dbd6f223ae8b) | 30 | 5,265 | 528 | 48,763 | 40 / 50 | 4,584 / 3,563 |
+| [e66b188](https://github.com/Halo103109/AOE2_sim/tree/e66b188fb6c48ee5ce2bfb1b8ffb1d2641d7f353) | 0 | 2,294 | 438 | 48,776 | 26 / 50 | 4,599 / 4,088 |
+| [aebd801](https://github.com/Halo103109/AOE2_sim/tree/aebd801b57fb67700f405d554641c0110c57bb90) | 0 | 4,076 | 269 | 49,514 | 26 / 54 | 4,725 / 3,729 |
+
+1. 本机原始诊断中，第 1,627 秒脚本把 117 至 120 号采集权重从 47、18、2、33 改成全零，辅助分配器紧接着发出 19 条停工。e66b188 在显式全零时停止代分配，保留现有命令。没有设置权重时仍使用先前的辅助计划。两轮双方在前 1,500 秒保存的快照相同。仅此例中，室外空手闲置减少 2,971 村民秒。
+2. aebd801 使村民对本方农田执行默认动作时能实际收割。公开目标保留农田建筑的身份，并报告这座田已分配的工人。在本机另存的第 1,765 秒观察上，之前发出 9 条向农田移动的命令，修订后对 3 块空闲田发出采集。合成场景另核对入库、田已被占用和枯竭的负对照。
+3. 持续运行时官方一席第 600 秒的快照就有差异，Rehoboam 一席首次记录到差异在第 1,200 秒。不能把第三轮视为“相同局面只改 3 条命令”。累计空手闲置回升，带货闲置下降。农田指令已通过局部测试，整体空闲问题仍未解决。三轮 Rehoboam 均无驻留，官方一席则有大量驻留，应分开排查。
+
+复核时在项目根目录执行上文的 `tools.host_development_check`，依次指定三份相应的模拟器，保留 `--timing --shelter --case rehoboam-official`。按表格顺序将文件交给以下命令。工具校验每份报表的内容、输入摘要、脚本身份、席位和截断边界。版本号由复核者按顺序提供，最终还需匹配三份冻结的原始结果摘要。私有瞬时状态未随汇总发布。
+
+```powershell
+py -3.11 -B -E -S -X utf8 -m tools.host_worker_check build/1a1330b.json build/e66b188.json build/aebd801.json --check
+```

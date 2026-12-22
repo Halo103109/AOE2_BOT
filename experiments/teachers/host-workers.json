@@ -1,0 +1,341 @@
+{
+  "case": "rehoboam-official",
+  "hz": 2,
+  "input_digest": "508313c31283abb218881c3722a97509e9ecf8b5875fcc590d9cff4245fddcc1",
+  "schema": "ab.host.workers.v1",
+  "scripts": {
+    "1": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+    "2": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d"
+  },
+  "seconds": 1800,
+  "seed": 11,
+  "training_eligible": false,
+  "unfinished": true,
+  "windows": [
+    {
+      "first_changed_sample_tick": {},
+      "raw_digest": "5b3f303ac0fecf041a7021847a02ec0f2f25ad407894ace57c0b4ff3a231c489",
+      "seats": {
+        "1": {
+          "accepted": {
+            "gather": 43,
+            "helper/gather": 221,
+            "helper/idle": 30,
+            "idle": 0,
+            "manager/gather": 29,
+            "manager/idle": 0
+          },
+          "cargo": 528,
+          "delivered": [
+            4584,
+            3563,
+            1176,
+            50
+          ],
+          "first_age": {
+            "reached_age/2": 2484,
+            "reached_age/3": 3254
+          },
+          "inside": 0,
+          "last": {
+            "food": 5,
+            "gold": 4,
+            "idle": 40,
+            "move": 1
+          },
+          "outside": 5265,
+          "shelter": {
+            "boarded": 0,
+            "exited": 0,
+            "exited_to_resource": 0,
+            "inside_peak": 0,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {
+              "hold_inside/0": 1327
+            }
+          },
+          "sheltered": 0,
+          "total": 48763,
+          "trained": {
+            "archer": 15,
+            "knight": 1,
+            "villager": 51
+          },
+          "workers": 50
+        },
+        "2": {
+          "accepted": {
+            "gather": 0,
+            "helper/gather": 456,
+            "helper/idle": 0,
+            "idle": 41,
+            "manager/gather": 125,
+            "manager/idle": 0
+          },
+          "cargo": 78,
+          "delivered": [
+            5130,
+            4351,
+            1560,
+            104
+          ],
+          "first_age": {
+            "reached_age/2": 1844,
+            "reached_age/3": 3022
+          },
+          "inside": 30,
+          "last": {
+            "finish": 4,
+            "food": 12,
+            "gold": 4,
+            "idle": 30,
+            "wood": 7
+          },
+          "outside": 184,
+          "shelter": {
+            "boarded": 30,
+            "exited": 1,
+            "exited_to_resource": 0,
+            "inside_peak": 30,
+            "lost_inside": 0,
+            "recruited_inside": 1,
+            "settings": {
+              "hold_inside/1": 31
+            }
+          },
+          "sheltered": 10078,
+          "total": 56855,
+          "trained": {
+            "knight": 8,
+            "spearman": 1,
+            "villager": 54
+          },
+          "workers": 57
+        }
+      },
+      "session": "4b9654376bf14a829bf2d1fac1a7a4d28bb5839c252a324634a0b5aecadd5abc",
+      "sim": "1a1330bc71d2d756031a4a57b184dbd6f223ae8b"
+    },
+    {
+      "first_changed_sample_tick": {
+        "1": 3600,
+        "2": 3600
+      },
+      "raw_digest": "f9cacb155faf19fedf0a3aecd76376566ebde63cead19f3bcf607cb4377dbb18",
+      "seats": {
+        "1": {
+          "accepted": {
+            "gather": 39,
+            "helper/gather": 221,
+            "helper/idle": 0,
+            "idle": 0,
+            "manager/gather": 29,
+            "manager/idle": 0
+          },
+          "cargo": 438,
+          "delivered": [
+            4599,
+            4088,
+            1176,
+            60
+          ],
+          "first_age": {
+            "reached_age/2": 2484,
+            "reached_age/3": 3254
+          },
+          "inside": 0,
+          "last": {
+            "food": 6,
+            "gold": 3,
+            "idle": 26,
+            "move": 4,
+            "wood": 11
+          },
+          "outside": 2294,
+          "shelter": {
+            "boarded": 0,
+            "exited": 0,
+            "exited_to_resource": 0,
+            "inside_peak": 0,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {
+              "hold_inside/0": 1327
+            }
+          },
+          "sheltered": 0,
+          "total": 48776,
+          "trained": {
+            "archer": 15,
+            "knight": 1,
+            "villager": 51
+          },
+          "workers": 50
+        },
+        "2": {
+          "accepted": {
+            "gather": 0,
+            "helper/gather": 464,
+            "helper/idle": 0,
+            "idle": 41,
+            "manager/gather": 124,
+            "manager/idle": 0
+          },
+          "cargo": 85,
+          "delivered": [
+            5225,
+            4625,
+            1677,
+            117
+          ],
+          "first_age": {
+            "reached_age/2": 1844,
+            "reached_age/3": 3022
+          },
+          "inside": 15,
+          "last": {
+            "finish": 5,
+            "food": 13,
+            "gold": 8,
+            "idle": 15,
+            "move": 1,
+            "stone": 1,
+            "wood": 15
+          },
+          "outside": 184,
+          "shelter": {
+            "boarded": 15,
+            "exited": 1,
+            "exited_to_resource": 0,
+            "inside_peak": 15,
+            "lost_inside": 0,
+            "recruited_inside": 1,
+            "settings": {
+              "hold_inside/1": 31
+            }
+          },
+          "sheltered": 8889,
+          "total": 56866,
+          "trained": {
+            "knight": 8,
+            "spearman": 1,
+            "villager": 55
+          },
+          "workers": 58
+        }
+      },
+      "session": "a07e0a269d34b0a005af742293f1819cbc5baa32450c57d509d34a904e20fee5",
+      "sim": "e66b188fb6c48ee5ce2bfb1b8ffb1d2641d7f353"
+    },
+    {
+      "first_changed_sample_tick": {
+        "1": 2400,
+        "2": 1200
+      },
+      "raw_digest": "ebb90e937bfba5a123570d5b652142d7cc2d519d799ed8c595f46aa5823184f6",
+      "seats": {
+        "1": {
+          "accepted": {
+            "gather": 40,
+            "helper/gather": 210,
+            "helper/idle": 0,
+            "idle": 0,
+            "manager/gather": 36,
+            "manager/idle": 0
+          },
+          "cargo": 269,
+          "delivered": [
+            4725,
+            3729,
+            1452,
+            50
+          ],
+          "first_age": {
+            "reached_age/2": 2484,
+            "reached_age/3": 3104
+          },
+          "inside": 0,
+          "last": {
+            "food": 9,
+            "gold": 8,
+            "idle": 26,
+            "wood": 11
+          },
+          "outside": 4076,
+          "shelter": {
+            "boarded": 0,
+            "exited": 0,
+            "exited_to_resource": 0,
+            "inside_peak": 0,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {
+              "hold_inside/0": 1252
+            }
+          },
+          "sheltered": 0,
+          "total": 49514,
+          "trained": {
+            "archer": 13,
+            "knight": 2,
+            "villager": 51
+          },
+          "workers": 54
+        },
+        "2": {
+          "accepted": {
+            "gather": 0,
+            "helper/gather": 380,
+            "helper/idle": 0,
+            "idle": 38,
+            "manager/gather": 34,
+            "manager/idle": 0
+          },
+          "cargo": 26,
+          "delivered": [
+            5839,
+            4672,
+            1419,
+            98
+          ],
+          "first_age": {
+            "reached_age/2": 1776,
+            "reached_age/3": 2824
+          },
+          "inside": 12,
+          "last": {
+            "board": 4,
+            "finish": 1,
+            "food": 19,
+            "gold": 6,
+            "idle": 12,
+            "stone": 1,
+            "wood": 22
+          },
+          "outside": 136,
+          "shelter": {
+            "boarded": 12,
+            "exited": 0,
+            "exited_to_resource": 0,
+            "inside_peak": 12,
+            "lost_inside": 0,
+            "recruited_inside": 0,
+            "settings": {
+              "hold_inside/1": 19
+            }
+          },
+          "sheltered": 8430,
+          "total": 57514,
+          "trained": {
+            "knight": 7,
+            "villager": 62
+          },
+          "workers": 65
+        }
+      },
+      "session": "e07e608752ec6ca648529af32610630cea01ca277651a90d3b3dfb4694754a7b",
+      "sim": "aebd801b57fb67700f405d554641c0110c57bb90"
+    }
+  ]
+}
