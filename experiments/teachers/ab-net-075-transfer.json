@@ -1,0 +1,40 @@
+{
+  "authority": "J2 only",
+  "counts": {
+    "test": {
+      "emulated_calls": 2793,
+      "observations": 931,
+      "recommends_switch": 908,
+      "ties": 0
+    },
+    "train": {
+      "emulated_calls": 5592,
+      "observations": 1864,
+      "recommends_switch": 1809,
+      "ties": 0
+    },
+    "valid": {
+      "emulated_calls": 1353,
+      "observations": 451,
+      "recommends_switch": 437,
+      "ties": 0
+    }
+  },
+  "decision_differences": 0,
+  "direct_orders": 276,
+  "job": "a086344f736f5749cf8cdf4d0745db494c87a18e9115fdde31fdc0925f6dc229",
+  "model_sha256": "5aac1410e82cadaa9902a47e04b906f5c411533009b01b1cd8193643cc7688f7",
+  "prior_rules": 9241,
+  "rounding": [
+    "half-even",
+    "half-up",
+    "half-away"
+  ],
+  "rules": 9254,
+  "schema": "ab.fork.transfer.v1",
+  "scope": "offline bridge emulation and decoded integer comparison, no engine execution",
+  "scorer_sha256": "24923a15f00ea4c0edbe22ff7b5e10ae045d84540c6c56262743057cbea536d1",
+  "test": "570ea75e7123f5d0347ac924459cd4b7980960848c6bbc4995a49f77fe1de15a",
+  "tested_in_game": false,
+  "zip_sha256": "750b4ef6a76ff2d9a617ef996fc586f4cb5983718ab41f3a3b77e6629e7ba13e"
+}

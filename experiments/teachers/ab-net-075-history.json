@@ -1,0 +1,197 @@
+{
+  "clipped_bow": 5,
+  "decisions": {
+    "switch": 7
+  },
+  "exact": 0,
+  "features": [
+    "own_archers",
+    "own_skirmishers",
+    "enemy_archers",
+    "enemy_skirmishers",
+    "enemy_spearmen",
+    "enemy_scouts",
+    "food",
+    "wood",
+    "gold",
+    "housing_headroom",
+    "queue_length",
+    "time_seconds"
+  ],
+  "job": "a086344f736f5749cf8cdf4d0745db494c87a18e9115fdde31fdc0925f6dc229",
+  "model_sha256": "5aac1410e82cadaa9902a47e04b906f5c411533009b01b1cd8193643cc7688f7",
+  "options_sha256": "744f612796a4bd30ea6030f24f04f8b9f9ee2e5ae00c9bf030efa4faacf3f100",
+  "outside": 4,
+  "prior_skirm": 4,
+  "rows": [
+    {
+      "envelope": {
+        "cells": 256,
+        "decision": "switch",
+        "max_margin": 197772,
+        "min_margin": 2228,
+        "switch_cells": 256,
+        "ties": 0
+      },
+      "seat": 1,
+      "seconds": 1098,
+      "serial": 59,
+      "support": {
+        "matches": 0,
+        "nearest_l1": 27,
+        "nearest_mismatches": 5,
+        "outside": [],
+        "unseen": []
+      },
+      "version": "070"
+    },
+    {
+      "envelope": {
+        "cells": 256,
+        "decision": "switch",
+        "max_margin": 278193,
+        "min_margin": 124071,
+        "switch_cells": 256,
+        "ties": 0
+      },
+      "seat": 1,
+      "seconds": 1278,
+      "serial": 70,
+      "support": {
+        "matches": 0,
+        "nearest_l1": 12,
+        "nearest_mismatches": 3,
+        "outside": [],
+        "unseen": []
+      },
+      "version": "070"
+    },
+    {
+      "envelope": {
+        "cells": 256,
+        "decision": "switch",
+        "max_margin": 294223,
+        "min_margin": 146052,
+        "switch_cells": 256,
+        "ties": 0
+      },
+      "seat": 1,
+      "seconds": 1327,
+      "serial": 73,
+      "support": {
+        "matches": 0,
+        "nearest_l1": 16,
+        "nearest_mismatches": 4,
+        "outside": [
+          1
+        ],
+        "unseen": [
+          1
+        ]
+      },
+      "version": "070"
+    },
+    {
+      "envelope": {
+        "cells": 256,
+        "decision": "switch",
+        "max_margin": 235936,
+        "min_margin": 99694,
+        "switch_cells": 256,
+        "ties": 0
+      },
+      "seat": 2,
+      "seconds": 1099,
+      "serial": 56,
+      "support": {
+        "matches": 0,
+        "nearest_l1": 13,
+        "nearest_mismatches": 3,
+        "outside": [],
+        "unseen": []
+      },
+      "version": "071"
+    },
+    {
+      "envelope": {
+        "cells": 256,
+        "decision": "switch",
+        "max_margin": 221609,
+        "min_margin": 111863,
+        "switch_cells": 256,
+        "ties": 0
+      },
+      "seat": 2,
+      "seconds": 1160,
+      "serial": 62,
+      "support": {
+        "matches": 0,
+        "nearest_l1": 18,
+        "nearest_mismatches": 4,
+        "outside": [
+          1
+        ],
+        "unseen": [
+          1
+        ]
+      },
+      "version": "071"
+    },
+    {
+      "envelope": {
+        "cells": 256,
+        "decision": "switch",
+        "max_margin": 236939,
+        "min_margin": 76232,
+        "switch_cells": 256,
+        "ties": 0
+      },
+      "seat": 2,
+      "seconds": 1326,
+      "serial": 74,
+      "support": {
+        "matches": 0,
+        "nearest_l1": 15,
+        "nearest_mismatches": 4,
+        "outside": [
+          1
+        ],
+        "unseen": [
+          1
+        ]
+      },
+      "version": "071"
+    },
+    {
+      "envelope": {
+        "cells": 256,
+        "decision": "switch",
+        "max_margin": 287906,
+        "min_margin": 159796,
+        "switch_cells": 256,
+        "ties": 0
+      },
+      "seat": 2,
+      "seconds": 1414,
+      "serial": 75,
+      "support": {
+        "matches": 0,
+        "nearest_l1": 20,
+        "nearest_mismatches": 5,
+        "outside": [
+          1
+        ],
+        "unseen": [
+          1
+        ]
+      },
+      "version": "071"
+    }
+  ],
+  "schema": "ab.fork.history.v1",
+  "scope": "Sensitivity only. No action by this model, no training or payoff from DE.",
+  "unknown": [
+    "housing_headroom",
+    "queue_length"
+  ]
+}

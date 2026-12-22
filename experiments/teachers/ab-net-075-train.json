@@ -1,0 +1,904 @@
+{
+  "authority": "none",
+  "holdout": {
+    "counts": {
+      "test": {
+        "1v1": {
+          "games": 256,
+          "no_opportunity": 19,
+          "pairs": 723,
+          "requests": 6174,
+          "unequal": 0,
+          "unfinished_bow": 0,
+          "unfinished_skirm": 0
+        },
+        "2v2": {
+          "games": 64,
+          "no_opportunity": 2,
+          "pairs": 208,
+          "requests": 1805,
+          "unequal": 0,
+          "unfinished_bow": 0,
+          "unfinished_skirm": 0
+        }
+      }
+    },
+    "index": "570ea75e7123f5d0347ac924459cd4b7980960848c6bbc4995a49f77fe1de15a",
+    "plan": "2e693c84b91a49b751ebfcc267104bb26c0aacce8d362336bf64fd9c4cb5cb4d",
+    "samples": "f2e9c3a8d7f438d7211503496de392bfaa35f668d4dd94018ccddf5c91e1748b"
+  },
+  "modes": {
+    "1v1": {
+      "changes": 705,
+      "ci_method": "group_paired_percentile_bootstrap_95",
+      "contrasts": {
+        "always": {
+          "changes": 723,
+          "ci95": [
+            -1.069048874824191,
+            2.6429324894514736
+          ],
+          "economy": {
+            "balance": {
+              "above": 8,
+              "below": 10,
+              "mean": -0.022969760900142255,
+              "worst": -463.6333999999997
+            },
+            "disagreements": 18,
+            "groups": 237,
+            "produced_villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            },
+            "rows": 723,
+            "villagers": {
+              "above": 4,
+              "below": 7,
+              "mean": -0.007032348804500703,
+              "worst": -2
+            }
+          },
+          "mean": 0.6575246132208158
+        },
+        "net": {
+          "changes": 331,
+          "ci95": [
+            6.653964486638537,
+            33.12987869198312
+          ],
+          "economy": {
+            "balance": {
+              "above": 181,
+              "below": 192,
+              "mean": 5.2178472573839745,
+              "worst": -900.0750000000007
+            },
+            "disagreements": 374,
+            "groups": 237,
+            "produced_villagers": {
+              "above": 8,
+              "below": 21,
+              "mean": -0.029535864978902954,
+              "worst": -2
+            },
+            "rows": 723,
+            "villagers": {
+              "above": 147,
+              "below": 126,
+              "mean": 0.14943741209563993,
+              "worst": -8
+            }
+          },
+          "mean": 19.93143459915612
+        },
+        "never": {
+          "changes": 0,
+          "ci95": [
+            34.63159282700421,
+            71.34480485232066
+          ],
+          "economy": {
+            "balance": {
+              "above": 364,
+              "below": 339,
+              "mean": 21.83691483825598,
+              "worst": -900.0750000000007
+            },
+            "disagreements": 705,
+            "groups": 237,
+            "produced_villagers": {
+              "above": 16,
+              "below": 32,
+              "mean": -0.027426160337552744,
+              "worst": -3
+            },
+            "rows": 723,
+            "villagers": {
+              "above": 257,
+              "below": 186,
+              "mean": 0.29465541490857944,
+              "worst": -9
+            }
+          },
+          "mean": 52.38748241912799
+        },
+        "rule": {
+          "changes": 331,
+          "ci95": [
+            6.653964486638537,
+            33.12987869198312
+          ],
+          "economy": {
+            "balance": {
+              "above": 181,
+              "below": 192,
+              "mean": 5.2178472573839745,
+              "worst": -900.0750000000007
+            },
+            "disagreements": 374,
+            "groups": 237,
+            "produced_villagers": {
+              "above": 8,
+              "below": 21,
+              "mean": -0.029535864978902954,
+              "worst": -2
+            },
+            "rows": 723,
+            "villagers": {
+              "above": 147,
+              "below": 126,
+              "mean": 0.14943741209563993,
+              "worst": -8
+            }
+          },
+          "mean": 19.93143459915612
+        },
+        "stump": {
+          "changes": 709,
+          "ci95": [
+            -3.5390734880450068,
+            4.666490857946551
+          ],
+          "economy": {
+            "balance": {
+              "above": 14,
+              "below": 14,
+              "mean": 0.13728203234880787,
+              "worst": -463.6333999999997
+            },
+            "disagreements": 28,
+            "groups": 237,
+            "produced_villagers": {
+              "above": 0,
+              "below": 1,
+              "mean": -0.0010548523206751054,
+              "worst": -1
+            },
+            "rows": 723,
+            "villagers": {
+              "above": 11,
+              "below": 9,
+              "mean": -0.0007032348804500703,
+              "worst": -4
+            }
+          },
+          "mean": 0.6047819971870605
+        }
+      },
+      "diagnostics": {
+        "losses": {
+          "enemy_extra": 7.85337552742616,
+          "exchange": 19.93143459915612,
+          "groups": 237,
+          "orders": 723,
+          "own_saved": 12.078059071729959
+        },
+        "scope": {
+          "expansion": {
+            "ci95": [
+              6.653964486638537,
+              33.12987869198312
+            ],
+            "groups_changed": 192,
+            "mean": 19.93143459915612,
+            "orders_changed": 374
+          },
+          "restricted": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "groups_changed": 0,
+            "mean": 0.0,
+            "orders_changed": 0
+          },
+          "total": {
+            "ci95": [
+              6.653964486638537,
+              33.12987869198312
+            ],
+            "groups_changed": 192,
+            "mean": 19.93143459915612,
+            "orders_changed": 374
+          }
+        },
+        "stability": {
+          "groups": 237,
+          "mean_disagreement": 0.03187998124706985,
+          "orders": 723,
+          "split_groups": 26,
+          "split_orders": 30,
+          "unanimous_bow": 10,
+          "unanimous_skirm": 683
+        }
+      },
+      "draws": 2000,
+      "evaluation_only": true,
+      "groups": 237,
+      "lookahead_upper_bound": 108.14345991561181,
+      "note": "Offline counterfactual evaluation only; never feed gain or lookahead upper bound into policy prediction.",
+      "orders": 723,
+      "schema": "aoe2.net_branch_gain.v1",
+      "seed": 75,
+      "strata": {
+        "000": {
+          "changes": 331,
+          "disagreements": 0,
+          "groups": 184,
+          "mean_gain_vs_base": 0.0,
+          "orders": 331
+        },
+        "001": {
+          "changes": 2,
+          "disagreements": 2,
+          "groups": 2,
+          "mean_gain_vs_base": 160.0,
+          "orders": 2
+        },
+        "010": {
+          "changes": 8,
+          "disagreements": 8,
+          "groups": 8,
+          "mean_gain_vs_base": -16.875,
+          "orders": 8
+        },
+        "100": {
+          "changes": 354,
+          "disagreements": 354,
+          "groups": 191,
+          "mean_gain_vs_base": 57.82722513089005,
+          "orders": 371
+        },
+        "101": {
+          "changes": 3,
+          "disagreements": 3,
+          "groups": 4,
+          "mean_gain_vs_base": -28.75,
+          "orders": 4
+        },
+        "110": {
+          "changes": 7,
+          "disagreements": 7,
+          "groups": 6,
+          "mean_gain_vs_base": -49.166666666666664,
+          "orders": 7
+        }
+      },
+      "vs_always": {
+        "ci95": [
+          -1.069048874824191,
+          2.6429324894514736
+        ],
+        "mean": 0.6575246132208158
+      },
+      "vs_never": {
+        "ci95": [
+          34.63159282700421,
+          71.34480485232066
+        ],
+        "mean": 52.38748241912799
+      }
+    },
+    "2v2": {
+      "changes": 203,
+      "ci_method": "group_paired_percentile_bootstrap_95",
+      "contrasts": {
+        "always": {
+          "changes": 208,
+          "ci95": [
+            -8.618951612903226,
+            1.9153225806451613
+          ],
+          "economy": {
+            "balance": {
+              "above": 2,
+              "below": 3,
+              "mean": 0.9984469758064587,
+              "worst": -186.32185000000027
+            },
+            "disagreements": 5,
+            "groups": 62,
+            "produced_villagers": {
+              "above": 1,
+              "below": 0,
+              "mean": 0.016129032258064516,
+              "worst": 0
+            },
+            "rows": 208,
+            "villagers": {
+              "above": 1,
+              "below": 2,
+              "mean": -0.06854838709677419,
+              "worst": -5
+            }
+          },
+          "mean": -2.560483870967742
+        },
+        "net": {
+          "changes": 69,
+          "ci95": [
+            -8.354754704301076,
+            21.113323252688165
+          ],
+          "economy": {
+            "balance": {
+              "above": 72,
+              "below": 64,
+              "mean": 1.3790900537634772,
+              "worst": -582.4309000000003
+            },
+            "disagreements": 136,
+            "groups": 62,
+            "produced_villagers": {
+              "above": 6,
+              "below": 9,
+              "mean": 0.004032258064516129,
+              "worst": -1
+            },
+            "rows": 208,
+            "villagers": {
+              "above": 34,
+              "below": 37,
+              "mean": -0.27956989247311825,
+              "worst": -16
+            }
+          },
+          "mean": 6.011424731182795
+        },
+        "never": {
+          "changes": 0,
+          "ci95": [
+            -3.7065692204301075,
+            30.853494623655894
+          ],
+          "economy": {
+            "balance": {
+              "above": 108,
+              "below": 95,
+              "mean": 2.762524731182805,
+              "worst": -582.4309000000003
+            },
+            "disagreements": 203,
+            "groups": 62,
+            "produced_villagers": {
+              "above": 8,
+              "below": 13,
+              "mean": -0.02956989247311828,
+              "worst": -2
+            },
+            "rows": 208,
+            "villagers": {
+              "above": 42,
+              "below": 46,
+              "mean": -0.3131720430107527,
+              "worst": -16
+            }
+          },
+          "mean": 13.229166666666668
+        },
+        "rule": {
+          "changes": 69,
+          "ci95": [
+            -8.354754704301076,
+            21.113323252688165
+          ],
+          "economy": {
+            "balance": {
+              "above": 72,
+              "below": 64,
+              "mean": 1.3790900537634772,
+              "worst": -582.4309000000003
+            },
+            "disagreements": 136,
+            "groups": 62,
+            "produced_villagers": {
+              "above": 6,
+              "below": 9,
+              "mean": 0.004032258064516129,
+              "worst": -1
+            },
+            "rows": 208,
+            "villagers": {
+              "above": 34,
+              "below": 37,
+              "mean": -0.27956989247311825,
+              "worst": -16
+            }
+          },
+          "mean": 6.011424731182795
+        },
+        "stump": {
+          "changes": 199,
+          "ci95": [
+            -6.13961693548387,
+            10.825436827956976
+          ],
+          "economy": {
+            "balance": {
+              "above": 5,
+              "below": 9,
+              "mean": 0.7691051075268847,
+              "worst": -200.8074999999999
+            },
+            "disagreements": 14,
+            "groups": 62,
+            "produced_villagers": {
+              "above": 3,
+              "below": 2,
+              "mean": 0.0228494623655914,
+              "worst": -1
+            },
+            "rows": 208,
+            "villagers": {
+              "above": 2,
+              "below": 6,
+              "mean": -0.13844086021505375,
+              "worst": -10
+            }
+          },
+          "mean": 2.150537634408602
+        }
+      },
+      "diagnostics": {
+        "losses": {
+          "enemy_extra": 1.9153225806451613,
+          "exchange": 6.011424731182796,
+          "groups": 62,
+          "orders": 208,
+          "own_saved": 4.096102150537634
+        },
+        "scope": {
+          "expansion": {
+            "ci95": [
+              -8.280073924731182,
+              21.113323252688165
+            ],
+            "groups_changed": 56,
+            "mean": 6.051747311827957,
+            "orders_changed": 135
+          },
+          "restricted": {
+            "ci95": [
+              -0.12096774193548387,
+              0.0
+            ],
+            "groups_changed": 1,
+            "mean": -0.04032258064516129,
+            "orders_changed": 1
+          },
+          "total": {
+            "ci95": [
+              -8.354754704301076,
+              21.113323252688165
+            ],
+            "groups_changed": 57,
+            "mean": 6.011424731182795,
+            "orders_changed": 136
+          }
+        },
+        "stability": {
+          "groups": 62,
+          "mean_disagreement": 0.027777777777777776,
+          "orders": 208,
+          "split_groups": 8,
+          "split_orders": 10,
+          "unanimous_bow": 3,
+          "unanimous_skirm": 195
+        }
+      },
+      "draws": 2000,
+      "evaluation_only": true,
+      "groups": 62,
+      "lookahead_upper_bound": 60.16465053763441,
+      "note": "Offline counterfactual evaluation only; never feed gain or lookahead upper bound into policy prediction.",
+      "orders": 208,
+      "schema": "aoe2.net_branch_gain.v1",
+      "seed": 75,
+      "strata": {
+        "000": {
+          "changes": 68,
+          "disagreements": 1,
+          "groups": 40,
+          "mean_gain_vs_base": -0.0625,
+          "orders": 69
+        },
+        "001": {
+          "changes": 1,
+          "disagreements": 1,
+          "groups": 1,
+          "mean_gain_vs_base": 280.0,
+          "orders": 1
+        },
+        "010": {
+          "changes": 1,
+          "disagreements": 1,
+          "groups": 1,
+          "mean_gain_vs_base": -247.5,
+          "orders": 1
+        },
+        "100": {
+          "changes": 122,
+          "disagreements": 122,
+          "groups": 57,
+          "mean_gain_vs_base": 16.487573099415204,
+          "orders": 126
+        },
+        "101": {
+          "changes": 2,
+          "disagreements": 2,
+          "groups": 2,
+          "mean_gain_vs_base": -82.5,
+          "orders": 2
+        },
+        "110": {
+          "changes": 8,
+          "disagreements": 8,
+          "groups": 8,
+          "mean_gain_vs_base": 69.6875,
+          "orders": 8
+        },
+        "111": {
+          "changes": 1,
+          "disagreements": 1,
+          "groups": 1,
+          "mean_gain_vs_base": -95.0,
+          "orders": 1
+        }
+      },
+      "vs_always": {
+        "ci95": [
+          -8.618951612903226,
+          1.9153225806451613
+        ],
+        "mean": -2.560483870967742
+      },
+      "vs_never": {
+        "ci95": [
+          -3.7065692204301075,
+          30.853494623655894
+        ],
+        "mean": 13.229166666666668
+      }
+    }
+  },
+  "passed_for_simulation_check": false,
+  "receipt": {
+    "environment": {
+      "cuda": "13.0",
+      "free_bytes": 15527116800,
+      "gpu": "Tesla T4",
+      "numpy": "2.4.6",
+      "torch": "2.14.1+cu130",
+      "total_bytes": 15637086208
+    },
+    "files": {
+      "candidates.json": "b3a508ac1d3d7b64702f51868938f92f075e715f8376794101976d9abaa2193f",
+      "checkpoint.pt": "0f0d128894b69b774341dd70430278628a6467280fe571db3d0a4c90752ffe26",
+      "model.json": "5aac1410e82cadaa9902a47e04b906f5c411533009b01b1cd8193643cc7688f7",
+      "smoke.json": "5146e013a207a128da9e132a383b95a3828cae83628995f9e7ff785b2c8b15f3",
+      "summary.json": "ef52fb0c07052f4d1740f0d51caabdc15415fb2530d0107d4ee78efbc2f04414"
+    },
+    "input": {
+      "counts": {
+        "train": {
+          "1v1": {
+            "games": 512,
+            "no_opportunity": 48,
+            "pairs": 1440,
+            "requests": 12097,
+            "unequal": 0,
+            "unfinished_bow": 1,
+            "unfinished_skirm": 1
+          },
+          "2v2": {
+            "games": 128,
+            "no_opportunity": 4,
+            "pairs": 424,
+            "requests": 3650,
+            "unequal": 0,
+            "unfinished_bow": 0,
+            "unfinished_skirm": 0
+          }
+        },
+        "valid": {
+          "1v1": {
+            "games": 128,
+            "no_opportunity": 14,
+            "pairs": 345,
+            "requests": 3080,
+            "unequal": 0,
+            "unfinished_bow": 0,
+            "unfinished_skirm": 0
+          },
+          "2v2": {
+            "games": 32,
+            "no_opportunity": 1,
+            "pairs": 106,
+            "requests": 832,
+            "unequal": 0,
+            "unfinished_bow": 0,
+            "unfinished_skirm": 0
+          }
+        }
+      },
+      "index": "e27063df09cd82ba39b8986861a3006f027ced667ee48b8efee9b2c1493be670",
+      "plan": "2e693c84b91a49b751ebfcc267104bb26c0aacce8d362336bf64fd9c4cb5cb4d",
+      "samples": "2969e0ef4573392725f42c12edc0cc8915c066d2e569fd7e8245acae966d6f8b"
+    },
+    "job": "a086344f736f5749cf8cdf4d0745db494c87a18e9115fdde31fdc0925f6dc229",
+    "neutral_features": [
+      "own_skirmishers",
+      "enemy_spearmen"
+    ],
+    "schema": "ab.fork.selection.v1",
+    "selected": {
+      "flips": 0,
+      "gain_vs_rule": 38.35632183908046,
+      "key": [
+        -133480,
+        904,
+        1687
+      ],
+      "method": "huber",
+      "seed": 41,
+      "step": 400
+    },
+    "smoke": {
+      "compared_steps": 40,
+      "job": "a086344f736f5749cf8cdf4d0745db494c87a18e9115fdde31fdc0925f6dc229",
+      "peak_bytes": 17572352,
+      "resume_exact": true,
+      "seconds": 8.100862767999956,
+      "trials": 12
+    },
+    "threshold": {
+      "cut": 7,
+      "ge": false,
+      "index": 2
+    },
+    "xs_sha256": "24923a15f00ea4c0edbe22ff7b5e10ae045d84540c6c56262743057cbea536d1"
+  },
+  "schema": "ab.fork.assessment.v1",
+  "scope": "one-order conditional exchange, not an outcome or policy win rate",
+  "support": {
+    "test": {
+      "1v1": {
+        "groups": 237,
+        "max_x": [
+          15,
+          0,
+          10,
+          15,
+          0,
+          1,
+          15,
+          15,
+          15,
+          15,
+          4,
+          15
+        ],
+        "min_x": [
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          5,
+          1,
+          1,
+          0,
+          4
+        ],
+        "outside_train_range_rows": 1,
+        "rows": 723,
+        "seen_in_train_rows": 24,
+        "unique_x": 712
+      },
+      "2v2": {
+        "groups": 62,
+        "max_x": [
+          13,
+          0,
+          14,
+          12,
+          0,
+          0,
+          15,
+          15,
+          15,
+          15,
+          4,
+          15
+        ],
+        "min_x": [
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          5,
+          1,
+          1,
+          1,
+          4
+        ],
+        "outside_train_range_rows": 4,
+        "rows": 208,
+        "seen_in_train_rows": 3,
+        "unique_x": 207
+      }
+    },
+    "train": {
+      "1v1": {
+        "groups": 464,
+        "max_x": [
+          15,
+          0,
+          14,
+          13,
+          0,
+          1,
+          15,
+          15,
+          15,
+          15,
+          5,
+          15
+        ],
+        "min_x": [
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          5,
+          1,
+          1,
+          0,
+          4
+        ],
+        "outside_train_range_rows": 0,
+        "rows": 1440,
+        "seen_in_train_rows": 1440,
+        "unique_x": 1417
+      },
+      "2v2": {
+        "groups": 124,
+        "max_x": [
+          15,
+          0,
+          13,
+          14,
+          0,
+          1,
+          15,
+          15,
+          15,
+          15,
+          4,
+          15
+        ],
+        "min_x": [
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          5,
+          1,
+          2,
+          0,
+          4
+        ],
+        "outside_train_range_rows": 0,
+        "rows": 424,
+        "seen_in_train_rows": 424,
+        "unique_x": 424
+      }
+    },
+    "valid": {
+      "1v1": {
+        "groups": 114,
+        "max_x": [
+          13,
+          0,
+          8,
+          15,
+          0,
+          1,
+          15,
+          15,
+          15,
+          15,
+          5,
+          15
+        ],
+        "min_x": [
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          6,
+          1,
+          1,
+          0,
+          4
+        ],
+        "outside_train_range_rows": 2,
+        "rows": 345,
+        "seen_in_train_rows": 10,
+        "unique_x": 342
+      },
+      "2v2": {
+        "groups": 31,
+        "max_x": [
+          7,
+          0,
+          15,
+          8,
+          0,
+          1,
+          15,
+          15,
+          15,
+          15,
+          4,
+          15
+        ],
+        "min_x": [
+          2,
+          0,
+          0,
+          2,
+          0,
+          0,
+          1,
+          5,
+          1,
+          2,
+          0,
+          4
+        ],
+        "outside_train_range_rows": 1,
+        "rows": 106,
+        "seen_in_train_rows": 1,
+        "unique_x": 106
+      }
+    }
+  }
+}
