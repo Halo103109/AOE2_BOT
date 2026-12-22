@@ -41,7 +41,7 @@ def controls(script):
 
 
 def scenario(program, *, n=3, hidden=False, gold=120, queued=False,
-             age=2, request=4, hostile=True, civ="byzantine", stale=False):
+             age=2, request=4, hostile=True, civ="byzantine", stale=False, extra_house=False):
     """Inject the caller's pending request at a fixed cut, not a simulated 15-minute opening."""
     from sim import Grid, Order, Slot, World
     from sim.economy import audit
@@ -55,6 +55,8 @@ def scenario(program, *, n=3, hidden=False, gold=120, queued=False,
     world = World(layout, [Slot(1, age=age, stock=(72, 95, gold, 0), cap=100), Slot(2)],
                   limit_s=1000, hz=4)
     world.spawn(1, "town_center", (9, 10))
+    if extra_house:
+        world.spawn(1, "house", (5, 6))
     site = world.spawn(1, "range", (13.5, 9.5))
     world.spawn(2, "town_center", (30, 27))
     for j in range(n):
@@ -100,8 +102,16 @@ def scenario(program, *, n=3, hidden=False, gold=120, queued=False,
                   advice=g.get(bridge.ADVICE), scores=[g.get(i) for i in xs.SCORES] if called else None,
                   blocked=failures, order=None, cost=None, completion_ticks=None)
     if not orders:
-        require((queued or not gold) and failures == ["no_eligible_site_or_budget"],
-                "unexpected failure to order")
+        # The pinned 226891f receipt predates detailed reasons. Validate the
+        # exact cause on new hosts before projecting it to that receipt schema.
+        old = "no_eligible_site_or_budget"
+        if queued:
+            expected = "producer_queue_busy" if extra_house else "housing_required"
+        else:
+            expected = "insufficient_resources"
+        require((queued or not gold) and failures == [expected if hasattr(service, "denied") else old],
+                f"unexpected failure to order: {failures}")
+        result["blocked"] = [old]
     else:
         expected = {4: "archer", 7: "skirmisher"}[request]
         require(orders == [Order(site, "train", item=expected)] and not failures,
@@ -153,6 +163,11 @@ def compare_scripts(cfg, releases):
             require((b["ack"], b["valid"]) == (2, 1) and b["advice"] == int(b["scores"][3] > b["scores"][2]),
                     "failed score or acknowledgement gate")
         results[key] = b
+    # The original busy fixture also hits the housing limit (4+1 of 5).
+    # Free up population to isolate the occupied range on both real scripts.
+    for parent_or_child in (j2, k):
+        busy = scenario(parent_or_child, queued=True, extra_house=True)
+        require(busy["order"] is None, "occupied range accepted a new order")
     require(results["unseen"] == results["empty"], "hidden information reached the decision")
     require(results["contact"]["advice"] == 1 and results["contact"]["order"] == "archer",
             "lost the disagreement control")

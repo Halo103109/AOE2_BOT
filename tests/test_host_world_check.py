@@ -1,5 +1,6 @@
 """Evidence tests that need neither private scripts nor a game installation."""
 from copy import deepcopy
+from hashlib import sha256
 import json
 from unittest import TestCase
 
@@ -10,6 +11,22 @@ class WorldCheckTests(TestCase):
     def setUp(self):
         self.receipt = json.loads(world.RECEIPT.read_bytes())
         self.samples = self.receipt["samples"]
+
+    def test_local_class_binding_checks_identity_and_all_rows_before_mutating(self):
+        index = {"types": {"farm": {"id": 1}, "scout": {"id": 2}}}
+        before = deepcopy(index)
+        for bad in (None, True, -1, 70, "47"):
+            raw = json.dumps({"units": {"1": {"id": 1, "class_id": 49},
+                                        "2": {"id": 2, "class_id": bad}}}).encode()
+            with self.assertRaisesRegex(ValueError, "scout"):
+                world.bind_classes(index, raw, sha256(raw).hexdigest())
+            self.assertEqual(index, before)
+        raw = b'{"units":{"1":{"id":1,"class_id":49},"2":{"id":2,"class_id":47}}}'
+        with self.assertRaisesRegex(ValueError, "changed"):
+            world.bind_classes(index, raw, "0"*64)
+        self.assertEqual(index, before)
+        world.bind_classes(index, raw, sha256(raw).hexdigest())
+        self.assertEqual([d["class_id"] for d in index["types"].values()], [49, 47])
 
     def test_audited_openings_and_balance(self):
         world.verify(self.receipt, self.samples)

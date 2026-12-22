@@ -16,7 +16,26 @@ RECORDS = RECEIPT.parents[1] / "catalog"
 DURATION = 180
 
 
-def profile(home):
+def bind_classes(index, raw, expected_digest):
+    """Attach local engine classes only after source identity and all entries agree."""
+    if sha256(raw).hexdigest() != expected_digest:
+        raise ValueError("local game catalog changed")
+    units = json.loads(raw)["units"]
+    checked = {}
+    for name, spec in index["types"].items():
+        code = spec["id"]
+        row = units.get(str(code), {})
+        value = row.get("class_id")
+        if (type(code) is not int or type(row.get("id")) is not int or row["id"] != code
+                or type(value) is not int or not 0 <= value < 70
+                or ("class_id" in spec and spec["class_id"] != value)):
+            raise ValueError(f"missing or inconsistent object class for {name}")
+        checked[name] = value
+    for name, value in checked.items():
+        index["types"][name]["class_id"] = value
+
+
+def profile(home, *, classes=False):
     """Bind the pinned work profile, including its one extra structure (tools.sim_work)."""
     from sim.per.host_catalog import Catalog
     from sim.rules import Rules, digest
@@ -40,6 +59,8 @@ def profile(home):
     index["types"]["fish_trap"] = dict(id=199, form_id=199, production_id=199, notes=[])
     index["unit_keys"]["id199"] = "fish_trap"
     index["rules_sha256"] = sha256(rules_file.read_bytes()).hexdigest()
+    if classes:
+        bind_classes(index, (home / "rules.json").read_bytes(), coverage["source_sha256"])
     return Catalog(rules, index), book
 
 
