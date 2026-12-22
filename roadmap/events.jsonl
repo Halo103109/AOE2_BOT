@@ -309,3 +309,5 @@
 {"date": "2026-12-23", "id": "LOOP-05", "state": "done", "note": "独立 π、V、Q 和 PPO 基线通过前向、梯度隔离、变长菜单、重排和迁移检查。未进行拟合或权重更新。", "evidence": "docs/rl-observation.md"}
 {"date": "2026-12-23", "id": "LOOP-06", "state": "done", "note": "实现逐局分片、同开局权重、模仿与强化阶段、只读预算和单会话笔记本。用合成数据核对校验、断点字段与未决，无训练。", "evidence": "docs/rl-loop-runtime.md"}
 {"date": "2026-12-23", "id": "LOOP-07", "state": "done", "note": "实现逐轮底座及上一版对照、联赛和回滚。用未决、执行未变化、错误分区、无可区分结果等反例核验拦截。未开正式赛。", "evidence": "tests/test_loop_study.py"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "五份本机脚本在部分实参下完成 180 秒扫描，四份有资源交付。已记录入库、花费、退款和完工，预留与自然转兵还需核对。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "修正时刻、筛选和工人指令被覆盖。Rehoboam 主动采集 4 次并交付 11 次。Immortal 未交付，继续核对畜群归属和搜索。", "evidence": "docs/host-opening.md"}

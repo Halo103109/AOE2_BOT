@@ -2,7 +2,7 @@
 
 2026-12-23　[初始缺口调查](per-xs-compatibility.md) · [样本身份](teacher-library.md) · [后续教师](teacher-candidates.md) · [战斗观察](net-075-battle.md)
 
-**当前可复核的结论**　五份脚本可以按指定场景展开，在允许近似服务和工人分配辅助时完成 32 秒开局。K 的原始生产子程序可以在限定输入下严格执行，读取视野、同步调用 XS、返回 J2、指定靶场、扣费入队和完工。尚未验证任何一份原包能在模拟器里打出接近实机的整局。训练和实机仍暂停。
+**当前可复核的结论**　五份脚本可以按指定场景展开，在允许近似服务和工人分配辅助时完成 180 秒开局。五份中有四份实际交付了资源，Immortal 没有。K 的原始生产子程序可以在限定输入下严格执行，读取视野、同步调用 XS、返回 J2、指定靶场、扣费入队和完工。尚未验证任何一份原包能在模拟器里打出接近实机的整局。训练和实机仍暂停。
 
 ## 开局，先保留失败样本
 
@@ -19,6 +19,23 @@
 - 首次只给十个加载条件时，Rehoboam 停在 2267–2271 的循环。补充单人队伍标识后越过该分支。现按 [AIREF 条件表](https://airef.github.io/tables/load-if.html) 和实际席位表生成条件。当前 1v1 共 16 项。两真人组队对一个 AI、2v2、混合盟友和自由混战另有用例。必须按本席重新展开。
 - 五份汇总在逐条解释与合并连续未命中的对象编号查询时完全一致。检查包含输入摘要、命令与事件摘要、计数、资源和完成时间。K 的 42 次 XS 调用包含诊断。Core 和 K 的开局命令摘要一致。官方执行了两次 XS 调用，有两次数组默认读取。
 - 发给引擎的订单拒绝数均为零，但存在表中的发令前拦截。Rehoboam 把自动采集比例置零，39 次选区为空。它只交付了一个村民，不能算经济跑通。严格停止处也只是首个差异。汇总中 `approximations` 按类别统计不同标签数，并非发生次数或完成百分比。
+
+## 180 秒，检查实际资源交付
+
+固定 [模拟器 01f6bad](https://github.com/Halo103109/AOE2_sim/tree/01f6bad0e1edd159bdb2f2d7f299d4dcfab3508b) 和[五份经济汇总](../experiments/teachers/host-economy.json)。使用本机 build 188329 对应的 [work-v1 部分参数](../experiments/catalog/work-v1.json)。编号映射来自 [catalog-v1](../experiments/catalog/coverage-v1.json)，另在内存中按 `tools.sim_work` 对应到渔网。各脚本、加载条件和种子与上面相同。实际启用不列颠、施工、采集等系统，开局库存为 200 食物、200 木材、100 黄金、150 石料。场景和引擎都变了，不能把两张表的差值归因于某一项修正。
+
+| 样本 | 脚本采集指令 | 辅助采集指令 | 交付次数 | 食物和木材入库 | 完工村民 | 发令前拦截 |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| AB-Core | 0 | 17 | 19 | 71 / 110 | 5 | 21 |
+| AB-NetK | 0 | 17 | 19 | 71 / 110 | 5 | 21 |
+| Immortal 镜像 | 0 | 0 | 0 | 0 / 0 | 4 | 434 |
+| 官方 PromiDE | 0 | 13 | 35 | 320 / 30 | 7 | 26 |
+| Rehoboam 用户包 | 4 | 0 | 11 | 110 / 0 | 1 | 753 |
+
+- 每个样本单独运行 181 次扫描，包括第 0 秒。严格模式仍在首扫停止。近似模式接单后未发生引擎拒单，不能掩盖表中的发令前拦截。这些是功能检查，不进训练集。
+- 重复采集指令、持续往返、在途货物和入库是不同事件。例如 Rehoboam 的工人采集了 116 食物，交付了 110。村民近 3 分钟只增加 1 人。603 次被拦截的请求共享“无可用选址或预算”标签，还没有把原因拆开。
+- 此次修正了资源可见时刻被误读为农田标记、筛选状态和列表混用、脚本主动指令被辅助分配覆盖等问题。Core 和 K 的命令摘要仍相同。K 的 193 次 XS 调用不代表产生 193 个策略决策。
+- Immortal 在 1,014 个工人采样中有 902 个在移动。首个严格停止处在本地对象搜索 958。此场景仅有公共畜群食物点，无法验证找羊、赶羊和吃羊。停在这里和后续没有食物入库同时存在，因果关系要用对照确认。
 
 ## 靶场，核对是谁下令
 
@@ -44,14 +61,16 @@
 
 ## 复现
 
-使用可信的 AOE2_sim 检出目录。以下命令在 AOE2_BOT 根目录执行。两个检查分别使用上方冻结提交。两套命令均可在 226891f 复现。调整游戏和本机文件路径。没有官方文件时用多个 `--sample` 指定已有输入。归档未随公开仓库分发。
+使用可信的 AOE2_sim 检出目录。以下命令在 AOE2_BOT 根目录执行。32 秒与靶场检查均可在 226891f 复现。180 秒检查使用 01f6bad，另需本地 `build/sim-data/catalog-v1` 和 `work-v1`。可传入 `--profiles` 更改根目录。调整游戏和本机文件路径。没有官方文件时用多个 `--sample` 指定已有输入。归档未随公开仓库分发。
 
 ```powershell
 py -3.11 -B -E -S -X utf8 -m tools.host_opening_check --sim ../AOE2_sim --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
 py -3.11 -B -E -S -X utf8 -m tools.host_opening_check --sim ../AOE2_sim --sample rehoboam180k --no-batch --check
 py -3.11 -B -E -S -X utf8 -m tools.host_k_check --sim ../AOE2_sim --releases build/releases --check
 py -3.11 -B -E -S -X utf8 -m tools.host_k_check --sim ../AOE2_sim --releases build/releases --model data/training/ab-net-075-v1/model.json --session data/matches/20261222T145903763974Z-ab-net-075-frames-08faee4478/result.json --check
-py -3.11 -B -E -S -X utf8 -m unittest tests.test_host_opening_check
+py -3.11 -B -E -S -X utf8 -m tools.host_world_check --sim ../AOE2_sim --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
+py -3.11 -B -E -S -X utf8 -m tools.host_world_check --sim ../AOE2_sim --sample mirror010f --seconds 60 --no-helper
+py -3.11 -B -E -S -X utf8 -m unittest tests.test_host_opening_check tests.test_host_world_check
 ```
 
 ## 后续验收

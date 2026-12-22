@@ -1,0 +1,105 @@
+"""Check PER/XS against local work-v1 openings. No game, training, or match results."""
+from __future__ import annotations
+
+from argparse import ArgumentParser
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+import sys
+
+from tools import host_opening_check as startup
+
+SCHEMA = "ab.host.economy.v1"
+RECEIPT = startup.RECEIPT.with_name("host-economy.json")
+RECORDS = RECEIPT.parents[1] / "catalog"
+DURATION = 180
+
+
+def profile(home):
+    """Bind the pinned work profile, including its one extra structure (tools.sim_work)."""
+    from sim.per.host_catalog import Catalog
+    from sim.rules import Rules, digest
+    manifest = json.loads((RECORDS / "work-v1.json").read_bytes())
+    coverage = json.loads((RECORDS / "coverage-v1.json").read_bytes())
+    raw_index = (home / "catalog-v1/lookup.json").read_bytes()
+    if sha256(raw_index).hexdigest() != coverage["index_sha256"]:
+        raise ValueError("local catalog index changed")
+    index = json.loads(raw_index)
+    base = Catalog.load(home / "catalog-v1/match.rules.json", home / "catalog-v1/lookup.json")
+    rules_file = home / "work-v1/match.rules.json"
+    rules = Rules.load(rules_file)
+    book = json.loads((home / "work-v1/combined.json").read_bytes())
+    if (base.rules.fingerprint != manifest["base_rules"] or rules.fingerprint != manifest["rules"]
+            or digest(book) != manifest["openings"] or manifest["build"] != coverage["source_build"]):
+        raise ValueError("work profile differs from the audited inputs")
+    if (set(rules.types) != set(base.rules.types) | {"fish_trap"}
+            or "fish_trap" in index["types"] or "id199" in index["unit_keys"]
+            or rules.types["fish_trap"].medium != "water"):
+        raise ValueError("conflicting fish trap mapping")
+    index["types"]["fish_trap"] = dict(id=199, form_id=199, production_id=199, notes=[])
+    index["unit_keys"]["id199"] = "fish_trap"
+    index["rules_sha256"] = sha256(rules_file.read_bytes()).hexdigest()
+    return Catalog(rules, index), book
+
+
+def run(script, cfg, catalog, book, *, seconds=DURATION, auto_gather=True):
+    from sim.per.host import inspect
+    from sim.per.host_probe import probe
+    from sim.per.host_services import Services
+    args = dict(config=cfg, seed=11, seat=1, civ="britons", every=2, catalog=catalog, book=book)
+    strict = probe(script, **args)
+    result = probe(script, seconds=seconds, allow_approximate=True, auto_gather=auto_gather, **args)
+    result["approximations"] = dict(Counter(tag.split(":")[0] for tag in result["approximations"]))
+    result["strict_first_stop"] = strict.get("error")
+    result["inputs"] = dict(entry_sha256=script.files[script.entry], file_count=len(script.files),
+                            constants=len(script.symbols))
+    result["static_gaps"] = [g["operation"] for g in inspect(script, service=Services)["gaps"]]
+    return json.loads(json.dumps(result))
+
+
+def verify(receipt, actual):
+    samples = receipt.get("samples", {})
+    if (receipt.get("schema") != SCHEMA or set(samples) != set(startup.OPENINGS)
+            or receipt.get("samples_sha256") != startup.digest(samples) or not actual):
+        raise ValueError("invalid economy receipt or empty selection")
+    for key, result in actual.items():
+        if (result.get("schema") != "sim.per.probe.v2" or result.get("training_eligible") is not False
+                or result.get("fixture") != "one-active-seat" or result.get("seconds") != DURATION
+                or result != samples.get(key)):
+            raise ValueError(f"economy check changed: {key}")
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--sim", required=True, type=Path)
+    parser.add_argument("--profiles", type=Path, default=Path("build/sim-data"))
+    parser.add_argument("--game", type=Path)
+    parser.add_argument("--releases", type=Path)
+    parser.add_argument("--sample", choices=startup.OPENINGS, action="append")
+    parser.add_argument("--seconds", type=int, default=DURATION)
+    parser.add_argument("--no-helper", action="store_true", help="diagnose the script without worker allocation")
+    parser.add_argument("--check", action="store_true", help="compare requested samples to the frozen run")
+    args = parser.parse_args()
+    if not 0 <= args.seconds <= 300 or args.check and (args.seconds != DURATION or args.no_helper):
+        parser.error("expected 0..300 seconds, --check requires frozen settings")
+    match = startup.use_sim(args.sim)
+    catalog, book = profile(args.profiles)
+    cfg = match.Match(cap=100, limit_s=max(60, args.seconds+1), civs=("britons", ""))
+    samples = {}
+    for key in dict.fromkeys(args.sample or startup.OPENINGS):
+        script = startup.expand(key, cfg, releases=args.releases, game=args.game)
+        samples[key] = run(script, cfg, catalog, book, seconds=args.seconds, auto_gather=not args.no_helper)
+        print(key, samples[key]["scans"], "scans", samples[key]["deliveries"], "deliveries",
+              file=sys.stderr, flush=True)
+    if args.check:
+        verify(json.loads(RECEIPT.read_bytes()), samples)
+        print("Verified", len(samples), "economic openings", startup.digest(samples))
+    else:
+        print(json.dumps(dict(schema=SCHEMA, samples=samples, samples_sha256=startup.digest(samples)),
+                         sort_keys=True, indent=2, ensure_ascii=True, allow_nan=False))
+    return int(not all(s["ok"] for s in samples.values()))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
