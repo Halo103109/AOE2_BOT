@@ -1,0 +1,139 @@
+{
+  "advisor": {
+    "missing_ack": 0,
+    "observed": 34,
+    "order_authority": false,
+    "preferred_skirm": 31,
+    "valid": 34
+  },
+  "changes": [
+    {
+      "after": 7,
+      "before": 4,
+      "seconds": 1012
+    },
+    {
+      "after": 7,
+      "before": 4,
+      "seconds": 1059
+    },
+    {
+      "after": 7,
+      "before": 4,
+      "seconds": 1262
+    },
+    {
+      "after": 7,
+      "before": 4,
+      "seconds": 1321
+    }
+  ],
+  "decisions": {
+    "changed_duc_receipts": 4,
+    "eligible": 4,
+    "option_changes": 4,
+    "sorted_rows": 0,
+    "units_completed": null
+  },
+  "file_sha256": "3fdca645084516793aa06133712909466c3d5919245037b254e4dc5662fd9989",
+  "gold_placement": {
+    "attempts": null,
+    "chat_code": -5,
+    "evidence": "user screenshot",
+    "lost_income": null,
+    "sites": null
+  },
+  "housing": {
+    "attempts": 38,
+    "can_build_seconds": 2208,
+    "cannot_build_seconds": 297,
+    "clear_seconds": 2421,
+    "denied": 8,
+    "failures": 8,
+    "first_seconds": 4,
+    "gap_attempts": 0,
+    "gap_denied": 0,
+    "gap_failures": 0,
+    "gaps": 0,
+    "housing_short_seconds": 2,
+    "last_seconds": 2509,
+    "longest_short_building_seconds": 2,
+    "longest_short_seconds": 2,
+    "longest_short_start": 25,
+    "missing_seconds": 0,
+    "observed_seconds": 2505,
+    "other_failures": 0,
+    "pop_cap_seconds": 0,
+    "queue_risk_seconds": 82,
+    "samples": 2506,
+    "seat": 1,
+    "short_building_seconds": 2,
+    "short_can_build_seconds": 2,
+    "short_cannot_build_seconds": 0,
+    "span_seconds": 2505
+  },
+  "outcome": null,
+  "per_sha256": "e22a1c1646956a0ec75a3ee84ee955a83da9ce0a568890f1866414bda9a8c5c3",
+  "primary": {
+    "by_pair": [
+      {
+        "calls": 2,
+        "issued_all": 2,
+        "old": 4,
+        "receipts": 2,
+        "want": 4
+      },
+      {
+        "calls": 4,
+        "issued_all": 4,
+        "old": 4,
+        "receipts": 4,
+        "want": 7
+      },
+      {
+        "calls": 4,
+        "issued_all": 3,
+        "old": 7,
+        "receipts": 4,
+        "want": 7
+      },
+      {
+        "calls": 4,
+        "issued_all": 0,
+        "old": 38,
+        "receipts": 4,
+        "want": 38
+      }
+    ],
+    "calls": 243,
+    "changed": 4,
+    "distinct_inputs": 60,
+    "eligible": 14,
+    "first_call_s": 881,
+    "first_change_s": 1012,
+    "first_issue_s": 1012,
+    "issued": 4,
+    "issued_all": 9,
+    "pending": 0,
+    "receipts": 14,
+    "seat": 1
+  },
+  "release": "AB-NetK 0.7.5",
+  "schema": "ab.netk.observation.v1",
+  "selected_start": 2,
+  "short_retries": 1,
+  "starts": [
+    {
+      "last_seconds": 9,
+      "seat": 2,
+      "sha256": "23922e3c5da7241b2d225df0adfb8dbe3ed93efa7dede1fb464409b05cf07eb5",
+      "size": 1408
+    },
+    {
+      "last_seconds": 2509,
+      "seat": 1,
+      "sha256": "eb4f91decd7b822696a9397810c7d8df704b74542623cdb3389e566b455ff3e6",
+      "size": 404532
+    }
+  ]
+}
