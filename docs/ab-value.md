@@ -1,6 +1,6 @@
 # AB-Value · 局面胜率怎样学，怎样用于决策
 
-2026-12-22 · [产品方向](ai-direction.md) · [经济专项](net-080-economy.md) · [冻结的验证赛](net-080-league.md) · [模拟器运行教师脚本的条件](per-xs-compatibility.md)
+2026-12-22 · [三项网络能力与实施顺序](rl-loop.md) · [产品方向](ai-direction.md) · [经济专项](net-080-economy.md) · [冻结的验证赛](net-080-league.md) · [模拟器运行教师脚本的条件](per-xs-compatibility.md)
 
 **决定采用 A 做基础，B 做近期目标，C 留作长期研究。** 先验证模型能否在未见过的对局里估准结果，再检验用它选择行动能否提高整局表现。下文是研究设计，尚未训练 AB-Value。用户已暂停训练与经济验证赛，明确恢复前不采新训练局、不更新权重、不启动 Colab、不续跑赛程。
 

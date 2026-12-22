@@ -293,3 +293,6 @@
 {"date": "2026-12-22", "id": "NET-44", "state": "blocked", "note": "用户暂停训练。既有模型和上轮结论保留，明确恢复前不采新训练局、不更新权重、不启动 Colab。", "evidence": "docs/persistent.md"}
 {"date": "2026-12-22", "id": "HOST-00", "state": "done", "note": "复核 5 份材料与独立模拟器。AB-Core、K、Immortal 镜像和官方全分支合计缺 231 种指令与位置组合。Rehoboam 只有间接证据。已完成调查，尚未实现完整运行。", "evidence": "docs/per-xs-compatibility.md"}
 {"date": "2026-12-22", "id": "VALUE-00", "state": "done", "note": "确定 A 估给定打法下的胜平负，B 比较同局面可执行方案，C 后续验证世界模型。已定义样本来源、续打、未决与独立检验。未启动训练。", "evidence": "docs/ab-value.md"}
+{"date": "2026-12-23", "id": "LOOP-01", "state": "done", "note": "区分 π、V、Q 与远期世界模型，列出生产、分叉、强对手、奖励复查和独立晋级顺序。无采样、拟合或开赛。", "evidence": "docs/rl-loop.md"}
+{"date": "2026-12-23", "id": "FIELD-01", "state": "done", "note": "核实弩兵进塔窗口、组人数和防诱敌检查，区分巡逻与骑兵待核因果。战斗与选址暂不改动。", "evidence": "docs/net-075-battle.md"}
+{"date": "2026-12-23", "id": "HOST-01", "state": "doing", "note": "优先接入原版脚本。分开核对多文件加载、运行顺序、命令执行与实机表现，先验证限定生产场景。", "evidence": "docs/per-xs-compatibility.md"}
