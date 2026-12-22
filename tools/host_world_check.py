@@ -115,7 +115,7 @@ def add_gates(rules, index, book, raw, expected_digest):
     return result
 
 
-def profile(home, *, classes=False, frames=False, gates=False):
+def profile(home, *, classes=False, frames=False, gates=False, civilizations=None, labels=()):
     """Bind the pinned work profile, including its one extra structure (tools.sim_work)."""
     from sim.per.host_catalog import Catalog
     from sim.rules import Rules, digest
@@ -144,6 +144,8 @@ def profile(home, *, classes=False, frames=False, gates=False):
         if gates:
             rules = add_gates(rules, index, book, raw, coverage["source_sha256"])
         bind_classes(index, raw, coverage["source_sha256"], frames=frames)
+    if civilizations is not None or labels:
+        return Catalog(rules, index, civilizations=civilizations, labels=labels), book
     return Catalog(rules, index), book
 
 

@@ -328,3 +328,4 @@
 {"date": "2026-12-23", "id": "HOST-02", "state": "done", "note": "原包复核覆盖跳转尾部动作、数字地址与工人类别。Immortal 第二席第 929 条目的地址由误读的 83 恢复到 904，村民原型仍为 83。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "固定地形和各类资源量，共 9 组布局、5 个连续窗口、11 个原规则切片。K 由整片林的零座伐木场变为拆树后的两座。保留果丛搜索疑点。", "evidence": "docs/host-sites.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "五组资源窗口另见 host-sites。Rehoboam 同输入三轮，辅助停工 30→0→0，室外空手闲置 5265→2294→4076 村民秒。保留整局未解问题。", "evidence": "docs/host-windows.md"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "不列颠及拜占庭两组窗口都看见至少 3 名掷矛手，35 次步弓手检查全部早于这一条件。模型分别调用 0、18 次，均由原逻辑下令。", "evidence": "docs/host-visibility.md"}

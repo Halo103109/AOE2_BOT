@@ -1,0 +1,1102 @@
+{
+  "catalog": "16c1ab6b506b74c350120826425470f18f5ac2d0f2d9c7ca416f30707d01c3b3",
+  "control": {
+    "nodes": 215,
+    "obstacles": 39,
+    "resource_totals": {
+      "1": [
+        676,
+        966,
+        2056,
+        325,
+        3639,
+        2741,
+        506,
+        3179,
+        1725
+      ],
+      "2": [
+        676,
+        966,
+        2056,
+        325,
+        3639,
+        2741,
+        506,
+        3179,
+        1725
+      ]
+    },
+    "terrain_and_extras": "4488b85a55289ee632ff066f44713fc3dd96646c7eed3c5d97eb94bbf17f20bb"
+  },
+  "hz": 2,
+  "layout": "both",
+  "opening": "7eeca0dad0631e150157d909828d07151850c5f01bab1d20a172df903dc7e798",
+  "schema": "ab.host.visibility.v1",
+  "scripts": {
+    "britons": {
+      "1": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+      "2": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d"
+    },
+    "byzantines": {
+      "1": "c70a1c7f54b8cc52418e7273bed40aa031ac5860f42650e75e88f4f9eb6efa65",
+      "2": "ad66018f45dbf21b514f321a25e8b426d7d68d8c25e4cb12b5ed06cb95ebb7a9"
+    }
+  },
+  "seconds": 1800,
+  "seed": 11,
+  "training_eligible": false,
+  "unfinished": true,
+  "windows": {
+    "britons": {
+      "accepted": {
+        "archer": 17,
+        "crossbowman": 23,
+        "pikeman": 3,
+        "spearman": 5
+      },
+      "accepted_from_first_three": {
+        "crossbowman": 23,
+        "pikeman": 3,
+        "spearman": 5
+      },
+      "accepted_while_three_visible": {},
+      "accepted_with_counter_advice": {},
+      "accepted_with_one_check": {
+        "archer": 17
+      },
+      "all_xs": 2006,
+      "evidence": [
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1654
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1656
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1668
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1670
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1724
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1762
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1830
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1832
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1878
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1882
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1986
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1998
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2078
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2088
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2122
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2166
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 1,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": null,
+          "evaluations": 0,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2322
+        }
+      ],
+      "first_castle": 2850,
+      "first_order_from_three": {
+        "age": 3,
+        "item": "crossbowman",
+        "seen": 0,
+        "tick": 3054
+      },
+      "input_digest": "e58505e3506ea9eafe50fecee882c3ce6d5dfb48650d6d1816bedea4e39c58b8",
+      "raw_sha256": "07e85c64fef205483d861d3fde4a85fd9fd99558368e58b4c97d156bca7fd7e7",
+      "rules": {
+        "711": 112,
+        "9203": 111,
+        "9240": 17,
+        "9241": 0,
+        "9249": 0,
+        "9250": 0,
+        "9251": 0
+      },
+      "scans_by_seen": {
+        "0": 1756,
+        "1": 13,
+        "3": 7,
+        "4": 6,
+        "5": 1,
+        "6": 5,
+        "7": 4,
+        "8": 8
+      },
+      "session_digest": "3aef80f34a9ab5c8ba78ab4dff08a295858c24a392c6aa83ba1176121c5373df",
+      "sightings": {
+        "seen": 2640,
+        "three_seen": 2642
+      },
+      "tags": {
+        "cargo": 1,
+        "contact": 6,
+        "count": 1,
+        "effect": 1,
+        "exploration": 1,
+        "manager": 3,
+        "map": 1,
+        "math": 1,
+        "movement": 1,
+        "node": 8,
+        "object": 5,
+        "order": 6,
+        "point": 3,
+        "private": 4,
+        "resource": 5,
+        "type-data": 4,
+        "unavailable": 167
+      },
+      "three_by_age": {
+        "2": 28,
+        "3": 3
+      },
+      "trained": {
+        "1": {
+          "archer": 17,
+          "crossbowman": 22,
+          "pikeman": 3,
+          "spearman": 5,
+          "villager": 60
+        },
+        "2": {
+          "id8": 2,
+          "skirmisher": 9,
+          "villager": 60
+        }
+      }
+    },
+    "byzantines": {
+      "accepted": {
+        "archer": 18,
+        "elite_skirmisher": 3,
+        "pikeman": 2,
+        "skirmisher": 5,
+        "spearman": 5
+      },
+      "accepted_from_first_three": {
+        "elite_skirmisher": 3,
+        "pikeman": 2,
+        "skirmisher": 5,
+        "spearman": 5
+      },
+      "accepted_while_three_visible": {},
+      "accepted_with_counter_advice": {
+        "archer": 18
+      },
+      "accepted_with_one_check": {
+        "archer": 18
+      },
+      "all_xs": 2107,
+      "evidence": [
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -51814,
+            "counter": 9418,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1576
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -42438,
+            "counter": 3811,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1578
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -35090,
+            "counter": -1720,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1626
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -42068,
+            "counter": 12508,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1648
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -25052,
+            "counter": 499,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1666
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -24216,
+            "counter": -3619,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1682
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -45627,
+            "counter": 12491,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1736
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -76193,
+            "counter": 24142,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1838
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -101501,
+            "counter": 49655,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1862
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -72846,
+            "counter": 45937,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1898
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -97799,
+            "counter": 57286,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 1952
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -120591,
+            "counter": 84447,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2078
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -111273,
+            "counter": 97862,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2126
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -115439,
+            "counter": 45505,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2148
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -108181,
+            "counter": 40319,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2204
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -105798,
+            "counter": 49107,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2246
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -139281,
+            "counter": 117454,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 0,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2274
+        },
+        {
+          "age": 2,
+          "checks": 1,
+          "decision": {
+            "civ": 7,
+            "hostile": 1,
+            "skirm": 0
+          },
+          "detail": {
+            "ack": 2,
+            "advice": 1,
+            "bow": -113403,
+            "counter": 78422,
+            "skirm": 0,
+            "valid": 1
+          },
+          "evaluations": 1,
+          "orders": [
+            {
+              "accepted": true,
+              "item": "archer",
+              "queued": 1,
+              "reason": ""
+            }
+          ],
+          "seen": 0,
+          "tick": 2278
+        }
+      ],
+      "first_castle": 2910,
+      "first_order_from_three": {
+        "age": 3,
+        "item": "skirmisher",
+        "seen": 0,
+        "tick": 3060
+      },
+      "input_digest": "cdb530103fed24f78c2952afa623891c53337961bb8ce94571b953aa89e664ee",
+      "raw_sha256": "92081997b83af3e3ce20275814c75a9492b63742a6c5e76a95ef41916ba6ac97",
+      "rules": {
+        "711": 96,
+        "9203": 95,
+        "9240": 18,
+        "9241": 18,
+        "9249": 18,
+        "9250": 18,
+        "9251": 18
+      },
+      "scans_by_seen": {
+        "0": 1700,
+        "1": 34,
+        "2": 2,
+        "3": 4,
+        "4": 21,
+        "5": 28,
+        "6": 3,
+        "7": 2,
+        "8": 6
+      },
+      "session_digest": "b049625242f982d9709b73e57584819b874f28eb652f1a141bf32b7ab128931c",
+      "sightings": {
+        "seen": 2064,
+        "three_seen": 2322
+      },
+      "tags": {
+        "cargo": 1,
+        "contact": 6,
+        "count": 1,
+        "effect": 1,
+        "exploration": 1,
+        "manager": 3,
+        "map": 1,
+        "math": 1,
+        "movement": 1,
+        "node": 9,
+        "object": 4,
+        "order": 5,
+        "point": 3,
+        "private": 4,
+        "resource": 5,
+        "type-data": 4,
+        "unavailable": 167
+      },
+      "three_by_age": {
+        "2": 64
+      },
+      "trained": {
+        "1": {
+          "archer": 18,
+          "elite_skirmisher": 3,
+          "pikeman": 2,
+          "skirmisher": 5,
+          "spearman": 5,
+          "villager": 57
+        },
+        "2": {
+          "elite_skirmisher": 2,
+          "id8": 3,
+          "skirmisher": 8,
+          "spearman": 1,
+          "villager": 51
+        }
+      }
+    }
+  }
+}

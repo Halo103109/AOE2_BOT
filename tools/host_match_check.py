@@ -34,7 +34,7 @@ def prepare(key, catalog, book, *, releases, game, strict=False):
     return for_layout(CASES[key], catalog, book, releases=releases, game=game, strict=strict)
 
 
-def for_layout(case, catalog, book, *, releases, game, strict=False, limit_s=120):
+def for_layout(case, catalog, book, *, releases, game, strict=False, limit_s=120, civs=None, seed=11):
     from sim.per.host_match import Match, Package, Schedule, ScriptMatch
     packages, humans = {}, []
     for seat, sample in enumerate(case.scripts, 1):
@@ -45,9 +45,13 @@ def for_layout(case, catalog, book, *, releases, game, strict=False, limit_s=120
         packages[seat] = Package(source, entry, per_root, xs_root, startup.DEFINES)
     schedule = Schedule(every=2, allow_approximate=not strict, auto_gather=not strict,
                         between_scans=not strict)
-    cfg = Match(teams=case.teams, cap=100, limit_s=limit_s, civs=("britons",)*len(case.teams))
+    if civs is None:
+        civs = ("britons",)*len(case.teams)
+    if len(civs) != len(case.teams):
+        raise ValueError("expected a civilization per slot")
+    cfg = Match(teams=case.teams, cap=100, limit_s=limit_s, civs=tuple(civs))
     # Swap seats on the *same* layout. Mirroring the map as well would restore the old homes.
-    return ScriptMatch(cfg, packages, humans=humans, seed=11, catalog=catalog, book=book,
+    return ScriptMatch(cfg, packages, humans=humans, seed=seed, catalog=catalog, book=book,
                        schedule=schedule, reverse=False)
 
 

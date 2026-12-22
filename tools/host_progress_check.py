@@ -22,8 +22,8 @@ SECONDS = 300
 ARRIVAL = {"building_edge": True, "crowding_radii": 3}
 
 
-def profile(home):
-    catalog, base = multi.economy.profile(home, classes=True)
+def profile(home, *, civilizations=None, labels=()):
+    catalog, base = multi.economy.profile(home, classes=True, civilizations=civilizations, labels=labels)
     book, _ = multi.labor.scenario(base, "both")
     book["systems"]["arrival"] = dict(ARRIVAL)
     if not all(catalog.ids[k] in catalog.classes for k in catalog.rules.types):
