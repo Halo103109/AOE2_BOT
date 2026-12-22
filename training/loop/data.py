@@ -28,7 +28,7 @@ def _features(r):
     require(all(-1. <= v <= 4. for v in r['x']) and r['x'][-1] == 1., 'unscaled observation')
     mask = r['mask']
     representation.validate(r['state'], mask)
-    require(isinstance(mask, list) and len(mask) == N and all(type(b) is bool for b in mask)
+    require(isinstance(mask, list) and len(mask) >= N and all(type(b) is bool for b in mask)
             and mask[0], 'invalid observation mask')
     require(type(r['seat']) is int and r['seat'] > 0 and type(r['tick']) is int and r['tick'] >= 0,
             'invalid seat or clock')
@@ -156,6 +156,9 @@ def _policy_targets(batch, audit, behavior):
 
 
 def validate(data, *, for_fit=False):
+    from .shards import DiskData
+    if isinstance(data, DiskData):
+        return data.validate(for_fit=for_fit)
     task, rows, split, audits = data['task'], data['rows'], data['split'], data['audits']
     require(data['schema'] == SCHEMA and data['actions'] == ACTIONS_ID
             and data['features'] == digest([FIELDS, HISTORY, representation.SCHEMA_ID]) and fingerprint(data['reference'])

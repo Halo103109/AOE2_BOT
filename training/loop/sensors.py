@@ -5,8 +5,8 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from math import dist, hypot
 
-from .actions import ACTIONS, LINES
-from .observation import BOWS, FIELDS, FORTS, HORSE, SCREENS
+from .actions import LINES
+from .observation import BOWS, FIELDS, HORSE, SCREENS
 from .protocol import require
 from .geography import topology
 from .representation import (CHANNELS, GRID, LAGS, RESOURCES, SCHEMA_ID, TABLES, row)
@@ -86,10 +86,10 @@ def _map(terrain):
     return water, add, result
 
 
-def timeline(history, view, feature, previous):
+def timeline(history, view, feature, previous, labels):
     """At most one frame at each elapsed-time landmark. Never pad with future frames."""
     rows = []
-    current = (view.tick, feature, ACTIONS[previous] if previous >= 0 else NODATA)
+    current = (view.tick, feature, labels[previous] if previous >= 0 else NODATA)
     full = history+[current]
     cursor = -1
     for lag in LAGS:
@@ -194,7 +194,7 @@ def _options(view, profile, menu, pos, contacts, public_types, threats, w, h):
     base = _sum_cost(item(o) for o in menu.base)
     out = []
     for i, opt in menu.options.items():
-        prod, stance = ACTIONS[i]
+        prod, stance = menu.labels[i]
         train = [types[o.item] for o in opt.orders if o.verb == 'train' and o.item in types]
         items = [item(o) for o in opt.orders]
         cost = _sum_cost(items)
@@ -206,6 +206,10 @@ def _options(view, profile, menu, pos, contacts, public_types, threats, w, h):
         point = target.pos if target else path.point if path else None
         actor = aimed or path
         t = public_types.get(target.kind) if target else None
+        selected = [o for o in (opt.issued or opt.orders) if o.verb in ('research', 'train')]
+        order = selected[0] if selected else None
+        origin = pos[order.actor] if order else None
+        named = item(order) if order else None
         out.append(row('options', [
             i == 0, prod == 'bank', prod.endswith('_full'), stance == 'attack',
             stance == 'defend', stance == 'withdraw',
@@ -220,7 +224,11 @@ def _options(view, profile, menu, pos, contacts, public_types, threats, w, h):
             point is not None, *_xy(point, w, h), target.hp if target else 0,
             bool(t and t.attack), bool(t and _fort(t)), t.reach if t else 0,
             dist(pos[actor.actor], point) if actor else 0, threats(point) if point else 0,
-            *cost, *delta, *remain], [prod, stance, target.kind if target else '']))
+            bool(order), *_xy(origin, w, h), getattr(named, 'seconds', 0), getattr(named, 'new_age', 0),
+            getattr(named, 'transport', 0), getattr(named, 'attack', 0), getattr(named, 'reach', 0),
+            getattr(named, 'windup', 0), len({o.actor for o in selected}), *cost, *delta, *remain],
+            [prod, stance, target.kind if target else '', order.verb if order else '',
+             order.item if order else '', getattr(named, 'producer', '')]))
     return out
 
 
@@ -422,7 +430,7 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
     _objectives(view, w, h, add, tables['objectives'])
     _catalog(view, profile, live, queue, space, tables)
     tables['options'] = _options(view, profile, menu, self_pos, by_handle, rules.types, threats, w, h)
-    tables['history'], current = timeline(series, view, feature, previous)
+    tables['history'], current = timeline(series, view, feature, previous, menu.labels)
     rel = getattr(view, 'relations', None)
     obj = getattr(view, 'objectives', None)
     known_enemies = [u for u in (*view.visible, *view.memory) if u.owner not in allied]

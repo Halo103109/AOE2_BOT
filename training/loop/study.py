@@ -1,0 +1,170 @@
+"""Declarative, frozen experiment plan. Constructing a study does not run it."""
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import asdict
+import json
+from pathlib import Path
+
+from . import games, league
+from .pool import Pool, builtin, entry, name_ok
+from .protocol import digest, require
+from .representation import inventory
+from .rewards import REWARD
+
+DEFAULT = Path(__file__).resolve().parents[2]/'experiments/learning/structured-v2.json'
+SCHEMA = 'ab.loop.study.v1'
+
+
+def load_plan(path=DEFAULT):
+    return json.loads(Path(path).read_bytes())
+
+
+def _split_sizes(plan):
+    n = plan['families']
+    cfg = plan['policy']
+    require(set(n) == {'train', 'dev', 'calibration', 'qualify', 'assessment', 'league'}
+            and set(cfg) == {'updates', 'families_per_update', 'replay_period', 'dev_per_update'}
+            and all(type(v) is int and v > 0 for v in (*n.values(), *cfg.values())),
+            'invalid stage budget')
+    return dict(train=n['train']+cfg['updates']*cfg['families_per_update'],
+                dev=n['dev']+n['qualify']+cfg['updates']*cfg['dev_per_update'],
+                calibration=n['calibration'], test=n['assessment']+n['league'])
+
+
+def assignments(plan):
+    sizes = _split_sizes(plan)
+    numbers = games.allocate(plan['first_seed'], sizes, plan['salt'])
+    n = plan['families']
+    count = plan['policy']
+    out = {'train': numbers['train'][:n['train']], 'dev': numbers['dev'][:n['dev']],
+           'calibration': numbers['calibration'], 'qualification': numbers['dev'][-n['qualify']:],
+           'test': numbers['test'][:n['assessment']], 'league': numbers['test'][n['assessment']:]}
+    for i in range(count['updates']):
+        for partition, name, k in [('train', 'update', 'families_per_update'),
+                                   ('dev', 'audit', 'dev_per_update')]:
+            first = n[partition]+i*count[k]
+            out[f'{name}-{i+1}'] = numbers[partition][first:first+count[k]]
+    return out
+
+
+class Study:
+    def __init__(self, plan, *, entries=None, models=None, scripts=None, hosts=None,
+                 trusted=(), incumbent=None, rules=None, book=None):
+        self.config = p = deepcopy(plan)
+        require(p['schema'] == SCHEMA and name_ok(p['name']) and isinstance(p['salt'], str)
+                and set(p) == {'schema', 'name', 'salt', 'first_seed', 'settings', 'cases',
+                               'teach', 'known', 'unseen', 'anchors', 'families', 'learner',
+                               'policy', 'gate', 'max_ece'}, 'unknown study contract')
+        self.seeds = assignments(p)
+        self.limits = league.Limits(**p['gate'])
+        self.incumbent = incumbent
+        self.models = dict(models or {})
+        self.scripts, self.hosts, self.trusted = scripts, hosts, trusted
+        self.rules, self.book = deepcopy(rules), deepcopy(book)
+        from sim.rules import Rules
+        from sim.match import openings
+        profile = Rules.from_dict(self.rules) if self.rules is not None else Rules.load()
+        self.profile = dict(source='explicit' if self.rules is not None else 'simulator-default',
+                            units=len(profile.types), technologies=len(profile.techs),
+                            civilizations=len(profile.civilizations), rules=profile.fingerprint,
+                            book=digest(openings(self.book)))
+        self.entries = builtin() if entries is None else deepcopy(entries)
+        opts = p['settings']
+        require(set(opts)-{'extras'} == {'period', 'scope', 'tactics', 'reserve', 'economy_s', 'probes',
+                              'alternatives', 'gamma', 'lam'} and type(opts['period']) is int
+                and opts['period'] > 0 and type(opts['economy_s']) is int and opts['economy_s'] > 0
+                and opts['scope'] in ('order', 'period') and type(opts['tactics']) is bool
+                and len(opts['reserve']) == 4 and all(type(v) is int and v >= 0 for v in opts['reserve'])
+                and 0 < opts['gamma'] <= 1 and 0 <= opts['lam'] <= 1 and opts['probes']
+                and all(type(t) is int and t >= 0 for t in opts['probes'])
+                and opts['probes'] == sorted(set(opts['probes'])) and opts['alternatives'] >= 3,
+                'invalid decision settings')
+        require(0 <= p['max_ece'] <= 1 and all(p['families'][k] >= self.limits.min_families
+                for k in ('qualify', 'assessment', 'league')), 'insufficient gate budget')
+        learn = p['learner']
+        require(set(learn['tasks']) == {'clone', 'ppo', 'value', 'q'}
+                and min(p['families']['train'], p['policy']['families_per_update']) >= learn['min_families'],
+                'invalid model or insufficient training budget')
+        self.authority = {k: opts[k] for k in ('tactics', 'scope', 'reserve')}
+        if opts.get('extras'):
+            require(learn['architecture'] == 'structured', 'extra menu needs variable-size output')
+            self.authority['extras'] = opts['extras']
+        require(p['teach'] != 'base' and self.entries[p['teach']]['origin'] in ('visible-rule', 'checkpoint'),
+                'need an identified menu demonstrator')
+        for n in ('base', p['teach']):
+            self.entries[n]['controller'].update(self.authority)
+        if incumbent is not None:
+            require(incumbent in self.models, 'missing incumbent artifact')
+            self.entries['incumbent'] = entry('past-model', 'checkpoint', sha256=incumbent, **self.authority)
+        pool = self.pool()
+        self.engine = pool.engine
+        self._validate_population(pool)
+        self.reference = digest(dict(engine=self.engine, cases=p['cases'], authority=opts,
+                                subject=pool.policy_id(p['teach']),
+                                opponents=[pool.policy_id(k) for k in p['known']],
+                                seats={n: pool.policy_id(n) for n in self.fixed_partners()},
+                                profile=self.profile))
+        self.frozen = dict(plan=p, openings=self.seeds, reference=self.reference, engine=self.engine,
+                           pool=pool.identity, entries=pool.entries, reward=REWARD, incumbent=incumbent,
+                           sensors=inventory(), profile=self.profile, rules=self.rules, book=self.book)
+        self.id = digest(self.frozen)
+
+    def fixed_partners(self):
+        return sorted({n for case in self.config['cases'] for n in case['lineup'] if n not in ('@', '?')})
+
+    def _validate_population(self, pool):
+        p = self.config
+        for names in (p['known'], p['unseen'], p['anchors']):
+            require(names and len(set(names)) == len(names) and all(n in pool.entries for n in names),
+                    'unknown or repeated opponent')
+        pool.independence(p['known']+p['anchors']+self.fixed_partners()+['base', p['teach']], p['unseen'])
+        cases = p['cases']
+        require(cases and len({c['name'] for c in cases}) == len(cases), 'invalid study cases')
+        from sim.match import Match
+        for case in cases:
+            list(games.layouts(case))
+            match = Match(**case['game'])
+            require(match.limit_s >= p['settings']['economy_s'] and
+                    p['settings']['period'] >= match.interval, 'invalid decision or audit clock')
+        require(not any(k in pool.entries for k in ('candidate', 'imitation', 'behavior')),
+                'reserved pool labels')
+
+    def pool(self, extra=None):
+        entries, weights = deepcopy(self.entries), dict(self.models)
+        for name, spec in (extra or {}).items():
+            key = digest(spec)
+            weights[key] = spec
+            entries[name] = entry('learned', 'checkpoint', sha256=key, **self.authority)
+        return Pool(entries, models=weights, scripts=self.scripts, hosts=self.hosts, trusted=self.trusted)
+
+    def reference_jobs(self, split):
+        require(split in ('train', 'dev', 'calibration', 'test'), 'invalid data split')
+        p = self.config
+        opponents = p['unseen'] if split == 'test' else p['known']
+        return list(games.schedule(p['cases'], self.seeds[split], [p['teach']], opponents,
+                                   salt=p['salt'], split=split, stage='reference'))
+
+    def qualification_jobs(self):
+        p = self.config
+        return list(games.schedule(p['cases'], self.seeds['qualification'], p['unseen'], p['anchors'],
+                                   salt=p['salt'], split='dev', stage='qualification'))
+
+    def controls(self):
+        return ['base', self.config['teach'], 'imitation']+(['incumbent'] if self.incumbent else [])
+
+    def league_jobs(self):
+        p = self.config
+        return list(league.slate(p['cases'], self.seeds['league'], salt=p['salt'], split='test',
+                                 contenders=['candidate', *self.controls()], common=p['known'],
+                                 challenges=p['unseen']))
+
+    def describe(self):
+        p = self.config
+        return dict(study=self.id, reference=self.reference, engine=self.engine, reward=REWARD,
+                    profile=self.profile, actors={k: v['origin'] for k, v in self.entries.items()},
+                    families={k: len(v) for k, v in self.seeds.items()},
+                    schedule={**{k: len(self.reference_jobs(k)) for k in ('train', 'calibration', 'dev', 'test')},
+                              'qualification': len(self.qualification_jobs()), 'league': len(self.league_jobs())},
+                    learning=p['learner'], limits=asdict(self.limits), representation=inventory(),
+                    intervention_probes=p['settings']['probes'], status='configuration-only')

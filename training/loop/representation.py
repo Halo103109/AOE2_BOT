@@ -125,8 +125,10 @@ TABLES = {
         bows:4 screens:4 horses:4 navy:4 siege:3 time_s:60 population:4
         workers:3 affected_units:10 has_target target_x target_y target_hp:100
         target_armed target_fort target_range:5 distance:20 approach_threats:5
+        has_origin origin_x origin_y nominal_s:45 age_up:3 transport:6 power:10
+        range:6 delay_s:1 production_sites:4
         {_four('cost',150)} {_four('cost_delta',100)} {_four('remaining',500)}
-    """, 'line stance target_kind'),
+    """, 'line stance target_kind verb item producer'),
 }
 SETS = tuple(k for k in TABLES if k not in ('context', 'history', 'options'))
 

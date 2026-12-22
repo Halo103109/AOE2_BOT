@@ -17,6 +17,7 @@ from .data import validate as validate_data
 from .networks import Networks
 from .rich import Structured, vocabulary, SCHEMA as RICH
 from .predict import validate
+from .shards import batches, dataset_id
 from .protocol import digest, fingerprint, require
 
 PART = dict(clone='actor', ppo='actor', value='reference', q='intervention')
@@ -86,15 +87,21 @@ def _normalized(rows):
     mu = sum(r['weight']*r['advantage'] for r in rows)/mass
     var = sum(r['weight']*(r['advantage']-mu)**2 for r in rows)/mass
     require(isfinite(var) and var > 1.e-12, 'constant advantage, review terminal coverage')
-    return [dict(r, advantage=(r['advantage']-mu)/sqrt(var)) for r in rows]
+    class Normalized:
+        def __iter__(self):
+            for r in rows:
+                yield dict(r, advantage=(r['advantage']-mu)/sqrt(var))
+
+        def __len__(self):
+            return len(rows)
+    return Normalized()
 
 
 def _ppo_check(net, rows, device, size, *, origin):
     """Check old propensities before any update and monitor sampled forward KL."""
     estimates = mass = 0.
     with torch.no_grad():
-        for off in range(0, len(rows), size):
-            b = rows[off:off+size]
+        for b in batches(rows, size):
 
             def col(name, dtype=torch.float32):
                 return torch.tensor([r[name] for r in b], device=device, dtype=dtype)
@@ -115,7 +122,7 @@ def _ppo_check(net, rows, device, size, *, origin):
 
 def protocol(data, settings, initial):
     """Freeze all choices that affect the gradient path, including input bytes."""
-    return dict(schema=CHECKPOINT, data=digest(data), phase=data['task'],
+    return dict(schema=CHECKPOINT, data=dataset_id(data), phase=data['task'],
                 settings=asdict(settings), torch=str(torch.__version__),
                 initial=digest(initial) if initial is not None else None)
 
@@ -152,11 +159,18 @@ def prepare(data, settings, initial=None):
     return counts
 
 
-def fit(data, settings, *, initial=None, resume=None, checkpoint=None):
+def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=None):
     """Optimize a single phase, yielding a recoverable state after each epoch."""
     counts = prepare(data, settings, initial)
     plan = protocol(data, settings, initial)
     task = data['task']
+    offset = 0
+    if previous is not None:
+        require(task == 'ppo' and previous['plan']['phase'] == 'ppo' and previous['finished']
+                and digest(previous['model']) == data['behavior']
+                and previous['plan']['data'] != plan['data'], 'stale optimizer or reused trajectories')
+        offset = previous['updates']
+        plan['prior_update'] = digest(previous)
     rows = _normalized(data['rows']) if task == 'ppo' else data['rows']
     factory = Structured if settings.architecture == 'structured' else Networks
     if initial is not None:
@@ -166,17 +180,18 @@ def fit(data, settings, *, initial=None, resume=None, checkpoint=None):
         start = factory(settings.width, *args, seed=settings.seed).export(data['reference'])
     phases = set(start['phases']) | {task}
     temperature = 1. if task == 'value' else start['temperature']
-    curve, updates, begin = [], 0, 0
+    curve, updates, begin = [], offset, 0
     if task == 'ppo':
-        previous = factory.restore(start).to(settings.device)
-        _ppo_check(previous, rows, settings.device, settings.batch, origin=True)
+        behavior = factory.restore(start).to(settings.device)
+        _ppo_check(behavior, rows, settings.device, settings.batch, origin=True)
+        del behavior
     if resume is not None:
         require(resume['plan'] == plan and resume['counts'] == counts, 'different fit protocol')
         begin = resume['epoch']
         updates = resume['updates']
         curve = deepcopy(resume['curve'])
         require(type(begin) is int and 0 < begin <= settings.epochs and len(curve) == begin
-                and updates == begin*((len(rows)+settings.batch-1)//settings.batch)
+                and updates == offset+begin*((len(rows)+settings.batch-1)//settings.batch)
                 and resume['model']['reference'] == data['reference']
                 and resume['model']['width'] == settings.width and resume['model']['temperature'] == temperature
                 and resume['model']['phases'] == sorted(phases), 'invalid continuation')
@@ -192,12 +207,12 @@ def fit(data, settings, *, initial=None, resume=None, checkpoint=None):
     opt = torch.optim.AdamW(params, lr=settings.lr, foreach=False)
     if resume is not None:
         _restore_optimizer(opt, params, resume['optimizer'], updates)
+    elif previous is not None:
+        _restore_optimizer(opt, params, previous['optimizer'], updates)
     for epoch in range(begin+1, settings.epochs+1):
-        order = list(range(len(rows)))
-        Random(digest([settings.seed, task, epoch])).shuffle(order)
+        rng = Random(digest([settings.seed, task, epoch]))
         loss_sum = norm_max = 0.
-        for i in range(0, len(order), settings.batch):
-            batch = [rows[j] for j in order[i:i+settings.batch]]
+        for batch in batches(rows, settings.batch, rng):
             opt.zero_grad(set_to_none=True)
             loss = model.objective(task, batch, epsilon=settings.clip, entropy=settings.entropy,
                                    critic=settings.critic)

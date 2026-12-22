@@ -158,6 +158,32 @@ class StructuredTests(unittest.TestCase):
         self.assertGreater(c['pi'][-1], 0.)
         self.assertIsNotNone(c['q'][-1])
 
+    def test_actual_extension_train_research_and_unequal_batch_lengths(self):
+        c = scenario(limit=25)
+        c['slots'][0].update(age=3)
+        cfg = dict(kind='base', extras=dict(train=['villager', 'unknown'], research=['crossbows']))
+        r = micro(c, subject=cfg)
+        preview = r.preview(1)
+        i = len(self.row['mask'])
+        self.assertEqual(preview['mask'][i:], [True, False, True])
+        self.assertEqual(preview['orders'][i][0]['item'], 'villager')
+        self.assertEqual(preview['orders'][i+2][0]['verb'], 'research')
+        both = self.scorer.many([self.row, preview])
+        self.assertEqual([len(head['q']) for head in both], [i, i+3])
+        self.assertIsNone(both[1]['q'][i+1])
+        self.assertGreater(both[1]['pi'][i+2], 0)
+        self.assertTrue(self.torch.isfinite(self.net.objective(
+            'clone', [self.row, dict(preview, expert=i+2)])))
+        unit = r.fork()
+        unit.step({1: i})
+        self.assertEqual(unit.ledger.jobs[0]['item'], 'villager')
+        self.assertIsNotNone(unit.ledger.jobs[0]['paid'])
+        r.step({1: i+2}, ticks=30)
+        self.assertTrue(r.ledger.jobs[0]['accepted'])
+        self.assertFalse(r.preview(1)['mask'][i+2])
+        self.assertEqual(named(r.preview(1)['state'], 'context')['previous_line'], 'research:crossbows')
+        self.assertEqual(Runner.restore(r.snapshot()).snapshot(), r.snapshot())
+
     def test_actor_only_gradients_and_v_q_independence(self):
         a = self.scorer.many([self.row])[0]
         row = dict(self.row, target='win', score=1., action=3, probability=a['pi'][3],

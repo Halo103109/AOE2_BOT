@@ -17,15 +17,34 @@ class Ledger:
         self.jobs = []
         self.queues = {u.id: [None]*len(u.queue) for v in views for u in v.own if u.queue}
         self.travelling = {}
+        self.commands = {}
 
     def submit(self, seat, decision, view, trace, receipts):
         require(len(trace['issued']) == len(receipts), 'unmatched engine receipts')
         row = dict(trace, tick=view.tick, seat=seat, decision=decision,
-                   receipts=[asdict(r) for r in receipts], jobs=[])
+                   receipts=[asdict(r) for r in receipts], jobs=[], replaced=[])
+        active = {u.id: asdict(u.order) for u in view.own}
+        require(len(row['overridden']) == len(row['override_causes']), 'unexplained override')
         for number, (order, receipt) in enumerate(zip(row['issued'], receipts, strict=True)):
             require((receipt.actor, receipt.verb) == (order['actor'], order['verb']),
                     'engine receipt mismatch')
             if order['verb'] not in ('train', 'research'):
+                # Claim replacement only while the previous command is still
+                # visible. Natural completion, target loss and unknown engine
+                # transitions are not evidence of an override.
+                if receipt.accepted and order['verb'] in ('guard', 'attack', 'assault', 'move',
+                                                          'stop', 'gather', 'patrol', 'finish'):
+                    key = (seat, receipt.actor)
+                    old = self.commands.get(key)
+                    if old is not None:
+                        previous, ix = old
+                        earlier = previous['issued'][ix]
+                        if active.get(receipt.actor) == earlier and earlier != order:
+                            previous['replaced'].append(dict(
+                                order=ix, tick=view.tick, by=decision, verb=order['verb'],
+                                reason='new-decision' if decision else 'base-controller'))
+                    self.commands[key] = (row, number)
+                    active[receipt.actor] = order
                 continue
             job = dict(id=len(self.jobs), decision=decision, tick=view.tick, owner=seat,
                        actor=receipt.actor, order=number, item=order['item'], verb=order['verb'],
@@ -77,6 +96,7 @@ class Ledger:
                     if job['unit'] and job['destination'] is not None:
                         self.travelling[job['unit']] = key
             elif op == 'death':
+                self.commands.pop((e.get('owner'), actor), None)
                 keys = self.queues.pop(actor, [])
                 if actor in self.travelling:
                     keys.append(self.travelling.pop(actor))
@@ -98,6 +118,7 @@ class Ledger:
     def summary(self):
         trains = [job for job in self.jobs if job['verb'] == 'train']
         return dict(submissions=len(self.rows), overridden=sum(len(r['overridden']) for r in self.rows),
+                    replaced=sum(len(r['replaced']) for r in self.rows),
                     rejected=sum(not a['accepted'] for r in self.rows for a in r['receipts']),
                     requested=len(trains), accepted=sum(j['accepted'] for j in trains),
                     **{k: sum(j[k] is not None for j in trains)

@@ -40,7 +40,7 @@ def intervene(runner, seat, choices, *, until=None):
                          x=preview['x'], state=preview['state'], mask=mask, stop=child.session.tick,
                          decision=first['id'], expert=preview['expert'], suggested=preview['suggested'],
                          continuation=digest(runner._header()),
-                         order_digest=digest(first['issued']), final=child.session.checksum))
+                         order_digest=digest([first['issued'], first['mandate']]), final=child.session.checksum))
     require(initial == runner.snapshot()['sha256'], 'parent mutated')
     return rows
 

@@ -12,7 +12,7 @@ from math import isfinite
 import torch
 from torch import nn
 
-from .networks import Networks
+from .networks import INIT_LOCK, Networks
 from .protocol import OUTCOMES, digest, require
 from .representation import CHANNELS, GRID, SCHEMA_ID, SETS, TABLES, schema, validate as check_seat
 
@@ -36,9 +36,9 @@ def _check_words(words):
 def _batch(rows, device):
     require(rows, 'empty observation list')
     states = [r['state'] for r in rows]
-    size = len(rows[0]['mask'])
+    size = max(len(r['mask']) for r in rows)
     for r in rows:
-        require(len(r['mask']) == size and r['state']['schema'] == SCHEMA_ID
+        require(r['state']['schema'] == SCHEMA_ID
                 and r['state']['choices'] == [k for k, ok in enumerate(r['mask']) if ok]
                 and r['mask'][0] and len(r['state']['tables']['options']) == sum(r['mask']),
                 'bad action descriptor alignment')
@@ -55,7 +55,8 @@ def _batch(rows, device):
         groups[key] = num, tags, mask
     grid = torch.tensor([s['map'] for s in states], device=device, dtype=torch.float32)
     return (groups, grid.reshape(len(rows), len(CHANNELS), GRID, GRID),
-            torch.tensor([r['mask'] for r in rows], device=device, dtype=torch.bool))
+            torch.tensor([list(r['mask'])+[False]*(size-len(r['mask'])) for r in rows],
+                         device=device, dtype=torch.bool))
 
 
 class Encoder(nn.Module):
@@ -146,7 +147,7 @@ class Structured(Networks):
             words = {k: words for k in COMPONENTS}
         require(set(words) == set(COMPONENTS), 'wrong vocabularies')
         self.words, self.width = deepcopy(words), width
-        with torch.random.fork_rng(devices=[]):
+        with INIT_LOCK, torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(seed)
             for name in COMPONENTS:
                 setattr(self, name, Head(name, width, words[name]))
@@ -216,9 +217,10 @@ class StructuredScorer:
         for i, r in enumerate(rows):
             require(all(isfinite(v) for v in [*probs[i], *value[i], critic[i], *q[i]]),
                     'non-finite structured inference')
-            action = [v if ok else None for v, ok in zip(q[i], r['mask'], strict=True)]
-            q_wdl = [v if ok else None for v, ok in zip(dist[i], r['mask'], strict=True)]
-            result.append(dict(pi=probs[i], critic=critic[i], v=value[i], q=action, q_wdl=q_wdl))
+            n = len(r['mask'])
+            action = [v if ok else None for v, ok in zip(q[i][:n], r['mask'], strict=True)]
+            q_wdl = [v if ok else None for v, ok in zip(dist[i][:n], r['mask'], strict=True)]
+            result.append(dict(pi=probs[i][:n], critic=critic[i], v=value[i], q=action, q_wdl=q_wdl))
         return result
 
     def infer(self, x, mask, *, state=None):

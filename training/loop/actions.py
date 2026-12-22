@@ -2,7 +2,7 @@
 
 The bottom controller still supplies economy, construction, research and micro.
 A production option changes only line orders from the named facilities. Modes
-with different names but identical resulting orders share a single action.
+with identical resulting orders and duration share a single action.
 """
 from __future__ import annotations
 
@@ -32,13 +32,30 @@ class Option:
     rally: tuple | None
 
 
+def extra_names(extras):
+    """Stable names for additional, explicitly authorized one-site interventions."""
+    if extras is None:
+        return ()
+    require(isinstance(extras, dict) and set(extras) <= {'train', 'research'}, 'invalid extra order')
+    out = []
+    for verb in ('train', 'research'):
+        keys = extras.get(verb, ())
+        require(isinstance(keys, (list, tuple)) and all(isinstance(k, str) and 0 < len(k) <= 200
+                and ':' not in k for k in keys) and len(set(keys)) == len(keys), 'bad item list')
+        out.extend((verb+':'+name, 'base') for name in keys)
+    return tuple(out)
+
+
 class Menu:
-    def __init__(self, view, rules, base, *, tactics=False, reserve=(0, 0, 0, 0)):
+    def __init__(self, view, rules, base, *, tactics=False, reserve=(0, 0, 0, 0), extras=None,
+                 scope='order'):
         from sim.model import Order
         from sim.rules import producers, prerequisites
         from sim.session.orders import prepare
         require(len(reserve) == 4 and all(type(x) is int and x >= 0 for x in reserve),
                 'invalid escrow')
+        require(scope in ('order', 'period'), 'invalid order scope')
+        self.scope = scope
         self.base = tuple(prepare(view, list(base), 4096))
         types, techs, _, _, aliases, disabled = rules.profile(view.civ, view.techs)
         complete = set(view.techs) | {u.kind for u in view.own if u.finished}
@@ -77,7 +94,9 @@ class Menu:
             if name == 'base':
                 return self.base, None
             if name == 'bank':
-                return protected, None if protected != self.base else 'nothing-to-defer'
+                # A period can defer a new request that has not arrived yet.
+                can_defer = scope == 'period' and any(u.kind in producer_kinds for u in live)
+                return protected, None if can_defer or protected != self.base else 'nothing-to-defer'
             if not known_costs:
                 return (), 'unknown-reservation'
             full = name.endswith('_full')
@@ -140,31 +159,65 @@ class Menu:
                     approach.append(Order(u.id, 'guard'))
             return tuple(approach), None
 
+        def extension(label):
+            # Keep upgrades, builders and the economy intact. Only replace
+            # not-yet-issued production requests from the controlled lines.
+            verb, requested = label.split(':', 1)
+            name = aliases.get(requested, requested) if verb == 'train' else requested
+            spec = (types if verb == 'train' else techs).get(name)
+            if (spec is None or name in blocked or name in aliases or spec.age > view.age
+                    or not prerequisites(spec, complete, aliases)):
+                return (), 'unavailable'
+            if verb == 'train' and (spec.footprint or spec.pop > room):
+                return (), 'not-trainable-or-population'
+            if verb == 'research' and (name in view.techs or spec.new_age and spec.age != view.age
+                    or any(name in u.queue for u in view.own)
+                    or any(o.verb == verb and o.item == name for o in protected)):
+                return (), 'duplicate-or-outdated-tech'
+            if not known_costs or any(a < b for a, b in zip(available, spec.cost, strict=True)):
+                return (), 'resources-or-escrow'
+            producer = next((u for u in sites if u.kind in producers(spec, aliases)), None)
+            if producer is None:
+                return (), 'no-idle-producer'
+            return protected + (Order(producer.id, verb, item=name),), None
+
+        producer_kinds = {p for name in LINES if name in types and name not in blocked
+                          for p in producers(types[name], aliases)}
+        self.labels = ACTIONS + extra_names(extras)
         self.options = {}
         self.reasons = {}
         canonical = {}
         builds = {p: production(p) for p in PRODUCTION}
         fronts = {m: posture(m) for m in POSTURE}
-        for i, (prod, mode) in enumerate(ACTIONS):
-            plan, a = builds[prod]
+        for i, (prod, mode) in enumerate(self.labels):
+            plan, a = builds[prod] if prod in builds else extension(prod)
             fight, b = fronts[mode]
             if a or b:
                 self.reasons[i] = a or b
                 continue
             ids = {o.actor for o in fight}
             plan = tuple(o for o in plan if o.actor not in ids) + fight
-            if plan in canonical:
-                self.reasons[i] = f'equivalent:{canonical[plan]}'
+            # Equal current orders need not be equal actions. A period option
+            # may refill or suppress a line after a facility becomes available.
+            signature = (plan, self.mandate(i))
+            if signature in canonical:
+                self.reasons[i] = f'equivalent:{canonical[signature]}'
                 continue
-            canonical[plan] = i
+            canonical[signature] = i
             self.options[i] = Option(i, plan, tuple(o for o in self.base if o not in plan),
                                      tuple(o for o in plan if o not in self.base),
                                      enemy.pos if enemy else None)
-        self.mask = tuple(i in self.options for i in range(len(ACTIONS)))
+        self.mask = tuple(i in self.options for i in range(len(self.labels)))
         require(self.mask[0], 'base orders must survive')
 
+    def mandate(self, index):
+        prod, _ = self.labels[index]
+        if self.scope == 'order' or prod == 'base' or ':' in prod:
+            return 'delegate'
+        return prod if prod.endswith('_full') else 'defer'
+
     def resolve(self, pair):
-        index = ACTIONS.index(pair)
+        index = self.labels.index(pair)
         reason = self.reasons.get(index, '')
         if reason.startswith('equivalent:'):
             return int(reason.split(':')[1])
@@ -179,6 +232,9 @@ class Menu:
 
     def trace(self, suggestion, option, reason):
         return dict(suggested=suggestion, action=option.index, permission=reason or 'accepted',
+                    selected=list(self.labels[option.index]), mandate=self.mandate(option.index),
+                    override_causes=['production-reallocation' if o.verb == 'train' else 'posture-change'
+                                     for o in option.removed],
                     mask=list(self.mask), blocked={str(i): s for i, s in self.reasons.items()},
                     overridden=[asdict(o) for o in option.removed],
                     issued=[asdict(o) for o in option.orders], rally=option.rally)

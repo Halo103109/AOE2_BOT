@@ -168,7 +168,7 @@ def review(pool, jobs, summaries, *, candidate, controls, qualification, limits)
         baseline = pool.entries[name]['controller']
         if pool.entries[candidate]['strategy'] != pool.entries[name]['strategy'] or any(
                 trial.get(k, default) != baseline.get(k, default) for k, default in
-                (('bottom', None), ('reserve', [0]*4), ('tactics', False), ('scope', 'order'))):
+                (('bottom', None), ('extras', {}), ('reserve', [0]*4), ('tactics', False), ('scope', 'order'))):
             reasons.add('control-authority/'+name)
         if pool.policy_id(candidate) == pool.policy_id(name):
             reasons.add('identical-policy/'+name)

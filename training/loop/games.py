@@ -5,7 +5,8 @@ from collections import Counter
 from itertools import product
 from random import Random
 
-from .actions import ACTIONS, LINES, PRODUCTION
+from .actions import LINES, PRODUCTION
+from .representation import TABLES
 from .branches import intervene
 from .data import dataset, episode
 from .observation import FIELDS
@@ -127,8 +128,8 @@ def _outcomes(run, seat):
                  if defs[k].attack and not defs[k].gathers and not defs[k].footprint)
     trace = [r for r in run.decisions if r['seat'] == seat]
     jobs = [j for j in run.ledger.jobs if j['owner'] == seat and j['item'] in LINES]
-    free = [r for r in trace if any(valid and ACTIONS[i][0] not in ('base', 'bank')
-                                   for i, valid in enumerate(r['mask']))]
+    column = TABLES['options'].columns.index('military')
+    free = [r for r in trace if any(v[column] > 0 for v, _ in r['state']['tables']['options'])]
     return dict(target=run.label(seat), workers=workers, delivered=deliveries, income=sum(deliveries),
                 age=info['age'], military=troops, losses=info['loss_value'], hp_value=info['hp_value'],
                 produced=info['produced'], lost=info['lost'], decisions=len(trace),
@@ -154,7 +155,7 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
     """Execute one frozen job. Start each requested branch before the observed action."""
     require(not set(tasks)-{'value', 'q', 'clone', 'ppo'} and
             ('ppo' not in tasks or tuple(tasks) == ('ppo',)), 'incompatible recording jobs')
-    require('q' not in tasks or (type(alternatives) is int and 2 <= alternatives <= len(ACTIONS)
+    require('q' not in tasks or (type(alternatives) is int and alternatives >= 2
             and probes and list(probes) == sorted(set(probes))
             and all(type(t) is int and t >= 0 for t in probes)), 'invalid branch budget')
     seat = job['seat']

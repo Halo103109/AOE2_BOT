@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
-from .actions import PRODUCTION
+from .actions import PRODUCTION, extra_names
 from .predict import Frozen
 from .protocol import digest, fingerprint, require
 from .runner import Binding
@@ -23,7 +23,8 @@ def name_ok(s):
 
 def _tree(directory):
     paths = sorted(p for p in directory.rglob('*') if p.is_file()
-                   and p.suffix in ('.py', '.json') and '__pycache__' not in p.parts)
+                   and p.suffix in ('.py', '.json') and not
+                   {'__pycache__', 'tests', 'examples'}.intersection(p.relative_to(directory).parts))
     require(paths, 'empty code tree')
     # Git checkouts may use different line endings on Colab and Windows.
     return digest({p.relative_to(directory).as_posix(): sha256(
@@ -93,11 +94,12 @@ class Pool:
                     and name_ok(info['family']) and name_ok(info['strategy'])
                     and info['origin'] in ORIGINS and KINDS[info['origin']] == c['kind'],
                     'invalid opponent identity')
-            require(set(c) <= {'kind', 'tactics', 'scope', 'reserve', 'priority', 'sha256', 'bottom'},
+            require(set(c) <= {'kind', 'tactics', 'scope', 'reserve', 'priority', 'sha256', 'bottom', 'extras'},
                     'unknown controller option')
             require(type(c.get('tactics', False)) is bool and c.get('scope', 'order') in ('order', 'period')
                     and (c['kind'] == 'fixed' or 'priority' not in c)
                     and all(p in PRODUCTION for p in c.get('priority', [])), 'invalid controller options')
+            extra_names(c.get('extras'))
             if c['kind'] in ('network', 'external'):
                 key = c['sha256']
                 require(fingerprint(key), 'unversioned weights or program')
@@ -176,7 +178,9 @@ class Pool:
                 require(mode == 'match', 'external adapter requires a match')
 
                 def create(host=host, seat=seat):
-                    return host.factory(seat=seat, settings=deepcopy(game), seed=seed,
-                                        reverse=reverse, rules=deepcopy(rules), book=deepcopy(book))
+                    agent = host.factory(seat=seat, settings=deepcopy(game), seed=seed,
+                                         reverse=reverse, rules=deepcopy(rules), book=deepcopy(book))
+                    require(callable(getattr(agent, 'loop_state', None)), 'missing host memory probe')
+                    return agent
             bindings[seat, k] = Binding(k, create)
         return game, players, bindings

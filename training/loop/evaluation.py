@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from copy import deepcopy
-from math import exp, log, isfinite
+from math import log, isfinite
+from itertools import groupby
 from statistics import fmean
 
 from . import data, metrics
 from .observation import FIELDS
 from .predict import Frozen, softmax
+from .shards import batches, dataset_id
 from .protocol import OUTCOMES, digest, require
 
 # Last visible frame only. Compare temporal features to a cheaper baseline.
@@ -54,7 +56,7 @@ def baselines(train, *, l2=.01, steps=100):
 
     opt.step(closure)
     require(bool(torch.isfinite(theta).all()), 'bad linear coefficients')
-    return dict(schema='ab.loop.baseline.v1', train=digest(train), reference=train['reference'],
+    return dict(schema='ab.loop.baseline.v1', train=dataset_id(train), reference=train['reference'],
                 engine=train['engine'], salt=train['salt'], prior=(counts/counts.sum()).tolist(),
                 features=list(LINEAR), linear=theta.detach().tolist(), l2=l2, steps=steps)
 
@@ -69,9 +71,10 @@ def baseline_pred(ref, row):
 def _predict(spec, ds):
     model = Frozen(spec)
     rows = ds['rows']
-    if hasattr(model, 'many'):
-        return [v for i in range(0, len(rows), 128) for v in model.many(rows[i:i+128])]
-    return [model.infer(r['x'], r['mask'], state=r['state']) for r in rows]
+    for batch in batches(rows, 128):
+        preds = model.many(batch) if hasattr(model, 'many') else [
+            model.infer(r['x'], r['mask'], state=r['state']) for r in batch]
+        yield from zip(batch, preds, strict=True)
 
 
 def _loss(p, label):
@@ -89,18 +92,16 @@ def calibrate(spec, calibration):
     counts = _check(calibration, 'value', ('calibration',), spec)
     require(counts['source'] == 'sim' and spec['temperature'] == 1.,
             'calibrate only raw V once on simulation')
-    scores = _predict(spec, calibration)
-    rows = calibration['rows']
+    scores = [(r['weight'], r['target'], z['v']) for r, z in _predict(spec, calibration)]
 
     def loss(t):
-        return fmean(r['weight']*_loss(_scale(z['v'], t), r['target'])['log_loss']
-                     for z, r in zip(scores, rows, strict=True))
+        return fmean(w*_loss(_scale(probs, t), label)['log_loss'] for w, label, probs in scores)
 
     values = [(loss(t), abs(t-1.), t) for t in TEMPERATURES]
     best, _, temperature = min(values)
     new = deepcopy(spec)
     new['temperature'] = temperature
-    return new, dict(set=digest(calibration), original=digest(spec), families=counts['families'],
+    return new, dict(set=dataset_id(calibration), original=digest(spec), families=counts['families'],
                      before=loss(1.), after=best, temperature=temperature,
                      selected_from=list(TEMPERATURES))
 
@@ -118,7 +119,7 @@ def value_report(spec, held, ref, *, draws=2000):
     require(ref['schema'] == 'ab.loop.baseline.v1' and all(held[k] == ref[k]
             for k in ('reference', 'salt', 'engine')), 'baseline from different conditions')
     series, pairs, strata = defaultdict(list), defaultdict(list), defaultdict(list)
-    for r, z in zip(held['rows'], _predict(spec, held), strict=True):
+    for r, z in _predict(spec, held):
         preds = baseline_pred(ref, r)
         preds['v'] = z['v']
         losses = {k: _loss(p, r['target']) for k, p in preds.items()}
@@ -131,7 +132,7 @@ def value_report(spec, held, ref, *, draws=2000):
         minute = 60*r['x'][-len(FIELDS)+FIELDS.index('minutes')]
         strata['early' if minute < 15 else 'mid' if minute < 30 else 'late'].append(series['v'][-1])
     gain = {k: metrics.paired(rows, draws=draws) for k, rows in pairs.items()}
-    return dict(counts=counts, model=digest(spec), dataset=digest(held), baseline=digest(ref),
+    return dict(counts=counts, model=digest(spec), dataset=dataset_id(held), baseline=digest(ref),
                 scores={k: _summarize(v) for k, v in series.items()}, gain=gain,
                 beats_both=all(g['low'] > 0 for g in gain.values()),
                 by_phase={k: _summarize(v) for k, v in strata.items()})
@@ -139,10 +140,9 @@ def value_report(spec, held, ref, *, draws=2000):
 
 def policy_report(spec, held):
     counts = _check(held, 'clone', ('dev', 'test'), spec)
-    rows = held['rows']
     vectors = _predict(spec, held)
     mass = correct = loss = nontrivial = hits = 0.
-    for r, z in zip(rows, vectors, strict=True):
+    for r, z in vectors:
         w, k = r['weight'], r['expert']
         pi = z['pi']
         top = max(range(len(pi)), key=pi.__getitem__)
@@ -154,7 +154,7 @@ def policy_report(spec, held):
         if sum(r['mask']) > 1:
             nontrivial += w
             hits += w*(top == k)
-    return dict(model=digest(spec), dataset=digest(held), counts=counts,
+    return dict(model=digest(spec), dataset=dataset_id(held), counts=counts,
                 accuracy=correct/mass, log_loss=loss/mass, nontrivial_fraction=nontrivial/mass,
                 nontrivial_accuracy=hits/nontrivial if nontrivial else None)
 
@@ -163,12 +163,13 @@ def q_report(spec, held, *, draws=2000):
     """The oracle sees the best *sampled* sibling, not its expected return."""
     counts = _check(held, 'q', ('dev', 'test'), spec)
     scorer = Frozen(spec)
-    groups, comparisons = defaultdict(list), defaultdict(list)
-    for r in held['rows']:
-        groups[r['start'], r['seat']].append(r)
+    groups, comparisons = set(), defaultdict(list)
     oracle, regrets = [], []
     covered = Counter()
-    for batch in groups.values():
+    for key, chunk in groupby(held['rows'], lambda r: (r['start'], r['seat'])):
+        require(key not in groups, 'noncontiguous intervention siblings')
+        groups.add(key)
+        batch = list(chunk)
         r = batch[0]
         scores = scorer.infer(r['x'], r['mask'], state=r['state'])
         values = {a['action']: a['score'] for a in batch}
@@ -182,7 +183,7 @@ def q_report(spec, held, *, draws=2000):
             if k in values:
                 covered[name] += 1
                 comparisons[name].append(dict(family=r['family'], candidate=actual, baseline=values[k]))
-    return dict(counts=counts, model=digest(spec), dataset=digest(held),
+    return dict(counts=counts, model=digest(spec), dataset=dataset_id(held),
                 paired_starts=len(groups), choices_differ=sum(v > 0 for v in regrets),
                 sample_regret=metrics.paired(oracle, draws=draws), covered=dict(covered),
                 gain={name: metrics.paired(pairs, draws=draws) for name, pairs in comparisons.items()})

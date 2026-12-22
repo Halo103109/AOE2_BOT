@@ -27,7 +27,6 @@ def _topology(terrain):
 
 @lru_cache(maxsize=64)
 def _estimate(terrain, blocked, land, sea):
-    w = len(terrain[0])
     cells = _topology(terrain)
     occupied = set(blocked)
     count = [0]*(GRID*GRID)

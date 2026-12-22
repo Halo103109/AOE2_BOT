@@ -6,6 +6,8 @@ or the action evaluator. PyTorch is optional for simulator workers.
 """
 from __future__ import annotations
 
+from threading import RLock
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -14,6 +16,7 @@ from .actions import ACTIONS, ACTIONS_ID
 from .observation import FIELDS, HISTORY
 from .protocol import OUTCOMES, digest, require
 
+INIT_LOCK = RLock()
 STATE = len(FIELDS)*HISTORY
 N = len(ACTIONS)
 SCHEMA = 'ab.loop.heads.v1'
@@ -28,7 +31,7 @@ class Networks(nn.Module):
         super().__init__()
         require(type(width) is int and 2 <= width <= 512, 'invalid hidden width')
         self.width = width
-        with torch.random.fork_rng(devices=[]):
+        with INIT_LOCK, torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(seed)
             self.actor = _block(width, N+1)
             self.reference = _block(width, len(OUTCOMES))
@@ -59,7 +62,9 @@ class Networks(nn.Module):
 
         require(len(batch) > 0 and phase in ('clone', 'value', 'q', 'ppo'), 'empty or invalid loss')
         require(0 < epsilon < 1 and min(entropy, critic) >= 0, 'invalid PPO constants')
-        mask = col('mask', torch.bool)
+        width = max(len(row['mask']) for row in batch)
+        mask = torch.tensor([list(row['mask'])+[False]*(width-len(row['mask'])) for row in batch],
+                            device=device, dtype=torch.bool)
         out = self.outputs(batch, phase)
         w = torch.as_tensor([r.get('weight', 1.) for r in batch], device=device, dtype=torch.float32)
         require(bool(torch.isfinite(w).all() and (w > 0).all()), 'invalid sample weight')

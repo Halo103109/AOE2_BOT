@@ -7,8 +7,8 @@ import json
 from math import isfinite
 from random import Random
 
-from . import observation
-from .actions import ACTIONS, ACTIONS_ID, LINES, Menu, fixed
+from . import memory, observation
+from .actions import ACTIONS, ACTIONS_ID, LINES, Menu, fixed, extra_names
 from .protocol import digest, fingerprint, outcome, require, sealed, unseal
 from .splits import RESERVED_SEEDS, partition
 from .trace import Ledger
@@ -142,7 +142,8 @@ class Runner:
         if view.tick < self.next_tick[seat] or cfg['kind'] in ('external', 'hold'):
             return orders, None
         menu = Menu(view, self.rules, orders, tactics=cfg.get('tactics', False),
-                    reserve=cfg.get('reserve', (0, 0, 0, 0)))
+                    reserve=cfg.get('reserve', (0, 0, 0, 0)), extras=cfg.get('extras'),
+                    scope=cfg.get('scope', 'order'))
         last, action, counter = self.previous.get(seat, (None, -1, 0))
         feature = observation.frame(view, self.rules, action, last)
         x = observation.history(self.history[seat]+[feature])
@@ -157,9 +158,9 @@ class Runner:
         # With a period mandate, filter subsequent NEW line requests. Never
         # cancel paid production. A one-site mandate has spent its quota on
         # the initial order. A full mandate can reuse newly free sites.
-        ident, i = self.leases.get(k, (None, 0))
-        prod = ACTIONS[i][0]
-        if self.players[k].get('scope') == 'period' and prod != 'base':
+        ident, i, destination = self.leases.get(k, (None, 0, None))
+        prod = (ACTIONS+extra_names(self.players[k].get('extras')))[i][0]
+        if self.players[k].get('scope') == 'period' and prod != 'base' and ':' not in prod:
             safe = tuple(o for o in orders if not (o.verb == 'train' and o.item in LINES))
             if prod.endswith('_full'):
                 menu = Menu(view, self.rules, safe, reserve=self.players[k].get('reserve', (0,)*4))
@@ -172,7 +173,8 @@ class Runner:
             ident, plan, reason = None, orders, 'delegate'
         trace = dict(suggested=None, action=i if ident else None, mask=[], blocked={},
                      permission=reason, overridden=[asdict(o) for o in orders if o not in plan],
-                     rally=None, issued=[asdict(o) for o in plan])
+                     override_causes=['period-budget' for o in orders if o not in plan],
+                     rally=destination if ident else None, issued=[asdict(o) for o in plan])
         return plan, (ident, view, trace)
 
     def preview(self, seat):
@@ -230,7 +232,7 @@ class Runner:
         self.intervened |= bool(forced)
         for instant, record in pending:
             k = record['seat']
-            self.leases[k] = (record['id'], record['action'])
+            self.leases[k] = (record['id'], record['action'], record['rally'])
             self.next_tick[k] = start+self.period*s.hz
             self.history[k] = (self.history[k]+[instant[1]])[-observation.HISTORY:]
             self.series[k] = [r for r in self.series[k] if r[0] >= start-(max(LAGS)+self.period)*s.hz]
@@ -259,6 +261,7 @@ class Runner:
     def snapshot(self):
         require(not self.error, 'incomplete session')
         return sealed(dict(**self._header(), tape=deepcopy(self.tape), session=self.session.checksum,
+                           memory=memory.fingerprint(self),
                            execution=digest([self.ledger.rows, self.ledger.jobs]), branch=self.branch))
 
     @classmethod

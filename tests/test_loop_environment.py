@@ -18,6 +18,15 @@ class AlwaysRequest:
         return tuple(Order(u.id, 'train', item='archer') for u in view.own if u.kind == 'range')
 
 
+class Timer:
+    def __init__(self, start=0):
+        self.clock = start
+
+    def __call__(self, view):
+        self.clock += 1
+        return ()
+
+
 @SIM
 class RunnerTest(unittest.TestCase):
     def test_private_history_excludes_hidden_truth(self):
@@ -98,6 +107,28 @@ class RunnerTest(unittest.TestCase):
                 Runner.restore(run.snapshot())
             other = Runner.restore(run.snapshot(), bindings={key: Binding(key, AlwaysRequest)})
             self.assertEqual(other.snapshot(), run.snapshot())
+
+    def test_equal_first_orders_different_duration(self):
+        from training.loop.branches import intervene
+        run = micro(subject=dict(kind='base', scope='period'))
+        proposal = run.preview(1)
+        self.assertEqual(proposal['orders'][0], proposal['orders'][1])
+        rows = intervene(run, 1, [0, 1], until=6)
+        self.assertNotEqual(rows[0]['order_digest'], rows[1]['order_digest'])
+        self.assertEqual(rows[0]['final'], rows[1]['final'])
+        self.assertTrue(paired_labels(rows)[1][0]['censored'])
+        short = micro(subject=dict(kind='base', scope='order'))
+        self.assertFalse(short.preview(1)['mask'][1])
+
+    def test_dormant_memory_difference_rejected_even_if_orders_match(self):
+        key = digest('timer')
+        bindings = {key: Binding(key, Timer)}
+        run = micro(subject=dict(kind='base', bottom=key), bindings=bindings)
+        run.step()
+        snapshot = run.snapshot()
+        self.assertEqual(Runner.restore(snapshot, bindings).snapshot(), snapshot)
+        with self.assertRaisesRegex(ValueError, 'incomplete restoration'):
+            Runner.restore(snapshot, {key: Binding(key, lambda: Timer(1))})
 
     def test_native_three_seat_controller_determinism(self):
         run = Runner(dict(teams=[1, 1, 2], limit_s=6, strategies=['rush', 'balanced', 'boom']),

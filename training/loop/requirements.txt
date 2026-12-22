@@ -1,0 +1,2 @@
+# Only needed by fitting and the structured scorer. Colab may already provide it.
+torch>=2.3,<3

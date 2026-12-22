@@ -1,5 +1,4 @@
 """Audits on hand-authored outcomes and frozen functions. No fit or optimizer step."""
-from copy import deepcopy
 from importlib.util import find_spec
 import unittest
 
