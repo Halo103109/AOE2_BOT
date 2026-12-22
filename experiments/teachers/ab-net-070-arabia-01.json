@@ -1,0 +1,2545 @@
+{
+  "schema": "aoe2.net.single.v1",
+  "setup": {
+    "map": "Arabia",
+    "size": "tiny",
+    "mode": "single_player_random_map",
+    "speed": "normal",
+    "population_limit": 200,
+    "resources": "standard",
+    "visibility": "normal",
+    "start": "dark",
+    "end": "imperial",
+    "victory": "conquest",
+    "cheats": false,
+    "handicap": false,
+    "locked_teams": true,
+    "seed": null,
+    "paired": false,
+    "players": [
+      {
+        "slot": 1,
+        "team": 1,
+        "civilization": "Byzantines",
+        "ai": "AB-NetH 0.7.0"
+      },
+      {
+        "slot": 2,
+        "team": 2,
+        "civilization": "Byzantines",
+        "ai": "DE AI"
+      }
+    ],
+    "difficulty": "Extreme",
+    "per_sha256": "14a8cf5b507ca479c17dac0f06b015f89c85078d747bbcfd4cf46b8fd4ce2889",
+    "trained_policy": true,
+    "xs_sha256": "f8628e8dbb84626642a6fc2fcb557b74a4624839b699307cfd1746cb6c7e4cfb",
+    "model_sha256": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+    "observer": {
+      "version": "0.6.7",
+      "mode": "observe",
+      "sha256": "6ac68847edfe2816bd5afe70d42007b0394763e7c52e2d4a4e85b497c4fb98b3"
+    },
+    "active_model": "0.6.6",
+    "maneuver": {
+      "version": "0.6.8",
+      "mode": "observe",
+      "sha256": "a86daf8cfbbccdc581641da9611372e56a02a733bab794d7bb812e201e7dd23a"
+    },
+    "pursuit": {
+      "version": "0.6.9",
+      "mode": "observe",
+      "sha256": "df5c1f2750be0188d05e0a2809e23c50b4e981552925c0cdc4514ce32824b08c"
+    },
+    "positions": "pre_native_precise_pair",
+    "early": {
+      "version": "0.7.0",
+      "mode": "observe",
+      "sha256": "d8a5bed441889d65a64a7a7369845a757e0e08e40ae4a62270c21551c8732965"
+    },
+    "orders_changed": true
+  },
+  "result": {
+    "build": 188329,
+    "date_utc": "2026-12-22",
+    "time": "00:34:20",
+    "winner": 1,
+    "score": {
+      "fields": [
+        "military",
+        "economy",
+        "technology",
+        "society",
+        "total"
+      ],
+      "rows": [
+        [
+          1158,
+          2627,
+          1820,
+          0,
+          5605
+        ],
+        [
+          382,
+          973,
+          1285,
+          0,
+          2640
+        ]
+      ]
+    },
+    "military": {
+      "fields": [
+        "units_killed",
+        "units_lost",
+        "buildings_razed",
+        "buildings_lost",
+        "conversions",
+        "largest_army"
+      ],
+      "rows": [
+        [
+          100,
+          28,
+          0,
+          0,
+          0,
+          26
+        ],
+        [
+          28,
+          100,
+          0,
+          0,
+          0,
+          17
+        ]
+      ]
+    },
+    "economy": {
+      "fields": [
+        "food",
+        "wood",
+        "stone",
+        "gold",
+        "trade",
+        "tribute_sent",
+        "tribute_received"
+      ],
+      "rows": [
+        [
+          10403,
+          9704,
+          644,
+          3844,
+          0,
+          0,
+          0
+        ],
+        [
+          6052,
+          5647,
+          142,
+          1588,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "technology": {
+      "fields": [
+        "feudal",
+        "castle",
+        "imperial",
+        "explored_percent",
+        "technologies",
+        "research_percent"
+      ],
+      "rows": [
+        [
+          "00:10:06",
+          "00:23:02",
+          null,
+          63,
+          23,
+          41
+        ],
+        [
+          "00:10:30",
+          "00:22:5?",
+          null,
+          63,
+          14,
+          26
+        ]
+      ]
+    },
+    "society": {
+      "fields": [
+        "wonders",
+        "castles",
+        "relics",
+        "relic_gold",
+        "peak_villagers",
+        "survived"
+      ],
+      "rows": [
+        [
+          0,
+          0,
+          0,
+          0,
+          94,
+          true
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          43,
+          true
+        ]
+      ]
+    }
+  },
+  "checkpoints": [
+    {
+      "world_ms": 487075,
+      "players": [
+        {
+          "slot": 1,
+          "age": 0,
+          "research_count": 1,
+          "civilian_population": 21,
+          "military_population": 1,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 1259.428,
+          "wood_total": 476.733,
+          "stone_total": 0,
+          "gold_total": 0,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 21,
+          "villager_idle_seconds": 0,
+          "kills_vs_players": 0,
+          "lost_to_players": 0,
+          "unit_kill_value": 0,
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 0,
+            "town_center": 1,
+            "barracks": 0,
+            "archery_range": 0,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 0,
+          "research_count": 1,
+          "civilian_population": 21,
+          "military_population": 1,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 1221.498,
+          "wood_total": 324.556,
+          "stone_total": 0,
+          "gold_total": 0,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 21,
+          "villager_idle_seconds": 0,
+          "kills_vs_players": 0,
+          "lost_to_players": 0,
+          "unit_kill_value": 0,
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 0,
+            "town_center": 1,
+            "barracks": 0,
+            "archery_range": 0,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 486,
+        "status": "probe_only",
+        "visits": 0,
+        "in_age": 0,
+        "target_checks": 0,
+        "missed": 0,
+        "calls": 0,
+        "eligible": 0,
+        "alternatives": 0,
+        "changes": 0,
+        "issued": 0,
+        "issued_all": 0,
+        "last": {
+          "kind": 1,
+          "seconds": 3,
+          "target": 0,
+          "x": [
+            0,
+            0,
+            0,
+            13,
+            0,
+            0,
+            11,
+            12,
+            0,
+            8,
+            0,
+            8
+          ],
+          "scores": [
+            16612,
+            -8119,
+            -11504,
+            3595
+          ]
+        },
+        "range": {
+          "top_arch": 0,
+          "both": 0,
+          "funds": 0,
+          "contact": 0,
+          "options": 0,
+          "redirected": 0
+        },
+        "availability": {
+          "site_4": 0,
+          "site_7": 0,
+          "can_4": 0,
+          "can_7": 0,
+          "ready_4": 0,
+          "ready_7": 0,
+          "sites": 0,
+          "can_both": 0,
+          "reserve": 0,
+          "pressure": 0,
+          "both_pressure": 0
+        }
+      }
+    },
+    {
+      "world_ms": 977608,
+      "players": [
+        {
+          "slot": 1,
+          "age": 1,
+          "research_count": 6,
+          "civilian_population": 35,
+          "military_population": 16,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 2371.433,
+          "wood_total": 2434.247,
+          "stone_total": 0,
+          "gold_total": 870.125,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 35,
+          "villager_idle_seconds": 42.988,
+          "kills_vs_players": 0,
+          "lost_to_players": 1,
+          "unit_kill_value": 0,
+          "map_base_ids": [
+            0,
+            0,
+            15,
+            0
+          ],
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 2,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 1,
+          "research_count": 6,
+          "civilian_population": 33,
+          "military_population": 13,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 2621.571,
+          "wood_total": 2402.247,
+          "stone_total": 0,
+          "gold_total": 469.031,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 33,
+          "villager_idle_seconds": 105.464,
+          "kills_vs_players": 1,
+          "lost_to_players": 0,
+          "unit_kill_value": 70,
+          "map_base_ids": [
+            0,
+            0,
+            8,
+            4
+          ],
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 1,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 2,
+            "stable": 0,
+            "siege_workshop": 0
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 977,
+        "status": "live",
+        "visits": 675,
+        "in_age": 78,
+        "target_checks": 78,
+        "missed": 0,
+        "calls": 23,
+        "eligible": 0,
+        "alternatives": 0,
+        "changes": 0,
+        "issued": 0,
+        "issued_all": 0,
+        "last": {
+          "kind": 2,
+          "seconds": 976,
+          "target": 2,
+          "x": [
+            0,
+            0,
+            15,
+            0,
+            0,
+            0,
+            8,
+            4,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scores": [
+            14106,
+            -7540,
+            -12680,
+            6385
+          ]
+        },
+        "range": {
+          "top_arch": 23,
+          "both": 0,
+          "funds": 0,
+          "contact": 8,
+          "options": 0,
+          "redirected": 0
+        },
+        "availability": {
+          "site_4": 20,
+          "site_7": 20,
+          "can_4": 0,
+          "can_7": 0,
+          "ready_4": 0,
+          "ready_7": 0,
+          "sites": 20,
+          "can_both": 0,
+          "reserve": 7,
+          "pressure": 8,
+          "both_pressure": 0
+        }
+      }
+    },
+    {
+      "world_ms": 1467615,
+      "players": [
+        {
+          "slot": 1,
+          "age": 2,
+          "research_count": 14,
+          "civilian_population": 45,
+          "military_population": 21,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 4949.211,
+          "wood_total": 4811.754,
+          "stone_total": 13,
+          "gold_total": 2296.468,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 45,
+          "villager_idle_seconds": 44.941,
+          "kills_vs_players": 25,
+          "lost_to_players": 20,
+          "unit_kill_value": 1555,
+          "map_base_ids": [
+            0,
+            0,
+            19,
+            2
+          ],
+          "buildings": {
+            "lumber_camp": 2,
+            "mining_camp": 3,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 3,
+            "stable": 1,
+            "siege_workshop": 0
+          }
+        },
+        {
+          "slot": 2,
+          "age": 2,
+          "research_count": 12,
+          "civilian_population": 41,
+          "military_population": 16,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 4783.938,
+          "wood_total": 4627.779,
+          "stone_total": 13.044,
+          "gold_total": 1114.188,
+          "villagers_killed_by_ai": 4,
+          "villagers_created": 45,
+          "villager_idle_seconds": 109.956,
+          "kills_vs_players": 20,
+          "lost_to_players": 25,
+          "unit_kill_value": 1385,
+          "map_base_ids": [
+            0,
+            0,
+            4,
+            12
+          ],
+          "buildings": {
+            "lumber_camp": 3,
+            "mining_camp": 2,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 3,
+            "stable": 0,
+            "siege_workshop": 1
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 1467,
+        "status": "live",
+        "visits": 1544,
+        "in_age": 177,
+        "target_checks": 177,
+        "missed": 0,
+        "calls": 122,
+        "eligible": 4,
+        "alternatives": 3,
+        "changes": 3,
+        "issued": 3,
+        "issued_all": 4,
+        "last": {
+          "kind": 2,
+          "seconds": 1467,
+          "target": 2,
+          "x": [
+            0,
+            0,
+            15,
+            2,
+            0,
+            0,
+            7,
+            14,
+            0,
+            8,
+            0,
+            8
+          ],
+          "scores": [
+            20242,
+            -5776,
+            -14442,
+            515
+          ]
+        },
+        "range": {
+          "top_arch": 105,
+          "both": 3,
+          "funds": 3,
+          "contact": 107,
+          "options": 3,
+          "redirected": 3
+        },
+        "availability": {
+          "site_4": 99,
+          "site_7": 99,
+          "can_4": 4,
+          "can_7": 13,
+          "ready_4": 4,
+          "ready_7": 13,
+          "sites": 99,
+          "can_both": 3,
+          "reserve": 54,
+          "pressure": 90,
+          "both_pressure": 3
+        }
+      }
+    },
+    {
+      "world_ms": 1957480,
+      "players": [
+        {
+          "slot": 1,
+          "age": 2,
+          "research_count": 18,
+          "civilian_population": 86,
+          "military_population": 20,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 9028.007,
+          "wood_total": 8441.917,
+          "stone_total": 571,
+          "gold_total": 3484.506,
+          "villagers_killed_by_ai": 0,
+          "villagers_created": 86,
+          "villager_idle_seconds": 48.899,
+          "kills_vs_players": 82,
+          "lost_to_players": 26,
+          "unit_kill_value": 4660,
+          "map_base_ids": [
+            0,
+            0,
+            15,
+            0
+          ],
+          "buildings": {
+            "lumber_camp": 4,
+            "mining_camp": 3,
+            "town_center": 3,
+            "barracks": 1,
+            "archery_range": 3,
+            "stable": 1,
+            "siege_workshop": 1
+          }
+        },
+        {
+          "slot": 2,
+          "age": 2,
+          "research_count": 14,
+          "civilian_population": 32,
+          "military_population": 0,
+          "razings": 0,
+          "razed_by_others": 0,
+          "food_total": 5823.894,
+          "wood_total": 5560.349,
+          "stone_total": 90.58,
+          "gold_total": 1471.734,
+          "villagers_killed_by_ai": 32,
+          "villagers_created": 64,
+          "villager_idle_seconds": 418.902,
+          "kills_vs_players": 26,
+          "lost_to_players": 82,
+          "unit_kill_value": 1755,
+          "map_base_ids": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "buildings": {
+            "lumber_camp": 4,
+            "mining_camp": 2,
+            "town_center": 1,
+            "barracks": 1,
+            "archery_range": 3,
+            "stable": 1,
+            "siege_workshop": 1
+          }
+        }
+      ],
+      "network": {
+        "slot": 1,
+        "seconds": 1957,
+        "status": "live",
+        "visits": 2414,
+        "in_age": 275,
+        "target_checks": 275,
+        "missed": 0,
+        "calls": 201,
+        "eligible": 4,
+        "alternatives": 3,
+        "changes": 3,
+        "issued": 3,
+        "issued_all": 4,
+        "last": {
+          "kind": 2,
+          "seconds": 1957,
+          "target": 2,
+          "x": [
+            0,
+            0,
+            15,
+            0,
+            0,
+            2,
+            0,
+            3,
+            0,
+            8,
+            0,
+            8
+          ],
+          "scores": [
+            15195,
+            -1599,
+            -11783,
+            -1531
+          ]
+        },
+        "range": {
+          "top_arch": 105,
+          "both": 3,
+          "funds": 3,
+          "contact": 182,
+          "options": 3,
+          "redirected": 3
+        },
+        "availability": {
+          "site_4": 99,
+          "site_7": 99,
+          "can_4": 4,
+          "can_7": 13,
+          "ready_4": 4,
+          "ready_7": 13,
+          "sites": 99,
+          "can_both": 3,
+          "reserve": 54,
+          "pressure": 90,
+          "both_pressure": 3
+        }
+      }
+    }
+  ],
+  "source": {
+    "setup": "skirmish and loading screens, local SHA-256",
+    "result": "postgame statistics, rows in slot order",
+    "checkpoints": "aggregate single-player saves, DE 188329",
+    "replay_used": false,
+    "technology": "? denotes clipped final digit, null means age not reached",
+    "map_base_ids": [
+      38,
+      93,
+      4,
+      7
+    ],
+    "trace": "own instrumented PER and XS, independent score check, 0-based frame indices"
+  },
+  "expansion": [
+    {
+      "start_ms": 487075,
+      "end_ms": 977608,
+      "slot": 1,
+      "created": 14,
+      "civilian_change": 14,
+      "start_tc": 1,
+      "end_tc": 1,
+      "proxy_capacity": 19.62132,
+      "created_ratio": 0.7135095905881969
+    },
+    {
+      "start_ms": 487075,
+      "end_ms": 977608,
+      "slot": 2,
+      "created": 12,
+      "civilian_change": 12,
+      "start_tc": 1,
+      "end_tc": 1,
+      "proxy_capacity": 19.62132,
+      "created_ratio": 0.6115796490755974
+    },
+    {
+      "start_ms": 977608,
+      "end_ms": 1467615,
+      "slot": 1,
+      "created": 10,
+      "civilian_change": 10,
+      "start_tc": 1,
+      "end_tc": 1,
+      "proxy_capacity": 19.60028,
+      "created_ratio": 0.5101967931070372
+    },
+    {
+      "start_ms": 977608,
+      "end_ms": 1467615,
+      "slot": 2,
+      "created": 12,
+      "civilian_change": 8,
+      "start_tc": 1,
+      "end_tc": 1,
+      "proxy_capacity": 19.60028,
+      "created_ratio": 0.6122361517284447
+    },
+    {
+      "start_ms": 1467615,
+      "end_ms": 1957480,
+      "slot": 1,
+      "created": 41,
+      "civilian_change": 41,
+      "start_tc": 1,
+      "end_tc": 3,
+      "proxy_capacity": 39.1892,
+      "created_ratio": 1.0462066079430048
+    },
+    {
+      "start_ms": 1467615,
+      "end_ms": 1957480,
+      "slot": 2,
+      "created": 19,
+      "civilian_change": -9,
+      "start_tc": 1,
+      "end_tc": 1,
+      "proxy_capacity": 19.5946,
+      "created_ratio": 0.9696549049227848
+    }
+  ],
+  "pressure": [
+    {
+      "start_ms": 487075,
+      "end_ms": 977608,
+      "slot": 1,
+      "civilian_change": 14,
+      "created": 14,
+      "unexplained": 0,
+      "lost": 1,
+      "killed": 0,
+      "idle_s": 42.988
+    },
+    {
+      "start_ms": 487075,
+      "end_ms": 977608,
+      "slot": 2,
+      "civilian_change": 12,
+      "created": 12,
+      "unexplained": 0,
+      "lost": 0,
+      "killed": 1,
+      "idle_s": 105.464
+    },
+    {
+      "start_ms": 977608,
+      "end_ms": 1467615,
+      "slot": 1,
+      "civilian_change": 10,
+      "created": 10,
+      "unexplained": 0,
+      "lost": 19,
+      "killed": 25,
+      "idle_s": 1.953000000000003
+    },
+    {
+      "start_ms": 977608,
+      "end_ms": 1467615,
+      "slot": 2,
+      "civilian_change": 8,
+      "created": 12,
+      "unexplained": 4,
+      "lost": 25,
+      "killed": 19,
+      "idle_s": 4.492000000000004
+    },
+    {
+      "start_ms": 1467615,
+      "end_ms": 1957480,
+      "slot": 1,
+      "civilian_change": 41,
+      "created": 41,
+      "unexplained": 0,
+      "lost": 6,
+      "killed": 57,
+      "idle_s": 3.9579999999999984
+    },
+    {
+      "start_ms": 1467615,
+      "end_ms": 1957480,
+      "slot": 2,
+      "civilian_change": -9,
+      "created": 19,
+      "unexplained": 28,
+      "lost": 57,
+      "killed": 6,
+      "idle_s": 308.94599999999997
+    }
+  ],
+  "trace": {
+    "bytes": 208636,
+    "early": {
+      "advice": 0,
+      "decisions": [
+        {
+          "advice": false,
+          "order": 21,
+          "positive": true,
+          "reasons": [
+            "pressure",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 678
+        },
+        {
+          "advice": false,
+          "order": 22,
+          "positive": true,
+          "reasons": [
+            "pressure",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 678
+        },
+        {
+          "advice": false,
+          "order": 23,
+          "positive": true,
+          "reasons": [
+            "pressure",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 679
+        },
+        {
+          "advice": false,
+          "order": 24,
+          "positive": true,
+          "reasons": [
+            "pressure",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 680
+        },
+        {
+          "advice": false,
+          "order": 26,
+          "positive": true,
+          "reasons": [
+            "pressure",
+            "low"
+          ],
+          "reserved": false,
+          "seconds": 713
+        },
+        {
+          "advice": false,
+          "order": 28,
+          "positive": true,
+          "reasons": [
+            "pressure",
+            "low"
+          ],
+          "reserved": false,
+          "seconds": 721
+        },
+        {
+          "advice": false,
+          "order": 30,
+          "positive": false,
+          "reasons": [
+            "pressure",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 764
+        },
+        {
+          "advice": false,
+          "order": 32,
+          "positive": false,
+          "reasons": [
+            "pressure",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 786
+        },
+        {
+          "advice": false,
+          "order": 34,
+          "positive": true,
+          "reasons": [
+            "pressure",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 809
+        },
+        {
+          "advice": false,
+          "order": 36,
+          "positive": false,
+          "reasons": [
+            "pressure",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 824
+        },
+        {
+          "advice": false,
+          "order": 37,
+          "positive": false,
+          "reasons": [
+            "permission",
+            "pressure"
+          ],
+          "reserved": false,
+          "seconds": 837
+        },
+        {
+          "advice": false,
+          "order": 39,
+          "positive": false,
+          "reasons": [
+            "permission",
+            "pressure",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 855
+        },
+        {
+          "advice": false,
+          "order": 41,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "pressure",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 869
+        },
+        {
+          "advice": false,
+          "order": 42,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "pressure"
+          ],
+          "reserved": false,
+          "seconds": 884
+        },
+        {
+          "advice": false,
+          "order": 44,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "pressure"
+          ],
+          "reserved": false,
+          "seconds": 897
+        },
+        {
+          "advice": false,
+          "order": 46,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "pressure"
+          ],
+          "reserved": false,
+          "seconds": 920
+        },
+        {
+          "advice": false,
+          "order": 47,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "pressure",
+            "low"
+          ],
+          "reserved": false,
+          "seconds": 934
+        },
+        {
+          "advice": false,
+          "order": 48,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "low"
+          ],
+          "reserved": false,
+          "seconds": 952
+        },
+        {
+          "advice": false,
+          "order": 49,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 993
+        },
+        {
+          "advice": false,
+          "order": 50,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1000
+        },
+        {
+          "advice": false,
+          "order": 52,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster"
+          ],
+          "reserved": false,
+          "seconds": 1044
+        },
+        {
+          "advice": false,
+          "order": 53,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "low"
+          ],
+          "reserved": false,
+          "seconds": 1046
+        },
+        {
+          "advice": false,
+          "order": 54,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster"
+          ],
+          "reserved": false,
+          "seconds": 1049
+        },
+        {
+          "advice": false,
+          "order": 56,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1080
+        },
+        {
+          "advice": false,
+          "order": 57,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1088
+        },
+        {
+          "advice": false,
+          "order": 59,
+          "positive": true,
+          "reasons": [
+            "original",
+            "cooldown",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1098
+        },
+        {
+          "advice": false,
+          "order": 60,
+          "positive": true,
+          "reasons": [
+            "cooldown",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1099
+        },
+        {
+          "advice": false,
+          "order": 62,
+          "positive": true,
+          "reasons": [
+            "cooldown",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1116
+        },
+        {
+          "advice": false,
+          "order": 66,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1196
+        },
+        {
+          "advice": false,
+          "order": 67,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1204
+        },
+        {
+          "advice": false,
+          "order": 68,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1228
+        },
+        {
+          "advice": false,
+          "order": 69,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "stock",
+            "workers"
+          ],
+          "reserved": false,
+          "seconds": 1235
+        },
+        {
+          "advice": false,
+          "order": 70,
+          "positive": true,
+          "reasons": [
+            "original",
+            "cooldown",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1278
+        },
+        {
+          "advice": false,
+          "order": 71,
+          "positive": true,
+          "reasons": [
+            "cooldown",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1278
+        },
+        {
+          "advice": false,
+          "order": 72,
+          "positive": true,
+          "reasons": [
+            "cooldown",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1297
+        },
+        {
+          "advice": false,
+          "order": 73,
+          "positive": true,
+          "reasons": [
+            "original",
+            "cooldown",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1327
+        },
+        {
+          "advice": false,
+          "order": 74,
+          "positive": true,
+          "reasons": [
+            "cooldown",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1331
+        },
+        {
+          "advice": false,
+          "order": 75,
+          "positive": true,
+          "reasons": [
+            "cooldown",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1344
+        },
+        {
+          "advice": false,
+          "order": 76,
+          "positive": true,
+          "reasons": [
+            "cooldown",
+            "roster",
+            "low",
+            "stock"
+          ],
+          "reserved": false,
+          "seconds": 1366
+        },
+        {
+          "advice": false,
+          "order": 77,
+          "positive": true,
+          "reasons": [
+            "permission",
+            "roster",
+            "low",
+            "stock",
+            "workers"
+          ],
+          "reserved": false,
+          "seconds": 1378
+        }
+      ],
+      "excluded": {
+        "cooldown": 10,
+        "low": 21,
+        "original": 3,
+        "permission": 20,
+        "pressure": 17,
+        "roster": 19,
+        "stock": 29,
+        "workers": 2
+      },
+      "positive": 35,
+      "requests": 40,
+      "reserved": 0,
+      "scored": 40,
+      "seat": 1,
+      "valid": 0
+    },
+    "fire_frames": 88,
+    "frames": 231,
+    "maneuver": {
+      "counters_at_last_record": {
+        "applied": 0,
+        "matched": 9521,
+        "retreated": 0,
+        "scans": 9521,
+        "scored": 12
+      },
+      "examples": [
+        {
+          "ack": 2,
+          "applied": 0,
+          "army": 0,
+          "crew": 0,
+          "distance": 1100,
+          "fort": 109,
+          "group": 6,
+          "kind": 1,
+          "majority": 1,
+          "matched": 1074,
+          "mode": 0,
+          "n": 1,
+          "reach": 600,
+          "retreated": 0,
+          "scans": 1074,
+          "scored": 1,
+          "scores": [
+            -26567,
+            -10676,
+            10252,
+            41292
+          ],
+          "seat": 1,
+          "seconds": 1082,
+          "serial": 1823,
+          "total": 6,
+          "unit": 448,
+          "upgrade": 448,
+          "x": [
+            8,
+            0,
+            0,
+            0,
+            8,
+            0,
+            0,
+            1,
+            0,
+            15,
+            0,
+            6
+          ]
+        },
+        {
+          "ack": 2,
+          "applied": 0,
+          "army": 0,
+          "crew": 0,
+          "distance": 1073,
+          "fort": 109,
+          "group": 6,
+          "kind": 1,
+          "majority": 1,
+          "matched": 1085,
+          "mode": 0,
+          "n": 1,
+          "reach": 600,
+          "retreated": 0,
+          "scans": 1085,
+          "scored": 2,
+          "scores": [
+            -25409,
+            -10425,
+            9177,
+            41470
+          ],
+          "seat": 1,
+          "seconds": 1085,
+          "serial": 1839,
+          "total": 6,
+          "unit": 448,
+          "upgrade": 448,
+          "x": [
+            8,
+            0,
+            0,
+            0,
+            8,
+            0,
+            0,
+            1,
+            0,
+            14,
+            0,
+            6
+          ]
+        },
+        {
+          "ack": 2,
+          "applied": 0,
+          "army": 0,
+          "crew": 0,
+          "distance": 1061,
+          "fort": 109,
+          "group": 6,
+          "kind": 1,
+          "majority": 1,
+          "matched": 1087,
+          "mode": 0,
+          "n": 1,
+          "reach": 600,
+          "retreated": 0,
+          "scans": 1087,
+          "scored": 3,
+          "scores": [
+            -25409,
+            -10425,
+            9177,
+            41470
+          ],
+          "seat": 1,
+          "seconds": 1085,
+          "serial": 1842,
+          "total": 6,
+          "unit": 448,
+          "upgrade": 448,
+          "x": [
+            8,
+            0,
+            0,
+            0,
+            8,
+            0,
+            0,
+            1,
+            0,
+            14,
+            0,
+            6
+          ]
+        }
+      ],
+      "kinds": {
+        "0": 1,
+        "1": 12,
+        "2": 0,
+        "3": 0,
+        "4": 75
+      },
+      "last_seconds": 2048,
+      "last_serial": 7955,
+      "probe": {
+        "scores": [
+          -3124,
+          -30162,
+          2871,
+          15102
+        ],
+        "x": [
+          0,
+          8,
+          0,
+          0,
+          8,
+          0,
+          0,
+          2,
+          8,
+          6,
+          1,
+          3
+        ]
+      },
+      "sampled": {
+        "eligible": 0,
+        "histogram": {
+          "crew": {
+            "0": 62,
+            "1": 1
+          },
+          "fort": {
+            "109": 26,
+            "79": 37
+          },
+          "mode": {
+            "0": 39,
+            "1": 24
+          },
+          "reach": {
+            "600": 26,
+            "900": 37
+          },
+          "unit": {
+            "1755": 25,
+            "4": 20,
+            "448": 14,
+            "7": 4
+          },
+          "upgrade": {
+            "24": 7,
+            "329": 25,
+            "4": 13,
+            "448": 14,
+            "7": 4
+          }
+        },
+        "n": 63
+      },
+      "summary": {
+        "advised": 4,
+        "both": 0,
+        "calls": 12,
+        "checked": 0,
+        "diagnostics": 75,
+        "drift": 0,
+        "failed": 0,
+        "groups": 12,
+        "only_model": 0,
+        "only_native": 0,
+        "seat": 1,
+        "timers": 0
+      },
+      "boundary": {
+        "sampled": 63,
+        "eligible": 0,
+        "first": {
+          "mode": 0,
+          "n": 3,
+          "majority": 0,
+          "upgrade": 32,
+          "unit": 0,
+          "fort": 0,
+          "reach": 5,
+          "crew": 0,
+          "army": 3,
+          "workers": 3,
+          "distance": 17
+        },
+        "overlap": {
+          "mode": 0,
+          "n": 3,
+          "majority": 0,
+          "upgrade": 32,
+          "unit": 25,
+          "fort": 0,
+          "reach": 37,
+          "crew": 0,
+          "army": 11,
+          "workers": 17,
+          "distance": 60
+        }
+      }
+    },
+    "order_phases": [
+      {
+        "all_requests": 40,
+        "count_by_priority": {
+          "armed": 0,
+          "cooldown": 7,
+          "not_armed": 0,
+          "permission": 13,
+          "pre_contact": 17,
+          "redirected": 3,
+          "reserve": 0,
+          "site": 0
+        },
+        "feasible_unlogged": {
+          "cooldown": 7,
+          "pre_contact": 10
+        },
+        "first_pressure": 941,
+        "first_redirect": 1098,
+        "flags": {
+          "archer": {
+            "11": 40
+          },
+          "default_and_alternate": {
+            "10": 40
+          },
+          "food_disagrees": 0,
+          "site_both_changed": 16,
+          "skirm": {
+            "00": 4,
+            "01": 16,
+            "11": 20
+          },
+          "wood_disagrees": 0
+        },
+        "flags_before_redirect": {
+          "archer": {
+            "11": 9
+          },
+          "default_and_alternate": {
+            "10": 9
+          },
+          "food_disagrees": 0,
+          "site_both_changed": 6,
+          "skirm": {
+            "00": 2,
+            "01": 6,
+            "11": 1
+          },
+          "wood_disagrees": 0
+        },
+        "inspect": [],
+        "seat": 1
+      }
+    ],
+    "position_audit": {
+      "source": "pre_native_precise_pair",
+      "valid": true
+    },
+    "production": [
+      {
+        "archer": 37,
+        "available_food_wood": 15,
+        "eligible_both": 20,
+        "feasible_archer": 20,
+        "from_queue": 51,
+        "from_second": 0,
+        "logged": 4,
+        "other": 0,
+        "queue_nonempty": 21,
+        "ready_both": 40,
+        "receipts": 3,
+        "redirected": 3,
+        "seat": 1,
+        "skirm": 3,
+        "total": 148,
+        "unlogged_feasible_archer": 17,
+        "unlogged_funded_archer": 12,
+        "worker": 97,
+        "wrong_unit_or_row": 0
+      }
+    ],
+    "pursuit": {
+      "advice_in_bounds": {
+        "withdraw": 2
+      },
+      "all_advice": {
+        "burst": 95,
+        "focus": 129,
+        "withdraw": 12
+      },
+      "calls": 236,
+      "diagnostics": 263,
+      "different_inputs": 218,
+      "excluded": {
+        "composition": 86,
+        "counts": 168,
+        "direction": 201,
+        "group_distance": 81,
+        "range": 84,
+        "unit": 176,
+        "worker_distance": 130
+      },
+      "geometry": {
+        "distance": {
+          "max_error": 0.49784110374412194,
+          "mean_error": 0.23788477068144873,
+          "n": 499,
+          "ratio_median": 0.9999991902603085,
+          "within_one": 499
+        },
+        "worker_distance": {
+          "max_error": 0.49816025888412696,
+          "mean_error": 0.24558304562385808,
+          "n": 468,
+          "ratio_median": 0.9999259700664266,
+          "within_one": 468
+        },
+        "worker_to_fort": {
+          "max_error": 0.49783111897284016,
+          "mean_error": 0.25708080696471425,
+          "n": 256,
+          "ratio_median": 0.9999998615983426,
+          "within_one": 256
+        }
+      },
+      "groups_in_bounds": 2,
+      "in_bounds": 2,
+      "last": {
+        "decisions": 236,
+        "events": 9649,
+        "orders": 148,
+        "targets": 24542
+      },
+      "last_seconds": 2060,
+      "quality": {
+        "consistent": 499,
+        "different_y": 499,
+        "failures": {},
+        "samples": 499,
+        "verified": true
+      },
+      "sampled_pairs": 256,
+      "sampled_with_workers": 468,
+      "scored_groups": 193,
+      "seat": 1
+    },
+    "response": [
+      {
+        "archer_breakdown": {
+          "permission": 8,
+          "substituted": 1
+        },
+        "archer_requests": 9,
+        "censored": false,
+        "end": 1098,
+        "first_pressure": 941,
+        "first_ratio": 941,
+        "first_redirect": 1098,
+        "first_skirm_order": 1098,
+        "issued": 3,
+        "orders": 12,
+        "samples": 105,
+        "seat": 1,
+        "seconds_to_redirect": 157
+      }
+    ],
+    "schema": "ab.net.frames.v6",
+    "sha256": "ad5d83ec7ff4e5811d07791331ecee7200033884251f6d58dc74dff92959785a",
+    "summary": {
+      "by_pair": [
+        {
+          "calls": 1,
+          "issued_all": 1,
+          "old": 4,
+          "receipts": 1,
+          "want": 4
+        },
+        {
+          "calls": 3,
+          "issued_all": 3,
+          "old": 4,
+          "receipts": 3,
+          "want": 7
+        },
+        {
+          "calls": 5,
+          "issued_all": 0,
+          "old": 38,
+          "receipts": 5,
+          "want": 38
+        }
+      ],
+      "calls": 221,
+      "changed": 3,
+      "distinct_inputs": 50,
+      "eligible": 9,
+      "first_call_s": 866,
+      "first_change_s": 1098,
+      "first_issue_s": 1098,
+      "issued": 3,
+      "issued_all": 4,
+      "pending": 0,
+      "receipts": 9,
+      "seat": 1
+    },
+    "checkpoint_frames": [
+      0,
+      23,
+      126,
+      205
+    ],
+    "first": {
+      "kind": 2,
+      "seat": 1,
+      "seconds": 866,
+      "target": 2,
+      "ack": 2,
+      "x": [
+        0,
+        0,
+        10,
+        0,
+        0,
+        0,
+        3,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scores": [
+        14048,
+        -9245,
+        -12571,
+        7898
+      ],
+      "first": -1,
+      "win": -1,
+      "old": 0,
+      "want": 0,
+      "changed": 0,
+      "count": 0,
+      "calls": 1,
+      "changes": 0,
+      "issued": 0,
+      "issued_all": 0
+    },
+    "last": {
+      "kind": 2,
+      "seat": 1,
+      "seconds": 2057,
+      "target": 2,
+      "ack": 2,
+      "x": [
+        0,
+        0,
+        14,
+        0,
+        0,
+        3,
+        0,
+        5,
+        0,
+        8,
+        0,
+        8
+      ],
+      "scores": [
+        15803,
+        -2884,
+        -11910,
+        -828
+      ],
+      "first": -1,
+      "win": -1,
+      "old": 0,
+      "want": 0,
+      "changed": 0,
+      "count": 0,
+      "calls": 221,
+      "changes": 3,
+      "issued": 3,
+      "issued_all": 4
+    },
+    "changed_orders": [
+      {
+        "kind": 3,
+        "seat": 1,
+        "seconds": 1098,
+        "target": 2,
+        "ack": 2,
+        "x": [
+          0,
+          0,
+          14,
+          0,
+          0,
+          0,
+          11,
+          6,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scores": [
+          14211,
+          -7712,
+          -12767,
+          6666
+        ],
+        "first": 15,
+        "win": 15,
+        "old": 4,
+        "want": 7,
+        "changed": 1,
+        "count": 1,
+        "calls": 48,
+        "changes": 1,
+        "issued": 1,
+        "issued_all": 1
+      },
+      {
+        "kind": 3,
+        "seat": 1,
+        "seconds": 1278,
+        "target": 2,
+        "ack": 2,
+        "x": [
+          0,
+          0,
+          15,
+          0,
+          0,
+          0,
+          2,
+          6,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scores": [
+          20707,
+          -3145,
+          -18593,
+          1224
+        ],
+        "first": 15,
+        "win": 15,
+        "old": 4,
+        "want": 7,
+        "changed": 1,
+        "count": 1,
+        "calls": 84,
+        "changes": 2,
+        "issued": 2,
+        "issued_all": 3
+      },
+      {
+        "kind": 3,
+        "seat": 1,
+        "seconds": 1327,
+        "target": 2,
+        "ack": 2,
+        "x": [
+          0,
+          0,
+          15,
+          1,
+          0,
+          0,
+          3,
+          10,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scores": [
+          20797,
+          -2866,
+          -18639,
+          1041
+        ],
+        "first": 15,
+        "win": 15,
+        "old": 4,
+        "want": 7,
+        "changed": 1,
+        "count": 1,
+        "calls": 94,
+        "changes": 3,
+        "issued": 3,
+        "issued_all": 4
+      }
+    ],
+    "dual": {
+      "seat": 1,
+      "primary": {
+        "seat": 1,
+        "calls": 221,
+        "eligible": 9,
+        "changed": 3,
+        "receipts": 9,
+        "issued_all": 4,
+        "issued": 3,
+        "pending": 0,
+        "first_call_s": 866,
+        "first_change_s": 1098,
+        "first_issue_s": 1098,
+        "distinct_inputs": 50,
+        "by_pair": [
+          {
+            "old": 4,
+            "want": 4,
+            "calls": 1,
+            "receipts": 1,
+            "issued_all": 1
+          },
+          {
+            "old": 4,
+            "want": 7,
+            "calls": 3,
+            "receipts": 3,
+            "issued_all": 3
+          },
+          {
+            "old": 38,
+            "want": 38,
+            "calls": 5,
+            "receipts": 5,
+            "issued_all": 0
+          }
+        ]
+      },
+      "calls": 221,
+      "answered": 221,
+      "valid": 221,
+      "drift": 0,
+      "extra": 0,
+      "options": 3,
+      "veto": 0,
+      "issues": [
+        {
+          "seconds": 1098,
+          "raw": [
+            271,
+            44,
+            74,
+            15,
+            13,
+            8,
+            37,
+            14,
+            17,
+            0,
+            0,
+            7,
+            1,
+            2,
+            1
+          ],
+          "x": [
+            14,
+            0,
+            11,
+            6,
+            0,
+            1,
+            15,
+            4,
+            4,
+            15,
+            13,
+            8
+          ],
+          "scores": [
+            9462,
+            25128,
+            -26613,
+            7986
+          ],
+          "ack": 2,
+          "derived": {
+            "x": [
+              14,
+              0,
+              11,
+              6,
+              0,
+              1,
+              15,
+              4,
+              4,
+              15,
+              13,
+              8
+            ],
+            "excess": 0,
+            "archer_gap": 3,
+            "skirm_gap": 0,
+            "valid": true
+          },
+          "following": [
+            {
+              "seconds": 1098,
+              "live": 0,
+              "total": 0
+            },
+            {
+              "seconds": 1103,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1108,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1113,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1118,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1123,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1128,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1133,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1138,
+              "live": 0,
+              "total": 1
+            }
+          ],
+          "scores_at_training_input": [
+            9462,
+            25128,
+            -26613,
+            7986
+          ]
+        },
+        {
+          "seconds": 1278,
+          "raw": [
+            170,
+            206,
+            113,
+            18,
+            13,
+            11,
+            42,
+            20,
+            20,
+            0,
+            0,
+            7,
+            0,
+            2,
+            1
+          ],
+          "x": [
+            15,
+            0,
+            2,
+            6,
+            0,
+            0,
+            15,
+            15,
+            7,
+            15,
+            13,
+            11
+          ],
+          "scores": [
+            14092,
+            23864,
+            -22157,
+            16312
+          ],
+          "ack": 2,
+          "derived": {
+            "x": [
+              15,
+              0,
+              2,
+              6,
+              0,
+              0,
+              15,
+              15,
+              7,
+              15,
+              13,
+              11
+            ],
+            "excess": 0,
+            "archer_gap": 0,
+            "skirm_gap": 0,
+            "valid": true
+          },
+          "following": [
+            {
+              "seconds": 1278,
+              "live": 0,
+              "total": 0
+            },
+            {
+              "seconds": 1283,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1288,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1293,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1298,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1303,
+              "live": 0,
+              "total": 1
+            },
+            {
+              "seconds": 1308,
+              "live": 1,
+              "total": 1
+            },
+            {
+              "seconds": 1313,
+              "live": 1,
+              "total": 1
+            },
+            {
+              "seconds": 1318,
+              "live": 1,
+              "total": 1
+            }
+          ],
+          "scores_at_training_input": [
+            14092,
+            23864,
+            -22157,
+            16312
+          ]
+        },
+        {
+          "seconds": 1327,
+          "raw": [
+            502,
+            196,
+            179,
+            14,
+            14,
+            10,
+            42,
+            21,
+            22,
+            1,
+            1,
+            7,
+            0,
+            2,
+            1
+          ],
+          "x": [
+            15,
+            1,
+            3,
+            10,
+            0,
+            0,
+            15,
+            15,
+            11,
+            14,
+            14,
+            10
+          ],
+          "scores": [
+            25677,
+            22984,
+            -26142,
+            23886
+          ],
+          "ack": 2,
+          "derived": {
+            "x": [
+              15,
+              1,
+              3,
+              10,
+              0,
+              0,
+              15,
+              15,
+              11,
+              14,
+              14,
+              10
+            ],
+            "excess": 0,
+            "archer_gap": 1,
+            "skirm_gap": 0,
+            "valid": true
+          },
+          "following": [
+            {
+              "seconds": 1327,
+              "live": 1,
+              "total": 1
+            },
+            {
+              "seconds": 1332,
+              "live": 1,
+              "total": 2
+            },
+            {
+              "seconds": 1337,
+              "live": 1,
+              "total": 2
+            },
+            {
+              "seconds": 1342,
+              "live": 1,
+              "total": 2
+            },
+            {
+              "seconds": 1347,
+              "live": 1,
+              "total": 2
+            },
+            {
+              "seconds": 1352,
+              "live": 1,
+              "total": 2
+            },
+            {
+              "seconds": 1357,
+              "live": 2,
+              "total": 2
+            },
+            {
+              "seconds": 1362,
+              "live": 2,
+              "total": 2
+            },
+            {
+              "seconds": 1367,
+              "live": 2,
+              "total": 2
+            }
+          ],
+          "scores_at_training_input": [
+            25677,
+            22984,
+            -26142,
+            23886
+          ]
+        }
+      ]
+    },
+    "resource_bins": {
+      "seat": 1,
+      "calls": 221,
+      "invalid": 0,
+      "other_mismatches": 0,
+      "floor": 0,
+      "half_up": 142,
+      "even": 139,
+      "columns": [
+        {
+          "divisor": 10,
+          "unsaturated": 94,
+          "ties": 6,
+          "ties_lower_even": 3,
+          "ties_lower_odd": 3,
+          "floor": 0,
+          "half_up": 40,
+          "even": 37
+        },
+        {
+          "divisor": 10,
+          "unsaturated": 166,
+          "ties": 10,
+          "ties_lower_even": 7,
+          "ties_lower_odd": 3,
+          "floor": 0,
+          "half_up": 77,
+          "even": 70
+        },
+        {
+          "divisor": 15,
+          "unsaturated": 148,
+          "ties": 0,
+          "ties_lower_even": 0,
+          "ties_lower_odd": 0,
+          "floor": 0,
+          "half_up": 72,
+          "even": 72
+        }
+      ],
+      "changed": 0
+    },
+    "queue": [
+      {
+        "seconds": 1098,
+        "first_pending_s": 5,
+        "first_gain_s": null,
+        "first_drop_s": null,
+        "censored": false
+      },
+      {
+        "seconds": 1278,
+        "first_pending_s": 5,
+        "first_gain_s": 30,
+        "first_drop_s": null,
+        "censored": false
+      },
+      {
+        "seconds": 1327,
+        "first_pending_s": 5,
+        "first_gain_s": 30,
+        "first_drop_s": null,
+        "censored": false
+      }
+    ],
+    "outcome": {
+      "seat": 1,
+      "horizon": 40,
+      "last_seconds": 2057,
+      "skirm_issued": 3,
+      "totals": {
+        "orders": 3,
+        "observed": 3,
+        "gained": 2,
+        "overlap": 0,
+        "censored": 0,
+        "saturated": 0
+      },
+      "orders": [
+        {
+          "seconds": 1098,
+          "start_skirm": 0,
+          "first_gain_s": null,
+          "last_skirm": 0,
+          "observations": 8,
+          "overlap": false,
+          "censored": false,
+          "saturated": false
+        },
+        {
+          "seconds": 1278,
+          "start_skirm": 0,
+          "first_gain_s": 30,
+          "last_skirm": 1,
+          "observations": 8,
+          "overlap": false,
+          "censored": false,
+          "saturated": false
+        },
+        {
+          "seconds": 1327,
+          "start_skirm": 1,
+          "first_gain_s": 30,
+          "last_skirm": 2,
+          "observations": 8,
+          "overlap": false,
+          "censored": false,
+          "saturated": false
+        }
+      ]
+    }
+  }
+}

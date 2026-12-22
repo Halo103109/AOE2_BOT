@@ -241,3 +241,6 @@
 {"date": "2026-12-22", "id": "NET-25", "state": "doing", "note": "已冻结 AB-NetH 五路推断包。仅 0.6.6 控制订单，实机按订单序号核验新网络。", "evidence": "docs/net-early.md"}
 {"date": "2026-12-22", "id": "NET-27", "state": "doing", "note": "用 AB-NetH 下一局前四个时间点检验已冻结的多中心方案。", "evidence": "docs/net-colony.md"}
 {"date": "2026-12-22", "id": "NET-31", "state": "done", "note": "1,024 组独立场景、24,576 段战斗。三条退路均通过，保留 94.8% 村民击杀，尚未改变游戏内指令。", "evidence": "docs/net-escape.md"}
+{"date": "2026-12-22", "id": "NET-25", "state": "done", "note": "AB-NetH 34:20 胜。40 笔逐单复算，0 笔满足早期窄条件。原控制 3 笔改令有回执，首次延时 157 秒。", "evidence": "docs/net-early.md"}
+{"date": "2026-12-22", "id": "NET-27", "state": "done", "note": "冻结的四点复测完成。产量与存活误差下降，军队误差 11.25 升到 11.75，保留原对照。", "evidence": "docs/net-colony.md"}
+{"date": "2026-12-22", "id": "NET-30", "state": "doing", "note": "已核验静态包的六路网络和 9,220 规则。二号位检查三处撤退分支。", "evidence": "docs/net-arc.md"}

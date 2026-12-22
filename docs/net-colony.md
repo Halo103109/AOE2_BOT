@@ -40,3 +40,11 @@ py -3.11 -m tools.net_colony experiments/teachers/ab-net-069b-arabia-01.json bui
 ```
 
 另加 `--pilot` 可跑完六个候选。用本地同一版本的游戏数据配置和干净的独立模拟器检出。选择实验席位时与记录的玩家槽位对应，命令行里的二号位仅用于这场比赛。
+
+### 新对局验证 · AB-NetH
+
+[实机记录](../experiments/teachers/ab-net-070-arabia-01.json) · [节拍对照](../experiments/teachers/ab-net-070-tempo.json) · [多中心对照](../experiments/teachers/ab-net-070-colony.json)
+
+先固定各组设置，再取 1 号位 08:07、16:17、24:27、32:37 四个点的平均绝对误差。相对上一轮 adjusted，initial 的累计村民误差从 9.75 降至 7.75 人，存活经济人口从 13.00 降至 10.75 人，军事人口从 11.25 增至 11.75 人。最后一个时间点实机为 3 个城镇中心、86 名平民、20 名军人，initial 为 2、55、2。产量不足与比实机损失更多平民同时存在。
+
+军事人口没有满足预先约定的条件，保留 adjusted，不据此选整局策略。后续对局沿用冻结设置复查。
