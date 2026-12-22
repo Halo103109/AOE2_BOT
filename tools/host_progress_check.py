@@ -66,7 +66,7 @@ def frame_stats(view):
                 visible_enemies=len([u for u in view.visible if u.owner not in view.allies]))
 
 
-def run(match, case, seconds):
+def run(match, case, seconds, *, observer=None):
     """Tick boundaries are post-step. A tick N receipt corresponds to tick N-1 input."""
     from sim.per.language import ScriptError
     hz = match.observe(1).hz
@@ -85,6 +85,8 @@ def run(match, case, seconds):
                 if not frame.active and frame.step.tick != tick:
                     continue
                 events, view = row["events"], frame.view
+                if observer is not None:
+                    observer(key, tick, view, row, before[key])
                 for o, receipt in zip(frame.orders, frame.receipts, strict=True):
                     if not receipt.accepted:
                         continue
