@@ -54,10 +54,12 @@ def measurements(rows, point):
     return output
 
 
-def report(rows):
+def report(rows, *, group='duel'):
+    if group not in ('duel', 'team'):
+        raise ValueError('unknown evaluation group')
     groups = paired(rows)
-    complete = {key for key, group in groups.items() if all(
-        set(HORIZONS.values()) <= row['checkpoints'].keys() for row in group.values())}
+    complete = {key for key, item in groups.items() if all(
+        set(HORIZONS.values()) <= row['checkpoints'].keys() for row in item.values())}
     # A missing horizon removes that whole seed for interval estimation only.
     incomplete = {k[0] for k in groups if k not in complete}
     retained = [r for r in rows if r['seed'] not in incomplete]
@@ -77,7 +79,7 @@ def report(rows):
             a, b = pair.split('-')
             stats = summarize(measures, baseline=b, treatment=a)
             result['comparisons'].setdefault(pair, {})[minute] = stats
-    if not incomplete:
+    if group == 'duel' and not incomplete:
         result['gate'] = evaluate(result['comparisons'])
     return result
 
@@ -101,6 +103,6 @@ if __name__ == '__main__':
     with batch.Pool(args.engine, args.profile, args.out, args.workers) as pool:
         pool.run(name, jobs)
     rows = labels.records(args.out/name, jobs)
-    stats = report(rows)
+    stats = report(rows, group=args.group)
     batch.save(args.out/name/'report.json', stats)
     print(name, stats['n'], stats['outcomes'], stats['incomplete_seeds'])
