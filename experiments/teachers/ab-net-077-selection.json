@@ -1,0 +1,336 @@
+{
+  "artifacts": {
+    "candidates.json": "46bdbf1b7724507cd011ffe747fb049c720d65afec032d41b0eff0d6d1046418",
+    "checkpoint.pt": "6b381b944790c5f204b6f9efea98be346bd6ca7db66d64e192cc2eda71bc5143",
+    "log.txt": "f08c478184f6c139950e037eac0dc6c95b2bffe4ec56ca0ff2f154340c978011",
+    "smoke.json": "879b66477ad0d5cc7ba315a6f9f16bf8a61d687f1a7bf2554fc533231e85e099",
+    "summary.json": "d765e123dbd63e7d9658851b98b142f4252fcbc1e104caf8eaac86b6fd1917c4"
+  },
+  "authority": "none",
+  "bias": {
+    "ambush": {
+      "bootstrap": {
+        "worker": 40
+      },
+      "fit_delta": 0.0038036124534219246,
+      "helped": 0,
+      "hurt": 14,
+      "model_miss": 14,
+      "observed": {
+        "worker": 40
+      },
+      "policy_regret": 0.0038036124534219246,
+      "rows": 40,
+      "target_miss": 0,
+      "target_regret": 0.0,
+      "trained": {
+        "army": 8,
+        "save": 6,
+        "worker": 26
+      }
+    },
+    "exposed": {
+      "bootstrap": {
+        "army": 20,
+        "worker": 20
+      },
+      "fit_delta": 0.008025990393761829,
+      "helped": 18,
+      "hurt": 14,
+      "model_miss": 19,
+      "observed": {
+        "army": 3,
+        "worker": 37
+      },
+      "policy_regret": 0.01385115937561401,
+      "rows": 40,
+      "target_miss": 23,
+      "target_regret": 0.005825168981852183,
+      "trained": {
+        "save": 12,
+        "worker": 28
+      }
+    },
+    "incursion": {
+      "bootstrap": {
+        "army": 28,
+        "worker": 12
+      },
+      "fit_delta": -0.003907044205595295,
+      "helped": 13,
+      "hurt": 11,
+      "model_miss": 20,
+      "observed": {
+        "army": 22,
+        "save": 1,
+        "worker": 17
+      },
+      "policy_regret": 0.009364167387306117,
+      "rows": 40,
+      "target_miss": 19,
+      "target_regret": 0.013271211592901414,
+      "trained": {
+        "army": 29,
+        "worker": 11
+      }
+    },
+    "quiet": {
+      "bootstrap": {
+        "army": 40
+      },
+      "fit_delta": 0.0,
+      "helped": 0,
+      "hurt": 0,
+      "model_miss": 40,
+      "observed": {
+        "worker": 40
+      },
+      "policy_regret": 0.011507306805277529,
+      "rows": 40,
+      "target_miss": 40,
+      "target_regret": 0.011507306805277529,
+      "trained": {
+        "army": 40
+      }
+    },
+    "reserve": {
+      "bootstrap": {
+        "army": 40
+      },
+      "fit_delta": -6.355907962622073e-05,
+      "helped": 7,
+      "hurt": 2,
+      "model_miss": 23,
+      "observed": {
+        "army": 40
+      },
+      "policy_regret": 0.0003286480914122689,
+      "rows": 40,
+      "target_miss": 28,
+      "target_regret": 0.00039220717103848957,
+      "trained": {
+        "army": 40
+      }
+    }
+  },
+  "input": {
+    "job": "86d1be8c471ff5c06fc52bb39ebbc2c99df69ad3ff172439303d0141387fbcb6",
+    "max_error": 2.220446049250313e-16,
+    "parent": "c6c373fde76feaae646ec6abb1695f5812decc5721100a5a9d6c8ce42562f079",
+    "primary": [
+      "relative",
+      17
+    ],
+    "schema": "ab.credit.inputs.v1",
+    "second_source": "43d8629c2791660fafbca0c86abdc67e582bc25929eb2218a5a3a6227f6637ca",
+    "sha256": {
+      "train": "3a9133b2a38b0feb65749b604ca6799b3eab254cb1a3646be2e638ee3d6dff92",
+      "valid": "f5eafc16b64429c16d91b5056d6e45b8c208146626aa2c8e77d795b7d3f67571"
+    },
+    "sources": {
+      "index": "f3f34a2890c615828f742f46c7418a2f973c064b1d4ebb7e62ce132795c97566",
+      "plan": "6b3855e05acc9f2bc314e94ec529750b20701cb79043be5155c86e8c17493d7c"
+    }
+  },
+  "original": [
+    "capital108",
+    17
+  ],
+  "primary": [
+    "relative",
+    17
+  ],
+  "report": {
+    "environment": {
+      "cuda": "13.0",
+      "free_bytes": 15527116800,
+      "gpu": "Tesla T4",
+      "numpy": "2.4.6",
+      "torch": "2.14.1+cu130",
+      "total_bytes": 15637086208
+    },
+    "history": [
+      {
+        "loss": [
+          0.002280865330249071,
+          0.002890337724238634,
+          0.002629444934427738,
+          0.0008967226603999734,
+          0.0013050769921392202,
+          0.0010972651652991772,
+          0.0008697877638041973,
+          0.0014046493452042341,
+          0.001210520975291729
+        ],
+        "step": 100
+      },
+      {
+        "loss": [
+          0.0013394224224612117,
+          0.001636224566027522,
+          0.0019017144804820418,
+          0.0005134662496857345,
+          0.0008483812562189996,
+          0.0008351197466254234,
+          0.0004441585624590516,
+          0.000858507351949811,
+          0.0008600357687100768
+        ],
+        "step": 200
+      },
+      {
+        "loss": [
+          0.001663092989474535,
+          0.0010018995963037014,
+          0.0023695300333201885,
+          0.0007491194410249591,
+          0.0005160174914635718,
+          0.0008971659117378294,
+          0.0006536525906994939,
+          0.0006751539767719805,
+          0.001056423643603921
+        ],
+        "step": 300
+      },
+      {
+        "loss": [
+          0.0015585455112159252,
+          0.0013006385415792465,
+          0.0013498985208570957,
+          0.0006318525993265212,
+          0.0006329378811642528,
+          0.0005758075276389718,
+          0.0005791111616417766,
+          0.0006543669733218849,
+          0.0005476407241076231
+        ],
+        "step": 400
+      }
+    ],
+    "id": [
+      "ab.credit.fit.v1",
+      "86d1be8c471ff5c06fc52bb39ebbc2c99df69ad3ff172439303d0141387fbcb6",
+      [
+        [
+          "observed",
+          17
+        ],
+        [
+          "observed",
+          41
+        ],
+        [
+          "observed",
+          73
+        ],
+        [
+          "centered",
+          17
+        ],
+        [
+          "centered",
+          41
+        ],
+        [
+          "centered",
+          73
+        ],
+        [
+          "relative",
+          17
+        ],
+        [
+          "relative",
+          41
+        ],
+        [
+          "relative",
+          73
+        ]
+      ],
+      400,
+      64,
+      100
+    ],
+    "job": "86d1be8c471ff5c06fc52bb39ebbc2c99df69ad3ff172439303d0141387fbcb6",
+    "metrics": [
+      {
+        "digest": "d08b5dc92aaaed7392929a09139230816af6163ee8e93379b5fc4a53baad9d61",
+        "hired": 28,
+        "mean": 146.39399833333334
+      },
+      {
+        "digest": "7763a235f9de2588b0eea10354c4f3bd9840bd2456d1667a22c223941ff4386e",
+        "hired": 25,
+        "mean": 133.3726683333333
+      },
+      {
+        "digest": "c0b6a483134b3b9026288db5455ca5ba737ccce32f7ad2125b443e5aeb19ebc7",
+        "hired": 26,
+        "mean": 141.381555
+      },
+      {
+        "digest": "5b6d7276a8fa0d9a3feea06ef23fb8b3871429fec6ad94192961155d77eaec0e",
+        "hired": 26,
+        "mean": 143.10711
+      },
+      {
+        "digest": "804d9097b65a8cd9760a6d807cf05bf93e560ffa48fefb8a4f92beb5c5d96f7e",
+        "hired": 24,
+        "mean": 137.85400166666665
+      },
+      {
+        "digest": "d7874c04523a9d0d1e0994ad58a967ff6731b603c7220aad511aaa926c6ac74c",
+        "hired": 25,
+        "mean": 144.88466666666667
+      },
+      {
+        "digest": "56a3c4c6f411a2cec01b0ccfe4dd040fc4c73624249be15ec6fb7f6bb45b2efb",
+        "hired": 27,
+        "mean": 137.42566666666667
+      },
+      {
+        "digest": "fc2efea01eb7b759c763b0fb0d814c688c91e52bc7bc7d4eb1229d08e83bd999",
+        "hired": 20,
+        "mean": 136.10888999999997
+      },
+      {
+        "digest": "91b20a567a38e4d6491298b112037f397bb418f61b55558a85f89e2574540d30",
+        "hired": 25,
+        "mean": 141.6067783333333
+      }
+    ],
+    "primary": [
+      "relative",
+      17
+    ],
+    "step": 400
+  },
+  "schema": "ab.credit.frozen.v1",
+  "smoke": {
+    "job": "86d1be8c471ff5c06fc52bb39ebbc2c99df69ad3ff172439303d0141387fbcb6",
+    "peak_bytes": 17577472,
+    "resume_exact": true,
+    "seconds": 7.441789457000027,
+    "steps": 40,
+    "trials": 9
+  },
+  "threshold": {
+    "first": {
+      "actions": 12,
+      "cut": 1,
+      "dims": 20,
+      "index": 8,
+      "left": 8,
+      "right": 6
+    },
+    "second": {
+      "actions": 4,
+      "cut": 1,
+      "dims": 20,
+      "index": 7,
+      "left": 1,
+      "right": 0
+    }
+  }
+}

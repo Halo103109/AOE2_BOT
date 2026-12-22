@@ -1,0 +1,2548 @@
+{
+  "attribution": {
+    "families": {
+      "ambush": {
+        "alignment": {
+          "agree": 23,
+          "ambiguous": 0,
+          "future_gap": 0.9166666666666666,
+          "future_only": 0,
+          "neither": 1,
+          "proxy_gap": 0.00048582606058333335,
+          "proxy_only": 0,
+          "rows": 24,
+          "unavoidable": 0
+        },
+        "gaps": {
+          "first": 0.0,
+          "optimal": 23,
+          "production": 0.9166666666666666,
+          "rows": 24,
+          "second": 0.0,
+          "total": 0.9166666666666666
+        }
+      },
+      "exposed": {
+        "alignment": {
+          "agree": 4,
+          "ambiguous": 0,
+          "future_gap": 30.51555833333333,
+          "future_only": 0,
+          "neither": 20,
+          "proxy_gap": 0.0055515757305833295,
+          "proxy_only": 0,
+          "rows": 24,
+          "unavoidable": 0
+        },
+        "gaps": {
+          "first": 17.378612500000006,
+          "optimal": 4,
+          "production": 6.924999999999997,
+          "rows": 24,
+          "second": 6.21194583333333,
+          "total": 30.51555833333333
+        }
+      },
+      "incursion": {
+        "alignment": {
+          "agree": 7,
+          "ambiguous": 1,
+          "future_gap": 12.442220833333334,
+          "future_only": 5,
+          "neither": 12,
+          "proxy_gap": 0.009301604146333332,
+          "proxy_only": 0,
+          "rows": 24,
+          "unavoidable": 2
+        },
+        "gaps": {
+          "first": 7.172220833333333,
+          "optimal": 12,
+          "production": 2.7500000000000004,
+          "rows": 24,
+          "second": 2.5200000000000005,
+          "total": 12.442220833333336
+        }
+      },
+      "quiet": {
+        "alignment": {
+          "agree": 24,
+          "ambiguous": 0,
+          "future_gap": 0.0,
+          "future_only": 0,
+          "neither": 0,
+          "proxy_gap": 0.0,
+          "proxy_only": 0,
+          "rows": 24,
+          "unavoidable": 0
+        },
+        "gaps": {
+          "first": 0.0,
+          "optimal": 24,
+          "production": 0.0,
+          "rows": 24,
+          "second": 0.0,
+          "total": 0.0
+        }
+      },
+      "reserve": {
+        "alignment": {
+          "agree": 0,
+          "ambiguous": 0,
+          "future_gap": 12.738333333333333,
+          "future_only": 0,
+          "neither": 24,
+          "proxy_gap": 0.004423920466666668,
+          "proxy_only": 0,
+          "rows": 24,
+          "unavoidable": 0
+        },
+        "gaps": {
+          "first": 12.219999999999999,
+          "optimal": 0,
+          "production": 0.0,
+          "rows": 24,
+          "second": 0.5183333333333344,
+          "total": 12.738333333333335
+        }
+      }
+    },
+    "overall": {
+      "alignment": {
+        "agree": 58,
+        "ambiguous": 1,
+        "future_gap": 11.322555833333332,
+        "future_only": 5,
+        "neither": 57,
+        "proxy_gap": 0.003952585280833333,
+        "proxy_only": 0,
+        "rows": 120,
+        "unavoidable": 2
+      },
+      "gaps": {
+        "first": 7.354166666666668,
+        "optimal": 63,
+        "production": 2.1183333333333327,
+        "rows": 120,
+        "second": 1.850055833333333,
+        "total": 11.322555833333332
+      }
+    }
+  },
+  "authority": "none",
+  "bootstrap_seed": 77,
+  "ci95": {
+    "army_attack_attack": {
+      "ci95": [
+        93.33822831250001,
+        115.01198249999999
+      ],
+      "mean": 103.81333249999999
+    },
+    "army_protect_protect": {
+      "ci95": [
+        63.59415527083333,
+        91.14314804166666
+      ],
+      "mean": 76.8658325
+    },
+    "army_regroup_regroup": {
+      "ci95": [
+        186.83276812500003,
+        218.03910670833332
+      ],
+      "mean": 202.15022166666668
+    },
+    "capital108": {
+      "ci95": [
+        1.7887041874999974,
+        15.27245916666666
+      ],
+      "mean": 7.821610833333333
+    },
+    "centered": {
+      "ci95": [
+        -4.269170000000003,
+        4.393090270833327
+      ],
+      "mean": -0.5628891666666676
+    },
+    "observed": {
+      "ci95": [
+        -7.449078333333335,
+        -0.5545000000000017
+      ],
+      "mean": -3.8345558333333343
+    },
+    "save_idle_idle": {
+      "ci95": [
+        316.0879754375,
+        351.4716542708333
+      ],
+      "mean": 333.70305583333334
+    },
+    "threshold": {
+      "ci95": [
+        4.370711104166668,
+        19.306191937499985
+      ],
+      "mean": 11.540944166666668
+    },
+    "worker_protect_protect": {
+      "ci95": [
+        210.58836939583333,
+        263.1513103125
+      ],
+      "mean": 236.53957416666665
+    }
+  },
+  "diversity": {
+    "all": {
+      "controls": {
+        "army_attack_attack": {
+          "better": 77,
+          "delta": 103.81333249999999,
+          "mean": 48.19789,
+          "same": 6,
+          "worse": 37
+        },
+        "army_protect_protect": {
+          "better": 85,
+          "delta": 76.8658325,
+          "mean": 75.14538999999999,
+          "same": 11,
+          "worse": 24
+        },
+        "army_regroup_regroup": {
+          "better": 119,
+          "delta": 202.15022166666668,
+          "mean": -50.138999166666665,
+          "same": 1,
+          "worse": 0
+        },
+        "capital108": {
+          "better": 47,
+          "delta": 7.821610833333333,
+          "mean": 144.18961166666668,
+          "same": 40,
+          "worse": 33
+        },
+        "centered": {
+          "better": 9,
+          "delta": -0.5628891666666676,
+          "mean": 152.57411166666668,
+          "same": 85,
+          "worse": 26
+        },
+        "observed": {
+          "better": 16,
+          "delta": -3.8345558333333343,
+          "mean": 155.84577833333333,
+          "same": 74,
+          "worse": 30
+        },
+        "save_idle_idle": {
+          "better": 120,
+          "delta": 333.70305583333334,
+          "mean": -181.69183333333334,
+          "same": 0,
+          "worse": 0
+        },
+        "threshold": {
+          "better": 53,
+          "delta": 11.540944166666668,
+          "mean": 140.4702783333333,
+          "same": 29,
+          "worse": 38
+        },
+        "worker_protect_protect": {
+          "better": 77,
+          "delta": 236.53957416666665,
+          "mean": -84.52835166666667,
+          "same": 27,
+          "worse": 16
+        }
+      },
+      "first": {
+        "attack": 19,
+        "idle": 50,
+        "protect": 23,
+        "regroup": 28
+      },
+      "paths": 23,
+      "production": {
+        "army": 46,
+        "save": 6,
+        "worker": 68
+      },
+      "reference": 152.01122249999997,
+      "rows": 120,
+      "second": {
+        "attack": 47,
+        "idle": 40,
+        "protect": 11,
+        "regroup": 22
+      }
+    },
+    "families": {
+      "ambush": {
+        "controls": {
+          "army_attack_attack": {
+            "better": 24,
+            "delta": 346.41388750000004,
+            "mean": -354.5,
+            "same": 0,
+            "worse": 0
+          },
+          "army_protect_protect": {
+            "better": 24,
+            "delta": 256.6338875,
+            "mean": -264.71999999999997,
+            "same": 0,
+            "worse": 0
+          },
+          "army_regroup_regroup": {
+            "better": 23,
+            "delta": 21.541666666666668,
+            "mean": -29.627779166666667,
+            "same": 1,
+            "worse": 0
+          },
+          "capital108": {
+            "better": 12,
+            "delta": 11.0,
+            "mean": -19.086112500000002,
+            "same": 12,
+            "worse": 0
+          },
+          "centered": {
+            "better": 5,
+            "delta": 4.583333333333333,
+            "mean": -12.669445833333334,
+            "same": 19,
+            "worse": 0
+          },
+          "observed": {
+            "better": 9,
+            "delta": 8.25,
+            "mean": -16.336112500000002,
+            "same": 15,
+            "worse": 0
+          },
+          "save_idle_idle": {
+            "better": 24,
+            "delta": 268.5088875,
+            "mean": -276.59499999999997,
+            "same": 0,
+            "worse": 0
+          },
+          "threshold": {
+            "better": 0,
+            "delta": -0.9166666666666666,
+            "mean": -7.169445833333334,
+            "same": 23,
+            "worse": 1
+          },
+          "worker_protect_protect": {
+            "better": 24,
+            "delta": 234.63388750000001,
+            "mean": -242.72,
+            "same": 0,
+            "worse": 0
+          }
+        },
+        "first": {
+          "regroup": 24
+        },
+        "paths": 4,
+        "production": {
+          "save": 1,
+          "worker": 23
+        },
+        "reference": -8.0861125,
+        "rows": 24,
+        "second": {
+          "idle": 3,
+          "protect": 1,
+          "regroup": 20
+        }
+      },
+      "exposed": {
+        "controls": {
+          "army_attack_attack": {
+            "better": 13,
+            "delta": 35.97721666666667,
+            "mean": 452.1575041666667,
+            "same": 2,
+            "worse": 9
+          },
+          "army_protect_protect": {
+            "better": 14,
+            "delta": 64.86749583333334,
+            "mean": 423.267225,
+            "same": 4,
+            "worse": 6
+          },
+          "army_regroup_regroup": {
+            "better": 24,
+            "delta": 491.7847208333333,
+            "mean": -3.65,
+            "same": 0,
+            "worse": 0
+          },
+          "capital108": {
+            "better": 7,
+            "delta": 4.415833333333328,
+            "mean": 483.7188875,
+            "same": 10,
+            "worse": 7
+          },
+          "centered": {
+            "better": 1,
+            "delta": 0.8513874999999965,
+            "mean": 487.2833333333333,
+            "same": 18,
+            "worse": 5
+          },
+          "observed": {
+            "better": 4,
+            "delta": -18.014445833333337,
+            "mean": 506.14916666666664,
+            "same": 12,
+            "worse": 8
+          },
+          "save_idle_idle": {
+            "better": 24,
+            "delta": 226.18472083333333,
+            "mean": 261.95,
+            "same": 0,
+            "worse": 0
+          },
+          "threshold": {
+            "better": 13,
+            "delta": 11.75082916666667,
+            "mean": 476.38389166666667,
+            "same": 2,
+            "worse": 9
+          },
+          "worker_protect_protect": {
+            "better": 6,
+            "delta": 43.15916250000001,
+            "mean": 444.9755583333333,
+            "same": 2,
+            "worse": 16
+          }
+        },
+        "first": {
+          "attack": 10,
+          "idle": 8,
+          "protect": 6
+        },
+        "paths": 13,
+        "production": {
+          "army": 4,
+          "save": 5,
+          "worker": 15
+        },
+        "reference": 488.13472083333335,
+        "rows": 24,
+        "second": {
+          "attack": 14,
+          "idle": 7,
+          "protect": 1,
+          "regroup": 2
+        }
+      },
+      "incursion": {
+        "controls": {
+          "army_attack_attack": {
+            "better": 16,
+            "delta": 36.06055833333333,
+            "mean": -33.14805416666667,
+            "same": 2,
+            "worse": 6
+          },
+          "army_protect_protect": {
+            "better": 14,
+            "delta": 16.15444583333333,
+            "mean": -13.241941666666667,
+            "same": 7,
+            "worse": 3
+          },
+          "army_regroup_regroup": {
+            "better": 24,
+            "delta": 357.08610833333336,
+            "mean": -354.1736041666666,
+            "same": 0,
+            "worse": 0
+          },
+          "capital108": {
+            "better": 4,
+            "delta": 12.742220833333334,
+            "mean": -9.829716666666666,
+            "same": 16,
+            "worse": 4
+          },
+          "centered": {
+            "better": 2,
+            "delta": 0.9266666666666654,
+            "mean": 1.9858375000000008,
+            "same": 19,
+            "worse": 3
+          },
+          "observed": {
+            "better": 2,
+            "delta": 0.9366666666666653,
+            "mean": 1.9758375000000008,
+            "same": 19,
+            "worse": 3
+          },
+          "save_idle_idle": {
+            "better": 24,
+            "delta": 561.4266708333333,
+            "mean": -558.5141666666667,
+            "same": 0,
+            "worse": 0
+          },
+          "threshold": {
+            "better": 16,
+            "delta": 36.06055833333333,
+            "mean": -33.14805416666667,
+            "same": 2,
+            "worse": 6
+          },
+          "worker_protect_protect": {
+            "better": 23,
+            "delta": 287.2889875,
+            "mean": -284.37648333333334,
+            "same": 1,
+            "worse": 0
+          }
+        },
+        "first": {
+          "attack": 7,
+          "protect": 17
+        },
+        "paths": 5,
+        "production": {
+          "army": 18,
+          "worker": 6
+        },
+        "reference": 2.9125041666666664,
+        "rows": 24,
+        "second": {
+          "attack": 12,
+          "idle": 6,
+          "protect": 6
+        }
+      },
+      "quiet": {
+        "controls": {
+          "army_attack_attack": {
+            "better": 24,
+            "delta": 111.80499999999999,
+            "mean": -98.13833333333334,
+            "same": 0,
+            "worse": 0
+          },
+          "army_protect_protect": {
+            "better": 24,
+            "delta": 22.0,
+            "mean": -8.333333333333334,
+            "same": 0,
+            "worse": 0
+          },
+          "army_regroup_regroup": {
+            "better": 24,
+            "delta": 22.0,
+            "mean": -8.333333333333334,
+            "same": 0,
+            "worse": 0
+          },
+          "capital108": {
+            "better": 24,
+            "delta": 22.0,
+            "mean": -8.333333333333334,
+            "same": 0,
+            "worse": 0
+          },
+          "centered": {
+            "better": 0,
+            "delta": 0.0,
+            "mean": 13.666666666666666,
+            "same": 24,
+            "worse": 0
+          },
+          "observed": {
+            "better": 0,
+            "delta": 0.0,
+            "mean": 13.666666666666666,
+            "same": 24,
+            "worse": 0
+          },
+          "save_idle_idle": {
+            "better": 24,
+            "delta": 22.0,
+            "mean": -8.333333333333334,
+            "same": 0,
+            "worse": 0
+          },
+          "threshold": {
+            "better": 24,
+            "delta": 22.0,
+            "mean": -8.333333333333334,
+            "same": 0,
+            "worse": 0
+          },
+          "worker_protect_protect": {
+            "better": 0,
+            "delta": 0.0,
+            "mean": 13.666666666666666,
+            "same": 24,
+            "worse": 0
+          }
+        },
+        "first": {
+          "idle": 24
+        },
+        "paths": 1,
+        "production": {
+          "worker": 24
+        },
+        "reference": 13.666666666666666,
+        "rows": 24,
+        "second": {
+          "idle": 24
+        }
+      },
+      "reserve": {
+        "controls": {
+          "army_attack_attack": {
+            "better": 0,
+            "delta": -11.189999999999998,
+            "mean": 274.61833333333334,
+            "same": 2,
+            "worse": 22
+          },
+          "army_protect_protect": {
+            "better": 9,
+            "delta": 24.673333333333332,
+            "mean": 238.755,
+            "same": 0,
+            "worse": 15
+          },
+          "army_regroup_regroup": {
+            "better": 24,
+            "delta": 118.3386125,
+            "mean": 145.08972083333333,
+            "same": 0,
+            "worse": 0
+          },
+          "capital108": {
+            "better": 0,
+            "delta": -11.049999999999999,
+            "mean": 274.4783333333333,
+            "same": 2,
+            "worse": 22
+          },
+          "centered": {
+            "better": 1,
+            "delta": -9.175833333333332,
+            "mean": 272.6041666666667,
+            "same": 5,
+            "worse": 18
+          },
+          "observed": {
+            "better": 1,
+            "delta": -10.345,
+            "mean": 273.77333333333337,
+            "same": 4,
+            "worse": 19
+          },
+          "save_idle_idle": {
+            "better": 24,
+            "delta": 590.395,
+            "mean": -326.96666666666664,
+            "same": 0,
+            "worse": 0
+          },
+          "threshold": {
+            "better": 0,
+            "delta": -11.189999999999998,
+            "mean": 274.61833333333334,
+            "same": 2,
+            "worse": 22
+          },
+          "worker_protect_protect": {
+            "better": 24,
+            "delta": 617.6158333333334,
+            "mean": -354.1875,
+            "same": 0,
+            "worse": 0
+          }
+        },
+        "first": {
+          "attack": 2,
+          "idle": 18,
+          "regroup": 4
+        },
+        "paths": 4,
+        "production": {
+          "army": 24
+        },
+        "reference": 263.42833333333334,
+        "rows": 24,
+        "second": {
+          "attack": 21,
+          "protect": 3
+        }
+      }
+    }
+  },
+  "draws": 2000,
+  "frozen": "72a7efbe8e5601493b225757be9abe4b52e0b2718b2f4c4405956a5bc0114db8",
+  "index": "124bd72b180848ba00f098673444adba0bef1914ce10917c365425be0f454323",
+  "passed_numerical_checks": false,
+  "policy": {
+    "army_attack_attack": {
+      "digest": "70e3169667994370e3bf1c4b1ceba293702481131ba987001a5a1720a4706381",
+      "families": {
+        "ambush": {
+          "delivered": 206.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 111.78,
+            "missed_gain": 0.0,
+            "regret": 111.78,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -354.5,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 4.916666666666667
+        },
+        "exposed": {
+          "delivered": 210.0,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 24
+          },
+          "production": {
+            "army_best": 3,
+            "army_equal": 0,
+            "army_excess": 21,
+            "army_skipped": 0,
+            "excess_cost": 15.788887499999996,
+            "missed_gain": 0.0,
+            "regret": 15.788887499999996,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 452.1575041666667,
+          "rows": 24,
+          "troops": 5.291666666666667,
+          "workers": 5.0
+        },
+        "incursion": {
+          "delivered": 189.16666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 24
+          },
+          "production": {
+            "army_best": 15,
+            "army_equal": 0,
+            "army_excess": 9,
+            "army_skipped": 0,
+            "excess_cost": 8.208333333333334,
+            "missed_gain": 0.0,
+            "regret": 8.208333333333334,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -33.14805416666667,
+          "rows": 24,
+          "troops": 3.4166666666666665,
+          "workers": 4.041666666666667
+        },
+        "quiet": {
+          "delivered": 201.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 111.80499999999999,
+            "missed_gain": 0.0,
+            "regret": 111.80499999999999,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -98.13833333333334,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 4.791666666666667
+        },
+        "reserve": {
+          "delivered": 223.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 24
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 274.61833333333334,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 5.333333333333333
+        }
+      },
+      "overall": {
+        "delivered": 206.16666666666666,
+        "no_choice_second": 0,
+        "paths": {
+          "army_attack_attack": 120
+        },
+        "production": {
+          "army_best": 42,
+          "army_equal": 0,
+          "army_excess": 78,
+          "army_skipped": 0,
+          "excess_cost": 49.516444166666666,
+          "missed_gain": 0.0,
+          "regret": 49.516444166666666,
+          "rows": 120,
+          "selected_army": 120
+        },
+        "reference": 48.19789,
+        "rows": 120,
+        "troops": 2.1416666666666666,
+        "workers": 4.816666666666666
+      }
+    },
+    "army_protect_protect": {
+      "digest": "bcfd8e483ddc894f704a43228470ec3ab8a11311a2a4536aafcffd8de223eee5",
+      "families": {
+        "ambush": {
+          "delivered": 206.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_protect_protect": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 22.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -264.71999999999997,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 4.916666666666667
+        },
+        "exposed": {
+          "delivered": 210.41666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_protect_protect": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 21.708333333333332,
+            "missed_gain": 0.0,
+            "regret": 21.708333333333332,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 423.267225,
+          "rows": 24,
+          "troops": 5.291666666666667,
+          "workers": 5.0
+        },
+        "incursion": {
+          "delivered": 203.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_protect_protect": 24
+          },
+          "production": {
+            "army_best": 16,
+            "army_equal": 0,
+            "army_excess": 8,
+            "army_skipped": 0,
+            "excess_cost": 7.333333333333333,
+            "missed_gain": 0.0,
+            "regret": 7.333333333333333,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -13.241941666666667,
+          "rows": 24,
+          "troops": 3.2083333333333335,
+          "workers": 4.625
+        },
+        "quiet": {
+          "delivered": 201.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_protect_protect": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 22.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -8.333333333333334,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 4.791666666666667
+        },
+        "reserve": {
+          "delivered": 222.5,
+          "no_choice_second": 0,
+          "paths": {
+            "army_protect_protect": 24
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 238.755,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 5.083333333333333
+        }
+      },
+      "overall": {
+        "delivered": 208.91666666666666,
+        "no_choice_second": 0,
+        "paths": {
+          "army_protect_protect": 120
+        },
+        "production": {
+          "army_best": 40,
+          "army_equal": 0,
+          "army_excess": 80,
+          "army_skipped": 0,
+          "excess_cost": 14.608333333333333,
+          "missed_gain": 0.0,
+          "regret": 14.608333333333333,
+          "rows": 120,
+          "selected_army": 120
+        },
+        "reference": 75.14538999999999,
+        "rows": 120,
+        "troops": 2.9,
+        "workers": 4.883333333333334
+      }
+    },
+    "army_regroup_regroup": {
+      "digest": "9c5b3b736f56545f80c01c0b15decd1aa7b5ac30206392939e60954cea9101b7",
+      "families": {
+        "ambush": {
+          "delivered": 206.25,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_regroup": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 22.458333333333332,
+            "missed_gain": 0.0,
+            "regret": 22.458333333333332,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -29.627779166666667,
+          "rows": 24,
+          "troops": 5.541666666666667,
+          "workers": 4.916666666666667
+        },
+        "exposed": {
+          "delivered": 210.0,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_regroup": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 21.833333333333332,
+            "missed_gain": 0.0,
+            "regret": 21.833333333333332,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -3.65,
+          "rows": 24,
+          "troops": 5.916666666666667,
+          "workers": 5.0
+        },
+        "incursion": {
+          "delivered": 63.333333333333336,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_regroup": 24
+          },
+          "production": {
+            "army_best": 19,
+            "army_equal": 0,
+            "army_excess": 5,
+            "army_skipped": 0,
+            "excess_cost": 3.923608333333334,
+            "missed_gain": 0.0,
+            "regret": 3.923608333333334,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -354.1736041666666,
+          "rows": 24,
+          "troops": 3.125,
+          "workers": 0.625
+        },
+        "quiet": {
+          "delivered": 201.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_regroup": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 22.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -8.333333333333334,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 4.791666666666667
+        },
+        "reserve": {
+          "delivered": 216.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_regroup": 24
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 145.08972083333333,
+          "rows": 24,
+          "troops": 1.4166666666666667,
+          "workers": 4.541666666666667
+        }
+      },
+      "overall": {
+        "delivered": 179.58333333333334,
+        "no_choice_second": 0,
+        "paths": {
+          "army_regroup_regroup": 120
+        },
+        "production": {
+          "army_best": 43,
+          "army_equal": 0,
+          "army_excess": 77,
+          "army_skipped": 0,
+          "excess_cost": 14.043055,
+          "missed_gain": 0.0,
+          "regret": 14.043055,
+          "rows": 120,
+          "selected_army": 120
+        },
+        "reference": -50.138999166666665,
+        "rows": 120,
+        "troops": 3.6,
+        "workers": 3.975
+      }
+    },
+    "capital108": {
+      "digest": "ec6a29b50193e861a997fa04163a7b20508c74ee7fc14a6fd226bbaf740a2fd5",
+      "families": {
+        "ambush": {
+          "delivered": 215.83333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_protect": 5,
+            "army_regroup_regroup": 5,
+            "save_regroup_idle": 2,
+            "save_regroup_regroup": 1,
+            "worker_regroup_regroup": 11
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 10,
+            "army_skipped": 0,
+            "excess_cost": 9.166666666666666,
+            "missed_gain": 0.0,
+            "regret": 11.916666666666666,
+            "rows": 24,
+            "selected_army": 10
+          },
+          "reference": -19.086112500000002,
+          "rows": 24,
+          "troops": 4.375,
+          "workers": 5.375
+        },
+        "exposed": {
+          "delivered": 223.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "save_protect_attack": 3,
+            "save_protect_idle": 5,
+            "worker_attack_attack": 3,
+            "worker_attack_idle": 3,
+            "worker_attack_regroup": 1,
+            "worker_protect_attack": 3,
+            "worker_protect_idle": 3,
+            "worker_protect_protect": 2,
+            "worker_protect_regroup": 1
+          },
+          "production": {
+            "army_best": 1,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 1,
+            "excess_cost": 0.0,
+            "missed_gain": 0.4400000000000001,
+            "regret": 7.273333333333333,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": 483.7188875,
+          "rows": 24,
+          "troops": 3.375,
+          "workers": 5.666666666666667
+        },
+        "incursion": {
+          "delivered": 201.25,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 2,
+            "army_attack_protect": 4,
+            "army_protect_attack": 9,
+            "army_protect_protect": 1,
+            "army_regroup_attack": 1,
+            "worker_attack_idle": 7
+          },
+          "production": {
+            "army_best": 16,
+            "army_equal": 0,
+            "army_excess": 1,
+            "army_skipped": 0,
+            "excess_cost": 0.9166666666666673,
+            "missed_gain": 0.0,
+            "regret": 0.9166666666666673,
+            "rows": 24,
+            "selected_army": 17
+          },
+          "reference": -9.829716666666666,
+          "rows": 24,
+          "troops": 2.7083333333333335,
+          "workers": 4.708333333333333
+        },
+        "quiet": {
+          "delivered": 201.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_regroup": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 22.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -8.333333333333334,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 4.791666666666667
+        },
+        "reserve": {
+          "delivered": 223.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 18,
+            "army_attack_protect": 2,
+            "army_protect_attack": 3,
+            "army_protect_protect": 1
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 274.4783333333333,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 5.333333333333333
+        }
+      },
+      "overall": {
+        "delivered": 213.08333333333334,
+        "no_choice_second": 0,
+        "paths": {
+          "army_attack_attack": 20,
+          "army_attack_protect": 6,
+          "army_attack_regroup": 24,
+          "army_protect_attack": 12,
+          "army_protect_protect": 2,
+          "army_regroup_attack": 1,
+          "army_regroup_protect": 5,
+          "army_regroup_regroup": 5,
+          "save_protect_attack": 3,
+          "save_protect_idle": 5,
+          "save_regroup_idle": 2,
+          "save_regroup_regroup": 1,
+          "worker_attack_attack": 3,
+          "worker_attack_idle": 10,
+          "worker_attack_regroup": 1,
+          "worker_protect_attack": 3,
+          "worker_protect_idle": 3,
+          "worker_protect_protect": 2,
+          "worker_protect_regroup": 1,
+          "worker_regroup_regroup": 11
+        },
+        "production": {
+          "army_best": 41,
+          "army_equal": 0,
+          "army_excess": 35,
+          "army_skipped": 1,
+          "excess_cost": 6.416666666666667,
+          "missed_gain": 0.08800000000000002,
+          "regret": 8.421333333333333,
+          "rows": 120,
+          "selected_army": 75
+        },
+        "reference": 144.18961166666668,
+        "rows": 120,
+        "troops": 2.8916666666666666,
+        "workers": 5.175
+      }
+    },
+    "centered": {
+      "digest": "cc4b2a8e8405982202151f5e34019acc27d19572105e1eeaed720c934fb5e01a",
+      "families": {
+        "ambush": {
+          "delivered": 221.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_protect": 1,
+            "save_regroup_idle": 2,
+            "save_regroup_regroup": 3,
+            "worker_regroup_idle": 1,
+            "worker_regroup_protect": 1,
+            "worker_regroup_regroup": 16
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 1,
+            "army_skipped": 0,
+            "excess_cost": 0.9166666666666666,
+            "missed_gain": 0.0,
+            "regret": 5.499999999999999,
+            "rows": 24,
+            "selected_army": 1
+          },
+          "reference": -12.669445833333334,
+          "rows": 24,
+          "troops": 3.625,
+          "workers": 5.666666666666667
+        },
+        "exposed": {
+          "delivered": 225.83333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 1,
+            "army_attack_idle": 1,
+            "save_attack_attack": 1,
+            "save_attack_idle": 1,
+            "save_idle_attack": 1,
+            "worker_attack_attack": 3,
+            "worker_attack_idle": 5,
+            "worker_attack_regroup": 2,
+            "worker_idle_attack": 3,
+            "worker_idle_protect": 2,
+            "worker_protect_attack": 1,
+            "worker_protect_idle": 2,
+            "worker_protect_protect": 1
+          },
+          "production": {
+            "army_best": 1,
+            "army_equal": 0,
+            "army_excess": 2,
+            "army_skipped": 1,
+            "excess_cost": 1.6149999999999995,
+            "missed_gain": 0.4400000000000001,
+            "regret": 4.555,
+            "rows": 24,
+            "selected_army": 2
+          },
+          "reference": 487.2833333333333,
+          "rows": 24,
+          "troops": 3.5833333333333335,
+          "workers": 5.791666666666667
+        },
+        "incursion": {
+          "delivered": 208.75,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 1,
+            "army_attack_protect": 5,
+            "army_protect_attack": 11,
+            "army_protect_protect": 1,
+            "worker_attack_idle": 6
+          },
+          "production": {
+            "army_best": 16,
+            "army_equal": 0,
+            "army_excess": 2,
+            "army_skipped": 0,
+            "excess_cost": 1.7916666666666672,
+            "missed_gain": 0.0,
+            "regret": 1.7916666666666672,
+            "rows": 24,
+            "selected_army": 18
+          },
+          "reference": 1.9858375000000008,
+          "rows": 24,
+          "troops": 2.7083333333333335,
+          "workers": 4.875
+        },
+        "quiet": {
+          "delivered": 221.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "worker_idle_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": 13.666666666666666,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 5.791666666666667
+        },
+        "reserve": {
+          "delivered": 223.75,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 16,
+            "army_idle_attack": 2,
+            "army_idle_protect": 1,
+            "army_regroup_attack": 3,
+            "army_regroup_protect": 2
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 272.6041666666667,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 5.333333333333333
+        }
+      },
+      "overall": {
+        "delivered": 220.33333333333334,
+        "no_choice_second": 24,
+        "paths": {
+          "army_attack_attack": 18,
+          "army_attack_idle": 1,
+          "army_attack_protect": 5,
+          "army_idle_attack": 2,
+          "army_idle_protect": 1,
+          "army_protect_attack": 11,
+          "army_protect_protect": 1,
+          "army_regroup_attack": 3,
+          "army_regroup_protect": 3,
+          "save_attack_attack": 1,
+          "save_attack_idle": 1,
+          "save_idle_attack": 1,
+          "save_regroup_idle": 2,
+          "save_regroup_regroup": 3,
+          "worker_attack_attack": 3,
+          "worker_attack_idle": 11,
+          "worker_attack_regroup": 2,
+          "worker_idle_attack": 3,
+          "worker_idle_idle": 24,
+          "worker_idle_protect": 2,
+          "worker_protect_attack": 1,
+          "worker_protect_idle": 2,
+          "worker_protect_protect": 1,
+          "worker_regroup_idle": 1,
+          "worker_regroup_protect": 1,
+          "worker_regroup_regroup": 16
+        },
+        "production": {
+          "army_best": 41,
+          "army_equal": 0,
+          "army_excess": 5,
+          "army_skipped": 1,
+          "excess_cost": 0.8646666666666667,
+          "missed_gain": 0.08800000000000002,
+          "regret": 2.3693333333333335,
+          "rows": 120,
+          "selected_army": 45
+        },
+        "reference": 152.57411166666668,
+        "rows": 120,
+        "troops": 2.3833333333333333,
+        "workers": 5.491666666666666
+      }
+    },
+    "observed": {
+      "digest": "71f97f52556b093e66b9709187e909bd896f9c280ff5d76385fcb9c6037f5bba",
+      "families": {
+        "ambush": {
+          "delivered": 218.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_regroup_protect": 3,
+            "army_regroup_regroup": 3,
+            "save_regroup_idle": 2,
+            "save_regroup_regroup": 2,
+            "worker_regroup_regroup": 14
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 6,
+            "army_skipped": 0,
+            "excess_cost": 5.5,
+            "missed_gain": 0.0,
+            "regret": 9.166666666666666,
+            "rows": 24,
+            "selected_army": 6
+          },
+          "reference": -16.336112500000002,
+          "rows": 24,
+          "troops": 4.041666666666667,
+          "workers": 5.5
+        },
+        "exposed": {
+          "delivered": 222.5,
+          "no_choice_second": 0,
+          "paths": {
+            "army_protect_attack": 1,
+            "army_protect_idle": 3,
+            "save_protect_attack": 2,
+            "save_protect_idle": 2,
+            "worker_attack_attack": 1,
+            "worker_attack_idle": 1,
+            "worker_attack_regroup": 2,
+            "worker_idle_attack": 2,
+            "worker_idle_protect": 1,
+            "worker_protect_attack": 4,
+            "worker_protect_idle": 4,
+            "worker_protect_protect": 1
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 4,
+            "army_skipped": 0,
+            "excess_cost": 3.3716666666666697,
+            "missed_gain": 0.0,
+            "regret": 7.080000000000003,
+            "rows": 24,
+            "selected_army": 4
+          },
+          "reference": 506.14916666666664,
+          "rows": 24,
+          "troops": 4.0,
+          "workers": 5.666666666666667
+        },
+        "incursion": {
+          "delivered": 208.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 1,
+            "army_attack_idle": 1,
+            "army_attack_protect": 3,
+            "army_protect_attack": 11,
+            "army_protect_protect": 2,
+            "worker_attack_idle": 6
+          },
+          "production": {
+            "army_best": 16,
+            "army_equal": 0,
+            "army_excess": 2,
+            "army_skipped": 0,
+            "excess_cost": 1.833333333333334,
+            "missed_gain": 0.0,
+            "regret": 1.833333333333334,
+            "rows": 24,
+            "selected_army": 18
+          },
+          "reference": 1.9758375000000008,
+          "rows": 24,
+          "troops": 2.7083333333333335,
+          "workers": 4.875
+        },
+        "quiet": {
+          "delivered": 221.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "worker_idle_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": 13.666666666666666,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 5.791666666666667
+        },
+        "reserve": {
+          "delivered": 223.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 17,
+            "army_idle_attack": 1,
+            "army_idle_protect": 3,
+            "army_protect_attack": 3
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 273.77333333333337,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 5.333333333333333
+        }
+      },
+      "overall": {
+        "delivered": 218.83333333333334,
+        "no_choice_second": 24,
+        "paths": {
+          "army_attack_attack": 18,
+          "army_attack_idle": 1,
+          "army_attack_protect": 3,
+          "army_idle_attack": 1,
+          "army_idle_protect": 3,
+          "army_protect_attack": 15,
+          "army_protect_idle": 3,
+          "army_protect_protect": 2,
+          "army_regroup_protect": 3,
+          "army_regroup_regroup": 3,
+          "save_protect_attack": 2,
+          "save_protect_idle": 2,
+          "save_regroup_idle": 2,
+          "save_regroup_regroup": 2,
+          "worker_attack_attack": 1,
+          "worker_attack_idle": 7,
+          "worker_attack_regroup": 2,
+          "worker_idle_attack": 2,
+          "worker_idle_idle": 24,
+          "worker_idle_protect": 1,
+          "worker_protect_attack": 4,
+          "worker_protect_idle": 4,
+          "worker_protect_protect": 1,
+          "worker_regroup_regroup": 14
+        },
+        "production": {
+          "army_best": 40,
+          "army_equal": 0,
+          "army_excess": 12,
+          "army_skipped": 0,
+          "excess_cost": 2.141000000000001,
+          "missed_gain": 0.0,
+          "regret": 3.6160000000000005,
+          "rows": 120,
+          "selected_army": 52
+        },
+        "reference": 155.84577833333333,
+        "rows": 120,
+        "troops": 2.55,
+        "workers": 5.433333333333334
+      }
+    },
+    "relative": {
+      "digest": "bae1f40b7e1c60be935d4b60c3c90c05b6de24a5b3bca4eb1e0935f4da3f577d",
+      "families": {
+        "ambush": {
+          "delivered": 225.83333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "save_regroup_idle": 1,
+            "worker_regroup_idle": 2,
+            "worker_regroup_protect": 1,
+            "worker_regroup_regroup": 20
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.9166666666666666,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -8.0861125,
+          "rows": 24,
+          "troops": 3.5416666666666665,
+          "workers": 5.875
+        },
+        "exposed": {
+          "delivered": 222.5,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_idle": 1,
+            "army_idle_attack": 2,
+            "army_protect_attack": 1,
+            "save_attack_attack": 2,
+            "save_attack_idle": 1,
+            "save_idle_attack": 2,
+            "worker_attack_attack": 2,
+            "worker_attack_idle": 2,
+            "worker_attack_regroup": 2,
+            "worker_idle_attack": 3,
+            "worker_idle_protect": 1,
+            "worker_protect_attack": 2,
+            "worker_protect_idle": 3
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 4,
+            "army_skipped": 0,
+            "excess_cost": 3.201666666666668,
+            "missed_gain": 0.0,
+            "regret": 7.576666666666668,
+            "rows": 24,
+            "selected_army": 4
+          },
+          "reference": 488.13472083333335,
+          "rows": 24,
+          "troops": 3.875,
+          "workers": 5.625
+        },
+        "incursion": {
+          "delivered": 208.75,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_protect": 2,
+            "army_protect_attack": 12,
+            "army_protect_protect": 4,
+            "worker_attack_idle": 5,
+            "worker_protect_idle": 1
+          },
+          "production": {
+            "army_best": 16,
+            "army_equal": 0,
+            "army_excess": 2,
+            "army_skipped": 0,
+            "excess_cost": 1.7916666666666672,
+            "missed_gain": 0.0,
+            "regret": 1.7916666666666672,
+            "rows": 24,
+            "selected_army": 18
+          },
+          "reference": 2.9125041666666664,
+          "rows": 24,
+          "troops": 2.7083333333333335,
+          "workers": 4.875
+        },
+        "quiet": {
+          "delivered": 221.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "worker_idle_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": 13.666666666666666,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 5.791666666666667
+        },
+        "reserve": {
+          "delivered": 223.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 2,
+            "army_idle_attack": 15,
+            "army_idle_protect": 3,
+            "army_regroup_attack": 4
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 263.42833333333334,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 5.333333333333333
+        }
+      },
+      "overall": {
+        "delivered": 220.41666666666666,
+        "no_choice_second": 24,
+        "paths": {
+          "army_attack_attack": 2,
+          "army_attack_idle": 1,
+          "army_attack_protect": 2,
+          "army_idle_attack": 17,
+          "army_idle_protect": 3,
+          "army_protect_attack": 13,
+          "army_protect_protect": 4,
+          "army_regroup_attack": 4,
+          "save_attack_attack": 2,
+          "save_attack_idle": 1,
+          "save_idle_attack": 2,
+          "save_regroup_idle": 1,
+          "worker_attack_attack": 2,
+          "worker_attack_idle": 7,
+          "worker_attack_regroup": 2,
+          "worker_idle_attack": 3,
+          "worker_idle_idle": 24,
+          "worker_idle_protect": 1,
+          "worker_protect_attack": 2,
+          "worker_protect_idle": 4,
+          "worker_regroup_idle": 2,
+          "worker_regroup_protect": 1,
+          "worker_regroup_regroup": 20
+        },
+        "production": {
+          "army_best": 40,
+          "army_equal": 0,
+          "army_excess": 6,
+          "army_skipped": 0,
+          "excess_cost": 0.998666666666667,
+          "missed_gain": 0.0,
+          "regret": 2.0570000000000004,
+          "rows": 120,
+          "selected_army": 46
+        },
+        "reference": 152.01122249999997,
+        "rows": 120,
+        "troops": 2.425,
+        "workers": 5.5
+      }
+    },
+    "save_idle_idle": {
+      "digest": "bdbdb660c6b7b18a8376695ff18842d1ea9f3c2c80a192596226b5191bea42bf",
+      "families": {
+        "ambush": {
+          "delivered": 206.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "save_idle_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -276.59499999999997,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 4.916666666666667
+        },
+        "exposed": {
+          "delivered": 210.0,
+          "no_choice_second": 0,
+          "paths": {
+            "save_idle_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": 261.95,
+          "rows": 24,
+          "troops": 2.75,
+          "workers": 5.0
+        },
+        "incursion": {
+          "delivered": 152.08333333333334,
+          "no_choice_second": 18,
+          "paths": {
+            "save_idle_idle": 24
+          },
+          "production": {
+            "army_best": 22,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 22,
+            "excess_cost": 0.0,
+            "missed_gain": 167.7160125,
+            "regret": 178.38684583333333,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -558.5141666666667,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 1.5416666666666667
+        },
+        "quiet": {
+          "delivered": 201.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "save_idle_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -8.333333333333334,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 4.791666666666667
+        },
+        "reserve": {
+          "delivered": 171.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "save_idle_idle": 24
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 24,
+            "excess_cost": 0.0,
+            "missed_gain": 430.9994458333333,
+            "regret": 435.09527916666667,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -326.96666666666664,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 0.5416666666666666
+        }
+      },
+      "overall": {
+        "delivered": 188.41666666666666,
+        "no_choice_second": 90,
+        "paths": {
+          "save_idle_idle": 120
+        },
+        "production": {
+          "army_best": 46,
+          "army_equal": 0,
+          "army_excess": 0,
+          "army_skipped": 46,
+          "excess_cost": 0.0,
+          "missed_gain": 119.74309166666667,
+          "regret": 135.896425,
+          "rows": 120,
+          "selected_army": 0
+        },
+        "reference": -181.69183333333334,
+        "rows": 120,
+        "troops": 0.55,
+        "workers": 3.3583333333333334
+      }
+    },
+    "threshold": {
+      "digest": "70523ffe888341b5345eea1e36d133001c9928dd7836a656cb9211d20d0bbd22",
+      "families": {
+        "ambush": {
+          "delivered": 226.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "worker_regroup_protect": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -7.169445833333334,
+          "rows": 24,
+          "troops": 3.5416666666666665,
+          "workers": 5.916666666666667
+        },
+        "exposed": {
+          "delivered": 210.0,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 7,
+            "army_attack_protect": 17
+          },
+          "production": {
+            "army_best": 1,
+            "army_equal": 0,
+            "army_excess": 23,
+            "army_skipped": 0,
+            "excess_cost": 20.422499999999996,
+            "missed_gain": 0.0,
+            "regret": 20.422499999999996,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 476.38389166666667,
+          "rows": 24,
+          "troops": 5.333333333333333,
+          "workers": 5.0
+        },
+        "incursion": {
+          "delivered": 189.58333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 15,
+            "army_attack_protect": 9
+          },
+          "production": {
+            "army_best": 15,
+            "army_equal": 0,
+            "army_excess": 9,
+            "army_skipped": 0,
+            "excess_cost": 8.208333333333334,
+            "missed_gain": 0.0,
+            "regret": 8.208333333333334,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -33.14805416666667,
+          "rows": 24,
+          "troops": 3.4166666666666665,
+          "workers": 4.041666666666667
+        },
+        "quiet": {
+          "delivered": 201.66666666666666,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_protect": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 24,
+            "army_skipped": 0,
+            "excess_cost": 22.0,
+            "missed_gain": 0.0,
+            "regret": 22.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": -8.333333333333334,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 4.791666666666667
+        },
+        "reserve": {
+          "delivered": 223.33333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "army_attack_attack": 24
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 24
+          },
+          "reference": 274.61833333333334,
+          "rows": 24,
+          "troops": 2.0,
+          "workers": 5.333333333333333
+        }
+      },
+      "overall": {
+        "delivered": 210.25,
+        "no_choice_second": 0,
+        "paths": {
+          "army_attack_attack": 46,
+          "army_attack_protect": 50,
+          "worker_regroup_protect": 24
+        },
+        "production": {
+          "army_best": 40,
+          "army_equal": 0,
+          "army_excess": 56,
+          "army_skipped": 0,
+          "excess_cost": 10.126166666666666,
+          "missed_gain": 0.0,
+          "regret": 10.126166666666666,
+          "rows": 120,
+          "selected_army": 96
+        },
+        "reference": 140.4702783333333,
+        "rows": 120,
+        "troops": 3.2583333333333333,
+        "workers": 5.016666666666667
+      }
+    },
+    "worker_protect_protect": {
+      "digest": "4a1791aea4ebf03c78d03f8441d6f7fbea03a5e9fcb8d60bce136972364037ff",
+      "families": {
+        "ambush": {
+          "delivered": 226.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "worker_protect_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -242.72,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 5.916666666666667
+        },
+        "exposed": {
+          "delivered": 229.58333333333334,
+          "no_choice_second": 0,
+          "paths": {
+            "worker_protect_protect": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": 444.9755583333333,
+          "rows": 24,
+          "troops": 3.2916666666666665,
+          "workers": 6.0
+        },
+        "incursion": {
+          "delivered": 185.83333333333334,
+          "no_choice_second": 16,
+          "paths": {
+            "worker_protect_idle": 16,
+            "worker_protect_protect": 8
+          },
+          "production": {
+            "army_best": 16,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 16,
+            "excess_cost": 0.0,
+            "missed_gain": 169.62954166666665,
+            "regret": 183.45454166666667,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -284.37648333333334,
+          "rows": 24,
+          "troops": 1.2916666666666667,
+          "workers": 3.0416666666666665
+        },
+        "quiet": {
+          "delivered": 221.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "worker_idle_idle": 24
+          },
+          "production": {
+            "army_best": 0,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 0,
+            "excess_cost": 0.0,
+            "missed_gain": 0.0,
+            "regret": 0.0,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": 13.666666666666666,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 5.791666666666667
+        },
+        "reserve": {
+          "delivered": 186.66666666666666,
+          "no_choice_second": 24,
+          "paths": {
+            "worker_idle_idle": 24
+          },
+          "production": {
+            "army_best": 24,
+            "army_equal": 0,
+            "army_excess": 0,
+            "army_skipped": 24,
+            "excess_cost": 0.0,
+            "missed_gain": 430.9994458333333,
+            "regret": 462.3161125,
+            "rows": 24,
+            "selected_army": 0
+          },
+          "reference": -354.1875,
+          "rows": 24,
+          "troops": 0.0,
+          "workers": 0.6666666666666666
+        }
+      },
+      "overall": {
+        "delivered": 210.08333333333334,
+        "no_choice_second": 88,
+        "paths": {
+          "worker_idle_idle": 48,
+          "worker_protect_idle": 40,
+          "worker_protect_protect": 32
+        },
+        "production": {
+          "army_best": 40,
+          "army_equal": 0,
+          "army_excess": 0,
+          "army_skipped": 40,
+          "excess_cost": 0.0,
+          "missed_gain": 120.1257975,
+          "regret": 129.15413083333334,
+          "rows": 120,
+          "selected_army": 0
+        },
+        "reference": -84.52835166666667,
+        "rows": 120,
+        "troops": 0.9166666666666666,
+        "workers": 4.283333333333333
+      }
+    }
+  },
+  "previous": "capital108",
+  "problems": [
+    "lower-bound:centered",
+    "lower-bound:observed",
+    "family:exposed:workers",
+    "family:reserve:reference"
+  ],
+  "proposed": "relative",
+  "protocol": "531eed3451bbb1fcbd90a20d47c75fb8cbecf477b31c0c2023ab0299337717e0",
+  "schema": "ab.credit.assessment.v1",
+  "sensitivity": {
+    "capital108-17": {
+      "digest": "ec6a29b50193e861a997fa04163a7b20508c74ee7fc14a6fd226bbaf740a2fd5",
+      "mean": 144.18961166666668,
+      "purchase": {
+        "army_best": 41,
+        "army_equal": 0,
+        "army_excess": 35,
+        "army_skipped": 1,
+        "excess_cost": 6.416666666666667,
+        "missed_gain": 0.08800000000000002,
+        "regret": 8.421333333333333,
+        "rows": 120,
+        "selected_army": 75
+      },
+      "vs_previous": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      }
+    },
+    "capital108-41": {
+      "digest": "f168d41c32f04d89342b26e7edb098a37d8b61346bac30faaaa76f72060bad36",
+      "mean": 136.28961166666667,
+      "purchase": {
+        "army_best": 40,
+        "army_equal": 0,
+        "army_excess": 45,
+        "army_skipped": 0,
+        "excess_cost": 8.183666666666666,
+        "missed_gain": 0.0,
+        "regret": 8.917,
+        "rows": 120,
+        "selected_army": 85
+      },
+      "vs_previous": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      }
+    },
+    "capital108-73": {
+      "digest": "4dc89068b1f8272e760ae8b73041b1fdc783931aa765e75b1e8b9ab48cf1d036",
+      "mean": 143.03577750000002,
+      "purchase": {
+        "army_best": 41,
+        "army_equal": 0,
+        "army_excess": 31,
+        "army_skipped": 1,
+        "excess_cost": 5.679333333333333,
+        "missed_gain": 0.08800000000000002,
+        "regret": 5.950666666666667,
+        "rows": 120,
+        "selected_army": 71
+      },
+      "vs_previous": {
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "mean": 0.0
+      }
+    },
+    "centered-17": {
+      "digest": "cc4b2a8e8405982202151f5e34019acc27d19572105e1eeaed720c934fb5e01a",
+      "mean": 152.57411166666668,
+      "purchase": {
+        "army_best": 41,
+        "army_equal": 0,
+        "army_excess": 5,
+        "army_skipped": 1,
+        "excess_cost": 0.8646666666666667,
+        "missed_gain": 0.08800000000000002,
+        "regret": 2.3693333333333335,
+        "rows": 120,
+        "selected_army": 45
+      },
+      "vs_previous": {
+        "ci95": [
+          3.8113986250000003,
+          13.936834708333324
+        ],
+        "mean": 8.3845
+      }
+    },
+    "centered-41": {
+      "digest": "5c3e9bd27e2b532ac0d86c50ed5e4390da8a244e90b71ccd0e2a6c880203a786",
+      "mean": 147.29333416666668,
+      "purchase": {
+        "army_best": 40,
+        "army_equal": 0,
+        "army_excess": 10,
+        "army_skipped": 0,
+        "excess_cost": 1.7773333333333332,
+        "missed_gain": 0.0,
+        "regret": 3.4356666666666666,
+        "rows": 120,
+        "selected_army": 50
+      },
+      "vs_previous": {
+        "ci95": [
+          1.5617713958333324,
+          22.431416937499975
+        ],
+        "mean": 11.0037225
+      }
+    },
+    "centered-73": {
+      "digest": "6e9f24d32b3a260157d7352f626871db85ef3682c0dc5dbdc66590949a9177c6",
+      "mean": 152.33288916666666,
+      "purchase": {
+        "army_best": 41,
+        "army_equal": 0,
+        "army_excess": 10,
+        "army_skipped": 1,
+        "excess_cost": 1.7650000000000001,
+        "missed_gain": 0.08800000000000002,
+        "regret": 2.6613333333333338,
+        "rows": 120,
+        "selected_army": 50
+      },
+      "vs_previous": {
+        "ci95": [
+          4.176521958333335,
+          15.00043804166667
+        ],
+        "mean": 9.297111666666668
+      }
+    },
+    "observed-17": {
+      "digest": "71f97f52556b093e66b9709187e909bd896f9c280ff5d76385fcb9c6037f5bba",
+      "mean": 155.84577833333333,
+      "purchase": {
+        "army_best": 40,
+        "army_equal": 0,
+        "army_excess": 12,
+        "army_skipped": 0,
+        "excess_cost": 2.141000000000001,
+        "missed_gain": 0.0,
+        "regret": 3.6160000000000005,
+        "rows": 120,
+        "selected_army": 52
+      },
+      "vs_previous": {
+        "ci95": [
+          6.007352479166668,
+          19.02864835416666
+        ],
+        "mean": 11.656166666666667
+      }
+    },
+    "observed-41": {
+      "digest": "caa996a31d0f3987b463ab5184d8f481d5fc701c08d65c9d608cae6dee3ae75c",
+      "mean": 132.260445,
+      "purchase": {
+        "army_best": 40,
+        "army_equal": 0,
+        "army_excess": 13,
+        "army_skipped": 2,
+        "excess_cost": 2.3273333333333333,
+        "missed_gain": 1.38,
+        "regret": 6.640666666666666,
+        "rows": 120,
+        "selected_army": 51
+      },
+      "vs_previous": {
+        "ci95": [
+          -14.710311645833336,
+          8.4189994375
+        ],
+        "mean": -4.029166666666667
+      }
+    },
+    "observed-73": {
+      "digest": "e2b7eba4c5463c8abf31873fc43950972d684da7795384fbb8e90d26f57b57c4",
+      "mean": 151.2302225,
+      "purchase": {
+        "army_best": 40,
+        "army_equal": 0,
+        "army_excess": 13,
+        "army_skipped": 0,
+        "excess_cost": 2.3233333333333337,
+        "missed_gain": 0.0,
+        "regret": 3.615,
+        "rows": 120,
+        "selected_army": 53
+      },
+      "vs_previous": {
+        "ci95": [
+          1.4780066041666666,
+          15.644942229166663
+        ],
+        "mean": 8.194445
+      }
+    },
+    "relative-17": {
+      "digest": "bae1f40b7e1c60be935d4b60c3c90c05b6de24a5b3bca4eb1e0935f4da3f577d",
+      "mean": 152.01122249999997,
+      "purchase": {
+        "army_best": 40,
+        "army_equal": 0,
+        "army_excess": 6,
+        "army_skipped": 0,
+        "excess_cost": 0.998666666666667,
+        "missed_gain": 0.0,
+        "regret": 2.0570000000000004,
+        "rows": 120,
+        "selected_army": 46
+      },
+      "vs_previous": {
+        "ci95": [
+          1.7887041874999974,
+          15.27245916666666
+        ],
+        "mean": 7.821610833333333
+      }
+    },
+    "relative-41": {
+      "digest": "aa012be16bb8be699743444c1aae9a594b3035358541c77e9664f2e9ee96f9f5",
+      "mean": 146.71533499999998,
+      "purchase": {
+        "army_best": 40,
+        "army_equal": 0,
+        "army_excess": 4,
+        "army_skipped": 0,
+        "excess_cost": 0.7033333333333336,
+        "missed_gain": 0.0,
+        "regret": 1.436666666666667,
+        "rows": 120,
+        "selected_army": 44
+      },
+      "vs_previous": {
+        "ci95": [
+          1.4793353124999993,
+          22.06901497916666
+        ],
+        "mean": 10.425723333333332
+      }
+    },
+    "relative-73": {
+      "digest": "299292c46ffca6e2ec79f986d1d57e4cc4e4fc974404bf003aff5f8306db8244",
+      "mean": 150.07005583333333,
+      "purchase": {
+        "army_best": 41,
+        "army_equal": 0,
+        "army_excess": 10,
+        "army_skipped": 1,
+        "excess_cost": 1.7050000000000007,
+        "missed_gain": 0.08800000000000002,
+        "regret": 2.343000000000001,
+        "rows": 120,
+        "selected_army": 50
+      },
+      "vs_previous": {
+        "ci95": [
+          1.432314979166668,
+          13.324156083333332
+        ],
+        "mean": 7.034278333333334
+      }
+    }
+  },
+  "visibility": {
+    "conflict_rows": 8,
+    "conflicts": 3,
+    "floor": 0.08472166666666657,
+    "repeated_rows": 50,
+    "rows": 120,
+    "states": 84
+  }
+}

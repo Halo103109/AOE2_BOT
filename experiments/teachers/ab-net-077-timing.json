@@ -1,0 +1,100 @@
+{
+  "authority": "none",
+  "base": "c6c373fde76feaae646ec6abb1695f5812decc5721100a5a9d6c8ce42562f079",
+  "exercise": "04aae08bf278776f535e22572b155b19592f11d5d1aa309e1a00677b7db1d5d0",
+  "frozen": "72a7efbe8e5601493b225757be9abe4b52e0b2718b2f4c4405956a5bc0114db8",
+  "job": "86d1be8c471ff5c06fc52bb39ebbc2c99df69ad3ff172439303d0141387fbcb6",
+  "models": {
+    "capital108": {
+      "counts": {
+        "now_army": 40
+      },
+      "effects": {
+        "bypass": {
+          "capital144": -6.25,
+          "delivered": 128.0,
+          "workers": 1.775
+        },
+        "quiet": {
+          "capital144": 5.0,
+          "delivered": 215.0,
+          "workers": 5.125
+        },
+        "raid": {
+          "capital144": 124.74816249999999,
+          "delivered": 215.75,
+          "workers": 4.975
+        }
+      }
+    },
+    "centered": {
+      "counts": {
+        "now_worker": 40
+      },
+      "effects": {
+        "bypass": {
+          "capital144": -434.575,
+          "delivered": 95.5,
+          "workers": 0.0
+        },
+        "quiet": {
+          "capital144": 27.0,
+          "delivered": 235.0,
+          "workers": 6.125
+        },
+        "raid": {
+          "capital144": -196.185,
+          "delivered": 217.5,
+          "workers": 3.05
+        }
+      }
+    },
+    "observed": {
+      "counts": {
+        "now_worker": 40
+      },
+      "effects": {
+        "bypass": {
+          "capital144": -434.575,
+          "delivered": 95.5,
+          "workers": 0.0
+        },
+        "quiet": {
+          "capital144": 27.0,
+          "delivered": 235.0,
+          "workers": 6.125
+        },
+        "raid": {
+          "capital144": -196.185,
+          "delivered": 217.5,
+          "workers": 3.05
+        }
+      }
+    },
+    "relative": {
+      "counts": {
+        "now_worker": 40
+      },
+      "effects": {
+        "bypass": {
+          "capital144": -434.575,
+          "delivered": 95.5,
+          "workers": 0.0
+        },
+        "quiet": {
+          "capital144": 27.0,
+          "delivered": 235.0,
+          "workers": 6.125
+        },
+        "raid": {
+          "capital144": -196.185,
+          "delivered": 217.5,
+          "workers": 3.05
+        }
+      }
+    }
+  },
+  "schema": "ab.credit.delay.v1",
+  "scope": "exploratory, only initial purchase transferred; protection forced in all arms",
+  "seed": 17
+}

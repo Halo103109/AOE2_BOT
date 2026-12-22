@@ -1,0 +1,609 @@
+{
+  "authority": "none",
+  "choices": {
+    "bypass": {
+      "later_army": 40
+    },
+    "quiet": {
+      "later_worker": 40
+    },
+    "raid": {
+      "later_army": 40
+    }
+  },
+  "comparisons": {
+    "bypass": {
+      "capital108": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": -5.0,
+            "p": 0.0,
+            "response": 12.75
+          },
+          {
+            "fixed": "now_army",
+            "gain": -27.8916675,
+            "p": 0.25,
+            "response": -18.0354175
+          },
+          {
+            "fixed": "now_army",
+            "gain": -64.783335,
+            "p": 0.5,
+            "response": -48.820835
+          },
+          {
+            "fixed": "now_army",
+            "gain": -101.6750025,
+            "p": 0.75,
+            "response": -79.6062525
+          },
+          {
+            "fixed": "now_army",
+            "gain": -138.56667,
+            "p": 1.0,
+            "response": -110.39167
+          }
+        ],
+        "quiet": {
+          "hold": 3.75,
+          "later_army": 3.75,
+          "later_worker": 12.75,
+          "now_army": 3.75,
+          "now_worker": 17.75,
+          "respond": 12.75
+        },
+        "raid": {
+          "hold": -334.5,
+          "later_army": -110.39167,
+          "later_worker": -383.0,
+          "now_army": 28.175,
+          "now_worker": -378.75,
+          "respond": -110.39167
+        }
+      },
+      "capital144": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": -8.0,
+            "p": 0.0,
+            "response": 19.0
+          },
+          {
+            "fixed": "now_army",
+            "gain": -15.3125,
+            "p": 0.25,
+            "response": -13.125
+          },
+          {
+            "fixed": "now_army",
+            "gain": -44.625,
+            "p": 0.5,
+            "response": -45.25
+          },
+          {
+            "fixed": "now_army",
+            "gain": -73.9375,
+            "p": 0.75,
+            "response": -77.375
+          },
+          {
+            "fixed": "now_army",
+            "gain": -103.25,
+            "p": 1.0,
+            "response": -109.5
+          }
+        ],
+        "paired_at_half": {
+          "hold": {
+            "ci95": [
+              139.03625,
+              155.3375
+            ],
+            "mean": 147.4
+          },
+          "later_army": {
+            "ci95": [
+              7.0,
+              7.0
+            ],
+            "mean": 7.0
+          },
+          "later_worker": {
+            "ci95": [
+              156.325,
+              173.05125
+            ],
+            "mean": 164.9375
+          },
+          "now_army": {
+            "ci95": [
+              -57.5378125,
+              -32.275
+            ],
+            "mean": -44.625
+          },
+          "now_worker": {
+            "ci95": [
+              150.5728125,
+              166.01468749999998
+            ],
+            "mean": 158.5375
+          }
+        },
+        "quiet": {
+          "hold": 5.0,
+          "later_army": 5.0,
+          "later_worker": 19.0,
+          "now_army": 5.0,
+          "now_worker": 27.0,
+          "respond": 19.0
+        },
+        "raid": {
+          "hold": -390.3,
+          "later_army": -109.5,
+          "later_worker": -439.375,
+          "now_army": -6.25,
+          "now_worker": -434.575,
+          "respond": -109.5
+        }
+      },
+      "capital72": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": -9.0,
+            "p": 0.0,
+            "response": 2.5
+          },
+          {
+            "fixed": "now_army",
+            "gain": -51.735411875000004,
+            "p": 0.25,
+            "response": -45.141661875000004
+          },
+          {
+            "fixed": "now_army",
+            "gain": -103.47082375000001,
+            "p": 0.5,
+            "response": -92.78332375000001
+          },
+          {
+            "fixed": "now_army",
+            "gain": -155.206235625,
+            "p": 0.75,
+            "response": -140.424985625
+          },
+          {
+            "fixed": "now_army",
+            "gain": -206.94164750000002,
+            "p": 1.0,
+            "response": -188.06664750000002
+          }
+        ],
+        "quiet": {
+          "hold": 2.5,
+          "later_army": 2.5,
+          "later_worker": 2.5,
+          "now_army": 2.5,
+          "now_worker": 11.5,
+          "respond": 2.5
+        },
+        "raid": {
+          "hold": -195.65,
+          "later_army": -188.06664750000002,
+          "later_worker": -195.65,
+          "now_army": 18.875,
+          "now_worker": -223.725,
+          "respond": -188.06664750000002
+        }
+      },
+      "delivered": {
+        "hold": 89.75,
+        "later_army": 92.0,
+        "later_worker": 90.75,
+        "now_army": 128.0,
+        "now_worker": 95.5,
+        "respond": 92.0
+      },
+      "loss72": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": 0.0,
+            "p": 0.0,
+            "response": 0.0
+          },
+          {
+            "fixed": "now_army",
+            "gain": -43.375,
+            "p": 0.25,
+            "response": -36.5625
+          },
+          {
+            "fixed": "now_army",
+            "gain": -86.75,
+            "p": 0.5,
+            "response": -73.125
+          },
+          {
+            "fixed": "now_army",
+            "gain": -130.125,
+            "p": 0.75,
+            "response": -109.6875
+          },
+          {
+            "fixed": "now_army",
+            "gain": -173.5,
+            "p": 1.0,
+            "response": -146.25
+          }
+        ],
+        "quiet": {
+          "hold": 0.0,
+          "later_army": 0.0,
+          "later_worker": 0.0,
+          "now_army": 0.0,
+          "now_worker": 0.0,
+          "respond": 0.0
+        },
+        "raid": {
+          "hold": -146.25,
+          "later_army": -146.25,
+          "later_worker": -146.25,
+          "now_army": 27.25,
+          "now_worker": -181.25,
+          "respond": -146.25
+        }
+      },
+      "workers": {
+        "hold": 0.0,
+        "later_army": 0.1,
+        "later_worker": 0.0,
+        "now_army": 1.775,
+        "now_worker": 0.0,
+        "respond": 0.1
+      }
+    },
+    "raid": {
+      "capital108": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": -5.0,
+            "p": 0.0,
+            "response": 12.75
+          },
+          {
+            "fixed": "now_army",
+            "gain": -8.235999375,
+            "p": 0.25,
+            "response": 15.848000625
+          },
+          {
+            "fixed": "now_army",
+            "gain": -25.47199875,
+            "p": 0.5,
+            "response": 18.94600125
+          },
+          {
+            "fixed": "now_army",
+            "gain": -42.707998125,
+            "p": 0.75,
+            "response": 22.044001875
+          },
+          {
+            "fixed": "now_army",
+            "gain": -59.9439975,
+            "p": 1.0,
+            "response": 25.1420025
+          }
+        ],
+        "quiet": {
+          "hold": 3.75,
+          "later_army": 3.75,
+          "later_worker": 12.75,
+          "now_army": 3.75,
+          "now_worker": 17.75,
+          "respond": 12.75
+        },
+        "raid": {
+          "hold": -39.958,
+          "later_army": 25.1420025,
+          "later_worker": -32.533,
+          "now_army": 85.086,
+          "now_worker": -23.508,
+          "respond": 25.1420025
+        }
+      },
+      "capital144": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": -8.0,
+            "p": 0.0,
+            "response": 19.0
+          },
+          {
+            "fixed": "now_army",
+            "gain": 5.950458125,
+            "p": 0.25,
+            "response": 40.88749875
+          },
+          {
+            "fixed": "now_army",
+            "gain": -2.0990837500000006,
+            "p": 0.5,
+            "response": 62.7749975
+          },
+          {
+            "fixed": "now_army",
+            "gain": -10.148625625000001,
+            "p": 0.75,
+            "response": 84.66249625
+          },
+          {
+            "fixed": "now_army",
+            "gain": -18.1981675,
+            "p": 1.0,
+            "response": 106.549995
+          }
+        ],
+        "paired_at_half": {
+          "hold": {
+            "ci95": [
+              120.81977956249999,
+              192.70657203124998
+            ],
+            "mean": 157.4787475
+          },
+          "later_army": {
+            "ci95": [
+              7.0,
+              7.000000000000002
+            ],
+            "mean": 7.0
+          },
+          "later_worker": {
+            "ci95": [
+              112.4320295625,
+              191.47249471874997
+            ],
+            "mean": 153.1124975
+          },
+          "now_army": {
+            "ci95": [
+              -7.51328415625,
+              2.430785406249999
+            ],
+            "mean": -2.0990837499999997
+          },
+          "now_worker": {
+            "ci95": [
+              106.38721950000001,
+              187.00022665625
+            ],
+            "mean": 147.3674975
+          }
+        },
+        "quiet": {
+          "hold": 5.0,
+          "later_army": 5.0,
+          "later_worker": 19.0,
+          "now_army": 5.0,
+          "now_worker": 27.0,
+          "respond": 19.0
+        },
+        "raid": {
+          "hold": -194.4075,
+          "later_army": 106.549995,
+          "later_worker": -199.675,
+          "now_army": 124.7481625,
+          "now_worker": -196.185,
+          "respond": 106.549995
+        }
+      },
+      "capital72": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": -9.0,
+            "p": 0.0,
+            "response": 2.5
+          },
+          {
+            "fixed": "now_army",
+            "gain": -15.13841625,
+            "p": 0.25,
+            "response": -1.244
+          },
+          {
+            "fixed": "now_army",
+            "gain": -30.2768325,
+            "p": 0.5,
+            "response": -4.988
+          },
+          {
+            "fixed": "now_army",
+            "gain": -45.415248749999996,
+            "p": 0.75,
+            "response": -8.732
+          },
+          {
+            "fixed": "now_army",
+            "gain": -60.553665,
+            "p": 1.0,
+            "response": -12.476
+          }
+        ],
+        "quiet": {
+          "hold": 2.5,
+          "later_army": 2.5,
+          "later_worker": 2.5,
+          "now_army": 2.5,
+          "now_worker": 11.5,
+          "respond": 2.5
+        },
+        "raid": {
+          "hold": -12.476,
+          "later_army": -12.476,
+          "later_worker": -12.476,
+          "now_army": 48.077664999999996,
+          "now_worker": -3.476,
+          "respond": -12.476
+        }
+      },
+      "delivered": {
+        "hold": 199.25,
+        "later_army": 215.75,
+        "later_worker": 214.5,
+        "now_army": 215.75,
+        "now_worker": 217.5,
+        "respond": 215.75
+      },
+      "loss72": {
+        "mix": [
+          {
+            "fixed": "now_worker",
+            "gain": 0.0,
+            "p": 0.0,
+            "response": 0.0
+          },
+          {
+            "fixed": "now_army",
+            "gain": -13.125,
+            "p": 0.25,
+            "response": 0.0
+          },
+          {
+            "fixed": "now_army",
+            "gain": -26.25,
+            "p": 0.5,
+            "response": 0.0
+          },
+          {
+            "fixed": "now_army",
+            "gain": -39.375,
+            "p": 0.75,
+            "response": 0.0
+          },
+          {
+            "fixed": "now_army",
+            "gain": -52.5,
+            "p": 1.0,
+            "response": 0.0
+          }
+        ],
+        "quiet": {
+          "hold": 0.0,
+          "later_army": 0.0,
+          "later_worker": 0.0,
+          "now_army": 0.0,
+          "now_worker": 0.0,
+          "respond": 0.0
+        },
+        "raid": {
+          "hold": 0.0,
+          "later_army": 0.0,
+          "later_worker": 0.0,
+          "now_army": 52.5,
+          "now_worker": 0.0,
+          "respond": 0.0
+        }
+      },
+      "workers": {
+        "hold": 2.6,
+        "later_army": 4.975,
+        "later_worker": 3.05,
+        "now_army": 4.975,
+        "now_worker": 3.05,
+        "respond": 4.975
+      }
+    }
+  },
+  "index": "8f4a7d252a0857a7c229f61dd64fbfffec7febacafcc51860e3fffa155adc3fd",
+  "openings": 40,
+  "outpost_hurt_108_hold": {
+    "bypass": 0,
+    "quiet": 0,
+    "raid": 40
+  },
+  "plan": "04aae08bf278776f535e22572b155b19592f11d5d1aa309e1a00677b7db1d5d0",
+  "purchase_only": {
+    "job": "c6c373fde76feaae646ec6abb1695f5812decc5721100a5a9d6c8ce42562f079",
+    "models": {
+      "capital108": {
+        "counts": {
+          "now_army": 40
+        },
+        "effects": {
+          "bypass": {
+            "capital144": -6.25,
+            "delivered": 128.0,
+            "workers": 1.775
+          },
+          "quiet": {
+            "capital144": 5.0,
+            "delivered": 215.0,
+            "workers": 5.125
+          },
+          "raid": {
+            "capital144": 124.74816249999999,
+            "delivered": 215.75,
+            "workers": 4.975
+          }
+        }
+      },
+      "capital72": {
+        "counts": {
+          "now_army": 40
+        },
+        "effects": {
+          "bypass": {
+            "capital144": -6.25,
+            "delivered": 128.0,
+            "workers": 1.775
+          },
+          "quiet": {
+            "capital144": 5.0,
+            "delivered": 215.0,
+            "workers": 5.125
+          },
+          "raid": {
+            "capital144": 124.74816249999999,
+            "delivered": 215.75,
+            "workers": 4.975
+          }
+        }
+      },
+      "loss72": {
+        "counts": {
+          "now_army": 40
+        },
+        "effects": {
+          "bypass": {
+            "capital144": -6.25,
+            "delivered": 128.0,
+            "workers": 1.775
+          },
+          "quiet": {
+            "capital144": 5.0,
+            "delivered": 215.0,
+            "workers": 5.125
+          },
+          "raid": {
+            "capital144": 124.74816249999999,
+            "delivered": 215.75,
+            "workers": 4.975
+          }
+        }
+      }
+    },
+    "scope": "exploratory, only initial purchase transferred; protection forced in all arms"
+  },
+  "schema": "ab.reward.delay-check.v1",
+  "scope": "hand-coded response and fixed alternatives; synthetic attack frequencies",
+  "smoke": false
+}

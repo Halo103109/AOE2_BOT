@@ -1,0 +1,414 @@
+{
+  "files": {
+    "engine": "0ef813dc3d176ec38309b1a8f51e5421ec4db06f",
+    "profile": {
+      "combined.json": "3bed09bc2e2cc14acc89cd2eb3a9fc3f705d845c73dde3101e81a3cfe6def101",
+      "match.rules.json": "916ba9b1e8d7dc36ca8a0e8709218f896faf1ce3a6d439c759acc37461347575"
+    },
+    "sources": {
+      "net_branch_value": "3770e8e92d6cde1fe4a582b14b9909835460cc676dd175267c1ea5170be72c3f",
+      "net_capture": "3a3a926eb92d037dc3a108d5aa60bb18a7e89331251c25ad35d723a239dfc21b",
+      "net_colony": "ed6208e0ba6dbafbdc4bd121b9625eb6247cd7cfce47c7ee61d1d7239d9a4248",
+      "net_decode": "acc3bed04f9861414e54cef10fb623192f3645505b737fb93b4947b498d1c552",
+      "net_finish": "7c2e65d81698e12184f077c7b96e27111f52cbbd202dd0d6a4ffda7db1f285e6",
+      "net_fork": "0d790a932097bfc863406136e1058078cfbbef83e1d97be8a0cd729fb8553637",
+      "net_fork_batch": "96b2ddadadf95c247a22b8a28f319bdf75196bce6456c9805731ff6a92354fa6",
+      "net_fork_clock": "4eaf65b05f6dcf8deb23fcead5b09342d9b252bdfd2b1804efd1e2135bb9653b",
+      "net_fork_pace": "5b2415c84a83867c1a6358be5deddfe649e04c4666bf47d1b94e43483e6f46bf",
+      "net_horizon": "4063d806f803b2b0b844f95fa10c13fb87fa36f272f397a3e19bcb1acdb7451a",
+      "net_league": "12411671dc185741c08cfdb5143ca0b41475dab56aff300b1eb7e259589672dd",
+      "net_match": "09d5d92248d5db1665bae0cced5101f6c507960ff9a57b7bfa045b449bef0cde",
+      "net_match_policy": "ac791841a5e9ef8c0777ebd9a2b65e18e75f98829598eed77b68d13f03f9ae2b",
+      "net_opening": "82390a0e2193a669af989bef2187c13a57fe7c921790651b8b01f44ed229d8b3",
+      "net_pace": "109f238c9e5fa8674ea3f39e99de87075679b329b55948ffc5083b73fe34a5de",
+      "net_pair_schedule": "cac253404c899beef0a021ec94ca52b255b06aa08b4c29aff6b89398e98c6b21",
+      "net_ramp": "93ebb00b7d59f0dd1652cc80f24a883f2eb183367f89bafc88e23fffbcf402ff",
+      "net_range": "c1f0a098e024478997c1dc0f1b079818baadfa8e5cd14ed923a8b4586a14ca9e",
+      "net_study": "cbb80b3b7e5f7f39eb83cb34ae53f01ac2c88772e252a0ab6bee885608fd071a",
+      "net_team_payoff": "6feeec3d1242473edfa4afba0715dd6523a01eab3d79e7f43ef4f0cefc602008"
+    },
+    "weights": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e"
+  },
+  "index": "73b056d88e8086a8bd00a52aa18a30a0cd3634baafee435b3be2cd0eb2adc584",
+  "modes": {
+    "1v1": {
+      "coverage": {
+        "both_trained": 25,
+        "endpoints": {
+          "loss/loss": 15,
+          "loss/timeout": 1,
+          "timeout/loss": 2,
+          "timeout/timeout": 3,
+          "timeout/win": 1,
+          "win/loss": 1,
+          "win/win": 2
+        },
+        "enemy_spear": 3,
+        "intervention": 25,
+        "own_skirm": 4,
+        "profiles": {
+          "bow": {
+            "intervention": 16,
+            "scheduled": 16
+          },
+          "mixed": {
+            "intervention": 9,
+            "scheduled": 16
+          }
+        },
+        "seen_three_on_request": 30
+      },
+      "exchange": {
+        "180": {
+          "ci95": [
+            -103.75446428571429,
+            90.8973214285714
+          ],
+          "economy": {
+            "balance": {
+              "above": 12,
+              "below": 13,
+              "mean": -3.7564392857143503,
+              "worst": -547.3307000000004
+            },
+            "disagreements": 25,
+            "groups": 14,
+            "produced_villagers": {
+              "above": 0,
+              "below": 1,
+              "mean": -0.03571428571428571,
+              "worst": -1
+            },
+            "rows": 25,
+            "villagers": {
+              "above": 13,
+              "below": 8,
+              "mean": 0.8214285714285714,
+              "worst": -7
+            }
+          },
+          "mean": 1.25,
+          "negative": 11,
+          "orders": 25,
+          "positive": 14
+        },
+        "360": {
+          "ci95": [
+            -241.9732142857143,
+            15.553571428571331
+          ],
+          "economy": {
+            "balance": {
+              "above": 11,
+              "below": 14,
+              "mean": -126.34632142857143,
+              "worst": -1212.250000000001
+            },
+            "disagreements": 25,
+            "groups": 14,
+            "produced_villagers": {
+              "above": 2,
+              "below": 5,
+              "mean": -0.21428571428571427,
+              "worst": -8
+            },
+            "rows": 25,
+            "villagers": {
+              "above": 12,
+              "below": 11,
+              "mean": 0.5357142857142857,
+              "worst": -9
+            }
+          },
+          "mean": -110.35714285714286,
+          "negative": 14,
+          "orders": 25,
+          "positive": 11
+        },
+        "60": {
+          "ci95": [
+            0.5357142857142857,
+            23.75
+          ],
+          "economy": {
+            "balance": {
+              "above": 12,
+              "below": 3,
+              "mean": 12.21592857142858,
+              "worst": -29.033300000000963
+            },
+            "disagreements": 25,
+            "groups": 14,
+            "produced_villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            },
+            "rows": 25,
+            "villagers": {
+              "above": 2,
+              "below": 1,
+              "mean": 0.03571428571428571,
+              "worst": -1
+            }
+          },
+          "mean": 11.964285714285714,
+          "negative": 2,
+          "orders": 25,
+          "positive": 7
+        }
+      },
+      "signs_vs_180": {
+        "360": {
+          "agree": 12,
+          "agreement": 0.5,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 14,
+          "informative_groups": 14,
+          "late_zero": 0,
+          "missing": 0,
+          "orders": 25,
+          "reverse": 13
+        },
+        "60": {
+          "agree": 5,
+          "agreement": 0.5714285714285714,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 14,
+          "informative_groups": 7,
+          "late_zero": 16,
+          "missing": 0,
+          "orders": 25,
+          "reverse": 4
+        },
+        "terminal": {
+          "agree": 1,
+          "agreement": 1.0,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 14,
+          "informative_groups": 1,
+          "late_zero": 17,
+          "missing": 7,
+          "orders": 25,
+          "reverse": 0
+        }
+      },
+      "terminal_bounds": {
+        "better": 0,
+        "equal": 17,
+        "groups": 16,
+        "lower": -0.1875,
+        "orders": 32,
+        "unresolved": 7,
+        "untouched": 7,
+        "upper": 0.125,
+        "worse": 1
+      }
+    },
+    "2v2": {
+      "coverage": {
+        "both_trained": 46,
+        "endpoints": {
+          "loss/loss": 29,
+          "loss/timeout": 2,
+          "loss/win": 1,
+          "timeout/loss": 1,
+          "timeout/timeout": 2,
+          "win/loss": 1,
+          "win/timeout": 1,
+          "win/win": 9
+        },
+        "enemy_spear": 7,
+        "intervention": 46,
+        "own_skirm": 13,
+        "profiles": {
+          "bow": {
+            "intervention": 31,
+            "scheduled": 32
+          },
+          "mixed": {
+            "intervention": 15,
+            "scheduled": 32
+          }
+        },
+        "seen_three_on_request": 56
+      },
+      "exchange": {
+        "180": {
+          "ci95": [
+            -9.274739583333334,
+            99.3981119791666
+          ],
+          "economy": {
+            "balance": {
+              "above": 27,
+              "below": 19,
+              "mean": 58.71844427083318,
+              "worst": -444.60249999999905
+            },
+            "disagreements": 46,
+            "groups": 16,
+            "produced_villagers": {
+              "above": 4,
+              "below": 3,
+              "mean": -0.015625,
+              "worst": -2
+            },
+            "rows": 46,
+            "villagers": {
+              "above": 13,
+              "below": 9,
+              "mean": 0.0625,
+              "worst": -6
+            }
+          },
+          "mean": 44.609375,
+          "negative": 18,
+          "orders": 46,
+          "positive": 26
+        },
+        "360": {
+          "ci95": [
+            -143.1416015625,
+            143.21907552083331
+          ],
+          "economy": {
+            "balance": {
+              "above": 23,
+              "below": 23,
+              "mean": -28.515377343750178,
+              "worst": -1599.644150000002
+            },
+            "disagreements": 46,
+            "groups": 16,
+            "produced_villagers": {
+              "above": 7,
+              "below": 10,
+              "mean": -0.296875,
+              "worst": -9
+            },
+            "rows": 46,
+            "villagers": {
+              "above": 17,
+              "below": 12,
+              "mean": 0.640625,
+              "worst": -10
+            }
+          },
+          "mean": 7.018229166666664,
+          "negative": 19,
+          "orders": 46,
+          "positive": 27
+        },
+        "60": {
+          "ci95": [
+            -1.4973958333333333,
+            7.891276041666663
+          ],
+          "economy": {
+            "balance": {
+              "above": 24,
+              "below": 5,
+              "mean": 11.933208854166702,
+              "worst": -9.333300000000236
+            },
+            "disagreements": 46,
+            "groups": 16,
+            "produced_villagers": {
+              "above": 1,
+              "below": 0,
+              "mean": 0.0625,
+              "worst": 0
+            },
+            "rows": 46,
+            "villagers": {
+              "above": 1,
+              "below": 1,
+              "mean": 0.03125,
+              "worst": -1
+            }
+          },
+          "mean": 2.96875,
+          "negative": 3,
+          "orders": 46,
+          "positive": 7
+        }
+      },
+      "signs_vs_180": {
+        "360": {
+          "agree": 30,
+          "agreement": 0.6979166666666666,
+          "both_zero": 0,
+          "early_zero": 2,
+          "groups": 16,
+          "informative_groups": 16,
+          "late_zero": 0,
+          "missing": 0,
+          "orders": 46,
+          "reverse": 14
+        },
+        "60": {
+          "agree": 6,
+          "agreement": 0.5,
+          "both_zero": 2,
+          "early_zero": 0,
+          "groups": 16,
+          "informative_groups": 8,
+          "late_zero": 34,
+          "missing": 0,
+          "orders": 46,
+          "reverse": 4
+        },
+        "terminal": {
+          "agree": 2,
+          "agreement": 1.0,
+          "both_zero": 2,
+          "early_zero": 0,
+          "groups": 16,
+          "informative_groups": 2,
+          "late_zero": 36,
+          "missing": 6,
+          "orders": 46,
+          "reverse": 0
+        }
+      },
+      "terminal_bounds": {
+        "better": 1,
+        "equal": 38,
+        "groups": 16,
+        "lower": -0.0625,
+        "orders": 64,
+        "unresolved": 6,
+        "untouched": 18,
+        "upper": 0.0625,
+        "worse": 1
+      }
+    }
+  },
+  "plan": "f396e434bdc72da2b9407cb4b3fbb0306a754a2e648fc63488fe66d80e6af434",
+  "schema": "ab.horizon.report.v1",
+  "scope": "reward audit only; fixed non-learning continuations, no training or release",
+  "seeds": [
+    758000,
+    758001,
+    758002,
+    758003,
+    758004,
+    758005,
+    758006,
+    758007,
+    758008,
+    758009,
+    758010,
+    758011,
+    758012,
+    758013,
+    758014,
+    758015
+  ],
+  "smoke": false
+}

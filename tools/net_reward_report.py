@@ -72,10 +72,10 @@ def stats(rows):
                 digest=sha256(bytes(r['order'] for r in rows)).hexdigest())
 
 
-def compare(evaluated, *, draws=2000, seed=76):
+def compare(evaluated, *, draws=2000, seed=76, proposed=PROPOSED, previous=BASELINE):
     """Paired by opening, never by trajectory. Use the prespecified primary, even if worse."""
-    primary = evaluated[PROPOSED]
-    controls = {k:v for k,v in evaluated.items() if k != PROPOSED}
+    primary = evaluated[proposed]
+    controls = {k:v for k,v in evaluated.items() if k != proposed}
     for control in controls.values():
         require(len(primary) == len(control) and
                 all((a['group'],a['family']) == (b['group'],b['family'])
@@ -89,13 +89,13 @@ def compare(evaluated, *, draws=2000, seed=76):
     for name, item in intervals.items():
         if item['ci95'][0] <= 0:
             problems.append('lower-bound:'+name)
-    for family, result in policy[PROPOSED]['families'].items():
+    for family, result in policy[proposed]['families'].items():
         for key in ('reference','workers'):
-            if result[key] < policy[BASELINE]['families'][family][key]:
+            if result[key] < policy[previous]['families'][family][key]:
                 problems.append(f'family:{family}:{key}')
     if diversity['all']['paths'] <= 1:
         problems.append('constant-policy')
-    return dict(proposed=PROPOSED, previous=BASELINE, policy=policy, ci95=intervals, draws=draws,
+    return dict(proposed=proposed, previous=previous, policy=policy, ci95=intervals, draws=draws,
                 bootstrap_seed=seed, diversity=diversity, problems=problems,
                 passed_numerical_checks=not problems, authority='none')
 

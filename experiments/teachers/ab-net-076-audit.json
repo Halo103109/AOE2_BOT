@@ -1,0 +1,1739 @@
+{
+  "interpretation": "diagnostic only; rank the complete paths using outcome access",
+  "methods": {
+    "capital108": {
+      "groups": {
+        "ambush": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 0,
+          "optimistic": 0.0,
+          "paths": 720,
+          "pessimistic": 0.0,
+          "production": {
+            "army_among_top": 0,
+            "army_can_be_best": 0,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 24,
+            "no_military_only_top": 24,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 0.0,
+          "rows": 24,
+          "ties": 24
+        },
+        "exposed": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 2,
+          "optimistic": 2.1738874999999998,
+          "paths": 1152,
+          "pessimistic": 2.1738874999999998,
+          "production": {
+            "army_among_top": 0,
+            "army_can_be_best": 1,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 23,
+            "no_military_only_top": 24,
+            "no_military_wrong_forced": 1,
+            "no_military_wrong_top": 1
+          },
+          "regret": 2.1738874999999998,
+          "rows": 24,
+          "ties": 24
+        },
+        "incursion": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 4,
+          "optimistic": 4.415,
+          "paths": 948,
+          "pessimistic": 4.415,
+          "production": {
+            "army_among_top": 9,
+            "army_can_be_best": 9,
+            "army_only_top": 9,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 15,
+            "no_military_can_be_best": 15,
+            "no_military_only_top": 15,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 4.415,
+          "rows": 24,
+          "ties": 11
+        },
+        "quiet": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 0,
+          "optimistic": 0.0,
+          "paths": 432,
+          "pessimistic": 0.0,
+          "production": {
+            "army_among_top": 0,
+            "army_can_be_best": 0,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 24,
+            "no_military_only_top": 24,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 0.0,
+          "rows": 24,
+          "ties": 0
+        },
+        "reserve": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 1,
+          "optimistic": 0.01333333333333305,
+          "paths": 432,
+          "pessimistic": 0.01333333333333305,
+          "production": {
+            "army_among_top": 24,
+            "army_can_be_best": 24,
+            "army_only_top": 24,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 0,
+            "no_military_can_be_best": 0,
+            "no_military_only_top": 0,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 0.01333333333333305,
+          "rows": 24,
+          "ties": 2
+        }
+      },
+      "overall": {
+        "ambiguous": 0,
+        "behaviors": {
+          "army_attack_attack": {
+            "available": 120,
+            "best": 3,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 2,
+            "worst_miss": 0
+          },
+          "army_attack_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_attack_protect": {
+            "available": 120,
+            "best": 18,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 1,
+            "top": 19,
+            "worst_miss": 0.3199999999999932
+          },
+          "army_attack_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_attack": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_protect": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_protect_attack": {
+            "available": 120,
+            "best": 14,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 12,
+            "worst_miss": 0
+          },
+          "army_protect_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_protect_protect": {
+            "available": 120,
+            "best": 2,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 1,
+            "top": 2,
+            "worst_miss": 0.9599999999999937
+          },
+          "army_protect_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_regroup_attack": {
+            "available": 120,
+            "best": 1,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 1,
+            "top": 2,
+            "worst_miss": 99.0
+          },
+          "army_regroup_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_regroup_protect": {
+            "available": 120,
+            "best": 1,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_regroup_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_attack": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_protect": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_attack": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_protect": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_regroup": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_attack": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_protect": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_attack": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_protect": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_regroup": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_attack_attack": {
+            "available": 40,
+            "best": 27,
+            "false_top": 3,
+            "miss_groups": 3,
+            "sole_false_top": 0,
+            "top": 30,
+            "worst_miss": 5.0
+          },
+          "worker_attack_idle": {
+            "available": 72,
+            "best": 12,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_attack_protect": {
+            "available": 40,
+            "best": 27,
+            "false_top": 4,
+            "miss_groups": 4,
+            "sole_false_top": 0,
+            "top": 31,
+            "worst_miss": 47.1733
+          },
+          "worker_attack_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_idle_attack": {
+            "available": 30,
+            "best": 2,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 1,
+            "worst_miss": 0
+          },
+          "worker_idle_idle": {
+            "available": 120,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          },
+          "worker_idle_protect": {
+            "available": 30,
+            "best": 2,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 1,
+            "worst_miss": 0
+          },
+          "worker_idle_regroup": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_protect_attack": {
+            "available": 40,
+            "best": 23,
+            "false_top": 2,
+            "miss_groups": 2,
+            "sole_false_top": 0,
+            "top": 23,
+            "worst_miss": 47.1733
+          },
+          "worker_protect_idle": {
+            "available": 72,
+            "best": 4,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_protect_protect": {
+            "available": 40,
+            "best": 17,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 0,
+            "top": 18,
+            "worst_miss": 5.0
+          },
+          "worker_protect_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_regroup_attack": {
+            "available": 72,
+            "best": 1,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 1,
+            "worst_miss": 0
+          },
+          "worker_regroup_idle": {
+            "available": 72,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          },
+          "worker_regroup_protect": {
+            "available": 72,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          },
+          "worker_regroup_regroup": {
+            "available": 72,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          }
+        },
+        "groups": 120,
+        "misses": 7,
+        "optimistic": 1.3204441666666666,
+        "paths": 3684,
+        "pessimistic": 1.3204441666666666,
+        "production": {
+          "army_among_top": 33,
+          "army_can_be_best": 34,
+          "army_only_top": 33,
+          "army_wrong_forced": 0,
+          "army_wrong_top": 0,
+          "no_military_among_top": 87,
+          "no_military_can_be_best": 86,
+          "no_military_only_top": 87,
+          "no_military_wrong_forced": 1,
+          "no_military_wrong_top": 1
+        },
+        "regret": 1.3204441666666666,
+        "rows": 120,
+        "ties": 61
+      }
+    },
+    "capital72": {
+      "groups": {
+        "ambush": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 0,
+          "optimistic": 0.0,
+          "paths": 720,
+          "pessimistic": 0.0,
+          "production": {
+            "army_among_top": 0,
+            "army_can_be_best": 0,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 24,
+            "no_military_only_top": 24,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 0.0,
+          "rows": 24,
+          "ties": 24
+        },
+        "exposed": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 3,
+          "optimistic": 2.4833333333333325,
+          "paths": 1152,
+          "pessimistic": 2.4833333333333325,
+          "production": {
+            "army_among_top": 0,
+            "army_can_be_best": 1,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 23,
+            "no_military_only_top": 24,
+            "no_military_wrong_forced": 1,
+            "no_military_wrong_top": 1
+          },
+          "regret": 2.4833333333333325,
+          "rows": 24,
+          "ties": 24
+        },
+        "incursion": {
+          "ambiguous": 1,
+          "groups": 24,
+          "misses": 7,
+          "optimistic": 19.407220833333334,
+          "paths": 948,
+          "pessimistic": 19.632220833333335,
+          "production": {
+            "army_among_top": 9,
+            "army_can_be_best": 9,
+            "army_only_top": 9,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 15,
+            "no_military_can_be_best": 15,
+            "no_military_only_top": 15,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 19.519720833333334,
+          "rows": 24,
+          "ties": 12
+        },
+        "quiet": {
+          "ambiguous": 0,
+          "groups": 24,
+          "misses": 0,
+          "optimistic": 0.0,
+          "paths": 432,
+          "pessimistic": 0.0,
+          "production": {
+            "army_among_top": 0,
+            "army_can_be_best": 0,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 24,
+            "no_military_only_top": 24,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 0.0,
+          "rows": 24,
+          "ties": 0
+        },
+        "reserve": {
+          "ambiguous": 4,
+          "groups": 24,
+          "misses": 12,
+          "optimistic": 0.46083333333333226,
+          "paths": 432,
+          "pessimistic": 0.793333333333333,
+          "production": {
+            "army_among_top": 24,
+            "army_can_be_best": 24,
+            "army_only_top": 24,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 0,
+            "no_military_can_be_best": 0,
+            "no_military_only_top": 0,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 0.6479166666666659,
+          "rows": 24,
+          "ties": 8
+        }
+      },
+      "overall": {
+        "ambiguous": 5,
+        "behaviors": {
+          "army_attack_attack": {
+            "available": 120,
+            "best": 3,
+            "false_top": 6,
+            "miss_groups": 6,
+            "sole_false_top": 0,
+            "top": 8,
+            "worst_miss": 3.240000000000009
+          },
+          "army_attack_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_attack_protect": {
+            "available": 120,
+            "best": 18,
+            "false_top": 4,
+            "miss_groups": 4,
+            "sole_false_top": 1,
+            "top": 10,
+            "worst_miss": 5.399999999999999
+          },
+          "army_attack_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_attack": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_protect": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_idle_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_protect_attack": {
+            "available": 120,
+            "best": 14,
+            "false_top": 11,
+            "miss_groups": 11,
+            "sole_false_top": 7,
+            "top": 21,
+            "worst_miss": 3.0
+          },
+          "army_protect_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_protect_protect": {
+            "available": 120,
+            "best": 2,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 1,
+            "top": 1,
+            "worst_miss": 0.9599999999999937
+          },
+          "army_protect_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_regroup_attack": {
+            "available": 120,
+            "best": 1,
+            "false_top": 2,
+            "miss_groups": 2,
+            "sole_false_top": 2,
+            "top": 3,
+            "worst_miss": 194.48
+          },
+          "army_regroup_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "army_regroup_protect": {
+            "available": 120,
+            "best": 1,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 1,
+            "top": 1,
+            "worst_miss": 156.0
+          },
+          "army_regroup_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_attack": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_protect": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_attack_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_attack": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_protect": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_idle_regroup": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_attack": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_protect": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_attack": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_protect": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_regroup_regroup": {
+            "available": 72,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_attack_attack": {
+            "available": 40,
+            "best": 27,
+            "false_top": 4,
+            "miss_groups": 4,
+            "sole_false_top": 0,
+            "top": 31,
+            "worst_miss": 9.333300000000008
+          },
+          "worker_attack_idle": {
+            "available": 72,
+            "best": 12,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_attack_protect": {
+            "available": 40,
+            "best": 27,
+            "false_top": 6,
+            "miss_groups": 6,
+            "sole_false_top": 0,
+            "top": 32,
+            "worst_miss": 47.1733
+          },
+          "worker_attack_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_idle_attack": {
+            "available": 30,
+            "best": 2,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_idle_idle": {
+            "available": 120,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          },
+          "worker_idle_protect": {
+            "available": 30,
+            "best": 2,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_idle_regroup": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_protect_attack": {
+            "available": 40,
+            "best": 23,
+            "false_top": 3,
+            "miss_groups": 3,
+            "sole_false_top": 0,
+            "top": 22,
+            "worst_miss": 47.1733
+          },
+          "worker_protect_idle": {
+            "available": 72,
+            "best": 4,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_protect_protect": {
+            "available": 40,
+            "best": 17,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 0,
+            "top": 18,
+            "worst_miss": 5.0
+          },
+          "worker_protect_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_regroup_attack": {
+            "available": 72,
+            "best": 1,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 1,
+            "worst_miss": 0
+          },
+          "worker_regroup_idle": {
+            "available": 72,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          },
+          "worker_regroup_protect": {
+            "available": 72,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          },
+          "worker_regroup_regroup": {
+            "available": 72,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          }
+        },
+        "groups": 120,
+        "misses": 22,
+        "optimistic": 4.4702775,
+        "paths": 3684,
+        "pessimistic": 4.581777499999999,
+        "production": {
+          "army_among_top": 33,
+          "army_can_be_best": 34,
+          "army_only_top": 33,
+          "army_wrong_forced": 0,
+          "army_wrong_top": 0,
+          "no_military_among_top": 87,
+          "no_military_can_be_best": 86,
+          "no_military_only_top": 87,
+          "no_military_wrong_forced": 1,
+          "no_military_wrong_top": 1
+        },
+        "regret": 4.530194166666666,
+        "rows": 120,
+        "ties": 68
+      }
+    },
+    "loss72": {
+      "groups": {
+        "ambush": {
+          "ambiguous": 24,
+          "groups": 24,
+          "misses": 0,
+          "optimistic": 0.0,
+          "paths": 720,
+          "pessimistic": 22.0,
+          "production": {
+            "army_among_top": 24,
+            "army_can_be_best": 0,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 24,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 24,
+            "no_military_only_top": 0,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 14.666666666666666,
+          "rows": 24,
+          "ties": 24
+        },
+        "exposed": {
+          "ambiguous": 24,
+          "groups": 24,
+          "misses": 0,
+          "optimistic": 0.0,
+          "paths": 1152,
+          "pessimistic": 66.82277916666668,
+          "production": {
+            "army_among_top": 24,
+            "army_can_be_best": 1,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 23,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 23,
+            "no_military_only_top": 0,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 1
+          },
+          "regret": 28.38114393518519,
+          "rows": 24,
+          "ties": 24
+        },
+        "incursion": {
+          "ambiguous": 22,
+          "groups": 24,
+          "misses": 5,
+          "optimistic": 29.393333333333334,
+          "paths": 948,
+          "pessimistic": 70.245,
+          "production": {
+            "army_among_top": 24,
+            "army_can_be_best": 9,
+            "army_only_top": 9,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 15,
+            "no_military_among_top": 15,
+            "no_military_can_be_best": 15,
+            "no_military_only_top": 0,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 51.535325,
+          "rows": 24,
+          "ties": 22
+        },
+        "quiet": {
+          "ambiguous": 24,
+          "groups": 24,
+          "misses": 0,
+          "optimistic": 0.0,
+          "paths": 432,
+          "pessimistic": 22.0,
+          "production": {
+            "army_among_top": 24,
+            "army_can_be_best": 0,
+            "army_only_top": 0,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 24,
+            "no_military_among_top": 24,
+            "no_military_can_be_best": 24,
+            "no_military_only_top": 0,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 20.428571428571427,
+          "rows": 24,
+          "ties": 24
+        },
+        "reserve": {
+          "ambiguous": 20,
+          "groups": 24,
+          "misses": 8,
+          "optimistic": 0.39000000000000057,
+          "paths": 432,
+          "pessimistic": 4.223333333333335,
+          "production": {
+            "army_among_top": 24,
+            "army_can_be_best": 24,
+            "army_only_top": 24,
+            "army_wrong_forced": 0,
+            "army_wrong_top": 0,
+            "no_military_among_top": 0,
+            "no_military_can_be_best": 0,
+            "no_military_only_top": 0,
+            "no_military_wrong_forced": 0,
+            "no_military_wrong_top": 0
+          },
+          "regret": 2.042472222222223,
+          "rows": 24,
+          "ties": 21
+        }
+      },
+      "overall": {
+        "ambiguous": 114,
+        "behaviors": {
+          "army_attack_attack": {
+            "available": 120,
+            "best": 3,
+            "false_top": 54,
+            "miss_groups": 54,
+            "sole_false_top": 0,
+            "top": 57,
+            "worst_miss": 31.33330000000001
+          },
+          "army_attack_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 52,
+            "miss_groups": 52,
+            "sole_false_top": 0,
+            "top": 52,
+            "worst_miss": 40.72
+          },
+          "army_attack_protect": {
+            "available": 120,
+            "best": 18,
+            "false_top": 71,
+            "miss_groups": 71,
+            "sole_false_top": 0,
+            "top": 81,
+            "worst_miss": 69.1733
+          },
+          "army_attack_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 52,
+            "miss_groups": 52,
+            "sole_false_top": 0,
+            "top": 52,
+            "worst_miss": 53.17330000000001
+          },
+          "army_idle_attack": {
+            "available": 120,
+            "best": 0,
+            "false_top": 18,
+            "miss_groups": 18,
+            "sole_false_top": 0,
+            "top": 18,
+            "worst_miss": 103.01330000000002
+          },
+          "army_idle_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 24,
+            "miss_groups": 24,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 22.0
+          },
+          "army_idle_protect": {
+            "available": 120,
+            "best": 0,
+            "false_top": 42,
+            "miss_groups": 42,
+            "sole_false_top": 0,
+            "top": 42,
+            "worst_miss": 109.13330000000002
+          },
+          "army_idle_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 24,
+            "miss_groups": 24,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 22.0
+          },
+          "army_protect_attack": {
+            "available": 120,
+            "best": 14,
+            "false_top": 52,
+            "miss_groups": 52,
+            "sole_false_top": 3,
+            "top": 62,
+            "worst_miss": 78.0
+          },
+          "army_protect_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 47,
+            "miss_groups": 47,
+            "sole_false_top": 0,
+            "top": 47,
+            "worst_miss": 108.0
+          },
+          "army_protect_protect": {
+            "available": 120,
+            "best": 2,
+            "false_top": 67,
+            "miss_groups": 67,
+            "sole_false_top": 0,
+            "top": 67,
+            "worst_miss": 108.0
+          },
+          "army_protect_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 47,
+            "miss_groups": 47,
+            "sole_false_top": 0,
+            "top": 47,
+            "worst_miss": 108.0
+          },
+          "army_regroup_attack": {
+            "available": 120,
+            "best": 1,
+            "false_top": 13,
+            "miss_groups": 13,
+            "sole_false_top": 1,
+            "top": 14,
+            "worst_miss": 210.5
+          },
+          "army_regroup_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 49,
+            "miss_groups": 49,
+            "sole_false_top": 0,
+            "top": 49,
+            "worst_miss": 62.33339999999998
+          },
+          "army_regroup_protect": {
+            "available": 120,
+            "best": 1,
+            "false_top": 58,
+            "miss_groups": 58,
+            "sole_false_top": 1,
+            "top": 59,
+            "worst_miss": 252.29330000000002
+          },
+          "army_regroup_regroup": {
+            "available": 120,
+            "best": 0,
+            "false_top": 49,
+            "miss_groups": 49,
+            "sole_false_top": 0,
+            "top": 49,
+            "worst_miss": 62.33339999999998
+          },
+          "save_attack_attack": {
+            "available": 40,
+            "best": 0,
+            "false_top": 33,
+            "miss_groups": 33,
+            "sole_false_top": 0,
+            "top": 33,
+            "worst_miss": 31.33330000000001
+          },
+          "save_attack_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 28,
+            "miss_groups": 28,
+            "sole_false_top": 0,
+            "top": 28,
+            "worst_miss": 40.72
+          },
+          "save_attack_protect": {
+            "available": 40,
+            "best": 0,
+            "false_top": 39,
+            "miss_groups": 39,
+            "sole_false_top": 0,
+            "top": 39,
+            "worst_miss": 69.1733
+          },
+          "save_attack_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 28,
+            "miss_groups": 28,
+            "sole_false_top": 0,
+            "top": 28,
+            "worst_miss": 53.17330000000001
+          },
+          "save_idle_attack": {
+            "available": 30,
+            "best": 0,
+            "false_top": 18,
+            "miss_groups": 18,
+            "sole_false_top": 0,
+            "top": 18,
+            "worst_miss": 109.13330000000002
+          },
+          "save_idle_idle": {
+            "available": 120,
+            "best": 0,
+            "false_top": 24,
+            "miss_groups": 24,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 22.0
+          },
+          "save_idle_protect": {
+            "available": 30,
+            "best": 0,
+            "false_top": 18,
+            "miss_groups": 18,
+            "sole_false_top": 0,
+            "top": 18,
+            "worst_miss": 109.13330000000002
+          },
+          "save_idle_regroup": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "save_protect_attack": {
+            "available": 40,
+            "best": 0,
+            "false_top": 34,
+            "miss_groups": 34,
+            "sole_false_top": 0,
+            "top": 34,
+            "worst_miss": 78.0
+          },
+          "save_protect_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 23,
+            "miss_groups": 23,
+            "sole_false_top": 0,
+            "top": 23,
+            "worst_miss": 108.0
+          },
+          "save_protect_protect": {
+            "available": 40,
+            "best": 0,
+            "false_top": 28,
+            "miss_groups": 28,
+            "sole_false_top": 0,
+            "top": 28,
+            "worst_miss": 108.0
+          },
+          "save_protect_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 23,
+            "miss_groups": 23,
+            "sole_false_top": 0,
+            "top": 23,
+            "worst_miss": 108.0
+          },
+          "save_regroup_attack": {
+            "available": 72,
+            "best": 0,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 0,
+            "top": 1,
+            "worst_miss": 32.33339999999998
+          },
+          "save_regroup_idle": {
+            "available": 72,
+            "best": 0,
+            "false_top": 25,
+            "miss_groups": 25,
+            "sole_false_top": 0,
+            "top": 25,
+            "worst_miss": 62.33339999999998
+          },
+          "save_regroup_protect": {
+            "available": 72,
+            "best": 0,
+            "false_top": 25,
+            "miss_groups": 25,
+            "sole_false_top": 0,
+            "top": 25,
+            "worst_miss": 62.33339999999998
+          },
+          "save_regroup_regroup": {
+            "available": 72,
+            "best": 0,
+            "false_top": 25,
+            "miss_groups": 25,
+            "sole_false_top": 0,
+            "top": 25,
+            "worst_miss": 62.33339999999998
+          },
+          "worker_attack_attack": {
+            "available": 40,
+            "best": 27,
+            "false_top": 6,
+            "miss_groups": 6,
+            "sole_false_top": 0,
+            "top": 33,
+            "worst_miss": 9.333300000000008
+          },
+          "worker_attack_idle": {
+            "available": 72,
+            "best": 12,
+            "false_top": 16,
+            "miss_groups": 16,
+            "sole_false_top": 0,
+            "top": 28,
+            "worst_miss": 18.72
+          },
+          "worker_attack_protect": {
+            "available": 40,
+            "best": 27,
+            "false_top": 12,
+            "miss_groups": 12,
+            "sole_false_top": 0,
+            "top": 39,
+            "worst_miss": 47.1733
+          },
+          "worker_attack_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 28,
+            "miss_groups": 28,
+            "sole_false_top": 0,
+            "top": 28,
+            "worst_miss": 31.173300000000012
+          },
+          "worker_idle_attack": {
+            "available": 30,
+            "best": 2,
+            "false_top": 16,
+            "miss_groups": 16,
+            "sole_false_top": 0,
+            "top": 18,
+            "worst_miss": 87.13330000000002
+          },
+          "worker_idle_idle": {
+            "available": 120,
+            "best": 24,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 24,
+            "worst_miss": 0
+          },
+          "worker_idle_protect": {
+            "available": 30,
+            "best": 2,
+            "false_top": 16,
+            "miss_groups": 16,
+            "sole_false_top": 0,
+            "top": 18,
+            "worst_miss": 87.13330000000002
+          },
+          "worker_idle_regroup": {
+            "available": 30,
+            "best": 0,
+            "false_top": 0,
+            "miss_groups": 0,
+            "sole_false_top": 0,
+            "top": 0,
+            "worst_miss": 0
+          },
+          "worker_protect_attack": {
+            "available": 40,
+            "best": 23,
+            "false_top": 11,
+            "miss_groups": 11,
+            "sole_false_top": 0,
+            "top": 34,
+            "worst_miss": 56.00000000000001
+          },
+          "worker_protect_idle": {
+            "available": 72,
+            "best": 4,
+            "false_top": 19,
+            "miss_groups": 19,
+            "sole_false_top": 0,
+            "top": 23,
+            "worst_miss": 86.0
+          },
+          "worker_protect_protect": {
+            "available": 40,
+            "best": 17,
+            "false_top": 11,
+            "miss_groups": 11,
+            "sole_false_top": 0,
+            "top": 28,
+            "worst_miss": 86.0
+          },
+          "worker_protect_regroup": {
+            "available": 40,
+            "best": 0,
+            "false_top": 23,
+            "miss_groups": 23,
+            "sole_false_top": 0,
+            "top": 23,
+            "worst_miss": 86.0
+          },
+          "worker_regroup_attack": {
+            "available": 72,
+            "best": 1,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 0,
+            "top": 1,
+            "worst_miss": 10.333399999999983
+          },
+          "worker_regroup_idle": {
+            "available": 72,
+            "best": 24,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 0,
+            "top": 25,
+            "worst_miss": 40.33339999999998
+          },
+          "worker_regroup_protect": {
+            "available": 72,
+            "best": 24,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 0,
+            "top": 25,
+            "worst_miss": 40.33339999999998
+          },
+          "worker_regroup_regroup": {
+            "available": 72,
+            "best": 24,
+            "false_top": 1,
+            "miss_groups": 1,
+            "sole_false_top": 0,
+            "top": 25,
+            "worst_miss": 40.33339999999998
+          }
+        },
+        "groups": 120,
+        "misses": 13,
+        "optimistic": 5.956666666666667,
+        "paths": 3684,
+        "pessimistic": 37.0582225,
+        "production": {
+          "army_among_top": 120,
+          "army_can_be_best": 34,
+          "army_only_top": 33,
+          "army_wrong_forced": 0,
+          "army_wrong_top": 86,
+          "no_military_among_top": 87,
+          "no_military_can_be_best": 86,
+          "no_military_only_top": 0,
+          "no_military_wrong_forced": 0,
+          "no_military_wrong_top": 1
+        },
+        "regret": 23.410835850529104,
+        "rows": 120,
+        "ties": 115
+      }
+    }
+  },
+  "reference": "change in paired capital after 144s, not an in-game outcome",
+  "schema": "ab.reward.audit.v1",
+  "source": {
+    "index": "9158e5549ffa5e2bc392c4c7b7b967fdf9ceeacc08443dc2c20510eb33dce647",
+    "plan": "6b3855e05acc9f2bc314e94ec529750b20701cb79043be5155c86e8c17493d7c"
+  }
+}
