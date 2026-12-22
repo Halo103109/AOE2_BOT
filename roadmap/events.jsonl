@@ -318,3 +318,4 @@
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "接入对象类别、工人身份、显式侦察、集结、建造接近与压缩回执。五分钟后仍有空选区及未映射请求，延长检查遇到撤退指令缺口。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "等量食物拆分对照，K 和 Core 的五分钟食物交付从 149 升至 363，统计五席各自变化。暂不按开局数值排名，下一步查受控建造。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "撤退接通，稀疏目标查询优化后 755 秒逐秒对照一致。延长到约 21 至 24 分钟两种布局均停在官方弹道目标查询。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "核对六种席位配置共 15 份已展开程序。官方仍有围墙、城门及一处 XS 依赖缺口。定向撤退和组队进贡有合成用例，实际触发与行为校准另验。", "evidence": "docs/host-opening.md"}

@@ -1,0 +1,376 @@
+{
+  "samples": {
+    "core-immortal": {
+      "scanned_ticks": 0,
+      "seats": {
+        "1": {
+          "counts_sha256": "ba86c6fea232d11cc2d2cbfeed85cddad0c19e34c297b978f57f89b6131a6d37",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 64348,
+          "rules": 8715,
+          "sample": "core060",
+          "script": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+          "signatures": 149,
+          "xs_targets": 0
+        },
+        "2": {
+          "counts_sha256": "5fa7fa625e321ec9b339370ff607fd849dc70cb53fb5f6b982cc3c36a5ef9b56",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 69461,
+          "rules": 9736,
+          "sample": "mirror010f",
+          "script": "ff412faaab922dd348c5cc547275a002388992fb896b33e4495e7f9db136b42f",
+          "signatures": 150,
+          "xs_targets": 0
+        }
+      },
+      "teams": [
+        null,
+        null
+      ]
+    },
+    "four": {
+      "scanned_ticks": 0,
+      "seats": {
+        "1": {
+          "counts_sha256": "7efc12d32c90a5d050d9bf6b36ab54fece0cc28770c1c7f3ab79447f2aeaa1a7",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 67443,
+          "rules": 9254,
+          "sample": "net075",
+          "script": "e47a15bd64aa9f943234f3da32d731ba5ce1673110f9858ca8c0ae6eaf720fb7",
+          "signatures": 152,
+          "xs_targets": 15
+        },
+        "2": {
+          "counts_sha256": "d3a004925f018d6f3147a44a5104c985d830ad5245035361774efd9da9605a38",
+          "denied_resource_actions": 4,
+          "gaps": [],
+          "references": 52775,
+          "rules": 8619,
+          "sample": "rehoboam180k",
+          "script": "80e0cf7f07cf9c0861c7c6e24c6a3225a937e9f9b1a97fe7f30d9b349819f59d",
+          "signatures": 180,
+          "xs_targets": 0
+        },
+        "3": {
+          "counts_sha256": "5fa7fa625e321ec9b339370ff607fd849dc70cb53fb5f6b982cc3c36a5ef9b56",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 69461,
+          "rules": 9736,
+          "sample": "mirror010f",
+          "script": "b5f4f5cf3d165ec2d0769c58cd1b2fa534f842dda3cceed184004970bc09fa90",
+          "signatures": 150,
+          "xs_targets": 0
+        },
+        "4": {
+          "counts_sha256": "ee3005bf7499a2e95cb80829f83614d10794807558dbc5a0dc946b734aa6871e",
+          "denied_resource_actions": 0,
+          "gaps": [
+            {
+              "count": 1,
+              "first_rule": 1858,
+              "operation": "xs-script-call",
+              "reason": "unresolved XS",
+              "side": "action"
+            },
+            {
+              "count": 2,
+              "first_rule": 5377,
+              "operation": "can-build-wall",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5380,
+              "operation": "can-build-gate",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5380,
+              "operation": "build-gate",
+              "reason": "missing handler",
+              "side": "action"
+            },
+            {
+              "count": 1,
+              "first_rule": 5381,
+              "operation": "build-wall",
+              "reason": "missing handler",
+              "side": "action"
+            }
+          ],
+          "references": 55220,
+          "rules": 6599,
+          "sample": "official",
+          "script": "5c856e4032d9adcad32e3712834c8361b3f4bb1596b22fc8c916e3819aaf53cc",
+          "signatures": 276,
+          "xs_targets": 5
+        }
+      },
+      "teams": [
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    "four-core": {
+      "scanned_ticks": 0,
+      "seats": {
+        "1": {
+          "counts_sha256": "8b373e2dec514c1e827e5c4b0a05142eab6f4ed1f3f3bb59ce4f2ea87d94c803",
+          "denied_resource_actions": 0,
+          "gaps": [
+            {
+              "count": 1,
+              "first_rule": 1858,
+              "operation": "xs-script-call",
+              "reason": "unresolved XS",
+              "side": "action"
+            },
+            {
+              "count": 2,
+              "first_rule": 5377,
+              "operation": "can-build-wall",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5380,
+              "operation": "can-build-gate",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5380,
+              "operation": "build-gate",
+              "reason": "missing handler",
+              "side": "action"
+            },
+            {
+              "count": 1,
+              "first_rule": 5381,
+              "operation": "build-wall",
+              "reason": "missing handler",
+              "side": "action"
+            }
+          ],
+          "references": 55211,
+          "rules": 6598,
+          "sample": "official",
+          "script": "ac434d31706cab4a094aded2ed535b6487d692348d2420e23f5f46ca45f08f99",
+          "signatures": 275,
+          "xs_targets": 5
+        },
+        "2": {
+          "counts_sha256": "ba86c6fea232d11cc2d2cbfeed85cddad0c19e34c297b978f57f89b6131a6d37",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 64348,
+          "rules": 8715,
+          "sample": "core060",
+          "script": "06fa9320c93829c8165554afd7e9efcfc7e8ed71df386d0f0f79c4132bd3611c",
+          "signatures": 149,
+          "xs_targets": 0
+        },
+        "3": {
+          "counts_sha256": "5fa7fa625e321ec9b339370ff607fd849dc70cb53fb5f6b982cc3c36a5ef9b56",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 69461,
+          "rules": 9736,
+          "sample": "mirror010f",
+          "script": "b5f4f5cf3d165ec2d0769c58cd1b2fa534f842dda3cceed184004970bc09fa90",
+          "signatures": 150,
+          "xs_targets": 0
+        },
+        "4": {
+          "counts_sha256": "d3a004925f018d6f3147a44a5104c985d830ad5245035361774efd9da9605a38",
+          "denied_resource_actions": 4,
+          "gaps": [],
+          "references": 52775,
+          "rules": 8619,
+          "sample": "rehoboam180k",
+          "script": "da7e15c53f2dea0cf4bc71fdacdd8d1829e3deab8586f06941d0e2291a077cad",
+          "signatures": 180,
+          "xs_targets": 0
+        }
+      },
+      "teams": [
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "k-official": {
+      "scanned_ticks": 0,
+      "seats": {
+        "1": {
+          "counts_sha256": "7efc12d32c90a5d050d9bf6b36ab54fece0cc28770c1c7f3ab79447f2aeaa1a7",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 67443,
+          "rules": 9254,
+          "sample": "net075",
+          "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+          "signatures": 152,
+          "xs_targets": 15
+        },
+        "2": {
+          "counts_sha256": "a407b9a0d0475bc8c90ec78e1d0c37ffda10e9cd250c4aef898fdfcd5b9c26e8",
+          "denied_resource_actions": 0,
+          "gaps": [
+            {
+              "count": 1,
+              "first_rule": 1797,
+              "operation": "xs-script-call",
+              "reason": "unresolved XS",
+              "side": "action"
+            },
+            {
+              "count": 2,
+              "first_rule": 5303,
+              "operation": "can-build-wall",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5306,
+              "operation": "can-build-gate",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5306,
+              "operation": "build-gate",
+              "reason": "missing handler",
+              "side": "action"
+            },
+            {
+              "count": 1,
+              "first_rule": 5307,
+              "operation": "build-wall",
+              "reason": "missing handler",
+              "side": "action"
+            }
+          ],
+          "references": 54661,
+          "rules": 6525,
+          "sample": "official",
+          "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+          "signatures": 276,
+          "xs_targets": 5
+        }
+      },
+      "teams": [
+        null,
+        null
+      ]
+    },
+    "manual": {
+      "scanned_ticks": 0,
+      "seats": {
+        "3": {
+          "counts_sha256": "ba86c6fea232d11cc2d2cbfeed85cddad0c19e34c297b978f57f89b6131a6d37",
+          "denied_resource_actions": 0,
+          "gaps": [],
+          "references": 64348,
+          "rules": 8715,
+          "sample": "core060",
+          "script": "171913f66b7318138166352ba9ed806163ae32e6bbb396cb4d1da35ec10c25af",
+          "signatures": 149,
+          "xs_targets": 0
+        }
+      },
+      "teams": [
+        1,
+        1,
+        2
+      ]
+    },
+    "rehoboam-official": {
+      "scanned_ticks": 0,
+      "seats": {
+        "1": {
+          "counts_sha256": "4b7254b93db5c9b575a37c835ed2bfe6c37a3264c64244d574caba25d8d9de5f",
+          "denied_resource_actions": 4,
+          "gaps": [],
+          "references": 52680,
+          "rules": 8610,
+          "sample": "rehoboam180k",
+          "script": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+          "signatures": 180,
+          "xs_targets": 0
+        },
+        "2": {
+          "counts_sha256": "a407b9a0d0475bc8c90ec78e1d0c37ffda10e9cd250c4aef898fdfcd5b9c26e8",
+          "denied_resource_actions": 0,
+          "gaps": [
+            {
+              "count": 1,
+              "first_rule": 1797,
+              "operation": "xs-script-call",
+              "reason": "unresolved XS",
+              "side": "action"
+            },
+            {
+              "count": 2,
+              "first_rule": 5303,
+              "operation": "can-build-wall",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5306,
+              "operation": "can-build-gate",
+              "reason": "missing handler",
+              "side": "fact"
+            },
+            {
+              "count": 1,
+              "first_rule": 5306,
+              "operation": "build-gate",
+              "reason": "missing handler",
+              "side": "action"
+            },
+            {
+              "count": 1,
+              "first_rule": 5307,
+              "operation": "build-wall",
+              "reason": "missing handler",
+              "side": "action"
+            }
+          ],
+          "references": 54661,
+          "rules": 6525,
+          "sample": "official",
+          "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+          "signatures": 276,
+          "xs_targets": 5
+        }
+      },
+      "teams": [
+        null,
+        null
+      ]
+    }
+  },
+  "samples_sha256": "95d605cfe3f3d26da4553b964054bfcdd10ec60606ed7531b49dcf341ef7348a",
+  "schema": "ab.host.preflight.v1",
+  "static_only": true,
+  "training_eligible": false
+}
