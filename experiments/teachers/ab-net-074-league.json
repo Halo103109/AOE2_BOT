@@ -1,0 +1,816 @@
+{
+  "contrasts": {
+    "ci_method": "cluster_percentile_bootstrap_95",
+    "convention": "first arm - second arm",
+    "draws": 2000,
+    "modes": {
+      "1v1": {
+        "arms": {
+          "net": {
+            "blockers": {
+              "composition": 51,
+              "cooldown": 18,
+              "mass": 256,
+              "pressure": 258,
+              "unavailable": 2,
+              "wood": 15
+            },
+            "changed": 23,
+            "completed": 23,
+            "draws": 0,
+            "losses": 0,
+            "matches": 32,
+            "matches_changed": 16,
+            "mean_balance": -279.20399062500013,
+            "mean_utility": -127.5,
+            "no_opportunity": 16,
+            "opportunities": 23,
+            "orders": 374,
+            "timeouts": 32,
+            "wins": 0
+          },
+          "off": {
+            "blockers": {
+              "composition": 34,
+              "mass": 258,
+              "pressure": 256,
+              "wood": 15
+            },
+            "changed": 0,
+            "completed": 0,
+            "draws": 0,
+            "losses": 0,
+            "matches": 32,
+            "matches_changed": 0,
+            "mean_balance": -402.03352500000005,
+            "mean_utility": -79.53125,
+            "no_opportunity": 16,
+            "opportunities": 26,
+            "orders": 374,
+            "timeouts": 32,
+            "wins": 0
+          },
+          "rule": {
+            "blockers": {
+              "composition": 51,
+              "cooldown": 18,
+              "mass": 256,
+              "pressure": 258,
+              "unavailable": 2,
+              "wood": 15
+            },
+            "changed": 23,
+            "completed": 23,
+            "draws": 0,
+            "losses": 0,
+            "matches": 32,
+            "matches_changed": 16,
+            "mean_balance": -279.20399062500013,
+            "mean_utility": -127.5,
+            "no_opportunity": 16,
+            "opportunities": 23,
+            "orders": 374,
+            "timeouts": 32,
+            "wins": 0
+          }
+        },
+        "blocks": 32,
+        "clusters": 16,
+        "contrasts": {
+          "net-off": {
+            "balance_delta": 122.82953437499992,
+            "diagnostic": {
+              "delta": "b - a",
+              "diagnostic_only": true,
+              "diverged": 16,
+              "horizons": [
+                {
+                  "horizon_s": 60,
+                  "max_delay_s": 60.0,
+                  "mean_delta": {
+                    "civilian_population": 0.0,
+                    "military_population": 0.0,
+                    "villagers_created": 0.0
+                  },
+                  "min_delay_s": 3.0,
+                  "missing": 0,
+                  "samples": 16
+                },
+                {
+                  "horizon_s": 120,
+                  "max_delay_s": 120.0,
+                  "mean_delta": {
+                    "civilian_population": -0.0625,
+                    "military_population": 0.5625,
+                    "villagers_created": -0.0625
+                  },
+                  "min_delay_s": 63.0,
+                  "missing": 0,
+                  "samples": 16
+                },
+                {
+                  "horizon_s": 240,
+                  "max_delay_s": 240.0,
+                  "mean_delta": {
+                    "civilian_population": -0.5,
+                    "military_population": 0.625,
+                    "villagers_created": -0.125
+                  },
+                  "min_delay_s": 183.0,
+                  "missing": 0,
+                  "samples": 16
+                }
+              ],
+              "max_lag_s": 60,
+              "no_divergence": 16,
+              "pairs": 32,
+              "scope": "post_divergence_subset_only"
+            },
+            "differing_blocks": 16,
+            "no_different_order": false,
+            "outcome_ci95": [
+              0.0,
+              0.0
+            ],
+            "outcome_mean": 0.0,
+            "utility_ci95": [
+              -593.02734375,
+              407.24609374999966
+            ],
+            "utility_mean": -47.96875
+          },
+          "net-rule": {
+            "balance_delta": 0.0,
+            "diagnostic": {
+              "delta": "b - a",
+              "diagnostic_only": true,
+              "diverged": 0,
+              "horizons": [
+                {
+                  "horizon_s": 60,
+                  "max_delay_s": null,
+                  "mean_delta": {
+                    "civilian_population": null,
+                    "military_population": null,
+                    "villagers_created": null
+                  },
+                  "min_delay_s": null,
+                  "missing": 0,
+                  "samples": 0
+                },
+                {
+                  "horizon_s": 120,
+                  "max_delay_s": null,
+                  "mean_delta": {
+                    "civilian_population": null,
+                    "military_population": null,
+                    "villagers_created": null
+                  },
+                  "min_delay_s": null,
+                  "missing": 0,
+                  "samples": 0
+                },
+                {
+                  "horizon_s": 240,
+                  "max_delay_s": null,
+                  "mean_delta": {
+                    "civilian_population": null,
+                    "military_population": null,
+                    "villagers_created": null
+                  },
+                  "min_delay_s": null,
+                  "missing": 0,
+                  "samples": 0
+                }
+              ],
+              "max_lag_s": 60,
+              "no_divergence": 32,
+              "pairs": 32,
+              "scope": "post_divergence_subset_only"
+            },
+            "differing_blocks": 0,
+            "no_different_order": true,
+            "outcome_ci95": [
+              0.0,
+              0.0
+            ],
+            "outcome_mean": 0.0,
+            "utility_ci95": [
+              0.0,
+              0.0
+            ],
+            "utility_mean": 0.0
+          },
+          "rule-off": {
+            "balance_delta": 122.82953437499992,
+            "diagnostic": {
+              "delta": "b - a",
+              "diagnostic_only": true,
+              "diverged": 16,
+              "horizons": [
+                {
+                  "horizon_s": 60,
+                  "max_delay_s": 60.0,
+                  "mean_delta": {
+                    "civilian_population": 0.0,
+                    "military_population": 0.0,
+                    "villagers_created": 0.0
+                  },
+                  "min_delay_s": 3.0,
+                  "missing": 0,
+                  "samples": 16
+                },
+                {
+                  "horizon_s": 120,
+                  "max_delay_s": 120.0,
+                  "mean_delta": {
+                    "civilian_population": -0.0625,
+                    "military_population": 0.5625,
+                    "villagers_created": -0.0625
+                  },
+                  "min_delay_s": 63.0,
+                  "missing": 0,
+                  "samples": 16
+                },
+                {
+                  "horizon_s": 240,
+                  "max_delay_s": 240.0,
+                  "mean_delta": {
+                    "civilian_population": -0.5,
+                    "military_population": 0.625,
+                    "villagers_created": -0.125
+                  },
+                  "min_delay_s": 183.0,
+                  "missing": 0,
+                  "samples": 16
+                }
+              ],
+              "max_lag_s": 60,
+              "no_divergence": 16,
+              "pairs": 32,
+              "scope": "post_divergence_subset_only"
+            },
+            "differing_blocks": 16,
+            "no_different_order": false,
+            "outcome_ci95": [
+              0.0,
+              0.0
+            ],
+            "outcome_mean": 0.0,
+            "utility_ci95": [
+              -593.02734375,
+              407.24609374999966
+            ],
+            "utility_mean": -47.96875
+          }
+        },
+        "resolved_wins_or_losses": 0,
+        "timeouts": {
+          "net": 32,
+          "off": 32,
+          "rule": 32
+        }
+      },
+      "2v2": {
+        "arms": {
+          "net": {
+            "blockers": {
+              "composition": 167,
+              "cooldown": 49,
+              "food": 3,
+              "mass": 861,
+              "pressure": 540,
+              "wood": 7
+            },
+            "changed": 61,
+            "completed": 60,
+            "draws": 0,
+            "losses": 0,
+            "matches": 64,
+            "matches_changed": 32,
+            "mean_balance": -479.4547710937502,
+            "mean_utility": -181.953125,
+            "no_opportunity": 32,
+            "opportunities": 61,
+            "orders": 1081,
+            "timeouts": 64,
+            "wins": 0
+          },
+          "off": {
+            "blockers": {
+              "composition": 99,
+              "food": 4,
+              "mass": 849,
+              "pressure": 542,
+              "unavailable": 1,
+              "wood": 6
+            },
+            "changed": 0,
+            "completed": 0,
+            "draws": 0,
+            "losses": 0,
+            "matches": 64,
+            "matches_changed": 0,
+            "mean_balance": -420.85061953125,
+            "mean_utility": -146.09375,
+            "no_opportunity": 32,
+            "opportunities": 89,
+            "orders": 1090,
+            "timeouts": 64,
+            "wins": 0
+          },
+          "rule": {
+            "blockers": {
+              "composition": 167,
+              "cooldown": 49,
+              "food": 3,
+              "mass": 861,
+              "pressure": 540,
+              "wood": 7
+            },
+            "changed": 61,
+            "completed": 60,
+            "draws": 0,
+            "losses": 0,
+            "matches": 64,
+            "matches_changed": 32,
+            "mean_balance": -479.4547710937502,
+            "mean_utility": -181.953125,
+            "no_opportunity": 32,
+            "opportunities": 61,
+            "orders": 1081,
+            "timeouts": 64,
+            "wins": 0
+          }
+        },
+        "blocks": 64,
+        "clusters": 16,
+        "contrasts": {
+          "net-off": {
+            "balance_delta": -58.604151562500135,
+            "diagnostic": {
+              "delta": "b - a",
+              "diagnostic_only": true,
+              "diverged": 32,
+              "horizons": [
+                {
+                  "horizon_s": 60,
+                  "max_delay_s": 60.0,
+                  "mean_delta": {
+                    "civilian_population": 0.03125,
+                    "military_population": 0.0625,
+                    "villagers_created": 0.0
+                  },
+                  "min_delay_s": 3.0,
+                  "missing": 0,
+                  "samples": 32
+                },
+                {
+                  "horizon_s": 120,
+                  "max_delay_s": 120.0,
+                  "mean_delta": {
+                    "civilian_population": 0.03125,
+                    "military_population": 0.28125,
+                    "villagers_created": -0.03125
+                  },
+                  "min_delay_s": 63.0,
+                  "missing": 0,
+                  "samples": 32
+                },
+                {
+                  "horizon_s": 240,
+                  "max_delay_s": 240.0,
+                  "mean_delta": {
+                    "civilian_population": -0.9375,
+                    "military_population": 0.4375,
+                    "villagers_created": -0.03125
+                  },
+                  "min_delay_s": 183.0,
+                  "missing": 0,
+                  "samples": 32
+                }
+              ],
+              "max_lag_s": 60,
+              "no_divergence": 32,
+              "pairs": 64,
+              "scope": "post_divergence_subset_only"
+            },
+            "differing_blocks": 32,
+            "no_different_order": false,
+            "outcome_ci95": [
+              0.0,
+              0.0
+            ],
+            "outcome_mean": 0.0,
+            "utility_ci95": [
+              -203.8095703125,
+              117.5761718749998
+            ],
+            "utility_mean": -35.859375
+          },
+          "net-rule": {
+            "balance_delta": 0.0,
+            "diagnostic": {
+              "delta": "b - a",
+              "diagnostic_only": true,
+              "diverged": 0,
+              "horizons": [
+                {
+                  "horizon_s": 60,
+                  "max_delay_s": null,
+                  "mean_delta": {
+                    "civilian_population": null,
+                    "military_population": null,
+                    "villagers_created": null
+                  },
+                  "min_delay_s": null,
+                  "missing": 0,
+                  "samples": 0
+                },
+                {
+                  "horizon_s": 120,
+                  "max_delay_s": null,
+                  "mean_delta": {
+                    "civilian_population": null,
+                    "military_population": null,
+                    "villagers_created": null
+                  },
+                  "min_delay_s": null,
+                  "missing": 0,
+                  "samples": 0
+                },
+                {
+                  "horizon_s": 240,
+                  "max_delay_s": null,
+                  "mean_delta": {
+                    "civilian_population": null,
+                    "military_population": null,
+                    "villagers_created": null
+                  },
+                  "min_delay_s": null,
+                  "missing": 0,
+                  "samples": 0
+                }
+              ],
+              "max_lag_s": 60,
+              "no_divergence": 64,
+              "pairs": 64,
+              "scope": "post_divergence_subset_only"
+            },
+            "differing_blocks": 0,
+            "no_different_order": true,
+            "outcome_ci95": [
+              0.0,
+              0.0
+            ],
+            "outcome_mean": 0.0,
+            "utility_ci95": [
+              0.0,
+              0.0
+            ],
+            "utility_mean": 0.0
+          },
+          "rule-off": {
+            "balance_delta": -58.604151562500135,
+            "diagnostic": {
+              "delta": "b - a",
+              "diagnostic_only": true,
+              "diverged": 32,
+              "horizons": [
+                {
+                  "horizon_s": 60,
+                  "max_delay_s": 60.0,
+                  "mean_delta": {
+                    "civilian_population": 0.03125,
+                    "military_population": 0.0625,
+                    "villagers_created": 0.0
+                  },
+                  "min_delay_s": 3.0,
+                  "missing": 0,
+                  "samples": 32
+                },
+                {
+                  "horizon_s": 120,
+                  "max_delay_s": 120.0,
+                  "mean_delta": {
+                    "civilian_population": 0.03125,
+                    "military_population": 0.28125,
+                    "villagers_created": -0.03125
+                  },
+                  "min_delay_s": 63.0,
+                  "missing": 0,
+                  "samples": 32
+                },
+                {
+                  "horizon_s": 240,
+                  "max_delay_s": 240.0,
+                  "mean_delta": {
+                    "civilian_population": -0.9375,
+                    "military_population": 0.4375,
+                    "villagers_created": -0.03125
+                  },
+                  "min_delay_s": 183.0,
+                  "missing": 0,
+                  "samples": 32
+                }
+              ],
+              "max_lag_s": 60,
+              "no_divergence": 32,
+              "pairs": 64,
+              "scope": "post_divergence_subset_only"
+            },
+            "differing_blocks": 32,
+            "no_different_order": false,
+            "outcome_ci95": [
+              0.0,
+              0.0
+            ],
+            "outcome_mean": 0.0,
+            "utility_ci95": [
+              -203.8095703125,
+              117.5761718749998
+            ],
+            "utility_mean": -35.859375
+          }
+        },
+        "resolved_wins_or_losses": 0,
+        "timeouts": {
+          "net": 64,
+          "off": 64,
+          "rule": 64
+        }
+      }
+    },
+    "schema": "aoe2.net_arm_contrast.v1",
+    "seed": 735
+  },
+  "files": {
+    "engine": "eeb684a7a3c7be5d7b9498f06872a566036da0f7",
+    "profile": {
+      "combined.json": "3bed09bc2e2cc14acc89cd2eb3a9fc3f705d845c73dde3101e81a3cfe6def101",
+      "match.rules.json": "916ba9b1e8d7dc36ca8a0e8709218f896faf1ce3a6d439c759acc37461347575"
+    },
+    "sources": {
+      "net_capture": "3a3a926eb92d037dc3a108d5aa60bb18a7e89331251c25ad35d723a239dfc21b",
+      "net_colony": "ed6208e0ba6dbafbdc4bd121b9625eb6247cd7cfce47c7ee61d1d7239d9a4248",
+      "net_decode": "acc3bed04f9861414e54cef10fb623192f3645505b737fb93b4947b498d1c552",
+      "net_league": "12411671dc185741c08cfdb5143ca0b41475dab56aff300b1eb7e259589672dd",
+      "net_match": "09d5d92248d5db1665bae0cced5101f6c507960ff9a57b7bfa045b449bef0cde",
+      "net_match_policy": "ac791841a5e9ef8c0777ebd9a2b65e18e75f98829598eed77b68d13f03f9ae2b",
+      "net_pace": "109f238c9e5fa8674ea3f39e99de87075679b329b55948ffc5083b73fe34a5de",
+      "net_pair_schedule": "cac253404c899beef0a021ec94ca52b255b06aa08b4c29aff6b89398e98c6b21",
+      "net_range": "c1f0a098e024478997c1dc0f1b079818baadfa8e5cd14ed923a8b4586a14ca9e",
+      "net_team_payoff": "6feeec3d1242473edfa4afba0715dd6523a01eab3d79e7f43ef4f0cefc602008"
+    },
+    "weights": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e"
+  },
+  "historical_diagnostic": [
+    {
+      "covered": 64,
+      "mean_abs_gap_lower": {
+        "food_total": 476.24235937499986,
+        "gold_total": 435.9387187499999,
+        "stone_total": 113.390625,
+        "villagers_created": 7.375,
+        "wood_total": 1192.8066406249998
+      },
+      "missing": 0,
+      "note": "Lower bound on absolute difference between proxy and real measurements, not pure simulator error.",
+      "reference_points": 4,
+      "simulated_matches": 16,
+      "slot": 1,
+      "version": "070"
+    },
+    {
+      "covered": 48,
+      "mean_abs_gap_lower": {
+        "food_total": 253.68375000000015,
+        "gold_total": 386.55,
+        "stone_total": 0.20833333333333334,
+        "villagers_created": 1.8958333333333333,
+        "wood_total": 385.1418750000001
+      },
+      "missing": 0,
+      "note": "Lower bound on absolute difference between proxy and real measurements, not pure simulator error.",
+      "reference_points": 3,
+      "simulated_matches": 16,
+      "slot": 2,
+      "version": "071"
+    }
+  ],
+  "limit": 2100,
+  "matches": 288,
+  "plan": "d74594fd81f55f655869dac6dc2324c4e08524302f96efda0f764dba91e24917",
+  "primary": "net minus rule in enemy minus friendly losses per teammate",
+  "result_index": "e6475fc81784b46f50177dc722f7a25413a62d2c2fd7aedbadfc6b6400719742",
+  "schema": "ab.league.report.v1",
+  "scope": "none; proxy feasibility and diagnostics only",
+  "seeds": [
+    741000,
+    741001,
+    741002,
+    741003,
+    741004,
+    741005,
+    741006,
+    741007,
+    741008,
+    741009,
+    741010,
+    741011,
+    741012,
+    741013,
+    741014,
+    741015
+  ],
+  "siege": {
+    "all_seats": {
+      "built_workshop": 43,
+      "castle_age": 872,
+      "no_town_center_alive": 4,
+      "produced_ram": 41,
+      "rams_produced": 129,
+      "seats": 960
+    },
+    "diagnostic_only": true,
+    "matches": 288,
+    "modes": {
+      "1v1": {
+        "all_seats": {
+          "built_workshop": 1,
+          "castle_age": 179,
+          "no_town_center_alive": 1,
+          "produced_ram": 1,
+          "rams_produced": 5,
+          "seats": 192
+        },
+        "arms": {
+          "sim-066": {
+            "all_seats": {
+              "built_workshop": 0,
+              "castle_age": 60,
+              "no_town_center_alive": 0,
+              "produced_ram": 0,
+              "rams_produced": 0,
+              "seats": 64
+            },
+            "matches": 32,
+            "tested_seats": {
+              "built_workshop": 0,
+              "castle_age": 29,
+              "no_town_center_alive": 0,
+              "produced_ram": 0,
+              "rams_produced": 0,
+              "seats": 32
+            },
+            "timeouts": 32
+          },
+          "sim-archer": {
+            "all_seats": {
+              "built_workshop": 1,
+              "castle_age": 59,
+              "no_town_center_alive": 1,
+              "produced_ram": 1,
+              "rams_produced": 5,
+              "seats": 64
+            },
+            "matches": 32,
+            "tested_seats": {
+              "built_workshop": 1,
+              "castle_age": 28,
+              "no_town_center_alive": 0,
+              "produced_ram": 1,
+              "rams_produced": 5,
+              "seats": 32
+            },
+            "timeouts": 32
+          },
+          "sim-rule": {
+            "all_seats": {
+              "built_workshop": 0,
+              "castle_age": 60,
+              "no_town_center_alive": 0,
+              "produced_ram": 0,
+              "rams_produced": 0,
+              "seats": 64
+            },
+            "matches": 32,
+            "tested_seats": {
+              "built_workshop": 0,
+              "castle_age": 29,
+              "no_town_center_alive": 0,
+              "produced_ram": 0,
+              "rams_produced": 0,
+              "seats": 32
+            },
+            "timeouts": 32
+          }
+        },
+        "matches": 96,
+        "tested_seats": {
+          "built_workshop": 1,
+          "castle_age": 86,
+          "no_town_center_alive": 0,
+          "produced_ram": 1,
+          "rams_produced": 5,
+          "seats": 96
+        },
+        "timeouts": 96
+      },
+      "2v2": {
+        "all_seats": {
+          "built_workshop": 42,
+          "castle_age": 693,
+          "no_town_center_alive": 3,
+          "produced_ram": 40,
+          "rams_produced": 124,
+          "seats": 768
+        },
+        "arms": {
+          "sim-066": {
+            "all_seats": {
+              "built_workshop": 14,
+              "castle_age": 231,
+              "no_town_center_alive": 1,
+              "produced_ram": 13,
+              "rams_produced": 43,
+              "seats": 256
+            },
+            "matches": 64,
+            "tested_seats": {
+              "built_workshop": 2,
+              "castle_age": 57,
+              "no_town_center_alive": 0,
+              "produced_ram": 2,
+              "rams_produced": 9,
+              "seats": 64
+            },
+            "timeouts": 64
+          },
+          "sim-archer": {
+            "all_seats": {
+              "built_workshop": 14,
+              "castle_age": 231,
+              "no_town_center_alive": 1,
+              "produced_ram": 14,
+              "rams_produced": 38,
+              "seats": 256
+            },
+            "matches": 64,
+            "tested_seats": {
+              "built_workshop": 1,
+              "castle_age": 57,
+              "no_town_center_alive": 0,
+              "produced_ram": 1,
+              "rams_produced": 6,
+              "seats": 64
+            },
+            "timeouts": 64
+          },
+          "sim-rule": {
+            "all_seats": {
+              "built_workshop": 14,
+              "castle_age": 231,
+              "no_town_center_alive": 1,
+              "produced_ram": 13,
+              "rams_produced": 43,
+              "seats": 256
+            },
+            "matches": 64,
+            "tested_seats": {
+              "built_workshop": 2,
+              "castle_age": 57,
+              "no_town_center_alive": 0,
+              "produced_ram": 2,
+              "rams_produced": 9,
+              "seats": 64
+            },
+            "timeouts": 64
+          }
+        },
+        "matches": 192,
+        "tested_seats": {
+          "built_workshop": 5,
+          "castle_age": 171,
+          "no_town_center_alive": 0,
+          "produced_ram": 5,
+          "rams_produced": 24,
+          "seats": 192
+        },
+        "timeouts": 192
+      }
+    },
+    "note": "Coverage diagnostic only: reports observed timeout, Castle Age, workshop, ram, and town-center counts without attributing failure causes.",
+    "schema": "aoe2.net_siege_coverage.v1",
+    "tested_seats": {
+      "built_workshop": 6,
+      "castle_age": 257,
+      "no_town_center_alive": 0,
+      "produced_ram": 6,
+      "rams_produced": 29,
+      "seats": 288
+    },
+    "timeouts": 288
+  },
+  "timeout": "report separately; score 0.5, never a win"
+}

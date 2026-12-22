@@ -7,7 +7,7 @@ from statistics import fmean
 
 from tools import (net_arm_contrast, net_arm_prefix, net_capture, net_decode, net_league as lab,
                    net_match_policy as policy, net_order_horizon, net_pair_join, net_range,
-                   net_team_payoff, net_time_bracket, project_data)
+                   net_siege_coverage, net_team_payoff, net_time_bracket, project_data)
 
 
 LABEL = {lab.REFERENCE: 'off', lab.NETWORK: 'net', lab.RULE: 'rule'}
@@ -142,6 +142,7 @@ def evaluate(folder):
     rows = list(lab.existing(directory, plan).values())
     result = summarize(plan, rows, net_capture.read_wide(model))
     result['historical_diagnostic'] = calibration(rows)
+    result['siege'] = net_siege_coverage.summarize(rows)
     return result
 
 

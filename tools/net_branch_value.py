@@ -1,8 +1,8 @@
 """Short-horizon value of switching one first order from archer to skirmisher.
 
 evaluate(bow, skirm, slot=N) takes two simulator reports forked from the same
-decision point and returns skirmisher minus archer for the tested seat.  One
-pair is one independent opening.  Diagnostic only: no reward weights, no I/O.
+decision point and returns skirmisher minus archer for the tested seat.  Pairs from the
+same opening must stay together in evaluation.  Diagnostic only: no reward weights, no I/O.
 """
 
 from __future__ import annotations

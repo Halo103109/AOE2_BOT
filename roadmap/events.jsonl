@@ -260,3 +260,7 @@
 {"date": "2026-12-22", "id": "NET-39", "state": "doing", "note": "固定 16 种子、96 个区组共 288 局。推理和靶场接单已连通，保留超时、零干预和实际分歧前缀。", "evidence": "docs/net-league.md"}
 {"date": "2026-12-22", "id": "NET-40", "state": "done", "note": "同一母包生成四组可逆对照，共用 XS。9,241 条规则，仅开关与身份字段有差异。禁改令时 672 种组合无队列变更。", "evidence": "docs/net-ablation.md"}
 {"date": "2026-12-22", "id": "NET-41", "state": "done", "note": "四包同步记录住宅和上限、拒绝与双失败。特定双失败以 8 秒复查，维持原生两次选址。尚待实机验证。", "evidence": "docs/net-ablation.md"}
+{"date": "2026-12-22", "id": "NET-39", "state": "done", "note": "完成 288 局，96 组网络与门槛规则同单，84 单改令、83 单成品。35 分钟全超时，报告保留零机会局和 112 个校准时间窗。", "evidence": "docs/net-league.md"}
+{"date": "2026-12-22", "id": "NET-42", "state": "doing", "note": "已冻结淘金潮 J0 对 J2 同局核查卡，尚未运行游戏。只验证权限、执行、建房与校准。", "evidence": "docs/net-gold-rush.md"}
+{"date": "2026-12-22", "id": "NET-43", "state": "doing", "note": "短期配对试跑 18 笔保持原单时复现连续世界。独立留出按种子划分，长局另开选址覆盖对照。", "evidence": "docs/net-forks.md"}
+{"date": "2026-12-22", "id": "NET-44", "state": "doing", "note": "已启动 1,120 个独立模拟开局，按四种开局和两种赛制分层。采样与 GPU 更新分开，尚未训练 0.7.5。", "evidence": "docs/net-forks.md"}

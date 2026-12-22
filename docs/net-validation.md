@@ -1,6 +1,6 @@
 # 有限实机局数下，怎样判断训练有没有用
 
-2026-12-22 · [训练流程](per-xs-cycle.md) · [奖励机制](net-rewards.md) · [静态对照和房款](net-ablation.md) · [整局模拟](net-league.md) · [两局首单核查](../experiments/teachers/ab-net-071-opportunities.json) · [近期换边局](net-arc.md) · [冷却内追加结果](net-wave.md)
+2026-12-22 · [训练流程](per-xs-cycle.md) · [奖励机制](net-rewards.md) · [静态对照和房款](net-ablation.md) · [整局模拟](net-league.md) · [单笔订单对照](net-forks.md) · [下一局验证卡](net-gold-rush.md) · [两局首单核查](../experiments/teachers/ab-net-071-opportunities.json) · [近期换边局](net-arc.md) · [冷却内追加结果](net-wave.md)
 
 ## 对照的含义
 
