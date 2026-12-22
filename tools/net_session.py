@@ -88,9 +88,10 @@ def summarize(raw, *, primary, aux, fire, raid, early=None, arc=None):
                   maneuver=third, pursuit=fourth, production=net_order_audit.summarize(orders, frames),
                   phases=net_order_window.summarize(orders, frames), response=net_response.response(frames, orders))
     if early is not None:
-        from tools import net_wave_audit
+        from tools import net_first_audit, net_wave_audit
         result['early'] = net_early_wire.summarize(current, orders, early)
         result['followup_windows'] = net_wave_audit.summarize(orders, current)
+        result['first_response'] = net_first_audit.summarize(frames, orders, current)
     if arc is not None:
         from tools import net_return_audit
         from tools.net_escape_window import measure, contacts

@@ -248,3 +248,10 @@
 {"date": "2026-12-22", "id": "NET-34", "state": "doing", "note": "已完成 8 场烟测。按 112 个可恢复分片生成 57,344 场镜像遭遇。", "evidence": "docs/net-wave.md"}
 {"date": "2026-12-22", "id": "NET-30", "state": "review", "note": "二号位胜极限。启动校验通过，6 次扫描共 9 条候选都在危险范围外且兵力未对齐。尚未验证真实评分与撤退。", "evidence": "docs/net-arc.md"}
 {"date": "2026-12-22", "id": "NET-34", "state": "doing", "note": "已接入单卡 12 组并行训练与独立复核。第二局再找到 1 次机会，累计 3 次。模拟分片生成中。", "evidence": "docs/net-wave.md"}
+{"date": "2026-12-22", "id": "NET-34", "state": "done", "note": "57,344 场，单张 T4 上 12 组各 2,000 步。独立测试中模型比固定追加少 0.050 收益，未达上线标准。", "evidence": "docs/net-wave.md"}
+{"date": "2026-12-22", "id": "NET-35", "state": "blocked", "note": "追加网络未通过固定规则对照，不为它单独消耗实机局数。保留模型与诊断，等独立候选通过再验证。", "evidence": "docs/net-wave.md"}
+{"date": "2026-12-22", "id": "NET-36", "state": "done", "note": "冻结专项和综合对照。两场阿拉伯只认定执行证据，按事件选图，实机只作验证和校准。", "evidence": "docs/net-validation.md"}
+{"date": "2026-12-22", "id": "NET-37", "state": "doing", "note": "首单分别延迟 157、144 秒。逐单复核第二局存在提前 58 秒的机会。无房款时 5,000 组逐秒排程一致。", "evidence": "docs/net-validation.md"}
+{"date": "2026-12-22", "id": "NET-38", "state": "doing", "note": "已核对配对赛程与按种子成组统计。接下来绑定原版宿主、真实可执行包及模拟对手。", "evidence": "docs/net-validation.md"}
+{"date": "2026-12-22", "id": "NET-40", "state": "doing", "note": "核对原包的候选行排序及现有下令点，计划保持同一推理与日志，只切换改令权。", "evidence": "docs/net-validation.md"}
+{"date": "2026-12-22", "id": "NET-41", "state": "doing", "note": "确认 0.7.1 保留第 5980 条通用失败提示和 35 秒重试等待。补充逐秒住房审计。", "evidence": "docs/net-validation.md"}

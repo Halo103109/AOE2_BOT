@@ -1,0 +1,618 @@
+{
+  "schema": "ab.field.exposure.v1",
+  "purpose": "diagnostics_without_treatment",
+  "matches": [
+    {
+      "version": "070",
+      "slot": 1,
+      "trace_sha256": "ad5d83ec7ff4e5811d07791331ecee7200033884251f6d58dc74dff92959785a",
+      "first": {
+        "seat": 1,
+        "acted": false,
+        "samples": 105,
+        "first_pressure": 941,
+        "pressure_target": 2,
+        "first_ratio": 941,
+        "first_redirect": 1098,
+        "redirect_target": 2,
+        "issued": 3,
+        "seconds_to_redirect": 157,
+        "end": 1098,
+        "censored": false,
+        "orders": 12,
+        "archer_requests": 9,
+        "blocker_counts": {
+          "site": 0,
+          "default_permission": 8,
+          "alt_permission": 2,
+          "reserve": 4,
+          "research_stock": 3,
+          "unsampled": 8,
+          "redirected": 1,
+          "post_redirect": 0,
+          "row": 0,
+          "missing_early": 0,
+          "civ": 0,
+          "target": 0,
+          "own_army": 0,
+          "enemy_skirm": 0,
+          "cooldown": 1
+        },
+        "requests": [
+          {
+            "seconds": 952,
+            "serial": 48,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              14,
+              0,
+              8,
+              3,
+              0,
+              1,
+              146,
+              94,
+              55,
+              11,
+              14,
+              8
+            ],
+            "blockers": [
+              "default_permission",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 993,
+            "serial": 49,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              16,
+              0,
+              8,
+              4,
+              0,
+              1,
+              8,
+              114,
+              110,
+              12,
+              15,
+              8
+            ],
+            "blockers": [
+              "default_permission",
+              "alt_permission",
+              "reserve",
+              "research_stock",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1000,
+            "serial": 50,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              17,
+              0,
+              8,
+              4,
+              0,
+              1,
+              8,
+              99,
+              85,
+              13,
+              14,
+              8
+            ],
+            "blockers": [
+              "default_permission",
+              "alt_permission",
+              "reserve",
+              "research_stock",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1044,
+            "serial": 52,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              19,
+              0,
+              8,
+              4,
+              0,
+              1,
+              64,
+              32,
+              156,
+              14,
+              12,
+              7
+            ],
+            "blockers": [
+              "default_permission",
+              "reserve",
+              "research_stock",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1046,
+            "serial": 53,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              18,
+              0,
+              8,
+              4,
+              0,
+              1,
+              103,
+              59,
+              124,
+              14,
+              12,
+              7
+            ],
+            "blockers": [
+              "default_permission",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1049,
+            "serial": 54,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              18,
+              0,
+              8,
+              4,
+              0,
+              1,
+              103,
+              34,
+              92,
+              14,
+              12,
+              7
+            ],
+            "blockers": [
+              "default_permission",
+              "reserve",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1080,
+            "serial": 56,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              18,
+              0,
+              11,
+              5,
+              0,
+              1,
+              189,
+              92,
+              125,
+              15,
+              12,
+              8
+            ],
+            "blockers": [
+              "default_permission",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1088,
+            "serial": 57,
+            "active": 0,
+            "redirected": false,
+            "target": 2,
+            "raw": [
+              18,
+              0,
+              11,
+              6,
+              0,
+              1,
+              241,
+              46,
+              119,
+              16,
+              12,
+              8
+            ],
+            "blockers": [
+              "default_permission",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1098,
+            "serial": 59,
+            "active": 1,
+            "redirected": true,
+            "target": 2,
+            "raw": [
+              14,
+              0,
+              11,
+              6,
+              0,
+              1,
+              271,
+              44,
+              74,
+              15,
+              13,
+              8
+            ],
+            "blockers": [
+              "redirected",
+              "cooldown"
+            ]
+          }
+        ],
+        "opportunities": {
+          "original_reserve": null,
+          "lowered_wood": null
+        }
+      },
+      "wave_scores_posthoc": [
+        {
+          "seconds": 1297,
+          "serial": 72,
+          "x": [
+            10,
+            0,
+            1,
+            3,
+            0,
+            0,
+            6,
+            10,
+            5,
+            8,
+            7,
+            5
+          ],
+          "scores": [
+            0,
+            0,
+            0,
+            30497
+          ],
+          "supported": true,
+          "positive": true
+        },
+        {
+          "seconds": 1344,
+          "serial": 75,
+          "x": [
+            10,
+            1,
+            1,
+            5,
+            0,
+            0,
+            10,
+            9,
+            7,
+            7,
+            7,
+            5
+          ],
+          "scores": [
+            0,
+            0,
+            0,
+            32723
+          ],
+          "supported": true,
+          "positive": true
+        }
+      ],
+      "checkpoints": 4,
+      "intervals": 3,
+      "played_with_wave": false,
+      "paired": false,
+      "training_gain": null
+    },
+    {
+      "version": "071",
+      "slot": 2,
+      "trace_sha256": "82a11ed71a6e14d39abf6b81d50bae279ec3616d31b46903e4e60a22ac2bf294",
+      "first": {
+        "seat": 2,
+        "acted": false,
+        "samples": 136,
+        "first_pressure": 955,
+        "pressure_target": 1,
+        "first_ratio": 955,
+        "first_redirect": 1099,
+        "redirect_target": 1,
+        "issued": 4,
+        "seconds_to_redirect": 144,
+        "end": 1099,
+        "censored": false,
+        "orders": 9,
+        "archer_requests": 7,
+        "blocker_counts": {
+          "site": 0,
+          "default_permission": 1,
+          "alt_permission": 1,
+          "reserve": 6,
+          "research_stock": 1,
+          "unsampled": 5,
+          "redirected": 1,
+          "post_redirect": 0,
+          "row": 0,
+          "missing_early": 0,
+          "civ": 0,
+          "target": 0,
+          "own_army": 0,
+          "enemy_skirm": 0,
+          "cooldown": 1
+        },
+        "requests": [
+          {
+            "seconds": 1014,
+            "serial": 49,
+            "active": 0,
+            "redirected": false,
+            "target": 1,
+            "raw": [
+              13,
+              0,
+              9,
+              6,
+              0,
+              0,
+              2,
+              27,
+              190,
+              12,
+              13,
+              8
+            ],
+            "blockers": [
+              "default_permission",
+              "alt_permission",
+              "reserve",
+              "research_stock",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1041,
+            "serial": 50,
+            "active": 0,
+            "redirected": false,
+            "target": 1,
+            "raw": [
+              12,
+              0,
+              9,
+              6,
+              0,
+              0,
+              105,
+              32,
+              215,
+              12,
+              13,
+              8
+            ],
+            "blockers": [
+              "reserve",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1063,
+            "serial": 51,
+            "active": 0,
+            "redirected": false,
+            "target": 1,
+            "raw": [
+              13,
+              0,
+              10,
+              6,
+              0,
+              0,
+              176,
+              27,
+              240,
+              12,
+              13,
+              8
+            ],
+            "blockers": [
+              "reserve",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1068,
+            "serial": 52,
+            "active": 0,
+            "redirected": false,
+            "target": 1,
+            "raw": [
+              13,
+              0,
+              10,
+              6,
+              0,
+              0,
+              196,
+              32,
+              195,
+              12,
+              13,
+              8
+            ],
+            "blockers": [
+              "reserve",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1077,
+            "serial": 53,
+            "active": 0,
+            "redirected": false,
+            "target": 1,
+            "raw": [
+              14,
+              0,
+              10,
+              6,
+              0,
+              0,
+              176,
+              27,
+              190,
+              12,
+              13,
+              8
+            ],
+            "blockers": [
+              "reserve",
+              "unsampled"
+            ]
+          },
+          {
+            "seconds": 1085,
+            "serial": 54,
+            "active": 1,
+            "redirected": false,
+            "target": 1,
+            "raw": [
+              14,
+              0,
+              11,
+              6,
+              0,
+              0,
+              186,
+              27,
+              155,
+              13,
+              13,
+              8
+            ],
+            "blockers": [
+              "reserve"
+            ]
+          },
+          {
+            "seconds": 1099,
+            "serial": 56,
+            "active": 1,
+            "redirected": true,
+            "target": 1,
+            "raw": [
+              15,
+              0,
+              11,
+              6,
+              0,
+              0,
+              175,
+              104,
+              136,
+              13,
+              13,
+              8
+            ],
+            "blockers": [
+              "redirected",
+              "cooldown"
+            ]
+          }
+        ],
+        "opportunities": {
+          "original_reserve": null,
+          "lowered_wood": {
+            "seconds": 1041,
+            "serial": 50,
+            "active": 0,
+            "target": 1,
+            "raw": [
+              12,
+              0,
+              9,
+              6,
+              0,
+              0,
+              105,
+              32,
+              215,
+              12,
+              13,
+              8
+            ],
+            "seconds_from_pressure": 86,
+            "seconds_earlier": 58
+          }
+        }
+      },
+      "wave_scores_posthoc": [
+        {
+          "seconds": 1112,
+          "serial": 57,
+          "x": [
+            8,
+            0,
+            5,
+            3,
+            0,
+            0,
+            4,
+            3,
+            7,
+            6,
+            6,
+            4
+          ],
+          "scores": [
+            0,
+            0,
+            0,
+            31173
+          ],
+          "supported": true,
+          "positive": true
+        }
+      ],
+      "checkpoints": 3,
+      "intervals": 2,
+      "played_with_wave": false,
+      "paired": false,
+      "training_gain": null
+    }
+  ]
+}
