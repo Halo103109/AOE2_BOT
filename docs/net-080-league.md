@@ -57,4 +57,14 @@ foreach ($stage in 'common', 'mutual', 'teachers') {
 }
 ```
 
+### 只凭公开资料复核
+
+在仓库根目录运行下面的命令。只选已经公布逐局表的阶段，阶段名依次是 `common`、`mutual`、`teachers`。验证器从逐局表重算所有汇总，检查摘要和跨阶段开局的一致性。它不需要游戏、模拟器、配额原档或 GPU。它能核对统计，重跑模拟仍需上面的本机工作包。
+
+```powershell
+py -3.11 -m tools.net_eco_scorecard experiments/net-080-economy common mutual teachers
+```
+
+单对换边结果可用 [net_eco_swaps.summarize](../tools/net_eco_swaps.py) 复算。先按两方名字筛出该对全部场次。每个开局只有一类结果。任一局未决就列入未决，其次是含自然平局，剩下的再分左方两胜、右方两胜、首席两胜和次席两胜。后两项表示胜者随出生位置变化。
+
 [运行脚本](../training/economy/league.py) · [统计及逐局表](../training/economy/league_report.py) · [长期验证约定](persistent.md#用整局对战判断版本增益)
