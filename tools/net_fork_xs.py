@@ -5,9 +5,9 @@ from __future__ import annotations
 from tools import net_decode, net_emit
 from tools.net_fire_xs import _relocate
 
-INPUTS = tuple(range(13000, 13012))
-SCORES = tuple(range(13012, 13016))
-ACK = 13016
+INPUTS = tuple(range(12800, 12812))
+SCORES = tuple(range(12812, 12816))
+ACK = 12816
 HIDDEN_SIZES = (8, 16, 32)
 OUTPUTS = len(SCORES)
 

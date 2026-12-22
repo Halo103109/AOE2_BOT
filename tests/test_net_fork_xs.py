@@ -18,32 +18,32 @@ def _zero(h: int = 8, d: int = 12, out: int = 4) -> dict:
 
 def _skeleton(h: int, d: int = 12, out: int = 4) -> str:
     return "\n".join([
-        "void abFork() {", "    if (xsGetGoal(13016) == 1) {",
-        *(f"        int x{j} = xsGetGoal({13000 + j});" for j in range(d)),
+        "void abFork() {", "    if (xsGetGoal(12816) == 1) {",
+        *(f"        int x{j} = xsGetGoal({12800 + j});" for j in range(d)),
         *(f"        int h{i} = 0;\n        if (h{i} < 0) {{\n            h{i} = 0;\n        }}" for i in range(h)),
-        *(f"        int y{k} = 0;\n        xsSetGoal({13012 + k}, y{k});" for k in range(out)),
-        "        xsSetGoal(13016, 2);", "    }", "}",
+        *(f"        int y{k} = 0;\n        xsSetGoal({12812 + k}, y{k});" for k in range(out)),
+        "        xsSetGoal(12816, 2);", "    }", "}",
     ]) + "\n"
 
 
 def _colliding_model(h: int, seed: int) -> dict:
     rng = random.Random(seed)
     goal_biases = [
-        *range(13000, 13017), -13000, -13011, -13012, -13015, -13016,
+        *range(12800, 12817), -12800, -12811, -12812, -12815, -12816,
         12027, -12027, 12100, -12111, 12010, -12013, 32767, -32767, 0, 1,
     ]
     b1 = [goal_biases[i] for i in range(h)]
     w1 = [[0 if rng.random() < 0.3 else rng.randint(-127, 127) for _ in range(12)] for _ in range(h)]
     w1[0][:6] = [1, -1, 2, -2, 127, -127]
     w2 = [[0 if rng.random() < 0.3 else rng.randint(-127, 127) for _ in range(h)] for _ in range(4)]
-    return {"w1": w1, "b1": b1, "w2": w2, "b2": [13000, -13012, 13016, -12027]}
+    return {"w1": w1, "b1": b1, "w2": w2, "b2": [12800, -12812, 12816, -12027]}
 
 
 class NetForkXsTests(unittest.TestCase):
     def test_slots_and_disjointness(self) -> None:
-        self.assertEqual(fork.INPUTS, tuple(range(13000, 13012)))
-        self.assertEqual(fork.SCORES, tuple(range(13012, 13016)))
-        self.assertEqual(fork.ACK, 13016)
+        self.assertEqual(fork.INPUTS, tuple(range(12800, 12812)))
+        self.assertEqual(fork.SCORES, tuple(range(12812, 12816)))
+        self.assertEqual(fork.ACK, 12816)
         fork_slots = {fork.ACK, *fork.INPUTS, *fork.SCORES}
         self.assertEqual(len(fork_slots), 17)
         others = [
@@ -60,12 +60,12 @@ class NetForkXsTests(unittest.TestCase):
             snap = deepcopy(model)
             src = fork.render(model)
             self.assertEqual(model, snap)
-            self.assertTrue(src.startswith("void abFork() {\n    if (xsGetGoal(13016) == 1) {\n"))
-            self.assertIn("        int h0 = 13000;\n", src)
+            self.assertTrue(src.startswith("void abFork() {\n    if (xsGetGoal(12816) == 1) {\n"))
+            self.assertIn("        int h0 = 12800;\n", src)
             if h == 32:
-                self.assertIn("        int h16 = 13016;\n", src)
-                self.assertIn("        int h21 = 0 - 13016;\n", src)
-            self.assertIn("        int y2 = 13016;\n", src)
+                self.assertIn("        int h16 = 12816;\n", src)
+                self.assertIn("        int h21 = 0 - 12816;\n", src)
+            self.assertIn("        int y2 = 12816;\n", src)
             self.assertIn("        int y3 = 0 - 12027;\n", src)
             decoded = fork.decode(src)
             self.assertEqual(decoded, model)
@@ -76,9 +76,9 @@ class NetForkXsTests(unittest.TestCase):
     def test_boundary_arithmetic(self) -> None:
         pos = {"w1": [[127] * 12 for _ in range(32)], "b1": [32767] * 32,
                "w2": [[127] * 32, [-127] * 32, [127 if i % 2 == 0 else -127 for i in range(32)], [0] * 32],
-               "b2": [32767, -32767, 0, -13016]}
+               "b2": [32767, -32767, 0, -12816]}
         h_max = 32767 + 12 * 15 * 127
-        expected_pos = [32767 + 32 * h_max * 127, -32767 - 32 * h_max * 127, 0, -13016]
+        expected_pos = [32767 + 32 * h_max * 127, -32767 - 32 * h_max * 127, 0, -12816]
         self.assertLess(max(abs(v) for v in expected_pos), 2**31 - 1)
         self.assertEqual(net_decode.score(fork.decode(fork.render(pos)), [15] * 12), expected_pos)
 
@@ -114,19 +114,19 @@ class NetForkXsTests(unittest.TestCase):
         base = fork.render(m32)
         mutations = [
             ("void abFork() {", "void abFork2() {"), ("void abFork() {", "void abFork() { // x"),
-            ("    if (xsGetGoal(13016) == 1) {", "    if (xsGetGoal(12716) == 1) {"),
-            ("    if (xsGetGoal(13016) == 1) {", "    if (xsGetGoal(13000) == 1) {"),
-            ("    if (xsGetGoal(13016) == 1) {", "    if (xsGetGoal(13016) == 0) {"),
-            ("        int x0 = xsGetGoal(13000);", "        int x0 = xsGetGoal(12100);"),
-            ("        int x0 = xsGetGoal(13000);", "        int x0 = xsGetGoal(13012);"),
-            ("        int x0 = xsGetGoal(13000);", "        int x0 = xsGetGoal(13016);"),
-            ("        xsSetGoal(13012, y0);", "        xsSetGoal(12010, y0);"),
-            ("        xsSetGoal(13012, y0);", "        xsSetGoal(13000, y0);"),
-            ("        xsSetGoal(13012, y0);", "        xsSetGoal(13016, y0);"),
-            ("        xsSetGoal(13016, 2);", "        xsSetGoal(13012, 2);"),
-            ("        xsSetGoal(13016, 2);", "        xsSetGoal(13016, 3);"),
-            ("        xsSetGoal(13016, 2);\n", "        abWave();\n        xsSetGoal(13016, 2);\n"),
-            ("        int h21 = 0 - 13016;", "        int h21 = -13016;"),
+            ("    if (xsGetGoal(12816) == 1) {", "    if (xsGetGoal(12716) == 1) {"),
+            ("    if (xsGetGoal(12816) == 1) {", "    if (xsGetGoal(12800) == 1) {"),
+            ("    if (xsGetGoal(12816) == 1) {", "    if (xsGetGoal(12816) == 0) {"),
+            ("        int x0 = xsGetGoal(12800);", "        int x0 = xsGetGoal(12100);"),
+            ("        int x0 = xsGetGoal(12800);", "        int x0 = xsGetGoal(12812);"),
+            ("        int x0 = xsGetGoal(12800);", "        int x0 = xsGetGoal(12816);"),
+            ("        xsSetGoal(12812, y0);", "        xsSetGoal(12010, y0);"),
+            ("        xsSetGoal(12812, y0);", "        xsSetGoal(12800, y0);"),
+            ("        xsSetGoal(12812, y0);", "        xsSetGoal(12816, y0);"),
+            ("        xsSetGoal(12816, 2);", "        xsSetGoal(12812, 2);"),
+            ("        xsSetGoal(12816, 2);", "        xsSetGoal(12816, 3);"),
+            ("        xsSetGoal(12816, 2);\n", "        abWave();\n        xsSetGoal(12816, 2);\n"),
+            ("        int h21 = 0 - 12816;", "        int h21 = -12816;"),
             ("        if (h0 < 0) {", "        if (h0 <= 0) {"),
         ]
         bad_sources: list[object] = [

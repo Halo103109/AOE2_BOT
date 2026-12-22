@@ -13,8 +13,8 @@ from tools import net_fork, net_fork_xs as xs, net_per as p
 from tools.learned_priority import copy
 from tools.net_divider import chunks
 
-RAW = tuple(range(13017, 13029))
-VALID, ADVICE = 13029, 13030
+RAW = tuple(range(12817, 12829))
+VALID, ADVICE = 12829, 12830
 BOW, SKIRMISHER = xs.SCORES[2:]
 CALL = '(xs-script-call "abFork")'
 START = 600  # encode() counts seconds from here
