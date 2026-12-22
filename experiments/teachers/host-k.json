@@ -1,0 +1,315 @@
+{
+  "cases": {
+    "busy": {
+      "ack": 2,
+      "advice": 1,
+      "blocked": [
+        "no_eligible_site_or_budget"
+      ],
+      "called": true,
+      "completion_ticks": null,
+      "cost": null,
+      "order": null,
+      "scores": [
+        0,
+        0,
+        -73695,
+        32228
+      ],
+      "valid": 1,
+      "visible": 3
+    },
+    "castle": {
+      "ack": null,
+      "advice": null,
+      "blocked": [],
+      "called": false,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": null,
+      "valid": null,
+      "visible": 3
+    },
+    "contact": {
+      "ack": 2,
+      "advice": 1,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        -60580,
+        26672
+      ],
+      "valid": 1,
+      "visible": 3
+    },
+    "empty": {
+      "ack": 2,
+      "advice": 1,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        -53479,
+        43482
+      ],
+      "valid": 1,
+      "visible": 0
+    },
+    "no_gold": {
+      "ack": 2,
+      "advice": 1,
+      "blocked": [
+        "no_eligible_site_or_budget"
+      ],
+      "called": true,
+      "completion_ticks": null,
+      "cost": null,
+      "order": null,
+      "scores": [
+        0,
+        0,
+        -76114,
+        9041
+      ],
+      "valid": 1,
+      "visible": 3
+    },
+    "nonhostile": {
+      "ack": null,
+      "advice": null,
+      "blocked": [],
+      "called": false,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": null,
+      "valid": 0,
+      "visible": 3
+    },
+    "other_civ": {
+      "ack": null,
+      "advice": null,
+      "blocked": [],
+      "called": false,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": null,
+      "valid": 0,
+      "visible": 3
+    },
+    "pending_skirm": {
+      "ack": null,
+      "advice": null,
+      "blocked": [],
+      "called": false,
+      "completion_ticks": 88,
+      "cost": [
+        25,
+        35,
+        0,
+        0
+      ],
+      "order": "skirmisher",
+      "scores": null,
+      "valid": null,
+      "visible": 3
+    },
+    "prefer_bow": {
+      "ack": 2,
+      "advice": 0,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        26,
+        25
+      ],
+      "valid": 1,
+      "visible": 3
+    },
+    "silent": {
+      "ack": 1,
+      "advice": 0,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "valid": 0,
+      "visible": 3
+    },
+    "six": {
+      "ack": 2,
+      "advice": 1,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        -76774,
+        14533
+      ],
+      "valid": 1,
+      "visible": 6
+    },
+    "tie": {
+      "ack": 2,
+      "advice": 0,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        25,
+        25
+      ],
+      "valid": 1,
+      "visible": 3
+    },
+    "two": {
+      "ack": 2,
+      "advice": 1,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        -56944,
+        32967
+      ],
+      "valid": 1,
+      "visible": 2
+    },
+    "unseen": {
+      "ack": 2,
+      "advice": 1,
+      "blocked": [],
+      "called": true,
+      "completion_ticks": 140,
+      "cost": [
+        0,
+        25,
+        45,
+        0
+      ],
+      "order": "archer",
+      "scores": [
+        0,
+        0,
+        -53479,
+        43482
+      ],
+      "valid": 1,
+      "visible": 0
+    }
+  },
+  "eligible_for_training": false,
+  "fixture": "pending range request at rule 708, not a match",
+  "hz": 4,
+  "logged": {
+    "counts": {
+      "advised_skirm": 31,
+      "advised_skirm_at_least_three": 14,
+      "advised_skirm_at_zero": 10,
+      "reported_at_least_three": 14,
+      "reported_zero": 13,
+      "requested_bow_both_available": 6,
+      "requested_bow_can7_false": 5,
+      "requested_skirm": 3,
+      "verified": 34
+    },
+    "frames_sha256": "3fdca645084516793aa06133712909466c3d5919245037b254e4dc5662fd9989",
+    "model_sha256": "5aac1410e82cadaa9902a47e04b906f5c411533009b01b1cd8193643cc7688f7",
+    "observations_by_segment": [
+      0,
+      34
+    ],
+    "scope": "archived requests only, no game acceptance or completion information"
+  },
+  "order_authority": "J2",
+  "packages": {
+    "j2074": "e70702e9b71c99c2b1f254b72c3bdc5cfaf41c074f44fe8388c0a705a40b8a61",
+    "net075": "7356dfbf49d48fb2e7a993a4297a4486aaba80d34a5f6b437fa274245212a1ad"
+  },
+  "schema": "ab.host.k.v1"
+}

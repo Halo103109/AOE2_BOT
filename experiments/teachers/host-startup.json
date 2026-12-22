@@ -1,0 +1,684 @@
+{
+  "samples": {
+    "core060": {
+      "accepted": {
+        "build/house": 2,
+        "build/mill": 1,
+        "helper/gather": 19,
+        "move": 15,
+        "train/villager": 2
+      },
+      "allow_approximate": true,
+      "approximations": {
+        "contact": 1,
+        "count": 1,
+        "effect": 1,
+        "exploration": 1,
+        "labor": 1,
+        "manager": 2,
+        "map": 1,
+        "market": 1,
+        "math": 1,
+        "movement": 1,
+        "node": 1,
+        "object": 1,
+        "order": 1,
+        "point": 1,
+        "private": 4,
+        "resource": 5,
+        "type-data": 8,
+        "unavailable": 273
+      },
+      "auto_gather": true,
+      "blocked": {
+        "empty_selection": 3,
+        "no_eligible_direct_order": 18
+      },
+      "budget": 3000000,
+      "catalog": null,
+      "completed": [
+        {
+          "event": "trained",
+          "item": "villager",
+          "tick": 50
+        },
+        {
+          "event": "constructed",
+          "item": "house",
+          "tick": 54
+        }
+      ],
+      "defines": [
+        "arabia-map",
+        "briton-civ",
+        "conquest",
+        "dark-age-start",
+        "de-available",
+        "de-game-age2",
+        "difficulty-extreme",
+        "low-resources-start",
+        "population-cap-100",
+        "random-map",
+        "tiny-map",
+        "up-1-player-team",
+        "up-2-player-game",
+        "up-available",
+        "up-computer-enemy",
+        "up-player-1"
+      ],
+      "digest": "d385a0727408fa1f224fd5c693fdea2801b4e803bfb4b86aca2766180076db9d",
+      "end_tick": 64,
+      "engine_rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "every": 2,
+      "final_population": 5,
+      "final_stock": [
+        101,
+        50,
+        100,
+        150
+      ],
+      "fixture": "one-active-seat",
+      "humans": [],
+      "initial_population": 4,
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "inputs": {
+        "constants": 19965,
+        "entry_sha256": "54515be68dcfa48bb836f8604792e5ecf08d12e711f54bad13c9ec1de79820a6",
+        "file_count": 1
+      },
+      "ok": true,
+      "order_digest": "9bcb7b5a3c402dd7841bd3529c49861b988244b6f21cf3eab10130096b951663",
+      "rejected": {},
+      "reverse": false,
+      "rules": 8715,
+      "scans": 33,
+      "scenario": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 60,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "schema": "sim.per.probe.v1",
+      "script_civ": "briton",
+      "seat": 1,
+      "seconds": 32,
+      "seed": 11,
+      "static_gaps": [
+        "up-tribute-to-player",
+        "resign",
+        "up-drop-resources"
+      ],
+      "steps": 567600,
+      "strict_first_stop": "resources/_common/ai/AB-Core.per:57144 #3648 fe-cc-effect-amount: approximate service required: effect:flare-metadata",
+      "trace_digest": "d287300b8973a112a3ee35c4a7a246743da3a5f1468acaec063725f0ab7d3cd2",
+      "training_eligible": false,
+      "xs_calls": 0,
+      "xs_default_reads": 0
+    },
+    "mirror010f": {
+      "accepted": {
+        "build/house": 2,
+        "helper/gather": 15,
+        "move": 16,
+        "train/villager": 3
+      },
+      "allow_approximate": true,
+      "approximations": {
+        "contact": 1,
+        "count": 1,
+        "exploration": 1,
+        "labor": 1,
+        "manager": 1,
+        "market": 1,
+        "math": 1,
+        "movement": 1,
+        "node": 1,
+        "object": 1,
+        "order": 2,
+        "point": 1,
+        "private": 4,
+        "resource": 3,
+        "threat": 1,
+        "type-data": 2,
+        "unavailable": 139
+      },
+      "auto_gather": true,
+      "blocked": {
+        "empty_selection": 72,
+        "no_eligible_direct_order": 22
+      },
+      "budget": 3000000,
+      "catalog": null,
+      "completed": [
+        {
+          "event": "trained",
+          "item": "villager",
+          "tick": 50
+        },
+        {
+          "event": "constructed",
+          "item": "house",
+          "tick": 52
+        }
+      ],
+      "defines": [
+        "arabia-map",
+        "briton-civ",
+        "conquest",
+        "dark-age-start",
+        "de-available",
+        "de-game-age2",
+        "difficulty-extreme",
+        "low-resources-start",
+        "population-cap-100",
+        "random-map",
+        "tiny-map",
+        "up-1-player-team",
+        "up-2-player-game",
+        "up-available",
+        "up-computer-enemy",
+        "up-player-1"
+      ],
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 64,
+      "engine_rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "every": 2,
+      "final_population": 5,
+      "final_stock": [
+        50,
+        150,
+        100,
+        150
+      ],
+      "fixture": "one-active-seat",
+      "humans": [],
+      "initial_population": 4,
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "inputs": {
+        "constants": 17222,
+        "entry_sha256": "3880d7ab3ab1d1e5718cfc43a7f55754d760273d863ac46696262b1d65316db7",
+        "file_count": 1
+      },
+      "ok": true,
+      "order_digest": "609ecb80d9b22ea8132babfcc3bb3c39f76cfd6787ac8695dcbe4c27b08749db",
+      "rejected": {},
+      "reverse": false,
+      "rules": 9736,
+      "scans": 33,
+      "scenario": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 60,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "schema": "sim.per.probe.v1",
+      "script_civ": "briton",
+      "seat": 1,
+      "seconds": 32,
+      "seed": 11,
+      "static_gaps": [
+        "up-store-tech-name",
+        "up-tribute-to-player",
+        "up-drop-resources",
+        "resign"
+      ],
+      "steps": 581647,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49425 #3615 up-find-local: approximate service required: unavailable:object:958",
+      "trace_digest": "70f090fe4fde37f3dd6b89e638f6ec24a04371a0af3753ee112521b12b4aaa18",
+      "training_eligible": false,
+      "xs_calls": 0,
+      "xs_default_reads": 0
+    },
+    "net075": {
+      "accepted": {
+        "build/house": 2,
+        "build/mill": 1,
+        "helper/gather": 19,
+        "move": 15,
+        "train/villager": 2
+      },
+      "allow_approximate": true,
+      "approximations": {
+        "contact": 1,
+        "count": 1,
+        "effect": 1,
+        "exploration": 1,
+        "labor": 1,
+        "manager": 2,
+        "map": 1,
+        "market": 1,
+        "math": 1,
+        "movement": 1,
+        "node": 1,
+        "object": 1,
+        "order": 1,
+        "point": 1,
+        "private": 4,
+        "resource": 5,
+        "type-data": 8,
+        "unavailable": 273
+      },
+      "auto_gather": true,
+      "blocked": {
+        "empty_selection": 3,
+        "no_eligible_direct_order": 18
+      },
+      "budget": 3000000,
+      "catalog": null,
+      "completed": [
+        {
+          "event": "trained",
+          "item": "villager",
+          "tick": 50
+        },
+        {
+          "event": "constructed",
+          "item": "house",
+          "tick": 54
+        }
+      ],
+      "defines": [
+        "arabia-map",
+        "briton-civ",
+        "conquest",
+        "dark-age-start",
+        "de-available",
+        "de-game-age2",
+        "difficulty-extreme",
+        "low-resources-start",
+        "population-cap-100",
+        "random-map",
+        "tiny-map",
+        "up-1-player-team",
+        "up-2-player-game",
+        "up-available",
+        "up-computer-enemy",
+        "up-player-1"
+      ],
+      "digest": "8189d166f717431dec3ca0a99778a483f8bcfc6188c1bb027ddc113cc50a9006",
+      "end_tick": 64,
+      "engine_rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "every": 2,
+      "final_population": 5,
+      "final_stock": [
+        101,
+        50,
+        100,
+        150
+      ],
+      "fixture": "one-active-seat",
+      "humans": [],
+      "initial_population": 4,
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "inputs": {
+        "constants": 19965,
+        "entry_sha256": "e22a1c1646956a0ec75a3ee84ee955a83da9ce0a568890f1866414bda9a8c5c3",
+        "file_count": 2
+      },
+      "ok": true,
+      "order_digest": "9bcb7b5a3c402dd7841bd3529c49861b988244b6f21cf3eab10130096b951663",
+      "rejected": {},
+      "reverse": false,
+      "rules": 9254,
+      "scans": 33,
+      "scenario": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 60,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "schema": "sim.per.probe.v1",
+      "script_civ": "briton",
+      "seat": 1,
+      "seconds": 32,
+      "seed": 11,
+      "static_gaps": [
+        "up-tribute-to-player",
+        "resign",
+        "up-drop-resources"
+      ],
+      "steps": 568126,
+      "strict_first_stop": "resources/_common/ai/AB-NetK.per:57166 #3648 fe-cc-effect-amount: approximate service required: effect:flare-metadata",
+      "trace_digest": "855709e3d45bc0e94f1cdc23e4622e72f0f6401b21e2e46127727274be26d451",
+      "training_eligible": false,
+      "xs_calls": 42,
+      "xs_default_reads": 0
+    },
+    "official": {
+      "accepted": {
+        "build/house": 2,
+        "finish": 1,
+        "helper/gather": 6,
+        "move": 10,
+        "train/villager": 2
+      },
+      "allow_approximate": true,
+      "approximations": {
+        "count": 1,
+        "events": 1,
+        "exploration": 1,
+        "group": 1,
+        "labor": 1,
+        "manager": 6,
+        "map": 1,
+        "market": 1,
+        "movement": 1,
+        "object": 1,
+        "order": 1,
+        "player": 1,
+        "point": 3,
+        "private": 2,
+        "register": 1,
+        "resource": 3,
+        "threat": 1,
+        "unavailable": 274,
+        "unobserved": 2,
+        "victory": 2,
+        "walls": 1
+      },
+      "auto_gather": true,
+      "blocked": {
+        "empty_selection": 3,
+        "no_eligible_direct_order": 1,
+        "no_eligible_site_or_budget": 21
+      },
+      "budget": 3000000,
+      "catalog": null,
+      "completed": [
+        {
+          "event": "constructed",
+          "item": "house",
+          "tick": 30
+        },
+        {
+          "event": "trained",
+          "item": "villager",
+          "tick": 50
+        },
+        {
+          "event": "constructed",
+          "item": "house",
+          "tick": 56
+        }
+      ],
+      "defines": [
+        "arabia-map",
+        "briton-civ",
+        "conquest",
+        "dark-age-start",
+        "de-available",
+        "de-game-age2",
+        "difficulty-extreme",
+        "low-resources-start",
+        "population-cap-100",
+        "random-map",
+        "tiny-map",
+        "up-1-player-team",
+        "up-2-player-game",
+        "up-available",
+        "up-computer-enemy",
+        "up-player-1"
+      ],
+      "digest": "6021c58799de040a4e3c2b22ab13733c7f2d3b5504aac45b467f01f50e4f345b",
+      "end_tick": 64,
+      "engine_rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "every": 2,
+      "final_population": 5,
+      "final_stock": [
+        100,
+        150,
+        100,
+        150
+      ],
+      "fixture": "one-active-seat",
+      "humans": [],
+      "initial_population": 4,
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "inputs": {
+        "constants": 2680,
+        "entry_sha256": "91b6b898e1f59baf582122541cf8544e87368972167432f6dc9309971e9b1ba8",
+        "file_count": 26
+      },
+      "ok": true,
+      "order_digest": "75d9c00951426c4daf4a58d157735b2e85ce9861ff2e0db36a9c12b17e9aefea",
+      "rejected": {},
+      "reverse": false,
+      "rules": 6525,
+      "scans": 33,
+      "scenario": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 60,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "schema": "sim.per.probe.v1",
+      "script_civ": "briton",
+      "seat": 1,
+      "seconds": 32,
+      "seed": 11,
+      "static_gaps": [
+        "up-drop-resources",
+        "xs-script-call",
+        "up-retreat-now",
+        "up-retreat-to",
+        "up-projectile-target",
+        "up-get-projectile-player",
+        "up-send-scout",
+        "up-delete-objects",
+        "fe-break-point",
+        "delete-building",
+        "delete-unit",
+        "tribute-to-player",
+        "up-tribute-to-player",
+        "set-stance",
+        "clear-tribute-memory",
+        "build-forward",
+        "can-build-wall",
+        "can-build-gate",
+        "build-gate",
+        "build-wall",
+        "up-delete-distant-farms",
+        "resign"
+      ],
+      "steps": 119766,
+      "strict_first_stop": "ai/Promisory/init.per:222 #12 set-difficulty-parameter: approximate service required: manager:set-difficulty-parameter",
+      "trace_digest": "ada290ad7c5fe8ea48a1d7e545f1d54a1b796fa98d3390db7d5f983e914eabdf",
+      "training_eligible": false,
+      "xs_calls": 2,
+      "xs_default_reads": 2
+    },
+    "rehoboam180k": {
+      "accepted": {
+        "move": 6,
+        "train/villager": 1
+      },
+      "allow_approximate": true,
+      "approximations": {
+        "flag": 1,
+        "labor": 1,
+        "manager": 2,
+        "map": 1,
+        "market": 1,
+        "math": 1,
+        "movement": 1,
+        "number": 1,
+        "object": 1,
+        "order": 1,
+        "point": 1,
+        "register": 1,
+        "resource": 3,
+        "threat": 1,
+        "unavailable": 66
+      },
+      "auto_gather": true,
+      "blocked": {
+        "empty_selection": 39,
+        "no_eligible_site_or_budget": 3
+      },
+      "budget": 3000000,
+      "catalog": null,
+      "completed": [
+        {
+          "event": "trained",
+          "item": "villager",
+          "tick": 50
+        }
+      ],
+      "defines": [
+        "arabia-map",
+        "briton-civ",
+        "conquest",
+        "dark-age-start",
+        "de-available",
+        "de-game-age2",
+        "difficulty-extreme",
+        "low-resources-start",
+        "population-cap-100",
+        "random-map",
+        "tiny-map",
+        "up-1-player-team",
+        "up-2-player-game",
+        "up-available",
+        "up-computer-enemy",
+        "up-player-1"
+      ],
+      "digest": "d629159c721d1535851bbff01ee7ea03345ba4c5eb782d8557986610b72dacaf",
+      "end_tick": 64,
+      "engine_rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "every": 2,
+      "final_population": 5,
+      "final_stock": [
+        150,
+        200,
+        100,
+        150
+      ],
+      "fixture": "one-active-seat",
+      "humans": [],
+      "initial_population": 4,
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "inputs": {
+        "constants": 2005,
+        "entry_sha256": "36a267b5c6e8523905be6dc28afc2891932bc70639d105aa24c9aa010e6244e6",
+        "file_count": 1
+      },
+      "ok": true,
+      "order_digest": "053050e56c4c247b77a256e1af220fdfba0c5eb7403604f2b1f6308b4537e816",
+      "rejected": {},
+      "reverse": false,
+      "rules": 8610,
+      "scans": 33,
+      "scenario": {
+        "ages": [],
+        "cap": 100,
+        "civs": [],
+        "hz": 2,
+        "interval": 3,
+        "limit_s": 60,
+        "rotation": 0,
+        "spacing": 36,
+        "stock": null,
+        "strategies": [],
+        "teams": [
+          null,
+          null
+        ],
+        "terrain": "open"
+      },
+      "schema": "sim.per.probe.v1",
+      "script_civ": "briton",
+      "seat": 1,
+      "seconds": 32,
+      "seed": 11,
+      "static_gaps": [
+        "up-get-player-color",
+        "up-cc-add-resource",
+        "resign",
+        "up-drop-resources",
+        "up-send-scout",
+        "tribute-to-player",
+        "delete-building",
+        "up-delete-objects",
+        "up-tribute-to-player"
+      ],
+      "steps": 12228379,
+      "strict_first_stop": "Rehoboam/1.80k/Rehoboam 1.80k.per:3680 #114 map-type: approximate service required: map:scenario-tag",
+      "trace_digest": "efeb78d34efcdf3c0aa7e5e4eda5ea01a9f7acb69a9bdb1fc96a7e6d5e7a5b05",
+      "training_eligible": false,
+      "xs_calls": 0,
+      "xs_default_reads": 0
+    }
+  },
+  "samples_sha256": "943700501a087fda0429d94d9bdab4d6ba02faaad9762a0176553963d0a59baf",
+  "schema": "ab.host.opening.v1",
+  "sim_revision": "6826067a04481088013da0c20eabe83fad0c3779"
+}

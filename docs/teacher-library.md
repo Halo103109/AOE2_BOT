@@ -1,5 +1,7 @@
 # 本机教师 AI 库
 
+新增脚本先进入[教师候选与验收顺序](teacher-candidates.md)。查看[本轮真实脚本开局和生产检查](host-opening.md)了解本机版本的执行范围。
+
 原始材料放在项目根目录的 `data/teachers/<教师名>/<版本>/`，按版本并存。查找时以[校验清单](../experiments/teachers/local-library.json)中的完整 SHA-256 为准。该目录固定在 AOE2_BOT，独立于训练批次、`AOE2_DATA_DIR` 和模拟器。原始下载、安装目录和已冻结的 Bot 都保持不变。
 
 | 教师 | 项目内相对路径 | 来源和核对结果 |

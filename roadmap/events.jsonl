@@ -298,3 +298,8 @@
 {"date": "2026-12-23", "id": "HOST-01", "state": "doing", "note": "优先接入原版脚本。分开核对多文件加载、运行顺序、命令执行与实机表现，先验证限定生产场景。", "evidence": "docs/per-xs-compatibility.md"}
 {"date": "2026-12-23", "id": "TEACH-12", "state": "done", "note": "已存 Rehoboam 用户 ZIP 和 Immortal v0.10f 镜像，核对摘要及包内文件。Rehoboam 文件名 1.80k，头部 1.80f。加入后五份目标材料合计缺 235 种条件与动作组合。", "evidence": "docs/teacher-library.md"}
 {"date": "2026-12-23", "id": "FIELD-02", "state": "done", "note": "K0 静默对照与 K1 战斗候选分包复核。60 处诊断移出聊天，选址与权重不变。上局 50 个弩兵位置独立检查都指向塔外，未实测执行。", "evidence": "docs/net-075a.md"}
+{"date": "2026-12-23", "id": "HOST-01", "state": "done", "note": "五份固定样本按场景展开。复核常量、依赖、规则号、已知首个失败点和缺少队伍条件的反例。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-02", "state": "done", "note": "固定输入验证寄存器、时钟、条件副作用、跳转和席位隔离。五套开局的合并查询和逐条执行结果一致，实机语义仍需校准。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-03", "state": "done", "note": "原包 34 组输入的编码、四分数、回执与建议一致。11 对 J2/K 生产检查及 3 个故障对照，不增加 K 下令权。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "在固定上游请求下已从可见敌情追到生产、扣费与完工。继续补预留、选址、撤销和自然请求。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "检查了可见性、空选区和靶场指定。Rehoboam 主动关闭自动采集，仍需定位其直接控制和资源目标差异。", "evidence": "docs/host-opening.md"}
