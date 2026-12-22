@@ -1,0 +1,236 @@
+{
+  "catalog": "ff4853f12b98e35ea0c8373582e5cfce6a629f89c7fff4af968a705e55fa7ea3",
+  "engine": "cb4b8c5f06b4af80136247b2068c4fa57e3b09e0585154969d17e797cea8a796",
+  "hz": 2,
+  "isolated": true,
+  "rules": {
+    "build-gate": 5342,
+    "build-wall": 5343,
+    "enable-wall-placement": 27
+  },
+  "samples": {
+    "disabled": {
+      "approximations": [
+        "walls:octagon"
+      ],
+      "constructed": 0,
+      "gate_completed": null,
+      "issued": [],
+      "replaced": 0,
+      "spent": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "survivors": 0,
+      "tick": 240
+    },
+    "enemy": {
+      "approximations": [
+        "walls:octagon"
+      ],
+      "constructed": 0,
+      "gate_completed": null,
+      "issued": [],
+      "replaced": 0,
+      "spent": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "survivors": 0,
+      "tick": 240
+    },
+    "gate-short": {
+      "approximations": [
+        "walls:octagon"
+      ],
+      "constructed": 4,
+      "gate_completed": null,
+      "issued": [
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 3
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 24
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 45
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 65
+        }
+      ],
+      "replaced": 0,
+      "spent": [
+        0,
+        0,
+        0,
+        20
+      ],
+      "survivors": 4,
+      "tick": 240
+    },
+    "silent": {
+      "approximations": [
+        "walls:octagon"
+      ],
+      "constructed": 0,
+      "gate_completed": null,
+      "issued": [],
+      "replaced": 0,
+      "spent": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "survivors": 0,
+      "tick": 240
+    },
+    "stone": {
+      "approximations": [
+        "walls:octagon"
+      ],
+      "constructed": 5,
+      "gate_completed": 227,
+      "issued": [
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 3
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 24
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 45
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 65
+        },
+        {
+          "fired": [
+            5342
+          ],
+          "item": "gate",
+          "tick": 87
+        }
+      ],
+      "replaced": 4,
+      "spent": [
+        0,
+        0,
+        0,
+        50
+      ],
+      "survivors": 0,
+      "tick": 227
+    },
+    "wall-escrow": {
+      "approximations": [
+        "walls:octagon"
+      ],
+      "constructed": 0,
+      "gate_completed": null,
+      "issued": [],
+      "replaced": 0,
+      "spent": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "survivors": 0,
+      "tick": 240
+    },
+    "wood": {
+      "approximations": [
+        "walls:octagon"
+      ],
+      "constructed": 5,
+      "gate_completed": 147,
+      "issued": [
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 3
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 24
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 45
+        },
+        {
+          "fired": [
+            5343
+          ],
+          "item": "wall",
+          "tick": 65
+        },
+        {
+          "fired": [
+            5342
+          ],
+          "item": "palisade_gate",
+          "tick": 87
+        }
+      ],
+      "replaced": 4,
+      "spent": [
+        0,
+        30,
+        0,
+        20
+      ],
+      "survivors": 0,
+      "tick": 147
+    }
+  },
+  "schema": "ab.host.walls.v1",
+  "script": "63f567accfef6d8b25a84c57310ed47960a8cdbee723a9d9df560149b41c8557",
+  "training_eligible": false
+}

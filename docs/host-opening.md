@@ -227,6 +227,10 @@ py -3.11 -B -E -S -X utf8 -m tools.host_jump_check --sim ../sim-ea5a482 --releas
 py -3.11 -B -E -S -X utf8 -m tools.host_jump_check --sim ../sim-3e237b5 --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
 ```
 
+## 围墙和盟友指令
+
+[七组官方指令场景](host-walls.md)验证石门、木门、支付失败与权限对照。复查全部六组条件编译后，四个围墙相关命令已从历史缺口表移除。官方 `VerifyLoad` XS 调用仍未解析。
+
 ## 后续验收
 
 1. 扩展生产检查至资源预留、可见敌情变化、队列取消、工人选址及持续采集。从视野到自然发令都要能追溯。

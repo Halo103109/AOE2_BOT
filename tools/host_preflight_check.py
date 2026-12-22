@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from argparse import ArgumentParser
+from copy import deepcopy
 import json
 from pathlib import Path
 
@@ -41,10 +42,21 @@ def packet(samples):
                 samples=samples, samples_sha256=multi.startup.digest(samples))
 
 
-def verify(ref, actual):
+def verify(ref, actual, *, after_walls=False):
     samples = ref.get("samples", {})
     if not actual or ref != packet(samples) or set(samples) != set(CASES):
         raise ValueError("invalid preflight receipt")
+    if after_walls:
+        # Preserve the historical receipt. Only the four resolved signatures
+        # may disappear; counts, programs and the XS gap must remain identical.
+        samples = deepcopy(samples)
+        resolved = {"build-wall", "can-build-wall", "build-gate", "can-build-gate"}
+        for scenario in samples.values():
+            for s in scenario["seats"].values():
+                if s["sample"] == "official":
+                    s["gaps"] = [g for g in s["gaps"] if g["operation"] not in resolved]
+        if multi.startup.digest(samples) != "f203272ae1174abb9bf5e2d5eba3b2d6e4f7d913355aec5d7b67ab51d19c727a":
+            raise ValueError("unexpected wall reference")
     for key, row in actual.items():
         if key not in CASES or samples[key] != row:
             raise ValueError(f"preflight changed: {key}")
@@ -63,14 +75,17 @@ def main():
     p.add_argument("--game", type=Path)
     p.add_argument("--case", choices=CASES, action="append")
     p.add_argument("--check", action="store_true")
+    p.add_argument("--after-walls", action="store_true", help="Compare to the later wall-command inventory")
     args = p.parse_args()
+    if args.after_walls and not args.check:
+        p.error("--after-walls is a comparison and requires --check")
     multi.startup.use_sim(args.sim)
     catalog, base = progress.profile(args.profiles)
     book = dict(base, systems=dict(base["systems"], incoming={}, aid={}))
     rows = {key: inspect_case(CASES[key], catalog, book, releases=args.releases, game=args.game)
             for key in dict.fromkeys(args.case or CASES)}
     if args.check:
-        verify(json.loads(RECEIPT.read_bytes()), rows)
+        verify(json.loads(RECEIPT.read_bytes()), rows, after_walls=args.after_walls)
         print("Verified", len(rows), "preflight cases", multi.startup.digest(rows))
     else:
         print(json.dumps(packet(rows), sort_keys=True, indent=2, allow_nan=False))

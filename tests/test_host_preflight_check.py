@@ -43,6 +43,18 @@ class PreflightTests(TestCase):
                             self.rows["k-official"]["seats"]["2"]["rules"])
         self.assertEqual(set(self.rows["manual"]["seats"]), {"3"})
 
+    def test_only_the_four_wall_signatures_leave_the_gap_set(self):
+        current = deepcopy(self.rows)
+        for layout in current.values():
+            for seat in layout["seats"].values():
+                seat["gaps"] = [g for g in seat["gaps"] if g["reason"] == "unresolved XS"]
+        check.verify(self.ref, current, after_walls=True)
+        with self.assertRaises(ValueError):
+            check.verify(self.ref, self.rows, after_walls=True)
+        current["k-official"]["seats"]["2"]["gaps"].clear()
+        with self.assertRaises(ValueError):
+            check.verify(self.ref, current, after_walls=True)
+
     def test_changed_package_and_false_claims_fail_verification(self):
         key = "four"
         check.verify(self.ref, {key: self.rows[key]})

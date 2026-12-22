@@ -70,7 +70,52 @@ def shelter(home, catalog):
     return dict(training_capacity=slots)
 
 
-def profile(home, *, classes=False, frames=False):
+def gate_spec(row, code):
+    """Adapt an audited horizontal gate. No substitution for an unavailable orientation."""
+    size = row.get("collision")
+    expense = row.get("cost", {})
+    age, hp, duration = (row.get(k) for k in ("age", "hp", "time_s"))
+    armor = row.get("armors")
+    if (type(row.get("id")) is not int or row["id"] != code or row.get("class_id") != 39
+            or row.get("producer_id") != 118 or row.get("speed") != 0
+            or size != [2, .5] or row.get("clearance") != size
+            or any(type(v) is not int or v <= 0 for v in (age, hp, duration))
+            or set(expense) != {"food", "wood", "gold", "stone"}
+            or any(type(v) is not int or v < 0 for v in expense.values())
+            or not isinstance(armor, dict) or not {"3", "4"} <= armor.keys()):
+        raise ValueError(f"unsupported gate record {code}")
+    return dict(footprint=int(size[0]*2), footprint_height=int(size[1]*2),
+                age=age, hp=hp, seconds=duration, sight=row["los"],
+                cost=[expense[k] for k in ("food", "wood", "gold", "stone")],
+                armor=armor["4"], shield=armor["3"],
+                armors=sorted((int(k), v) for k, v in armor.items()))
+
+
+def add_gates(rules, index, book, raw, expected_digest):
+    from sim.rules import Rules
+    if sha256(raw).hexdigest() != expected_digest:
+        raise ValueError("local game catalog changed")
+    units = json.loads(raw)["units"]
+    expanded = rules.export()
+    names = {487: "gate", 792: "palisade_gate"}
+    bound = {v["id"] for v in index["types"].values()}
+    for code, name in names.items():
+        if (name in expanded["types"] or name in index["types"] or code in bound
+                or f"id{code}" in index["unit_keys"] and index["unit_keys"][f"id{code}"] != name):
+            raise ValueError(f"conflicting gate mapping {code}")
+        expanded["types"][name] = gate_spec(units.get(str(code), {}), code)
+    result = Rules.from_dict(expanded)
+    for code, name in names.items():
+        index["types"][name] = dict(id=code, form_id=code, production_id=code, notes=[])
+        index["unit_keys"][f"id{code}"] = name
+    index["rules_sha256"] = result.fingerprint
+    systems = book["systems"]
+    systems["relations"] = dict(systems["relations"], gates=list(names.values()))
+    systems["fortifications"] = dict(segments=["palisade", "wall", "fortified_wall"])
+    return result
+
+
+def profile(home, *, classes=False, frames=False, gates=False):
     """Bind the pinned work profile, including its one extra structure (tools.sim_work)."""
     from sim.per.host_catalog import Catalog
     from sim.rules import Rules, digest
@@ -94,8 +139,11 @@ def profile(home, *, classes=False, frames=False):
     index["types"]["fish_trap"] = dict(id=199, form_id=199, production_id=199, notes=[])
     index["unit_keys"]["id199"] = "fish_trap"
     index["rules_sha256"] = sha256(rules_file.read_bytes()).hexdigest()
-    if classes or frames:
-        bind_classes(index, (home / "rules.json").read_bytes(), coverage["source_sha256"], frames=frames)
+    if classes or frames or gates:
+        raw = (home / "rules.json").read_bytes()
+        if gates:
+            rules = add_gates(rules, index, book, raw, coverage["source_sha256"])
+        bind_classes(index, raw, coverage["source_sha256"], frames=frames)
     return Catalog(rules, index), book
 
 
