@@ -14,13 +14,12 @@ from .branches import paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
 from .protocol import OUTCOMES, digest, fingerprint, require
-from .rewards import gae, terminal
+from .rewards import REWARD, gae, terminal
 from . import representation
 from .splits import PARTITIONS, check
 
 SCHEMA = 'ab.loop.dataset.v2'
 TASKS = ('clone', 'value', 'q', 'ppo')
-REWARD = 'terminal-signed-v1'
 BASE = ('tick', 'seat', 'x', 'state', 'mask', 'seed', 'family', 'split', 'match', 'source')
 
 

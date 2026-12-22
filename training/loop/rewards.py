@@ -2,6 +2,7 @@
 from math import isfinite
 from .protocol import require, OUTCOMES
 
+REWARD = 'terminal-signed-v1'
 CASES = ('attack', 'defend', 'withdraw', 'idle', 'spam', 'reengage')
 
 
