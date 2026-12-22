@@ -1,0 +1,569 @@
+{
+  "cases": {
+    "core060": {
+      "legacy": {
+        "attack": {
+          "blocked": [],
+          "explicit_test_order": true,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "attack"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "defend": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            1871
+          ],
+          "fired_weapon": false,
+          "orders": [],
+          "reasons": [],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": false
+        },
+        "hold": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3023
+          ],
+          "fired_weapon": false,
+          "orders": [],
+          "reasons": [],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": false
+        },
+        "move": {
+          "blocked": [
+            [
+              "up-target-point",
+              "1",
+              "no_eligible_direct_order"
+            ]
+          ],
+          "explicit_test_order": false,
+          "fired": [
+            2992
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "move"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": true
+        },
+        "patrol": {
+          "blocked": [
+            [
+              "up-target-point",
+              "2",
+              "no_eligible_direct_order"
+            ]
+          ],
+          "explicit_test_order": false,
+          "fired": [
+            2991
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "assault"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:patrol-outbound",
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": true,
+          "travelled": true
+        },
+        "silent": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": false,
+          "orders": [],
+          "reasons": [],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": false
+        }
+      },
+      "posture": {
+        "attack": {
+          "blocked": [],
+          "explicit_test_order": true,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "stance",
+            "attack"
+          ],
+          "reasons": [
+            "",
+            ""
+          ],
+          "returned": false,
+          "stance": 3,
+          "tags": [],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "defend": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            1871
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "stance"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": 1,
+          "tags": [],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "hold": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3023
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "stance"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": 2,
+          "tags": [],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "move": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            2992
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "move",
+            "stance"
+          ],
+          "reasons": [
+            "",
+            ""
+          ],
+          "returned": false,
+          "stance": 3,
+          "tags": [
+            "order:formation-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": true
+        },
+        "patrol": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            2991
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "patrol",
+            "stance"
+          ],
+          "reasons": [
+            "",
+            ""
+          ],
+          "returned": true,
+          "stance": 3,
+          "tags": [
+            "order:formation-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": true
+        },
+        "silent": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "stance"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": 3,
+          "tags": [],
+          "target_lost_hp": false,
+          "travelled": false
+        }
+      }
+    },
+    "net075": {
+      "legacy": {
+        "attack": {
+          "blocked": [],
+          "explicit_test_order": true,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "attack"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "defend": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            1871
+          ],
+          "fired_weapon": false,
+          "orders": [],
+          "reasons": [],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": false
+        },
+        "hold": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3023
+          ],
+          "fired_weapon": false,
+          "orders": [],
+          "reasons": [],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": false
+        },
+        "move": {
+          "blocked": [
+            [
+              "up-target-point",
+              "1",
+              "no_eligible_direct_order"
+            ]
+          ],
+          "explicit_test_order": false,
+          "fired": [
+            2992
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "move"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": true
+        },
+        "patrol": {
+          "blocked": [
+            [
+              "up-target-point",
+              "2",
+              "no_eligible_direct_order"
+            ]
+          ],
+          "explicit_test_order": false,
+          "fired": [
+            2991
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "assault"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:patrol-outbound",
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": true,
+          "travelled": true
+        },
+        "silent": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": false,
+          "orders": [],
+          "reasons": [],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": false
+        }
+      },
+      "posture": {
+        "attack": {
+          "blocked": [],
+          "explicit_test_order": true,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "stance",
+            "attack"
+          ],
+          "reasons": [
+            "",
+            ""
+          ],
+          "returned": false,
+          "stance": 3,
+          "tags": [],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "defend": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            1871
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "stance"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": 1,
+          "tags": [],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "hold": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3023
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "stance"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": 2,
+          "tags": [],
+          "target_lost_hp": true,
+          "travelled": false
+        },
+        "move": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            2992
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "move",
+            "stance"
+          ],
+          "reasons": [
+            "",
+            ""
+          ],
+          "returned": false,
+          "stance": 3,
+          "tags": [
+            "order:formation-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": true
+        },
+        "patrol": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            2991
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "patrol",
+            "stance"
+          ],
+          "reasons": [
+            "",
+            ""
+          ],
+          "returned": true,
+          "stance": 3,
+          "tags": [
+            "order:formation-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": true
+        },
+        "silent": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            3118
+          ],
+          "fired_weapon": false,
+          "orders": [
+            "stance"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": 3,
+          "tags": [],
+          "target_lost_hp": false,
+          "travelled": false
+        }
+      }
+    },
+    "official": {
+      "legacy": {
+        "reset": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            2442
+          ],
+          "fired_weapon": false,
+          "orders": [],
+          "reasons": [],
+          "returned": false,
+          "stance": null,
+          "tags": [
+            "order:posture-unmodeled"
+          ],
+          "target_lost_hp": false,
+          "travelled": false
+        }
+      },
+      "posture": {
+        "reset": {
+          "blocked": [],
+          "explicit_test_order": false,
+          "fired": [
+            2442
+          ],
+          "fired_weapon": true,
+          "orders": [
+            "stance"
+          ],
+          "reasons": [
+            ""
+          ],
+          "returned": false,
+          "stance": 0,
+          "tags": [],
+          "target_lost_hp": true,
+          "travelled": false
+        }
+      }
+    }
+  },
+  "engine": "81078a43a7256872ecc2c2df863abb83dbd906a1",
+  "isolated": true,
+  "schema": "ab.host.posture.v1",
+  "scripts": {
+    "core060": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+    "net075": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "official": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d"
+  },
+  "training_eligible": false
+}
