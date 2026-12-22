@@ -2,6 +2,8 @@
 
 **同一个离线环境已通过常规对局、指定兵种对战和外部控制的功能验收。** [三档完整记录](sim-release-r8.md)给出了独立解压、换边、资源核对和原生后端复测的结果。初轮存在的开放地偏差在本轮固定配置中已消除。下文保留早期失败记录与验收口径。[路线图](../ROADMAP.md)中 0.6.7 记录环境功能，0.6.8 记录数值适用范围，真实游戏校准另列。
 
+上述验收只覆盖环境功能。原版 AI 另需验证脚本加载、原生管理器、命令效果和实机行为，见 [PER 与 XS 兼容调查](per-xs-compatibility.md)。
+
 ## 两套规则的第一轮整局记录
 
 [验收入口](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/acceptance.md) · [第一轮成对汇总](../experiments/sim-completeness/early-matches-v1.json) · [独立打包](sim-bundle.md)

@@ -7,7 +7,6 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from tools.audit_ai import TOKENS, forms
-from tools.per_vm import ACTIONS, FACTS
 from tools.teacher_audit import local, official, verify_file
 
 # Fixed set. Never expose arbitrary procedure names, operands, comments, chats or source.
@@ -120,6 +119,9 @@ def operands(body):
 
 
 def profile(data):
+    # The shared lexical reader also serves static audits without the NumPy VM.
+    from tools.per_vm import ACTIONS, FACTS
+
     body = data.decode('utf-8-sig', errors='replace')
     counts, jumps = Counter(), Counter()
     for op, arg in forms(body):

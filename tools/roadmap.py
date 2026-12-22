@@ -110,9 +110,12 @@ def render(plan, events, root=ROOT):
         first = next((i for i, line in enumerate(lines) if line == '## 当前可推进的工作'), len(lines))
         lines[first:first] = [
             '**[项目方向](docs/ai-direction.md)**　近期由模型规划生产、底座执行，长期逐步接管战略和战术，再加入名将人格。', '',
-            '**[AB-Net 0.8.0 模拟经济训练](docs/net-080-economy.md)**　先比较调工对交付、村民和出兵的影响。'
-            '[后续军费实验](docs/net-080-plan.md)检验封建期能否随敌情连续调整生产，'
-            '并在[同底座四组对照](docs/net-validation.md#四组配对比较)中优于固定规则？'
+            '**[AB-Value](docs/ab-value.md)**　先估计给定打法下的胜平负，再比较同局面不同选择，世界模型后置。'
+            '[真实脚本的模拟器兼容调查](docs/per-xs-compatibility.md)列出原版、镜像与代理的证据边界。'
+            '训练及验证赛的暂停或恢复状态见 NET-43、NET-44 和[训练流程](docs/persistent.md)。', '',
+            '**[AB-Net 0.8.0 模拟经济训练](docs/net-080-economy.md)**　已比较调工对交付、村民和出兵的影响。'
+            '[后续军费实验](docs/net-080-plan.md)将检验封建期能否随敌情连续调整生产，'
+            '并在[同底座四组对照](docs/net-validation.md#四组配对比较)中优于固定规则。'
             '[0.7.5](docs/net-075-results.md)在原门槛内 400 笔模拟订单中只改变 1 笔。'
             '[奖励实验](docs/reward-cycle.md)已归档，未替换实机权重。'
             '[淘金潮验证卡](docs/net-gold-rush.md)尚未运行。', '',

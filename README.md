@@ -6,7 +6,9 @@
 
 **[项目方向](docs/ai-direction.md)**　近期选 B，保留无人格 AB-Core 的成熟执行与微操，让 XS 模型先决定生产，PER 复核并执行。长期选 C，从教师模仿和整局自博弈逐步接管战略与战术，再让不同名将做出有代价的个性选择。
 
-**[AB-Net 0.8.0 经济训练](docs/net-080-economy.md)**　先在模拟环境学习调工，验证交付、村民、卡人口和出兵。[后续军费实验](docs/net-080-plan.md)将检验面对掷矛压力能否连续调整兵种、军费和升城节奏，再用[同底座四组对照](docs/net-validation.md#四组配对比较)区分固定规则、模仿和强化学习的贡献。已有[逐版实测](docs/per-xs-cycle.md)和[0.7.5 留出结果](docs/net-075-results.md)保留原结论。
+**[AB-Value · 局面价值和决策](docs/ab-value.md)**　A 先估计给定打法下的胜平负，B 在同一局面比较合法选择，C 后续研究多步世界模型。已记录[四套 AI 的 PER 与 XS 兼容缺口、工作量和验收顺序](docs/per-xs-compatibility.md)。当前训练与[经济整局联赛](docs/net-080-league.md)按用户要求暂停。
+
+**[AB-Net 0.8.0 经济专项](docs/net-080-economy.md)**　已比较调工对交付、村民、卡人口和出兵的影响。[后续军费实验](docs/net-080-plan.md)将检验面对掷矛压力能否连续调整兵种、军费和升城节奏，再用[同底座四组对照](docs/net-validation.md#四组配对比较)区分固定规则、模仿和强化学习的贡献。已有[逐版实测](docs/per-xs-cycle.md)和[0.7.5 留出结果](docs/net-075-results.md)保留原结论。
 
 **离线对照 · AB-Core-XS 0.6.2**　[三套 PPO 迁移与复现](docs/xs-core.md) · [五个神经网络的独立 XS 实验](docs/xs-neural-study.md)。生产评分迁入 XS，PER 从 8,953 条降至 8,867 条，余 1,133 条。新旧版在 13,403 组离线输入上决策一致。未安装、未跑实机。五个完整的模仿网络仅用于研究。
 

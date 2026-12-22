@@ -289,3 +289,7 @@
 {"date": "2026-12-22", "id": "NET-51", "state": "doing", "note": "独立对照运行中。开发组 192 局复演吻合，6,475 笔军事训练令均获接受。强化相对模仿的生产空档缩短，封建期人口受限空档仍高于固定规则。", "evidence": "docs/net-080-economy.md"}
 {"date": "2026-12-22", "id": "NET-43", "state": "doing", "note": "锁定六个经济版本和 64 个新开局。按共同对手、互打、教师顺序换边，共 4,992 局。记录自然胜负、平局和 180 分钟未决，保留阶段经济与生产数据。", "evidence": "docs/net-080-league.md"}
 {"date": "2026-12-22", "id": "NET-51", "state": "done", "note": "单挑 1,536 局和组队 768 局完整配对。强化对模仿的单挑交付差 +0.56，复验 −20.125，未过交付及空闲门槛。早期产兵在单挑增加，组队未重复。保留权重供整局验证，维持现有实机配置。", "evidence": "docs/net-080-economy.md"}
+{"date": "2026-12-22", "id": "NET-43", "state": "blocked", "note": "用户暂停验证赛。共同对手阶段保留 683 / 1,536 份缓存，其他阶段未跑。明确恢复后按原协议逐项核对再补缺，当前不作胜负结论。", "evidence": "docs/net-080-league.md"}
+{"date": "2026-12-22", "id": "NET-44", "state": "blocked", "note": "用户暂停训练。既有模型和上轮结论保留，明确恢复前不采新训练局、不更新权重、不启动 Colab。", "evidence": "docs/persistent.md"}
+{"date": "2026-12-22", "id": "HOST-00", "state": "done", "note": "复核 5 份材料与独立模拟器。AB-Core、K、Immortal 镜像和官方全分支合计缺 231 种指令与位置组合。Rehoboam 只有间接证据。已完成调查，尚未实现完整运行。", "evidence": "docs/per-xs-compatibility.md"}
+{"date": "2026-12-22", "id": "VALUE-00", "state": "done", "note": "确定 A 估给定打法下的胜平负，B 比较同局面可执行方案，C 后续验证世界模型。已定义样本来源、续打、未决与独立检验。未启动训练。", "evidence": "docs/ab-value.md"}
