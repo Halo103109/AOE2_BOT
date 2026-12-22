@@ -1,0 +1,232 @@
+"""Explicit off-line fitting and resumable, pickle-free checkpoints.
+
+This module has no execution at import. A fit works on one fixed dataset.
+PPO can only consume data sampled by its exact initial actor. Running another
+update with the new actor requires regenerating trajectories.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+from dataclasses import asdict, dataclass
+from math import isfinite, sqrt
+from random import Random
+
+import torch
+
+from .data import validate as validate_data
+from .networks import Networks
+from .predict import validate
+from .protocol import digest, fingerprint, require
+
+PART = dict(clone='actor', ppo='actor', value='reference', q='intervention')
+CHECKPOINT = 'ab.loop.fit.v1'
+
+
+@dataclass(frozen=True)
+class Fit:
+    epochs: int
+    batch: int
+    seed: int
+    width: int = 64
+    lr: float = .0003
+    clip: float = .2
+    entropy: float = .01
+    critic: float = .5
+    norm: float = 1.
+    max_kl: float = .03
+    max_censored: float = .1
+    min_families: int = 2
+    device: str = 'cpu'
+
+    def __post_init__(self):
+        require(all(type(n) is int and n > 0 for n in (self.epochs, self.batch, self.min_families))
+                and type(self.seed) is int and 0 <= self.seed < 2**63
+                and type(self.width) is int and 2 <= self.width <= 512, 'invalid size or seed')
+        require(self.device in ('cpu', 'cuda') and 0 < self.lr <= 1 and 0 < self.clip < 1
+                and min(self.entropy, self.critic) >= 0 and self.norm > 0 and self.max_kl > 0
+                and 0 <= self.max_censored <= 1 and all(isfinite(v) for v in (
+                    self.norm, self.entropy, self.critic, self.max_kl)), 'invalid optimizer settings')
+
+
+def _parts(model, phase):
+    return list(getattr(model, PART[phase]).parameters())
+
+
+def _dump_optimizer(opt, params):
+    out = []
+    for p in params:
+        state = opt.state.get(p, {})
+        out.append({name: t.detach().cpu().tolist() for name, t in state.items()})
+    return out
+
+
+def _restore_optimizer(opt, params, rows, updates):
+    require(len(params) == len(rows), 'optimizer length')
+    for p, row in zip(params, rows, strict=True):
+        if not updates:
+            require(row == {}, 'unexpected optimizer state')
+            continue
+        require(set(row) == {'step', 'exp_avg', 'exp_avg_sq'} and row['step'] == updates,
+                'bad AdamW counter')
+        state = {'step': torch.tensor(float(updates), dtype=torch.float32, device='cpu')}
+        for k in ('exp_avg', 'exp_avg_sq'):
+            a = torch.tensor(row[k], device=p.device, dtype=p.dtype)
+            require(a.shape == p.shape and bool(torch.isfinite(a).all())
+                    and (k != 'exp_avg_sq' or bool((a >= 0).all())), 'bad AdamW moment')
+            state[k] = a
+        opt.state[p] = state
+
+
+def _normalized(rows):
+    mass = sum(r['weight'] for r in rows)
+    mu = sum(r['weight']*r['advantage'] for r in rows)/mass
+    var = sum(r['weight']*(r['advantage']-mu)**2 for r in rows)/mass
+    require(isfinite(var) and var > 1.e-12, 'constant advantage, review terminal coverage')
+    return [dict(r, advantage=(r['advantage']-mu)/sqrt(var)) for r in rows]
+
+
+def _ppo_check(net, rows, device, size, *, origin):
+    """Check old propensities before any update and monitor sampled forward KL."""
+    estimates = mass = 0.
+    with torch.no_grad():
+        for off in range(0, len(rows), size):
+            b = rows[off:off+size]
+
+            def col(name, dtype=torch.float32):
+                return torch.tensor([r[name] for r in b], device=device, dtype=dtype)
+
+            out = net(col('x'), col('mask', torch.bool))
+            new = out['logits'].log_softmax(-1).gather(1, col('action', torch.long)[:, None]).squeeze(1)
+            log_ratio = new-col('probability').log()
+            if origin:
+                require(bool((log_ratio.abs() <= 1.e-4).all())
+                        and torch.allclose(out['critic'], col('value'), atol=1.e-5, rtol=1.e-5),
+                        'behavior does not reproduce sampling probabilities or critic')
+            w = col('weight')
+            estimates += ((log_ratio.exp()-1-log_ratio)*w).sum().item()
+            mass += w.sum().item()
+    require(mass > 0 and isfinite(estimates), 'invalid policy shift')
+    return max(0., estimates/mass)
+
+
+def protocol(data, settings, initial):
+    """Freeze all choices that affect the gradient path, including input bytes."""
+    return dict(schema=CHECKPOINT, data=digest(data), phase=data['task'],
+                settings=asdict(settings), torch=str(torch.__version__),
+                initial=digest(initial) if initial is not None else None)
+
+
+def prepare(data, settings, initial=None):
+    """Validate the training boundary. Does not allocate an optimizer or fit."""
+    counts = validate_data(data, for_fit=True)
+    task = data['task']
+    require(counts['families'] >= settings.min_families, 'too few independent openings')
+    require(counts['censored'] <= settings.max_censored*counts['episodes'],
+            'insufficient terminal coverage')
+    if initial is not None:
+        validate(initial)
+        require(initial['width'] == settings.width and initial['reference'] == data['reference'],
+                'incompatible warm start')
+    if task == 'ppo':
+        require(initial is not None and digest(initial) == data['behavior']
+                and 'clone' in initial['phases'], 'PPO requires the exact sampled imitation lineage')
+        require(any(sum(r['mask']) > 1 for r in data['rows']), 'no controllable action')
+    if task == 'q':
+        points = {}
+        for r in data['rows']:
+            points.setdefault((r['start'], r['seat']), set()).add(r['score'])
+        require(any(len(scores) > 1 for scores in points.values()), 'no branch outcome differences')
+    if task == 'value':
+        require(len({r['target'] for r in data['rows']} - {'unresolved'}) > 1,
+                'value labels do not separate outcomes')
+    if task == 'clone':
+        require(any(sum(r['mask']) > 1 and r['expert'] != 0 for r in data['rows']),
+                'no actionable demonstration')
+    if settings.device == 'cuda':
+        require(torch.cuda.is_available(), 'CUDA requested but unavailable')
+    return counts
+
+
+def fit(data, settings, *, initial=None, resume=None, checkpoint=None):
+    """Optimize a single phase, yielding a recoverable state after each epoch."""
+    counts = prepare(data, settings, initial)
+    plan = protocol(data, settings, initial)
+    task = data['task']
+    rows = _normalized(data['rows']) if task == 'ppo' else data['rows']
+    start = initial or Networks(settings.width, seed=settings.seed).export(data['reference'])
+    phases = set(start['phases']) | {task}
+    temperature = 1. if task == 'value' else start['temperature']
+    curve, updates, begin = [], 0, 0
+    if task == 'ppo':
+        previous = Networks.restore(start).to(settings.device)
+        _ppo_check(previous, rows, settings.device, settings.batch, origin=True)
+    if resume is not None:
+        require(resume['plan'] == plan and resume['counts'] == counts, 'different fit protocol')
+        begin = resume['epoch']
+        updates = resume['updates']
+        curve = deepcopy(resume['curve'])
+        require(type(begin) is int and 0 < begin <= settings.epochs and len(curve) == begin
+                and updates == begin*((len(rows)+settings.batch-1)//settings.batch)
+                and resume['model']['reference'] == data['reference']
+                and resume['model']['width'] == settings.width and resume['model']['temperature'] == temperature
+                and resume['model']['phases'] == sorted(phases), 'invalid continuation')
+        validate(resume['model'])
+        for k, value in start['tensors'].items():
+            if not k.startswith(PART[task]+'.'):
+                require(value == resume['model']['tensors'][k], 'unrelated weights changed')
+        if resume['finished']:
+            return resume
+        require(begin < settings.epochs, 'resume past final epoch')
+    model = Networks.restore(start if resume is None else resume['model']).to(settings.device)
+    params = _parts(model, task)
+    opt = torch.optim.AdamW(params, lr=settings.lr, foreach=False)
+    if resume is not None:
+        _restore_optimizer(opt, params, resume['optimizer'], updates)
+    for epoch in range(begin+1, settings.epochs+1):
+        order = list(range(len(rows)))
+        Random(digest([settings.seed, task, epoch])).shuffle(order)
+        loss_sum = norm_max = 0.
+        for i in range(0, len(order), settings.batch):
+            batch = [rows[j] for j in order[i:i+settings.batch]]
+            opt.zero_grad(set_to_none=True)
+            loss = model.objective(task, batch, epsilon=settings.clip, entropy=settings.entropy,
+                                   critic=settings.critic)
+            loss.backward()
+            norm = torch.nn.utils.clip_grad_norm_(params, settings.norm, error_if_nonfinite=True)
+            opt.step()
+            updates += 1
+            loss_sum += loss.detach().item()*len(batch)
+            norm_max = max(norm_max, norm.item())
+        kl = _ppo_check(model, rows, settings.device, settings.batch, origin=False) if task == 'ppo' else None
+        stop = kl is not None and kl > settings.max_kl
+        curve.append(dict(epoch=epoch, updates=updates, loss=loss_sum/len(rows),
+                          grad_norm_max=norm_max, sampled_kl=kl))
+        exported = model.export(data['reference'], phases=phases, temperature=temperature)
+        validate(exported)
+        state = dict(plan=plan, counts=counts, epoch=epoch, updates=updates, curve=list(curve),
+                     model=exported, optimizer=_dump_optimizer(opt, params),
+                     finished=epoch == settings.epochs or stop, kl_stop=stop)
+        if checkpoint is not None:
+            checkpoint(state)
+        if state['finished']:
+            return state
+    raise AssertionError('missing final checkpoint')
+
+
+def combine(policy, value, q):
+    """Assemble disjoint modules. Never average unrelated models or critics."""
+    for m in (policy, value, q):
+        validate(m)
+    require(len({(m['reference'], m['width']) for m in (policy, value, q)}) == 1
+            and fingerprint(policy['reference']), 'incompatible head provenance')
+    require('clone' in policy['phases'] and 'value' in value['phases'] and 'q' in q['phases'],
+            'untrained component')
+    out = deepcopy(policy)
+    out.update(temperature=value['temperature'],
+               phases=sorted(set(policy['phases']).intersection({'clone', 'ppo'}) | {'value', 'q'}))
+    for prefix, src in (('reference.', value), ('intervention.', q)):
+        for k, v in src['tensors'].items():
+            if k.startswith(prefix):
+                out['tensors'][k] = deepcopy(v)
+    validate(out)
+    return out

@@ -79,7 +79,9 @@ class Networks(nn.Module):
                 advantage = col('advantage')
                 gain = torch.minimum(ratio*advantage, ratio.clamp(1-epsilon, 1+epsilon)*advantage)
                 terms = -gain-entropy*policy.entropy()+critic*(out['critic']-col('return')).square()
-        loss = (terms*w).sum()/w.sum()
+        # Dataset weights average one globally. Do not normalize per
+        # minibatch: a one-row batch would erase all family reweighting.
+        loss = (terms*w).mean()
         require(bool(torch.isfinite(loss)), 'non-finite objective')
         return loss
 

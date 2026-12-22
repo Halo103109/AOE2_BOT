@@ -1,0 +1,185 @@
+"""Independent evaluation of calibrated V, paired Q and legal policy imitation."""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from copy import deepcopy
+from math import exp, log, isfinite
+from statistics import fmean
+
+from . import data, metrics
+from .observation import FIELDS
+from .predict import Frozen, softmax
+from .protocol import OUTCOMES, digest, require
+
+# Last visible frame only. Compare temporal features to a cheaper baseline.
+LINEAR = ('minutes', 'age', 'food', 'wood', 'gold', 'stone', 'pop', 'workers', 'army',
+          'ranges', 'stables', 'techs', 'has_contact', 'visible_army', 'home_pressure')
+INDEX = [FIELDS.index(k)-len(FIELDS) for k in LINEAR]
+TEMPERATURES = tuple(2**(n/8) for n in range(-24, 25))
+
+
+def _check(ds, task, splits, spec=None, *, fit=False):
+    counts = data.validate(ds, for_fit=fit)
+    require(ds['task'] == task and ds['split'] in splits and ds['rows'],
+            'wrong evaluation partition or empty data')
+    if spec is not None:
+        require(task in spec['phases'] and spec['reference'] == ds['reference'],
+                'model not fitted for this task and population')
+    return counts
+
+
+def _vector(row):
+    return [1.] + [row['x'][i] for i in INDEX]
+
+
+def baselines(train, *, l2=.01, steps=100):
+    """Fit smoothed prior and weighted multinomial logistic regression on train only."""
+    import torch
+    from torch.nn import functional as F
+    _check(train, 'value', ('train',), fit=True)
+    require(type(steps) is int and steps > 0 and isfinite(l2) and l2 > 0, 'invalid linear budget')
+    rows = train['rows']
+    w = torch.tensor([r['weight'] for r in rows], dtype=torch.float64)
+    y = torch.tensor([OUTCOMES.index(r['target']) for r in rows])
+    counts = torch.bincount(y, weights=w, minlength=len(OUTCOMES))+1
+    x = torch.tensor([_vector(r) for r in rows], dtype=torch.float64)
+    theta = torch.zeros((x.shape[1], len(OUTCOMES)), dtype=torch.float64, requires_grad=True)
+    opt = torch.optim.LBFGS([theta], max_iter=steps, line_search_fn='strong_wolfe')
+
+    def closure():
+        opt.zero_grad()
+        loss = (F.cross_entropy(x@theta, y, reduction='none')*w).mean()+l2*theta.square().sum()
+        loss.backward()
+        return loss
+
+    opt.step(closure)
+    require(bool(torch.isfinite(theta).all()), 'bad linear coefficients')
+    return dict(schema='ab.loop.baseline.v1', train=digest(train), reference=train['reference'],
+                engine=train['engine'], salt=train['salt'], prior=(counts/counts.sum()).tolist(),
+                features=list(LINEAR), linear=theta.detach().tolist(), l2=l2, steps=steps)
+
+
+def baseline_pred(ref, row):
+    require(ref['features'] == list(LINEAR), 'incompatible baseline')
+    scores = [sum(x*k for x, k in zip(_vector(row), column, strict=True))
+              for column in zip(*ref['linear'], strict=True)]
+    return dict(prior=ref['prior'], logistic=softmax(scores, [True]*len(OUTCOMES)))
+
+
+def _predict(spec, ds):
+    model = Frozen(spec)
+    return [model.infer(r['x'], r['mask']) for r in ds['rows']]
+
+
+def _loss(p, label):
+    y = OUTCOMES.index(label)
+    return dict(brier=sum((q-int(i == y))**2 for i, q in enumerate(p)),
+                log_loss=-log(max(1.e-15, p[y])))
+
+
+def _scale(probs, t):
+    return softmax([log(max(1.e-40, p))/t for p in probs], [True]*len(OUTCOMES))
+
+
+def calibrate(spec, calibration):
+    """Choose a single V temperature. Never use development/test/league outcomes."""
+    counts = _check(calibration, 'value', ('calibration',), spec)
+    require(counts['source'] == 'sim' and spec['temperature'] == 1.,
+            'calibrate only raw V once on simulation')
+    scores = _predict(spec, calibration)
+    rows = calibration['rows']
+
+    def loss(t):
+        return fmean(r['weight']*_loss(_scale(z['v'], t), r['target'])['log_loss']
+                     for z, r in zip(scores, rows, strict=True))
+
+    values = [(loss(t), abs(t-1.), t) for t in TEMPERATURES]
+    best, _, temperature = min(values)
+    new = deepcopy(spec)
+    new['temperature'] = temperature
+    return new, dict(set=digest(calibration), original=digest(spec), families=counts['families'],
+                     before=loss(1.), after=best, temperature=temperature,
+                     selected_from=list(TEMPERATURES))
+
+
+def _summarize(pred):
+    result = metrics.outcomes(pred)
+    result['win_ece'] = sum(b['weight']*abs(b['predicted']-b['observed']) for b in result['bins']
+                            if b['weight'])
+    return result
+
+
+def value_report(spec, held, ref, *, draws=2000):
+    """A positive paired gain means a smaller error than the baseline."""
+    counts = _check(held, 'value', ('dev', 'test'), spec)
+    require(ref['schema'] == 'ab.loop.baseline.v1' and all(held[k] == ref[k]
+            for k in ('reference', 'salt', 'engine')), 'baseline from different conditions')
+    series, pairs, strata = defaultdict(list), defaultdict(list), defaultdict(list)
+    for r, z in zip(held['rows'], _predict(spec, held), strict=True):
+        preds = baseline_pred(ref, r)
+        preds['v'] = z['v']
+        losses = {k: _loss(p, r['target']) for k, p in preds.items()}
+        for name, p in preds.items():
+            series[name].append(dict(family=r['family'], target=r['target'], probs=p))
+            if name != 'v':
+                for kind, score in losses[name].items():
+                    pairs[name+'_'+kind].append(dict(family=r['family'], candidate=score,
+                                                     baseline=losses['v'][kind]))
+        minute = 60*r['x'][-len(FIELDS)+FIELDS.index('minutes')]
+        strata['early' if minute < 15 else 'mid' if minute < 30 else 'late'].append(series['v'][-1])
+    gain = {k: metrics.paired(rows, draws=draws) for k, rows in pairs.items()}
+    return dict(counts=counts, model=digest(spec), dataset=digest(held), baseline=digest(ref),
+                scores={k: _summarize(v) for k, v in series.items()}, gain=gain,
+                beats_both=all(g['low'] > 0 for g in gain.values()),
+                by_phase={k: _summarize(v) for k, v in strata.items()})
+
+
+def policy_report(spec, held):
+    counts = _check(held, 'clone', ('dev', 'test'), spec)
+    rows = held['rows']
+    vectors = _predict(spec, held)
+    mass = correct = loss = nontrivial = hits = 0.
+    for r, z in zip(rows, vectors, strict=True):
+        w, k = r['weight'], r['expert']
+        pi = z['pi']
+        top = max(range(len(pi)), key=pi.__getitem__)
+        require(r['mask'][top] and not any(p for p, ok in zip(pi, r['mask'], strict=True) if not ok),
+                'illegal policy action')
+        mass += w
+        loss -= w*log(max(1.e-15, pi[k]))
+        correct += w*(top == k)
+        if sum(r['mask']) > 1:
+            nontrivial += w
+            hits += w*(top == k)
+    return dict(model=digest(spec), dataset=digest(held), counts=counts,
+                accuracy=correct/mass, log_loss=loss/mass, nontrivial_fraction=nontrivial/mass,
+                nontrivial_accuracy=hits/nontrivial if nontrivial else None)
+
+
+def q_report(spec, held, *, draws=2000):
+    """The oracle sees the best *sampled* sibling, not its expected return."""
+    counts = _check(held, 'q', ('dev', 'test'), spec)
+    scorer = Frozen(spec)
+    groups, comparisons = defaultdict(list), defaultdict(list)
+    for r in held['rows']:
+        groups[r['start'], r['seat']].append(r)
+    oracle, regrets = [], []
+    covered = Counter()
+    for batch in groups.values():
+        r = batch[0]
+        scores = scorer.infer(r['x'], r['mask'])
+        values = {a['action']: a['score'] for a in batch}
+        best = max(values.values())
+        key = max(values, key=lambda k: (scores['q'][k], -k))
+        actual = values[key]
+        oracle.append(dict(family=r['family'], candidate=best, baseline=actual))
+        regrets.append(best-actual)
+        for name, k in [('base', 0), ('rule', r['expert']), ('suggested', r['suggested']),
+                        ('policy', max(values, key=lambda a: (scores['pi'][a], -a)))]:
+            if k in values:
+                covered[name] += 1
+                comparisons[name].append(dict(family=r['family'], candidate=actual, baseline=values[k]))
+    return dict(counts=counts, model=digest(spec), dataset=digest(held),
+                paired_starts=len(groups), choices_differ=sum(v > 0 for v in regrets),
+                sample_regret=metrics.paired(oracle, draws=draws), covered=dict(covered),
+                gain={name: metrics.paired(pairs, draws=draws) for name, pairs in comparisons.items()})

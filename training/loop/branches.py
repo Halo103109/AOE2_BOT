@@ -37,7 +37,8 @@ def intervene(runner, seat, choices, *, until=None):
                          match=child.branch, source='sim-branch' if runner.source != 'synthetic' else 'synthetic',
                          split=runner.partition, action=k, target=label, score=terminal(label),
                          x=preview['x'], mask=mask, stop=child.session.tick,
-                         decision=first['id'], continuation=digest(runner._header()),
+                         decision=first['id'], expert=preview['expert'], suggested=preview['suggested'],
+                         continuation=digest(runner._header()),
                          order_digest=digest(first['issued']), final=child.session.checksum))
     require(initial == runner.snapshot()['sha256'], 'parent mutated')
     return rows
@@ -51,10 +52,12 @@ def paired_labels(rows):
     require(groups, 'no counterfactuals')
     labels, reports = [], []
     for (start, seat), batch in groups.items():
-        keys = ('tick', 'family', 'seed', 'split', 'x', 'mask', 'continuation', 'source')
+        keys = ('tick', 'family', 'seed', 'split', 'x', 'mask', 'continuation', 'source', 'expert', 'suggested')
         require(len({digest([r[k] for k in keys]) for r in batch}) == 1, 'incomparable branches')
         require(len(batch) >= 2 and len({r['action'] for r in batch}) == len(batch)
-                and len({r['match'] for r in batch}) == len(batch), 'duplicated or missing alternative')
+                and len({r['match'] for r in batch}) == len(batch)
+                and len({r['order_digest'] for r in batch}) == len(batch),
+                'duplicated or missing alternative')
         for r in batch:
             a = r['action']
             require(type(a) is int and 0 <= a < len(r['mask']) and r['mask'][a] and
