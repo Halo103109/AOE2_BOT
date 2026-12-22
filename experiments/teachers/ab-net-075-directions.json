@@ -1,0 +1,143 @@
+{
+  "coverage": {
+    "1v1": {
+      "forces": {
+        "exposed": 1210,
+        "keys": 281,
+        "opposed": 113,
+        "opposed_nonzero": 1154,
+        "repeated": 154,
+        "rows": 1440,
+        "singletons": 127
+      },
+      "full": {
+        "exposed": 13,
+        "keys": 1417,
+        "opposed": 6,
+        "opposed_nonzero": 12,
+        "repeated": 19,
+        "rows": 1440,
+        "singletons": 1398
+      }
+    },
+    "2v2": {
+      "forces": {
+        "exposed": 313,
+        "keys": 141,
+        "opposed": 45,
+        "opposed_nonzero": 310,
+        "repeated": 55,
+        "rows": 424,
+        "singletons": 86
+      },
+      "full": {
+        "exposed": 0,
+        "keys": 424,
+        "opposed": 0,
+        "opposed_nonzero": 0,
+        "repeated": 0,
+        "rows": 424,
+        "singletons": 424
+      }
+    }
+  },
+  "directions": {
+    "1v1": {
+      "flat": {
+        "groups": 62,
+        "higher_balance": 16,
+        "lower_alive": 2,
+        "lower_balance": 42,
+        "lower_both_workers": 0,
+        "lower_either_worker": 2,
+        "lower_produced": 0,
+        "rows": 65
+      },
+      "groups": 464,
+      "negative": {
+        "groups": 310,
+        "higher_balance": 101,
+        "lower_alive": 243,
+        "lower_balance": 417,
+        "lower_both_workers": 7,
+        "lower_either_worker": 250,
+        "lower_produced": 14,
+        "rows": 518
+      },
+      "positive": {
+        "groups": 401,
+        "higher_balance": 670,
+        "lower_alive": 113,
+        "lower_balance": 187,
+        "lower_both_workers": 13,
+        "lower_either_worker": 137,
+        "lower_produced": 37,
+        "rows": 857
+      },
+      "rows": 1440
+    },
+    "2v2": {
+      "flat": {
+        "groups": 8,
+        "higher_balance": 3,
+        "lower_alive": 1,
+        "lower_balance": 5,
+        "lower_both_workers": 0,
+        "lower_either_worker": 1,
+        "lower_produced": 0,
+        "rows": 8
+      },
+      "groups": 124,
+      "negative": {
+        "groups": 95,
+        "higher_balance": 32,
+        "lower_alive": 68,
+        "lower_balance": 128,
+        "lower_both_workers": 4,
+        "lower_either_worker": 71,
+        "lower_produced": 7,
+        "rows": 160
+      },
+      "positive": {
+        "groups": 113,
+        "higher_balance": 202,
+        "lower_alive": 39,
+        "lower_balance": 54,
+        "lower_both_workers": 6,
+        "lower_either_worker": 52,
+        "lower_produced": 19,
+        "rows": 256
+      },
+      "rows": 424
+    }
+  },
+  "grouping": "distinct opening ids, within mode",
+  "schema": "ab.fork.training-signs.v1",
+  "source": {
+    "counts": {
+      "train": {
+        "1v1": {
+          "games": 512,
+          "no_opportunity": 48,
+          "pairs": 1440,
+          "requests": 12097,
+          "unequal": 0,
+          "unfinished_bow": 1,
+          "unfinished_skirm": 1
+        },
+        "2v2": {
+          "games": 128,
+          "no_opportunity": 4,
+          "pairs": 424,
+          "requests": 3650,
+          "unequal": 0,
+          "unfinished_bow": 0,
+          "unfinished_skirm": 0
+        }
+      }
+    },
+    "index": "d1d4c42ffc683f9a818f309b7c32d29c45fa4e08be0c55f213a5f0e26da83cc0",
+    "plan": "2e693c84b91a49b751ebfcc267104bb26c0aacce8d362336bf64fd9c4cb5cb4d",
+    "samples": "278a3cc7831c955572cfda0935cde3b04b6806213fe21510eec1150412ad4234"
+  }
+}
