@@ -1,0 +1,20 @@
+{
+  "also_in_train": 3,
+  "authority": "none",
+  "frozen": "72a7efbe8e5601493b225757be9abe4b52e0b2718b2f4c4405956a5bc0114db8",
+  "job": "86d1be8c471ff5c06fc52bb39ebbc2c99df69ad3ff172439303d0141387fbcb6",
+  "openings": 54,
+  "orders": {
+    "capital108": {
+      "now_army": 54
+    },
+    "relative": {
+      "now_worker": 54
+    }
+  },
+  "original": "c6c373fde76feaae646ec6abb1695f5812decc5721100a5a9d6c8ce42562f079",
+  "plan": "5c2c8db360caf59982a31db13fa180d6294f779a0df3be0efb28750dd4f16b44",
+  "scope": "only first purchase is read; fixed protection, no full-policy evaluation",
+  "seed": 17,
+  "unique": 3
+}
