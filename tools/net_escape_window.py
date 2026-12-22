@@ -36,6 +36,28 @@ def response(row, scores):
     return net_raid_audit.decision(scores)
 
 
+def contacts(encounters):
+    """Describe every pre-filter observation, including rejected records, by scan and building."""
+    rows = [e for e in encounters if e['kind'] == 1]
+    scans = Counter((e['seat'], e['serial'], e['group']) for e in rows)
+    buildings = defaultdict(list)
+    counts = Counter()
+    for e in rows:
+        buildings[e['fort']].append(e)
+        counts[e['total']-e['army']-e['workers']] += 1
+    sites = []
+    for fort, batch in sorted(buildings.items()):
+        distances = [e['distance'] for e in batch]
+        sites.append(dict(fort=fort, measured=len(batch), first=min(e['seconds'] for e in batch),
+                          last=max(e['seconds'] for e in batch), min_distance=min(distances),
+                          max_distance=max(distances), reach=sorted({e['reach'] for e in batch}),
+                          exposed=sum(net_escape_results.exposed(fort, e['crew'], e['distance'], e['reach'])
+                                      for e in batch)))
+    return dict(measured=len(rows), scans=len(scans), multi=sum(n > 1 for n in scans.values()),
+                sites=sites, unclassified={str(k): n for k, n in sorted(counts.items())},
+                distance_units='hundredths_of_tile', acted=False)
+
+
 def measure(arcs, encounters, model):
     """Evaluate I observations without treating the absence of a second frame as proof of a single site."""
     verified = net_arc_wire.summarize(arcs, encounters, model)

@@ -1,0 +1,303 @@
+{
+  "schema": "ab.net.contact.v1",
+  "observed_only": true,
+  "matches": [
+    {
+      "version": "070",
+      "sha256": "ad5d83ec7ff4e5811d07791331ecee7200033884251f6d58dc74dff92959785a",
+      "followup_windows": [
+        {
+          "seat": 1,
+          "windows": 3,
+          "counts": {
+            "cooldown": 7,
+            "delay": 4,
+            "trainable": 4,
+            "stock": 3,
+            "own_army": 3,
+            "enemy_target": 3,
+            "civ": 3,
+            "row": 3
+          },
+          "opportunities": [
+            {
+              "seconds": 1297,
+              "serial": 72,
+              "anchor": 1278,
+              "delay": 19,
+              "raw": [
+                20,
+                0,
+                3,
+                7,
+                0,
+                0,
+                307,
+                274,
+                146,
+                17,
+                14,
+                11
+              ],
+              "target": 2
+            },
+            {
+              "seconds": 1344,
+              "serial": 75,
+              "anchor": 1327,
+              "delay": 17,
+              "raw": [
+                21,
+                1,
+                3,
+                11,
+                0,
+                0,
+                548,
+                232,
+                199,
+                15,
+                15,
+                10
+              ],
+              "target": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "071",
+      "sha256": "82a11ed71a6e14d39abf6b81d50bae279ec3616d31b46903e4e60a22ac2bf294",
+      "followup_windows": [
+        {
+          "seat": 2,
+          "windows": 4,
+          "counts": {
+            "cooldown": 4,
+            "delay": 4,
+            "trainable": 2,
+            "stock": 1,
+            "own_army": 1,
+            "enemy_target": 1,
+            "civ": 1,
+            "row": 1
+          },
+          "opportunities": [
+            {
+              "seconds": 1112,
+              "serial": 57,
+              "anchor": 1099,
+              "delay": 13,
+              "raw": [
+                16,
+                0,
+                11,
+                6,
+                0,
+                0,
+                247,
+                79,
+                188,
+                13,
+                13,
+                8
+              ],
+              "target": 1
+            }
+          ]
+        }
+      ],
+      "contacts": {
+        "measured": 9,
+        "scans": 6,
+        "multi": 3,
+        "sites": [
+          {
+            "fort": 79,
+            "measured": 3,
+            "first": 1918,
+            "last": 1919,
+            "min_distance": 1773,
+            "max_distance": 1780,
+            "reach": [
+              800
+            ],
+            "exposed": 0
+          },
+          {
+            "fort": 109,
+            "measured": 6,
+            "first": 1918,
+            "last": 1924,
+            "min_distance": 1239,
+            "max_distance": 1319,
+            "reach": [
+              600
+            ],
+            "exposed": 0
+          }
+        ],
+        "unclassified": {
+          "1": 6,
+          "2": 3
+        },
+        "distance_units": "hundredths_of_tile",
+        "acted": false
+      },
+      "waypoints": {
+        "schema": "ab.return.audit.v1",
+        "acted": false,
+        "assumes_movement": false,
+        "seats": [
+          2
+        ],
+        "groups": 0,
+        "exclusive": {
+          "invalid": 0,
+          "inconsistent": 0,
+          "short": 0,
+          "direction": 0,
+          "multiple": 0,
+          "already_native": 0,
+          "unstarted": 0,
+          "stale": 0,
+          "retreat_mode": 0,
+          "safe": 0
+        },
+        "unstarted_breakdown": {
+          "no_entry": 0,
+          "flags": 0,
+          "mode": 0,
+          "open": 0
+        },
+        "stages": {
+          "k3": {
+            "count": 0,
+            "changed": 0,
+            "unchanged": 0,
+            "directions": {
+              "away": 0,
+              "side": 0,
+              "toward": 0,
+              "unknown": 0,
+              "invalid": 0
+            },
+            "position": {
+              "away": 0,
+              "direction": 0,
+              "short": 0,
+              "inconsistent": 0,
+              "invalid": 0
+            },
+            "crosscheck": {
+              "match": 0,
+              "conservative_boundary": 0,
+              "mismatch": 0
+            }
+          },
+          "k4": {
+            "count": 0,
+            "changed": 0,
+            "unchanged": 0,
+            "directions": {
+              "away": 0,
+              "side": 0,
+              "toward": 0,
+              "unknown": 0,
+              "invalid": 0
+            },
+            "position": {
+              "away": 0,
+              "direction": 0,
+              "short": 0,
+              "inconsistent": 0,
+              "invalid": 0
+            },
+            "crosscheck": {
+              "match": 0,
+              "conservative_boundary": 0,
+              "mismatch": 0
+            },
+            "changed_from_k3": 0
+          }
+        },
+        "by_seat": {
+          "2": {
+            "groups": 0,
+            "exclusive": {
+              "invalid": 0,
+              "inconsistent": 0,
+              "short": 0,
+              "direction": 0,
+              "multiple": 0,
+              "already_native": 0,
+              "unstarted": 0,
+              "stale": 0,
+              "retreat_mode": 0,
+              "safe": 0
+            },
+            "unstarted_breakdown": {
+              "no_entry": 0,
+              "flags": 0,
+              "mode": 0,
+              "open": 0
+            },
+            "stages": {
+              "k3": {
+                "count": 0,
+                "changed": 0,
+                "unchanged": 0,
+                "directions": {
+                  "away": 0,
+                  "side": 0,
+                  "toward": 0,
+                  "unknown": 0,
+                  "invalid": 0
+                },
+                "position": {
+                  "away": 0,
+                  "direction": 0,
+                  "short": 0,
+                  "inconsistent": 0,
+                  "invalid": 0
+                },
+                "crosscheck": {
+                  "match": 0,
+                  "conservative_boundary": 0,
+                  "mismatch": 0
+                }
+              },
+              "k4": {
+                "count": 0,
+                "changed": 0,
+                "unchanged": 0,
+                "directions": {
+                  "away": 0,
+                  "side": 0,
+                  "toward": 0,
+                  "unknown": 0,
+                  "invalid": 0
+                },
+                "position": {
+                  "away": 0,
+                  "direction": 0,
+                  "short": 0,
+                  "inconsistent": 0,
+                  "invalid": 0
+                },
+                "crosscheck": {
+                  "match": 0,
+                  "conservative_boundary": 0,
+                  "mismatch": 0
+                },
+                "changed_from_k3": 0
+              }
+            }
+          }
+        },
+        "records": []
+      }
+    }
+  ]
+}

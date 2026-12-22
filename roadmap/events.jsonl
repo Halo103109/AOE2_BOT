@@ -246,3 +246,5 @@
 {"date": "2026-12-22", "id": "NET-30", "state": "doing", "note": "已核验静态包的六路网络和 9,220 规则。二号位检查三处撤退分支。", "evidence": "docs/net-arc.md"}
 {"date": "2026-12-22", "id": "NET-33", "state": "done", "note": "首局 7 笔冷却内原单，核实 2 个可执行窗口。独立逐秒排程对照 2,860 组无差异。", "evidence": "docs/net-wave.md"}
 {"date": "2026-12-22", "id": "NET-34", "state": "doing", "note": "已完成 8 场烟测。按 112 个可恢复分片生成 57,344 场镜像遭遇。", "evidence": "docs/net-wave.md"}
+{"date": "2026-12-22", "id": "NET-30", "state": "review", "note": "二号位胜极限。启动校验通过，6 次扫描共 9 条候选都在危险范围外且兵力未对齐。尚未验证真实评分与撤退。", "evidence": "docs/net-arc.md"}
+{"date": "2026-12-22", "id": "NET-34", "state": "doing", "note": "已接入单卡 12 组并行训练与独立复核。第二局再找到 1 次机会，累计 3 次。模拟分片生成中。", "evidence": "docs/net-wave.md"}

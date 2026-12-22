@@ -14,3 +14,18 @@
 [实际订单核查](../tools/net_wave_audit.py)独立计算 AB-NetH 三次改令的后续请求。7 笔在冷却内，排除前 10 秒后剩 4 笔，全部具备默认许可。再要求食木金保护额后剩 3 笔。同一次初始改令只采第一笔，得到 2 次可行机会。分别在第 1,297 和 1,344 秒，距离首次下达 19 和 17 秒，原始兵力为 20 弓 0 掷矛对 3 弓 7 掷矛、21 弓 1 掷矛对 3 弓 11 掷矛。前面提到的 7 笔中并非每一笔都是机会。这里不计入新增产量。
 
 这两组兵力都在 [生成器](../tools/net_wave.py) 的预留清单上。清单里的其他近似阵容不代表全部实战记录。隔离依据是组间的已知、真实阵容和量化后输入。用 [逐秒独立实现](../tools/net_wave_oracle.py) 核验并行排程的兵数、有效工作秒数和村民空闲。
+
+[换边局与首局的订单核查](../experiments/teachers/ab-net-071-contact.json)来自同一程序。AB-NetI 的 4 个改令窗口共遇到 4 笔冷却期内的步弓请求。4 笔满足等待时间，2 笔同时可训练，仅 1 笔也满足库存和阵容要求。第 1,099 秒首次改令，第 1,112 秒原单为 16 弓 0 掷矛对 11 弓 6 掷矛，食木金分别为 247、79、188。该局在冻结模拟设计后完成。两局共 3 次机会。AB-NetH 的后一组与训练分区内一组阵容量化后前六维相同，原始阵容不同。现场核查只说明有多少次机会，不能算作独立模拟留出。
+
+## 复现训练
+
+从仓库根目录执行。每个分片有独立校验，已经完成的可复用。前两个分区齐备后就能创建单卡笔记本，独立测试仍可在本地并行生成。
+
+```powershell
+py -3.11 -m tools.net_wave_run run --sim-root E:/AOE2_sim --profile build/sim-data/combat-v1 --workers 7
+py -3.11 -m tools.net_wave_run status
+py -3.11 -m tools.net_wave_run prepare
+py -3.11 -m tools.net_wave_run evaluate
+```
+
+在 prepare 和 evaluate 之间，在 Colab 运行 `data/training/ab-net-073-v1/net_073.ipynb`，先核验 20 步恢复后再跑 20 步和连续 40 步一致，再运行 4 种配置各 3 个种子，每组 2,000 步。取回同目录的 model.json、summary.json、checkpoint.pt 和 log.txt。本机重新生成训练输入、复算选型分数后，才打开测试分区。

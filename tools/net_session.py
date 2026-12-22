@@ -88,10 +88,15 @@ def summarize(raw, *, primary, aux, fire, raid, early=None, arc=None):
                   maneuver=third, pursuit=fourth, production=net_order_audit.summarize(orders, frames),
                   phases=net_order_window.summarize(orders, frames), response=net_response.response(frames, orders))
     if early is not None:
+        from tools import net_wave_audit
         result['early'] = net_early_wire.summarize(current, orders, early)
+        result['followup_windows'] = net_wave_audit.summarize(orders, current)
     if arc is not None:
-        from tools.net_escape_window import measure
+        from tools import net_return_audit
+        from tools.net_escape_window import measure, contacts
         result['arc'] = net_arc_wire.summarize(arcs, pursuit, arc)
+        result['contacts'] = contacts(pursuit)
+        result['waypoints'] = net_return_audit.summarize(arcs, pursuit)
         if result['arc']['barrier_mismatch']:
             result['escape'] = dict(acted=False, unavailable='native_branch_mismatch')
         else:

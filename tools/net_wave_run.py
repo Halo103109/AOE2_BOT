@@ -14,7 +14,7 @@ def worker(index, root, split, part, sim, profile):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('run', 'status'))
+    parser.add_argument('action', choices=('run', 'status', 'prepare', 'evaluate'))
     parser.add_argument('--sim-root', type=Path)
     parser.add_argument('--profile', type=Path)
     parser.add_argument('--data-dir', type=Path)
@@ -24,6 +24,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     root = project_data.data_root(args.data_dir)
     index = args.index or root/'training/ab-net-073-v1/index'
+    if args.action == 'prepare':
+        from tools.net_wave_job import prepare
+        print(prepare(root, index)['job'])
+        return
+    if args.action == 'evaluate':
+        from tools.net_wave_report import evaluate
+        print(evaluate(root, index)['test']['checks'])
+        return
     if args.action == 'status':
         print(json.dumps(runner.status(index, root, pairs=wave)))
         return

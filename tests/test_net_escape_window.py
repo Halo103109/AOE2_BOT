@@ -53,6 +53,17 @@ class Candidate(unittest.TestCase):
         delayed[3].update(order_mode=6, px=5850)
         self.assertEqual(result(delayed)['direction'], 1)
 
+    def test_contacts_before_roster_filter(self):
+        _, encounters, _ = records()
+        first = encounters[-1]
+        second = dict(first, fort=79, distance=1780, reach=800, total=first['total']+2)
+        stats = watch.contacts([dict(first, kind=0), first, second, dict(first, seat=2)])
+        self.assertEqual((stats['measured'], stats['scans'], stats['multi']), (3, 2, 1))
+        self.assertEqual(stats['unclassified'], {'0': 2, '2': 1})
+        self.assertEqual([s['exposed'] for s in stats['sites']], [0, 2])
+        self.assertFalse(stats['acted'])
+        self.assertEqual(watch.contacts([])['sites'], [])
+
     def test_second_site_and_ties(self):
         r, e, model = records()
         self.assertEqual(watch.response(e[-1], [-1, 0, 0, 0]), 'tie')

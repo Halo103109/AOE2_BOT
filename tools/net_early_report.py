@@ -14,11 +14,18 @@ def recheck(folder):
     model = json.loads((folder / 'model.json').read_bytes())
     panels = {k: train.early_decode((folder / (k + '.bin')).read_bytes(), k)
               for k in ('train', 'valid')}
-    arms = [[arm, seed] for arm in ('square', 'robust', 'utility', 'separate') for seed in (17, 41, 73)]
     expected = [(split, i) for split in ('train', 'valid') for i in range(data.early.SPLITS[split])]
+    if (meta['job'] != job.program(folder)[0]
+            or [(s['split'], s['part']) for s in meta['sources']] != expected):
+        raise ValueError('different job or incomplete history')
+    check_fit(meta, panels, model, run)
+    return model, panels, run
+
+
+def check_fit(meta, panels, model, run):
+    """Both order studies use the same optimizer and validation protocol."""
+    arms = [[arm, seed] for arm in ('square', 'robust', 'utility', 'separate') for seed in (17, 41, 73)]
     if (net_emit.validate(model) != (12, 32) or meta['digest'] != train.digest(panels)
-            or meta['job'] != job.program(folder)[0]
-            or [(s['split'], s['part']) for s in meta['sources']] != expected
             or run['id'] != ['ab.net.early.v1', meta['job'], meta['digest'], arms, 2000, 2048]
             or run['step'] != 2000 or [s['step'] for s in run['history']] != list(range(200, 2001, 200))
             or [[s['arm'], s['seed']] for s in run['candidates']] != arms):
@@ -39,7 +46,6 @@ def recheck(folder):
     key = train.early_rank(train.early_pick(model, valid), valid)
     if not np.allclose(key, selected['key'], rtol=0, atol=1e-9):
         raise ValueError('wrong validation score')
-    return model, panels, run
 
 
 def interval(x, seed=700247, draws=2000):
