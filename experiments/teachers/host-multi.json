@@ -1,0 +1,936 @@
+{
+  "samples": {
+    "core-immortal": {
+      "failure": null,
+      "input_digest": "c30d00becfa7a9e9735e238536e3b3927771b390a63ab79806272cbf8e239c42",
+      "manual_empty_seats": [],
+      "ok": true,
+      "report_sha256": "d1ada3972ef16c6e3c0038f43069d145e6ba6c0ecfc670e8837733b21369d505",
+      "requested_seconds": 60,
+      "seats": {
+        "1": {
+          "accepted": {
+            "build/house": 2,
+            "build/mill": 2,
+            "cancel_build": 1,
+            "helper/gather": 5,
+            "livestock/move": 1,
+            "manager/gather": 5,
+            "move": 16,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "contact": 4,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 2,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 1,
+            "point": 1,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 169
+          },
+          "blocked": {
+            "empty_selection": 8,
+            "no_eligible_direct_order": 3
+          },
+          "calls": 0,
+          "completed": {
+            "constructed/house": 2,
+            "trained/villager": 2
+          },
+          "delivered": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "3060f5cd666781ef29f3572df087cdc4d17b4d0eacfc4f7b38232d8ead0925fd",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 8715,
+          "scans": 60,
+          "script": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+          "steps": 917071,
+          "stock": [
+            62,
+            31,
+            100,
+            150
+          ],
+          "trace_digest": "d2068e8b928503f36dce793211882ae37e2c8845f2cd19cac98c446dabd8e378"
+        },
+        "2": {
+          "accepted": {
+            "build/house": 2,
+            "livestock/move": 2,
+            "manager/gather": 3,
+            "move": 48,
+            "train/villager": 4
+          },
+          "approximation_tags": {
+            "contact": 3,
+            "count": 1,
+            "exploration": 1,
+            "manager": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 2,
+            "point": 1,
+            "private": 4,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 81
+          },
+          "blocked": {
+            "empty_selection": 136,
+            "no_eligible_direct_order": 11
+          },
+          "calls": 0,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "d6941bc677387ffd9a5ec70ddb0b45a4b53b956174d00935adbc75ef175a29bf",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 9736,
+          "scans": 60,
+          "script": "ff412faaab922dd348c5cc547275a002388992fb896b33e4495e7f9db136b42f",
+          "steps": 1197127,
+          "stock": [
+            0,
+            150,
+            100,
+            150
+          ],
+          "trace_digest": "2fd31d714f1677b7700da035c1c8d5b8a600a1de6f1c665ed957ea439bec9b4a"
+        }
+      },
+      "session_digest": "76942b66a0d592bd07079a3f0e78247daabe45571ea2451d6ae7d9582af74f8c",
+      "starting_centers": {
+        "1": [
+          16,
+          34
+        ],
+        "2": [
+          52,
+          34
+        ]
+      },
+      "status": "running",
+      "tick": 120,
+      "training_eligible": false
+    },
+    "four": {
+      "failure": null,
+      "input_digest": "13eee54fee90862c4e1de876295b8e5efa7202629d9827c80aee3ce033dab197",
+      "manual_empty_seats": [],
+      "ok": true,
+      "report_sha256": "5f3bbee3929c95f25bcba7c855b4bb4b87685dd6cd62815a7248f4aea1bf9d6d",
+      "requested_seconds": 60,
+      "seats": {
+        "1": {
+          "accepted": {
+            "build/house": 2,
+            "build/mill": 2,
+            "cancel_build": 1,
+            "helper/gather": 6,
+            "livestock/move": 1,
+            "manager/gather": 4,
+            "move": 34,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "contact": 2,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 2,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 1,
+            "point": 1,
+            "private": 5,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 160
+          },
+          "blocked": {
+            "empty_selection": 14,
+            "no_eligible_direct_order": 3
+          },
+          "calls": 70,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            10,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "642b9932eedfcf373722d359cf17cc98584ebb8c4fee053265aae49f621be180",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 9254,
+          "scans": 60,
+          "script": "e47a15bd64aa9f943234f3da32d731ba5ce1673110f9858ca8c0ae6eaf720fb7",
+          "steps": 925241,
+          "stock": [
+            60,
+            31,
+            100,
+            150
+          ],
+          "trace_digest": "0e756480f0f63fc49bd0cfd98aee0021f3ea2f7d307718d136a1ad30cb294e2f"
+        },
+        "2": {
+          "accepted": {
+            "build/house": 1,
+            "finish": 3,
+            "gather": 6,
+            "livestock/move": 3,
+            "move": 20,
+            "train/villager": 4
+          },
+          "approximation_tags": {
+            "flag": 1,
+            "manager": 2,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "number": 1,
+            "object": 1,
+            "order": 2,
+            "point": 1,
+            "private": 2,
+            "register": 1,
+            "resource": 2,
+            "threat": 1,
+            "unavailable": 25,
+            "unobserved": 1
+          },
+          "blocked": {
+            "empty_selection": 66,
+            "no_eligible_direct_order": 6,
+            "no_eligible_site_or_budget": 2
+          },
+          "calls": 0,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "aa1da5a94bbb675b0f55620a4f7541f2c66fbc07ccd47c385f6314e8e5f703a2",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 8619,
+          "scans": 60,
+          "script": "80e0cf7f07cf9c0861c7c6e24c6a3225a937e9f9b1a97fe7f30d9b349819f59d",
+          "steps": 12711393,
+          "stock": [
+            0,
+            175,
+            100,
+            150
+          ],
+          "trace_digest": "241e5e652ba78f1d1314911b533272ba3fb773259a38edde935d20142180ed36"
+        },
+        "3": {
+          "accepted": {
+            "build/house": 2,
+            "livestock/move": 3,
+            "manager/gather": 5,
+            "move": 53,
+            "train/villager": 4
+          },
+          "approximation_tags": {
+            "contact": 3,
+            "count": 1,
+            "exploration": 1,
+            "manager": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 2,
+            "point": 1,
+            "private": 4,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 81
+          },
+          "blocked": {
+            "empty_selection": 138,
+            "no_eligible_direct_order": 11
+          },
+          "calls": 0,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "85d3c655fcf72a9696284de62b4f2755ecbe82923d4a341a305ed8608ec2215f",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 9736,
+          "scans": 60,
+          "script": "b5f4f5cf3d165ec2d0769c58cd1b2fa534f842dda3cceed184004970bc09fa90",
+          "steps": 1188596,
+          "stock": [
+            0,
+            150,
+            100,
+            150
+          ],
+          "trace_digest": "5f4702d9dd804872531c693faba90c2354ffc12a06497d000952d634f60249c1"
+        },
+        "4": {
+          "accepted": {
+            "build/house": 2,
+            "finish": 1,
+            "helper/gather": 6,
+            "livestock/move": 8,
+            "manager/gather": 1,
+            "move": 19,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "group": 1,
+            "manager": 6,
+            "map": 1,
+            "movement": 1,
+            "object": 1,
+            "order": 1,
+            "player": 1,
+            "point": 3,
+            "private": 3,
+            "register": 1,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 203,
+            "unobserved": 3,
+            "victory": 2,
+            "walls": 1
+          },
+          "blocked": {
+            "empty_selection": 43,
+            "no_eligible_direct_order": 6,
+            "no_eligible_site_or_budget": 21
+          },
+          "calls": 2,
+          "completed": {
+            "constructed/house": 2,
+            "trained/villager": 2
+          },
+          "delivered": [
+            30,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "42d8500842248ca60cdc94a49ef04dc85b3f61fd3ba3ef70136092eba65e0bae",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 6599,
+          "scans": 60,
+          "script": "5c856e4032d9adcad32e3712834c8361b3f4bb1596b22fc8c916e3819aaf53cc",
+          "steps": 219548,
+          "stock": [
+            80,
+            150,
+            100,
+            150
+          ],
+          "trace_digest": "52ec8221907c37b6e27f60c3692b9ee0b6cec4dc0c08f3db7b645e05e00e77d1"
+        }
+      },
+      "session_digest": "5b03243aeebbc2c95ca935551392840c484cf8e4bb416e755d5bd25b19b4ca42",
+      "starting_centers": {
+        "1": [
+          17,
+          42
+        ],
+        "2": [
+          42,
+          67
+        ],
+        "3": [
+          67,
+          42
+        ],
+        "4": [
+          42,
+          17
+        ]
+      },
+      "status": "running",
+      "tick": 120,
+      "training_eligible": false
+    },
+    "immortal-core": {
+      "failure": null,
+      "input_digest": "d31de17749d0eeac0b22be503cc5ca80360b7f60d2e12ddc8ee7739e37d9503b",
+      "manual_empty_seats": [],
+      "ok": true,
+      "report_sha256": "13183e3d793feb9d62404e1f5a7b95c5cca4d0b7da677997a3073f3d39e893ef",
+      "requested_seconds": 60,
+      "seats": {
+        "1": {
+          "accepted": {
+            "build/house": 2,
+            "livestock/move": 2,
+            "manager/gather": 3,
+            "move": 51,
+            "train/villager": 4
+          },
+          "approximation_tags": {
+            "contact": 3,
+            "count": 1,
+            "exploration": 1,
+            "manager": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 2,
+            "point": 1,
+            "private": 4,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 81
+          },
+          "blocked": {
+            "empty_selection": 136,
+            "no_eligible_direct_order": 14
+          },
+          "calls": 0,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "ac398ea07d159f96317fe23a7558f95ce05673ea39062da65688f0babb9e3f96",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 9736,
+          "scans": 60,
+          "script": "ae89aa7d159c6891dc201b5293483cf9e269803af7823293333ea15b7df65fb5",
+          "steps": 1197564,
+          "stock": [
+            0,
+            150,
+            100,
+            150
+          ],
+          "trace_digest": "913592fbc846caaaba5a0bdef4dfac7d33092b4eeae63c83d63c4b5b582b0e92"
+        },
+        "2": {
+          "accepted": {
+            "build/house": 2,
+            "build/mill": 2,
+            "cancel_build": 1,
+            "helper/gather": 5,
+            "livestock/move": 1,
+            "manager/gather": 4,
+            "move": 15,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "contact": 4,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 2,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 1,
+            "point": 1,
+            "private": 5,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 169
+          },
+          "blocked": {
+            "empty_selection": 14,
+            "no_eligible_direct_order": 3
+          },
+          "calls": 0,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "3a3b900a705252dee0daf3bb3b3d97c408de4f4c3e3cb0c9f01dfa24ab142725",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 8715,
+          "scans": 60,
+          "script": "4690c166c0da12904e1f95f27b30d1b4f75ff557f2cbb7f9d4b81a32421c0969",
+          "steps": 891289,
+          "stock": [
+            52,
+            30,
+            100,
+            150
+          ],
+          "trace_digest": "12f3ca93b9f3d08c3c534c2942f68d62c3b65ab234f44f02da0d6851a24f4b89"
+        }
+      },
+      "session_digest": "b2208798e752415548cf952d629653cdc9b7ab1aad75912422fb08675e42f6ba",
+      "starting_centers": {
+        "1": [
+          16,
+          34
+        ],
+        "2": [
+          52,
+          34
+        ]
+      },
+      "status": "running",
+      "tick": 120,
+      "training_eligible": false
+    },
+    "k-official": {
+      "failure": null,
+      "input_digest": "351684d99240f9d67fb37adc8810edf2f90b9b688ee1aa79c9ae762e677c993a",
+      "manual_empty_seats": [],
+      "ok": true,
+      "report_sha256": "ad3a43656ee17fc1a5dadecb79c6f992c39e78c6d29ddb0276f65db87d6d9a08",
+      "requested_seconds": 60,
+      "seats": {
+        "1": {
+          "accepted": {
+            "build/house": 2,
+            "build/mill": 2,
+            "cancel_build": 1,
+            "helper/gather": 5,
+            "livestock/move": 1,
+            "manager/gather": 5,
+            "move": 37,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "contact": 1,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 2,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 1,
+            "point": 1,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 160
+          },
+          "blocked": {
+            "empty_selection": 8,
+            "no_eligible_direct_order": 3
+          },
+          "calls": 70,
+          "completed": {
+            "constructed/house": 2,
+            "trained/villager": 2
+          },
+          "delivered": [
+            12,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "174ae053b087c3f398f5f565679db041572daf86cc77486eed7cdab5585fde3d",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 9254,
+          "scans": 60,
+          "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+          "steps": 924301,
+          "stock": [
+            62,
+            31,
+            100,
+            150
+          ],
+          "trace_digest": "6a603e82c3838e2fdccf6070e67228a6393d8e38925974614dd8c4c30c891902"
+        },
+        "2": {
+          "accepted": {
+            "build/house": 2,
+            "finish": 1,
+            "helper/gather": 5,
+            "livestock/move": 8,
+            "manager/gather": 2,
+            "move": 3,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "group": 1,
+            "manager": 6,
+            "map": 1,
+            "movement": 1,
+            "object": 1,
+            "order": 1,
+            "player": 1,
+            "point": 3,
+            "private": 2,
+            "register": 1,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 177,
+            "unobserved": 2,
+            "victory": 2,
+            "walls": 1
+          },
+          "blocked": {
+            "empty_selection": 44,
+            "no_eligible_site_or_budget": 23
+          },
+          "calls": 2,
+          "completed": {
+            "constructed/house": 2,
+            "trained/villager": 2
+          },
+          "delivered": [
+            20,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "f2d50ffc5c3335dd6f79af1c4d464cae04a730cea203a3fb934bb98314ffa029",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 6525,
+          "scans": 60,
+          "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+          "steps": 217106,
+          "stock": [
+            70,
+            150,
+            100,
+            150
+          ],
+          "trace_digest": "457b3f2f4948df7fbdd2d2db8318dfa54d95db73f1470cebde1144e98906be66"
+        }
+      },
+      "session_digest": "fa71c255cf0a47ab3e5f7a1b944416f531832361332fcbb5a011491ec27a763a",
+      "starting_centers": {
+        "1": [
+          16,
+          34
+        ],
+        "2": [
+          52,
+          34
+        ]
+      },
+      "status": "running",
+      "tick": 120,
+      "training_eligible": false
+    },
+    "manual": {
+      "failure": null,
+      "input_digest": "b39654b622af72e191734626f1bdb6c57bdfd19447af575cd20e266a57ae05b8",
+      "manual_empty_seats": [
+        1,
+        2
+      ],
+      "ok": true,
+      "report_sha256": "f7a69670ceaa37615d133884a3ece9a0af7236e0cde28322229df7db6b6b8485",
+      "requested_seconds": 60,
+      "seats": {
+        "3": {
+          "accepted": {
+            "build/house": 2,
+            "build/mill": 2,
+            "cancel_build": 1,
+            "helper/gather": 5,
+            "livestock/move": 1,
+            "manager/gather": 4,
+            "move": 34,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "contact": 1,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 2,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 1,
+            "point": 1,
+            "private": 5,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 160
+          },
+          "blocked": {
+            "empty_selection": 14,
+            "no_eligible_direct_order": 3
+          },
+          "calls": 0,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "50982974a0f374b72f49f65f48b3a86e75a967486a1b5253fdeb39d384744338",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 8715,
+          "scans": 60,
+          "script": "171913f66b7318138166352ba9ed806163ae32e6bbb396cb4d1da35ec10c25af",
+          "steps": 915547,
+          "stock": [
+            52,
+            30,
+            100,
+            150
+          ],
+          "trace_digest": "af73b4f4190b987e1b8bb8b963b3487c9c7b7d24c703ab993f8b5d58316635a3"
+        }
+      },
+      "session_digest": "b1944717dd3fc7bd85d89bb05bbad7fbed24cbb83ec25b2a898320d65f4febd4",
+      "starting_centers": {
+        "1": [
+          16,
+          37
+        ],
+        "2": [
+          47,
+          55
+        ],
+        "3": [
+          47,
+          19
+        ]
+      },
+      "status": "running",
+      "tick": 120,
+      "training_eligible": false
+    },
+    "official-k": {
+      "failure": null,
+      "input_digest": "7d288297a57484687a7d8610e4eea6433aeb721125f7477ad4e37150f22535cd",
+      "manual_empty_seats": [],
+      "ok": true,
+      "report_sha256": "92d6dabc359c17d58f4f4cb222dc32a7d665fbeaa92d02ce3850ed8633b21ab2",
+      "requested_seconds": 60,
+      "seats": {
+        "1": {
+          "accepted": {
+            "build/house": 2,
+            "finish": 1,
+            "helper/gather": 6,
+            "livestock/move": 8,
+            "manager/gather": 1,
+            "move": 19,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "group": 1,
+            "manager": 6,
+            "map": 1,
+            "movement": 1,
+            "object": 1,
+            "order": 1,
+            "player": 1,
+            "point": 3,
+            "private": 2,
+            "register": 1,
+            "resource": 3,
+            "threat": 1,
+            "unavailable": 178,
+            "unobserved": 2,
+            "victory": 2,
+            "walls": 1
+          },
+          "blocked": {
+            "empty_selection": 43,
+            "no_eligible_direct_order": 8,
+            "no_eligible_site_or_budget": 21
+          },
+          "calls": 2,
+          "completed": {
+            "constructed/house": 2,
+            "trained/villager": 2
+          },
+          "delivered": [
+            30,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "ca5a2b416fba29bcdec17c80984219fdd1d0c121cf0cd16330ad106a5ed14f70",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 6525,
+          "scans": 60,
+          "script": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5",
+          "steps": 217047,
+          "stock": [
+            80,
+            150,
+            100,
+            150
+          ],
+          "trace_digest": "0467ac44fa7a16c59c646946580cfe552cae93c06b1b5209adcb252a24d40326"
+        },
+        "2": {
+          "accepted": {
+            "build/house": 2,
+            "build/mill": 2,
+            "cancel_build": 1,
+            "helper/gather": 5,
+            "livestock/move": 1,
+            "manager/gather": 4,
+            "move": 36,
+            "train/villager": 3
+          },
+          "approximation_tags": {
+            "contact": 1,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 2,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 5,
+            "object": 3,
+            "order": 1,
+            "point": 1,
+            "private": 5,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 160
+          },
+          "blocked": {
+            "empty_selection": 14,
+            "no_eligible_direct_order": 3
+          },
+          "calls": 70,
+          "completed": {
+            "constructed/house": 1,
+            "trained/villager": 2
+          },
+          "delivered": [
+            2,
+            0,
+            0,
+            0
+          ],
+          "machine_digest": "b70069ef4be194c96e4c898048c62792c356971f2342a840250c5e2b7c4bdc82",
+          "manager_passes": 60,
+          "population": 6,
+          "rejected": {},
+          "rules": 9254,
+          "scans": 60,
+          "script": "32469cb4f9f107fb77f9c9e0c99628e4c5ba91ea85b91efad59faa93422df00d",
+          "steps": 898567,
+          "stock": [
+            52,
+            30,
+            100,
+            150
+          ],
+          "trace_digest": "0b16a2da8feff3e307be72200a396f2586bf7b1e90de0b5be7efb42b35e1e9db"
+        }
+      },
+      "session_digest": "271edca1e96a5bc9c51a911f6f44a264ce5081eb89a4cfece4e88a798e365955",
+      "starting_centers": {
+        "1": [
+          16,
+          34
+        ],
+        "2": [
+          52,
+          34
+        ]
+      },
+      "status": "running",
+      "tick": 120,
+      "training_eligible": false
+    }
+  },
+  "samples_sha256": "e9bb37c2cb4e1846378be5ee6e944b11b9444d06cc6985edac8651add8bf9677",
+  "schema": "ab.host.multi.v1"
+}

@@ -2,7 +2,7 @@
 
 2026-12-23　[初始缺口调查](per-xs-compatibility.md) · [样本身份](teacher-library.md) · [后续教师](teacher-candidates.md) · [战斗观察](net-075-battle.md)
 
-**当前可复核的结论**　五份脚本可以按指定场景展开，在允许近似服务和工人分配辅助时完成 180 秒开局。五份中有四份实际交付了资源，Immortal 没有。K 的原始生产子程序可以在限定输入下严格执行，读取视野、同步调用 XS、返回 J2、指定靶场、扣费入队和完工。尚未验证任何一份原包能在模拟器里打出接近实机的整局。训练和实机仍暂停。
+**当前可复核的结论**　五份脚本已在同局多席检查中分别执行。六组 60 秒开局都能从中途恢复，13 个脚本席位分别完成 2 个村民。单席 180 秒实验中，Immortal 的资源入库依赖可控畜群和工人分配。K 的原始生产子程序可以在限定输入下严格执行，读取视野、同步调用 XS、返回 J2、指定靶场、扣费入队和完工。尚未验证任何一份原包能在模拟器里打出接近实机的整局。训练和实机仍暂停。
 
 ## 开局，先保留失败样本
 
@@ -87,6 +87,29 @@ py -3.11 -B -E -S -X utf8 -m tools.host_world_check --sim ../AOE2_sim --releases
 py -3.11 -B -E -S -X utf8 -m tools.host_world_check --sim ../AOE2_sim --sample mirror010f --seconds 60 --no-helper
 py -3.11 -B -E -S -X utf8 -m tools.host_labor_check --sim ../AOE2_sim --check
 py -3.11 -B -E -S -X utf8 -m unittest tests.test_host_opening_check tests.test_host_world_check tests.test_host_labor_check
+```
+
+## 同局运行与中途恢复
+
+[模拟器 212de0a](https://github.com/Halo103109/AOE2_sim/tree/212de0aa60c27bc697b6efd16952ffd67ccdef64) · [六组记录](../experiments/teachers/host-multi.json) · [复核工具](../tools/host_match_check.py)
+
+固定种子 11、不列颠、人口上限 100、work-v1 和上一节两种管理辅助。各席独立加载本地脚本，只看自己的观察。每秒 2 个模拟步，60 秒内各执行 60 轮 PER 扫描和 60 轮间隔管理。扫描时刻为 0 到 59 秒，旧单席探针还会扫描终点。同一个 1v1 布局的两个城镇中心始终在 (16,34) 和 (52,34)，只交换脚本席位。食物列只计交付，不含初始库存。
+
+| 模式 | 席位顺序 | 各席食物入库 | 各席 XS 调用 |
+| --- | --- | --- | --- |
+| 1v1 | K、官方极限 | 12、20 | 70、2 |
+| 1v1 | 官方极限、K | 30、2 | 2、70 |
+| 1v1 | Core、Immortal | 12、0 | 0、0 |
+| 1v1 | Immortal、Core | 0、2 | 0、0 |
+| 2v2 | K、Rehoboam 对 Immortal、官方极限 | 10、0、0、30 | 70、0、0、2 |
+| 2v1 | 两个人类接口提交空指令，对 Core | —、—、2 | —、—、0 |
+
+先独立跑完整段，再于第 6 秒导出输入和摘要，从同一套本地输入重放前缀。恢复点状态和继续运行到第 120 步的结果均与连续执行相同。恢复成本随前缀变长。空指令只验证席位接口。各席均有近似服务及送入世界前被阻止的请求，记录中 `blocked` 与世界拒单 `rejected` 分列。1v1 和 2v2 加载的官方规则数也不同。不能据此推断对局强弱或接纳训练数据。
+
+在本节指定的模拟器提交上运行，`--case four` 可单独检查组队。去掉 `--check` 后可用 `--strict` 查找首个依赖近似服务的位置。
+
+```powershell
+py -3.11 -B -E -S -X utf8 -m tools.host_match_check --sim ../AOE2_sim --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check --restart
 ```
 
 ## 后续验收

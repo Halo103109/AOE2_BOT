@@ -312,3 +312,5 @@
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "五份本机脚本在部分实参下完成 180 秒扫描，四份有资源交付。已记录入库、花费、退款和完工，预留与自然转兵还需核对。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "修正时刻、筛选和工人指令被覆盖。Rehoboam 主动采集 4 次并交付 11 次。Immortal 未交付，继续核对畜群归属和搜索。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "验证可控畜群、视野、控制权转移和空闲派工。两个种子、四组开关对照，均有赶羊时还要看管理器能否派工。尚未实机校准。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "六组固定席位的 60 秒开局，13 个脚本席均完成 2 个村民。辅助派工与部分脚本不交付食物仍须核对。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "两组固定地图换边、2v2 和不对称 2v1 通过中途恢复及连续执行对照。近似管理器、侦察和目标选择仍待核实。", "evidence": "docs/host-opening.md"}
