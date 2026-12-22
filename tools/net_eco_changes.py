@@ -48,6 +48,21 @@ def _summarize(rows: list[tuple[int, int, float, float, float]]) -> dict[str, ob
             "after": [sum(r[1] == i for r in rows) for i in range(ACTIONS)]}
 
 
+def _dist(value: object, label: str) -> list[float]:
+    d = _vec(value, ACTIONS, label)
+    if min(d) < 0.0 or abs(math.fsum(d) - 1.0) > 1e-6:
+        raise ValueError(f"{label} must be a probability distribution")
+    return d
+
+
+def _state_vec(value: object, label: str) -> list[float]:
+    x = _vec(value, DIM, label)
+    head = x[:PHASES]
+    if any(v not in (0.0, 1.0) for v in head) or sum(v == 1.0 for v in head) != 1:
+        raise ValueError(f"{label} invalid phase one-hot")
+    return x
+
+
 def compare(before: Mapping[str, object], after: Mapping[str, object], states: list[list[float]]) -> dict[str, object]:
     """Quantify preference changes on fixed dev states via policy.forward (not for model selection)."""
     _check_model(before, "before")
@@ -56,10 +71,7 @@ def compare(before: Mapping[str, object], after: Mapping[str, object], states: l
         raise ValueError("states must be a non-empty list")
     all_rows, by_phase = [], {}
     for i, raw in enumerate(states):
-        x = _vec(raw, DIM, f"states[{i}]")
-        head = x[:PHASES]
-        if any(v not in (0.0, 1.0) for v in head) or sum(v == 1.0 for v in head) != 1:
-            raise ValueError(f"states[{i}] invalid phase one-hot")
+        x = _state_vec(raw, f"states[{i}]")
         p, q = (_vec(policy.forward(m, x), ACTIONS, k) for k, m in (("before", before), ("after", after)))
         if any(min(d) < 0.0 or abs(math.fsum(d) - 1.0) > 1e-6 for d in (p, q)):
             raise ValueError("policy.forward returned invalid distribution")
@@ -68,5 +80,26 @@ def compare(before: Mapping[str, object], after: Mapping[str, object], states: l
         hb, ha = (-math.fsum(v * math.log(v) for v in d if v > 0.0) for d in (p, q))
         row = (a, b, tv, 0.0 if hb == 0.0 else hb, 0.0 if ha == 0.0 else ha)
         all_rows.append(row)
-        by_phase.setdefault(head.index(1.0), []).append(row)
+        by_phase.setdefault(x[:PHASES].index(1.0), []).append(row)
     return {"all": _summarize(all_rows), "by_phase": {str(k): _summarize(by_phase[k]) for k in sorted(by_phase)}}
+
+
+def historical_support(model: Mapping[str, object], valid: list[list[object]]) -> dict[str, object]:
+    """Measure model probability mass and top-1 hits on historically boosted actions."""
+    _check_model(model, "model")
+    if not isinstance(valid, (list, tuple)) or not valid:
+        raise ValueError("valid must be a non-empty list")
+    top, masses = 0, []
+    for i, row in enumerate(valid):
+        if not isinstance(row, (list, tuple)) or len(row) != 3:
+            raise ValueError(f"valid[{i}] must be [x, mix, control]")
+        x = _state_vec(row[0], f"valid[{i}][0]")
+        mix, control = _dist(row[1], f"valid[{i}][1]"), _dist(row[2], f"valid[{i}][2]")
+        boosted = [a for a, (m, c) in enumerate(zip(mix, control)) if m > c + 1e-12]
+        if not boosted:
+            continue
+        p = _dist(policy.forward(model, x), "policy.forward")
+        masses.append(math.fsum(p[a] for a in boosted))
+        top += int(max(range(ACTIONS), key=p.__getitem__) in boosted)
+    n = len(masses)
+    return {"total": len(valid), "n": n, "top": top, "mass": math.fsum(masses) / n if n else None}

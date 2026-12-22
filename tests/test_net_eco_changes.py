@@ -4,7 +4,7 @@ import math
 import unittest
 from unittest.mock import patch
 
-from tools.net_eco_changes import compare
+from tools.net_eco_changes import compare, historical_support
 from training.economy import policy
 
 
@@ -63,3 +63,44 @@ class TestNetEcoChanges(unittest.TestCase):
             for pair in ((bad, m), (m, bad)):
                 with self.assertRaises(ValueError):
                     compare(*pair, [_state(0)])
+
+    def test_historical_support_multi_boost_ties_promotion_and_purity(self):
+        # Row 0 (phase 0): tie between 0 and 2 -> smallest index 0 wins, NOT in boosted {2, 4}.
+        # Row 1 (phase 3): tie between 1 and 3 -> smallest index 1 wins, IN boosted {1, 3}.
+        # Row 2 (phase 2, promotion): identical mix == control -> excluded from n.
+        # Row 3 (phase 1): diff == 1e-12 (not > 1e-12) -> excluded from n.
+        m = _model([1.0, 0.0, 1.0, 0.0, 0.0], [0, 0, 0, 1, 0] + [0] * 8, [-1.0, 1.0, -1.0, 1.0, 0.0])
+        ctrl = [0.51, 0.01, 0.46, 0.01, 0.01]
+        valid = [
+            [_state(0), [0.16, 0.01, 0.635, 0.01, 0.185], list(ctrl)],
+            [_state(3), [0.16, 0.185, 0.46, 0.185, 0.01], list(ctrl)],
+            [_state(2), list(ctrl), list(ctrl)],
+            [_state(1), [0.51 - 1e-12, 0.01 + 1e-12, 0.46, 0.01, 0.01], list(ctrl)],
+        ]
+        snap = deepcopy((m, valid))
+        got = historical_support(m, valid)
+        self.assertEqual((m, valid), snap)
+        p0, p1 = policy.forward(m, valid[0][0]), policy.forward(m, valid[1][0])
+        self.assertEqual((got["total"], got["n"], got["top"]), (4, 2, 1))
+        self.assertAlmostEqual(got["mass"], ((p0[2] + p0[4]) + (p1[1] + p1[3])) / 2, places=12)
+
+        promo_only = [[_state(2), list(ctrl), list(ctrl)], [_state(2, 0.5), list(ctrl), list(ctrl)]]
+        self.assertEqual(historical_support(m, promo_only), {"total": 2, "n": 0, "top": 0, "mass": None})
+
+    def test_historical_support_rejects_bad_inputs(self):
+        m = _model([0.0] * 5, hidden=1)
+        ok_p = [0.2] * 5
+        for bad_valid in (
+            [], None, "x", [[_state(0), ok_p]], [[_state(0), ok_p, ok_p, ok_p]],
+            [[_state(0)[:-1], ok_p, ok_p]], [[[0] * 13, ok_p, ok_p]],
+            [[_state(0), [0.25] * 4, ok_p]], [[_state(0), ok_p, [0.25] * 4]],
+            [[_state(0), [-0.1, 0.3, 0.3, 0.3, 0.2], ok_p]],
+            [[_state(0), [0.3, 0.3, 0.3, 0.3, 0.3], ok_p]],
+            [[_state(0), ok_p, [0.1, 0.1, 0.1, 0.1, 0.1]]],
+            [[_state(0), [float("nan"), 0.25, 0.25, 0.25, 0.25], ok_p]],
+            [[_state(0), ok_p, [True, 0.0, 0.0, 0.0, 0.0]]],
+        ):
+            with self.assertRaises(ValueError):
+                historical_support(m, bad_valid)
+        with self.assertRaises(ValueError):
+            historical_support({"w1": m["w1"]}, [[_state(0), ok_p, ok_p]])
