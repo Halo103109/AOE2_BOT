@@ -145,7 +145,7 @@ python -m tools.net_capture $saveFile --slot 1 --land
 
 ## 近期实测记录
 
-[0.6.7 靶场选择](net-choice.md) · [0.6.8 撤退](net-lure.md) · [0.6.9 追击与坐标修正](net-raid.md) · [0.7.0 早期反制](net-early.md) · [0.7.1 多方向追击](net-arc.md) · [撤退方向对照](net-escape.md)
+[0.6.7 靶场选择](net-choice.md) · [0.6.8 撤退](net-lure.md) · [0.6.9 追击与坐标修正](net-raid.md) · [0.7.0 早期反制](net-early.md) · [0.7.1 多方向追击](net-arc.md) · [0.7.3 连续反制](net-wave.md) · [撤退方向对照](net-escape.md)
 
 0.6.9 在阿拉伯击败极限。直接改令的仍是 0.6.6，后面三路只记录决策。0.6.8 和 0.6.9 的观测读到了已复用的目标 Y，相关战术距离作废。生产动作、有效分箱和赛后数据独立核对，不能把后两局的胜负当作新观察网络带来的收益。
 
