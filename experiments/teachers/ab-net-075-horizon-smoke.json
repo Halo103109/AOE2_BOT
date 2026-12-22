@@ -1,0 +1,379 @@
+{
+  "files": {
+    "engine": "0ef813dc3d176ec38309b1a8f51e5421ec4db06f",
+    "profile": {
+      "combined.json": "3bed09bc2e2cc14acc89cd2eb3a9fc3f705d845c73dde3101e81a3cfe6def101",
+      "match.rules.json": "916ba9b1e8d7dc36ca8a0e8709218f896faf1ce3a6d439c759acc37461347575"
+    },
+    "sources": {
+      "net_branch_value": "3770e8e92d6cde1fe4a582b14b9909835460cc676dd175267c1ea5170be72c3f",
+      "net_capture": "3a3a926eb92d037dc3a108d5aa60bb18a7e89331251c25ad35d723a239dfc21b",
+      "net_colony": "ed6208e0ba6dbafbdc4bd121b9625eb6247cd7cfce47c7ee61d1d7239d9a4248",
+      "net_decode": "acc3bed04f9861414e54cef10fb623192f3645505b737fb93b4947b498d1c552",
+      "net_finish": "7c2e65d81698e12184f077c7b96e27111f52cbbd202dd0d6a4ffda7db1f285e6",
+      "net_fork": "0d790a932097bfc863406136e1058078cfbbef83e1d97be8a0cd729fb8553637",
+      "net_fork_batch": "96b2ddadadf95c247a22b8a28f319bdf75196bce6456c9805731ff6a92354fa6",
+      "net_fork_clock": "4eaf65b05f6dcf8deb23fcead5b09342d9b252bdfd2b1804efd1e2135bb9653b",
+      "net_fork_pace": "5b2415c84a83867c1a6358be5deddfe649e04c4666bf47d1b94e43483e6f46bf",
+      "net_horizon": "4063d806f803b2b0b844f95fa10c13fb87fa36f272f397a3e19bcb1acdb7451a",
+      "net_league": "12411671dc185741c08cfdb5143ca0b41475dab56aff300b1eb7e259589672dd",
+      "net_match": "09d5d92248d5db1665bae0cced5101f6c507960ff9a57b7bfa045b449bef0cde",
+      "net_match_policy": "ac791841a5e9ef8c0777ebd9a2b65e18e75f98829598eed77b68d13f03f9ae2b",
+      "net_opening": "82390a0e2193a669af989bef2187c13a57fe7c921790651b8b01f44ed229d8b3",
+      "net_pace": "109f238c9e5fa8674ea3f39e99de87075679b329b55948ffc5083b73fe34a5de",
+      "net_pair_schedule": "cac253404c899beef0a021ec94ca52b255b06aa08b4c29aff6b89398e98c6b21",
+      "net_ramp": "93ebb00b7d59f0dd1652cc80f24a883f2eb183367f89bafc88e23fffbcf402ff",
+      "net_range": "c1f0a098e024478997c1dc0f1b079818baadfa8e5cd14ed923a8b4586a14ca9e",
+      "net_study": "cbb80b3b7e5f7f39eb83cb34ae53f01ac2c88772e252a0ab6bee885608fd071a",
+      "net_team_payoff": "6feeec3d1242473edfa4afba0715dd6523a01eab3d79e7f43ef4f0cefc602008"
+    },
+    "weights": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e"
+  },
+  "index": "ea9efcdc41ff7341dae0f0fd15d4b7ca5d8248a2f1a9b26bf9320b41790dd3a4",
+  "modes": {
+    "1v1": {
+      "coverage": {
+        "both_trained": 1,
+        "endpoints": {
+          "loss/loss": 1
+        },
+        "enemy_spear": 0,
+        "intervention": 1,
+        "own_skirm": 0,
+        "profiles": {
+          "bow": {
+            "intervention": 1,
+            "scheduled": 1
+          },
+          "mixed": {
+            "intervention": 0,
+            "scheduled": 1
+          }
+        },
+        "seen_three_on_request": 2
+      },
+      "exchange": {
+        "180": {
+          "ci95": null,
+          "economy": {
+            "balance": {
+              "above": 0,
+              "below": 1,
+              "mean": -455.58330000000024,
+              "worst": -455.58330000000024
+            },
+            "disagreements": 1,
+            "groups": 1,
+            "produced_villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            },
+            "rows": 1,
+            "villagers": {
+              "above": 0,
+              "below": 1,
+              "mean": -1.0,
+              "worst": -1
+            }
+          },
+          "mean": -400.0,
+          "negative": 1,
+          "orders": 1,
+          "positive": 0
+        },
+        "360": {
+          "ci95": null,
+          "economy": {
+            "balance": {
+              "above": 1,
+              "below": 0,
+              "mean": 289.759,
+              "worst": 0
+            },
+            "disagreements": 1,
+            "groups": 1,
+            "produced_villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            },
+            "rows": 1,
+            "villagers": {
+              "above": 1,
+              "below": 0,
+              "mean": 2.0,
+              "worst": 0
+            }
+          },
+          "mean": 265.0,
+          "negative": 0,
+          "orders": 1,
+          "positive": 1
+        },
+        "60": {
+          "ci95": null,
+          "economy": {
+            "balance": {
+              "above": 1,
+              "below": 0,
+              "mean": 10.13339999999971,
+              "worst": 0
+            },
+            "disagreements": 1,
+            "groups": 1,
+            "produced_villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            },
+            "rows": 1,
+            "villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            }
+          },
+          "mean": 0.0,
+          "negative": 0,
+          "orders": 1,
+          "positive": 0
+        }
+      },
+      "signs_vs_180": {
+        "360": {
+          "agree": 0,
+          "agreement": 0.0,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 1,
+          "informative_groups": 1,
+          "late_zero": 0,
+          "missing": 0,
+          "orders": 1,
+          "reverse": 1
+        },
+        "60": {
+          "agree": 0,
+          "agreement": null,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 1,
+          "informative_groups": 0,
+          "late_zero": 1,
+          "missing": 0,
+          "orders": 1,
+          "reverse": 0
+        },
+        "terminal": {
+          "agree": 0,
+          "agreement": null,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 1,
+          "informative_groups": 0,
+          "late_zero": 1,
+          "missing": 0,
+          "orders": 1,
+          "reverse": 0
+        }
+      },
+      "terminal_bounds": {
+        "better": 0,
+        "equal": 1,
+        "groups": 2,
+        "lower": 0.0,
+        "orders": 2,
+        "unresolved": 0,
+        "untouched": 1,
+        "upper": 0.0,
+        "worse": 0
+      }
+    },
+    "2v2": {
+      "coverage": {
+        "both_trained": 2,
+        "endpoints": {
+          "win/loss": 1,
+          "win/timeout": 1
+        },
+        "enemy_spear": 1,
+        "intervention": 2,
+        "own_skirm": 1,
+        "profiles": {
+          "bow": {
+            "intervention": 1,
+            "scheduled": 1
+          },
+          "mixed": {
+            "intervention": 1,
+            "scheduled": 1
+          }
+        },
+        "seen_three_on_request": 2
+      },
+      "exchange": {
+        "180": {
+          "ci95": [
+            -25.0,
+            -22.5
+          ],
+          "economy": {
+            "balance": {
+              "above": 2,
+              "below": 0,
+              "mean": 226.13182499999994,
+              "worst": 0
+            },
+            "disagreements": 2,
+            "groups": 2,
+            "produced_villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            },
+            "rows": 2,
+            "villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            }
+          },
+          "mean": -23.75,
+          "negative": 2,
+          "orders": 2,
+          "positive": 0
+        },
+        "360": {
+          "ci95": [
+            -290.0,
+            -65.0
+          ],
+          "economy": {
+            "balance": {
+              "above": 1,
+              "below": 1,
+              "mean": -86.34360000000015,
+              "worst": -371.88884999999937
+            },
+            "disagreements": 2,
+            "groups": 2,
+            "produced_villagers": {
+              "above": 0,
+              "below": 1,
+              "mean": -0.5,
+              "worst": -1
+            },
+            "rows": 2,
+            "villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            }
+          },
+          "mean": -177.5,
+          "negative": 2,
+          "orders": 2,
+          "positive": 0
+        },
+        "60": {
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "economy": {
+            "balance": {
+              "above": 0,
+              "below": 1,
+              "mean": -5.0,
+              "worst": -10.0
+            },
+            "disagreements": 2,
+            "groups": 2,
+            "produced_villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            },
+            "rows": 2,
+            "villagers": {
+              "above": 0,
+              "below": 0,
+              "mean": 0.0,
+              "worst": 0
+            }
+          },
+          "mean": 0.0,
+          "negative": 0,
+          "orders": 2,
+          "positive": 0
+        }
+      },
+      "signs_vs_180": {
+        "360": {
+          "agree": 2,
+          "agreement": 1.0,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 2,
+          "informative_groups": 2,
+          "late_zero": 0,
+          "missing": 0,
+          "orders": 2,
+          "reverse": 0
+        },
+        "60": {
+          "agree": 0,
+          "agreement": null,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 2,
+          "informative_groups": 0,
+          "late_zero": 2,
+          "missing": 0,
+          "orders": 2,
+          "reverse": 0
+        },
+        "terminal": {
+          "agree": 1,
+          "agreement": 1.0,
+          "both_zero": 0,
+          "early_zero": 0,
+          "groups": 2,
+          "informative_groups": 1,
+          "late_zero": 0,
+          "missing": 1,
+          "orders": 2,
+          "reverse": 0
+        }
+      },
+      "terminal_bounds": {
+        "better": 0,
+        "equal": 0,
+        "groups": 2,
+        "lower": -1.0,
+        "orders": 2,
+        "unresolved": 1,
+        "untouched": 0,
+        "upper": -0.5,
+        "worse": 1
+      }
+    }
+  },
+  "plan": "9e6233ae981ff7826bfec3a941b1229f1aeb0a67ba065447af905f47f0599b75",
+  "schema": "ab.horizon.report.v1",
+  "scope": "reward audit only; fixed non-learning continuations, no training or release",
+  "seeds": [
+    757000,
+    757001
+  ],
+  "smoke": true
+}

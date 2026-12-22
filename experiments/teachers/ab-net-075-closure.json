@@ -1,0 +1,100 @@
+{
+  "extra": {
+    "extra": 6,
+    "min_age": 3,
+    "types": [
+      "workshop",
+      "range",
+      "stable",
+      "barracks",
+      "smith",
+      "monastery"
+    ]
+  },
+  "files": {
+    "engine": "0ef813dc3d176ec38309b1a8f51e5421ec4db06f",
+    "profile": {
+      "combined.json": "3bed09bc2e2cc14acc89cd2eb3a9fc3f705d845c73dde3101e81a3cfe6def101",
+      "match.rules.json": "916ba9b1e8d7dc36ca8a0e8709218f896faf1ce3a6d439c759acc37461347575"
+    },
+    "sources": {
+      "net_capture": "3a3a926eb92d037dc3a108d5aa60bb18a7e89331251c25ad35d723a239dfc21b",
+      "net_colony": "ed6208e0ba6dbafbdc4bd121b9625eb6247cd7cfce47c7ee61d1d7239d9a4248",
+      "net_decode": "acc3bed04f9861414e54cef10fb623192f3645505b737fb93b4947b498d1c552",
+      "net_finish": "7c2e65d81698e12184f077c7b96e27111f52cbbd202dd0d6a4ffda7db1f285e6",
+      "net_league": "12411671dc185741c08cfdb5143ca0b41475dab56aff300b1eb7e259589672dd",
+      "net_match": "09d5d92248d5db1665bae0cced5101f6c507960ff9a57b7bfa045b449bef0cde",
+      "net_match_policy": "ac791841a5e9ef8c0777ebd9a2b65e18e75f98829598eed77b68d13f03f9ae2b",
+      "net_pace": "109f238c9e5fa8674ea3f39e99de87075679b329b55948ffc5083b73fe34a5de",
+      "net_pair_schedule": "cac253404c899beef0a021ec94ca52b255b06aa08b4c29aff6b89398e98c6b21",
+      "net_range": "c1f0a098e024478997c1dc0f1b079818baadfa8e5cd14ed923a8b4586a14ca9e",
+      "net_study": "cbb80b3b7e5f7f39eb83cb34ae53f01ac2c88772e252a0ab6bee885608fd071a",
+      "net_team_payoff": "6feeec3d1242473edfa4afba0715dd6523a01eab3d79e7f43ef4f0cefc602008"
+    },
+    "weights": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e"
+  },
+  "horizon": 4500,
+  "matches": 72,
+  "matching_pre_castle_points": 812,
+  "modes": {
+    "1v1": {
+      "arms": {
+        "base": {
+          "closed_games": 0,
+          "median_close_s": null,
+          "ram_games": 0,
+          "workshop_games": 0
+        },
+        "extra": {
+          "closed_games": 9,
+          "median_close_s": 2404.5,
+          "ram_games": 12,
+          "workshop_games": 12
+        }
+      },
+      "base_only_closed": 0,
+      "both_closed": 0,
+      "both_timeout": 3,
+      "extra_only_closed": 9,
+      "note": "Target coverage audit only, not playing strength; win rate is intentionally omitted.",
+      "pairs": 12,
+      "seeds": 6
+    },
+    "2v2": {
+      "arms": {
+        "base": {
+          "closed_games": 4,
+          "median_close_s": 3946.5,
+          "ram_games": 14,
+          "workshop_games": 16
+        },
+        "extra": {
+          "closed_games": 19,
+          "median_close_s": 2673.5,
+          "ram_games": 24,
+          "workshop_games": 24
+        }
+      },
+      "base_only_closed": 0,
+      "both_closed": 4,
+      "both_timeout": 5,
+      "extra_only_closed": 15,
+      "note": "Target coverage audit only, not playing strength; win rate is intentionally omitted.",
+      "pairs": 24,
+      "seeds": 6
+    }
+  },
+  "plan": "905fb2520a9b30d67f74a601e4990b6af8544e7e340b1838e47d45e7d547405d",
+  "result_index": "a15329406be1743dd832db8939cd5df6b4ac292cc49ba92bf50442386a59ed07",
+  "role": "fixed design",
+  "same_final_state": 0,
+  "schema": "ab.closure.report.v1",
+  "seeds": [
+    746000,
+    746001,
+    746002,
+    746003,
+    746004,
+    746005
+  ]
+}
