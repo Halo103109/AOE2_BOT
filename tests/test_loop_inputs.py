@@ -39,6 +39,11 @@ class Manifest(unittest.TestCase):
         self.assertEqual(census['stress']['eight-solo-visible']['entities'], 1600)
         self.assertEqual(census['stress_forward_only'], 3)
         self.assertEqual(len(census['changes']), 23)
+        catalog = census['catalog']
+        self.assertEqual(catalog['attempted'], 40+census['types']+census['technologies'])
+        self.assertEqual(catalog['legal']+sum(catalog['blocked'].values()), catalog['attempted'])
+        self.assertTrue(catalog['paired_permutation'])
+        self.assertGreater(catalog['legal'], 40)
         for change in census['changes'].values():
             self.assertTrue(change['structured'])
             self.assertEqual(set(change['changed_output']), {'pi', 'v', 'q_wdl'})

@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 
-from .actions import Menu
+from .actions import ACTIONS, Menu
 from .observation import frame, history
 from .protocol import digest, require
 from .representation import inventory, validate
@@ -88,6 +88,70 @@ def stress(rules, view):
 
     return {'one-versus-two': make(1, 3, 24), 'two-versus-two': make(2, 4, 32),
             'eight-solo-visible': make(1, 8, 200)}
+
+
+def catalog_check(rules, *, forward):
+    """Stress every catalog key as a possible descriptor, never as a legal build order."""
+    from sim.model import Contact, Order, Own
+    base = make_view(rules, '', 4)
+    terrain = tuple(['.'*192]*128+['~'*192]*128)
+
+    def position(index, name, side):
+        water = rules.types[name].medium == 'water'
+        p = (4.5+(index % 12)*7+side*96, 5.5+index//12*7+128*water)
+        return _position(rules, name, p)
+
+    items = sorted(rules.types.items())
+    own = tuple(Own(i+1, name, position(i, name, 0), t.hp, Order(i+1, 'guard'), 0, 0, 0,
+                    True, (), 0, '') for i, (name, t) in enumerate(items))
+    visible = tuple(Contact(i+1, 2, name, position(i, name, 1), t.hp, base.tick, True)
+                    for i, (name, t) in enumerate(items))
+    view = replace(base, own=own, visible=visible, stock=(50000,)*4, limit=200,
+                   pop=sum(t.pop for _, t in items))
+    extras = dict(train=sorted(rules.types), research=sorted(rules.techs))
+    menu = Menu(view, rules, (), tactics=True, scope='period', extras=extras)
+    obs = encode(rules, view, terrain, extras=extras)
+    extra = Counter()
+    for i, opt in menu.options.items():
+        if i < len(ACTIONS):
+            continue
+        verb, key = menu.labels[i][0].split(':', 1)
+        order, = opt.orders
+        require((order.verb, order.item) == (verb, key), 'extension changed target or verb')
+        require(verb != 'train' or not rules.types[key].footprint, 'train accepted a building')
+        extra[verb] += 1
+    state = obs['state']['tables']
+    require(len(state['entities']) == 2*len(items) and len(state['options']) == sum(menu.mask)
+            and len(state['lines']) == len(items) and len(state['technology']) == len(rules.techs),
+            'catalog truncated')
+    report = dict(attempted=len(menu.mask), legal=sum(menu.mask), extra_legal=dict(extra),
+                  blocked=dict(Counter(reason.split(':')[0] for reason in menu.reasons.values())),
+                  entities=len(state['entities']), matchups=len(state['matchups']),
+                  effects=len(state['effects']), paired_permutation=False)
+    if forward:
+        from .rich import Structured, StructuredScorer, vocabulary
+        mutated = {k: list(reversed(values)) for k, values in extras.items()}
+        alt = encode(rules, view, terrain, extras=mutated)
+        tag = Menu(view, rules, (), tactics=True, scope='period', extras=mutated)
+        model = Structured(64, vocabulary([obs]), seed=2)
+        a, b = StructuredScorer(model.export('catalog-only')).many([obs, alt])
+
+        def near(x, y):
+            return all(abs(u-v) < 1.e-6 for u, v in zip(x, y, strict=True))
+        require(near(a['v'], b['v']) and near([sum(a['v']), sum(a['pi']), sum(b['pi'])], [1.]*3),
+                'catalog permuted state score or probability mass')
+        for i, key in enumerate(menu.labels):
+            j = tag.labels.index(key)
+            require(menu.mask[i] == tag.mask[j] and abs(a['pi'][i]-b['pi'][j]) < 1.e-6,
+                    'policy changes with catalog order')
+            if menu.mask[i]:
+                require(near(a['q_wdl'][i], b['q_wdl'][j]) and abs(a['q'][i]-b['q'][j]) < 1.e-6,
+                        'Q changes with catalog order')
+            else:
+                require(a['pi'][i] == b['pi'][j] == 0 and a['q'][i] is None and b['q'][j] is None,
+                        'invalid extended action enabled')
+        report.update(paired_permutation=True, width=64, seed=2)
+    return report
 
 
 def inspect(rules, *, forward=False):
@@ -184,6 +248,7 @@ def inspect(rules, *, forward=False):
                   counts_by_age={str(k): v for k, v in sorted(summary.items())},
                   distinct_observations=len(variants), local_handle_invariant=True,
                   legal_count_distribution={str(k): v for k, v in sorted(masks.items())}, changes=checks)
+    report['catalog'] = catalog_check(rules, forward=forward)
     large = stress(rules, base)
     report['stress'] = {name: dict(seats=len(r['state']['tables']['seats']),
                                    entities=len(r['state']['tables']['entities']),

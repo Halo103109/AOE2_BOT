@@ -1,7 +1,27 @@
 {
   "build": {
-    "loop": "be8c5a3c8d79cfcd719d74bd3f0cbcaea8d996bbe84314656114835acc1088bc",
+    "loop": "6e921d26859d1f86d528953392db4975016b49c479d5f5ecd9907fba82fe1edb",
     "sim": "09ce13733e7707cb2c17480c9b31a51c6af5698682e4342c849af1536e3f5502"
+  },
+  "catalog": {
+    "attempted": 285,
+    "blocked": {
+      "duplicate-or-outdated-tech": 3,
+      "equivalent": 4,
+      "not-trainable-or-population": 26,
+      "unavailable": 102
+    },
+    "effects": 1861,
+    "entities": 274,
+    "extra_legal": {
+      "research": 67,
+      "train": 47
+    },
+    "legal": 150,
+    "matchups": 15618,
+    "paired_permutation": true,
+    "seed": 2,
+    "width": 64
   },
   "changes": {
     "alliance": {
