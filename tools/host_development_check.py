@@ -153,13 +153,17 @@ def main():
     p.add_argument("--check", action="store_true")
     p.add_argument("--timing", action="store_true", help="Collect additional queue and staffing facts")
     p.add_argument("--shelter", action="store_true", help="Apply retention settings and trace worker exits")
+    p.add_argument("--independent-rally", action="store_true",
+                   help="Let PER issue a rally setting beside a building order")
     args = p.parse_args()
-    if args.check and (args.timing or args.shelter):
-        p.error("the historical reference predates --timing and --shelter")
+    if args.check and (args.timing or args.shelter or args.independent_rally):
+        p.error("the historical reference predates these observation options")
     if not 1 <= args.seconds <= 7200 or args.check and args.seconds != WINDOW:
         p.error("expected 1..7200 seconds; --check requires the frozen window")
     multi.startup.use_sim(args.sim)
     catalog, book = progress.profile(args.profiles)
+    if args.independent_rally:
+        book["systems"]["construction"]["independent_rally"] = True
     if args.shelter:
         book["systems"]["shelter"] = multi.economy.shelter(args.profiles, catalog)
     samples = {}

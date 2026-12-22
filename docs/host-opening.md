@@ -215,6 +215,8 @@ py -3.11 -B -E -S -X utf8 -m tools.host_development_check --sim ../AOE2_sim --re
 
 [排队与驻留](host-queue.md)保留了两个版本的受控对照。Rehoboam 原包在第二版跨过 1,665 秒的中断位置，完成 30 分钟运行窗口。升级本身用时相同，排队等待少了 75 秒。
 
+[指定乘客出门和采集](host-exits.md)继续把搜索、卸载、集结和交货拆开，并保留四个 30 分钟窗口的经济变化。
+
 ## 跳转后的动作与第 2,132 秒中断
 
 [冻结摘要](../experiments/teachers/host-jumps.json) · [两处原始指令复查工具](../tools/host_jump_check.py) · [模拟器修订](https://github.com/Halo103109/AOE2_sim/commit/3e237b55c449c140b1dd90b0346c2f570ac8c19b)

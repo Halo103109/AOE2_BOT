@@ -1,0 +1,508 @@
+{
+  "filter": {
+    "cases": {
+      "all": {
+        "blocked": [],
+        "fired": [
+          4679
+        ],
+        "found": 2,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      },
+      "gone": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ],
+          [
+            "up-target-objects",
+            "11",
+            "no_eligible_direct_order"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "outside": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ],
+          [
+            "up-target-objects",
+            "11",
+            "no_eligible_direct_order"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "wood": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "carrier_already_reserved"
+          ],
+          [
+            "up-target-objects",
+            "11",
+            "no_eligible_direct_order"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "workers": {
+        "blocked": [],
+        "fired": [
+          5446
+        ],
+        "found": 2,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      }
+    },
+    "isolated": true,
+    "mode": "filter",
+    "schema": "ab.host.exits.v1",
+    "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "training_eligible": false
+  },
+  "previous": {
+    "cases": {
+      "all": {
+        "blocked": [],
+        "fired": [
+          4679
+        ],
+        "found": 4,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      },
+      "gone": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ],
+          [
+            "up-target-objects",
+            "11",
+            "no_eligible_direct_order"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "outside": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ],
+          [
+            "up-target-objects",
+            "11",
+            "no_eligible_direct_order"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "wood": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "carrier_already_reserved"
+          ],
+          [
+            "up-target-objects",
+            "11",
+            "no_eligible_direct_order"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "workers": {
+        "blocked": [],
+        "fired": [
+          5446
+        ],
+        "found": 3,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      }
+    },
+    "isolated": true,
+    "mode": "previous",
+    "schema": "ab.host.exits.v1",
+    "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "training_eligible": false
+  },
+  "resume": {
+    "cases": {
+      "all": {
+        "blocked": [],
+        "fired": [
+          4679
+        ],
+        "found": 2,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      },
+      "gone": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "outside": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "wood": {
+        "blocked": [],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 1,
+        "orders": [
+          "unload",
+          "gather",
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          "",
+          "",
+          ""
+        ],
+        "released": true,
+        "stays": true,
+        "tags": [
+          "order:passenger-rally-task",
+          "order:rally-object-position"
+        ],
+        "wood": 40
+      },
+      "workers": {
+        "blocked": [],
+        "fired": [
+          5446
+        ],
+        "found": 2,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      }
+    },
+    "isolated": true,
+    "mode": "resume",
+    "schema": "ab.host.exits.v1",
+    "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "training_eligible": false
+  },
+  "separate": {
+    "cases": {
+      "all": {
+        "blocked": [],
+        "fired": [
+          4679
+        ],
+        "found": 2,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      },
+      "gone": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "outside": {
+        "blocked": [
+          [
+            "up-target-point",
+            "14",
+            "no_selected_passengers"
+          ]
+        ],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 2,
+        "orders": [
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          ""
+        ],
+        "released": false,
+        "stays": true,
+        "tags": [
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "wood": {
+        "blocked": [],
+        "fired": [
+          538
+        ],
+        "found": null,
+        "left": 1,
+        "orders": [
+          "unload",
+          "rally"
+        ],
+        "outside_verb": "idle",
+        "reasons": [
+          "",
+          ""
+        ],
+        "released": true,
+        "stays": true,
+        "tags": [
+          "order:passenger-rally-task",
+          "order:rally-object-position"
+        ],
+        "wood": 0
+      },
+      "workers": {
+        "blocked": [],
+        "fired": [
+          5446
+        ],
+        "found": 2,
+        "left": 2,
+        "orders": [],
+        "outside_verb": "idle",
+        "reasons": [],
+        "released": false,
+        "stays": true,
+        "tags": [],
+        "wood": 0
+      }
+    },
+    "isolated": true,
+    "mode": "separate",
+    "schema": "ab.host.exits.v1",
+    "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "training_eligible": false
+  }
+}
