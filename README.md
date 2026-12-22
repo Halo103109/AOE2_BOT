@@ -4,7 +4,9 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
-**当前主线 · AB-Net 0.6.4**　训练小型生产网络，导出为静态 XS，让 PER 读取现场兵力、核实合法候选和处理回退。以一局实机区分网络计算、队列调整和下令。这三个环节的证据分开记录。见[逐版训练和实机观测](docs/per-xs-cycle.md)与 [NET-01 至 NET-03](ROADMAP.md)。
+**[项目方向](docs/ai-direction.md)**　近期选 B，保留无人格 AB-Core 的成熟执行与微操，让 XS 模型先决定生产，PER 复核并执行。长期选 C，从教师模仿和整局自博弈逐步接管战略与战术，再让不同名将做出有代价的个性选择。
+
+**[下一轮 · AB-Net 0.8.0 综合生产决策](docs/net-080-plan.md)**　处于方案阶段。先验证面对掷矛压力能否连续调整兵种、军费和升城节奏，再用[同底座四组对照](docs/net-validation.md#四组配对比较)区分固定规则、模仿和强化学习的贡献。已有[逐版实测](docs/per-xs-cycle.md)和[0.7.5 留出结果](docs/net-075-results.md)保留原结论。
 
 **离线对照 · AB-Core-XS 0.6.2**　[三套 PPO 迁移与复现](docs/xs-core.md) · [五个神经网络的独立 XS 实验](docs/xs-neural-study.md)。生产评分迁入 XS，PER 从 8,953 条降至 8,867 条，余 1,133 条。新旧版在 13,403 组离线输入上决策一致。未安装、未跑实机。五个完整的模仿网络仅用于研究。
 
@@ -27,13 +29,13 @@ python -m tools.play arena --left knight:4,archer:2 --right pikeman:6 --seconds 
 
 这局会写入 `data/simulations/` 下的新目录。加 `--output data/exports/arena.json` 保存到指定文件，或用 `--data-dir D:/matches` 更换数据目录。[配置示例](.env.example)无需密钥。
 
-**开发主线**　[独立模拟器](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md)已能运行普通对局和自选编成。[工种数据说明](docs/sim-work.md)列出本机游戏数值、交付测试和暂缓的文明加成。[观察室](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer.md)可以回看地图、资源与军队变化。模拟器功能、实机校准、训练收益和游戏中实际部署分别验收。旧版模拟结果见[岛屿对局](docs/sim-islands.md)、[调工](docs/worker-clone.md)、[骑兵](docs/tactical-clone.md)和[工地增援](docs/site-policy.md)。
+**模拟与校准**　[独立模拟器](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/README.md)已能运行普通对局和自选编成。[工种数据说明](docs/sim-work.md)列出本机游戏数值、交付测试和暂缓的文明加成。[观察室](https://github.com/Halo103109/AOE2_sim/blob/afc48bef5a3fb1e8087c159e9d6ae9966ef60394/sim/viewer.md)可以回看地图、资源与军队变化。模拟器功能、实机校准、训练收益和游戏中实际部署分别验收。旧版模拟结果见[岛屿对局](docs/sim-islands.md)、[调工](docs/worker-clone.md)、[骑兵](docs/tactical-clone.md)和[工地增援](docs/site-policy.md)。
 
 **首轮正式训练**　[看结果与取舍](docs/batch-report.md) · [下载离线看板](https://github.com/Halo103109/AOE2_BOT/raw/refs/heads/main/docs/training-dashboard.html)。七组 GPU 任务、35 份种子记录全部核验。保存 HTML 后打开，可按种子查看训练曲线、在 128 种局势中对照七个脚本的军令，或切换九种防守对照。
 
-**当前进度**　[0.5.6 静态离线候选](docs/sentry-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-056.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-056-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。
+**早期人物实验**　[0.5.6 静态离线候选](docs/sentry-results.md)提供成吉思汗、萨拉丁、理查、孙武、松迪亚塔、帕查库特克和无人格对照。每人独立记录承诺、信任、侦察和仇怨。下载[普通包](candidates/AOE2_BOT-Commanders-056.zip)或[单机诊断包](candidates/AOE2_BOT-Commanders-056-Probe.zip)。[六人玩法与求援说明](docs/commanders-053.md)仍适用。
 
-**首次单机实测**　[0.5.6 对照在阿拉伯战胜官方标准 AI](docs/native-056-results.md)。七个入口可见，只有 `AB-Control` 打完一局。两次存档之间我方击杀 17 个单位、被对方击杀 33 个，没新增村民击杀。优先验证避开城镇中心火力、骑兵避枪、攻城与经济扩张。尚未挑战官方极限（Extreme）或验证联机。详见[实际训练范围与部署情况](docs/training-scope-056.md)。
+**0.5.6 首次单机实测**　[0.5.6 对照在阿拉伯战胜官方标准 AI](docs/native-056-results.md)。七个入口可见，只有 `AB-Control` 打完一局。两次存档之间我方击杀 17 个单位、被对方击杀 33 个，没新增村民击杀。优先验证避开城镇中心火力、骑兵避枪、攻城与经济扩张。该版当时尚未挑战官方极限（Extreme）或验证联机。详见[实际训练范围与部署情况](docs/training-scope-056.md)。
 
 在[三版本配对复验](docs/receipt-results.md)中，0.5.6 记住了两轮生产之间的短警报。相对 [0.5.5](docs/pending-results.md)，一对二无人防守的波次从 63.65% 降至 57.46%，每局多阵亡 2.53 人。两敌持续同时到场时首位得分仍为零。0.5.7 消除了三方整分钟集火时的退步，但短警报的防守损失超过预定上限，保留为实验。
 

@@ -8,7 +8,9 @@
 
 [如何更新](roadmap/README.md) · [变更记录](roadmap/events.jsonl) · [模拟器边界与封锁实验](docs/simulator-plan.md) · [实机判据](docs/native-benchmark.md) · [历史实验](docs/roadmap.md)
 
-**当前主线**　封建期见到掷矛后，连续生产能否随敌情调整，并在[同底座对照](docs/net-validation.md)中优于固定规则？[0.7.5](docs/net-075-results.md)在原门槛内 400 笔模拟订单中只改变 1 笔。[奖励实验](docs/reward-cycle.md)已归档，未替换实机权重。[淘金潮验证卡](docs/net-gold-rush.md)尚未运行。
+**[项目方向](docs/ai-direction.md)**　近期由模型规划生产、底座执行，长期逐步接管战略和战术，再加入名将人格。
+
+**[AB-Net 0.8.0 实验计划](docs/net-080-plan.md)**　封建期见到掷矛后，连续生产能否随敌情调整，并在[同底座四组对照](docs/net-validation.md#四组配对比较)中优于固定规则？[0.7.5](docs/net-075-results.md)在原门槛内 400 笔模拟订单中只改变 1 笔。[奖励实验](docs/reward-cycle.md)已归档，未替换实机权重。[淘金潮验证卡](docs/net-gold-rush.md)尚未运行。
 
 **模拟器进度**　0.6.7 验收通用整局功能，0.6.8 单列[本机数值核对](docs/sim-numeric.md)。0.6.9 [独立交付模拟器](docs/project-data.md)，0.6.10 [精细战斗与待校准项](docs/sim-improvements.md)。转兵、建房和攻城观察见[首场记录](docs/native-core-060-results.md#后续安排)。无人格通用版的[首批模仿技能](docs/imitation-skills.md)和[策略复核](docs/apprentice-controls.md)单独记录。实机一致性另见 CAL、LAND 和 SEA。[功能范围和验证办法](docs/sim-completeness.md)。
 
