@@ -296,3 +296,5 @@
 {"date": "2026-12-23", "id": "LOOP-01", "state": "done", "note": "区分 π、V、Q 与远期世界模型，列出生产、分叉、强对手、奖励复查和独立晋级顺序。无采样、拟合或开赛。", "evidence": "docs/rl-loop.md"}
 {"date": "2026-12-23", "id": "FIELD-01", "state": "done", "note": "核实弩兵进塔窗口、组人数和防诱敌检查，区分巡逻与骑兵待核因果。战斗与选址暂不改动。", "evidence": "docs/net-075-battle.md"}
 {"date": "2026-12-23", "id": "HOST-01", "state": "doing", "note": "优先接入原版脚本。分开核对多文件加载、运行顺序、命令执行与实机表现，先验证限定生产场景。", "evidence": "docs/per-xs-compatibility.md"}
+{"date": "2026-12-23", "id": "TEACH-12", "state": "done", "note": "已存 Rehoboam 用户 ZIP 和 Immortal v0.10f 镜像，核对摘要及包内文件。Rehoboam 文件名 1.80k，头部 1.80f。加入后五份目标材料合计缺 235 种条件与动作组合。", "evidence": "docs/teacher-library.md"}
+{"date": "2026-12-23", "id": "FIELD-02", "state": "done", "note": "K0 静默对照与 K1 战斗候选分包复核。60 处诊断移出聊天，选址与权重不变。上局 50 个弩兵位置独立检查都指向塔外，未实测执行。", "evidence": "docs/net-075a.md"}

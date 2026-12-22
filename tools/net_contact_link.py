@@ -1,0 +1,206 @@
+"""Generate AB-NetK1 locally. Keep the frozen K package and all teacher files untouched."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+
+from tools import (native_core, native_inventory, net_ablation as parent, net_contact_per as c,
+                   net_contact_wire as wire, net_fork_shadow as k, net_per as p, xs_archive)
+from tools.learned_link import _require
+from tools.net_retreat_data import snapshot
+
+NAME, VERSION, MOD = 'AB-NetK1', '0.7.5a', 'AOE2_BOT-Net-075a'
+CONTROL = ('AB-NetK0', '0.7.5q', 'AOE2_BOT-Net-075q')
+LOCK = native_core.CHECKS.with_name('ab-net-075-selection.json')
+RECEIPT = LOCK.with_name('ab-net-075a.json')
+RELEASES = native_core.ARCHIVE.parent
+CODE, VALUE, OWNER = 12900, 12901, 12902
+KEEP = {5659, 8705, 8706, 8710}  # Builder credit, two GG messages and taunt reply.
+RULE = re.compile(r'(?m)^[ \t]*\(defrule\b')
+CHAT = re.compile(r'\((?:chat-to-(?:all|enemies)|up-chat-data-to-all) "([^"]*)"(?: ([gc]): (\w+))?\)')
+HOOKS = {1885, 1904, 2077, 2094, 2410, 2480, 7393, 8715}
+DIRECT = re.compile(rb'\(up-target-(?:objects|point)\s+[^)]+\)')
+NOTICE_CODES = frozenset((
+    364, 517, 518, 535, 537, 758, 947, 1002, 1005, 1152, 1776, 2081, 2482, 2484, 2626,
+    2694, 2780, 2786, 3000, 3072, 3130, 3139, 3191, 3199, 3241, 3276, 3434, 3458, 3735,
+    4199, 4686, 5690, 5697, 6075, 6129, 6186, 6271, 6282, 6388, 6389, 6613, 6695, 8200,
+    8344, 8720, 8724, 8725, 8726, 8727, 8728, 8730, 8731, 8732, 8733, 8734, 8753, 9004,
+    9058, 9069, 9237,
+))
+
+
+def sha(raw):
+    return sha256(raw).hexdigest()
+
+
+def once(text, old, new):
+    _require(text.count(old) == 1, 'missing or duplicate contact anchor')
+    return text.replace(old, new)
+
+
+def notice(code, match):
+    message, kind, operand = match.groups()
+    if '%s' in message:
+        # A volatile engine buffer has no useful numeric value in an XS trace.
+        _require((kind, operand) == ('c', '7031232'), 'unknown text buffer')
+        message, operand = 'Waiting for build option', '0'
+    kind, operand = kind or 'c', operand or '0'
+    actions = (f'(up-log-data _false "{message}" {kind}: {operand})',
+               p.put(OWNER, 'my-player-number'), p.put(CODE, code),
+               c.op(VALUE, '=', operand, kind), '(xs-script-call "abNoticeRecord")')
+    return '\r\n    '.join(actions)
+
+
+def edit_rule(number, original, addresses, end):
+    """Every original address remains valid. Edit only reviewed call sites."""
+    if number in NOTICE_CODES:
+        _require(len(CHAT.findall(original)) == 1, 'unknown notice context')
+        return CHAT.sub(lambda m: notice(number, m), original)
+
+    def go(label):
+        return f'(up-jump-direct c: {addresses[label]})'
+
+    def extend(marker, *actions):
+        return once(original, marker, '\r\n\t\t'.join((marker, *actions)))
+
+    if number == 1885:
+        return extend('(up-modify-goal 12224 c:= 0)', *c.reset())
+    if number == 1904:
+        return extend('(up-get-object-data object_data-next-attack varTmp3193)', *c.damage())
+    if number == 2077:
+        return extend('(up-modify-goal varTmp3266 g:- varTmp3265)', go('tower'))
+    if number == 2094:
+        return extend('(up-modify-goal varTmp3280 g:/ var104)', go('cover'))
+    if number == 2410:
+        return once(original, '(up-jump-direct c: 9205)', go('unit'))
+    if number == 2480:
+        return once(original, c.NATIVE, go('guard'))
+    if number == 7393:
+        result = extend('(up-set-target-by-id g: var72)', *c.scout_inputs())
+        marker = '(up-get-search-state ducState)'
+        return once(result, marker, marker + '\r\n\t\t' + go('scout'))
+    if number == 8715:
+        return once(original, f'(up-jump-direct c: {c.START})', f'(up-jump-direct c: {end})')
+    return original
+
+
+def identity(raw, *, control=False, reverse=False):
+    name, version, _ = CONTROL if control else (NAME, VERSION, MOD)
+    for a, b in ((f'(include "{k.NAME}.xs")', f'(include "{name}.xs")'),
+                 (f'(up-change-name "{k.NAME} {k.VERSION}")', f'(up-change-name "{name} {version}")')):
+        raw = once(raw, b, a) if reverse else once(raw, a, b)
+    return raw
+
+
+def blocks(source):
+    starts = [m.start() for m in RULE.finditer(source)]
+    return source[:starts[0]], [source[i:j] for i, j in zip(starts, starts[1:] + [len(source)])]
+
+
+def verify_patch(old, new, program, *, control=False):
+    """Independently bracket the insertion, verify untouched blocks, undo the patch."""
+    head, before = blocks(old)
+    start, after = blocks(identity(new, reverse=True, control=control))
+    body = program.render().replace('\n', '\r\n')
+    end = c.START + len(program.rows)
+    _require(len(after) == end+1 and head == start and after[end] == before[-1]
+             and ''.join(after[c.START:end]) == body, 'unexpected PER insertion')
+    for n, (a, b) in enumerate(zip(before[:-1], after[:c.START], strict=True)):
+        if n in NOTICE_CODES or (not control and n in HOOKS):
+            _require(b == edit_rule(n, a, program.labels, end) and a != b, 'incorrect hook')
+            after[n] = a
+    _require(start + ''.join(after[:c.START]) + after[end] == old, 'unrelated rule drift')
+    _require(Counter(i for i, part in enumerate(after[:c.START]) for _ in CHAT.finditer(part))
+             == Counter({**dict.fromkeys(NOTICE_CODES | KEEP, 1), 5659: 4}), 'unexpected original chat')
+
+
+def patch(raw, *, control=False):
+    src = raw.decode('utf-8')
+    _require(not re.search(r'(?<!\d)129\d\d(?!\d)', src), 'contact goals in use')
+    program = c.Program() if control else c.program()
+    head, parts = blocks(src)
+    end = c.START + len(program.rows)
+    _require(len(parts) == c.START + 1 and end < 10000, 'base rule count or limit')
+    for i in (NOTICE_CODES if control else HOOKS | NOTICE_CODES):
+        parts[i] = edit_rule(i, parts[i], program.labels, end)
+    parts.insert(c.START, program.render().replace('\n', '\r\n'))
+    dst = identity(head + ''.join(parts), control=control)
+    verify_patch(src, dst, program, control=control)
+    _require(Counter(i for i, part in enumerate(blocks(dst)[1]) for _ in CHAT.finditer(part))
+             == Counter({5659: 4, 8705: 1, 8706: 1, 8710: 1}), 'debug chat remains')
+    _require(all(x.decode() in dst for x in native_core.CREDITS)
+             and max(map(len, dst.splitlines())) < 255, 'attribution or line length')
+    return dst.encode('utf-8')
+
+
+def loggers(*, control=False):
+    notice_trace = (OWNER, p.NOW, CODE, VALUE)
+    _require(len(wire.NOTICE_FIELDS) == len(notice_trace) and
+             len(c.TRACE) == len(c.SCOUT_TRACE) == len(wire.CONTACT_FIELDS), 'trace shape')
+    text = p.logger(head=wire.NOTICE_HEAD, foot=wire.NOTICE_HEAD+1,
+                    trace=notice_trace, name='abNoticeRecord')
+    # Allow messages during early initialization before K copies p.SELF.
+    text = text.replace(f'xsGetGoal({p.SELF})', f'xsGetGoal({OWNER})')
+    if control:
+        return parent.lines(text+'\n')
+    for name, trace in (('abContactRecord', c.TRACE), ('abScoutRecord', c.SCOUT_TRACE)):
+        block = p.logger(head=wire.CONTACT_HEAD, foot=wire.CONTACT_HEAD+1, trace=trace, name=name)
+        for item in trace:
+            if isinstance(item, str):
+                # Constants for fields that the dedicated scout path does not have.
+                block = block.replace(f'xsGetGoal({item})', item)
+        text += '\n' + block
+    return parent.lines(text+'\n')
+
+
+def build(source, *, control=False):
+    name, version, mod = CONTROL if control else (NAME, VERSION, MOD)
+    extra = 0 if control else 4
+    lock = json.loads(LOCK.read_bytes())['package']
+    _require(sha(source) == lock['zip_sha256'], 'expected frozen AB-NetK archive')
+    parts = xs_archive.read_zip(source, k.NAME)
+    old, prior = parts[k.NAME+'.per'], parts[k.NAME+'.xs']
+    _require(sha(old) == lock['per_sha256'] and sha(prior) == lock['xs_sha256']
+             and not re.search(rb'xs(?:Set|Get)Goal\(129\d\d\b|ab(?:Contact|Scout|Notice)Record', prior),
+             'unexpected base or occupied XS symbols')
+    raw = patch(old, control=control)
+    script = loggers(control=control) + prior
+    inventory = native_inventory.checked(raw)
+    scan = native_core.inspect_per(raw)
+    before = DIRECT.findall(old)
+    _require(len(before) == 276 and DIRECT.findall(raw)[:276] == before
+             and scan['direct'] == 276 + extra and not scan['loads']
+             and inventory['rules'] == c.START + 1 + (0 if control else len(c.program().rows))
+             and scan['xs'] == lock['xs_calls'] + len(NOTICE_CODES) + extra,
+             'commands, rule count or XS callbacks drifted')
+    blob = xs_archive.make_zip(name, parts[k.NAME+'.ai'], raw, script)
+    saved = xs_archive.read_zip(blob, name)
+    _require(saved[name+'.per'] == raw and saved[name+'.xs'] == script, 'ZIP round trip')
+    receipt = dict(schema='ab.contact.release.v1', name=name, version=version, mod=mod,
+                   base=k.NAME, base_sha256=sha(source), zip_sha256=sha(blob),
+                   per_sha256=sha(raw), xs_sha256=sha(script), model_sha256=lock['model_sha256'],
+                   inventory=inventory, xs_calls=scan['xs'], old_direct_sites=len(before),
+                   new_direct_sites=scan['direct']-len(before), hooks=[] if control else sorted(HOOKS),
+                   notices=len(NOTICE_CODES), camp_placement_changed=False,
+                   contact_authority='native' if control else 'static PER', new_trained_weights=False, tested_in_game=False)
+    return blob, receipt
+
+
+def package(folder=RELEASES):
+    source = (folder/(k.MOD+'.zip')).read_bytes()
+    builds = [build(source, control=flag) for flag in (True, False)]
+    receipts = {info['name']: info for _, info in builds}
+    _require(receipts == json.loads(RECEIPT.read_bytes()), 'unexpected K0/K1 build')
+    for blob, info in builds:
+        snapshot(folder/(info['mod']+'.zip'), blob)
+    return receipts
+
+
+if __name__ == '__main__':
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--releases', type=Path, default=RELEASES)
+    print(json.dumps(package(cli.parse_args().releases), indent=2, sort_keys=True))

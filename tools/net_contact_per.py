@@ -1,0 +1,411 @@
+"""Static contact priority for the pinned AB-NetK script. All positions here are 1/100 tile."""
+
+from tools import net_per as p
+from tools.learned_priority import copy
+from tools.net_per import eq, same, put, inc
+
+START = 9253  # K's final no-op, relocated after these subroutines.
+# Slots 12900..12902 belong to the notice logger. Reserve pairs for every point.
+HIT, RAM, TOWER, REACH, DIST, GAP, CLOSE = range(12903, 12910)
+FORT, OTHER, POS, VILL_POS, FOE_POS, SPEAR_POS, SKIRM_POS = range(12910, 12924, 2)
+SECOND, RADIUS2, VILL, VDIST, FOE, FDIST, SPEARS, SKIRMS = range(12924, 12932)
+SDIST, KDIST, SPEAR_GUARD, RIDER, BOW, RANGE, REASON, TARGET = range(12932, 12940)
+DEST, SOURCE, ORIGIN, TILE, HOME, TEST = range(12940, 12952, 2)
+STATE = 12952  # private up-get-search-state block
+COUNT, ID, BASE, TEMP, D, R, SAVED, INDEX, UNTIL, DELTA, LIMIT, READY = range(12960, 12972)
+# 12 distinct per-group deadlines (melee 1-6, ranged 1-6), 12 scout slots.
+SLOT = 12972
+SCOUT, SCOUT_ID = 12984, 12996
+STAGE, PATH, SPAN = 12997, 12998, 12999
+FAR = 65535
+NATIVE = '(up-jump-direct g: ___ra2___)'
+MELEE, RANGED = 1560, 2902
+MODE, GROUP, SIZE, CENTER = 'var121', 'var103', 'var104', 'vec223'
+UNIT, UPGRADE, CLASS = 'var106', 'var107', 'var108'
+NOW, CLOCK = p.NOW, 'timeMilli'
+REASONS = {
+    1: 'ranged_tower', 2: 'wait_for_siege', 3: 'spear_screen',
+    4: 'skirmisher_pressure', 5: 'return_fire', 6: 'exposed_worker',
+    7: 'break_contact', 8: 'scout_under_fire', 9: 'hold_edge',
+}
+# Keep these in the same order as CONTACT_FIELDS in the wire reader.
+TRACE = (p.SELF, NOW, 12218, 343, 345, 346, 344, REASON, TOWER, REACH, DIST,
+         RAM, SPEARS, SKIRMS, HIT, TARGET, 363, 364, DEST, DEST+1)
+# A dedicated scout is outside the native group state machine.
+SCOUT_TRACE = (p.SELF, NOW, '0', 16, '-1', '-1', '1', REASON, '-1', '0', '-1',
+               '0', '0', '0', HIT, '-1', 84, 85, DEST, DEST+1)
+
+
+def op(g, sign, value, kind='c'):
+    return f'(up-modify-goal {g} {kind}:{sign} {value})'
+
+
+def point(dst, src):
+    return f'(up-copy-point {dst} {src})'
+
+
+def xy(dst):
+    return (get('precise-x', dst), get('precise-y', dst + 1))
+
+
+def distance(a, b, g):
+    return f'(up-get-point-distance {a} {b} {g})'
+
+
+def get(field, dest):
+    return f'(up-get-object-data object_data-{field} {dest})'
+
+
+def obj(field, relation, value):
+    return f'(up-object-data object_data-{field} c:{relation} {value})'
+
+
+def either(*facts):
+    result, *tail = facts
+    for fact in tail:
+        gap = '\n        ' if len(result) + len(fact) > 175 else ' '
+        result = f'(or {result}{gap}{fact})'
+    return result
+
+
+def jump(name):
+    return f'(up-jump-direct c: @{name})'
+
+
+def valid(pt):
+    return [eq(pt, 0, '>='), eq(pt + 1, 0, '>=')]
+
+
+def negative(pt):
+    return either(eq(pt, 0, '<'), eq(pt + 1, 0, '<'))
+
+
+class Program:
+    """Resolve labels only after all branches and absolute native return sites exist."""
+
+    def __init__(self):
+        self.labels = {}
+        self.rows = []
+
+    def mark(self, name):
+        if name in self.labels:
+            raise ValueError('duplicate contact label')
+        self.labels[name] = START + len(self.rows)
+
+    def rule(self, facts, *actions):
+        self.rows.append(p.rule(facts or (p.TRUE,), *actions))
+
+    def render(self):
+        import re
+        def address(match):
+            key = match[1]
+            return str(self.labels[key] if not key.isdecimal() else int(key))
+        return re.sub(r'@(\w+)', address, ''.join(self.rows))
+
+
+def reset():
+    # Executed once at #1885 for every scanned group, even if an enemy list is empty.
+    return (put(HIT, 0), put(RAM, 0), put(TOWER, -1), put(REACH, 0), put(DIST, FAR),
+            put(GAP, FAR), put(CLOSE, 0), put(SECOND, FAR), put(VILL, -1), put(VDIST, FAR),
+            put(FOE, -1), put(FDIST, FAR), put(SPEARS, 0), put(SKIRMS, 0),
+            put(SDIST, FAR), put(KDIST, FAR), put(SPEAR_GUARD, 0))
+
+
+def damage():
+    # At #1904 the original loop already has one of our soldiers selected.
+    return (get('under-attack', TEMP), op(HIT, 'max', TEMP, 'g'),
+            get('attacker-count', TEMP), op(HIT, 'max', TEMP, 'g'))
+
+
+def scan_towers(q):
+    """Use the existing enemy building scan, before it discounts ungarrisoned towers."""
+    add = q.rule
+    q.mark('tower')
+    add([eq(MODE, 1, '>')], jump(2078))
+    add([either(obj('class-id', '!=', 'class-tower'), eq('varTmp3265', 0, '<='),
+                eq('varTmp3264', 0, '<='), obj('hitpoints', '<=', 0))], jump(2078))
+    add([], *xy(POS), copy(R, 'varTmp3265'), op(R, '*', 100))
+    add([negative(POS)], jump(2078))
+    add([], distance(CENTER, POS, D), copy(TEMP, D), op(TEMP, '-', R, 'g'))
+    add([eq(TEMP, 300, '<=')], inc(CLOSE))
+    add([same(TEMP, SECOND, '>=')], jump(2078))
+    add([same(TEMP, GAP, '>=')], copy(SECOND, TEMP), point(OTHER, POS),
+        copy(RADIUS2, R), jump(2078))
+    add([eq(TOWER, 0, '>')], copy(SECOND, GAP), point(OTHER, FORT), copy(RADIUS2, REACH))
+    add([], copy(TOWER, 'varTmp3264'), copy(GAP, TEMP), point(FORT, POS),
+        copy(REACH, R), copy(DIST, D), jump(2078))
+
+    # At #2094 K has saved our roster and emptied the local list. It next runs
+    # #2109 (full reset) for these modes. Do not clear the remote list or group 0.
+    q.mark('cover')
+    add([], put(RIDER, 0), put(BOW, 0))
+    add([eq(MODE, 0), either(eq(CLASS, 'class-cavalry'), eq(CLASS, 'class-scout'))],
+        put(RIDER, 1))
+    add([eq(MODE, 1)], put(BOW, 1))
+    add([either(eq(RIDER, 0), eq(GAP, 450, '>'))], jump(2095))
+    add([], '(up-reset-filters)',
+        *[f'(up-find-local c: {u} c: 40)' for u in
+          ('battering-ram', 'capped-ram', 'siege-ram', 'feudal-battering-ram',
+           'armored-elephant', 'siege-elephant')],
+        f'(up-get-search-state {STATE})', copy(COUNT, STATE))
+    q.mark('ram_loop')
+    add([eq(COUNT, 0, '<=')], jump('ram_done'))
+    add([], op(COUNT, '-', 1), f'(up-set-target-object search-local g: {COUNT})',
+        get('target-unique-id', ID))
+    add([either(same(ID, TOWER, '!='), obj('action', '!=', 'actionid-attack'),
+                obj('hitpoints', '<=', 0))], jump('ram_loop'))
+    add([], *xy(POS), distance(POS, FORT, D))
+    add([*valid(POS), eq(D, 400, '<=')], put(RAM, 1), jump('ram_done'))
+    add([], jump('ram_loop'))
+    q.mark('ram_done')
+    add([], '(up-reset-search _true _true _false _false)', jump(2095))
+
+
+def scan_units(q):
+    """#2410 is called before (2293) and after (2306) native target filtering."""
+    add = q.rule
+    q.mark('unit')
+    back = jump(9205)  # Continue K's original worker observer, including on early exits.
+    add([either(eq(MODE, 1, '>'), obj('hitpoints', '<=', 0))], back)
+    add([], get('base-type', BASE), f'(up-get-point position-curr-object {TILE})')
+    add([either(negative(TILE), f'(not (up-point-explored {TILE} c:== explored-visible))')], back)
+    add([], *xy(POS), get('unique-id', ID), distance(POS, CENTER, D))
+    add([either(negative(POS), eq(ID, 0, '<='))], back)
+    add([eq('___ra3___', 2306)], jump('filtered'))
+    add([eq('___ra3___', 2293, '!=')], back)
+    add([eq(RIDER, 1), either(*[eq(BASE, name) for name in
+                                ('spearman', 'pikeman', 'halberdier', 'donjon-spearman',
+                                 'donjon-pikeman', 'donjon-halberdier')])], jump('spear'))
+    add([eq(BOW, 1), either(eq(BASE, 'skirmisher'), eq(BASE, 'elite-skirmisher'),
+                                 eq(BASE, 'imperial-skirmisher')),
+         eq(D, 850, '<=')], inc(SKIRMS), jump('skirm'))
+    add([], back)
+    q.mark('skirm')
+    add([same(D, KDIST, '<')], copy(KDIST, D), point(SKIRM_POS, POS))
+    add([], back)
+    q.mark('spear')
+    add([eq(TOWER, 0, '>')], distance(POS, FORT, TEMP))
+    add([eq(TOWER, 0, '>'), eq(TEMP, 600, '<=')], put(SPEAR_GUARD, 1))
+    add([eq(D, 650, '<=')], inc(SPEARS))
+    add([same(D, SDIST, '<')], copy(SDIST, D), point(SPEAR_POS, POS))
+    add([], back)
+    q.mark('filtered')
+    add([eq('varTmp3356', 'class-villager'), same(D, VDIST, '<')],
+        copy(VDIST, D), copy(VILL, ID), point(VILL_POS, POS), back)
+    # Do not let a generic retaliation order select walls, gates or a building.
+    combatants = ('class-archery', 'class-cavalry', 'class-scout', 'class-cavalry-archer',
+                  'class-infantry', 'class-siege-weapon', 'class-hand-cannoneer', 'class-monk',
+                  'class-spearman', 'class-pikeman', 'class-conquistador', 'class-elephant-archer')
+    add([eq(HIT, 0, '>'), same(D, FDIST, '<'),
+         either(*(eq('varTmp3356', c) for c in combatants))],
+        copy(FDIST, D), copy(FOE, ID), point(FOE_POS, POS))
+    add([], back)
+
+
+def engage(q):
+    """Run at #2480 after native lure processing. Return normally on every pass-through."""
+    add = q.rule
+    q.mark('guard')
+    add([eq('___ra2___', MELEE, '!='), eq('___ra2___', RANGED, '!=')], NATIVE)
+    add([either(eq(GROUP, 1, '<'), eq(GROUP, 6, '>'), eq(SIZE, 1, '<'),
+                eq('vec223_x', 0, '<'), eq('vec223_y', 0, '<'))], NATIVE)
+    add([eq(MODE, 0, '!='), eq(MODE, 1, '!=')], NATIVE)
+    add([], f'(up-get-search-state {STATE})', put(REASON, 0), put(TARGET, -1),
+        point(ORIGIN, CENTER), copy(RANGE, 'var110'), op(RANGE, '*', 100),
+        op(RANGE, 'max', 175), copy(INDEX, MODE), op(INDEX, '*', 6),
+        op(INDEX, '+', GROUP, 'g'), op(INDEX, '+', SLOT - 1),
+        f'(up-get-indirect-goal g: {INDEX} {UNTIL})')
+    add([eq(STATE, 0, '<=')], NATIVE)
+    # Re-entry is suppressed only after we actually sent an escape order. Slots are
+    # indexed by the original AI's group numbers, not player count or player IDs.
+    add([same(UNTIL, CLOCK, '>')], jump('finish'))
+    add([eq(BOW, 1), eq(GAP, 150, '<=')], put(REASON, 1), jump('leave_tower'))
+    add([eq(BOW, 1), eq(GAP, 300, '<='), either(eq(SKIRMS, 0, '>'), eq(HIT, 0, '>'))],
+        put(REASON, 1), jump('leave_tower'))
+    add([eq(RIDER, 1), eq(GAP, 250, '<='),
+         either(eq(SPEAR_GUARD, 1), eq(SPEARS, 0, '>'))],
+        put(REASON, 3), jump('leave_tower'))
+    add([eq(RIDER, 1), eq(GAP, 250, '<='),
+         either(eq(RAM, 0), eq(CLOSE, 1, '>'))],
+        put(REASON, 2), jump('leave_tower'))
+    # Keep normal micro after a supported breach. A nearby ram merely walking
+    # past, or hitting a different building, never grants cover.
+    add([eq(RIDER, 1), eq(GAP, 250, '<=')], NATIVE)
+    add([], copy(TEMP, SPEARS), op(TEMP, '*', 3))
+    add([eq(RIDER, 1), eq(SDIST, 400, '<='),
+         either(eq(HIT, 0, '>'), same(TEMP, SIZE, '>='))],
+        put(REASON, 3), point(SOURCE, SPEAR_POS), put(DELTA, -450), jump('escape'))
+    add([], copy(TEMP, SKIRMS), op(TEMP, '*', 3))
+    add([eq(BOW, 1), eq(KDIST, 750, '<='), eq(HIT, 0, '>'), same(TEMP, SIZE, '>=')],
+        put(REASON, 4), point(SOURCE, SKIRM_POS), put(DELTA, -350), jump('escape'))
+    # Native retreat and fire phases must not be interrupted by opportunistic raids.
+    add([either(eq('var93', 5), eq('var122', 4), eq('var122', 5))], NATIVE)
+    add([eq(HIT, 0, '>'), eq(FOE, 0, '>'), same(FDIST, RANGE, '<=')],
+        put(REASON, 5), copy(TARGET, FOE), point(DEST, FOE_POS), jump('attack'))
+    # A closing cavalry group can be in a winning open-field charge just outside
+    # melee reach. Keep K's approach when it has a numerical edge and a clear lane.
+    add([eq(HIT, 0, '>'), eq(RIDER, 1), eq(FOE, 0, '>'), eq(FDIST, 650, '<='),
+         eq(SPEARS, 0), eq(GAP, 300, '>'), eq('var154', 300, '>'),
+         eq('var132', 0, '>'), same(SIZE, 'var132', '>')], NATIVE)
+    add([eq(HIT, 0, '>')], put(REASON, 7), jump('home'))
+    # Only workers that survived the original danger filter, in reach, without
+    # a military escort. Never substitute a blind move toward an old worker tile.
+    add([eq(VILL, 0, '>'), eq('var132', 0), same(VDIST, RANGE, '<='),
+         eq(GAP, 300, '>'), eq('var154', 300, '>')],
+        put(REASON, 6), copy(TARGET, VILL), point(DEST, VILL_POS), jump('attack'))
+    add([], NATIVE)
+
+    q.mark('attack')
+    # Re-select by id and verify identity. A failed up-set-target-by-id leaves
+    # the previous object selected. Never issue a right-click on that object.
+    add([], f'(up-set-target-by-id g: {TARGET})', get('unique-id', ID),
+        get('player', TEMP), f'(up-get-point position-curr-object {TILE})')
+    add([either(same(ID, TARGET, '!='), obj('hitpoints', '<=', 0), negative(TILE),
+                eq(TEMP, 1, '<'), eq(TEMP, 8, '>'),
+                f'(not (up-point-explored {TILE} c:== explored-visible))')], jump('invalid'))
+    add([], op(SAVED, '=', 'sn-focus-player', 's'),
+        f'(up-modify-sn sn-focus-player g:= {TEMP})', put(READY, 0))
+    add(['(player-valid focus)', '(stance-toward focus diplomacy_stance-enemy)'], put(READY, 1))
+    add([], f'(up-modify-sn sn-focus-player g:= {SAVED})')
+    add([eq(READY, 0)], jump('invalid'))
+    add([eq(REASON, 6), obj('class-id', '!=', 'class-villager')], jump('invalid'))
+    # Avoid chasing a target just around the edge of a tower.
+    add([eq(TOWER, 0, '>')], distance(FORT, DEST, D), op(D, '-', REACH, 'g'))
+    add([eq(TOWER, 0, '>'), eq(D, 100, '<=')], jump('invalid'))
+    add([eq(SECOND, FAR, '<')], distance(OTHER, DEST, D), op(D, '-', RADIUS2, 'g'))
+    add([eq(SECOND, FAR, '<'), eq(D, 100, '<=')], jump('invalid'))
+    # Do not restart the wind-up of units already attacking this target.
+    add([], f'(up-remove-objects search-local object_data-target-unique-id g:== {TARGET})',
+        f'(up-get-search-state {STATE})')
+    add([eq(STATE, 0, '<=')], jump('finish'))
+    add([], f'(up-set-target-by-id g: {TARGET})', get('unique-id', ID))
+    add([same(ID, TARGET, '==')], '(up-target-objects _true action-default formation-ignore stance-stand-ground)',
+        '(xs-script-call "abContactRecord")', jump('finish'))
+    add([], jump('finish'))
+    q.mark('invalid')
+    add([eq(HIT, 0, '>')], put(REASON, 7), put(TARGET, -1), jump('home'))
+    add([], NATIVE)
+
+
+def escape(q):
+    add = q.rule
+    q.mark('leave_tower')
+    # Move outward until the group has roughly 3.5 tiles of clearance.
+    add([], point(SOURCE, FORT), copy(DELTA, GAP), op(DELTA, '-', 350),
+        op(DELTA, 'min', -250), op(DELTA, 'max', -1500))
+    q.mark('escape')
+    add([], distance(ORIGIN, SOURCE, TEMP))
+    add([eq(TEMP, 0, '<=')], jump('home'))
+    add([], put(STAGE, 0))
+    # When screening a tower, prefer a lateral angle over retracing the approach.
+    # Inside the firing circle, take the shortest exit first.
+    add([eq(REASON, 2), eq(GAP, 0, '>=')], put(STAGE, 1))
+    q.mark('offset')
+    add([], point(DEST, ORIGIN), f'(up-lerp-tiles {DEST} {SOURCE} g: {DELTA})')
+    add([eq(STAGE, 1)], f'(up-cross-tiles {DEST} {SOURCE} c: 450)')
+    add([eq(STAGE, 2)], f'(up-cross-tiles {DEST} {SOURCE} c: -450)')
+    add([], f'(up-bound-precise-point {DEST} _true c: 100)',
+        distance(ORIGIN, SOURCE, TEMP), distance(DEST, SOURCE, D))
+    add([same(D, TEMP, '<=')], jump('reject'))
+    add([], jump('test_destination'))
+    q.mark('home')
+    add([either(eq('vec22_x', 0, '<'), eq('vec22_y', 0, '<'))], jump('hold'))
+    add([], point(HOME, 'vec22'), op(HOME, '*', 100), op(HOME+1, '*', 100),
+        distance(ORIGIN, HOME, TEMP), op(TEMP, 'min', 600))
+    add([eq(TEMP, 100, '<')], jump('hold'))
+    add([], point(DEST, ORIGIN), f'(up-lerp-tiles {DEST} {HOME} g: {TEMP})',
+        f'(up-bound-precise-point {DEST} _true c: 100)', put(STAGE, 3))
+    q.mark('test_destination')
+    add([negative(DEST)], jump('reject'))
+    add([], point(TEST, ORIGIN), f'(up-add-point {TEST} {DEST} c: 1)',
+        op(TEST, '/', 2), op(TEST+1, '/', 2), distance(DEST, ORIGIN, SPAN))
+    add([eq(SPAN, 75, '<')], jump('reject'))
+    # Check the midpoint too. These are geometric samples, not the engine's path.
+    for gap, pos, radius in ((GAP, FORT, REACH), (SECOND, OTHER, RADIUS2)):
+        add([eq(gap, FAR, '<')], distance(DEST, pos, D), op(D, '-', radius, 'g'),
+            copy(LIMIT, gap), op(LIMIT, 'min', 200))
+        add([eq(gap, FAR, '<'), same(D, LIMIT, '<=')], jump('reject'))
+        add([eq(gap, FAR, '<')], distance(TEST, pos, D), op(D, '-', radius, 'g'),
+            op(LIMIT, 'min', 50))
+        add([eq(gap, FAR, '<'), same(D, LIMIT, '<')], jump('reject'))
+    # Path distances are measured in tiles from the selected soldier. Reject
+    # unreachable destinations and excessive detours before moving the group.
+    add([], point(TILE, DEST), op(TILE, '/', 100), op(TILE+1, '/', 100),
+        '(up-set-target-object search-local c: 0)', put(PATH, FAR),
+        f'(up-get-path-distance {TILE} _true {PATH})', copy(LIMIT, SPAN),
+        op(LIMIT, '/', 100), op(LIMIT, '*', 2), op(LIMIT, '+', 5))
+    add([either(eq(PATH, 0, '<'), same(PATH, LIMIT, '>'))], jump('reject'))
+    add([], op(SAVED, '=', 'sn-target-point-adjustment', 's'),
+        '(up-modify-sn sn-target-point-adjustment c:= 6)',
+        f'(up-target-point {DEST} action-move formation-line stance-no-attack)',
+        f'(up-modify-sn sn-target-point-adjustment g:= {SAVED})',
+        copy(UNTIL, CLOCK), op(UNTIL, '+', 1400),
+        f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})',
+        '(xs-script-call "abContactRecord")', jump('finish'))
+    q.mark('reject')
+    add([eq(STAGE, 2, '<')], inc(STAGE), jump('offset'))
+    add([eq(STAGE, 2)], jump('home'))
+    q.mark('hold')
+    add([], put(REASON, 9), point(DEST, ORIGIN),
+        '(up-target-point 0 action-stop formation-ignore stance-stand-ground)',
+        copy(UNTIL, CLOCK), op(UNTIL, '+', 650),
+        f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})',
+        '(xs-script-call "abContactRecord")', jump('finish'))
+    q.mark('finish')
+    # Both paths have already unpacked state in #1879 and must repack it once.
+    add([eq(MODE, 1)], jump(3029))
+    add([], jump(1873))
+
+
+def scout_inputs():
+    # Read while #7393 still has the scout selected, before its TC search.
+    return (get('unique-id', SCOUT_ID), get('under-attack', HIT),
+            get('attacker-count', TEMP), op(HIT, 'max', TEMP, 'g'),
+            get('action', BASE), get('target-class-id', ID))
+
+
+def scout(q):
+    add = q.rule
+    q.mark('scout')
+    add([either(same(SCOUT_ID, 'var72', '!='), eq('var72', 0, '<='),
+                eq('varTmp2888', 'my-player-number', '!='), eq('var5152', 0, '<'),
+                eq('var5152', 12, '>='))], jump(7394))
+    add([either(*(eq('varTmp2882', c) for c in
+                 ('class-cavalry', 'class-scout', 'class-archery', 'class-infantry',
+                  'class-cavalry-archer')))], jump('scout_unit'))
+    add([], jump(7394))
+    q.mark('scout_unit')
+    add([], copy(INDEX, 'var5152'), op(INDEX, '+', SCOUT), f'(up-get-indirect-goal g: {INDEX} {UNTIL})')
+    add([same(UNTIL, CLOCK, '>')], jump(7630))
+    add([eq(HIT, 0, '>')], jump('scout_break'))
+    # Let a scout already in melee with a villager finish the attack.
+    add([eq(BASE, 'actionid-attack'), eq(ID, 'class-villager')], jump(7630))
+    add([], jump(7394))
+    q.mark('scout_break')
+    add([either(eq('vec22_x', 0, '<'), eq('vec22_y', 0, '<'),
+                eq('vec2Tmp317_x', 0, '<'), eq('vec2Tmp317_y', 0, '<'))], jump(7630))
+    add([], point(DEST, 'vec2Tmp317'), point(HOME, 'vec22'),
+        op(HOME, '*', 100), op(HOME+1, '*', 100), distance(DEST, HOME, TEMP), op(TEMP, 'min', 650))
+    add([eq(TEMP, 100, '<')], jump(7630))
+    add([], f'(up-lerp-tiles {DEST} {HOME} g: {TEMP})',
+        f'(up-bound-precise-point {DEST} _true c: 100)',
+        '(up-reset-search _true _true _false _false)', '(up-add-object-by-id search-local g: var72)',
+        f'(up-get-search-state {STATE})')
+    add([eq(STATE, 1, '!=')], jump(7630))
+    add([], op(SAVED, '=', 'sn-target-point-adjustment', 's'),
+        '(up-modify-sn sn-target-point-adjustment c:= 6)',
+        f'(up-target-point {DEST} action-move formation-ignore stance-no-attack)',
+        f'(up-modify-sn sn-target-point-adjustment g:= {SAVED})',
+        copy(UNTIL, CLOCK), op(UNTIL, '+', 2000),
+        f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})',
+        put(REASON, 8), '(xs-script-call "abScoutRecord")', jump(7630))
+
+
+def program():
+    q = Program()
+    scan_towers(q)
+    scan_units(q)
+    engage(q)
+    escape(q)
+    scout(q)
+    return q
