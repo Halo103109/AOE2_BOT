@@ -142,3 +142,17 @@ py -3.11 -m training.economy.progress $out 4 "$out/round-04.json"
 | joint | 同时应用以上两项变化 | 唯一主候选 |
 
 优先看 20 至 25 分钟新增交付，再看第 25 分钟累计交付。同时报告两项，防止把第 20 分钟已经领先的收入误当成后五分钟收益。按种子聚类配对，沿用 2,000 次重采样。只有 joint 在两条线上新增交付的配对区间下界都大于零、累计交付不下降、且相对 old 满足原生产安全界限时，才建议在下一次独立训练检验它。两个单项改动只解释方向。所有结果只反映在已采样的四条轨迹间如何挑选，不估计重新训练后的收益。
+
+## 最终复核步骤
+
+[复核脚本](../training/economy/review.py)分别生成跨时间打分、开发组产能和两种留出报告。先完成两条线的 16 轮训练和开发检查，再冻结权重。已有的产能观察可以直接核对后复用。留出脚本只接收已核验的末轮模型。第一次运行会同时锁定两批对局清单。每组完成后按原始记录重算，与初次报告完全一致才汇总。只在单挑报告中给出是否达到经济专项门槛。出现提前终局时保留实际终局和缺测种子，取消需要完整配对的升级判定。
+
+```powershell
+py -3.11 -m training.economy.review $out forecast "$out/forecast.json"
+py -3.11 -m training.economy.demand @envArgs D D2
+py -3.11 -m training.economy.review $out production "$out/production.json"
+py -3.11 -m training.economy.holdout @envArgs duel
+py -3.11 -m training.economy.review $out duel "$out/duel.json"
+py -3.11 -m training.economy.holdout @envArgs team
+py -3.11 -m training.economy.review $out team "$out/team.json"
+```
