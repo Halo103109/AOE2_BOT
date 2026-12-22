@@ -44,6 +44,12 @@ class Networks(nn.Module):
                     critic=raw[:, N], reference=self.reference(z),
                     q=self.intervention(z).sigmoid().masked_fill(~mask, 0.))
 
+    def outputs(self, batch, phase=None):
+        device = next(self.parameters()).device
+        x = torch.tensor([r['x'] for r in batch], device=device, dtype=torch.float32)
+        mask = torch.tensor([r['mask'] for r in batch], device=device, dtype=torch.bool)
+        return self(x, mask)
+
     def objective(self, phase, batch, *, epsilon=.2, entropy=.01, critic=.5):
         """Only one module receives gradients from each task."""
         device = next(self.parameters()).device
@@ -54,7 +60,7 @@ class Networks(nn.Module):
         require(len(batch) > 0 and phase in ('clone', 'value', 'q', 'ppo'), 'empty or invalid loss')
         require(0 < epsilon < 1 and min(entropy, critic) >= 0, 'invalid PPO constants')
         mask = col('mask', torch.bool)
-        out = self(col('x'), mask)
+        out = self.outputs(batch, phase)
         w = torch.as_tensor([r.get('weight', 1.) for r in batch], device=device, dtype=torch.float32)
         require(bool(torch.isfinite(w).all() and (w > 0).all()), 'invalid sample weight')
         if phase == 'value':
@@ -62,13 +68,17 @@ class Networks(nn.Module):
             terms = F.cross_entropy(out['reference'], y, reduction='none')
         else:
             action = col('expert' if phase == 'clone' else 'action', torch.long)
-            require(bool(((action >= 0) & (action < N)).all()) and
+            require(bool(((action >= 0) & (action < mask.shape[1])).all()) and
                     bool(mask.gather(1, action[:, None]).all()), 'illegal label')
             if phase == 'q':
                 y = col('score')
                 require(bool(((y >= 0) & (y <= 1)).all()), 'invalid score')
                 pred = out['q'].gather(1, action[:, None]).squeeze(1)
                 terms = (pred-y).square()
+                if 'q_logits' in out:
+                    labels = torch.tensor([OUTCOMES[:3].index(r['target']) for r in batch], device=device)
+                    logits = out['q_logits'][torch.arange(len(batch), device=device), action]
+                    terms = terms + F.cross_entropy(logits, labels, reduction='none')
             elif phase == 'clone':
                 terms = F.cross_entropy(out['logits'], action, reduction='none')
             else:

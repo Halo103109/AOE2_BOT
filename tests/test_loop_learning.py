@@ -112,7 +112,7 @@ class BoundaryTest(unittest.TestCase):
         self.assertEqual(model['temperature'], 2.)
         with self.assertRaisesRegex(ValueError, 'provenance'):
             combine(self.weights, value, dict(q, reference=digest('bad')))
-        settings = Fit(epochs=2, batch=8, seed=0, width=4)
+        settings = Fit(epochs=2, batch=8, seed=0, width=4, architecture='summary')
         with self.assertRaisesRegex(ValueError, 'wrong source'):
             prepare(self.dataset('value'), settings)
         with self.assertRaisesRegex(ValueError, 'training partition'):

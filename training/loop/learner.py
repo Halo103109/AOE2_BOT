@@ -15,6 +15,7 @@ import torch
 
 from .data import validate as validate_data
 from .networks import Networks
+from .rich import Structured, vocabulary, SCHEMA as RICH
 from .predict import validate
 from .protocol import digest, fingerprint, require
 
@@ -37,11 +38,14 @@ class Fit:
     max_censored: float = .1
     min_families: int = 2
     device: str = 'cpu'
+    architecture: str = 'structured'
 
     def __post_init__(self):
         require(all(type(n) is int and n > 0 for n in (self.epochs, self.batch, self.min_families))
                 and type(self.seed) is int and 0 <= self.seed < 2**63
                 and type(self.width) is int and 2 <= self.width <= 512, 'invalid size or seed')
+        require(self.architecture in ('structured', 'summary') and
+                (self.architecture != 'structured' or 8 <= self.width <= 256), 'invalid architecture')
         require(self.device in ('cpu', 'cuda') and 0 < self.lr <= 1 and 0 < self.clip < 1
                 and min(self.entropy, self.critic) >= 0 and self.norm > 0 and self.max_kl > 0
                 and 0 <= self.max_censored <= 1 and all(isfinite(v) for v in (
@@ -95,7 +99,7 @@ def _ppo_check(net, rows, device, size, *, origin):
             def col(name, dtype=torch.float32):
                 return torch.tensor([r[name] for r in b], device=device, dtype=dtype)
 
-            out = net(col('x'), col('mask', torch.bool))
+            out = net.outputs(b, 'ppo')
             new = out['logits'].log_softmax(-1).gather(1, col('action', torch.long)[:, None]).squeeze(1)
             log_ratio = new-col('probability').log()
             if origin:
@@ -125,7 +129,8 @@ def prepare(data, settings, initial=None):
             'insufficient terminal coverage')
     if initial is not None:
         validate(initial)
-        require(initial['width'] == settings.width and initial['reference'] == data['reference'],
+        require(initial['width'] == settings.width and initial['reference'] == data['reference']
+                and (initial['schema'] == RICH) == (settings.architecture == 'structured'),
                 'incompatible warm start')
     if task == 'ppo':
         require(initial is not None and digest(initial) == data['behavior']
@@ -153,12 +158,17 @@ def fit(data, settings, *, initial=None, resume=None, checkpoint=None):
     plan = protocol(data, settings, initial)
     task = data['task']
     rows = _normalized(data['rows']) if task == 'ppo' else data['rows']
-    start = initial or Networks(settings.width, seed=settings.seed).export(data['reference'])
+    factory = Structured if settings.architecture == 'structured' else Networks
+    if initial is not None:
+        start = initial
+    else:
+        args = [vocabulary(rows)] if factory is Structured else []
+        start = factory(settings.width, *args, seed=settings.seed).export(data['reference'])
     phases = set(start['phases']) | {task}
     temperature = 1. if task == 'value' else start['temperature']
     curve, updates, begin = [], 0, 0
     if task == 'ppo':
-        previous = Networks.restore(start).to(settings.device)
+        previous = factory.restore(start).to(settings.device)
         _ppo_check(previous, rows, settings.device, settings.batch, origin=True)
     if resume is not None:
         require(resume['plan'] == plan and resume['counts'] == counts, 'different fit protocol')
@@ -177,7 +187,7 @@ def fit(data, settings, *, initial=None, resume=None, checkpoint=None):
         if resume['finished']:
             return resume
         require(begin < settings.epochs, 'resume past final epoch')
-    model = Networks.restore(start if resume is None else resume['model']).to(settings.device)
+    model = factory.restore(start if resume is None else resume['model']).to(settings.device)
     params = _parts(model, task)
     opt = torch.optim.AdamW(params, lr=settings.lr, foreach=False)
     if resume is not None:
@@ -217,7 +227,7 @@ def combine(policy, value, q):
     """Assemble disjoint modules. Never average unrelated models or critics."""
     for m in (policy, value, q):
         validate(m)
-    require(len({(m['reference'], m['width']) for m in (policy, value, q)}) == 1
+    require(len({(m['reference'], m['width'], m['schema']) for m in (policy, value, q)}) == 1
             and fingerprint(policy['reference']), 'incompatible head provenance')
     require('clone' in policy['phases'] and 'value' in value['phases'] and 'q' in q['phases'],
             'untrained component')
@@ -225,6 +235,9 @@ def combine(policy, value, q):
     out.update(temperature=value['temperature'],
                phases=sorted(set(policy['phases']).intersection({'clone', 'ppo'}) | {'value', 'q'}))
     for prefix, src in (('reference.', value), ('intervention.', q)):
+        if out['schema'] == RICH:
+            key = prefix[:-1]
+            out['vocab'][key] = deepcopy(src['vocab'][key])
         for k, v in src['tensors'].items():
             if k.startswith(prefix):
                 out['tensors'][k] = deepcopy(v)

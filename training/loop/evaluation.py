@@ -68,7 +68,10 @@ def baseline_pred(ref, row):
 
 def _predict(spec, ds):
     model = Frozen(spec)
-    return [model.infer(r['x'], r['mask']) for r in ds['rows']]
+    rows = ds['rows']
+    if hasattr(model, 'many'):
+        return [v for i in range(0, len(rows), 128) for v in model.many(rows[i:i+128])]
+    return [model.infer(r['x'], r['mask'], state=r['state']) for r in rows]
 
 
 def _loss(p, label):
@@ -167,7 +170,7 @@ def q_report(spec, held, *, draws=2000):
     covered = Counter()
     for batch in groups.values():
         r = batch[0]
-        scores = scorer.infer(r['x'], r['mask'])
+        scores = scorer.infer(r['x'], r['mask'], state=r['state'])
         values = {a['action']: a['score'] for a in batch}
         best = max(values.values())
         key = max(values, key=lambda k: (scores['q'][k], -k))

@@ -19,6 +19,10 @@ def vector(values, n):
 
 
 def validate(spec):
+    if spec['schema'] == 'ab.loop.structured.v2':
+        from .rich import Structured
+        Structured.restore(spec)
+        return
     width = spec['width']
     require(spec['schema'] == SCHEMA and spec['input'] == digest([FIELDS, HISTORY])
             and spec['actions'] == ACTIONS_ID and type(width) is int and 2 <= width <= 512
@@ -46,6 +50,12 @@ def softmax(scores, valid):
 
 
 class Frozen:
+    def __new__(cls, spec):
+        if spec['schema'] == 'ab.loop.structured.v2':
+            from .rich import StructuredScorer
+            return StructuredScorer(spec)
+        return super().__new__(cls)
+
     def __init__(self, spec):
         validate(spec)
         self._weights = deepcopy(spec['tensors'])
@@ -57,7 +67,7 @@ class Frozen:
         # Stateless, immutable evaluation. No recurrent state is stored here.
         return self
 
-    def infer(self, x, mask):
+    def infer(self, x, mask, *, state=None):
         vector(x, STATE)
         require(len(mask) == N and mask[0] and all(type(v) is bool for v in mask), 'invalid action mask')
         data = [*x, *mask]

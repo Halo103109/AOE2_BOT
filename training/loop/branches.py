@@ -30,13 +30,14 @@ def intervene(runner, seat, choices, *, until=None):
             ticks = None if until is None else min(child.session.interval_ticks, until-child.session.tick)
             child.step({seat: k} if child.session.tick == now else {}, ticks=ticks)
         first = next(d for d in child.decisions[start:] if d['seat'] == seat)
-        require(first['x'] == preview['x'] and first['mask'] == mask and first['action'] == k
+        require(first['x'] == preview['x'] and first['state'] == preview['state']
+                and first['mask'] == mask and first['action'] == k
                 and first['forced'], 'intervention mismatch')
         label = child.label(seat) if child.session.done else 'unresolved'
         rows.append(dict(start=initial, tick=now, seat=seat, family=runner.family, seed=runner.seed,
                          match=child.branch, source='sim-branch' if runner.source != 'synthetic' else 'synthetic',
                          split=runner.partition, action=k, target=label, score=terminal(label),
-                         x=preview['x'], mask=mask, stop=child.session.tick,
+                         x=preview['x'], state=preview['state'], mask=mask, stop=child.session.tick,
                          decision=first['id'], expert=preview['expert'], suggested=preview['suggested'],
                          continuation=digest(runner._header()),
                          order_digest=digest(first['issued']), final=child.session.checksum))
@@ -52,7 +53,7 @@ def paired_labels(rows):
     require(groups, 'no counterfactuals')
     labels, reports = [], []
     for (start, seat), batch in groups.items():
-        keys = ('tick', 'family', 'seed', 'split', 'x', 'mask', 'continuation', 'source', 'expert', 'suggested')
+        keys = ('tick', 'family', 'seed', 'split', 'x', 'state', 'mask', 'continuation', 'source', 'expert', 'suggested')
         require(len({digest([r[k] for k in keys]) for r in batch}) == 1, 'incomparable branches')
         require(len(batch) >= 2 and len({r['action'] for r in batch}) == len(batch)
                 and len({r['match'] for r in batch}) == len(batch)
@@ -77,7 +78,7 @@ def regret(rows, scorer):
         by_start[r['start'], r['seat']].append(r)
     losses = []
     for batch in by_start.values():
-        scores = scorer.infer(batch[0]['x'], batch[0]['mask'])['q']
+        scores = scorer.infer(batch[0]['x'], batch[0]['mask'], state=batch[0]['state'])['q']
         best = max(batch, key=lambda r: (scores[r['action']], -r['action']))
         losses.append(max(r['score'] for r in batch)-best['score'])
     return dict(starts=len(reports), resolved=len(losses), mean_sample_regret=fmean(losses) if losses else None)

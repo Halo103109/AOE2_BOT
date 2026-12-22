@@ -12,8 +12,10 @@ from .actions import ACTIONS, ACTIONS_ID, LINES, Menu, fixed
 from .protocol import digest, fingerprint, outcome, require, sealed, unseal
 from .splits import RESERVED_SEEDS, partition
 from .trace import Ledger
+from .representation import LAGS, SCHEMA_ID
+from .sensors import sense
 
-VERSION = 'ab.loop.runner.v1'
+VERSION = 'ab.loop.runner.v2'
 
 
 @dataclass(frozen=True)
@@ -50,13 +52,13 @@ def _controller(seat, config, bindings, native):
     return native, model
 
 
-def _choice(config, model, x, view, menu, counter, seed):
+def _choice(config, model, x, view, menu, counter, seed, state):
     kind = config['kind']
     if kind == 'fixed':
         return fixed(view, menu, config.get('priority')), 1., None
     if model is None:
         return 0, 1., None
-    outputs = model.infer(x, menu.mask)
+    outputs = model.infer(x, menu.mask, state=state)
     p = outputs['pi']
     require(len(p) == len(menu.mask) and all(isfinite(v) and v >= 0 and (ok or v == 0)
             for v, ok in zip(p, menu.mask, strict=True)) and abs(sum(p)-1) < 1e-5,
@@ -89,6 +91,9 @@ class Runner:
                        for k in self.session.seats}
         self.history = {k: [] for k in players}
         self.next_tick = {k: 0 for k in players}
+        self.views = {}
+        self.series = {k: [] for k in players}
+        self.since = {k: 0 for k in players}
         self.previous = {}
         self.decisions = []
         self.ledger = Ledger(self.session.observe(k) for k in players)
@@ -108,9 +113,26 @@ class Runner:
 
     def _header(self):
         return dict(version=VERSION, action_schema=ACTIONS_ID, observation=observation.SCHEMA,
+                    structured=SCHEMA_ID,
                     engine=self.engine, specification=self.spec, family=self.family, salt=self.salt,
                     players={str(k): deepcopy(v) for k, v in self.players.items()}, period=self.period,
                     source=self.source)
+
+    def _feedback(self, k, view):
+        """Only local receipts and visible changes since that seat's decision."""
+        if k not in self.views:
+            return None
+        last = self.views[k]
+        rows = [r for r in self.ledger.rows[self.since[k]:] if r['seat'] == k]
+        own = {u.id for u in view.own}
+        past = {u.id for u in last.own}
+        seen = {u.id for u in view.visible}
+        prior = {u.id for u in last.visible}
+        receipts = [a for r in rows for a in r['receipts']]
+        return [len(receipts), sum(len(r['overridden']) for r in rows),
+                sum(not a['accepted'] for a in receipts), sum(a['accepted'] for a in receipts),
+                len(own-past), sum(a['verb'] == 'cancel' for a in receipts), len(seen-prior),
+                len(past-own), len(prior-seen), bool(rows and rows[0]['permission'] == 'accepted')]
 
     def _proposal(self, seat, controllers):
         view = self.session.observe(seat)
@@ -124,8 +146,12 @@ class Runner:
         last, action, counter = self.previous.get(seat, (None, -1, 0))
         feature = observation.frame(view, self.rules, action, last)
         x = observation.history(self.history[seat]+[feature])
-        a, prob, scores = _choice(cfg, model, x, view, menu, counter, self.seed)
-        return orders, (menu, feature, x, a, prob, scores, fixed(view, menu), counter)
+        state, instant = sense(view, self.rules, self.session.terrain, menu, series=self.series[seat],
+                               feature=feature, previous=action, last_view=self.views.get(seat),
+                               feedback=self._feedback(seat, view), reserve=cfg.get('reserve', (0,)*4),
+                               authority=cfg.get('scope', 'order'))
+        a, prob, scores = _choice(cfg, model, x, view, menu, counter, self.seed, state)
+        return orders, (menu, feature, x, a, prob, scores, fixed(view, menu), counter, state, instant)
 
     def _between(self, k, view, orders):
         # With a period mandate, filter subsequent NEW line requests. Never
@@ -153,8 +179,8 @@ class Runner:
         require(not self.error and seat in self.session.active, 'inactive or failed session')
         _, decision = self._proposal(seat, deepcopy(self.agents[seat]))
         require(decision is not None, 'not a controllable decision boundary')
-        menu, _, x, a, prob, scores, expert, _ = decision
-        return dict(tick=self.session.tick, seat=seat, x=x, mask=list(menu.mask), suggested=a,
+        menu, _, x, a, prob, scores, expert, _, state, _ = decision
+        return dict(tick=self.session.tick, seat=seat, x=x, state=state, mask=list(menu.mask), suggested=a,
                     probability=prob, outputs=scores, expert=expert,
                     orders={i: [asdict(o) for o in opt.orders] for i, opt in menu.options.items()})
 
@@ -181,15 +207,15 @@ class Runner:
                 require(seat not in forced, 'intervention outside decision boundary')
                 batch[seat], traces[seat] = self._between(seat, s.observe(seat), base)
                 continue
-            menu, feature, x, a, p, scores, teacher, counter = proposal
+            menu, feature, x, a, p, scores, teacher, counter, state, instant = proposal
             choice = forced.get(seat, a)
             selected, reason = menu.select(choice, forced=seat in forced)
             batch[seat] = selected.orders
             ident = digest([branch, seat, start, counter])
             trace = menu.trace(a, selected, reason)
             traces[seat] = (ident, s.observe(seat), trace)
-            pending.append((feature, dict(
-                id=ident, tick=start, hz=s.hz, counter=counter, seat=seat, x=x, expert=teacher,
+            pending.append((instant, dict(
+                id=ident, tick=start, hz=s.hz, counter=counter, seat=seat, x=x, state=state, expert=teacher,
                 behavior=self.players[seat].get('sha256', self.players[seat]['kind']),
                 outputs=scores, probability=p if seat not in forced else None,
                 forced=seat in forced, match=branch, family=self.family, seed=self.seed,
@@ -202,11 +228,15 @@ class Runner:
         self.agents = controllers
         self.branch = branch
         self.intervened |= bool(forced)
-        for feature, record in pending:
+        for instant, record in pending:
             k = record['seat']
             self.leases[k] = (record['id'], record['action'])
             self.next_tick[k] = start+self.period*s.hz
-            self.history[k] = (self.history[k]+[feature])[-observation.HISTORY:]
+            self.history[k] = (self.history[k]+[instant[1]])[-observation.HISTORY:]
+            self.series[k] = [r for r in self.series[k] if r[0] >= start-(max(LAGS)+self.period)*s.hz]
+            self.series[k].append(instant)
+            self.views[k] = traces[k][1]
+            self.since[k] = len(self.ledger.rows)
             self.previous[k] = (start, record['action'], record['counter']+1)
             self.decisions.append(record)
         mark = len(self.ledger.rows)
@@ -236,7 +266,8 @@ class Runner:
         """Rebuild all controllers by deterministic replay, comparing every frame."""
         body = unseal(snapshot, expected)
         require(body['version'] == VERSION and body['action_schema'] == ACTIONS_ID
-                and body['observation'] == observation.SCHEMA, 'schema mismatch')
+                and body['observation'] == observation.SCHEMA and body['structured'] == SCHEMA_ID,
+                'schema mismatch')
         require(engine is None or engine == body['engine'], 'different simulator')
         args = json.loads(body['specification'])
         players = {int(k): v for k, v in body['players'].items()}
