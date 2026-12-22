@@ -1,0 +1,74 @@
+{
+  "difficulty": "Extreme",
+  "entries": {
+    "AB-Core": {
+      "id": "AB-Core",
+      "kind": "bot",
+      "sha256": "57575ef351f1a19fcfbee71795cd3675c5a861059f83b44f4b78b1b108bf0ba8",
+      "verified": true,
+      "version": "0.6.0"
+    },
+    "AB-NetH": {
+      "id": "AB-NetH",
+      "kind": "bot",
+      "sha256": "a2cf5dbfc2b0cf091e94bd0aad13c4e2e4b7bdd822499e344b89b5bb86ba774d",
+      "verified": true,
+      "version": "0.7.0"
+    },
+    "AB-NetI": {
+      "id": "AB-NetI",
+      "kind": "bot",
+      "sha256": "eca868992fb590f9b22a91fe3baa3b0ea71739056f57bdad8d7de5e80560b05b",
+      "verified": true,
+      "version": "0.7.1"
+    },
+    "AB-NetJ0": {
+      "id": "AB-NetJ0",
+      "kind": "bot",
+      "sha256": "847e5cf3dfd6e850c2e3c046197ecc004fe4634372fa99a23989fdb9ce8817eb",
+      "verified": true,
+      "version": "0.7.4"
+    },
+    "AB-NetJ1": {
+      "id": "AB-NetJ1",
+      "kind": "bot",
+      "sha256": "f09864c4a55824d598027522c0825a81ae124cc9fbedfdebd4a0c3e9f485d728",
+      "verified": true,
+      "version": "0.7.4"
+    },
+    "AB-NetJ2": {
+      "id": "AB-NetJ2",
+      "kind": "bot",
+      "sha256": "e6e106c8a4fa7ce60982775598715759a9612433517bf557326c1d1356c16d5e",
+      "verified": true,
+      "version": "0.7.4"
+    },
+    "AB-NetJ3": {
+      "id": "AB-NetJ3",
+      "kind": "bot",
+      "sha256": "5e6dbd107858dcea2aefe31aeab6cde8ae6977d7588c766eb71513d6e89dbee3",
+      "verified": true,
+      "version": "0.7.4"
+    },
+    "AB-Stock": {
+      "id": "AB-Stock",
+      "kind": "builder",
+      "sha256": "9d69604ba5c4977a4573b61dc3337575f5945676c3247562f976adc519c8ed2f",
+      "verified": true,
+      "version": "0.6.0"
+    },
+    "official-extreme": {
+      "id": "official-extreme",
+      "kind": "official",
+      "sha256": "81478532b93233432bfdec285341b376d32d2a9939f004e3006edf060913bdec",
+      "verified": true,
+      "version": "188329"
+    }
+  },
+  "host": "game",
+  "loaded": false,
+  "schema": "ab.game.hosts.v1",
+  "unavailable": {
+    "immortal": "standalone original requires separate provenance and pin"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "arms": {
+    "full": {
+      "id": 3,
+      "mod": "AOE2_BOT-Net-074-3",
+      "name": "AB-NetJ3",
+      "normalized_sha256": "2c0d94b4419f6cc24094e65f74f726595374b8755cc32de5a3a32f55dede204d",
+      "per_sha256": "5bc5239e5771eb58bbf2dc8ab312f4b2252f1eb702e86e2394f85d2888a281a2",
+      "zip_sha256": "5e6dbd107858dcea2aefe31aeab6cde8ae6977d7588c766eb71513d6e89dbee3"
+    },
+    "net": {
+      "id": 2,
+      "mod": "AOE2_BOT-Net-074-2",
+      "name": "AB-NetJ2",
+      "normalized_sha256": "2c0d94b4419f6cc24094e65f74f726595374b8755cc32de5a3a32f55dede204d",
+      "per_sha256": "817f4293dc7e61e0aa707e1d4a81e8fd6f4f97bfd8a150775fe0382bd8861273",
+      "zip_sha256": "e6e106c8a4fa7ce60982775598715759a9612433517bf557326c1d1356c16d5e"
+    },
+    "off": {
+      "id": 0,
+      "mod": "AOE2_BOT-Net-074-0",
+      "name": "AB-NetJ0",
+      "normalized_sha256": "2c0d94b4419f6cc24094e65f74f726595374b8755cc32de5a3a32f55dede204d",
+      "per_sha256": "2c0d94b4419f6cc24094e65f74f726595374b8755cc32de5a3a32f55dede204d",
+      "zip_sha256": "847e5cf3dfd6e850c2e3c046197ecc004fe4634372fa99a23989fdb9ce8817eb"
+    },
+    "rule": {
+      "id": 1,
+      "mod": "AOE2_BOT-Net-074-1",
+      "name": "AB-NetJ1",
+      "normalized_sha256": "2c0d94b4419f6cc24094e65f74f726595374b8755cc32de5a3a32f55dede204d",
+      "per_sha256": "8b9efa6ec653d81bb2afed0358fd4b027aba33ac307beeb5c35d3ece0bcb943e",
+      "zip_sha256": "f09864c4a55824d598027522c0825a81ae124cc9fbedfdebd4a0c3e9f485d728"
+    }
+  },
+  "inventory": {
+    "elements": 71341,
+    "footprints": {
+      "direct_orders": 276,
+      "direct_rules": 231,
+      "dock_transport_fishing_terms": 103,
+      "goal_math": 5023,
+      "jump_only_action": 2005,
+      "jumps": 3224,
+      "navy_terms": 76,
+      "search": 1643
+    },
+    "full_rules": 385,
+    "max_elements": 32,
+    "remaining": 759,
+    "rules": 9241
+  },
+  "parent_models": {
+    "arc_model_sha256": "42d17a89b9ded8ee5afeb7279558d865d7c9370f5111b2c0fb82368eaf8fec0e",
+    "aux_model_sha256": "6ac68847edfe2816bd5afe70d42007b0394763e7c52e2d4a4e85b497c4fb98b3",
+    "early_model_sha256": "d8a5bed441889d65a64a7a7369845a757e0e08e40ae4a62270c21551c8732965",
+    "fire_model_sha256": "a86daf8cfbbccdc581641da9611372e56a02a733bab794d7bb812e201e7dd23a",
+    "model_sha256": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+    "raid_model_sha256": "df5c1f2750be0188d05e0a2809e23c50b4e981552925c0cdc4514ce32824b08c"
+  },
+  "schema": "ab.ablation.v1",
+  "source_zip": "eca868992fb590f9b22a91fe3baa3b0ea71739056f57bdad8d7de5e80560b05b",
+  "tail_addresses": [
+    9219,
+    9226,
+    9232,
+    9235,
+    9240
+  ],
+  "version": "0.7.4",
+  "weights": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+  "xs_bytes": 105691,
+  "xs_calls": 37,
+  "xs_sha256": "33dcd847d6f265ca40d9a416a1354b16250edc35ff5bfdba2d229dc44862161c"
+}

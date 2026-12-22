@@ -1,0 +1,203 @@
+{
+  "matches": [
+    {
+      "decisions": 221,
+      "diverges_from_always_redirect": 0,
+      "no_option": 218,
+      "option_eligible": 3,
+      "option_keep": 0,
+      "option_redirect": 3,
+      "order_frames": 9,
+      "other_rank_changes": 0,
+      "other_rank_receipts": 0,
+      "records": [
+        {
+          "action": 2,
+          "advice": "redirect",
+          "calls": 48,
+          "margin": 19433,
+          "outcome": "receipt",
+          "redirect_receipts": 1,
+          "seconds": 1098,
+          "x": [
+            0,
+            0,
+            14,
+            0,
+            0,
+            0,
+            11,
+            6,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "action": 2,
+          "advice": "redirect",
+          "calls": 84,
+          "margin": 19817,
+          "outcome": "receipt",
+          "redirect_receipts": 1,
+          "seconds": 1278,
+          "x": [
+            0,
+            0,
+            15,
+            0,
+            0,
+            0,
+            2,
+            6,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "action": 2,
+          "advice": "redirect",
+          "calls": 94,
+          "margin": 19680,
+          "outcome": "receipt",
+          "redirect_receipts": 1,
+          "seconds": 1327,
+          "x": [
+            0,
+            0,
+            15,
+            1,
+            0,
+            0,
+            3,
+            10,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "redirect_receipts": 3,
+      "seat": 1,
+      "sha256": "ad5d83ec7ff4e5811d07791331ecee7200033884251f6d58dc74dff92959785a",
+      "unconfirmed_redirects": 0,
+      "ver": "070"
+    },
+    {
+      "decisions": 235,
+      "diverges_from_always_redirect": 0,
+      "no_option": 231,
+      "option_eligible": 4,
+      "option_keep": 0,
+      "option_redirect": 4,
+      "order_frames": 9,
+      "other_rank_changes": 0,
+      "other_rank_receipts": 0,
+      "records": [
+        {
+          "action": 2,
+          "advice": "redirect",
+          "calls": 66,
+          "margin": 19473,
+          "outcome": "receipt",
+          "redirect_receipts": 1,
+          "seconds": 1099,
+          "x": [
+            0,
+            0,
+            15,
+            0,
+            0,
+            0,
+            11,
+            6,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "action": 2,
+          "advice": "redirect",
+          "calls": 79,
+          "margin": 19960,
+          "outcome": "receipt",
+          "redirect_receipts": 1,
+          "seconds": 1160,
+          "x": [
+            0,
+            0,
+            15,
+            1,
+            0,
+            0,
+            14,
+            6,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "action": 2,
+          "advice": "redirect",
+          "calls": 113,
+          "margin": 19670,
+          "outcome": "receipt",
+          "redirect_receipts": 1,
+          "seconds": 1326,
+          "x": [
+            0,
+            0,
+            15,
+            2,
+            0,
+            0,
+            12,
+            9,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "action": 2,
+          "advice": "redirect",
+          "calls": 131,
+          "margin": 19613,
+          "outcome": "receipt",
+          "redirect_receipts": 1,
+          "seconds": 1414,
+          "x": [
+            0,
+            0,
+            15,
+            3,
+            0,
+            0,
+            12,
+            10,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "redirect_receipts": 4,
+      "seat": 2,
+      "sha256": "82a11ed71a6e14d39abf6b81d50bae279ec3616d31b46903e4e60a22ac2bf294",
+      "unconfirmed_redirects": 0,
+      "ver": "071"
+    }
+  ],
+  "purpose": "diagnostics_only_no_raw_traces",
+  "schema": "ab.options.observed.v1"
+}

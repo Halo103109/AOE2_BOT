@@ -8,7 +8,7 @@ from tools import net_arc_wire, net_housing_audit
 
 HEAD = 74021601
 TAIL = 74021602
-ARMS = (0, 1, 2)
+ARMS = (0, 1, 2, 3)
 FIELDS = (
     'seat', 'seconds', 'arm', 'headroom', 'cap_left', 'queued', 'houses',
     'total', 'wood', 'can', 'attempts', 'failures', 'denied', 'retries',

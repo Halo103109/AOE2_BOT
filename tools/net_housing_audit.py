@@ -10,7 +10,7 @@ Input rows (``list[dict]``), every value a strict ``int`` (``bool`` rejected):
 ``seat``      1..8, rows of several seats may be interleaved.
 ``seconds``   >= 0 game seconds; strictly increasing within one seat.
 ``headroom``  ``housing-headroom``; may be negative.
-``cap_left``  ``population-headroom``; may be negative.
+``cap_left``  ``population-cap`` minus ``population``; may be negative.
 ``queued``    >= 0 units queued in production buildings.
 ``houses``    >= 0 finished houses.
 ``total``     >= ``houses``; houses including those under construction.

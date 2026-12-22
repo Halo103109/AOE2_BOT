@@ -14,7 +14,9 @@ MAX_FILE = 32*1024*1024
 ALIGNED, EARLY, ARC = net_raid_per.ALIGNED[0], net_early_per.IDENTITY[0], net_arc_per.IDENTITY[0]
 FORMATS = {ALIGNED: ('ab-net-069b-frames', 'ab.net.frames.v5'),
            EARLY: ('ab-net-070-frames', 'ab.net.frames.v6'),
-           ARC: ('ab-net-071-frames', 'ab.net.frames.v7')}
+           ARC: ('ab-net-071-frames', 'ab.net.frames.v7'),
+           **{f'AB-NetJ{arm}': (f'ab-net-074-{arm}-frames', f'ab.net.frames.v8.{arm}')
+              for arm in range(4)}}
 
 
 def read(path, tag):

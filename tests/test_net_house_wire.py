@@ -84,7 +84,7 @@ class HouseWireTests(unittest.TestCase):
     def test_rejects_arm_errors_and_retries_violations(self) -> None:
         for bad in (
             _pack(_row(1, arm=-1)),
-            _pack(_row(1, arm=3)),
+            _pack(_row(1, arm=4)),
             _pack(_row(1, seat=1, arm=0)) + _pack(_row(2, seat=1, arm=1)),
             _pack(_row(1, seat=1, arm=2)) + _pack(_row(1, seat=2, arm=0)) + _pack(_row(2, seat=1, arm=0)),
             _pack(_row(1, attempts=2, failures=1, retries=-1)),

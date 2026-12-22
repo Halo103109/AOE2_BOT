@@ -1,0 +1,638 @@
+{
+  "games": [
+    {
+      "low_stock": [],
+      "orders": 9
+    },
+    {
+      "low_stock": [
+        {
+          "batched": {
+            "cases": 7800,
+            "deltas": {
+              "followup": {
+                "count": 7800,
+                "max": 9,
+                "mean": 7.526666666666666,
+                "min": 0,
+                "negative": 0,
+                "positive": 6838
+              },
+              "house_delay": {
+                "count": 6240,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "tc_idle": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "worst_house_delay": {
+              "archer": 5,
+              "busy": 0,
+              "delta": 0,
+              "due": 0,
+              "offset": 1,
+              "period": 1,
+              "phase": 0,
+              "skirmisher": 5,
+              "wood_stop": 0
+            }
+          },
+          "continuous": {
+            "affordable": true,
+            "case_count": 520,
+            "deltas": {
+              "followup": {
+                "count": 520,
+                "max": 9,
+                "mean": 9.0,
+                "min": 9,
+                "negative": 0,
+                "positive": 520
+              },
+              "house_delay": {
+                "count": 416,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "tc_idle": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "income": [
+              192,
+              234,
+              144
+            ],
+            "rates": [
+              16,
+              18,
+              18
+            ],
+            "stock": [
+              105,
+              32,
+              215
+            ],
+            "workers": [
+              12,
+              13,
+              8
+            ],
+            "worst_house_delay": {
+              "archer": 5,
+              "busy": 0,
+              "delta": 0,
+              "house_due": 0,
+              "phase": 0,
+              "skirmisher": 5
+            }
+          },
+          "sampled": false,
+          "seconds": 1041
+        },
+        {
+          "batched": {
+            "cases": 7800,
+            "deltas": {
+              "followup": {
+                "count": 7800,
+                "max": 9,
+                "mean": 7.19,
+                "min": -12,
+                "negative": 208,
+                "positive": 6708
+              },
+              "house_delay": {
+                "count": 6240,
+                "max": 12,
+                "mean": 1.1333333333333333,
+                "min": 0,
+                "negative": 0,
+                "positive": 1456
+              },
+              "tc_idle": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "worst_house_delay": {
+              "archer": 36,
+              "busy": 0,
+              "delta": 12,
+              "due": 0,
+              "offset": 12,
+              "period": 12,
+              "phase": 0,
+              "skirmisher": 48,
+              "wood_stop": 30
+            }
+          },
+          "continuous": {
+            "affordable": true,
+            "case_count": 520,
+            "deltas": {
+              "followup": {
+                "count": 520,
+                "max": 9,
+                "mean": 9.0,
+                "min": 9,
+                "negative": 0,
+                "positive": 520
+              },
+              "house_delay": {
+                "count": 416,
+                "max": 1,
+                "mean": 0.25,
+                "min": 0,
+                "negative": 0,
+                "positive": 104
+              },
+              "tc_idle": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "income": [
+              192,
+              234,
+              144
+            ],
+            "rates": [
+              16,
+              18,
+              18
+            ],
+            "stock": [
+              176,
+              27,
+              240
+            ],
+            "workers": [
+              12,
+              13,
+              8
+            ],
+            "worst_house_delay": {
+              "archer": 6,
+              "busy": 0,
+              "delta": 1,
+              "house_due": 0,
+              "phase": 0,
+              "skirmisher": 7
+            }
+          },
+          "sampled": false,
+          "seconds": 1063
+        },
+        {
+          "batched": {
+            "cases": 7800,
+            "deltas": {
+              "followup": {
+                "count": 7800,
+                "max": 9,
+                "mean": 7.526666666666666,
+                "min": 0,
+                "negative": 0,
+                "positive": 6838
+              },
+              "house_delay": {
+                "count": 6240,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "tc_idle": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "worst_house_delay": {
+              "archer": 5,
+              "busy": 0,
+              "delta": 0,
+              "due": 0,
+              "offset": 1,
+              "period": 1,
+              "phase": 0,
+              "skirmisher": 5,
+              "wood_stop": 0
+            }
+          },
+          "continuous": {
+            "affordable": true,
+            "case_count": 520,
+            "deltas": {
+              "followup": {
+                "count": 520,
+                "max": 9,
+                "mean": 9.0,
+                "min": 9,
+                "negative": 0,
+                "positive": 520
+              },
+              "house_delay": {
+                "count": 416,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "tc_idle": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "income": [
+              192,
+              234,
+              144
+            ],
+            "rates": [
+              16,
+              18,
+              18
+            ],
+            "stock": [
+              196,
+              32,
+              195
+            ],
+            "workers": [
+              12,
+              13,
+              8
+            ],
+            "worst_house_delay": {
+              "archer": 5,
+              "busy": 0,
+              "delta": 0,
+              "house_due": 0,
+              "phase": 0,
+              "skirmisher": 5
+            }
+          },
+          "sampled": false,
+          "seconds": 1068
+        },
+        {
+          "batched": {
+            "cases": 7800,
+            "deltas": {
+              "followup": {
+                "count": 7800,
+                "max": 9,
+                "mean": 7.19,
+                "min": -12,
+                "negative": 208,
+                "positive": 6708
+              },
+              "house_delay": {
+                "count": 6240,
+                "max": 12,
+                "mean": 1.1333333333333333,
+                "min": 0,
+                "negative": 0,
+                "positive": 1456
+              },
+              "tc_idle": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "worst_house_delay": {
+              "archer": 36,
+              "busy": 0,
+              "delta": 12,
+              "due": 0,
+              "offset": 12,
+              "period": 12,
+              "phase": 0,
+              "skirmisher": 48,
+              "wood_stop": 30
+            }
+          },
+          "continuous": {
+            "affordable": true,
+            "case_count": 520,
+            "deltas": {
+              "followup": {
+                "count": 520,
+                "max": 9,
+                "mean": 9.0,
+                "min": 9,
+                "negative": 0,
+                "positive": 520
+              },
+              "house_delay": {
+                "count": 416,
+                "max": 1,
+                "mean": 0.25,
+                "min": 0,
+                "negative": 0,
+                "positive": 104
+              },
+              "tc_idle": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "income": [
+              192,
+              234,
+              144
+            ],
+            "rates": [
+              16,
+              18,
+              18
+            ],
+            "stock": [
+              176,
+              27,
+              190
+            ],
+            "workers": [
+              12,
+              13,
+              8
+            ],
+            "worst_house_delay": {
+              "archer": 6,
+              "busy": 0,
+              "delta": 1,
+              "house_due": 0,
+              "phase": 0,
+              "skirmisher": 7
+            }
+          },
+          "sampled": false,
+          "seconds": 1077
+        },
+        {
+          "batched": {
+            "cases": 7800,
+            "deltas": {
+              "followup": {
+                "count": 7800,
+                "max": 9,
+                "mean": 7.19,
+                "min": -12,
+                "negative": 208,
+                "positive": 6708
+              },
+              "house_delay": {
+                "count": 6240,
+                "max": 12,
+                "mean": 1.1333333333333333,
+                "min": 0,
+                "negative": 0,
+                "positive": 1456
+              },
+              "tc_idle": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 7800,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "worst_house_delay": {
+              "archer": 36,
+              "busy": 0,
+              "delta": 12,
+              "due": 0,
+              "offset": 12,
+              "period": 12,
+              "phase": 0,
+              "skirmisher": 48,
+              "wood_stop": 30
+            }
+          },
+          "continuous": {
+            "affordable": true,
+            "case_count": 520,
+            "deltas": {
+              "followup": {
+                "count": 520,
+                "max": 9,
+                "mean": 9.0,
+                "min": 9,
+                "negative": 0,
+                "positive": 520
+              },
+              "house_delay": {
+                "count": 416,
+                "max": 1,
+                "mean": 0.25,
+                "min": 0,
+                "negative": 0,
+                "positive": 104
+              },
+              "tc_idle": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              },
+              "villagers": {
+                "count": 520,
+                "max": 0,
+                "mean": 0.0,
+                "min": 0,
+                "negative": 0,
+                "positive": 0
+              }
+            },
+            "income": [
+              208,
+              234,
+              144
+            ],
+            "rates": [
+              16,
+              18,
+              18
+            ],
+            "stock": [
+              186,
+              27,
+              155
+            ],
+            "workers": [
+              13,
+              13,
+              8
+            ],
+            "worst_house_delay": {
+              "archer": 6,
+              "busy": 0,
+              "delta": 1,
+              "house_due": 0,
+              "phase": 0,
+              "skirmisher": 7
+            }
+          },
+          "sampled": true,
+          "seconds": 1085
+        }
+      ],
+      "orders": 7
+    }
+  ],
+  "interval_first_s": [
+    [
+      1,
+      1
+    ],
+    [
+      6,
+      1
+    ],
+    [
+      6,
+      6
+    ],
+    [
+      12,
+      1
+    ],
+    [
+      12,
+      12
+    ]
+  ],
+  "payments": {
+    "archer_s": 35,
+    "house": 25,
+    "skirmisher_s": 26
+  },
+  "purpose": "sensitivity only, not observed causal effects or training",
+  "record": "e813b917a186e714af8230358842e28813621cc7521894d76a466eea53c458fd",
+  "schema": "ab.first.cashflow.v1",
+  "stop_s": [
+    0,
+    15,
+    30
+  ]
+}

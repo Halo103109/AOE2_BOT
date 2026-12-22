@@ -1,0 +1,126 @@
+{
+  "backend": "numpy",
+  "cross_checked": 512,
+  "max": {
+    "diff": 21282,
+    "scores": [
+      16823,
+      -8341,
+      -14505,
+      6777
+    ],
+    "x": [
+      0,
+      15,
+      15,
+      7,
+      0,
+      0,
+      15,
+      15,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "min": {
+    "diff": -479,
+    "scores": [
+      -8926,
+      2361,
+      3668,
+      3189
+    ],
+    "x": [
+      0,
+      15,
+      15,
+      7,
+      0,
+      15,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "model_sha256": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e",
+  "no_spears": {
+    "different": 0,
+    "inputs": 13440,
+    "ties": 0
+  },
+  "note": "share of an equally weighted input grid, not a real-game probability",
+  "pairs": [
+    {
+      "different": 1,
+      "foe_spear": 15,
+      "own_spear": 9,
+      "ties": 0
+    },
+    {
+      "different": 12,
+      "foe_spear": 15,
+      "own_spear": 10,
+      "ties": 0
+    },
+    {
+      "different": 31,
+      "foe_spear": 15,
+      "own_spear": 11,
+      "ties": 0
+    },
+    {
+      "different": 48,
+      "foe_spear": 15,
+      "own_spear": 12,
+      "ties": 0
+    },
+    {
+      "different": 6,
+      "foe_spear": 14,
+      "own_spear": 13,
+      "ties": 0
+    },
+    {
+      "different": 60,
+      "foe_spear": 15,
+      "own_spear": 13,
+      "ties": 0
+    },
+    {
+      "different": 21,
+      "foe_spear": 14,
+      "own_spear": 14,
+      "ties": 0
+    },
+    {
+      "different": 65,
+      "foe_spear": 15,
+      "own_spear": 14,
+      "ties": 0
+    },
+    {
+      "different": 32,
+      "foe_spear": 14,
+      "own_spear": 15,
+      "ties": 0
+    },
+    {
+      "different": 67,
+      "foe_spear": 15,
+      "own_spear": 15,
+      "ties": 0
+    }
+  ],
+  "schema": "ab.net.surface.v1",
+  "spear_max": 15,
+  "total": {
+    "different": 343,
+    "inputs": 3440640,
+    "ties": 0
+  }
+}

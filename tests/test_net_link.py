@@ -24,7 +24,8 @@ DECISION, ORDER, INIT = (parse(t) for t in (p.decide(), p.observe_order(), p.boo
 
 def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
             food=0, wood=0, extra=None, facts=None, distance=None, fire=None, nearest=False,
-            obj=None, visible=True, raid=None, observe=None, strategy=None, age=1, team=(True, True, True)):
+            obj=None, visible=True, raid=None, observe=None, strategy=None, age=1, team=(True, True, True),
+            can_house=False, house_ops=None):
     """Small interpreter for the generated queue and self-test, no base script."""
     g = goals
     def fact(expr):
@@ -39,6 +40,9 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
         if name in ('player-in-game', 'stance-toward', 'players-stance'):
             assert args[0] == 'target'
             return team[('player-in-game', 'stance-toward', 'players-stance').index(name)]
+        if name == 'up-can-build':
+            assert args == ['_true_', 'c:', 'house']
+            return can_house
         if name == 'true':
             return True
         if name in ('food-amount', 'wood-amount'):
@@ -101,8 +105,14 @@ def execute(parts, goals, available=(), reply=True, seconds=10, seat=2, *,
                         points = {'vec223': 363, 'vec2Tmp446': 15950}
                         a, b = (int(points.get(k, k)) for k in args[:2])
                         g[int(args[-1])] = round(hypot(g[a] - g[b], g[a+1] - g[b+1]))
+                elif name == 'up-set-timer':
+                    assert args[:3] == ['c:', '21', 'c:']
+                    house_ops.append(int(args[3]))
+                elif name == 'chat-to-all':
+                    house_ops.append('chat')
                 elif name == 'xs-script-call':
-                    if args[0] in ('"abEarly"', '"abEarlyRecord"', '"abArc"', '"abArcRecord"') and observe:
+                    if args[0] in ('"abEarly"', '"abEarlyRecord"', '"abArc"', '"abArcRecord"',
+                                    '"abHouseRecord"') and observe:
                         observe(args[0], g)
                     elif args[0] in ('"abRaid"', '"abRaidRecord"', '"abOrderRecord"') and raid is not None:
                         raid(args[0], g)

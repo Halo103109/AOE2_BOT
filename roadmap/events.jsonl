@@ -255,3 +255,8 @@
 {"date": "2026-12-22", "id": "NET-38", "state": "doing", "note": "已核对配对赛程与按种子成组统计。接下来绑定原版宿主、真实可执行包及模拟对手。", "evidence": "docs/net-validation.md"}
 {"date": "2026-12-22", "id": "NET-40", "state": "doing", "note": "核对原包的候选行排序及现有下令点，计划保持同一推理与日志，只切换改令权。", "evidence": "docs/net-validation.md"}
 {"date": "2026-12-22", "id": "NET-41", "state": "doing", "note": "确认 0.7.1 保留第 5980 条通用失败提示和 35 秒重试等待。补充逐秒住房审计。", "evidence": "docs/net-validation.md"}
+{"date": "2026-12-22", "id": "NET-37", "state": "done", "note": "复核两局首单。五笔低木请求各做 520 个平滑及 7,800 个交付压力对照。三笔 27 木房款最多再等 12 秒。", "evidence": "docs/net-ablation.md"}
+{"date": "2026-12-22", "id": "NET-38", "state": "done", "note": "本机核验 9 个实机登记项，独立 Immortal 缺来源。模拟器只登记 5 个代理，1v1 换边和 2v2 固定队友的 18 局短批已复核。", "evidence": "docs/net-league.md"}
+{"date": "2026-12-22", "id": "NET-39", "state": "doing", "note": "固定 16 种子、96 个区组共 288 局。推理和靶场接单已连通，保留超时、零干预和实际分歧前缀。", "evidence": "docs/net-league.md"}
+{"date": "2026-12-22", "id": "NET-40", "state": "done", "note": "同一母包生成四组可逆对照，共用 XS。9,241 条规则，仅开关与身份字段有差异。禁改令时 672 种组合无队列变更。", "evidence": "docs/net-ablation.md"}
+{"date": "2026-12-22", "id": "NET-41", "state": "done", "note": "四包同步记录住宅和上限、拒绝与双失败。特定双失败以 8 秒复查，维持原生两次选址。尚待实机验证。", "evidence": "docs/net-ablation.md"}
