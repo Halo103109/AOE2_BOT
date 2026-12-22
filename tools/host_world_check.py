@@ -42,6 +42,34 @@ def bind_classes(index, raw, expected_digest, *, frames=False):
         index["types"][name].update(fields)
 
 
+def training_capacity(catalog, raw, digest, producers):
+    """Building slots for new recruits. Do not grant a general right to board."""
+    if sha256(raw).hexdigest() != digest:
+        raise ValueError("local game catalog changed")
+    source = json.loads(raw)["units"]
+    slots = {}
+    for name in sorted(producers):
+        code = catalog.ids[name]
+        row = source.get(str(code), {})
+        capacity = row.get("garrison")
+        spec = catalog.rules.types[name]
+        if (type(code) is not int or type(row.get("id")) is not int or row["id"] != code
+                or type(capacity) is not int or capacity < 0 or spec.transport or not spec.footprint
+                or spec.garrison and spec.garrison != capacity):
+            raise ValueError(f"inconsistent producer or slots for {name}")
+        if capacity and not spec.garrison:
+            slots[name] = capacity
+    return slots
+
+
+def shelter(home, catalog):
+    from sim.rules import producers
+    digest = json.loads((RECORDS / "coverage-v1.json").read_bytes())["source_sha256"]
+    makers = {k for spec in catalog.rules.types.values() for k in producers(spec)}
+    slots = training_capacity(catalog, (home / "rules.json").read_bytes(), digest, makers)
+    return dict(training_capacity=slots)
+
+
 def profile(home, *, classes=False, frames=False):
     """Bind the pinned work profile, including its one extra structure (tools.sim_work)."""
     from sim.per.host_catalog import Catalog

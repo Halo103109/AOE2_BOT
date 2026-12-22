@@ -1,0 +1,142 @@
+{
+  "hz": 2,
+  "key": "rehoboam-official",
+  "later": {
+    "control": {
+      "base_map_sha256": "3ef810ec1347e160ce0f4543ce8ba86977f6e0a0c7b0df23210102895b2ab30b",
+      "herd_food": [
+        676,
+        676
+      ],
+      "offsets": [
+        [
+          0,
+          0
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          1
+        ],
+        [
+          -2,
+          0
+        ]
+      ]
+    },
+    "failure": null,
+    "finished_window": true,
+    "input_digest": "a88ed3006ef86d15f3932d8610417b20a9b4c3d31b3dfa0360f7abc4b39a1afd",
+    "raw_digest": "efe7f84e63707780e75eb97269cb83fae589d5e7b55ef0952c42997359b49040",
+    "seats": {
+      "official": {
+        "ahead": 0,
+        "duration": 260,
+        "first_front": 1201,
+        "food": 977,
+        "max_queue": 2,
+        "reached": 1460,
+        "request": 1200,
+        "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+        "wait": 0
+      },
+      "rehoboam180k": {
+        "ahead": 1,
+        "duration": 260,
+        "first_front": 2656,
+        "food": 2604,
+        "max_queue": 2,
+        "reached": 2916,
+        "request": 2606,
+        "script": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+        "wait": 50
+      }
+    },
+    "tick": 3600
+  },
+  "previous": {
+    "control": {
+      "base_map_sha256": "3ef810ec1347e160ce0f4543ce8ba86977f6e0a0c7b0df23210102895b2ab30b",
+      "herd_food": [
+        676,
+        676
+      ],
+      "offsets": [
+        [
+          0,
+          0
+        ],
+        [
+          -1,
+          0
+        ],
+        [
+          0,
+          -1
+        ],
+        [
+          -1,
+          -1
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          -1,
+          1
+        ],
+        [
+          -2,
+          0
+        ]
+      ]
+    },
+    "failure": "seat 1, tick 3330: Rehoboam/1.80k/Rehoboam 1.80k.per:15796 #1152 up-remove-objects: unsupported object data field 70 for 448",
+    "finished_window": false,
+    "input_digest": "a88ed3006ef86d15f3932d8610417b20a9b4c3d31b3dfa0360f7abc4b39a1afd",
+    "raw_digest": "03791e19641333c3983434f572228aef81ae4b943e2752dd5de20a7cbd82eafa",
+    "seats": {
+      "official": {
+        "ahead": 4,
+        "duration": 260,
+        "first_front": 1650,
+        "food": 1473,
+        "max_queue": 5,
+        "reached": 1910,
+        "request": 1474,
+        "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+        "wait": 176
+      },
+      "rehoboam180k": {
+        "ahead": 4,
+        "duration": 260,
+        "first_front": 2826,
+        "food": 2615,
+        "max_queue": 5,
+        "reached": 3086,
+        "request": 2626,
+        "script": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+        "wait": 200
+      }
+    },
+    "tick": 3330
+  },
+  "schema": "ab.host.feudal-queue.v1",
+  "training_eligible": false
+}
