@@ -45,3 +45,29 @@
 即使交付增加，仍检查相对 B 与 C 的均值。第 20 分钟军事完工不得减少超过 1.5 名、零出兵比例不得增逾 2 个百分点，升封建平均延迟不超 20 秒。第 25 分钟活村民不得减少超过 1 名、有村民需求时的空闲不得增加超过 15 秒、升城比例不得退步超过 10 个百分点。留出有未配对缺测或独立重复在交付方向上反转，均不提升执行权限。2v2 仅做迁移诊断。即使通过也还需要整局与 [PER + XS 验证](per-xs-cycle.md)。
 
 原始记录、笔记本、检查点和完整模型保存在项目的 `data/training/ab-net-080-economy/`。代码只上传本方模拟特征、组合后的目标及训练脚本到用户的 Colab。第三方模板、原始游戏数据和本地连接信息不进仓库。
+
+## 如何复跑
+
+需 Python 3.11、已核准的本机数值包和独立模拟器。以下 PowerShell 命令从项目根目录运行，路径可换成其他同版本目录。首次运行用新的输出目录。复跑会校验计划与已完成对局，保留完整结果。若配置变化则使用新目录。
+
+```powershell
+$out = 'data/training/ab-net-080-economy'
+$envArgs = @('--engine', 'build/sim-notes14', '--profile', 'build/sim-data/work-v1', '--out', $out, '--workers', '8')
+py -3.11 -m training.economy.batch @envArgs
+py -3.11 -m training.economy.collect @envArgs
+py -3.11 -m training.economy.collect @envArgs --expand
+py -3.11 -m training.economy.labels $out build/study-inputs/worker-clone-01/labels.json --expand
+py -3.11 -m training.economy.notebook "$out/paired.json" "$out/clone"
+py -3.11 -m training.economy.trials @envArgs
+```
+
+[笔记本生成器](../training/economy/notebook.py)将[训练代码](../training/economy/fit.py)和本次的模型输入放到 `clone/train.ipynb`。在单个 Colab GPU 会话执行，先核对设备与任务号，验证 6 步连续训练和第 3 步恢复完全一致。正式训练的末格输出由 `notebook.recover` 校验文件名、长度、SHA-256、训练任务、步数与设备，再落盘到对应目录。检查点只作为已校验的字节流保留。每轮从上一批归档的 JSON 权重恢复，优化器按批次重置。
+
+```powershell
+py -3.11 -m training.economy.reinforce @envArgs evaluate C 0
+py -3.11 -m training.economy.reinforce @envArgs evaluate C0 0
+py -3.11 -m training.economy.reinforce @envArgs rollout D 1
+py -3.11 -m training.economy.reinforce @envArgs rollout D2 1
+```
+
+[强化脚本](../training/economy/reinforce.py)在每个阶段生成 `D-01/train.ipynb` 或 `D2-01/train.ipynb` 等单轮工作簿。每个工作簿带有完整拟合函数和输入。两条轨迹的处理可以并行，重放同一条轨迹时按轮次逐次执行。每轮有确认回执才能进入下一轮。开发对照使用 `evaluate D 4` 等参数。匹配实验、提前停止、非正常终局或训练失败均需保留原记录。

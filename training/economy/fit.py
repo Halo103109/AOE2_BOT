@@ -147,6 +147,24 @@ def fit(data, *, device='cuda', stop=None, checkpoint=None):
     return result, buffer.getvalue()
 
 
+def compare_devices(data):
+    """Compare initial action distributions using exactly the same rows and parameters."""
+    key = 'train' if data['schema'] == SUPERVISED else 'steps'
+    batch = dict(data)
+    batch[key] = data[key][:128]
+    if key == 'train':
+        batch['valid'] = data['valid'][:64]
+    with torch.no_grad():
+        weights, x, *_ = _unpack(batch, 'cpu')
+        reference = logits(x, weights).softmax(-1)
+        result = logits(x.cuda(), [p.cuda() for p in weights]).softmax(-1).cpu()
+        error = (result-reference).abs().max().item()
+        changed = (result.argmax(-1) != reference.argmax(-1)).sum().item()
+        if not error < 2e-5:
+            raise ValueError('CPU/GPU probabilities disagree')
+        return dict(n=reference.shape[0]*reference.shape[1], max_error=error, changed=changed)
+
+
 def smoke_test(data, device='cuda'):
     probe = dict(data)
     if data['schema'] == SUPERVISED:
@@ -156,4 +174,5 @@ def smoke_test(data, device='cuda'):
     resumed, _ = fit(probe, device=device, stop=6, checkpoint=saved)
     if fingerprint(expected) != fingerprint(resumed):
         raise RuntimeError('checkpoint mismatch')
-    return dict(job=fingerprint(data), steps=6, resume_exact=True, digest=fingerprint(resumed))
+    return dict(job=fingerprint(data), steps=6, resume_exact=True, digest=fingerprint(resumed),
+                parity=compare_devices(data) if device == 'cuda' else None)
