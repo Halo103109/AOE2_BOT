@@ -326,3 +326,4 @@
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "15 席静态复核仅余官方 VerifyLoad 依赖。盟友 55 号指令触发官方墙门原规则，7 组定向验证检查资源、施工和负对照。围墙布局仍由近似服务规划。", "evidence": "docs/host-walls.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "三组实际脚本均走到 1,800 秒，六席完成两次升级。保留 Rehoboam 室外空闲、Immortal 带货停工以及 Core 和 K 长时间驻留等异常。", "evidence": "docs/host-windows.md"}
 {"date": "2026-12-23", "id": "HOST-02", "state": "done", "note": "原包复核覆盖跳转尾部动作、数字地址与工人类别。Immortal 第二席第 929 条目的地址由误读的 83 恢复到 904，村民原型仍为 83。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "固定地形和各类资源量，共 9 组布局、5 个连续窗口、11 个原规则切片。K 由整片林的零座伐木场变为拆树后的两座。保留果丛搜索疑点。", "evidence": "docs/host-sites.md"}

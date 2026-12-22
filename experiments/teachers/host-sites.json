@@ -1,0 +1,1062 @@
+{
+  "hz": 2,
+  "layouts": [
+    {
+      "nodes": {
+        "berries": 91,
+        "blocking": 215,
+        "both": 215,
+        "coarse": 81,
+        "trees": 205
+      },
+      "obstacles": {
+        "berries": 39,
+        "blocking": 169,
+        "both": 39,
+        "coarse": 39,
+        "trees": 39
+      },
+      "resource_totals": [
+        676,
+        966,
+        2056,
+        325,
+        3639,
+        2741,
+        506,
+        3179,
+        1725
+      ],
+      "seed": 11,
+      "teams": [
+        null,
+        null
+      ],
+      "terrain_and_extras": "4488b85a55289ee632ff066f44713fc3dd96646c7eed3c5d97eb94bbf17f20bb"
+    },
+    {
+      "nodes": {
+        "berries": 88,
+        "blocking": 212,
+        "both": 212,
+        "coarse": 78,
+        "trees": 202
+      },
+      "obstacles": {
+        "berries": 36,
+        "blocking": 166,
+        "both": 36,
+        "coarse": 36,
+        "trees": 36
+      },
+      "resource_totals": [
+        650,
+        848,
+        2034,
+        323,
+        3202,
+        2636,
+        507,
+        2976,
+        1723
+      ],
+      "seed": 17,
+      "teams": [
+        null,
+        null
+      ],
+      "terrain_and_extras": "48aa165f5bb5e0a6c9fdd2e00fb7942a12d9d17a8f3d14696d667b457129285f"
+    },
+    {
+      "nodes": {
+        "berries": 89,
+        "blocking": 213,
+        "both": 213,
+        "coarse": 79,
+        "trees": 203
+      },
+      "obstacles": {
+        "berries": 37,
+        "blocking": 167,
+        "both": 37,
+        "coarse": 37,
+        "trees": 37
+      },
+      "resource_totals": [
+        674,
+        905,
+        2059,
+        373,
+        3288,
+        3005,
+        492,
+        2911,
+        1532
+      ],
+      "seed": 63,
+      "teams": [
+        null,
+        null
+      ],
+      "terrain_and_extras": "c2a879623322227ce68471a4de6ec1f0df32dd798635bc74fd2a5fc82ca34e4c"
+    },
+    {
+      "nodes": {
+        "berries": 132,
+        "blocking": 318,
+        "both": 318,
+        "coarse": 117,
+        "trees": 303
+      },
+      "obstacles": {
+        "berries": 54,
+        "blocking": 249,
+        "both": 54,
+        "coarse": 54,
+        "trees": 54
+      },
+      "resource_totals": [
+        676,
+        966,
+        2056,
+        325,
+        3639,
+        2741,
+        506,
+        3179,
+        1725
+      ],
+      "seed": 11,
+      "teams": [
+        1,
+        1,
+        2
+      ],
+      "terrain_and_extras": "db68cf1db65f01b246483426c48fe9ba4642cc966b3c24e844387fb33843c6c0"
+    },
+    {
+      "nodes": {
+        "berries": 138,
+        "blocking": 324,
+        "both": 324,
+        "coarse": 123,
+        "trees": 309
+      },
+      "obstacles": {
+        "berries": 60,
+        "blocking": 255,
+        "both": 60,
+        "coarse": 60,
+        "trees": 60
+      },
+      "resource_totals": [
+        650,
+        848,
+        2034,
+        323,
+        3202,
+        2636,
+        507,
+        2976,
+        1723
+      ],
+      "seed": 17,
+      "teams": [
+        1,
+        1,
+        2
+      ],
+      "terrain_and_extras": "83ff52eb713ca66b643a156480d4fc369cbb047a14dc3f68f1e07d36d13cf155"
+    },
+    {
+      "nodes": {
+        "berries": 134,
+        "blocking": 320,
+        "both": 320,
+        "coarse": 119,
+        "trees": 305
+      },
+      "obstacles": {
+        "berries": 56,
+        "blocking": 251,
+        "both": 56,
+        "coarse": 56,
+        "trees": 56
+      },
+      "resource_totals": [
+        674,
+        905,
+        2059,
+        373,
+        3288,
+        3005,
+        492,
+        2911,
+        1532
+      ],
+      "seed": 63,
+      "teams": [
+        1,
+        1,
+        2
+      ],
+      "terrain_and_extras": "5e239c7b60885203f1a00546f7df20558ccec4c1a5af04b043efb8eeb7bfb062"
+    },
+    {
+      "nodes": {
+        "berries": 183,
+        "blocking": 431,
+        "both": 431,
+        "coarse": 163,
+        "trees": 411
+      },
+      "obstacles": {
+        "berries": 79,
+        "blocking": 339,
+        "both": 79,
+        "coarse": 79,
+        "trees": 79
+      },
+      "resource_totals": [
+        676,
+        966,
+        2056,
+        325,
+        3639,
+        2741,
+        506,
+        3179,
+        1725
+      ],
+      "seed": 11,
+      "teams": [
+        1,
+        1,
+        2,
+        2
+      ],
+      "terrain_and_extras": "6f942dcecd1a9d06c50a95ef833f9a907a5bcab07fc022fc30f48aa6e7be6b59"
+    },
+    {
+      "nodes": {
+        "berries": 181,
+        "blocking": 429,
+        "both": 429,
+        "coarse": 161,
+        "trees": 409
+      },
+      "obstacles": {
+        "berries": 77,
+        "blocking": 337,
+        "both": 77,
+        "coarse": 77,
+        "trees": 77
+      },
+      "resource_totals": [
+        650,
+        848,
+        2034,
+        323,
+        3202,
+        2636,
+        507,
+        2976,
+        1723
+      ],
+      "seed": 17,
+      "teams": [
+        1,
+        1,
+        2,
+        2
+      ],
+      "terrain_and_extras": "47be79817fd8ae73d0bd100e93962757544762a62ea5157bbbaa4c3b4f748b6d"
+    },
+    {
+      "nodes": {
+        "berries": 176,
+        "blocking": 424,
+        "both": 424,
+        "coarse": 156,
+        "trees": 404
+      },
+      "obstacles": {
+        "berries": 72,
+        "blocking": 332,
+        "both": 72,
+        "coarse": 72,
+        "trees": 72
+      },
+      "resource_totals": [
+        674,
+        905,
+        2059,
+        373,
+        3288,
+        3005,
+        492,
+        2911,
+        1532
+      ],
+      "seed": 63,
+      "teams": [
+        1,
+        1,
+        2,
+        2
+      ],
+      "terrain_and_extras": "56777fad897fd472951e94ff72612daac623df5ee4c48438864fed10be913668"
+    }
+  ],
+  "schema": "ab.host.site-audit.v1",
+  "scripts": {
+    "1": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "2": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d"
+  },
+  "seconds": 1200,
+  "seed": 11,
+  "thresholds": {
+    "isolated": true,
+    "rows": {
+      "berry": [
+        {
+          "count": 1,
+          "far": false,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "unavailable:object:1808"
+          ],
+          "visible": 1,
+          "wood": 0
+        },
+        {
+          "count": 2,
+          "far": false,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "unavailable:object:1808"
+          ],
+          "visible": 2,
+          "wood": 0
+        },
+        {
+          "count": 6,
+          "far": false,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "unavailable:object:1808"
+          ],
+          "visible": 6,
+          "wood": 0
+        }
+      ],
+      "forest": [
+        {
+          "count": 1,
+          "far": false,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 1,
+          "wood": 0
+        },
+        {
+          "count": 6,
+          "far": false,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 6,
+          "wood": 0
+        },
+        {
+          "count": 7,
+          "far": false,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 7,
+          "wood": 1
+        },
+        {
+          "count": 8,
+          "far": false,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 8,
+          "wood": 1
+        },
+        {
+          "count": 7,
+          "far": true,
+          "food": 0,
+          "last_food_count": 0,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 6,
+          "wood": 0
+        }
+      ],
+      "herd": [
+        {
+          "count": 1,
+          "far": false,
+          "food": 0,
+          "last_food_count": 1,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 1,
+          "wood": 0
+        },
+        {
+          "count": 2,
+          "far": false,
+          "food": 1,
+          "last_food_count": 2,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 2,
+          "wood": 0
+        },
+        {
+          "count": 6,
+          "far": false,
+          "food": 1,
+          "last_food_count": 6,
+          "supply": 840,
+          "tags": [
+            "point:unchecked-search-center",
+            "unavailable:object:1808"
+          ],
+          "visible": 6,
+          "wood": 0
+        }
+      ]
+    },
+    "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6"
+  },
+  "training_eligible": false,
+  "windows": {
+    "berries": {
+      "hits": {
+        "3869": 0,
+        "3877": 0,
+        "6150": 927,
+        "756": 8,
+        "888": 8
+      },
+      "input_digest": "0cd48c9665725c02476abbd727c31b1ebba901d3cf6728bedde4642dc8ebef55",
+      "peaks": {
+        "85": 0,
+        "90": 0,
+        "91": 0
+      },
+      "raw_sha256": "5881ee5ab41c3de1eda7e7d6b4a865bdc7750ca749e212b4e073c3e1da62f1bd",
+      "seats": {
+        "1": {
+          "built": {
+            "farm": 0,
+            "lumber_camp": 0,
+            "mill": 8,
+            "mining_camp": 2,
+            "range": 2
+          },
+          "delivered": [
+            2459,
+            1759,
+            485,
+            0
+          ],
+          "first": {
+            "build/lumber_camp": null,
+            "observed/archer": 2306,
+            "observed/lumber_camp": null,
+            "reached_age/2": 1816,
+            "train/archer": 2237
+          },
+          "helper": 118,
+          "pop": 35,
+          "tags": {
+            "cargo": 1,
+            "contact": 5,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 3,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 6,
+            "object": 3,
+            "order": 4,
+            "point": 2,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 164
+          },
+          "trained": {
+            "archer": 3,
+            "villager": 33
+          }
+        },
+        "2": {
+          "built": {
+            "farm": 4,
+            "lumber_camp": 4,
+            "mill": 1,
+            "mining_camp": 2,
+            "range": 1
+          },
+          "delivered": [
+            4118,
+            2284,
+            462,
+            195
+          ],
+          "first": {
+            "build/lumber_camp": 203,
+            "observed/archer": null,
+            "observed/lumber_camp": 272,
+            "reached_age/2": 1460,
+            "train/archer": null
+          },
+          "helper": 216,
+          "pop": 36,
+          "tags": {
+            "contact": 2,
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "farm": 1,
+            "group": 1,
+            "manager": 11,
+            "map": 1,
+            "market": 1,
+            "movement": 1,
+            "order": 1,
+            "placement": 1,
+            "player": 1,
+            "point": 4,
+            "private": 2,
+            "register": 1,
+            "resource": 5,
+            "threat": 1,
+            "unavailable": 205,
+            "unobserved": 1,
+            "victory": 2,
+            "walls": 1
+          },
+          "trained": {
+            "villager": 34
+          }
+        }
+      },
+      "session_digest": "b2027c525e4d473b6607d9b9055e62766b9761fbd2ef9e679645af95f15540d6"
+    },
+    "blocking": {
+      "hits": {
+        "3869": 53,
+        "3877": 0,
+        "6150": 949,
+        "756": 2,
+        "888": 2
+      },
+      "input_digest": "515c41993d52065b4b2a93037916d4cacd21176614b7b2fb3fdf66f96bdcc79e",
+      "peaks": {
+        "85": 0,
+        "90": 0,
+        "91": 0
+      },
+      "raw_sha256": "25399f29a2a4df6d7fc0ab0b945bb0e3c81fd7ba09923adcdc44f9f1331e6e43",
+      "seats": {
+        "1": {
+          "built": {
+            "farm": 10,
+            "lumber_camp": 2,
+            "mill": 2,
+            "mining_camp": 2,
+            "range": 2
+          },
+          "delivered": [
+            3105,
+            2584,
+            709,
+            0
+          ],
+          "first": {
+            "build/lumber_camp": 1001,
+            "observed/archer": 1836,
+            "observed/lumber_camp": 1076,
+            "reached_age/2": 1578,
+            "train/archer": 1767
+          },
+          "helper": 183,
+          "pop": 41,
+          "tags": {
+            "cargo": 1,
+            "contact": 6,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 3,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 6,
+            "object": 3,
+            "order": 3,
+            "point": 2,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 164
+          },
+          "trained": {
+            "archer": 10,
+            "villager": 37
+          }
+        },
+        "2": {
+          "built": {
+            "farm": 5,
+            "lumber_camp": 7,
+            "mill": 1,
+            "mining_camp": 2,
+            "range": 0
+          },
+          "delivered": [
+            4180,
+            2651,
+            482,
+            130
+          ],
+          "first": {
+            "build/lumber_camp": 203,
+            "observed/archer": null,
+            "observed/lumber_camp": 272,
+            "reached_age/2": 1460,
+            "train/archer": null
+          },
+          "helper": 257,
+          "pop": 33,
+          "tags": {
+            "contact": 2,
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "farm": 1,
+            "group": 1,
+            "manager": 10,
+            "map": 1,
+            "market": 1,
+            "movement": 1,
+            "order": 1,
+            "placement": 1,
+            "player": 1,
+            "point": 4,
+            "private": 2,
+            "register": 1,
+            "resource": 5,
+            "threat": 1,
+            "unavailable": 210,
+            "unobserved": 1,
+            "victory": 2,
+            "walls": 1
+          },
+          "trained": {
+            "villager": 34
+          }
+        }
+      },
+      "session_digest": "78ee21f9e05d726192dcced6d001a089ae547269a7a3b905bc330374e7ab538a"
+    },
+    "both": {
+      "hits": {
+        "3869": 48,
+        "3877": 0,
+        "6150": 937,
+        "756": 1,
+        "888": 1
+      },
+      "input_digest": "8f918b0ae74b110a88e86e1317dbe0e98447880c496bcaece2eb1629896718dd",
+      "peaks": {
+        "85": 0,
+        "90": 0,
+        "91": 0
+      },
+      "raw_sha256": "da81d0c03da74ae307b50ed6d02531c7ca70806b754d1b49f54f51185c6f9438",
+      "seats": {
+        "1": {
+          "built": {
+            "farm": 10,
+            "lumber_camp": 2,
+            "mill": 1,
+            "mining_camp": 1,
+            "range": 2
+          },
+          "delivered": [
+            3260,
+            2775,
+            1095,
+            0
+          ],
+          "first": {
+            "build/lumber_camp": 723,
+            "observed/archer": 1724,
+            "observed/lumber_camp": 764,
+            "reached_age/2": 1526,
+            "train/archer": 1655
+          },
+          "helper": 178,
+          "pop": 57,
+          "tags": {
+            "cargo": 1,
+            "contact": 6,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "labor": 1,
+            "manager": 3,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 7,
+            "object": 2,
+            "order": 5,
+            "point": 3,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 165
+          },
+          "trained": {
+            "archer": 19,
+            "villager": 36
+          }
+        },
+        "2": {
+          "built": {
+            "farm": 5,
+            "lumber_camp": 2,
+            "mill": 1,
+            "mining_camp": 1,
+            "range": 1
+          },
+          "delivered": [
+            4122,
+            1964,
+            318,
+            260
+          ],
+          "first": {
+            "build/lumber_camp": 203,
+            "observed/archer": null,
+            "observed/lumber_camp": 272,
+            "reached_age/2": 1460,
+            "train/archer": null
+          },
+          "helper": 214,
+          "pop": 40,
+          "tags": {
+            "contact": 2,
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "farm": 1,
+            "group": 1,
+            "manager": 11,
+            "map": 1,
+            "market": 1,
+            "movement": 1,
+            "object": 2,
+            "order": 1,
+            "placement": 1,
+            "player": 1,
+            "point": 3,
+            "private": 2,
+            "register": 1,
+            "resource": 5,
+            "threat": 1,
+            "unavailable": 212,
+            "unobserved": 1,
+            "victory": 2,
+            "walls": 1
+          },
+          "trained": {
+            "skirmisher": 5,
+            "villager": 33
+          }
+        }
+      },
+      "session_digest": "d9ede0961111badfe100b55508c779a511e3ce6471968910e99081ad027063e5"
+    },
+    "coarse": {
+      "hits": {
+        "3869": 0,
+        "3877": 0,
+        "6150": 964,
+        "756": 7,
+        "888": 7
+      },
+      "input_digest": "e5d0696fe94cb2fa7bf01ccdd0f03cb132a4bb50e4b53ef298d182714f111c82",
+      "peaks": {
+        "85": 0,
+        "90": 0,
+        "91": 0
+      },
+      "raw_sha256": "39baf3f85ab6d9c16d593b33cac1dd557c600e5957a82de20792fe4d1c2d9c9d",
+      "seats": {
+        "1": {
+          "built": {
+            "farm": 0,
+            "lumber_camp": 0,
+            "mill": 7,
+            "mining_camp": 2,
+            "range": 2
+          },
+          "delivered": [
+            2496,
+            1657,
+            522,
+            0
+          ],
+          "first": {
+            "build/lumber_camp": null,
+            "observed/archer": 2294,
+            "observed/lumber_camp": null,
+            "reached_age/2": 1746,
+            "train/archer": 2225
+          },
+          "helper": 85,
+          "pop": 40,
+          "tags": {
+            "cargo": 1,
+            "contact": 5,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 3,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 6,
+            "object": 3,
+            "order": 4,
+            "point": 3,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 164
+          },
+          "trained": {
+            "archer": 2,
+            "villager": 34
+          }
+        },
+        "2": {
+          "built": {
+            "farm": 4,
+            "lumber_camp": 2,
+            "mill": 1,
+            "mining_camp": 1,
+            "range": 1
+          },
+          "delivered": [
+            3501,
+            1863,
+            571,
+            52
+          ],
+          "first": {
+            "build/lumber_camp": 203,
+            "observed/archer": null,
+            "observed/lumber_camp": 272,
+            "reached_age/2": 1560,
+            "train/archer": null
+          },
+          "helper": 334,
+          "pop": 34,
+          "tags": {
+            "cargo": 1,
+            "contact": 2,
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "farm": 1,
+            "group": 1,
+            "manager": 10,
+            "map": 1,
+            "movement": 1,
+            "order": 1,
+            "placement": 1,
+            "player": 1,
+            "point": 3,
+            "private": 2,
+            "register": 1,
+            "resource": 5,
+            "threat": 1,
+            "unavailable": 206,
+            "unobserved": 1,
+            "victory": 2,
+            "walls": 1
+          },
+          "trained": {
+            "spearman": 1,
+            "villager": 31
+          }
+        }
+      },
+      "session_digest": "a56588403f6edb838b3a57f4cbcef731d45a2a0cf12876ab4fe590f1fcd535aa"
+    },
+    "trees": {
+      "hits": {
+        "3869": 51,
+        "3877": 0,
+        "6150": 880,
+        "756": 1,
+        "888": 1
+      },
+      "input_digest": "e3d6070636dd9bbf40cb605e82e9ad254666ac95558b6dd251677b0011c1959d",
+      "peaks": {
+        "85": 0,
+        "90": 0,
+        "91": 0
+      },
+      "raw_sha256": "50430dac05d9722b04b482ce3c29431a51ceadd61f103fd325bd6a24ec218836",
+      "seats": {
+        "1": {
+          "built": {
+            "farm": 11,
+            "lumber_camp": 2,
+            "mill": 1,
+            "mining_camp": 1,
+            "range": 2
+          },
+          "delivered": [
+            3276,
+            2790,
+            988,
+            20
+          ],
+          "first": {
+            "build/lumber_camp": 751,
+            "observed/archer": 1658,
+            "observed/lumber_camp": 800,
+            "reached_age/2": 1436,
+            "train/archer": 1589
+          },
+          "helper": 188,
+          "pop": 57,
+          "tags": {
+            "cargo": 1,
+            "contact": 5,
+            "count": 1,
+            "effect": 1,
+            "exploration": 1,
+            "manager": 3,
+            "map": 1,
+            "math": 1,
+            "movement": 1,
+            "node": 9,
+            "object": 3,
+            "order": 4,
+            "point": 3,
+            "private": 4,
+            "resource": 5,
+            "type-data": 4,
+            "unavailable": 165
+          },
+          "trained": {
+            "archer": 17,
+            "villager": 36
+          }
+        },
+        "2": {
+          "built": {
+            "farm": 4,
+            "lumber_camp": 6,
+            "mill": 1,
+            "mining_camp": 1,
+            "range": 1
+          },
+          "delivered": [
+            4184,
+            2451,
+            658,
+            104
+          ],
+          "first": {
+            "build/lumber_camp": 203,
+            "observed/archer": null,
+            "observed/lumber_camp": 272,
+            "reached_age/2": 1410,
+            "train/archer": null
+          },
+          "helper": 217,
+          "pop": 39,
+          "tags": {
+            "contact": 2,
+            "count": 1,
+            "events": 1,
+            "exploration": 1,
+            "farm": 1,
+            "group": 1,
+            "manager": 11,
+            "map": 1,
+            "market": 1,
+            "movement": 1,
+            "order": 1,
+            "placement": 1,
+            "player": 1,
+            "point": 3,
+            "private": 2,
+            "register": 1,
+            "resource": 5,
+            "threat": 1,
+            "unavailable": 208,
+            "unobserved": 1,
+            "victory": 2,
+            "walls": 1
+          },
+          "trained": {
+            "villager": 36
+          }
+        }
+      },
+      "session_digest": "99c8e05caa61a6fd961014f0f4ad101e52db7242b9382029d9801a40c06b9369"
+    }
+  }
+}
