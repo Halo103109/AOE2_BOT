@@ -43,12 +43,14 @@ def profile(home):
     return Catalog(rules, index), book
 
 
-def run(script, cfg, catalog, book, *, seconds=DURATION, auto_gather=True):
+def run(script, cfg, catalog, book, *, seconds=DURATION, auto_gather=True, seed=11, between_scans=False):
     from sim.per.host import inspect
     from sim.per.host_probe import probe
     from sim.per.host_services import Services
-    args = dict(config=cfg, seed=11, seat=1, civ="britons", every=2, catalog=catalog, book=book)
+    args = dict(config=cfg, seed=seed, seat=1, civ="britons", every=2, catalog=catalog, book=book)
     strict = probe(script, **args)
+    if between_scans:
+        args["between_scans"] = True
     result = probe(script, seconds=seconds, allow_approximate=True, auto_gather=auto_gather, **args)
     result["approximations"] = dict(Counter(tag.split(":")[0] for tag in result["approximations"]))
     result["strict_first_stop"] = strict.get("error")

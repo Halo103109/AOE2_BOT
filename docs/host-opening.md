@@ -37,6 +37,21 @@
 - 此次修正了资源可见时刻被误读为农田标记、筛选状态和列表混用、脚本主动指令被辅助分配覆盖等问题。Core 和 K 的命令摘要仍相同。K 的 193 次 XS 调用不代表产生 193 个策略决策。
 - Immortal 在 1,014 个工人采样中有 902 个在移动。首个严格停止处在本地对象搜索 958。此场景仅有公共畜群食物点，无法验证找羊、赶羊和吃羊。停在这里和后续没有食物入库同时存在，因果关系要用对照确认。
 
+## Immortal 的食物为什么没有入库
+
+使用 [模拟器 991eef2](https://github.com/Halo103109/AOE2_sim/tree/991eef23ed1185f500877bcb6ccee1b379f12086) 和[八个对照样本](../experiments/teachers/host-labor.json)。对每个种子分别开关可控牲畜和扫描之间的空闲派工。180 秒、181 次脚本扫描、初始库存、脚本、参数档和地形设定保持不变。八组均允许近似服务与扫描末派工。每次观察只有一个主动席位。
+
+| 可控牲畜 | 扫描间派工 | 种子 11 食物入库 | 种子 29 食物入库 | 两个种子完工村民 | 两个种子扫描间派工次数 |
+| --- | --- | ---: | ---: | --- | --- |
+| 关 | 关 | 0 | 0 | 4 / 4 | 0 / 0 |
+| 开 | 关 | 0 | 0 | 4 / 4 | 0 / 0 |
+| 关 | 开 | 35 | 101 | 4 / 5 | 3 / 5 |
+| 开 | 开 | 133 | 143 | 6 / 6 | 4 / 4 |
+
+Immortal 在可控场景中向牲畜发出两次移动命令。两个开关一起打开时，本席开始处理一处畜群，采到 141 和 145 食物，分别有 8 和 2 食物尚未入库。只开扫描间派工时，种子 11 有 52 单位来自狩猎点，不能把所有差值归给羊。**直接采集与扫描末辅助采集的命令数都是 0。** 新派工只在上次脚本明确设置正分配比例、工人已空闲且未带货时执行。派工次数和交付量分列。
+
+这是调度敏感性检查。一个聚合食物点只对应一只可控动物，移动速度 0.7 格每秒、控制半径 7 格为试验设定。尚未复现实机畜群密度、原生管理器调度和精确坐标语义。严格模式的首次停止处从 3615 的牲畜搜索移到 3627 的对象 991 查询。没有以试验数据认定其中一组等价实机，也没有调整 AI 脚本或恢复训练。
+
 ## 靶场，核对是谁下令
 
 固定 [模拟器 226891f](https://github.com/Halo103109/AOE2_sim/tree/226891f6bf1bea9d8dd94f6b3839bd64609668ce)、0.7.4 J2 和 0.7.5 K。详见[结果](../experiments/teachers/host-k.json)和[验证工具](../tools/host_k_check.py)。先核对两个归档的摘要，反向撤销 K 对 PER 的附加段后必须恢复到 J2 原字节。
@@ -61,7 +76,7 @@
 
 ## 复现
 
-使用可信的 AOE2_sim 检出目录。以下命令在 AOE2_BOT 根目录执行。32 秒与靶场检查均可在 226891f 复现。180 秒检查使用 01f6bad，另需本地 `build/sim-data/catalog-v1` 和 `work-v1`。可传入 `--profiles` 更改根目录。调整游戏和本机文件路径。没有官方文件时用多个 `--sample` 指定已有输入。归档未随公开仓库分发。
+使用可信的 AOE2_sim 检出目录。以下命令在 AOE2_BOT 根目录执行。32 秒与靶场检查均可在 226891f 复现。180 秒检查使用 01f6bad，另需本地 `build/sim-data/catalog-v1` 和 `work-v1`。派工对照用 991eef2。可传入 `--profiles` 更改根目录。调整游戏和本机文件路径。没有官方文件时用多个 `--sample` 指定已有输入。归档未随公开仓库分发。
 
 ```powershell
 py -3.11 -B -E -S -X utf8 -m tools.host_opening_check --sim ../AOE2_sim --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
@@ -70,7 +85,8 @@ py -3.11 -B -E -S -X utf8 -m tools.host_k_check --sim ../AOE2_sim --releases bui
 py -3.11 -B -E -S -X utf8 -m tools.host_k_check --sim ../AOE2_sim --releases build/releases --model data/training/ab-net-075-v1/model.json --session data/matches/20261222T145903763974Z-ab-net-075-frames-08faee4478/result.json --check
 py -3.11 -B -E -S -X utf8 -m tools.host_world_check --sim ../AOE2_sim --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
 py -3.11 -B -E -S -X utf8 -m tools.host_world_check --sim ../AOE2_sim --sample mirror010f --seconds 60 --no-helper
-py -3.11 -B -E -S -X utf8 -m unittest tests.test_host_opening_check tests.test_host_world_check
+py -3.11 -B -E -S -X utf8 -m tools.host_labor_check --sim ../AOE2_sim --check
+py -3.11 -B -E -S -X utf8 -m unittest tests.test_host_opening_check tests.test_host_world_check tests.test_host_labor_check
 ```
 
 ## 后续验收

@@ -1,0 +1,436 @@
+{
+  "livestock": {
+    "capture_radius": 7,
+    "speed": 0.7
+  },
+  "samples": {
+    "11/baseline": {
+      "accepted": {
+        "build/house": 3,
+        "cancel_build": 1,
+        "move": 158,
+        "research/loom": 1,
+        "train/villager": 4
+      },
+      "between_scans": false,
+      "blocked": {
+        "empty_selection": 404,
+        "no_eligible_direct_order": 30
+      },
+      "collected_food": 0,
+      "delivered_food": 0,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        0,
+        148,
+        50,
+        150
+      ],
+      "finished_villagers": 4,
+      "harvest_drawn_by_source": {},
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "ok": true,
+      "opening_digest": "f36f45262688cefc48d87330085b95c1cad92e67e1c9895f625eda1f29b83af2",
+      "order_digest": "1b55ef0f2cc0c9917af4af4bebcb4b27ead07caee7c8a02988ab50a059765345",
+      "rejected": {},
+      "report_sha256": "52f5acf842d93e2d1ba896f9613ac5a4406775a2954d6b6d867c6ac96783201c",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 11,
+      "steps": 3352496,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49425 #3615 up-find-local: approximate service required: unavailable:object:958",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 52,
+        "idle": 60,
+        "move": 902
+      }
+    },
+    "11/both": {
+      "accepted": {
+        "build/house": 3,
+        "cancel_build": 1,
+        "drop": 2,
+        "manager/gather": 4,
+        "move": 118,
+        "research/loom": 1,
+        "train/villager": 6
+      },
+      "between_scans": true,
+      "blocked": {
+        "empty_selection": 405,
+        "no_eligible_direct_order": 15
+      },
+      "collected_food": 141,
+      "delivered_food": 133,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        33,
+        148,
+        50,
+        150
+      ],
+      "finished_villagers": 6,
+      "harvest_drawn_by_source": {
+        "herd": 141
+      },
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "livestock_orders": {
+        "move": 2
+      },
+      "livestock_prepared": 1,
+      "ok": true,
+      "opening_digest": "aa11ccb1971e2e05c483d9087f47ccb75f1d4ca90b26ece12a687b22a8290958",
+      "order_digest": "84de4978db72f1c43263850e7d7fd0c0aa9a4b8d244ff5435e11b5823a1a38ea",
+      "rejected": {},
+      "report_sha256": "168a409ca22c6ee9f18cad2bd8c743b4944642b7457c55e3c8f7b2152ce2d017",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 11,
+      "steps": 3384760,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49548 #3627 up-get-fact: approximate service required: unavailable:object:991",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 52,
+        "gather": 371,
+        "idle": 17,
+        "move": 608
+      }
+    },
+    "11/herd": {
+      "accepted": {
+        "build/house": 2,
+        "move": 122,
+        "research/loom": 1,
+        "train/villager": 4
+      },
+      "between_scans": false,
+      "blocked": {
+        "empty_selection": 622,
+        "no_eligible_direct_order": 19
+      },
+      "collected_food": 0,
+      "delivered_food": 0,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        0,
+        150,
+        50,
+        150
+      ],
+      "finished_villagers": 4,
+      "harvest_drawn_by_source": {},
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "livestock_orders": {
+        "move": 2
+      },
+      "livestock_prepared": 0,
+      "ok": true,
+      "opening_digest": "aa11ccb1971e2e05c483d9087f47ccb75f1d4ca90b26ece12a687b22a8290958",
+      "order_digest": "90fae00907aee61d8e6eeab0668f1be46c57eb1707fb5d77ab0abdd285781c63",
+      "rejected": {},
+      "report_sha256": "e5af745821ea8c3b879ed3ba7470a92b84e539391404820704c9c4a2b7ffc6f2",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 11,
+      "steps": 3794110,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49548 #3627 up-get-fact: approximate service required: unavailable:object:991",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 50,
+        "idle": 35,
+        "move": 929
+      }
+    },
+    "11/interval": {
+      "accepted": {
+        "build/house": 2,
+        "manager/gather": 3,
+        "move": 203,
+        "research/loom": 1,
+        "train/villager": 4
+      },
+      "between_scans": true,
+      "blocked": {
+        "empty_selection": 398,
+        "no_eligible_direct_order": 54
+      },
+      "collected_food": 54,
+      "delivered_food": 35,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        35,
+        150,
+        50,
+        150
+      ],
+      "finished_villagers": 4,
+      "harvest_drawn_by_source": {
+        "herd": 2,
+        "hunt": 52
+      },
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "ok": true,
+      "opening_digest": "f36f45262688cefc48d87330085b95c1cad92e67e1c9895f625eda1f29b83af2",
+      "order_digest": "da7ef1b86bb460fb7a862371df15d60d9523a2bf998e5db555c9114e214b26c9",
+      "rejected": {},
+      "report_sha256": "f33227f528239859ad4aa23c93c092660ceb3efe9f5350366f6f7dc522024ddf",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 11,
+      "steps": 3328372,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49425 #3615 up-find-local: approximate service required: unavailable:object:958",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 50,
+        "gather": 162,
+        "idle": 106,
+        "move": 696
+      }
+    },
+    "29/baseline": {
+      "accepted": {
+        "build/house": 3,
+        "cancel_build": 1,
+        "move": 150,
+        "research/loom": 1,
+        "train/villager": 4
+      },
+      "between_scans": false,
+      "blocked": {
+        "empty_selection": 404,
+        "no_eligible_direct_order": 26
+      },
+      "collected_food": 0,
+      "delivered_food": 0,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        0,
+        142,
+        50,
+        150
+      ],
+      "finished_villagers": 4,
+      "harvest_drawn_by_source": {},
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "ok": true,
+      "opening_digest": "f36f45262688cefc48d87330085b95c1cad92e67e1c9895f625eda1f29b83af2",
+      "order_digest": "032db143f19d9c60033dadb3c127e85b39cf405565e3607965aa7544bae3c147",
+      "rejected": {},
+      "report_sha256": "aae8d126be384ab369fc4ddccf6497ad33666d901a32dc484c2a478935a32eb7",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 29,
+      "steps": 3243295,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49425 #3615 up-find-local: approximate service required: unavailable:object:958",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 59,
+        "idle": 51,
+        "move": 904
+      }
+    },
+    "29/both": {
+      "accepted": {
+        "build/house": 3,
+        "cancel_build": 1,
+        "drop": 3,
+        "manager/gather": 4,
+        "move": 132,
+        "research/loom": 1,
+        "train/villager": 6
+      },
+      "between_scans": true,
+      "blocked": {
+        "empty_selection": 405,
+        "no_eligible_direct_order": 17
+      },
+      "collected_food": 145,
+      "delivered_food": 143,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        43,
+        142,
+        50,
+        150
+      ],
+      "finished_villagers": 6,
+      "harvest_drawn_by_source": {
+        "herd": 145
+      },
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "livestock_orders": {
+        "move": 2
+      },
+      "livestock_prepared": 1,
+      "ok": true,
+      "opening_digest": "aa11ccb1971e2e05c483d9087f47ccb75f1d4ca90b26ece12a687b22a8290958",
+      "order_digest": "4438b38a0ba99b7883755b1fba1add45585870000a0ad499762d08948d1649ef",
+      "rejected": {},
+      "report_sha256": "c3dbe7c5f6fd836b5b3653380d5ee7b62b570b67a8e4d646366715b8eb12234e",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 29,
+      "steps": 3246148,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49548 #3627 up-get-fact: approximate service required: unavailable:object:991",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 59,
+        "gather": 401,
+        "idle": 30,
+        "move": 576
+      }
+    },
+    "29/herd": {
+      "accepted": {
+        "build/house": 2,
+        "move": 147,
+        "research/loom": 1,
+        "train/villager": 4
+      },
+      "between_scans": false,
+      "blocked": {
+        "empty_selection": 622,
+        "no_eligible_direct_order": 30
+      },
+      "collected_food": 0,
+      "delivered_food": 0,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        0,
+        150,
+        50,
+        150
+      ],
+      "finished_villagers": 4,
+      "harvest_drawn_by_source": {},
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "livestock_orders": {
+        "move": 2
+      },
+      "livestock_prepared": 0,
+      "ok": true,
+      "opening_digest": "aa11ccb1971e2e05c483d9087f47ccb75f1d4ca90b26ece12a687b22a8290958",
+      "order_digest": "2f22cc0fb7a25feef43815479782130b8ef337d3e004e71292887603fcae7e02",
+      "rejected": {},
+      "report_sha256": "9dc532bc622196f13a191673c8a7704e404695df1ee3be686069e3f6d6d3a7b1",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 29,
+      "steps": 3244042,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49548 #3627 up-get-fact: approximate service required: unavailable:object:991",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 50,
+        "idle": 59,
+        "move": 905
+      }
+    },
+    "29/interval": {
+      "accepted": {
+        "build/house": 3,
+        "cancel_build": 1,
+        "drop": 6,
+        "manager/gather": 5,
+        "move": 122,
+        "research/loom": 1,
+        "train/villager": 6
+      },
+      "between_scans": true,
+      "blocked": {
+        "empty_selection": 404,
+        "no_eligible_direct_order": 15
+      },
+      "collected_food": 120,
+      "delivered_food": 101,
+      "digest": "d846f093929ed563a6e26b38b850344d386ae5212a84f4c43bea430315f34dcd",
+      "end_tick": 360,
+      "engine_rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+      "final_stock": [
+        1,
+        142,
+        50,
+        150
+      ],
+      "finished_villagers": 5,
+      "harvest_drawn_by_source": {
+        "herd": 120
+      },
+      "initial_stock": [
+        200,
+        200,
+        100,
+        150
+      ],
+      "ok": true,
+      "opening_digest": "f36f45262688cefc48d87330085b95c1cad92e67e1c9895f625eda1f29b83af2",
+      "order_digest": "a76e20343b8d48a01a770029157ea5e1d601b16240df58697d062a91d9310465",
+      "rejected": {},
+      "report_sha256": "8fb52ba427ddfb16e56fea014a1d88b8fb8d4b2824b457758bff1bb94126a983",
+      "scans": 181,
+      "seconds": 180,
+      "seed": 29,
+      "steps": 3244440,
+      "strict_first_stop": "Immortal/v0.10f/Immortal v0d10f.per:49425 #3615 up-find-local: approximate service required: unavailable:object:958",
+      "training_eligible": false,
+      "worker_observations": {
+        "finish": 59,
+        "gather": 349,
+        "idle": 24,
+        "move": 609
+      }
+    }
+  },
+  "samples_sha256": "62f56c67387d9c6032a8ad93ce472dfa11e33764d0d95d6b34a277ef926ab05f",
+  "schema": "ab.host.labor.v1",
+  "script": "mirror010f"
+}
