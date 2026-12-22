@@ -166,19 +166,26 @@ class Experiment:
         root = self._round(step)/'reward-review'
         live = result['model']
         pool = self.study.pool(dict(behavior=initial, candidate=live))
-        jobs = list(games.schedule(self.p['cases'], self.study.seeds[f'audit-{step}'],
-                    ['candidate', 'behavior'], self.p['known'], salt=self.p['salt'],
-                    split='dev', stage='audit'))
+        jobs = self.study.audit_jobs(step)
         rows = self._record(root, pool, jobs)
         league.verify(pool, jobs, rows)
         pairs = {}
         for s in rows:
             pairs.setdefault(s['job']['pair'], {})[s['job']['subject']] = s
         summary = league._paired(pairs, 'candidate', 'behavior', self.study.limits)
+        baseline = league._paired(pairs, 'candidate', 'base', self.study.limits)
         blockers, checks = [], []
         tests = [row['candidate']['subject'] for row in pairs.values()]
-        if not any(s['changes'] for s in tests):
+        # Greedy actions can stay the same across one small PPO update.
+        # Check authority against the unchanged bottom, not the previous weights.
+        if not summary['effect']['accepted_changed']:
+            checks.append('unchanged-greedy-orders')
+        if not any(s['opportunities'] for s in tests):
+            checks.append('no-production-opportunity')
+        elif baseline['effect']['pairs'] != len(pairs) or not baseline['effect']['accepted_changed']:
             blockers.append('no-effective-orders')
+        elif not self.p['settings']['tactics'] and not baseline['effect']['production_changed']:
+            blockers.append('no-production-difference')
         if result['kl_stop']:
             blockers.append('policy-shift')
         if any(s['no_production'] for s in tests):
@@ -189,7 +196,8 @@ class Experiment:
             checks.append('missing-situations')
         if not summary['reward']['noninferior']:
             checks.append('inspect-case-regressions')
-        audit = dict(update=step, observed=summary, reward=REWARD, behavior=digest(initial),
+        audit = dict(update=step, observed=summary, versus_base=baseline,
+                     reward=REWARD, behavior=digest(initial),
                      candidate=digest(live), curve=result['curve'], hold=blockers, investigate=checks,
                      decision='stop' if blockers else 'keep-frozen-reward',
                      rationale='No training reward changes after opening the development results.',
@@ -212,18 +220,13 @@ class Experiment:
                     'previous update held or changed')
         initial = previous['model'] if previous else imitation
         actors = dict(behavior=initial)
-        opponents = list(self.p['known'])+['behavior']
-        if previous and step % self.p['policy']['replay_period'] == 0:
+        opponents = self.study.policy_opponents(step)
+        if 'imitation' in opponents:
             actors['imitation'] = imitation
-            opponents.append('imitation')
-            if step > 2:
-                actors['historical'] = read(self._round(step-2)/'fit'/'final.json.gz')['model']
-                opponents.append('historical')
-        if self.study.incumbent:
-            opponents.append('incumbent')
+        if 'historical' in opponents:
+            actors['historical'] = read(self._round(step-2)/'fit'/'final.json.gz')['model']
         pool = self.study.pool(actors)
-        jobs = list(games.schedule(self.p['cases'], self.study.seeds[f'update-{step}'],
-                    ['behavior'], opponents, salt=self.p['salt'], split='train', stage='ppo'))
+        jobs = self.study.policy_jobs(step)
         opts = self.p['settings']
         rows = self._record(root, pool, jobs, tasks=('ppo',), stream=step, lam=opts['lam'], gamma=opts['gamma'])
         ds = shards.build(root, 'ppo', rows, reference=self.study.reference, engine=pool.engine,

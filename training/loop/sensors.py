@@ -5,14 +5,19 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from math import dist, hypot
 
+from . import mechanics
 from .actions import LINES
 from .observation import BOWS, FIELDS, HORSE, SCREENS
 from .protocol import require
 from .geography import topology
-from .representation import (CHANNELS, GRID, LAGS, RESOURCES, SCHEMA_ID, TABLES, row)
+from .representation import (CHANNELS, GRID, LAGS, MODULES, RESOURCES, SCHEMA_ID, TABLES, row)
 
 SIEGE = {'ram', 'battering_ram', 'mangonel', 'onager', 'trebuchet', 'bombard_cannon'}
 NODATA = ('', '')
+BARRIERS = {'wall', 'fortified_wall', 'palisade', 'gate', 'palisade_gate'}
+PRIOR = {'prior_sight': 'approximate_own_sight', 'prior_hostile_army': 'hostile_army',
+         'prior_hostile_ships': 'hostile_ships', 'prior_own_army': 'own_army',
+         'prior_own_ships': 'own_ships', 'prior_hostile_fire': 'hostile_fire_reach'}
 
 
 def _sum_cost(items):
@@ -86,10 +91,56 @@ def _map(terrain):
     return water, add, result
 
 
-def timeline(history, view, feature, previous, labels):
+def _trend(view, units, queue, types, workers, flows, supply, threats, feedback, transition):
+    our = [(u, t) for u, t, k, _ in units if k == view.owner]
+    seen = [(u, t) for u, t, k, live in units if live and k != view.owner and k not in view.allies]
+    fleet = [(u, t) for u, t in our if t.medium == 'water' and _soldier(t) and not u.inside]
+    ports = [u.pos for u, _ in our if u.kind == 'dock']
+
+    def army_cost(items):
+        return sum(sum(t.cost) for u, t in items if u.finished and _soldier(t))
+
+    return [*(workers[k] for k in RESOURCES), *flows, *(supply[k] for k in RESOURCES),
+            len(ports), sum(u.kind == 'dock' for u, _ in seen), len(fleet),
+            sum(t.medium == 'water' and _soldier(t) for _, t in seen),
+            sum(t.medium == 'water' and bool(t.gathers) for _, t in our),
+            sum(bool(t.transport) for _, t in our), sum(bool(threats(u.pos)) for u, _ in fleet),
+            sum(bool(threats(p)) for p in ports),
+            sum(t.medium == 'land' and _soldier(t) and any(dist(u.pos, p) <= 12 for p in ports)
+                for u, t in seen),
+            sum(u.kind in BARRIERS for u, _ in our), sum(u.kind in BARRIERS for u, _ in seen),
+            sum(not visible and k not in view.allies and k != view.owner and u.kind in BARRIERS
+                for u, _, k, visible in units),
+            sum(_siege(t) for _, t in our), sum(_siege(t) for _, t in seen),
+            sum(_fort(t) for _, t in our), sum(_fort(t) for _, t in seen),
+            sum(u.hp < t.hp for u, t in our), sum(u.hp < t.hp for u, t in seen),
+            sum(not u.finished for u, _ in our),
+            sum(n for k, n in queue.items() if k in types and _soldier(types[k])),
+            sum(n for k, n in queue.items() if k not in types),
+            army_cost(our), army_cost(seen), len(view.building_workers), transition,
+            *(feedback[i] for i in (4, 7, 6, 8, 2))]
+
+
+def timeline(history, view, feature, previous, labels, trends, layers):
     """At most one frame at each elapsed-time landmark. Never pad with future frames."""
     rows = []
-    current = (view.tick, feature, labels[previous] if previous >= 0 else NODATA)
+    # Only snapshots at this seat's previous decisions. Never store the
+    # derived maps in the history, which would make stale contacts immortal.
+    samples = {k: layers[CHANNELS.index(src)] for k, src in PRIOR.items()}
+    current = (view.tick, feature, labels[previous] if previous >= 0 else NODATA, trends,
+               samples, view.owner)
+    last = -1
+    for at, _, _, _, maps, owner in history:
+        require(last < at < view.tick and owner == view.owner, 'unmatched history')
+        last = at
+        age = (view.tick-at)/view.hz
+        if age > max(LAGS):
+            continue
+        for name, values in maps.items():
+            target = layers[CHANNELS.index(name)]
+            for i, v in enumerate(values):
+                if v:
+                    target[i] = max(target[i], round(v/(1+age/120), 6))
     full = history+[current]
     cursor = -1
     for lag in LAGS:
@@ -100,9 +151,10 @@ def timeline(history, view, feature, previous, labels):
         if ix is None:
             continue
         cursor = ix
-        at, f, tags = full[ix]
+        at, f, tags, trends, _, _ = full[ix]
         values = [v for v, name in zip(f, FIELDS, strict=True) if name != 'previous_action']
-        rows.append(row('history', [(view.tick-at)/view.hz, *values], tags))
+        if view.tick-at <= max(LAGS)*view.hz:
+            rows.append(row('history', [(view.tick-at)/view.hz, *values, *trends], tags))
     return rows, current
 
 
@@ -157,11 +209,12 @@ def _objectives(view, w, h, add, dest):
 
 def _catalog(view, profile, live, queue, room, tables):
     from sim.rules import prerequisites, producers
-    types, techs, _, _, aliases, disabled = profile
+    types, techs, _, supplies, aliases, disabled = profile
     blocked = set(view.disabled) | set(disabled)
     own = Counter(u.kind for u in live)
     free = {u.kind for u in live if not u.queue and not u.inside}
     complete = set(own) | set(view.techs)
+    tables['dependencies'] = mechanics.dependencies(view, profile, own, queue, free)
     for key, group in [('technology', techs), ('lines', types)]:
         for name in sorted(group):
             t = group[name]
@@ -174,16 +227,22 @@ def _catalog(view, profile, live, queue, room, tables):
                     t.new_age, t.age, t.seconds, len(t.changes)+len(t.effects), len(t.upgrades),
                     *t.cost], [name, t.producer]))
             else:
+                resource, amount = supplies.get(name, ('', 0))
                 tables[key].append(row(key, [*shared, room >= t.pop, own[name], queue[name],
                     sum(own[n] for n in prod), t.age, t.seconds, t.pop, t.housing, bool(t.gathers),
                     bool(t.footprint), t.medium == 'water', t.speed, t.hp, t.attack, t.reload,
                     t.reach, t.minimum, t.windup, t.shots, t.projectile, t.accuracy, t.pierce,
-                    t.armor, t.shield, _siege(t), t.transport, t.garrison, *t.cost],
-                    [name, t.group, t.producer, aliases.get(name, '')]))
+                    t.armor, t.shield, _siege(t), t.transport, t.garrison, *t.cost,
+                    t.capacity, t.work_multiplier, *(k in t.accepts for k in RESOURCES),
+                    *(k in t.gathers for k in RESOURCES), amount, t.sight, t.footprint,
+                    t.radius, t.needs_crew, len(t.requires), t.min_required if t.requires_any else 0],
+                    [name, t.group, t.producer, aliases.get(name, ''), resource]))
+    return own
 
 
-def _options(view, profile, menu, pos, contacts, public_types, threats, w, h):
+def _options(view, profile, menu, pos, contacts, public_types, threats, w, h, impact, own):
     types, techs = profile[:2]
+    compare = mechanics.counters(types, public_types, view)
 
     def item(o):
         if o.verb == 'research':
@@ -226,13 +285,14 @@ def _options(view, profile, menu, pos, contacts, public_types, threats, w, h):
             dist(pos[actor.actor], point) if actor else 0, threats(point) if point else 0,
             bool(order), *_xy(origin, w, h), getattr(named, 'seconds', 0), getattr(named, 'new_age', 0),
             getattr(named, 'transport', 0), getattr(named, 'attack', 0), getattr(named, 'reach', 0),
-            getattr(named, 'windup', 0), len({o.actor for o in selected}), *cost, *delta, *remain],
+            getattr(named, 'windup', 0), len({o.actor for o in selected}), *cost, *delta, *remain,
+            *compare(selected, impact, own)],
             [prod, stance, target.kind if target else '', order.verb if order else '',
              order.item if order else '', getattr(named, 'producer', '')]))
     return out
 
 
-def _matchups(view, menu, units, types, out):
+def _matchups(view, menu, units, types, out, old, delay):
     """Only public base statistics for opponents. One row per observed type pair."""
     from sim.combat import can_target, damage
     ours, enemies = defaultdict(list), defaultdict(list)
@@ -257,6 +317,8 @@ def _matchups(view, menu, units, types, out):
             strike = damage(a, b) if attack else 0.
             returned = damage(b, a) if counter else 0.
             d, intercept = 0., False
+            motion = False
+            radial = lateral = flight = miss = ready = 0.
             if own:
                 u, target = min(((u, e) for u in own for e in group),
                                 key=lambda pair: dist(pair[0].pos, pair[1].pos))
@@ -264,6 +326,17 @@ def _matchups(view, menu, units, types, out):
                 dx, dy = (max(0., abs(x-y)-radius) for x, y in zip(u.pos, target.pos, strict=True))
                 d = max(0., hypot(dx, dy)-(0 if a.footprint else a.radius)-(0 if b.footprint else b.radius))
                 intercept = a.projectile > 0 and b.speed > 0 and d*b.speed/a.projectile > b.radius
+                flight = d / a.projectile if a.projectile > 0 else 0.
+                ready = max(0., (u.ready-view.tick)/view.hz)
+                prior = old.get((False, target.id))
+                length = dist(u.pos, target.pos)
+                if prior is not None and prior.owner == target.owner and length > 0 and delay > 0:
+                    motion = True
+                    x, y = ((p-q)/length for p, q in zip(target.pos, u.pos, strict=True))
+                    vx, vy = ((p-q)/delay for p, q in zip(target.pos, prior.pos, strict=True))
+                    radial = x*vx+y*vy
+                    lateral = abs(x*vy-y*vx)
+                    miss = lateral*flight
             out.append(row('matchups', [
                 len(own), len(group), name in candidates, attack, counter, strike, returned,
                 strike*a.shots/a.reload, returned*b.shots/b.reload, a.reach-b.reach,
@@ -272,11 +345,12 @@ def _matchups(view, menu, units, types, out):
                 sum(u.hp for u in group)/(b.hp*len(group)), d,
                 bool(own and attack and a.minimum <= d <= a.reach),
                 bool(own and counter and b.minimum <= d <= b.reach),
-                any(u.ready <= view.tick for u in own), intercept, b.needs_crew], [name, kind]))
+                any(u.ready <= view.tick for u in own), intercept, b.needs_crew,
+                motion, radial, lateral, flight, miss, a.accuracy, b.accuracy, ready], [name, kind]))
 
 
 def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=None,
-          feedback=None, reserve=(0, 0, 0, 0), authority='order'):
+          feedback=None, reserve=(0, 0, 0, 0), authority='order', period=None):
     from sim.model import View
     require(isinstance(view, View) and (last_view is None or (isinstance(last_view, View)
             and last_view.owner == view.owner and last_view.tick < view.tick)),
@@ -290,6 +364,7 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
     w, h = len(terrain[0]), len(terrain)
     water, add, layers = _map(terrain)
     self_pos = {u.id: u.pos for u in own}
+    containers = {u.id: u for u in own if types[u.kind].garrison or types[u.kind].transport}
     by_handle = {u.id: u for u in view.visible}
     nodes = {r[0]: r for r in view.resources}
     allied = set(view.allies) | {view.owner}
@@ -308,6 +383,15 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
     hostiles = [(u.pos, t) for u, t, k, seen in units
                 if seen and k not in allied and u.finished and t.attack]
     enemy = [p for p, t in hostiles if _soldier(t)]
+    # Attributes of the visible formation containing each entity. No numeric
+    # player IDs or hidden force sizes. Keep memory separate from live units.
+    formations = {}
+    for k, group in contacts.items():
+        active = [(u, t) for u, t, shown in group if shown]
+        soldiers = [u.pos for u, t in active if _soldier(t)]
+        center = tuple(sum(p[i] for p in soldiers)/len(soldiers) for i in range(2)) if soldiers else None
+        formations[k] = (len(active), soldiers, center, sum(_fort(t) for _, t in active),
+                         Counter(u.kind for u, _ in active))
     old = {}
     delay = 0.
     if last_view is not None:
@@ -367,6 +451,14 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
                 add('own_wounded', p)
         if seen and (mine or foe):
             prefix = 'own_' if mine else 'hostile_'
+            if u.kind == 'dock':
+                add(prefix+'docks', p)
+            if u.kind in BARRIERS:
+                add(prefix+'barriers', p)
+            if _siege(t):
+                add(prefix+'siege', p)
+            if mine and t.transport:
+                add('own_transports', p)
             if t.footprint:
                 add(prefix+'buildings', p)
                 if _fort(t):
@@ -381,6 +473,8 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
         elif ally and seen:
             add('allies', p)
         elif foe and not seen:
+            if u.kind in BARRIERS:
+                add('remembered_barriers', p)
             if t.footprint:
                 add('remembered_buildings', p)
                 if _fort(t):
@@ -390,6 +484,9 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
         for effect, vector in (('bonus', t.bonus), ('attack', t.attacks), ('armor', t.armors)):
             for category, strength in vector:
                 modifiers.add((u.kind, effect, str(category), strength, mine))
+        count, soldiers, center, forts, counts = formations[owner]
+        linked = nodes.get(u.resource_id) if mine else None
+        contained = containers.get(u.inside) if mine and u.inside else None
         tables['entities'].append(row('entities', [
             mine, ally, foe, seen, not seen, age, u.finished, *_xy(p, w, h), u.hp,
             u.hp/t.hp, u.hp < t.hp, _gap(p, home), home is not None,
@@ -400,8 +497,11 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
             t.pierce, t.pop, sum(t.cost), t.seconds, t.hp, t.radius, t.garrison, t.transport,
             *seat_data, destination is not None, *_xy(destination, w, h), bool(target_kind),
             _gap(p, destination), threats(p), sum(dist(q, p) <= 8 for q in friends),
-            sum(dist(q, p) <= 8 for q in enemy)],
-            [u.kind, t.group, verb, item, carrying, target_kind]))
+            sum(dist(q, p) <= 8 for q in enemy), count, len(soldiers), forts, counts[u.kind],
+            sum(dist(q, p) <= 8 for q in soldiers), center is not None, *_xy(center, w, h),
+            t.capacity, t.work_multiplier, linked is not None, bool(linked and not linked[3]),
+            bool(contained), *_xy(contained.pos if contained else None, w, h)],
+            [u.kind, t.group, verb, item, carrying, target_kind, contained.kind if contained else '']))
     for kind, effect, key, value, mine in sorted(modifiers):
         tables['modifiers'].append(row('modifiers', [value, mine], [kind, effect, key]))
     supply = Counter()
@@ -428,9 +528,10 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
     space = view.limit-view.pop-reserved
     _seats(view, contacts, home, w, h, tables['seats'])
     _objectives(view, w, h, add, tables['objectives'])
-    _catalog(view, profile, live, queue, space, tables)
-    tables['options'] = _options(view, profile, menu, self_pos, by_handle, rules.types, threats, w, h)
-    tables['history'], current = timeline(series, view, feature, previous, menu.labels)
+    owned = _catalog(view, profile, live, queue, space, tables)
+    tables['effects'], impact = mechanics.effects(view, rules, profile, owned, queue, menu)
+    tables['options'] = _options(view, profile, menu, self_pos, by_handle, rules.types, threats,
+                                 w, h, impact, owned)
     rel = getattr(view, 'relations', None)
     obj = getattr(view, 'objectives', None)
     known_enemies = [u for u in (*view.visible, *view.memory) if u.owner not in allied]
@@ -439,6 +540,9 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
     producers = {t.producer for t in (*types.values(), *techs.values())}
     rates_net = [(a-b)/delay for a, b in zip(view.stock, last_view.stock, strict=True)] if delay else [0.]*4
     feedback = feedback or [0.]*10
+    grid = layers()
+    trends = _trend(view, units, queue, types, workers, rates_net, supply, threats, feedback, bool(delay))
+    tables['history'], current = timeline(series, view, feature, previous, menu.labels, trends, grid)
     tables['context'] = [row('context', [
         view.tick/view.hz, view.hz, view.age, view.pop, view.limit, view.pop_cap, space, reserved,
         space <= 0, sum(u.ready > view.tick for u in own), len(view.active_players),
@@ -456,9 +560,11 @@ def sense(view, rules, terrain, menu, *, series, feature, previous, last_view=No
         getattr(view, 'resign_pending', False), sum(bool(types[u.kind].transport) for u in live),
         len(getattr(obj, 'own_carried', ())), sum(len(r) for _, r in getattr(obj, 'own_stored', ())),
         *view.stock, *rates_net, *(bag[k] for bag in (cargo, workers, supply) for k in RESOURCES),
-        *(rates.get(k, 0) for k in RESOURCES), *reserve, *_sum_cost(queued), *feedback],
+        *(rates.get(k, 0) for k in RESOURCES), *reserve, *_sum_cost(queued), *feedback,
+        period or 0, period is not None, any(t > view.tick for _, t in getattr(rel, 'truces', ())),
+        *(m in getattr(view, 'modules', ()) for m in MODULES)],
         [view.civ, *current[2], authority, 'with-water' if water else 'land'])]
-    _matchups(view, menu, units, types, tables['matchups'])
-    state = dict(schema=SCHEMA_ID, tables=tables, map=layers()+topology(terrain, units, view.owner),
+    _matchups(view, menu, units, types, tables['matchups'], old, delay)
+    state = dict(schema=SCHEMA_ID, tables=tables, map=grid+topology(terrain, units, view.owner),
                  choices=list(menu.options))
     return state, current

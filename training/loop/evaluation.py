@@ -124,11 +124,11 @@ def value_report(spec, held, ref, *, draws=2000):
         preds['v'] = z['v']
         losses = {k: _loss(p, r['target']) for k, p in preds.items()}
         for name, p in preds.items():
-            series[name].append(dict(family=r['family'], target=r['target'], probs=p))
+            series[name].append(dict(family=r['family'], target=r['target'], probs=p, weight=r['weight']))
             if name != 'v':
                 for kind, score in losses[name].items():
                     pairs[name+'_'+kind].append(dict(family=r['family'], candidate=score,
-                                                     baseline=losses['v'][kind]))
+                                                     baseline=losses['v'][kind], weight=r['weight']))
         minute = 60*r['x'][-len(FIELDS)+FIELDS.index('minutes')]
         strata['early' if minute < 15 else 'mid' if minute < 30 else 'late'].append(series['v'][-1])
     gain = {k: metrics.paired(rows, draws=draws) for k, rows in pairs.items()}
@@ -165,7 +165,9 @@ def q_report(spec, held, *, draws=2000):
     scorer = Frozen(spec)
     groups, comparisons = set(), defaultdict(list)
     oracle, regrets = [], []
-    covered = Counter()
+    covered, top_covered = Counter(), Counter()
+    separated = legal_total = evaluated_total = 0
+    predictions = []
     for key, chunk in groupby(held['rows'], lambda r: (r['start'], r['seat'])):
         require(key not in groups, 'noncontiguous intervention siblings')
         groups.add(key)
@@ -174,6 +176,18 @@ def q_report(spec, held, *, draws=2000):
         scores = scorer.infer(r['x'], r['mask'], state=r['state'])
         values = {a['action']: a['score'] for a in batch}
         best = max(values.values())
+        legal = [i for i, ok in enumerate(r['mask']) if ok]
+        legal_total += len(legal)
+        evaluated_total += len(values)
+        separated += len(set(values.values())) > 1
+        for head in ('q', 'pi'):
+            proposal = max(legal, key=lambda k: (scores[head][k], -k))
+            top_covered[head] += proposal in values
+        if 'q_wdl' in scores:
+            for child in batch:
+                probabilities = scores['q_wdl'][child['action']]
+                predictions.append(dict(family=r['family'], probs=[*probabilities, 0.],
+                                        target=child['target'], weight=child['weight']))
         key = max(values, key=lambda k: (scores['q'][k], -k))
         actual = values[key]
         oracle.append(dict(family=r['family'], candidate=best, baseline=actual))
@@ -184,6 +198,9 @@ def q_report(spec, held, *, draws=2000):
                 covered[name] += 1
                 comparisons[name].append(dict(family=r['family'], candidate=actual, baseline=values[k]))
     return dict(counts=counts, model=digest(spec), dataset=dataset_id(held),
-                paired_starts=len(groups), choices_differ=sum(v > 0 for v in regrets),
+                paired_starts=len(groups), choices_differ=separated,
+                suboptimal_choices=sum(v > 0 for v in regrets),
+                sampled_actions=evaluated_total, legal_actions=legal_total, top_covered=dict(top_covered),
+                resolved_only=_summarize(predictions) if predictions else None,
                 sample_regret=metrics.paired(oracle, draws=draws), covered=dict(covered),
                 gain={name: metrics.paired(pairs, draws=draws) for name, pairs in comparisons.items()})

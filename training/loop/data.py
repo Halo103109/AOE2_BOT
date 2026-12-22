@@ -1,6 +1,6 @@
 """Turn audited simulator episodes into task-specific, family-weighted examples.
 
-Only x and mask go into the networks. The other fields are labels, behavior
+Only x or structured state and the mask enter the networks. Other fields are labels, behavior
 probabilities, grouping keys or provenance. Never infer a win from stock,
 points, an engine error or the amount of time the game has run.
 """
@@ -36,7 +36,7 @@ def _features(r):
 
 def _legal(row, name):
     k = row[name]
-    require(type(k) is int and 0 <= k < N and row['mask'][k], 'illegal label')
+    require(type(k) is int and 0 <= k < len(row['mask']) and row['mask'][k], 'illegal label')
 
 
 def episode(run, seat, task, *, behavior=None, imitation='rule', lam=.95, gamma=1.):

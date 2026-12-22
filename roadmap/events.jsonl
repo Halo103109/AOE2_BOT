@@ -303,3 +303,9 @@
 {"date": "2026-12-23", "id": "HOST-03", "state": "done", "note": "原包 34 组输入的编码、四分数、回执与建议一致。11 对 J2/K 生产检查及 3 个故障对照，不增加 K 下令权。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "在固定上游请求下已从可见敌情追到生产、扣费与完工。继续补预留、选址、撤销和自然请求。", "evidence": "docs/host-opening.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "检查了可见性、空选区和靶场指定。Rehoboam 主动关闭自动采集，仍需定位其直接控制和资源目标差异。", "evidence": "docs/host-opening.md"}
+{"date": "2026-12-23", "id": "LOOP-02", "state": "done", "note": "区分代理、教学规则、历史权重、PER 子集和宿主。五份原件仅做静态诊断，均未取得原版学习准入。", "evidence": "experiments/learning/teacher-inspection-v2.json"}
+{"date": "2026-12-23", "id": "LOOP-03", "state": "done", "note": "15 张表、50 个空间通道和 8 个历史时点。224 份文明时代观察、23 对信息差异、非对称组队和 1600 对象合成输入通过。", "evidence": "experiments/learning/inputs-v2.json"}
+{"date": "2026-12-23", "id": "LOOP-04", "state": "done", "note": "合成样例校验了可见性、同起点分叉、指令带恢复、实际扣款与到场，诊断宿主包含 PER 与 XS 内部状态。", "evidence": "tests/test_loop_environment.py"}
+{"date": "2026-12-23", "id": "LOOP-05", "state": "done", "note": "独立 π、V、Q 和 PPO 基线通过前向、梯度隔离、变长菜单、重排和迁移检查。未进行拟合或权重更新。", "evidence": "docs/rl-observation.md"}
+{"date": "2026-12-23", "id": "LOOP-06", "state": "done", "note": "实现逐局分片、同开局权重、模仿与强化阶段、只读预算和单会话笔记本。用合成数据核对校验、断点字段与未决，无训练。", "evidence": "docs/rl-loop-runtime.md"}
+{"date": "2026-12-23", "id": "LOOP-07", "state": "done", "note": "实现逐轮底座及上一版对照、联赛和回滚。用未决、执行未变化、错误分区、无可区分结果等反例核验拦截。未开正式赛。", "evidence": "tests/test_loop_study.py"}

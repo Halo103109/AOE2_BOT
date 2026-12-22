@@ -78,7 +78,9 @@ class Runner:
                  period=15, source='sim', engine=''):
         from sim.session import Session
         require(type(seed) is int and seed >= 0 and seed not in RESERVED_SEEDS, 'reserved opening')
-        require(source in ('sim', 'synthetic'), 'unsupported source')
+        require(source in ('sim', 'synthetic', 'diagnostic'), 'unsupported source')
+        require(source != 'sim' or not any(c.get('diagnostic') for c in players.values()),
+                'diagnostic policy cannot produce learning data')
         require(type(period) is int and period > 0, 'invalid decision period')
         self.partition = partition(family, salt)
         self.session = Session.create(mode, config, seed=seed, reverse=reverse, interval=interval,
@@ -150,7 +152,7 @@ class Runner:
         state, instant = sense(view, self.rules, self.session.terrain, menu, series=self.series[seat],
                                feature=feature, previous=action, last_view=self.views.get(seat),
                                feedback=self._feedback(seat, view), reserve=cfg.get('reserve', (0,)*4),
-                               authority=cfg.get('scope', 'order'))
+                               authority=cfg.get('scope', 'order'), period=self.period)
         a, prob, scores = _choice(cfg, model, x, view, menu, counter, self.seed, state)
         return orders, (menu, feature, x, a, prob, scores, fixed(view, menu), counter, state, instant)
 

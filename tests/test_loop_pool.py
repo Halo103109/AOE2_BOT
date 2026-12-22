@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from loop_cases import SIM, REFERENCE, ENGINE
+from loop_cases import SIM, REFERENCE, ENGINE, micro
 from training.loop import archive, games, league
 from training.loop.pool import Pool, builtin, entry
 from training.loop.protocol import digest
@@ -75,6 +75,22 @@ class ScheduleTest(unittest.TestCase):
         result = assessment['comparisons']['base']
         self.assertEqual(result['outcomes']['pessimistic']['delta'], 1.)
         self.assertTrue(result['reward']['complete'])
+        self.assertIn('no-production-difference/base', assessment['reasons'])
+        self.assertIn('no-accepted-order-difference/base', assessment['reasons'])
+        # Changing only model IDs or proposals is not an execution difference.
+        changed = deepcopy(summaries)
+        for row in changed:
+            row['subject'].update(accepted_trace=REFERENCE, paid_trace=ENGINE)
+            row['hash'] = digest(row['job'])
+        stats = league.review(pool, jobs, changed, **kw)['comparisons']['base']['effect']
+        self.assertGreater(stats['session_changed'], 0)
+        self.assertEqual(stats['accepted_changed'], 0)
+        self.assertEqual(stats['production_changed'], 0)
+        for row in changed:
+            row['subject'].update(accepted_trace=row['hash'], paid_trace=row['hash'])
+        stats = league.review(pool, jobs, changed, **kw)['comparisons']['base']['effect']
+        self.assertEqual(stats['accepted_changed'], stats['pairs'])
+        self.assertEqual(stats['production_changed'], stats['pairs'])
         with self.assertRaisesRegex(ValueError, 'missing games'):
             league.review(pool, jobs, summaries[:-1], **kw)
         with self.assertRaisesRegex(ValueError, 'schedule'):
@@ -87,6 +103,30 @@ class ScheduleTest(unittest.TestCase):
 
 @SIM
 class PoolTest(unittest.TestCase):
+    def test_mid_game_economic_stats_and_actual_activation(self):
+        a, b, c = micro(), micro(), micro()
+        a.step({1: 0}, ticks=3)
+        b.step({1: 3}, ticks=3)
+        c.step({1: 2}, ticks=3)
+        stats = [games._outcomes(run, 1) for run in (a, b, c)]
+        self.assertTrue(all(s['target'] is None for s in stats))
+        self.assertEqual(stats[0]['paid'], 0)
+        self.assertEqual(stats[1]['paid'], 1)
+        self.assertEqual(stats[1]['changes'], stats[2]['changes'])
+        self.assertEqual(len({s['paid_trace'] for s in stats}), 3)
+        self.assertEqual(len({s['accepted_trace'] for s in stats}), 3)
+        # The measurement clock falls before the horizon. It must not look
+        # for an outcome or turn the remaining simulation into a draw.
+        pool = Pool(builtin())
+        seeds = games.allocate(4, dict(train=1), 's')['train']
+        case = dict(DUEL, game=dict(teams=[1, 2], limit_s=6, interval=3))
+        job = next(games.schedule([case], seeds, ['rule'], ['pressure'], salt='s',
+                                  split='train', stage='reference'))
+        row = games.play(pool, job, source='synthetic', economy_s=3)['summary']
+        self.assertEqual(row['economy']['second'], 3)
+        self.assertNotIn('target', row['economy'])
+        self.assertEqual(row['subject']['target'], 'unresolved')
+
     def test_no_unverified_original_or_holdout_renaming(self):
         entries = builtin()
         entries['self-declared'] = entry('class', 'verified-script', sha256=digest('missing'))

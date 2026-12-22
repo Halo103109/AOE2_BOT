@@ -5,7 +5,7 @@ from collections import Counter
 from itertools import product
 from random import Random
 
-from .actions import LINES, PRODUCTION
+from .actions import PRODUCTION
 from .representation import TABLES
 from .branches import intervene
 from .data import dataset, episode
@@ -127,13 +127,24 @@ def _outcomes(run, seat):
     troops = sum(n for k, n in info['produced'].items()
                  if defs[k].attack and not defs[k].gathers and not defs[k].footprint)
     trace = [r for r in run.decisions if r['seat'] == seat]
-    jobs = [j for j in run.ledger.jobs if j['owner'] == seat and j['item'] in LINES]
+    assigned = [j for j in run.ledger.jobs if j['owner'] == seat]
+    jobs = [j for j in assigned if j['verb'] == 'train' and j['item'] in defs
+            and defs[j['item']].attack and not defs[j['item']].gathers and not defs[j['item']].footprint]
+    # Hash engine-accepted orders and actual charged production, excluding
+    # policy IDs, menu choices and simulator-rejected proposals. The comparable
+    # clocks and actors are local to a single matched opening.
+    accepted = [[r['tick'], order] for r in run.ledger.rows if r['seat'] == seat
+                for order, receipt in zip(r['issued'], r['receipts'], strict=True) if receipt['accepted']]
+    production = [[j['paid'], j['actor'], j['item'], j['verb'], j['cost']]
+                  for j in assigned if j['paid'] is not None]
     column = TABLES['options'].columns.index('military')
     free = [r for r in trace if any(v[column] > 0 for v, _ in r['state']['tables']['options'])]
-    return dict(target=run.label(seat), workers=workers, delivered=deliveries, income=sum(deliveries),
+    return dict(target=run.label(seat) if run.session.done else None,
+                workers=workers, delivered=deliveries, income=sum(deliveries),
                 age=info['age'], military=troops, losses=info['loss_value'], hp_value=info['hp_value'],
                 produced=info['produced'], lost=info['lost'], decisions=len(trace),
                 opportunities=len(free), changes=sum(r['action'] != 0 for r in trace),
+                accepted_trace=digest(accepted), paid_trace=digest(production),
                 actions=dict(Counter(str(r['action']) for r in trace)),
                 refused=sum(not j['accepted'] for j in jobs),
                 issued=len(jobs), paid=sum(j['paid'] is not None for j in jobs),
@@ -153,6 +164,7 @@ def _alternatives(preview, n, seed):
 def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0, rules=None, book=None,
          source='sim', gamma=1., lam=.95, economy_s=900):
     """Execute one frozen job. Start each requested branch before the observed action."""
+    require(not tasks or source != 'diagnostic', 'diagnostics cannot produce datasets')
     require(not set(tasks)-{'value', 'q', 'clone', 'ppo'} and
             ('ppo' not in tasks or tuple(tasks) == ('ppo',)), 'incompatible recording jobs')
     require('q' not in tasks or (type(alternatives) is int and alternatives >= 2
@@ -203,7 +215,9 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
                    hash=run.session.checksum, seconds=run.session.time,
                    status=run.session.turn.status, winners=list(run.session.turn.winners),
                    subject=_outcomes(run, seat), opponent=_outcomes(run, job['against']),
-                   evidence=digest(evidence), probes=status, economy=economy)
+                   evidence=digest(evidence), probes=status, economy=economy,
+                   diagnostics={str(k): a.report() for k, (a, _) in run.agents.items()
+                                if run.players[k].get('diagnostic')})
     return dict(summary=summary, inputs=inputs, evidence=evidence)
 
 

@@ -13,8 +13,8 @@ from .predict import Frozen
 from .protocol import digest, fingerprint, require
 from .runner import Binding
 
-ORIGINS = ('sim-proxy', 'visible-rule', 'checkpoint', 'per-subset', 'verified-script')
-KINDS = dict(zip(ORIGINS, ('base', 'fixed', 'network', 'external', 'external'), strict=True))
+ORIGINS = ('sim-proxy', 'visible-rule', 'checkpoint', 'per-subset', 'verified-script', 'host-diagnostic')
+KINDS = dict(zip(ORIGINS, ('base', 'fixed', 'network', 'external', 'external', 'external'), strict=True))
 
 
 def name_ok(s):
@@ -110,8 +110,12 @@ class Pool:
                 elif info['origin'] == 'per-subset':
                     require(key in self.scripts and sha256(self.scripts[key]).hexdigest() == key,
                             'unverified PER bytes')
+                elif info['origin'] == 'host-diagnostic':
+                    from .script_host import Diagnostic
+                    require(isinstance(self.hosts.get(key), Diagnostic) and self.hosts[key].key == key,
+                            'unmatched diagnostic program')
                 else:
-                    require(key in self.hosts and digest(self.hosts[key].receipt) in self.trusted,
+                    require(isinstance(self.hosts.get(key), Host) and digest(self.hosts[key].receipt) in self.trusted,
                             'no trusted teacher receipt')
             else:
                 require('sha256' not in c, 'proxy with a fake package hash')
@@ -130,8 +134,8 @@ class Pool:
         for f in (lambda n: self.entries[n]['family'], self.policy_id):
             require(set(map(f, left)).isdisjoint(map(f, right)), 'opponent holdout leakage')
         def keys(names):
-            return {self.entries[n]['controller']['sha256'] for n in names
-                    if 'sha256' in self.entries[n]['controller']}
+            return {self.entries[n]['controller'][attr] for n in names for attr in ('sha256', 'bottom')
+                    if attr in self.entries[n]['controller']}
         require(keys(left).isdisjoint(keys(right)), 'relabelled held-out artifact')
 
     def bind(self, names, config, *, seed, reverse=False, rules=None, book=None,
@@ -172,7 +176,12 @@ class Pool:
                                      rules=rules, book=book, auto_gather=False, allow_partial=False)
             else:
                 host = self.hosts[k]
-                host.verify(k, self.engine, scope, self.trusted)
+                if e['origin'] == 'host-diagnostic':
+                    require(host.key == k, 'changed diagnostic')
+                    c['diagnostic'] = True
+                else:
+                    require(isinstance(host, Host), 'unverified bottom')
+                    host.verify(k, self.engine, scope, self.trusted)
                 # Only the trusted adapter initializes public layout and
                 # versioned rules. The controlled agent subsequently sees View.
                 require(mode == 'match', 'external adapter requires a match')

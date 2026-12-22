@@ -103,10 +103,20 @@ def _paired(cells, subject, control, limits):
     rows, economy = [], []
     strata = defaultdict(list)
     cases = []
+    effect = dict(pairs=0, session_changed=0, accepted_changed=0, production_changed=0)
     for pair in cells.values():
         require(subject in pair and control in pair, 'incomplete matched comparison')
         candidate, ref = pair[subject], pair[control]
         j = candidate['job']
+        # A recommendation can differ while both command tapes stay identical.
+        # Compare only paired sensor/authority runs, never policy identifiers.
+        if all(fingerprint(s['subject'].get(k)) for k in ('accepted_trace', 'paid_trace')
+               for s in (candidate, ref)):
+            effect['pairs'] += 1
+            effect['session_changed'] += candidate['hash'] != ref['hash']
+            for key, name in (('accepted_trace', 'accepted_changed'), ('paid_trace', 'production_changed')):
+                effect[name] += (candidate['hash'] != ref['hash']
+                                 and candidate['subject'][key] != ref['subject'][key])
         one = dict(family=j['family'], candidate=candidate['subject']['target'],
                    baseline=ref['subject']['target'])
         rows.append(one)
@@ -130,7 +140,7 @@ def _paired(cells, subject, control, limits):
     for key, report in guard['cases'].items():
         report['families'] = len({r['family'] for r in cases if r['case'] == key})
     return dict(outcomes=metric, strata=by_foe, economy=budget, matched_clock=len(economy),
-                reward=guard, n=len(rows))
+                reward=guard, n=len(rows), effect=effect)
 
 
 def _complete_slate(jobs):
@@ -225,6 +235,10 @@ def review(pool, jobs, summaries, *, candidate, controls, qualification, limits)
         r = _paired(cells, candidate, control, limits)
         r['mutual'] = tournament(direct[control], draws=limits.draws)
         results[control] = r
+        if r['effect']['pairs'] != r['n'] or not r['effect']['accepted_changed']:
+            reasons.add('no-accepted-order-difference/'+control)
+        if not trial.get('tactics') and not r['effect']['production_changed']:
+            reasons.add('no-production-difference/'+control)
         if r['outcomes']['pessimistic']['low'] <= limits.min_gain:
             reasons.add('no-proven-gain/'+control)
         if any(x['low'] < -limits.max_regression for x in r['strata'].values()):

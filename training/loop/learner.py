@@ -54,7 +54,10 @@ class Fit:
 
 
 def _parts(model, phase):
-    return list(getattr(model, PART[phase]).parameters())
+    # The separate structured critic is not part of imitation loss. AdamW
+    # creates no moments for grad=None, so don't expect them on clone resume.
+    head = getattr(model, PART[phase])
+    return [v for k, v in head.named_parameters() if phase != 'clone' or not k.startswith('baseline.')]
 
 
 def _dump_optimizer(opt, params):
@@ -89,7 +92,11 @@ def _normalized(rows):
     require(isfinite(var) and var > 1.e-12, 'constant advantage, review terminal coverage')
     class Normalized:
         def __iter__(self):
-            for r in rows:
+            return self.stream()
+
+        def stream(self, rng=None):
+            source = rows.stream(rng) if hasattr(rows, 'stream') else iter(rows)
+            for r in source:
                 yield dict(r, advantage=(r['advantage']-mu)/sqrt(var))
 
         def __len__(self):

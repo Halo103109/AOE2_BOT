@@ -33,9 +33,13 @@ def readiness(model, league, evaluation, *, max_ece, min_families):
     for task in ('value', 'q', 'clone'):
         metrics = evaluation[task]
         counts = metrics['counts']
-        if metrics['model'] != key or counts['source'] != 'sim' and task != 'q' or (
-                task == 'q' and counts['source'] != 'sim-branch') or counts['families'] < min_families:
+        expected = 'sim-branch' if task == 'q' else 'sim'
+        if (metrics['model'] != key or counts['source'] != expected
+                or counts['families'] < min_families or counts['episodes'] <= 0
+                or counts['censored'] > counts['episodes']*league['limits']['max_timeout']):
             reasons.append('insufficient-coverage/'+task)
+    if not evaluation['q']['choices_differ']:
+        reasons.append('indistinguishable-outcomes')
     for name in ('base', 'rule'):
         comparison = evaluation['q']['gain'].get(name)
         if not comparison or comparison['families'] < min_families or comparison['low'] < 0:

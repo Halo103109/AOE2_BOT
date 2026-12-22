@@ -44,13 +44,34 @@ class ProtocolTest(unittest.TestCase):
         self.assertTrue(RESERVED_SEEDS.isdisjoint(numbers))
         self.assertTrue(all(partition('opening-'+str(n), p['salt']) == 'test'
                             for group in ('test', 'league') for n in a.seeds[group]))
-        self.assertEqual(a.describe()['status'], 'configuration-only')
+        plan = a.describe()
+        self.assertEqual(plan['status'], 'configuration-only')
+        self.assertEqual(plan['max_full_games'], sum(plan['schedule'].values()))
+        self.assertEqual(plan['max_continuations'], 7776)
+        self.assertEqual(plan['schedule']['audit'], sum(len(a.audit_jobs(i)) for i in range(1, 9)))
+        self.assertEqual({j['subject'] for j in a.audit_jobs(1)}, {'candidate', 'behavior', 'base'})
+        self.assertEqual({j['opponent'] for j in a.policy_jobs(4)},
+                         {*p['known'], 'behavior', 'imitation', 'historical'})
         with tempfile.TemporaryDirectory() as path:
             run = Experiment(a, path)
             self.assertEqual(run.status()['artifacts'], [])
             self.assertFalse(any(Path(path).iterdir()))
         p['unseen'] = [p['known'][0]]
         with self.assertRaisesRegex(ValueError, 'holdout'):
+            study.Study(p)
+
+    def test_profile_and_teacher_are_checked_without_starting_games(self):
+        p = fixture_plan()
+        p['cases'][0]['game'].update(civs=['missing', ''])
+        with self.assertRaisesRegex(ValueError, 'civilization'):
+            study.Study(p)
+        p = fixture_plan()
+        p['teach'] = 'range-pressure'
+        with self.assertRaisesRegex(ValueError, 'control bottom'):
+            study.Study(p)
+        p = fixture_plan()
+        p['cases'][0].update(lineup=['@', 'missing', '?'], game=dict(teams=[1, 1, 2], limit_s=3))
+        with self.assertRaisesRegex(ValueError, 'participant'):
             study.Study(p)
 
     def test_study_reservations_and_tamper(self):
@@ -85,6 +106,8 @@ class ProtocolTest(unittest.TestCase):
             self.assertEqual(summary['families'], 2)
             rows = list(ds['rows'])
             self.assertEqual(len(rows), 4)
+            self.assertEqual(len(ds.index['chunks']), 4)
+            self.assertEqual({c['groups'] for c in ds.index['chunks']}, {1})
             self.assertEqual(sum(r['weight'] for r in rows), 4.)
             self.assertEqual(data.compatible(ds, run._dataset('dev', 'value'))['families'], 4)
             with self.assertRaisesRegex(ValueError, 'source'):
@@ -116,6 +139,59 @@ class ProtocolTest(unittest.TestCase):
 
 
 class PersistenceTest(unittest.TestCase):
+    def test_per_game_q_shards_match_unsplit_family_and_sibling_weights(self):
+        from types import SimpleNamespace
+        # Unequal number of Q starts per game and alternatives per start.
+        # One whole game with no usable labels contributes no extra mass.
+        samples, parts, all_rows = {}, [], []
+        for k, (family, counts) in enumerate([('a', [2, 3]), ('a', [3]), ('b', [4]), ('a', [])]):
+            batch = [dict(family=family, seat=1, start=f'{k}/{i}', action=n)
+                     for i, count in enumerate(counts) for n in range(count)]
+            all_rows.extend(batch)
+            parts.append(dict(key=k, stats=dict(samples=len(batch)), groups=len(counts), family=family))
+            samples[k] = dict(rows=[dict(r, weight=w) for r, w in
+                                    zip(batch, data._weights(batch, 'q'), strict=True)])
+        source = SimpleNamespace(index=dict(chunks=parts), shard=lambda desc: samples[desc['key']])
+        items = shards.Rows(source)
+        self.assertEqual(items.effective, 2)
+        self.assertEqual(len(items), len(all_rows))
+        for r, expected in zip(items, data._weights(all_rows, 'q'), strict=True):
+            self.assertAlmostEqual(r['weight'], expected)
+        a = list(shards.batches(items, 3, Random(82)))
+        b = list(shards.batches(items, 3, Random(82)))
+        self.assertEqual(a, b)
+        self.assertCountEqual([r for block in a for r in block], list(items))
+        self.assertEqual([p['key'] for p in parts], list(range(len(parts))))
+
+    @unittest.skipUnless(find_spec('torch'), 'install torch for release evidence validation')
+    def test_review_blocks_missing_q_support_and_reused_openings(self):
+        from training.loop.networks import Networks
+        from training.loop.registry import readiness
+        from training.loop.rewards import REWARD
+        model = Networks(2).export(REFERENCE, phases=['clone', 'ppo', 'q', 'value'])
+        k = digest(model)
+        engine = digest('fixture')
+        league = dict(schema='ab.loop.review.v1', reward=REWARD, engine=engine, artifact=k,
+                      sources=['sim'], partitions=['test'], eligible=True, reasons=[],
+                      limits={'max_timeout': .1}, openings=['reserved-league'])
+        held = dict(schema='ab.loop.assess.v1', reference=REFERENCE, engine=engine, model=k,
+                    split='test', openings=['reserved-assessment'])
+        for task in ('clone', 'value', 'q'):
+            held[task] = dict(model=k, counts=dict(source='sim-branch' if task == 'q' else 'sim',
+                              families=64, episodes=64, censored=0))
+        held['value'].update(scores={'v': {'win_ece': .01}}, beats_both=True)
+        held['q'].update(choices_differ=28, gain={b: dict(families=64, low=.01) for b in ('base', 'rule')})
+        held['clone'].update(nontrivial_fraction=.2)
+        def gate():
+            return readiness(model, league, held, max_ece=.05, min_families=32)
+        self.assertTrue(gate()['eligible'])
+        held['q']['counts'].update(censored=10)
+        self.assertIn('insufficient-coverage/q', gate()['reasons'])
+        held['q']['choices_differ'] = 0
+        self.assertIn('indistinguishable-outcomes', gate()['reasons'])
+        held['openings'] = league['openings']
+        self.assertIn('reused-holdout', gate()['reasons'])
+
     def test_stream_shuffle_once_and_partial_batch(self):
         batches = list(shards.batches(iter(range(125)), 16, Random(7)))
         self.assertEqual(sorted(i for b in batches for i in b), list(range(125)))

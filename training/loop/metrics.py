@@ -13,6 +13,8 @@ def _groups(rows):
     for row in rows:
         family = row['family']
         require(isinstance(family, str) and family.strip(), 'missing family')
+        require(isfinite(row.get('weight', 1.)) and row.get('weight', 1.) > 0,
+                'invalid within-opening weight')
         groups[family].append(row)
     require(groups, 'no evaluation rows')
     return groups
@@ -23,8 +25,9 @@ def outcomes(rows):
     brier = log_loss = un = lo = hi = 0.
     bins = [dict(n=0, weight=0., predicted=0., observed=0., groups=set()) for _ in range(10)]
     for family, group in groups.items():
-        w = 1 / (len(groups)*len(group))
+        total = sum(row.get('weight', 1.) for row in group)
         for row in group:
+            w = row.get('weight', 1.)/(total*len(groups))
             p, label = row['probs'], row['target']
             require(label in OUTCOMES and len(p) == len(OUTCOMES)
                     and all(isfinite(v) and 0 <= v <= 1 for v in p) and abs(sum(p)-1) <= 1e-5,
@@ -56,7 +59,8 @@ def paired(rows, *, seed=17, draws=2000):
     for family in sorted(groups):
         diffs = [r['candidate']-r['baseline'] for r in groups[family]]
         require(all(isfinite(x) for x in diffs), 'non-finite paired result')
-        samples.append(fmean(diffs))
+        weights = [r.get('weight', 1.) for r in groups[family]]
+        samples.append(fmean(diffs, weights))
     n = len(samples)
     rng = Random(seed)
     ticks = sorted(fmean(rng.choices(samples, k=n)) for _ in range(draws))

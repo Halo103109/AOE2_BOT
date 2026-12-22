@@ -16,6 +16,8 @@ VERSION = 'ab.loop.seat.v2'
 GRID = 12
 RESOURCES = ('food', 'wood', 'gold', 'stone')
 LAGS = (1200, 600, 300, 120, 60, 30, 15, 0)  # seconds, in chronological order
+MODULES = ('relations', 'exchange', 'harvest', 'construction', 'endgame', 'objectives',
+           'battlefield', 'timing', 'auras', 'projectiles', 'volley')
 CHANNELS = tuple("""
     land water impassable crossing approximate_own_sight
     own_workers own_army own_ships own_buildings own_forts own_wounded
@@ -23,6 +25,9 @@ CHANNELS = tuple("""
     remembered_army remembered_buildings remembered_forts
     food wood gold stone stale_nodes objectives own_destinations
     friendly_fire_reach hostile_fire_reach
+    own_docks hostile_docks own_barriers hostile_barriers remembered_barriers
+    own_siege hostile_siege own_transports
+    prior_sight prior_hostile_army prior_hostile_ships prior_own_army prior_own_ships prior_hostile_fire
     shore landing known_building_mask home_land_reach dock_sea_reach home_proximity dock_proximity
 """.split())
 
@@ -64,9 +69,20 @@ TABLES = {
         previous_issued:20 previous_overridden:10 previous_refused:5 previous_accepts:5
         new_units:5 cancel_requests:5 newly_in_contact:5
         own_missing:5 contacts_lost:5 previous_permitted
+        decision_seconds:15 cadence_known has_truce
+        module_relations module_exchange module_harvest module_construction module_endgame
+        module_objectives module_battlefield module_timing module_auras module_projectiles module_volley
     """, 'civilization previous_line previous_stance authority map_type'),
-    'history': _table('lag_s:300 '+' '.join(k for k in FIELDS if k != 'previous_action'),
-                      'previous_line previous_stance'),
+    'history': _table('lag_s:300 '+' '.join(k for k in FIELDS if k != 'previous_action')+f"""
+        {_four('workers',10)} {_four('flow',5)} {_four('supply',1500)}
+        our_ports:4 their_ports:4 our_fleet:10 their_fleet:10 fishing:6
+        transports:4 fleet_in_range:6 exposed_ports:3 hostile_troops_near_ports:6
+        our_walls:10 their_walls:10 their_walls_remembered:10
+        our_siege:4 their_siege:4 our_forts:5 their_forts:5
+        our_hurt:12 their_hurt:12 finishing:6 troop_queue:8 research_queue:3
+        our_army_cost:1500 their_army_cost:1500 observed_builders:5 has_transition
+        added:5 missing:5 gained_contacts:5 lost_contacts:5 refused:5
+    """, 'previous_line previous_stance'),
     'seats': _table("""
         self ally hostile active full_partner vision truce_s:60
         invitation_in invitation_out in_s:60 out_s:60 visible:20 remembered:20
@@ -85,7 +101,10 @@ TABLES = {
         is_builder job_count:3 carried:10 ready_s:2 private_known
         has_destination destination_x destination_y target_seen target_distance:12
         under_visible_fire:4 near_friendly_army:8 near_hostile_army:8
-    """, 'kind group verb ordered_item carrying target_kind'),
+        owner_seen:20 owner_army:12 owner_forts:4 owner_same_kind:8 owner_same_army_near:6
+        owner_center_known owner_center_x owner_center_y capacity:12 work_multiplier:1
+        known_source farm_depleted known_container container_x container_y
+    """, 'kind group verb ordered_item carrying target_kind container_kind'),
     'jobs': _table(f"""
         x y index:2 head train research upgrade next_age:3 seconds:40 pop:1
         {_four('cost',100)}
@@ -105,13 +124,18 @@ TABLES = {
         worker building naval speed:1 hp:100 attack:10 reload_s:2 range:6
         minimum:3 windup_s:1 shots:2 missile:6 accuracy pierce armor:4 shield:4
         siege transport:6 garrison:6 {_four('cost',100)}
-    """, 'name group producer replacement'),
+        capacity:12 work_multiplier:1 deposit_food deposit_wood deposit_gold deposit_stone
+        gathers_food gathers_wood gathers_gold gathers_stone renewable_yield:200
+        sight:7 width:3 radius:1 crew required_count:4 alternative_count:3
+    """, 'name group producer replacement renewable_kind'),
     'matchups': _table("""
         owned:12 visible:12 train_option can_hit can_be_hit hit:10 return_hit:10
         dps:5 return_dps:5 range_delta:4 min_range:2 target_min_range:2
         speed_delta:1 projectile:5 return_projectile:5
         first_shot_s:2 return_first_shot_s:2 wound_ratio:1 target_wound_ratio:1
         distance:15 in_reach in_danger ready intercepted target_crew_unknown
+        motion_known radial_speed:1 lateral_speed:1 flight_s:2 lateral_miss:1
+        our_aim target_aim ready_s:2
     """, 'our_kind enemy_kind'),
     'modifiers': _table('value:8 owned_profile', 'kind effect against'),
     'economy': _table('buy:100 sell:100 lot:100 cargo:100', 'item phase'),
@@ -119,6 +143,14 @@ TABLES = {
         x y radius:6 visible own hostile neutral contested capture_fraction
         age_s:60 progress_known carried stored
     """, 'kind status'),
+    'dependencies': _table("""
+        technology producer requires alternative bypass threshold:2 present in_queue
+        missing:3 blocked ready owned:6
+    """, 'subject relation need'),
+    'effects': _table("""
+        owned pending disabled selected target_detail target_count:10 active:12
+        ordered:4 proposed:4 flat:5 factor_delta:1 applicable:10
+    """, 'technology source operation attribute target replacement'),
     'options': _table(f"""
         base defer full attack defend withdraw production_changes:4 commands:20
         new_orders:8 overridden:8 train:4 research:3 build:3 military:5
@@ -128,6 +160,9 @@ TABLES = {
         has_origin origin_x origin_y nominal_s:45 age_up:3 transport:6 power:10
         range:6 delay_s:1 production_sites:4
         {_four('cost',150)} {_four('cost_delta',100)} {_four('remaining',500)}
+        visible_opponents:20 can_hit:20 threatened_by:20 outrange:20
+        favorable_damage:20 hostile_min_range:10 affected_army:12 affected_workers:12
+        relevant_upgrades:5
     """, 'line stance target_kind verb item producer'),
 }
 SETS = tuple(k for k in TABLES if k not in ('context', 'history', 'options'))
@@ -135,6 +170,8 @@ SETS = tuple(k for k in TABLES if k not in ('context', 'history', 'options'))
 
 def schema():
     return dict(version=VERSION, grid=GRID, channels=list(CHANNELS), lags_s=list(LAGS),
+                sets=list(SETS), memory={'lookback_s': max(LAGS), 'decay_s': 120,
+                                         'prior_map': 'per-cell max(value/(1+age_s/120))'},
                 normalize='x/(s+abs(x)) when s>0, identity otherwise',
                 context='self visible and memory, public terrain, no hidden truth',
                 tables={k: dict(columns=list(t.columns), scales=list(t.scales), tags=list(t.tags))

@@ -35,7 +35,7 @@ def intervene(runner, seat, choices, *, until=None):
                 and first['forced'], 'intervention mismatch')
         label = child.label(seat) if child.session.done else 'unresolved'
         rows.append(dict(start=initial, tick=now, seat=seat, family=runner.family, seed=runner.seed,
-                         match=child.branch, source='sim-branch' if runner.source != 'synthetic' else 'synthetic',
+                         match=child.branch, source='sim-branch' if runner.source == 'sim' else runner.source,
                          split=runner.partition, action=k, target=label, score=terminal(label),
                          x=preview['x'], state=preview['state'], mask=mask, stop=child.session.tick,
                          decision=first['id'], expert=preview['expert'], suggested=preview['suggested'],

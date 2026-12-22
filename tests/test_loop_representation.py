@@ -26,7 +26,7 @@ class SensorsTest(unittest.TestCase):
         obs = micro().preview(1)
         validate(obs['state'], obs['mask'])
         self.assertEqual(digest(schema()), SCHEMA_ID)
-        self.assertEqual(inventory()['map'], [36, 12, 12])
+        self.assertEqual(inventory()['map'], [50, 12, 12])
         self.assertEqual(len(obs['state']['tables']['entities']), 5)
         self.assertEqual(len(obs['state']['tables']['options']), sum(obs['mask']))
         self.assertEqual(len(obs['state']['tables']['seats']), 2)

@@ -31,6 +31,17 @@ class OutcomeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'probabilities'):
             metrics.outcomes([dict(rows[0], probs=[.5, .5, .5, .5])])
 
+    def test_long_match_does_not_outweigh_short_mirror(self):
+        same = dict(family='one', probs=[.5, 0., .5, 0.], baseline=0.)
+        rows = [dict(same, target='win', weight=1., candidate=1.)]
+        rows += [dict(same, target='loss', weight=.25, candidate=0.) for _ in range(4)]
+        outcomes = metrics.outcomes(rows)
+        self.assertAlmostEqual(outcomes['bins'][5]['observed'], .5)
+        self.assertEqual(outcomes['win_bounds'], [.5, .5])
+        self.assertAlmostEqual(metrics.paired(rows, draws=100)['delta'], .5)
+        with self.assertRaisesRegex(ValueError, 'weight'):
+            metrics.outcomes([dict(rows[0], weight=-1)])
+
     def test_terminal_gae_and_noninferiority(self):
         advantage, ret = gae([0., 0., -1.], [.6, -.1, .3, 0.], [1., 1., 1.], lam=1.)
         for v in ret:
@@ -143,6 +154,9 @@ class BoundaryTest(unittest.TestCase):
         self.assertEqual(policy['nontrivial_fraction'], 1.)
         q = evaluation.q_report(self.weights, self.dataset('q', split='dev'), draws=100)
         self.assertEqual(q['paired_starts'], 1)
+        self.assertEqual(q['sampled_actions'], 2)
+        self.assertGreater(q['legal_actions'], q['sampled_actions'])
+        self.assertEqual(q['choices_differ'], 0)
         self.assertEqual(q['sample_regret']['delta'], 0.)
         self.assertIsNone(terminal('unresolved'))
 
