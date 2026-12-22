@@ -229,6 +229,26 @@ py -3.11 -B -E -S -X utf8 -m tools.host_jump_check --sim ../sim-ea5a482 --releas
 py -3.11 -B -E -S -X utf8 -m tools.host_jump_check --sim ../sim-3e237b5 --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
 ```
 
+## 数字 904 与村民类别
+
+[原包单步检查](../tools/host_literal_check.py) · [冻结摘要](../experiments/teachers/host-literals.json) · [模拟器修订](https://github.com/Halo103109/AOE2_sim/commit/d56590fd563ac32961b3e23dc2d631fbd581b8af)
+
+Core 对 Immortal 的本地快速诊断在第 2,051 秒出现执行预算耗尽。原因是旧版将字符串 `904` 映射成了村民原型编号 `83`。这同时影响用作地址的数字和用作工人类别的常量。保留原包、席位和执行上限，单独检查第二席 Immortal v0.10f 的第 929 条。
+
+| 执行器 | 步数 | 下一条规则 | 村民类别 | 村民原型 | 近似调用 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [ebbde7e](https://github.com/Halo103109/AOE2_sim/tree/ebbde7ed35f3ac9c7645d97004438d37dba06394) | 1 | 83 | 83 | 83 | 0 |
+| d56590f | 1 | 904 | 904 | 83 | 0 |
+
+同一时刻另存的一份本机观察和控制器状态，在修订版完成一次扫描，用了 41,213 步。该条地址跳转 18 次。开启和关闭循环批处理时，发出的 3 条农田建设请求、2 条采集命令、触发规则、目标寄存器、计数和控制器记忆一致。该诊断用直接驱动世界的局部快照，未公开原始状态。命令仍需世界验收，不能据此推断连续对局表现。
+
+独立检查还按操作名清点了五份**第一席**程序中解析为 904 的操作数。五份都有工人查找，只有 Immortal 的该组合出现直接跳向 904 的写法。静态计数无法表明每个操作数的语义或实际触发次数。两个席位的程序摘要分开校验。用以下命令复核单步检查和静态统计。
+
+```powershell
+py -3.11 -B -E -S -X utf8 -m tools.host_literal_check --sim ../sim-ebbde7e --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --historical --check
+py -3.11 -B -E -S -X utf8 -m tools.host_literal_check --sim ../sim-d56590f --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
+```
+
 ## 围墙和盟友指令
 
 [七组官方指令场景](host-walls.md)验证石门、木门、支付失败与权限对照。复查全部六组条件编译后，四个围墙相关命令已从历史缺口表移除。官方 `VerifyLoad` XS 调用仍未解析。

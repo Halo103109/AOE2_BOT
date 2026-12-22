@@ -1,0 +1,78 @@
+{
+  "inventory": {
+    "core060": {
+      "operands": {
+        "up-compare-goal": 16,
+        "up-find-local": 124,
+        "up-find-remote": 11,
+        "up-modify-goal": 1,
+        "up-point-contains": 1,
+        "up-remove-objects": 17
+      },
+      "script": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1"
+    },
+    "mirror010f": {
+      "operands": {
+        "up-compare-goal": 17,
+        "up-find-local": 132,
+        "up-find-remote": 14,
+        "up-jump-direct": 1,
+        "up-modify-goal": 1,
+        "up-object-data": 2,
+        "up-point-contains": 1,
+        "up-remove-objects": 16
+      },
+      "script": "ae89aa7d159c6891dc201b5293483cf9e269803af7823293333ea15b7df65fb5"
+    },
+    "net075": {
+      "operands": {
+        "up-compare-goal": 17,
+        "up-find-local": 124,
+        "up-find-remote": 11,
+        "up-modify-goal": 1,
+        "up-point-contains": 1,
+        "up-remove-objects": 17
+      },
+      "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6"
+    },
+    "official": {
+      "operands": {
+        "goal": 1,
+        "set-goal": 1,
+        "up-compare-goal": 1,
+        "up-find-local": 95,
+        "up-find-remote": 20,
+        "up-object-data": 1,
+        "up-remove-objects": 3,
+        "up-set-offense-priority": 1,
+        "up-set-placement-data": 3
+      },
+      "script": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5"
+    },
+    "rehoboam180k": {
+      "operands": {
+        "unit-type-count": 6,
+        "unit-type-count-total": 2,
+        "up-find-local": 515,
+        "up-find-remote": 6,
+        "up-object-data": 6,
+        "up-remove-objects": 3
+      },
+      "script": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e"
+    }
+  },
+  "isolated": true,
+  "jump": {
+    "approximations": [],
+    "destination": 904,
+    "fired": [
+      929
+    ],
+    "script": "ff412faaab922dd348c5cc547275a002388992fb896b33e4495e7f9db136b42f",
+    "steps": 1,
+    "villager": 83,
+    "villager_class": 904
+  },
+  "schema": "ab.host.literal.v1",
+  "training_eligible": false
+}
