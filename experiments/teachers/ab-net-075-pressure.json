@@ -1,0 +1,91 @@
+{
+  "matches": [
+    {
+      "counts": {
+        "escrow_active": 0,
+        "escrow_only": 9,
+        "escrow_without_other_gates": 5,
+        "first": {
+          "cooldown": 7,
+          "food": 0,
+          "inactive": 0,
+          "other": 0,
+          "permission": 13,
+          "site": 0,
+          "wood": 0
+        },
+        "kept": 20,
+        "overlap": {
+          "cooldown": 7,
+          "food": 5,
+          "inactive": 19,
+          "permission": 13,
+          "site": 0,
+          "wood": 5
+        },
+        "requests": 23,
+        "switched": 3
+      },
+      "seat": 1,
+      "trace_sha256": "ad5d83ec7ff4e5811d07791331ecee7200033884251f6d58dc74dff92959785a",
+      "version": "070"
+    },
+    {
+      "counts": {
+        "escrow_active": 0,
+        "escrow_only": 6,
+        "escrow_without_other_gates": 3,
+        "first": {
+          "cooldown": 2,
+          "food": 0,
+          "inactive": 0,
+          "other": 0,
+          "permission": 9,
+          "site": 0,
+          "wood": 5
+        },
+        "kept": 16,
+        "overlap": {
+          "cooldown": 4,
+          "food": 4,
+          "inactive": 12,
+          "permission": 9,
+          "site": 0,
+          "wood": 7
+        },
+        "requests": 20,
+        "switched": 4
+      },
+      "seat": 2,
+      "trace_sha256": "82a11ed71a6e14d39abf6b81d50bae279ec3616d31b46903e4e60a22ac2bf294",
+      "version": "071"
+    }
+  ],
+  "schema": "ab.fork.pressure.v1",
+  "scope": "Selected-building diagnostics at 3+ known skirmishers. Counts are not causes.",
+  "total": {
+    "escrow_active": 0,
+    "escrow_only": 15,
+    "escrow_without_other_gates": 8,
+    "first": {
+      "cooldown": 9,
+      "food": 0,
+      "inactive": 0,
+      "other": 0,
+      "permission": 22,
+      "site": 0,
+      "wood": 5
+    },
+    "kept": 36,
+    "overlap": {
+      "cooldown": 11,
+      "food": 9,
+      "inactive": 31,
+      "permission": 22,
+      "site": 0,
+      "wood": 12
+    },
+    "requests": 43,
+    "switched": 7
+  }
+}

@@ -36,6 +36,23 @@ class History(unittest.TestCase):
         self.assertNotIn('observed',result['rows'][0])
         self.assertEqual(rows,saved)
 
+    def test_pressure_requires_matching_selected_building_calls(self):
+        m, obs, orders = source()
+        for o in orders:
+            o.update(return_to=6782, row=15, ready4=1, ready7=1, can4=1, can7=1,
+                     alt4=1, alt7=1, food_gate=1, wood_gate=1)
+        for r in obs:
+            r['resume'] = 1120
+        orders[1]['unit'] = 4
+        a, b = audit.pressure_rows(m, obs, orders)
+        self.assertTrue(a['switched'] and a['cooling'])
+        self.assertTrue(b['cooling'] and not b['switched'])
+        obs[1]['raw'] = [20,2,11,2,0,1,270,45,75,10,5,4]
+        self.assertEqual(audit.pressure_rows(m,obs,orders), [a])
+        orders[0]['row'] = 0
+        with self.assertRaises(ValueError):
+            audit.pressure_rows(m,obs,orders)
+
     def test_mismatch_and_duplicates_rejected(self):
         for edit in [lambda m,s,o:o.pop(0), lambda m,s,o:s.append(dict(s[0])),
                      lambda m,s,o:s[0].update(civ=8), lambda m,s,o:o[0].update(food=268),

@@ -1,0 +1,75 @@
+{
+  "inputs": {
+    "counts": {
+      "train": {
+        "1v1": {
+          "games": 512,
+          "no_opportunity": 48,
+          "pairs": 1440,
+          "requests": 12097,
+          "unequal": 0,
+          "unfinished_bow": 1,
+          "unfinished_skirm": 1
+        },
+        "2v2": {
+          "games": 128,
+          "no_opportunity": 4,
+          "pairs": 424,
+          "requests": 3650,
+          "unequal": 0,
+          "unfinished_bow": 0,
+          "unfinished_skirm": 0
+        }
+      }
+    },
+    "index": "d1d4c42ffc683f9a818f309b7c32d29c45fa4e08be0c55f213a5f0e26da83cc0",
+    "plan": "2e693c84b91a49b751ebfcc267104bb26c0aacce8d362336bf64fd9c4cb5cb4d",
+    "samples": "278a3cc7831c955572cfda0935cde3b04b6806213fe21510eec1150412ad4234"
+  },
+  "modes": {
+    "1v1": {
+      "baseline_takes": 673,
+      "both_finished": 1439,
+      "equal": 65,
+      "groups": 464,
+      "harm_living_on_positive": 113,
+      "harm_production_on_positive": 37,
+      "negative": 518,
+      "orders": 1440,
+      "positive": 857,
+      "three_or_more": 979,
+      "unconditional_switch": {
+        "enemy_extra": 21.68103448275862,
+        "exchange": 56.40984195402299,
+        "groups": 464,
+        "orders": 1440,
+        "own_saved": 34.72880747126437
+      }
+    },
+    "2v2": {
+      "baseline_takes": 147,
+      "both_finished": 424,
+      "equal": 8,
+      "groups": 124,
+      "harm_living_on_positive": 39,
+      "harm_production_on_positive": 19,
+      "negative": 160,
+      "orders": 424,
+      "positive": 256,
+      "three_or_more": 266,
+      "unconditional_switch": {
+        "enemy_extra": 16.507056451612904,
+        "exchange": 28.805443548387096,
+        "groups": 124,
+        "orders": 424,
+        "own_saved": 12.298387096774194
+      }
+    }
+  },
+  "neutral_features": [
+    "own_skirmishers",
+    "enemy_spearmen"
+  ],
+  "schema": "ab.fork.training-coverage.v1",
+  "scope": "Training support and group-average effect. No policy evaluation."
+}
