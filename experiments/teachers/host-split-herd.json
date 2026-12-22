@@ -1,0 +1,1210 @@
+{
+  "samples": {
+    "core-immortal": {
+      "arrival": {
+        "crowded": 14,
+        "perimeter": 5
+      },
+      "control": {
+        "base_map_sha256": "3ef810ec1347e160ce0f4543ce8ba86977f6e0a0c7b0df23210102895b2ab30b",
+        "herd_food": [
+          676,
+          676
+        ],
+        "offsets": [
+          [
+            0,
+            0
+          ],
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -1
+          ],
+          [
+            -1,
+            -1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            -2,
+            0
+          ]
+        ]
+      },
+      "failure": null,
+      "finished_window": true,
+      "hz": 2,
+      "input_digest": "4df9d0a495caafe82c9dac7d0df39f82ab86903cdcab3f91a616107a368b6485",
+      "manual_empty": [],
+      "report_sha256": "198479d6db75f4e7b55ec7d7bb1d814cf3d4ad534f2992969e153a6471528b5c",
+      "seats": {
+        "1": {
+          "denied": [
+            [
+              "build",
+              "house",
+              "no_available_builder",
+              2
+            ]
+          ],
+          "events": {
+            "board": 397,
+            "build/house": 3,
+            "build/mill": 491,
+            "observed/house": 56,
+            "observed/mill": 564,
+            "observed/scout": 2,
+            "observed/town_center": 2,
+            "observed/villager": 2,
+            "rally": 397,
+            "research/loom": 521,
+            "train/villager": 1,
+            "unload": 399
+          },
+          "host": {
+            "accepted": {
+              "approach/build/house": 1,
+              "approach/build/mill": 2,
+              "approach/move": 3,
+              "board": 3,
+              "build/house": 2,
+              "drop": 19,
+              "gather": 13,
+              "helper/gather": 15,
+              "livestock/move": 717,
+              "manager/gather": 15,
+              "move": 31,
+              "rally": 3,
+              "research/loom": 1,
+              "train/villager": 11,
+              "unload": 3
+            },
+            "approximation_tags": {
+              "contact": 1,
+              "count": 1,
+              "effect": 1,
+              "exploration": 1,
+              "manager": 3,
+              "map": 1,
+              "math": 1,
+              "movement": 1,
+              "node": 5,
+              "object": 2,
+              "order": 4,
+              "point": 2,
+              "private": 4,
+              "resource": 5,
+              "type-data": 4,
+              "unavailable": 154
+            },
+            "blocked": {
+              "empty_selection": 363,
+              "no_available_builder": 2,
+              "no_eligible_direct_order": 49
+            },
+            "calls": 0,
+            "completed": {
+              "constructed/house": 3,
+              "constructed/mill": 1,
+              "researched/loom": 1,
+              "trained/villager": 10
+            },
+            "delivered": [
+              363,
+              82,
+              0,
+              0
+            ],
+            "machine_digest": "bba5a69564199eb8a8a8025bee2a16cfd3160f088a6f9e288169b8b6cbe2c58a",
+            "manager_passes": 300,
+            "population": 14,
+            "rejected": {},
+            "rules": 8715,
+            "scans": 300,
+            "script": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+            "steps": 3287535,
+            "stock": [
+              13,
+              7,
+              50,
+              150
+            ],
+            "trace_digest": "3e9c106fcefb12a255edd15530a4f9432bdef45a0a7ee5d356d042981a60a121"
+          },
+          "initial": {
+            "age": 1,
+            "finished": {
+              "scout": 1,
+              "town_center": 1,
+              "villager": 3
+            },
+            "foundations": {},
+            "limit": 5,
+            "stock": [
+              200,
+              200,
+              100,
+              150
+            ],
+            "used": 4,
+            "visible_enemies": 0,
+            "workers": {
+              "idle": 3
+            }
+          },
+          "ledger": {
+            "collected": [
+              385,
+              93,
+              0,
+              0
+            ],
+            "delivered": [
+              363,
+              82,
+              0,
+              0
+            ],
+            "spent": [
+              550,
+              275,
+              50,
+              0
+            ]
+          },
+          "removed": {},
+          "sample": "core060",
+          "snapshots": {
+            "240": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 7
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                90,
+                150,
+                100,
+                150
+              ],
+              "used": 8,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 7
+              }
+            },
+            "600": {
+              "age": 1,
+              "finished": {
+                "house": 3,
+                "mill": 1,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 13
+              },
+              "foundations": {
+                "mill": 1
+              },
+              "limit": 20,
+              "stock": [
+                13,
+                7,
+                50,
+                150
+              ],
+              "used": 14,
+              "visible_enemies": 0,
+              "workers": {
+                "finish": 1,
+                "food": 7,
+                "wood": 5
+              }
+            },
+            "90": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 4
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                110,
+                150,
+                100,
+                150
+              ],
+              "used": 5,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 4
+              }
+            }
+          }
+        },
+        "2": {
+          "denied": [],
+          "events": {
+            "build/house": 1,
+            "observed/house": 52,
+            "observed/scout": 2,
+            "observed/town_center": 2,
+            "observed/villager": 2,
+            "train/villager": 1
+          },
+          "host": {
+            "accepted": {
+              "approach/build/house": 2,
+              "approach/move": 2,
+              "build/house": 2,
+              "gather": 18,
+              "helper/gather": 16,
+              "livestock/move": 43,
+              "manager/gather": 27,
+              "move": 53,
+              "train/villager": 13
+            },
+            "approximation_tags": {
+              "contact": 1,
+              "count": 1,
+              "exploration": 1,
+              "manager": 2,
+              "math": 1,
+              "movement": 1,
+              "node": 7,
+              "object": 2,
+              "order": 2,
+              "point": 2,
+              "private": 4,
+              "resource": 3,
+              "threat": 1,
+              "unavailable": 77
+            },
+            "blocked": {
+              "empty_selection": 1032,
+              "no_eligible_direct_order": 27
+            },
+            "calls": 0,
+            "completed": {
+              "constructed/house": 4,
+              "trained/villager": 11
+            },
+            "delivered": [
+              537,
+              130,
+              0,
+              0
+            ],
+            "machine_digest": "744801c2378c155567deca320bf57b31ca618051c93b2df3b221a33147734a2d",
+            "manager_passes": 300,
+            "population": 15,
+            "rejected": {},
+            "rules": 9736,
+            "scans": 300,
+            "script": "ff412faaab922dd348c5cc547275a002388992fb896b33e4495e7f9db136b42f",
+            "steps": 5956649,
+            "stock": [
+              87,
+              230,
+              100,
+              150
+            ],
+            "trace_digest": "8bedf3dfb8386647dd887cdced03d40e0d71caa36778f387939db30675a69732"
+          },
+          "initial": {
+            "age": 1,
+            "finished": {
+              "scout": 1,
+              "town_center": 1,
+              "villager": 3
+            },
+            "foundations": {},
+            "limit": 5,
+            "stock": [
+              200,
+              200,
+              100,
+              150
+            ],
+            "used": 4,
+            "visible_enemies": 0,
+            "workers": {
+              "idle": 3
+            }
+          },
+          "ledger": {
+            "collected": [
+              564,
+              140,
+              0,
+              0
+            ],
+            "delivered": [
+              537,
+              130,
+              0,
+              0
+            ],
+            "spent": [
+              650,
+              100,
+              0,
+              0
+            ]
+          },
+          "removed": {},
+          "sample": "mirror010f",
+          "snapshots": {
+            "240": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 7
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                30,
+                150,
+                100,
+                150
+              ],
+              "used": 8,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 7
+              }
+            },
+            "600": {
+              "age": 1,
+              "finished": {
+                "house": 4,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 14
+              },
+              "foundations": {},
+              "limit": 25,
+              "stock": [
+                87,
+                230,
+                100,
+                150
+              ],
+              "used": 15,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 8,
+                "move": 1,
+                "wood": 5
+              }
+            },
+            "90": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 4
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                60,
+                150,
+                100,
+                150
+              ],
+              "used": 5,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 4
+              }
+            }
+          }
+        }
+      },
+      "seconds": 300,
+      "seed": 11,
+      "session_digest": "b08d62675c3b24a161d30d5d8b03d62c4e2f8b42012b10eaaaf81a0f088622a6",
+      "status": "running",
+      "tick": 600,
+      "training_eligible": false
+    },
+    "k-official": {
+      "arrival": {
+        "crowded": 1,
+        "perimeter": 0
+      },
+      "control": {
+        "base_map_sha256": "3ef810ec1347e160ce0f4543ce8ba86977f6e0a0c7b0df23210102895b2ab30b",
+        "herd_food": [
+          676,
+          676
+        ],
+        "offsets": [
+          [
+            0,
+            0
+          ],
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -1
+          ],
+          [
+            -1,
+            -1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            -2,
+            0
+          ]
+        ]
+      },
+      "failure": null,
+      "finished_window": true,
+      "hz": 2,
+      "input_digest": "0b34cb458eab98171cf38b0ce395404e064da44b29e060ad15b8d0735e447a2c",
+      "manual_empty": [],
+      "report_sha256": "c655e0c1db235afb119223e8b58d58f96a9617b30202915fbf4833015c78de5e",
+      "seats": {
+        "1": {
+          "denied": [
+            [
+              "build",
+              "house",
+              "no_available_builder",
+              2
+            ]
+          ],
+          "events": {
+            "board": 397,
+            "build/house": 3,
+            "build/mill": 491,
+            "observed/house": 56,
+            "observed/mill": 564,
+            "observed/scout": 2,
+            "observed/town_center": 2,
+            "observed/villager": 2,
+            "rally": 397,
+            "research/loom": 521,
+            "train/villager": 1,
+            "unload": 399
+          },
+          "host": {
+            "accepted": {
+              "approach/build/house": 1,
+              "approach/build/mill": 2,
+              "approach/move": 3,
+              "board": 3,
+              "build/house": 2,
+              "drop": 19,
+              "gather": 13,
+              "helper/gather": 15,
+              "livestock/move": 715,
+              "manager/gather": 15,
+              "move": 31,
+              "rally": 3,
+              "research/loom": 1,
+              "train/villager": 11,
+              "unload": 3
+            },
+            "approximation_tags": {
+              "contact": 1,
+              "count": 1,
+              "effect": 1,
+              "exploration": 1,
+              "manager": 3,
+              "map": 1,
+              "math": 1,
+              "movement": 1,
+              "node": 5,
+              "object": 2,
+              "order": 4,
+              "point": 2,
+              "private": 4,
+              "resource": 5,
+              "type-data": 4,
+              "unavailable": 154
+            },
+            "blocked": {
+              "empty_selection": 358,
+              "no_available_builder": 2,
+              "no_eligible_direct_order": 50
+            },
+            "calls": 318,
+            "completed": {
+              "constructed/house": 3,
+              "constructed/mill": 1,
+              "researched/loom": 1,
+              "trained/villager": 10
+            },
+            "delivered": [
+              363,
+              82,
+              0,
+              0
+            ],
+            "machine_digest": "8773ef79dc7231819945f28614761215bb2702fa6d676d4b3a803c27574da81d",
+            "manager_passes": 300,
+            "population": 14,
+            "rejected": {},
+            "rules": 9254,
+            "scans": 300,
+            "script": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+            "steps": 3291973,
+            "stock": [
+              13,
+              7,
+              50,
+              150
+            ],
+            "trace_digest": "7881601c498ac5bc675bf4603d4a4edd8c587d67f794ed121aac52b2383808f8"
+          },
+          "initial": {
+            "age": 1,
+            "finished": {
+              "scout": 1,
+              "town_center": 1,
+              "villager": 3
+            },
+            "foundations": {},
+            "limit": 5,
+            "stock": [
+              200,
+              200,
+              100,
+              150
+            ],
+            "used": 4,
+            "visible_enemies": 0,
+            "workers": {
+              "idle": 3
+            }
+          },
+          "ledger": {
+            "collected": [
+              381,
+              93,
+              0,
+              0
+            ],
+            "delivered": [
+              363,
+              82,
+              0,
+              0
+            ],
+            "spent": [
+              550,
+              275,
+              50,
+              0
+            ]
+          },
+          "removed": {},
+          "sample": "net075",
+          "snapshots": {
+            "240": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 7
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                90,
+                150,
+                100,
+                150
+              ],
+              "used": 8,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 7
+              }
+            },
+            "600": {
+              "age": 1,
+              "finished": {
+                "house": 3,
+                "mill": 1,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 13
+              },
+              "foundations": {
+                "mill": 1
+              },
+              "limit": 20,
+              "stock": [
+                13,
+                7,
+                50,
+                150
+              ],
+              "used": 14,
+              "visible_enemies": 0,
+              "workers": {
+                "finish": 1,
+                "food": 7,
+                "wood": 5
+              }
+            },
+            "90": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 4
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                110,
+                150,
+                100,
+                150
+              ],
+              "used": 5,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 4
+              }
+            }
+          }
+        },
+        "2": {
+          "denied": [
+            [
+              "train",
+              "1741",
+              "unknown_profile_item",
+              22
+            ],
+            [
+              "build",
+              "house",
+              "specified_site_unavailable",
+              1
+            ]
+          ],
+          "events": {
+            "build/house": 1,
+            "build/lumber_camp": 203,
+            "build/mill": 491,
+            "observed/house": 44,
+            "observed/lumber_camp": 272,
+            "observed/mill": 562,
+            "observed/scout": 2,
+            "observed/town_center": 2,
+            "observed/villager": 2,
+            "train/villager": 1
+          },
+          "host": {
+            "accepted": {
+              "build/house": 4,
+              "build/lumber_camp": 1,
+              "build/mill": 1,
+              "finish": 1,
+              "helper/gather": 36,
+              "manager/gather": 9,
+              "move": 3,
+              "train/villager": 15
+            },
+            "approximation_tags": {
+              "count": 1,
+              "events": 1,
+              "exploration": 1,
+              "group": 1,
+              "manager": 6,
+              "map": 1,
+              "movement": 1,
+              "object": 1,
+              "order": 1,
+              "player": 1,
+              "point": 3,
+              "private": 2,
+              "register": 1,
+              "resource": 3,
+              "threat": 1,
+              "unavailable": 179,
+              "unobserved": 2,
+              "victory": 2,
+              "walls": 1
+            },
+            "blocked": {
+              "empty_selection": 279,
+              "no_eligible_direct_order": 184,
+              "specified_site_unavailable": 1,
+              "unknown_profile_item": 22
+            },
+            "calls": 24,
+            "completed": {
+              "constructed/house": 3,
+              "constructed/lumber_camp": 1,
+              "constructed/mill": 1,
+              "trained/villager": 12
+            },
+            "delivered": [
+              561,
+              140,
+              0,
+              0
+            ],
+            "machine_digest": "2df6c946f7c3affa8f8e55e8d45d1645e94b25831ba0f3f836986f6ebcfca84c",
+            "manager_passes": 300,
+            "population": 16,
+            "rejected": {},
+            "rules": 6525,
+            "scans": 300,
+            "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+            "steps": 1227011,
+            "stock": [
+              11,
+              40,
+              100,
+              150
+            ],
+            "trace_digest": "f66ea9ab08bb09ed572ea1ea1a0c288fd172c469b1914a5e984c61f3ef78b20b"
+          },
+          "initial": {
+            "age": 1,
+            "finished": {
+              "scout": 1,
+              "town_center": 1,
+              "villager": 3
+            },
+            "foundations": {},
+            "limit": 5,
+            "stock": [
+              200,
+              200,
+              100,
+              150
+            ],
+            "used": 4,
+            "visible_enemies": 0,
+            "workers": {
+              "idle": 3
+            }
+          },
+          "ledger": {
+            "collected": [
+              596,
+              146,
+              0,
+              0
+            ],
+            "delivered": [
+              561,
+              140,
+              0,
+              0
+            ],
+            "spent": [
+              750,
+              300,
+              0,
+              0
+            ]
+          },
+          "removed": {},
+          "sample": "official",
+          "snapshots": {
+            "240": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 7
+              },
+              "foundations": {
+                "lumber_camp": 1
+              },
+              "limit": 15,
+              "stock": [
+                46,
+                50,
+                100,
+                150
+              ],
+              "used": 8,
+              "visible_enemies": 0,
+              "workers": {
+                "finish": 1,
+                "food": 6
+              }
+            },
+            "600": {
+              "age": 1,
+              "finished": {
+                "house": 3,
+                "lumber_camp": 1,
+                "mill": 1,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 15
+              },
+              "foundations": {
+                "house": 1
+              },
+              "limit": 20,
+              "stock": [
+                11,
+                40,
+                100,
+                150
+              ],
+              "used": 16,
+              "visible_enemies": 0,
+              "workers": {
+                "finish": 1,
+                "food": 10,
+                "idle": 1,
+                "wood": 3
+              }
+            },
+            "90": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 4
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                50,
+                150,
+                100,
+                150
+              ],
+              "used": 5,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 4
+              }
+            }
+          }
+        }
+      },
+      "seconds": 300,
+      "seed": 11,
+      "session_digest": "c3da311b69b08da3d996e223cb2781c85542744077d7b32fb7f10e52696a299e",
+      "status": "running",
+      "tick": 600,
+      "training_eligible": false
+    },
+    "rehoboam-empty": {
+      "arrival": {
+        "crowded": 0,
+        "perimeter": 259
+      },
+      "control": {
+        "base_map_sha256": "3ef810ec1347e160ce0f4543ce8ba86977f6e0a0c7b0df23210102895b2ab30b",
+        "herd_food": [
+          676,
+          676
+        ],
+        "offsets": [
+          [
+            0,
+            0
+          ],
+          [
+            -1,
+            0
+          ],
+          [
+            0,
+            -1
+          ],
+          [
+            -1,
+            -1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            -2,
+            0
+          ]
+        ]
+      },
+      "failure": null,
+      "finished_window": true,
+      "hz": 2,
+      "input_digest": "d86b44e26d535f2d7376ed7d9d96e318c22661b858880fcacdf012bc5e27c8ff",
+      "manual_empty": [
+        2
+      ],
+      "report_sha256": "f24ce5fe9ca215f09ac1a36f0550f9f7f725eae52d0577c772f52d8aa7d87267",
+      "seats": {
+        "1": {
+          "denied": [
+            [
+              "train",
+              "villager",
+              "housing_required",
+              1
+            ],
+            [
+              "research",
+              "gold_shaft_mining",
+              "age_required",
+              1
+            ]
+          ],
+          "events": {
+            "build/house": 31,
+            "build/lumber_camp": 457,
+            "observed/house": 78,
+            "observed/lumber_camp": 504,
+            "observed/scout": 2,
+            "observed/town_center": 2,
+            "observed/villager": 2,
+            "rally": 511,
+            "research/loom": 229,
+            "train/villager": 1
+          },
+          "host": {
+            "accepted": {
+              "approach/build/house": 3,
+              "approach/move": 3,
+              "build/lumber_camp": 1,
+              "drop": 91,
+              "finish": 6,
+              "gather": 35,
+              "livestock/move": 181,
+              "move": 321,
+              "rally": 45,
+              "research/loom": 1,
+              "train/villager": 8
+            },
+            "approximation_tags": {
+              "flag": 1,
+              "manager": 3,
+              "map": 1,
+              "math": 1,
+              "movement": 1,
+              "node": 2,
+              "number": 1,
+              "object": 1,
+              "order": 3,
+              "point": 1,
+              "register": 1,
+              "resource": 3,
+              "threat": 1,
+              "unavailable": 24
+            },
+            "blocked": {
+              "age_required": 1,
+              "empty_selection": 212,
+              "housing_required": 1,
+              "no_eligible_direct_order": 171
+            },
+            "calls": 0,
+            "completed": {
+              "constructed/house": 3,
+              "constructed/lumber_camp": 1,
+              "researched/loom": 1,
+              "trained/villager": 8
+            },
+            "delivered": [
+              245,
+              90,
+              0,
+              0
+            ],
+            "machine_digest": "fc7b7e7ce6170664051ec39990c0ec295013fe62599f6b93d0133ca74da717dc",
+            "manager_passes": 300,
+            "population": 12,
+            "rejected": {},
+            "rules": 8610,
+            "scans": 300,
+            "script": "91788322859cf018133e7fce12a670253e4f133037b5674efcd37537da0c3af5",
+            "steps": 32221224,
+            "stock": [
+              45,
+              115,
+              50,
+              150
+            ],
+            "trace_digest": "3bfb1419975dc965f80eae7c5f64109312108445ff6f4c4a67a6484eaaa2f31b"
+          },
+          "initial": {
+            "age": 1,
+            "finished": {
+              "scout": 1,
+              "town_center": 1,
+              "villager": 3
+            },
+            "foundations": {},
+            "limit": 5,
+            "stock": [
+              200,
+              200,
+              100,
+              150
+            ],
+            "used": 4,
+            "visible_enemies": 0,
+            "workers": {
+              "idle": 3
+            }
+          },
+          "ledger": {
+            "collected": [
+              245,
+              111,
+              0,
+              0
+            ],
+            "delivered": [
+              245,
+              90,
+              0,
+              0
+            ],
+            "spent": [
+              400,
+              175,
+              50,
+              0
+            ]
+          },
+          "removed": {},
+          "sample": "rehoboam180k",
+          "snapshots": {
+            "240": {
+              "age": 1,
+              "finished": {
+                "house": 2,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 7
+              },
+              "foundations": {},
+              "limit": 15,
+              "stock": [
+                12,
+                150,
+                50,
+                150
+              ],
+              "used": 8,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 5,
+                "idle": 1,
+                "wood": 1
+              }
+            },
+            "600": {
+              "age": 1,
+              "finished": {
+                "house": 3,
+                "lumber_camp": 1,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 11
+              },
+              "foundations": {},
+              "limit": 20,
+              "stock": [
+                45,
+                115,
+                50,
+                150
+              ],
+              "used": 12,
+              "visible_enemies": 0,
+              "workers": {
+                "food": 4,
+                "idle": 4,
+                "wood": 3
+              }
+            },
+            "90": {
+              "age": 1,
+              "finished": {
+                "house": 1,
+                "scout": 1,
+                "town_center": 1,
+                "villager": 4
+              },
+              "foundations": {
+                "house": 1
+              },
+              "limit": 10,
+              "stock": [
+                0,
+                150,
+                100,
+                150
+              ],
+              "used": 5,
+              "visible_enemies": 0,
+              "workers": {
+                "finish": 1,
+                "idle": 3
+              }
+            }
+          }
+        }
+      },
+      "seconds": 300,
+      "seed": 11,
+      "session_digest": "dbfdadd819de09a56e8b0676c4084be94ae917f5ed2f9834e10bff30e2ce9d68",
+      "status": "running",
+      "tick": 600,
+      "training_eligible": false
+    }
+  },
+  "samples_sha256": "dc737b3559324ebcb093557fd2cce3f81d7acaf36e2a7d957f004f2c4ed0ccdf",
+  "schema": "ab.host.progress.v1"
+}

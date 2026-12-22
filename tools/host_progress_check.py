@@ -11,6 +11,8 @@ from tools import host_match_check as multi
 
 SCHEMA = "ab.host.progress.v1"
 RECEIPT = multi.RECEIPT.with_name("host-progress.json")
+SPLIT = RECEIPT.with_name("host-split-herd.json")
+OFFSETS = [[0, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1], [-2, 0]]
 CASES = {
     "k-official": multi.CASES["k-official"],
     "core-immortal": multi.CASES["core-immortal"],
@@ -27,6 +29,31 @@ def profile(home):
     if not all(catalog.ids[k] in catalog.classes for k in catalog.rules.types):
         raise ValueError("incomplete class binding")
     return catalog, book
+
+
+def split_herd(catalog, book, case, limit_s):
+    """Compare terrain and budget before any seat acts. Only the referee sees both maps."""
+    from sim.match import Match, setup
+    cfg = Match(teams=case.teams, cap=100, limit_s=limit_s, civs=("britons",)*len(case.teams))
+    groups = [None]*len(book["sites"])
+    groups[book["site_sources"].index("herd")] = OFFSETS
+    changed = dict(book, site_groups=groups)
+    maps, supplies = [], []
+    for scenario, expected in ((book, 1), (changed, len(OFFSETS))):
+        w, _ = setup(cfg, book=scenario, rules=catalog.rules, seed=11)
+        other = sorted((v.kind, v.pos, v.amount, v.medium, w.harvest.source(k))
+                       for k, v in w.nodes.items() if k not in w.livestock.animals)
+        maps.append(multi.startup.digest([w.grid.rows, w.grid.heights, other]))
+        stock = []
+        for owner in sorted(w.players):
+            animals = [w.nodes[k].amount for k, a in w.livestock.animals.items() if a.keeper == owner]
+            if len(animals) != expected:
+                raise ValueError("unexpected initial herd size")
+            stock.append(sum(animals))
+        supplies.append(stock)
+    if maps[0] != maps[1] or supplies[0] != supplies[1]:
+        raise ValueError("comparing different maps, non-herd sites or initial food")
+    return changed, dict(base_map_sha256=maps[0], herd_food=supplies[0], offsets=OFFSETS)
 
 
 def frame_stats(view):
@@ -117,6 +144,7 @@ def main():
     parser.add_argument("--game", type=Path)
     parser.add_argument("--case", action="append", choices=CASES)
     parser.add_argument("--seconds", type=int, default=SECONDS)
+    parser.add_argument("--split-herd", action="store_true", help="Split the same food into seven objects")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     if not 1 <= args.seconds <= 7200 or args.check and args.seconds != SECONDS:
@@ -125,12 +153,16 @@ def main():
     catalog, book = profile(args.profiles)
     samples = {}
     for key in dict.fromkeys(args.case or CASES):
-        game = multi.for_layout(CASES[key], catalog, book, releases=args.releases, game=args.game,
-                                limit_s=max(120, args.seconds+1))
+        limit_s = max(120, args.seconds+1)
+        selected, control = split_herd(catalog, book, CASES[key], limit_s) if args.split_herd else (book, None)
+        game = multi.for_layout(CASES[key], catalog, selected, releases=args.releases, game=args.game,
+                                limit_s=limit_s)
         row = samples[key] = run(game, CASES[key], args.seconds)
+        if control:
+            row["control"] = control
         print(key, row["tick"], row["failure"] or row["status"], file=sys.stderr, flush=True)
     if args.check:
-        verify(json.loads(RECEIPT.read_bytes()), samples)
+        verify(json.loads((SPLIT if args.split_herd else RECEIPT).read_bytes()), samples)
         print("Verified", len(samples), "progress samples", multi.startup.digest(samples))
     else:
         print(json.dumps(packet(samples), sort_keys=True, indent=2, allow_nan=False))

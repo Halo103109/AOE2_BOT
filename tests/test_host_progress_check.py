@@ -65,6 +65,26 @@ class ProgressTests(TestCase):
                     self.assertEqual(end["finished"]["villager"], workers)
                     self.assertEqual((host["population"], end["used"]), (workers+1, workers+1))
 
+    def test_split_herd_preserves_scenario_and_program_identity(self):
+        packet = json.loads(progress.SPLIT.read_bytes())
+        progress.verify(packet, packet["samples"])
+        for key, row in packet["samples"].items():
+            base = self.samples[key]
+            self.assertEqual(row["control"]["herd_food"], [676, 676])
+            self.assertEqual(row["control"]["offsets"], progress.OFFSETS)
+            self.assertEqual(len(row["control"]["base_map_sha256"]), 64)
+            self.assertNotEqual(base["input_digest"], row["input_digest"])
+            for field in ("hz", "tick", "status", "seed", "manual_empty"):
+                self.assertEqual(row[field], base[field])
+            self.assertEqual(set(row["seats"]), set(base["seats"]))
+            for i, seat in row["seats"].items():
+                other = base["seats"][i]
+                self.assertEqual(seat["sample"], other["sample"])
+                self.assertEqual(seat["initial"], other["initial"])
+                for field in ("script", "rules", "scans", "manager_passes"):
+                    self.assertEqual(seat["host"][field], other["host"][field])
+                self.assertGreater(seat["host"]["completed"]["trained/villager"], 0)
+
     def test_subset_comparison_preserves_full_reference_and_requires_completion(self):
         key = "core-immortal"
         progress.verify(self.packet, {key: self.samples[key]})
