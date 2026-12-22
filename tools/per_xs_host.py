@@ -134,6 +134,7 @@ def main():
     cli.add_argument('--sim', type=Path, required=True, help='trusted AOE2_sim source checkout')
     cli.add_argument('--releases', type=Path, help='local 060 and 075 release directory')
     cli.add_argument('--game', type=Path, help='installed AoE2DE root')
+    cli.add_argument('--library', action='store_true', help='verify and scan local teacher pairs')
     cli.add_argument('--immortal-stdin', action='store_true', help='pinned mirror bytes on stdin')
     cli.add_argument('--check', action='store_true', help='compare only selected entries to receipt')
     args = cli.parse_args()
@@ -144,6 +145,10 @@ def main():
         samples['net075'] = bundle(engine, args.releases / 'AOE2_BOT-Net-075.zip', 'AB-NetK', True)
     if args.game:
         samples['official'] = stock(engine, args.game)
+    if args.library:
+        from tools import teacher_library
+        for key, raw in teacher_library.read().items():
+            samples[key] = probe(engine, raw, [raw], [])
     if args.immortal_stdin:
         profiles = json.loads(MANIFEST.with_name('profiles.json').read_text(encoding='utf8'))
         data = sys.stdin.buffer.read(8 * 1024 * 1024 + 1)

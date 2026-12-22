@@ -2,7 +2,7 @@
 
 2026-12-22 · [项目方向](ai-direction.md) · [局面价值与行动比较](ab-value.md) · [原始计数](../experiments/teachers/per-xs-host.json) · [复核工具](../tools/per_xs_host.py)
 
-**建议先让 AB-Core 和 AB-NetK 在同一套脚本运行环境中打通一次真实的生产决策。** 从看到第 3 个掷矛手开始，追到哪一座靶场接受了订单、最终何时出兵。这个过程同时验证情报、脚本顺序、模型读写、预留资源和生产队列。再扩到开放陆地整局，优先复用到 Immortal。官方极限并行准备加载与语义探针。Rehoboam 先取得能核对版本的原包。
+**建议先让 AB-Core 和 AB-NetK 在同一套脚本运行环境中打通一次真实的生产决策。** 从看到第 3 个掷矛手开始，追到哪一座靶场接受了订单、最终何时出兵。这个过程同时验证情报、脚本顺序、模型读写、预留资源和生产队列。再扩到开放陆地整局，优先复用到 Immortal。官方极限并行准备加载与语义探针。Rehoboam 已按[本机教师库](teacher-library.md)中的用户包核对，下一步验证条件编译和围墙识别。
 
 AOE2_sim 已有[常规对局、指定兵种对战与外部控制](sim-completeness.md)。目前没有证据证明四套原版脚本中任何一套能在模拟器内完整发挥。能解析、能发令、行为接近实机、适合给价值模型提供标签，是四次独立验收。本次完成静态研究与复核工具，未改模拟器执行逻辑，未训练模型。
 
@@ -21,12 +21,13 @@ AOE2_sim 已有[常规对局、指定兵种对战与外部控制](sim-completene
 | AB-NetK 0.7.5 | 拒绝预处理指令 | 9,254 | 111 / 157 | 7,448 | 276 | 39 / 15 |
 | Immortal 0.10f 第三方镜像 | 常量声明校验失败 | 9,736 | 111 / 155 | 8,164 | 256 | 0 / 0 |
 | 官方 DE，Build 188329 | 入口分词失败 | 7,766 | 219 / 292 | 5,921 | 628 | 24 / 5 |
-| Rehoboam | 未取得可核对原包 | 暂缺 | 暂缺 | 暂缺 | 暂缺 | 暂缺 |
+| Rehoboam 用户包 1.80k，头部 1.80f | 拒绝预处理指令 | 9,289 | 123 / 190 | 5,946 | 530 | 0 / 0 |
 
 - 官方从 `PromiDE.per2` 追到 25 个 PER 和 2 个直接包含的 XS，按文件去重。入口使用含反斜杠的相对路径，现有分词器只接受有限转义。官方有 1,730 处条件加载起点。表里把互斥分支都算入，**无法据此推出 Extreme 单局的活动规则数、调用频率或命中率**。直接控制仅计 `up-target-point` 和 `up-target-objects` 两种位置。
 - 这次核对的是独立模拟器的[语法表](https://github.com/Halo103109/AOE2_sim/blob/c169e9a8c480218973581163bd221b0ae1fcf60f/sim/per/language.py)，共 36 种条件、38 种动作和 3 种逻辑连接。不沿用[旧项目验证器的名称交集](teacher-control.md)。统计不展开宏或求可达性，也不检查所有参数、对象、时钟和效果。一个关键跳转失败就可能让整条生产链停摆。正对照也还有对象、事件和战略数近似。
-- 这四份能量化的目标材料合计缺 **231 种**指令与位置组合。AB-NetK 的 111 种包含 AB-Core 全部 110 种，与 Immortal 镜像重合 103 种。镜像另外 8 种只占其 23,378 个缺失位置中的 62 个，仍须单测。官方与 K 重合 100 种，另有 119 种。镜像额外 8 种中有 7 种也在官方缺口中，最后只多出一项 `up-store-tech-name` 动作。以上均未计入 Rehoboam。
-- [Builder 作者](https://github.com/TMB-2197/aoe2-ai-strategy-builder/blob/da13a7413e017d31bdb681a2df7f3f78f1c1c450/readme.md)说明了 Immortal 血缘和生成脚本的分发限制。[第三方镜像](https://github.com/ApoloEM/aoe2-AIchecking/tree/8118c51dd520e013fe90ab2916459dd9624ce6c5)只在内存中按固定摘要静态核对。Builder 默认版、项目衍生版、镜像及作者原版各有独立身份。这里没有上传第三方脚本或游戏文件。
+- AB-Core、K、Immortal 镜像和官方四份材料合计缺 **231 种**指令与位置组合。AB-NetK 的 111 种包含 AB-Core 全部 110 种，与 Immortal 镜像重合 103 种。镜像另外 8 种只占其 23,378 个缺失位置中的 62 个，仍须单测。官方与 K 重合 100 种，另有 119 种。镜像额外 8 种中有 7 种也在官方缺口中，最后只多出一项 `up-store-tech-name` 动作。
+- 加入 Rehoboam 后，合计缺 **235 种**。其 123 种中有 119 种也在官方的缺口中。新增两种条件 `up-find-status-remote`、`up-remaining-boar-amount` 和两种动作 `up-cc-add-resource`、`up-get-player-color`。用户包中发现 395 个条件编译起点，不能用新增种类少推断接入只需实现四个函数。
+- [Builder 作者](https://github.com/TMB-2197/aoe2-ai-strategy-builder/blob/da13a7413e017d31bdb681a2df7f3f78f1c1c450/readme.md)说明了 Immortal 血缘和生成脚本的分发限制。[第三方镜像](https://github.com/ApoloEM/aoe2-AIchecking/tree/8118c51dd520e013fe90ab2916459dd9624ce6c5)首次只做内存核对，后按用户要求与 Rehoboam 一起保存在[本机教师库](teacher-library.md)。Builder 默认版、项目衍生版、镜像及作者原版各有独立身份。这里没有上传第三方脚本或游戏文件。
 
 ## 二、最容易低估的工作
 
@@ -65,7 +66,7 @@ AOE2_sim 已有[常规对局、指定兵种对战与外部控制](sim-completene
 | AB-Core 及 AB-NetK | 同一底座的下令权限和模型建议容易混淆 | 阿拉伯镜像。见到 2 与 3 个掷矛手、木材不足、预留款、冷却、已有队列、失去视野。跟踪原计划、模型建议、最终请求、接受和完成。复验建房失败后的重选址 |
 | Immortal | 编译后的跳转、标志、间接 Goal 和单位组高度耦合，少数缺口可能改变整个执行顺序 | 已核对版本后，在相同开局比较补营地、集火与分组、避开城镇中心、骑士绕长矛、冲车跟进。核对实机版本的文明与地图支持范围。镜像数据只用于排工作优先级 |
 | 官方极限 | 多文件条件、难度、预留款、自动管理器和 XS。官方有 1,888 处相对跳转、1,398 处科技状态查询、349 处资源交付点距离查询 | 固定版本、难度、正常让分与游戏模式。先阿拉伯出兵和反制，再测竞技场墙内选址，最后分岛、贸易与求援。按补丁分开验收，[188329 更新](https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-188329/)专门修过竞技场开局房屋位置 |
-| Rehoboam | 无本地原脚本可比。第三方记录的文件名 1.80k、头部 1.80f 有出入 | 先核对作者包、摘要、依赖和文明。对照零散木墙、缺口、闭合墙、开门、前置建筑、破口后重评。分别验证识别、转经济、围困与恢复进攻 |
+| Rehoboam | 用户包文件名 1.80k、头部 1.80f，已确认两处围墙置位分支 | 核对加载分支和文明。对照零散木墙、缺口、闭合墙、开门、前置建筑、破口后重评。分别验证识别、转经济、围困与恢复进攻 |
 
 [第三方 Rehoboam 调查](https://github.com/daominah/age_of_empires_ror_hd/blob/745eeea198259c269cbeae364679111311bbf6df/data2_daominah/aoe2de_ai/how_ai_scripts_work.md#L685-L711)记录了约 14 分钟后依据木墙段、门和己方城镇内是否有敌方建筑触发的判断，也记录了长期消极防守。对应版本的[文件概况](https://github.com/daominah/age_of_empires_ror_hd/blob/745eeea198259c269cbeae364679111311bbf6df/data2_daominah/aoe2de_ai/how_ai_scripts_work.md#L30-L56)约 9,300 条规则。报告[列出的静态位置](https://github.com/daominah/age_of_empires_ror_hd/blob/745eeea198259c269cbeae364679111311bbf6df/data2_daominah/aoe2de_ai/how_ai_scripts_work.md#L748-L756)包括 506 处相对跳转、687 处对象数据读取和 1,109 处设置战略数。可据此优先检查这三类语义，不与本机扫描合并计数。[社区登记页](https://aoeaidatabase.pythonanywhere.com/ai?name=Rehoboam)也提示其面对满墙时较弱。研究识别机制时应单独记录误报和解除条件，不能直接把它后续是否出击当成最优标签。
 
@@ -91,7 +92,7 @@ AOE2_sim 已有[常规对局、指定兵种对战与外部控制](sim-completene
 | **AB-Core / K 限定陆战合计** | **23–46** | H1–H7 只算一次。实机样本不足时标为待验证 |
 | Immortal 增量 | 2–5 | 查作者包与镜像差异，补齐特殊依赖，单独核对微操和发展节奏 |
 | 官方极限增量 | 6–13 | 补足难度、额外查询、自动管理器、XS 库和目标模式的实测 |
-| Rehoboam 暂列风险预算 | 4–12 | 先取包再重估。缺少实物时不承诺上限 |
+| Rehoboam 暂列风险预算 | 4–12 | 已核对用户包。先实测条件编译、分组、绕塔与围墙事件，再用实际工时调整估算 |
 | **四套限定场景合计** | **35–76** | 约 8–18 人月。若能稳定投入相当于两名全职工程师的有效产能，算术折合约 18–38 周，依赖和实机排期可能延长 |
 
 **边界。** H1–H3 共 8–15 人周，可交付可追踪的语言与调用路径，仍会遇到未绑定的宿主功能。在四套共 35–76 人周的基础上，若要扩到通用 AI 用 PER + XS，还需补未触达的语言与宿主接口约 8–16 人周，海战、登陆、组队和特殊模式约 7–14 人周，跨版本、性能与长局回归约 4–10 人周。合计约 **54–116 人周**，仍以公开且可测试的 AI 上下文为边界。编辑器、战役专属 XS、所有补丁和引擎内部行为逐拍完全相同没有可核验的封闭清单，无法据此承诺完整复刻。
@@ -114,7 +115,7 @@ AOE2_sim 已有[常规对局、指定兵种对战与外部控制](sim-completene
 ```powershell
 py -3.11 -B -E -S -m unittest tests.test_per_xs_host
 py -3.11 -B -E -S -m tools.per_xs_host --sim ../AOE2_sim --check
-py -3.11 -B -E -S -m tools.per_xs_host --sim ../AOE2_sim --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
+py -3.11 -B -E -S -m tools.per_xs_host --sim ../AOE2_sim --library --releases build/releases --game "D:/Steam/steamapps/common/AoE2DE" --check
 ```
 
-不带 `--check` 输出 JSON。若有权读取相同镜像，可用 `--immortal-stdin` 通过二进制标准输入传入原字节，工具强制核对[已知摘要](../experiments/teachers/profiles.json)，未经转换的字节才可比较。工具本身不下载文件。静态 XS 计数去除注释和字符串，按不区分大小写的名字核对直接声明，不推断调用图、返回类型或执行次数。收据保留解析器及绑定表统一为 LF 后的摘要，AI 文件以原字节计算。多文件 PER 按路径排序，文件间补一个 LF 后做汇总摘要。其他行为须按本文固定提交查证。
+不带 `--check` 输出 JSON。`--library` 从[本机教师库](teacher-library.md)读取两份样本并逐个核对摘要。若有权读取相同镜像，可用 `--immortal-stdin` 通过二进制标准输入传入原字节，工具强制核对[已知摘要](../experiments/teachers/profiles.json)，未经转换的字节才可比较。工具本身不下载文件。静态 XS 计数去除注释和字符串，按不区分大小写的名字核对直接声明，不推断调用图、返回类型或执行次数。收据保留解析器及绑定表统一为 LF 后的摘要，AI 文件以原字节计算。多文件 PER 按路径排序，文件间补一个 LF 后做汇总摘要。其他行为须按本文固定提交查证。

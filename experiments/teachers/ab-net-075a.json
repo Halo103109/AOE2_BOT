@@ -1,0 +1,87 @@
+{
+  "AB-NetK0": {
+    "base": "AB-NetK",
+    "base_sha256": "750b4ef6a76ff2d9a617ef996fc586f4cb5983718ab41f3a3b77e6629e7ba13e",
+    "camp_placement_changed": false,
+    "contact_authority": "native",
+    "hooks": [],
+    "inventory": {
+      "elements": 71681,
+      "footprints": {
+        "direct_orders": 276,
+        "direct_rules": 231,
+        "dock_transport_fishing_terms": 103,
+        "goal_math": 5082,
+        "jump_only_action": 2006,
+        "jumps": 3226,
+        "navy_terms": 76,
+        "search": 1643
+      },
+      "full_rules": 386,
+      "max_elements": 32,
+      "remaining": 746,
+      "rules": 9254
+    },
+    "mod": "AOE2_BOT-Net-075q",
+    "model_sha256": "5aac1410e82cadaa9902a47e04b906f5c411533009b01b1cd8193643cc7688f7",
+    "name": "AB-NetK0",
+    "new_direct_sites": 0,
+    "new_trained_weights": false,
+    "notices": 60,
+    "old_direct_sites": 276,
+    "per_sha256": "e56f112cbf22c5cf844c5da1f1ad33d2bfbd2ee85cc3f0584d3b6fe20719d75d",
+    "schema": "ab.contact.release.v1",
+    "tested_in_game": false,
+    "version": "0.7.5q",
+    "xs_calls": 99,
+    "xs_sha256": "787d3fcc550bdfa707a1601a39b5c10edd8f79d6e4ff1be58e8d28416ccece41",
+    "zip_sha256": "7bf196af6d5d7931f2fbd920a227e61a3d00acd49f31af385272425f953be5f9"
+  },
+  "AB-NetK1": {
+    "base": "AB-NetK",
+    "base_sha256": "750b4ef6a76ff2d9a617ef996fc586f4cb5983718ab41f3a3b77e6629e7ba13e",
+    "camp_placement_changed": false,
+    "contact_authority": "static PER",
+    "hooks": [
+      1885,
+      1904,
+      2077,
+      2094,
+      2410,
+      2480,
+      7393,
+      8715
+    ],
+    "inventory": {
+      "elements": 72300,
+      "footprints": {
+        "direct_orders": 280,
+        "direct_rules": 235,
+        "dock_transport_fishing_terms": 103,
+        "goal_math": 5136,
+        "jump_only_action": 2066,
+        "jumps": 3310,
+        "navy_terms": 76,
+        "search": 1653
+      },
+      "full_rules": 386,
+      "max_elements": 32,
+      "remaining": 617,
+      "rules": 9383
+    },
+    "mod": "AOE2_BOT-Net-075a",
+    "model_sha256": "5aac1410e82cadaa9902a47e04b906f5c411533009b01b1cd8193643cc7688f7",
+    "name": "AB-NetK1",
+    "new_direct_sites": 4,
+    "new_trained_weights": false,
+    "notices": 60,
+    "old_direct_sites": 276,
+    "per_sha256": "ac204e600c653aedc0aec70e3c75068ca9b0b6cf32735fa78d59428730006c1d",
+    "schema": "ab.contact.release.v1",
+    "tested_in_game": false,
+    "version": "0.7.5a",
+    "xs_calls": 103,
+    "xs_sha256": "b47beff3256d67dc378ec86b13a800b06f6103b6a2de789a971ac54502bbc4eb",
+    "zip_sha256": "2198a4b2e181900eeefd75922d943d2e736bfae5eecf0fa88b4fa57fa2076a91"
+  }
+}

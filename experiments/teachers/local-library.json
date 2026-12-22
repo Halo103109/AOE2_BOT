@@ -1,0 +1,31 @@
+{
+  "schema": "ab.local.teachers.v1",
+  "base": "data/teachers",
+  "redistributable": false,
+  "entries": {
+    "rehoboam180k": {
+      "folder": [
+        "Rehoboam",
+        "1.80k"
+      ],
+      "stem": "Rehoboam 1.80k",
+      "origin": "user-supplied original ZIP",
+      "header": "Rehoboam 1.80f",
+      "zip_sha256": "223b96dcd2ec677eec4621198660fff4a4682d0843bc114a9c317a609578e8bb",
+      "per_sha256": "36a267b5c6e8523905be6dc28afc2891932bc70639d105aa24c9aa010e6244e6",
+      "authorship_verified": false
+    },
+    "mirror010f": {
+      "folder": [
+        "Immortal",
+        "v0.10f"
+      ],
+      "stem": "Immortal v0d10f",
+      "origin": "third-party mirror, unmodified pair",
+      "url": "https://github.com/ApoloEM/aoe2-AIchecking/tree/8118c51dd520e013fe90ab2916459dd9624ce6c5/DE_VERSION%20Immortal%20v0.10f",
+      "git_blob": "9beb27ea050bf58f610b0835012cc8f6dca93675",
+      "per_sha256": "3880d7ab3ab1d1e5718cfc43a7f55754d760273d863ac46696262b1d65316db7",
+      "authorship_verified": false
+    }
+  }
+}

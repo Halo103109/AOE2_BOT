@@ -1,5 +1,7 @@
 # 社区教师来源核验与 Immortal 衍生接口
 
+**后续核对**　[本机教师库](teacher-library.md)已保存用户提供的 Rehoboam 压缩包和 Immortal 镜像文件。下文保留首次核验时的来源与保存状态。
+
 2026-12-20 · [路线图](../ROADMAP.md) · [版本和摘要](../experiments/teachers/sources.json) · [复核工具](../tools/teacher_audit.py) · [离线测试](../tests/test_teacher_audit.py)
 
 **BASE-02 已固定本次能取得的官方脚本及 Strategy Builder 输入。** 能确认文件身份的只有本机官方脚本和作者的生成器资料。四个社区原包均没有凭作者渠道核验的 SHA-256，清单保留空值。没有新增 AI 示范或实机战绩。

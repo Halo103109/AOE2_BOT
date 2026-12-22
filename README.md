@@ -2,13 +2,15 @@
 
 为《帝国时代 II：决定版》设计一组可以同场竞技的历史名将 AI。目标是在单挑、组队和自由混战中，即使关掉聊天，玩家也能从出兵、结盟和履约的选择里认出对手。
 
-**[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
+**[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [本机教师库](docs/teacher-library.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
 **[项目方向](docs/ai-direction.md)**　近期选 B，保留无人格 AB-Core 的成熟执行与微操，让 XS 模型先决定生产，PER 复核并执行。长期选 C，从教师模仿和整局自博弈逐步接管战略与战术，再让不同名将做出有代价的个性选择。
 
 **[下一步 · 策略、局面价值和行动价值](docs/rl-loop.md)**　首轮聚焦封建期连续生产，列出执行、对手、完整分叉、终局校准和版本晋级的缺口与验收顺序。
 
 **[AB-Value · 局面价值和决策](docs/ab-value.md)**　A 先估计给定打法下的胜平负，B 在同一局面比较合法选择，C 后续研究多步世界模型。已记录[四套 AI 的 PER 与 XS 兼容缺口、工作量和验收顺序](docs/per-xs-compatibility.md)。当前训练与[经济整局联赛](docs/net-080-league.md)按用户要求暂停。
+
+**[AB-NetK1 战斗候选与 K0 对照](docs/net-075a.md)**　两版都将运行诊断移到日志。K1 增加弓兵避塔、骑兵等攻城掩护、受击反应和安全骚扰。原版和选址保持不变，尚待实机核对。
 
 **[AB-Net 0.8.0 经济专项](docs/net-080-economy.md)**　已比较调工对交付、村民、卡人口和出兵的影响。[后续军费实验](docs/net-080-plan.md)将检验面对掷矛压力能否连续调整兵种、军费和升城节奏，再用[同底座四组对照](docs/net-validation.md#四组配对比较)区分固定规则、模仿和强化学习的贡献。已有[逐版实测](docs/per-xs-cycle.md)和[0.7.5 留出结果](docs/net-075-results.md)保留原结论。
 

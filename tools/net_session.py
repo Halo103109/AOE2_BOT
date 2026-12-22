@@ -16,6 +16,8 @@ FORMATS = {ALIGNED: ('ab-net-069b-frames', 'ab.net.frames.v5'),
            EARLY: ('ab-net-070-frames', 'ab.net.frames.v6'),
            ARC: ('ab-net-071-frames', 'ab.net.frames.v7'),
            'AB-NetK': ('ab-net-075-frames', 'ab.net.frames.v9'),
+           'AB-NetK0': ('ab-net-075q-frames', 'ab.net.frames.v10q'),
+           'AB-NetK1': ('ab-net-075a-frames', 'ab.net.frames.v10'),
            **{f'AB-NetJ{arm}': (f'ab-net-074-{arm}-frames', f'ab.net.frames.v8.{arm}')
               for arm in range(4)}}
 
