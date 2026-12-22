@@ -282,3 +282,4 @@
 {"date": "2026-12-22", "id": "NET-49", "state": "done", "note": "单张 RTX PRO 6000 上 32 种初始化对照各拟合 320 步。断点、8192 次 CPU/GPU 首选和本机验证损失均复核。开发集换边检查 128 局，待独立留出。", "evidence": "experiments/net-080-economy/clone.json"}
 {"date": "2026-12-22", "id": "NET-50", "state": "doing", "note": "D 和 D2 各从 C 种子 2340 的同一权重开始模拟训练，交替使用固定规则和上一轮镜像，25 分钟截断。"}
 {"date": "2026-12-22", "id": "NET-50", "state": "doing", "note": "两条线累计 4/16 轮，1,024 局、18,761 次调工。第 4 轮 GPU 更新，前 3 轮 CPU 与 GPU 复算决策一致。开发组交付相对 C 为 −61、−45，未见明确增量。", "evidence": "docs/net-080-economy.md"}
+{"date": "2026-12-22", "id": "NET-50", "state": "doing", "note": "完成 8/16 轮，两条线累计 2,048 局、37,433 次调工。G4 复算 8 次 CPU 更新，18,764 条状态首选一致。开发组相对 C 交付 −90 和 −175，区间均跨零。", "evidence": "docs/net-080-economy.md"}
