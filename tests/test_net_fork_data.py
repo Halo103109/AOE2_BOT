@@ -34,6 +34,7 @@ class ExamplesTest(unittest.TestCase):
         job,v = fixture()
         row, = data.examples(job,v,network())
         self.assertEqual(row['gain'],20)
+        self.assertEqual(row['parts'], dict(own_saved=20, enemy_extra=0, exchange=20))
         self.assertTrue(row['comparable'])
         self.assertFalse(row['rule'])
         v['samples'].clear()

@@ -8,7 +8,8 @@ from pathlib import Path
 
 from tools import (net_branch_gain, net_branch_stump as stump, net_branch_support,
                    net_decode, net_fork_data as source, net_fork_guard, net_fork_job as job,
-                   net_fork_strata, net_fork_xs, net_league as lab)
+                   net_fork_losses, net_fork_scope, net_fork_stability, net_fork_strata,
+                   net_fork_xs, net_league as lab)
 from tools.net_retreat_data import snapshot
 from training.net_fork_panel import compact, selection, unpack
 
@@ -46,6 +47,17 @@ def _valid_key(model, rows):
         diff += w * (act != r['rule'])
         changes += w * act
     return score, diff, changes
+
+
+def neutral_columns(train, candidates):
+    """Reject random initialization surviving on a channel absent from every training view."""
+    if not train or not candidates:
+        raise ValueError('empty training sample or candidate panel')
+    zeros = [i for i in range(12) if all(r['x'][i] == 0 for r in train)]
+    for model in candidates:
+        require(all(unit[j] == 0 for unit in model['w1'] for j in zeros),
+                'non-neutral weight on an unobserved feature')
+    return zeros
 
 
 def verify_candidates(report, candidates, winner, valid, task, digest):
@@ -103,7 +115,9 @@ def freeze(plan):
     train = [r for r in rows if r['split'] == 'train']
     valid = [r for r in rows if r['split'] == 'valid']
     verify_candidates(result, candidates, model, valid, task, digest)
+    zeros = neutral_columns(train, candidates)
     receipt = dict(schema='ab.fork.selection.v1', job=task, input=meta, selected=result['selected'],
+                   neutral_features=[source.net_fork_batch.FIELDS[i] for i in zeros],
                    environment=result['environment'], smoke=smoke, threshold=stump.fit(train),
                    files={n: sha256((folder/n).read_bytes()).hexdigest() for n in FILES},
                    xs_sha256=sha256(net_fork_xs.render(model).encode()).hexdigest())
@@ -132,6 +146,22 @@ def comparison(rows, model, threshold):
     return result
 
 
+def diagnostics(rows, model, peers):
+    """Fixed secondary checks. Peers vote only, with no selection by holdout value."""
+    require(len(peers) == 3 and model in peers, 'missing same-method initializations')
+    trials, votes = [], []
+    for row in rows:
+        decisions = [_choose(peer, row['x']) for peer in peers]
+        votes.append(decisions)
+        trials.append(dict(row, **row['parts'], take=_choose(model, row['x']), base=row['rule']))
+    losses = net_fork_losses.summarize(trials)
+    scope = net_fork_scope.summarize(trials)
+    require(math.isclose(losses['exchange'], scope['total']['mean'], abs_tol=1.e-8),
+            'inconsistent exchange decomposition')
+    return dict(scope=scope, losses=losses, stability=net_fork_stability.summarize(
+        votes, [r['group'] for r in rows]))
+
+
 def passes(results):
     """Exploratory screen only. Require a benefit over all controls in each mode."""
     if set(results) != set(source.MODES):
@@ -152,12 +182,18 @@ def evaluate(plan):
     folder = plan.parent.parent/'training'/job.STUDY
     require((folder/'frozen.json').is_file(), 'first freeze the development-only selection')
     receipt, dev, model = freeze(plan)
+    peers = [v for (method, seed), v in zip(TRIALS, _load(folder/'candidates.json'), strict=True)
+             if method == receipt['selected']['method']]
     test, meta = source.read(plan, splits=('test',))
     modes = {}
     for mode in source.MODES:
         subset = [r for r in test if r['mode'] == mode]
         if subset:
-            modes[mode] = comparison(subset, model, receipt['threshold'])
+            result = comparison(subset, model, receipt['threshold'])
+            result['diagnostics'] = diagnostics(subset, model, peers)
+            require(result['diagnostics']['scope']['total']['ci95'] ==
+                    result['contrasts']['rule']['ci95'], 'scope decomposition changed intervals')
+            modes[mode] = result
     return dict(schema='ab.fork.assessment.v1', receipt=receipt, holdout=meta, modes=modes,
                 support=net_branch_support.summarize(dev+test),
                 passed_for_simulation_check=passes(modes), authority='none',

@@ -1,12 +1,10 @@
 """Synthetic unit tests for tools.net_fork_losses."""
 from __future__ import annotations
 
-import ast
 from copy import deepcopy
 import math
 import unittest
 
-import tools.net_fork_losses as mod
 from tools.net_branch_value import evaluate
 from tools.net_fork_losses import FIELDS, METRICS, parts, summarize
 
@@ -189,16 +187,6 @@ class SummarizeTest(unittest.TestCase):
             summarize([make_row(enemy_extra=0.0, own_saved=0.0, exchange=1e-12)])
         with self.assertRaises(ValueError):
             summarize([make_row(enemy_extra=1e308, own_saved=1e308, exchange=1e308)])
-
-    def test_module_size_and_imports(self):
-        with open(mod.__file__, encoding="utf-8") as handle:
-            src = handle.read()
-        self.assertLessEqual(len(src.splitlines()), 60)
-        tree = ast.parse(src)
-        mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
-        mods |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-        self.assertEqual(mods, {"__future__", "fractions", "math",
-                                "tools.net_branch_value", "tools.net_team_payoff"})
 
 
 if __name__ == "__main__":

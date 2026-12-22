@@ -1,0 +1,293 @@
+{
+  "checkpoints": [
+    {
+      "ms": {
+        "1": 487075,
+        "2": 484996
+      },
+      "paired_openings": 32,
+      "profiles": {
+        "later": {
+          "age": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 0.0
+          },
+          "civilian_population": {
+            "delta_vs_tempo": 0.78125,
+            "mae": 0.4375,
+            "mean": 20.5625
+          },
+          "food_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 287.2867500000001,
+            "mean": 969.96875
+          },
+          "gold_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 0.0
+          },
+          "military_population": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 1.0
+          },
+          "villagers_created": {
+            "delta_vs_tempo": 0.78125,
+            "mae": 0.4375,
+            "mean": 20.5625
+          },
+          "wood_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 85.58725000000001,
+            "mean": 398.90625
+          }
+        },
+        "shift": {
+          "age": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 0.0
+          },
+          "civilian_population": {
+            "delta_vs_tempo": 0.78125,
+            "mae": 0.4375,
+            "mean": 20.5625
+          },
+          "food_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 287.2867500000001,
+            "mean": 969.96875
+          },
+          "gold_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 0.0
+          },
+          "military_population": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 1.0
+          },
+          "villagers_created": {
+            "delta_vs_tempo": 0.78125,
+            "mae": 0.4375,
+            "mean": 20.5625
+          },
+          "wood_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 85.58725000000001,
+            "mean": 398.90625
+          }
+        },
+        "tempo": {
+          "age": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 0.0
+          },
+          "civilian_population": {
+            "delta_vs_tempo": 0.0,
+            "mae": 1.21875,
+            "mean": 19.78125
+          },
+          "food_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 287.2867500000001,
+            "mean": 969.96875
+          },
+          "gold_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 0.0
+          },
+          "military_population": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 1.0
+          },
+          "villagers_created": {
+            "delta_vs_tempo": 0.0,
+            "mae": 1.21875,
+            "mean": 19.78125
+          },
+          "wood_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 85.58725000000001,
+            "mean": 398.90625
+          }
+        }
+      }
+    },
+    {
+      "ms": {
+        "1": 977608,
+        "2": 975213
+      },
+      "paired_openings": 32,
+      "profiles": {
+        "later": {
+          "age": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 1.0
+          },
+          "civilian_population": {
+            "delta_vs_tempo": 0.78125,
+            "mae": 1.625,
+            "mean": 32.3125
+          },
+          "food_total": {
+            "delta_vs_tempo": 11.625,
+            "mae": 255.63993750000003,
+            "mean": 2589.71875
+          },
+          "gold_total": {
+            "delta_vs_tempo": 1.84375,
+            "mae": 382.125,
+            "mean": 462.9375
+          },
+          "military_population": {
+            "delta_vs_tempo": 0.625,
+            "mae": 10.15625,
+            "mean": 5.84375
+          },
+          "villagers_created": {
+            "delta_vs_tempo": 0.75,
+            "mae": 2.15625,
+            "mean": 32.34375
+          },
+          "wood_total": {
+            "delta_vs_tempo": 166.03125,
+            "mae": 513.7842499999999,
+            "mean": 1858.28125
+          }
+        },
+        "shift": {
+          "age": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 1.0
+          },
+          "civilian_population": {
+            "delta_vs_tempo": 0.8125,
+            "mae": 1.65625,
+            "mean": 32.34375
+          },
+          "food_total": {
+            "delta_vs_tempo": -391.5625,
+            "mae": 181.07224999999994,
+            "mean": 2186.53125
+          },
+          "gold_total": {
+            "delta_vs_tempo": 260.03125,
+            "mae": 123.9375,
+            "mean": 721.125
+          },
+          "military_population": {
+            "delta_vs_tempo": -0.09375,
+            "mae": 10.875,
+            "mean": 5.125
+          },
+          "villagers_created": {
+            "delta_vs_tempo": 0.75,
+            "mae": 2.15625,
+            "mean": 32.34375
+          },
+          "wood_total": {
+            "delta_vs_tempo": 324.0625,
+            "mae": 355.75299999999993,
+            "mean": 2016.3125
+          }
+        },
+        "tempo": {
+          "age": {
+            "delta_vs_tempo": 0.0,
+            "mae": 0.0,
+            "mean": 1.0
+          },
+          "civilian_population": {
+            "delta_vs_tempo": 0.0,
+            "mae": 1.96875,
+            "mean": 31.53125
+          },
+          "food_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 264.95243750000003,
+            "mean": 2578.09375
+          },
+          "gold_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 383.96875,
+            "mean": 461.09375
+          },
+          "military_population": {
+            "delta_vs_tempo": 0.0,
+            "mae": 10.78125,
+            "mean": 5.21875
+          },
+          "villagers_created": {
+            "delta_vs_tempo": 0.0,
+            "mae": 2.90625,
+            "mean": 31.59375
+          },
+          "wood_total": {
+            "delta_vs_tempo": 0.0,
+            "mae": 679.8154999999999,
+            "mean": 1692.25
+          }
+        }
+      }
+    }
+  ],
+  "files": {
+    "engine": "0ef813dc3d176ec38309b1a8f51e5421ec4db06f",
+    "profile": {
+      "combined.json": "3bed09bc2e2cc14acc89cd2eb3a9fc3f705d845c73dde3101e81a3cfe6def101",
+      "match.rules.json": "916ba9b1e8d7dc36ca8a0e8709218f896faf1ce3a6d439c759acc37461347575"
+    },
+    "sources": {
+      "net_capture": "3a3a926eb92d037dc3a108d5aa60bb18a7e89331251c25ad35d723a239dfc21b",
+      "net_colony": "ed6208e0ba6dbafbdc4bd121b9625eb6247cd7cfce47c7ee61d1d7239d9a4248",
+      "net_decode": "acc3bed04f9861414e54cef10fb623192f3645505b737fb93b4947b498d1c552",
+      "net_fork_batch": "96b2ddadadf95c247a22b8a28f319bdf75196bce6456c9805731ff6a92354fa6",
+      "net_fork_clock": "4eaf65b05f6dcf8deb23fcead5b09342d9b252bdfd2b1804efd1e2135bb9653b",
+      "net_fork_pace": "5b2415c84a83867c1a6358be5deddfe649e04c4666bf47d1b94e43483e6f46bf",
+      "net_league": "12411671dc185741c08cfdb5143ca0b41475dab56aff300b1eb7e259589672dd",
+      "net_match": "09d5d92248d5db1665bae0cced5101f6c507960ff9a57b7bfa045b449bef0cde",
+      "net_match_policy": "ac791841a5e9ef8c0777ebd9a2b65e18e75f98829598eed77b68d13f03f9ae2b",
+      "net_opening": "82390a0e2193a669af989bef2187c13a57fe7c921790651b8b01f44ed229d8b3",
+      "net_pace": "109f238c9e5fa8674ea3f39e99de87075679b329b55948ffc5083b73fe34a5de",
+      "net_pair_schedule": "cac253404c899beef0a021ec94ca52b255b06aa08b4c29aff6b89398e98c6b21",
+      "net_ramp": "93ebb00b7d59f0dd1652cc80f24a883f2eb183367f89bafc88e23fffbcf402ff",
+      "net_range": "c1f0a098e024478997c1dc0f1b079818baadfa8e5cd14ed923a8b4586a14ca9e",
+      "net_study": "cbb80b3b7e5f7f39eb83cb34ae53f01ac2c88772e252a0ab6bee885608fd071a",
+      "net_team_payoff": "6feeec3d1242473edfa4afba0715dd6523a01eab3d79e7f43ef4f0cefc602008"
+    },
+    "weights": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e"
+  },
+  "index": "8902a1dbc68767d3df8f3a8c8e5313dd15edbcdf65d1c3a38587c2a11cdfbaf7",
+  "jobs": 96,
+  "schema": "ab.ramp.report.v1",
+  "scope": "Exploratory proxy pace check, same two historical references. No weight fitting.",
+  "seeds": [
+    756000,
+    756001,
+    756002,
+    756003,
+    756004,
+    756005,
+    756006,
+    756007,
+    756008,
+    756009,
+    756010,
+    756011,
+    756012,
+    756013,
+    756014,
+    756015
+  ],
+  "study": "076b7d4099b1e4d187150e159b1c18e24a2fab1a1b95843191623183ddc0cf55"
+}

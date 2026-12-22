@@ -91,6 +91,34 @@ class PanelTests(unittest.TestCase):
         scores['contrasts']['rule']['economy']['villagers']['mean'] = -.01
         self.assertFalse(audit.passes(both))
 
+    def test_secondary_checks_separate_eligibility_from_advice(self):
+        def sample(seed, gain, rule):
+            parts = dict(own_saved=gain/2, enemy_extra=gain/2, exchange=gain)
+            return dict(row(seed, 0, gain, turn=rule), parts=parts)
+        rows = [sample(753000, 12, True), sample(753001, 8, False)]
+        flip, keep = model(True), model(False)
+        diag = audit.diagnostics(rows, flip, [flip, keep, flip])
+        self.assertEqual(diag['scope']['restricted']['mean'], 0)
+        self.assertEqual(diag['scope']['expansion']['mean'], 4)
+        self.assertEqual(diag['losses']['own_saved'], 2)
+        self.assertEqual(diag['stability']['split_orders'], 2)
+        with self.assertRaises(ValueError):
+            audit.diagnostics(rows, keep, [flip]*3)
+        rows[-1]['gain'] += 1
+        with self.assertRaises(ValueError):
+            audit.diagnostics(rows, flip, [flip, keep, flip])
+
+    def test_unobserved_features_must_have_no_weight(self):
+        row1 = dict(self.r[0], x=[1]*12)
+        row1['x'][1] = 0
+        winner = model(True)
+        self.assertEqual(audit.neutral_columns([row1], [winner]), [1])
+        winner['w1'][3][1] = -5
+        with self.assertRaises(ValueError):
+            audit.neutral_columns([row1], [model(False), winner])
+        row2 = dict(self.r[1], x=[0,1]+[0]*10)
+        self.assertEqual(audit.neutral_columns([row1,row2], [winner]), [])
+
     def test_reference_is_never_a_fork_seed(self):
         study = pace.protocol()
         self.assertEqual(len(study['jobs']), 64)

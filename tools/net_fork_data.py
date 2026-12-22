@@ -4,7 +4,8 @@ from hashlib import sha256
 import json
 import re
 
-from tools import (net_branch_value, net_decode, net_fork, net_fork_batch, net_league as lab,
+from tools import (net_branch_value, net_decode, net_fork, net_fork_batch, net_fork_losses,
+                   net_league as lab,
                    net_match_policy as policy, net_study as study)
 
 PLAN = '2e693c84b91a49b751ebfcc267104bb26c0aacce8d362336bf64fd9c4cb5cb4d'
@@ -68,6 +69,7 @@ def examples(job, v, model):
         _require(d == s['delta'], 'payoff mismatch')
         yield dict(group=str(g['seed']), mode=job['mode'], split=job['split'], profile=v['profile'],
                    tick=tick, x=f['x'], raw=raw, budget=funds, gain=d['exchange'],
+                   parts=net_fork_losses.parts(a, b, slot=seat) if d['comparable'] else None,
                    comparable=d['comparable'], balance=d['balance'], villagers=d['villagers'],
                    produced_villagers=d['produced_villagers'], win_delta=d['win_delta'],
                    rule=not blocked, net=not blocked and scores[3] > scores[2],

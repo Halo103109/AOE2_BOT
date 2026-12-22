@@ -1,0 +1,257 @@
+{
+  "exact_checkpoints": 64,
+  "files": {
+    "engine": "0ef813dc3d176ec38309b1a8f51e5421ec4db06f",
+    "profile": {
+      "combined.json": "3bed09bc2e2cc14acc89cd2eb3a9fc3f705d845c73dde3101e81a3cfe6def101",
+      "match.rules.json": "916ba9b1e8d7dc36ca8a0e8709218f896faf1ce3a6d439c759acc37461347575"
+    },
+    "sources": {
+      "net_capture": "3a3a926eb92d037dc3a108d5aa60bb18a7e89331251c25ad35d723a239dfc21b",
+      "net_colony": "ed6208e0ba6dbafbdc4bd121b9625eb6247cd7cfce47c7ee61d1d7239d9a4248",
+      "net_decode": "acc3bed04f9861414e54cef10fb623192f3645505b737fb93b4947b498d1c552",
+      "net_fork_batch": "96b2ddadadf95c247a22b8a28f319bdf75196bce6456c9805731ff6a92354fa6",
+      "net_fork_clock": "4eaf65b05f6dcf8deb23fcead5b09342d9b252bdfd2b1804efd1e2135bb9653b",
+      "net_fork_pace": "5b2415c84a83867c1a6358be5deddfe649e04c4666bf47d1b94e43483e6f46bf",
+      "net_league": "12411671dc185741c08cfdb5143ca0b41475dab56aff300b1eb7e259589672dd",
+      "net_match": "09d5d92248d5db1665bae0cced5101f6c507960ff9a57b7bfa045b449bef0cde",
+      "net_match_policy": "ac791841a5e9ef8c0777ebd9a2b65e18e75f98829598eed77b68d13f03f9ae2b",
+      "net_opening": "82390a0e2193a669af989bef2187c13a57fe7c921790651b8b01f44ed229d8b3",
+      "net_pace": "109f238c9e5fa8674ea3f39e99de87075679b329b55948ffc5083b73fe34a5de",
+      "net_pair_schedule": "cac253404c899beef0a021ec94ca52b255b06aa08b4c29aff6b89398e98c6b21",
+      "net_range": "c1f0a098e024478997c1dc0f1b079818baadfa8e5cd14ed923a8b4586a14ca9e",
+      "net_range_capacity": "d4e4e411a55cb6ca67f40a73a6d686121997d269b65069b17992a11af782b905",
+      "net_study": "cbb80b3b7e5f7f39eb83cb34ae53f01ac2c88772e252a0ab6bee885608fd071a",
+      "net_tc_occupancy": "f241f6f02e4bbe2e8565fe3a54fa288514753a4eb4506c8ba8d67d3d26e7bb4a",
+      "net_team_payoff": "6feeec3d1242473edfa4afba0715dd6523a01eab3d79e7f43ef4f0cefc602008"
+    },
+    "weights": "a94c5f2751fb651dc34dd0e3b5c3c7a50f52be88718f3493806f64450333c45e"
+  },
+  "index": "8239260927a308c6d19d2def38868ee12c48c9863f0d2e0e05db607663a883e7",
+  "prior": "86d0612d22ba08be096a1f4248fcabed00a15eaf176e6649536471a28983890d",
+  "profiles": {
+    "contest": {
+      "avg": {
+        "age": 1.0,
+        "civilian_population": 29.0625,
+        "food_total": 2000.0,
+        "gold_total": 481.625,
+        "military_population": 3.3125,
+        "villagers_created": 29.25,
+        "wood_total": 1307.4375
+      },
+      "capacity": {
+        "alive": 2.5625,
+        "ceiling": 4.0,
+        "lost": 1.125,
+        "unused": 0.3125
+      },
+      "first": {
+        "barracks": {
+          "covered": 16,
+          "mean_first_s": 526.75
+        },
+        "feudal": {
+          "covered": 16,
+          "mean_first_s": 681.25
+        },
+        "range": {
+          "covered": 10,
+          "mean_first_s": 739.25
+        }
+      },
+      "games": 16,
+      "tc": {
+        "absent": 0.0,
+        "idle_at_goal": 164.25,
+        "idle_both": 0.0,
+        "idle_food": 6.0,
+        "idle_other": 15.0,
+        "idle_room": 3.0,
+        "research": 129.0,
+        "total": 976.25,
+        "villager": 659.0
+      },
+      "two_ranges": 2
+    },
+    "league": {
+      "avg": {
+        "age": 1.0,
+        "civilian_population": 29.9375,
+        "food_total": 2666.75,
+        "gold_total": 313.75,
+        "military_population": 1.0,
+        "villagers_created": 29.9375,
+        "wood_total": 1723.25
+      },
+      "capacity": {
+        "alive": 0.0,
+        "ceiling": 0.0,
+        "lost": 0.0,
+        "unused": 0.0
+      },
+      "first": {
+        "barracks": {
+          "covered": 15,
+          "mean_first_s": 887.3333333333334
+        },
+        "feudal": {
+          "covered": 16,
+          "mean_first_s": 696.625
+        },
+        "range": {
+          "covered": 3,
+          "mean_first_s": 971.1666666666666
+        }
+      },
+      "games": 16,
+      "tc": {
+        "absent": 0.0,
+        "idle_at_goal": 83.625,
+        "idle_both": 0.0,
+        "idle_food": 24.0,
+        "idle_other": 83.375,
+        "idle_room": 6.15625,
+        "research": 129.0,
+        "total": 976.25,
+        "villager": 650.09375
+      },
+      "two_ranges": 0
+    },
+    "pressure": {
+      "avg": {
+        "age": 1.0,
+        "civilian_population": 28.0,
+        "food_total": 1823.125,
+        "gold_total": 370.625,
+        "military_population": 2.6875,
+        "villagers_created": 28.0,
+        "wood_total": 1258.875
+      },
+      "capacity": {
+        "alive": 1.6875,
+        "ceiling": 1.8125,
+        "lost": 0.0,
+        "unused": 0.125
+      },
+      "first": {
+        "barracks": {
+          "covered": 14,
+          "mean_first_s": 843.3214285714286
+        },
+        "feudal": {
+          "covered": 16,
+          "mean_first_s": 692.125
+        },
+        "range": {
+          "covered": 10,
+          "mean_first_s": 871.15
+        }
+      },
+      "games": 16,
+      "tc": {
+        "absent": 0.0,
+        "idle_at_goal": 199.125,
+        "idle_both": 0.0,
+        "idle_food": 6.0,
+        "idle_other": 15.0,
+        "idle_room": 3.0,
+        "research": 129.0,
+        "total": 976.25,
+        "villager": 624.125
+      },
+      "two_ranges": 5
+    },
+    "reserve": {
+      "avg": {
+        "age": 1.0,
+        "civilian_population": 29.9375,
+        "food_total": 2140.625,
+        "gold_total": 347.0625,
+        "military_population": 3.375,
+        "villagers_created": 29.9375,
+        "wood_total": 1384.5
+      },
+      "capacity": {
+        "alive": 2.75,
+        "ceiling": 3.75,
+        "lost": 0.9375,
+        "unused": 0.0625
+      },
+      "first": {
+        "barracks": {
+          "covered": 16,
+          "mean_first_s": 511.375
+        },
+        "feudal": {
+          "covered": 16,
+          "mean_first_s": 687.8125
+        },
+        "range": {
+          "covered": 10,
+          "mean_first_s": 744.2
+        }
+      },
+      "games": 16,
+      "tc": {
+        "absent": 0.0,
+        "idle_at_goal": 146.8125,
+        "idle_both": 0.0,
+        "idle_food": 6.0,
+        "idle_other": 15.375,
+        "idle_room": 3.0,
+        "research": 129.0,
+        "total": 976.25,
+        "villager": 676.0625
+      },
+      "two_ranges": 4
+    },
+    "tempo": {
+      "avg": {
+        "age": 1.0,
+        "civilian_population": 31.5625,
+        "food_total": 2539.75,
+        "gold_total": 491.0625,
+        "military_population": 4.5,
+        "villagers_created": 31.625,
+        "wood_total": 1808.875
+      },
+      "capacity": {
+        "alive": 3.5625,
+        "ceiling": 3.875,
+        "lost": 0.0625,
+        "unused": 0.25
+      },
+      "first": {
+        "barracks": {
+          "covered": 16,
+          "mean_first_s": 670.46875
+        },
+        "feudal": {
+          "covered": 16,
+          "mean_first_s": 668.3125
+        },
+        "range": {
+          "covered": 16,
+          "mean_first_s": 831.15625
+        }
+      },
+      "games": 16,
+      "tc": {
+        "absent": 0.0,
+        "idle_at_goal": 97.5,
+        "idle_both": 0.0,
+        "idle_food": 6.0,
+        "idle_other": 16.3125,
+        "idle_room": 5.8125,
+        "research": 129.0,
+        "total": 976.25,
+        "villager": 721.625
+      },
+      "two_ranges": 6
+    }
+  },
+  "schema": "ab.fork.clocks.report.v1",
+  "scope": "diagnostics and exploratory calibration only; no selection of weights",
+  "study": "c74447762457c25cc6d170c220f40cb9d1c33d358c55b1173f01fa81893eee2e"
+}

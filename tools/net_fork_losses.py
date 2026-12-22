@@ -55,6 +55,9 @@ def summarize(rows: list[dict]) -> dict[str, float | int]:
         vals = {k: _num(row[k], f"rows[{i}].{k}") for k in METRICS}
         _check(*(float(vals[k]) for k in METRICS))
         groups.setdefault(grp, []).append((take - base, {k: Fraction(vals[k]) for k in METRICS}))
-    avg = {k: float(sum(sum(s * v[k] for s, v in g) / len(g) for g in groups.values()) / len(groups)) + 0.0
-           for k in METRICS}
+    def mean(key):
+        group_means = [sum(sign * v[key] for sign, v in g) / len(g) for g in groups.values()]
+        return float(sum(group_means) / len(groups)) + 0.0
+
+    avg = {k: mean(k) for k in METRICS}
     return {**avg, "orders": len(rows), "groups": len(groups)}

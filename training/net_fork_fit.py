@@ -60,6 +60,10 @@ def fit(data, folder, job, *, stop=STEPS, resume=False, period=100):
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / 'checkpoint.pt'
     params = init_trials()
+    # A never-active feature gets no gradient. Keep it neutral at deployment too.
+    zero = torch.all(x == 0, dim=0)
+    with torch.no_grad():
+        params[0][:, :, zero] = 0
     opt = torch.optim.AdamW(params, lr=.003, weight_decay=.01, foreach=False)
     rng = torch.Generator(device='cuda').manual_seed(750075)
     first, best, history = 0, [None]*len(TRIALS), []
