@@ -18,7 +18,11 @@ def read(path, expected=None):
 
 
 def write(path, value):
-    """Publish an immutable artifact. Idempotent restart accepts only identical bytes."""
+    """Publish an immutable artifact. Idempotent restart accepts only identical content.
+
+    The final name appears only once the file is complete. An existing file is
+    never replaced or removed, so a damaged one keeps failing until inspected.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     record = sealed(value)
@@ -38,17 +42,16 @@ def write(path, value):
             raise
     try:
         # A hard link installs a complete file with create-if-absent semantics.
-        # Some mounted notebook filesystems support exclusive creation only.
+        # Never fall back to copying into the final name (an interruption leaves
+        # half a file) or to a rename (POSIX replaces a frozen artifact).
         try:
             os.link(pending, path)
         except FileExistsError:
+            # Lost a race. Reuse equal content, raise on a conflict or damage.
             read(path, record['sha256'])
-        except OSError:
-            try:
-                with path.open('xb') as out:
-                    out.write(pending.read_bytes())
-            except FileExistsError:
-                read(path, record['sha256'])
+        except OSError as e:
+            raise OSError(e.errno, 'artifact not published, the archive needs a file system with '
+                          f'hard links ({e.strerror or e})', str(path)) from e
         return record['sha256']
     finally:
         pending.unlink(missing_ok=True)
