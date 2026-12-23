@@ -155,7 +155,7 @@ def check(row):
         raise ValueError("crossing or area controls changed")
 
 
-def strict(home, releases, game, seconds=8, *, reference=False):
+def strict(home, releases, game, seconds=8, *, reference=False, managers=False):
     """Stop before guessing the first unmodeled fact for each fixed package."""
     from sim.match import Match
     from sim.per.host_probe import probe
@@ -166,6 +166,11 @@ def strict(home, releases, game, seconds=8, *, reference=False):
     systems["shelter"] = battle.work.shelter(home, catalog)
     systems["posture"] = {"defensive_radius": 4}
     systems["incoming"] = {"threats": "damage"} if reference else {}
+    if managers:
+        if not reference:
+            raise ValueError("manager probe requires reference profile")
+        systems["incoming"]["reactions"] = True
+        base["script_groups"] = True
     case = battle.progress.CASES["k-official"]
     book, _ = battle.progress.split_herd(catalog, base, case, seconds+1)
     cfg = Match(teams=case.teams, civs=("britons",)*len(case.teams), limit_s=seconds+1, cap=100)
@@ -186,6 +191,8 @@ def strict(home, releases, game, seconds=8, *, reference=False):
             row.update(rule=int(m[1]), operation=m[2], reason=m[3])
         rows[key] = row
     schema = "ab.host.strict-reference.v1" if reference else "ab.host.strict-openings.v1"
+    if managers:
+        schema = "ab.host.strict-managers.v1"
     return dict(schema=schema, calibrated=False, training_eligible=False, seed=11,
                 fixture="single-active-seat", seconds=seconds, rules=catalog.rules.fingerprint,
                 index=catalog.digest, settings=startup.digest(book), samples=rows)

@@ -1,0 +1,233 @@
+{
+  "calibrated": false,
+  "isolated": true,
+  "rules": "02d7d0dd0c1b8c9a21fe63f88185b1c8cf659e550277a1bf2e76cb50d5c27c82",
+  "samples": {
+    "official": {
+      "base": {
+        "fired": [
+          15
+        ],
+        "loss": [
+          0,
+          1
+        ],
+        "orders": [
+          "attack"
+        ],
+        "reasons": [
+          ""
+        ],
+        "role": "town",
+        "rule": 15,
+        "sn": 1,
+        "state": "7e261e8b4c97406895b86fddbd2ae041fa1dbf12f272ce3ab290b95493297fd8",
+        "tags": [
+          "groups:town"
+        ],
+        "targets": [
+          "palisade"
+        ]
+      },
+      "off": {
+        "fired": [
+          15
+        ],
+        "loss": [
+          1,
+          0
+        ],
+        "orders": [
+          "attack"
+        ],
+        "reasons": [
+          ""
+        ],
+        "role": "group",
+        "rule": 15,
+        "sn": 1,
+        "state": "7e261e8b4c97406895b86fddbd2ae041fa1dbf12f272ce3ab290b95493297fd8",
+        "tags": [
+          "groups:group"
+        ],
+        "targets": [
+          "house"
+        ]
+      },
+      "on": {
+        "fired": [
+          15
+        ],
+        "loss": [
+          0,
+          1
+        ],
+        "orders": [
+          "attack"
+        ],
+        "reasons": [
+          ""
+        ],
+        "role": "group",
+        "rule": 15,
+        "sn": 1,
+        "state": "7e261e8b4c97406895b86fddbd2ae041fa1dbf12f272ce3ab290b95493297fd8",
+        "tags": [
+          "groups:group"
+        ],
+        "targets": [
+          "palisade"
+        ]
+      }
+    },
+    "rehoboam180k": {
+      "base": {
+        "fired": [
+          2051
+        ],
+        "loss": [
+          1,
+          0
+        ],
+        "orders": [],
+        "reasons": [],
+        "role": null,
+        "rule": 2051,
+        "sn": 0,
+        "state": "2611db4df0a5e5b83a982ebef4357540d32b6d71e88f196bf95770111d85f06e",
+        "tags": [],
+        "targets": []
+      },
+      "off": {
+        "fired": [
+          2051
+        ],
+        "loss": [
+          1,
+          0
+        ],
+        "orders": [
+          "attack"
+        ],
+        "reasons": [
+          ""
+        ],
+        "role": "group",
+        "rule": 2051,
+        "sn": 0,
+        "state": "2611db4df0a5e5b83a982ebef4357540d32b6d71e88f196bf95770111d85f06e",
+        "tags": [
+          "groups:group"
+        ],
+        "targets": [
+          "house"
+        ]
+      },
+      "on": {
+        "fired": [
+          2051
+        ],
+        "loss": [
+          0,
+          1
+        ],
+        "orders": [
+          "attack"
+        ],
+        "reasons": [
+          ""
+        ],
+        "role": "group",
+        "rule": 2051,
+        "sn": 0,
+        "state": "2611db4df0a5e5b83a982ebef4357540d32b6d71e88f196bf95770111d85f06e",
+        "tags": [
+          "groups:group"
+        ],
+        "targets": [
+          "lumber_camp"
+        ]
+      }
+    }
+  },
+  "schema": "ab.host.groups.v1",
+  "scripts": {
+    "official": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5",
+    "rehoboam180k": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e"
+  },
+  "settings": "5ab5084552cfd8133fcc716e16f88e10072a698eb7489a0f76864ceca4daad2e",
+  "strict": {
+    "calibrated": false,
+    "fixture": "single-active-seat",
+    "index": "e61e075a355c90169131b35cc3b5aec1562bd76d197c0bfee6a46f5356a623f7",
+    "rules": "02d7d0dd0c1b8c9a21fe63f88185b1c8cf659e550277a1bf2e76cb50d5c27c82",
+    "samples": {
+      "core060": {
+        "accepted": {},
+        "digest": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+        "end_tick": 0,
+        "ok": false,
+        "operation": "up-object-data",
+        "reason": "node:field:59",
+        "rejected": {},
+        "rule": 3701,
+        "scans": 0,
+        "steps": 0
+      },
+      "mirror010f": {
+        "accepted": {},
+        "digest": "ae89aa7d159c6891dc201b5293483cf9e269803af7823293333ea15b7df65fb5",
+        "end_tick": 0,
+        "ok": false,
+        "operation": "up-find-resource",
+        "reason": "point:unchecked-search-center",
+        "rejected": {},
+        "rule": 3729,
+        "scans": 0,
+        "steps": 0
+      },
+      "net075": {
+        "accepted": {},
+        "digest": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+        "end_tick": 0,
+        "ok": false,
+        "operation": "up-object-data",
+        "reason": "node:field:59",
+        "rejected": {},
+        "rule": 3701,
+        "scans": 0,
+        "steps": 0
+      },
+      "official": {
+        "accepted": {},
+        "digest": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5",
+        "end_tick": 0,
+        "ok": false,
+        "operation": "set-strategic-number",
+        "reason": "register:extended-strategic:7999",
+        "rejected": {},
+        "rule": 22,
+        "scans": 0,
+        "steps": 0
+      },
+      "rehoboam180k": {
+        "accepted": {},
+        "digest": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+        "end_tick": 0,
+        "ok": false,
+        "operation": "up-point-contains",
+        "reason": "unavailable:object:10",
+        "rejected": {},
+        "rule": 2310,
+        "scans": 0,
+        "steps": 0
+      }
+    },
+    "schema": "ab.host.strict-managers.v1",
+    "seconds": 8,
+    "seed": 11,
+    "settings": "c958096a100f944c6a09ced80612c3a7852009bf7e1d2cac805865f92f35d3b7",
+    "training_eligible": false
+  },
+  "training_eligible": false
+}

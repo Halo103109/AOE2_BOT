@@ -335,3 +335,5 @@
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "同一环境并行完成步弓手、投石车和弹道学，核对库存。实际原包严格开局仍有 4 类首个缺口。", "evidence": "docs/host-battle.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "接入完整开局经济和弹道。两档步频下 12 个 PER 射击与飞行中分叉对照一致，覆盖横移、弹道学和溅射。实机误差未知。", "evidence": "docs/host-battle.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "官方第 12 条初始化接入飞行物。8 组同弹分叉验证横移和损血分开统计。两档步频的投石车溅射有偏差，未校准。", "evidence": "docs/host-battle.md"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "done", "note": "原包 34 个拟单时点另列。严格合成场景从侦察、预留、选址、扣费跟到转兵完工、取消退款，另核对拒单与真实交付。未推断原包转兵时机。", "evidence": "docs/host-battle.md"}
+{"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "六次原规则局部检查区分编组攻击和自主射击，木墙、伐木场与房屋的首次命中已核对。路径与视野联动待验。", "evidence": "docs/host-battle.md"}
