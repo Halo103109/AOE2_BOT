@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, REFERENCE
+from loop_cases import ENGINE, REFERENCE, SIM
 from test_loop_credit import played
 from test_loop_stages import weights
-from training.loop import archive, data, evaluation, metrics, shards, value_strata
+from training.loop import archive, data, evaluation, games as game_api, metrics, shards, value_strata
 from training.loop.experiment import Experiment
 from training.loop.predict import Frozen
 from training.loop.protocol import OUTCOMES, digest
@@ -58,6 +58,12 @@ def by_foe(i, foe, reverse):
 
 
 def report(ds, games=None, spec=HALF, **options):
+    # Hand-written math fixtures supply their own explicit, synthetic-only
+    # attribution for testing the diagnostics. The production evaluator does
+    # NOT infer opponent identity merely from caller-supplied summaries.
+    if games is not None and not isinstance(ds, shards.DiskData):
+        where, reasons, invalid = value_strata.locate(ds, games)
+        games = value_strata.Attribution(shards.dataset_id(ds), where, reasons, invalid, 'synthetic-fixture')
     return evaluation.value_report(spec, ds, PRIOR, draws=100, games=games, **options)
 
 
@@ -173,6 +179,12 @@ class StrataTests(unittest.TestCase):
 
 
 class MappingTests(unittest.TestCase):
+    def test_raw_even_synthetic_in_memory_claims_are_not_archive_proof(self):
+        ds, games = batch(by_foe)
+        out = evaluation.value_report(HALF, ds, PRIOR, draws=100, games=games)
+        self.assertEqual(out['strata']['mapping'], dict(trajectories=16, mapped=0, unmapped={'unverified-results': 16}))
+        self.assertEqual(out['strata']['by_opponent'], {})
+
     def test_no_metadata_is_unknown_and_changes_nothing_else(self):
         ds, games = batch(by_foe)
         before, saved = digest(ds), deepcopy(games)
@@ -226,6 +238,15 @@ class MappingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'held partition'):
             value_strata.report([{}], train, rows)
 
+    def test_malformed_unrelated_claims_do_not_crash_or_change_pooled_report(self):
+        ds, games = batch(by_foe)
+        original = report(ds, games)
+        actual = report(ds, games+[None, [], {'match': None}, {'match': []}, {'match': 'not-a-digest'}])
+        self.assertEqual(actual['strata']['mapping']['invalid_records'], {'invalid-summary': 2, 'invalid-match': 3})
+        self.assertEqual(actual['strata']['mapping']['mapped'], 16)
+        for key in ('scores', 'gain', 'beats_both', 'by_phase', 'counts'):
+            self.assertEqual(actual[key], original[key])
+
     def test_group_names_never_reach_the_model(self):
         ds, games = batch(by_foe)
         seen = []
@@ -241,32 +262,47 @@ class MappingTests(unittest.TestCase):
 
 
 class Stub(Experiment):
-    """Real reports and archive. Partitions are published by hand."""
+    """Real schedule, archive, sharding and V dataset checks; game play is hand-written synthetic."""
     def __init__(self, folder):
         limits = SimpleNamespace(draws=100)
+        self.jobs = {}
+        self.fixture_pool = SimpleNamespace(identity=digest('pool'), engine=ENGINE, hosts={},
+                                            entries={k: {} for k in ('rule', 'A', 'B', 'C')})
         study = SimpleNamespace(id=digest('study'), reference=REFERENCE, engine=ENGINE, limits=limits,
-                                config=dict(name='synthetic', known=['A', 'B'],
+                                config=dict(name='synthetic', salt=SALT, known=['A', 'B'],
                                             settings=dict(economy_s=3, period=15)),
-                                seeds={k: v[:8] for k, v in SPLITS.items()}, population=lambda split: dict(split=split))
+                                seeds={k: v[:8] for k, v in SPLITS.items()}, population=lambda split: dict(split=split),
+                                pool=lambda: self.fixture_pool, reference_jobs=lambda split: self.jobs[split])
         super().__init__(study, folder)
 
     def publish(self, split, **options):
-        ds, games = batch(by_foe, split=split, **options)
+        ds, fixtures = batch(by_foe, split=split, **options)
         root = self.home/'reference'/split
-        archive.write(root/'results.json.gz', games)
-        chunks = []
-        for a in ds['audits']:
-            rows = [r for r in ds['rows'] if r['match'] == a['match']]
-            part = data.dataset('value', episodes=[(rows, a)], reference=REFERENCE, engine=ENGINE,
-                                salt=SALT, split=split)
-            key = archive.write(root/'datasets'/'value'/f'{digest(part)}.json.gz', part)
-            chunks.append(dict({k: a[k] for k in ('family', 'match', 'seed', 'split', 'source')}, key=key,
-                               groups=1, stats=data.validate(part), audits=part['audits']))
-        archive.write(root/'datasets'/'value'/'index.json.gz', dict(
-            schema=shards.SCHEMA, task='value', reference=REFERENCE, engine=ENGINE, split=split, salt=SALT,
-            behavior=None, chunks=chunks, untriggered=[], results=digest(games)))
+        jobs = self.jobs[split] = list(game_api.schedule(options.get('cases', (CASE,)),
+            SPLITS[split][:options.get('openings', 8)], ['rule'], options.get('foes', ('A', 'B')),
+            salt=SALT, split=split, stage='reference', mirrors=options.get('mirrors', (False,))))
+        by_match = {a['match']: ([r for r in ds['rows'] if r['match'] == a['match']], a) for a in ds['audits']}
+
+        def fake_play(pool, job, **settings):
+            sample, = (g for g in fixtures if all(g['job'][k] == job[k]
+                for k in ('case', 'seed', 'opponent', 'reverse', 'seat', 'split')))
+            match, target = sample['match'], sample['subject']['target']
+            evidence = dict(match=match)
+            summary = dict(sample, job=job, pool=pool.identity, hash=digest([match, 'final']), seconds=30,
+                           status='win', winners=[job['seat'] if target == 'win' else job['against']],
+                           probes=[], evidence=digest(evidence),
+                           opponent=dict(target='loss' if target == 'win' else 'win'))
+            return dict(summary=summary, inputs=dict(value=[by_match[match]]), evidence=evidence)
+
+        with patch.object(archive, 'play', fake_play):
+            results = archive.collect(root, self.fixture_pool, jobs, tasks=['value'])
+        shards.build(root, 'value', results, reference=REFERENCE, engine=ENGINE, split=split, salt=SALT)
+        return results
 
     def _dataset(self, split, task):
+        if task == 'value':
+            return super()._dataset(split, task)
+        # Other heads are mocked only in the assessment-plumbing test below.
         return shards.open_index(self.home/'reference'/split/'datasets'/'value')
 
 
@@ -290,15 +326,160 @@ class ExperimentTests(unittest.TestCase):
         self.assertTrue(s['by_opponent']['A']['seen_in_training'])
         self.assertFalse((self.ex.home/'reference'/'test').exists())
 
-    def test_changed_results_are_refused(self):
+    def test_changed_results_leave_only_unknown_attribution(self):
         self.ex.publish('dev')
+        ds = self.ex._dataset('dev', 'value')
+        before = self.ex._value_report(HALF, ds, PRIOR)
         path = self.ex.home/'reference'/'dev'/'results.json.gz'
         rows = archive.read(path)
         rows[0]['job']['opponent'] = 'B'
         path.unlink()
         archive.write(path, rows)
+        # Existing dataset admission still rejects altered digests. Only an
+        # already-opened dataset's additional diagnostic degrades to unknown.
         with self.assertRaisesRegex(ValueError, 'digest'):
-            self.ex._value_report(HALF, self.ex._dataset('dev', 'value'), PRIOR)
+            self.ex._dataset('dev', 'value')
+        after = self.ex._value_report(HALF, ds, PRIOR)
+        self.assertEqual(after['strata']['mapping'], dict(trajectories=16, mapped=0, unmapped={'invalid-results': 16}))
+        self.assertEqual({k: v for k, v in after.items() if k != 'strata'},
+                         {k: v for k, v in before.items() if k != 'strata'})
+
+    def reindex(self, root, results):
+        path, index = root/'results.json.gz', root/'datasets'/'value'/'index.json.gz'
+        manifest = archive.read(index)
+        path.unlink()
+        index.unlink()
+        archive.write(path, results)
+        manifest['results'] = digest(results)
+        archive.write(index, manifest)
+
+    def test_resealed_results_with_swapped_complete_jobs_cannot_invert_v_groups(self):
+        # Exact public counterexample: collect -> build -> real Experiment._dataset
+        # accepts the resealed aggregate, while original individual archives stay put.
+        actual = self.ex.publish('dev', openings=1)
+        ds = self.ex._dataset('dev', 'value')
+        before = self.ex._value_report(HALF, ds, PRIOR)
+        self.assertEqual(before['strata']['mapping']['mapped'], 2)
+        self.assertEqual(before['strata']['mapping_evidence'], 'verified-archive')
+        self.assertEqual(before['strata']['by_opponent']['A']['support']['win']['games'], 1)
+        self.assertEqual(before['strata']['by_opponent']['B']['support']['loss']['games'], 1)
+        corrupt = deepcopy(actual)
+        corrupt[0]['job'], corrupt[1]['job'] = corrupt[1]['job'], corrupt[0]['job']
+        self.reindex(self.ex.home/'reference'/'dev', corrupt)
+        after = self.ex._value_report(HALF, self.ex._dataset('dev', 'value'), PRIOR)
+        self.assertEqual(after['strata']['mapping'], dict(trajectories=2, mapped=0, unmapped={'artifact-identity': 2}))
+        self.assertEqual(after['strata']['by_opponent'], {})
+        self.assertEqual(after['strata']['unmapped']['games'], 2)
+        for key in ('counts', 'scores', 'gain', 'beats_both', 'by_phase'):
+            self.assertEqual(after[key], before[key])
+
+    def test_missing_conflicting_and_resealed_recording_preserve_aggregate(self):
+        for defect, reason in (('summary-missing', 'missing-summary'), ('summary-altered', 'conflicting-summary'),
+                              ('recording-missing', 'missing-recording'), ('recording-altered', 'conflicting-recording'),
+                              ('recording-resealed-and-referenced', 'conflicting-recording')):
+            with self.subTest(defect=defect), TemporaryDirectory() as tmp:
+                ex = Stub(tmp)
+                actual = ex.publish('dev', openings=1)
+                before = ex._value_report(HALF, ex._dataset('dev', 'value'), PRIOR)
+                root = ex.home/'reference'/'dev'
+                folder = root/'games'/actual[0]['artifact']
+                summary, recording = folder/'summary.json.gz', folder/'recording.json.gz'
+                if defect == 'summary-missing':
+                    summary.unlink()
+                elif defect == 'summary-altered':
+                    changed = archive.read(summary)
+                    changed['job']['opponent'] = 'B'
+                    summary.unlink()
+                    archive.write(summary, changed)
+                elif defect == 'recording-missing':
+                    recording.unlink()
+                else:
+                    changed = archive.read(recording)
+                    changed['value'][0][0][0]['x'][0] = .1
+                    recording.unlink()
+                    new_key = archive.write(recording, changed)
+                    if defect == 'recording-resealed-and-referenced':
+                        # Matching digests on summary/cache are still insufficient:
+                        # the reconstructed recording must equal the original shard.
+                        actual[0]['recording'] = new_key
+                        summary.unlink()
+                        archive.write(summary, actual[0])
+                        self.reindex(root, actual)
+                after = ex._value_report(HALF, ex._dataset('dev', 'value'), PRIOR)
+                self.assertEqual(after['strata']['mapping'], dict(trajectories=2, mapped=1, unmapped={reason: 1}))
+                self.assertEqual(set(after['strata']['by_opponent']), {'B'})
+                for key in ('counts', 'scores', 'gain', 'beats_both', 'by_phase'):
+                    self.assertEqual(after[key], before[key])
+
+    def test_resealed_duplicate_and_malformed_unrelated_claims_do_not_change_gate(self):
+        for malformed in (None, {'match': []}, {'match': None}, 'junk', 'duplicate'):
+            with self.subTest(malformed=malformed), TemporaryDirectory() as tmp:
+                ex = Stub(tmp)
+                actual = ex.publish('dev', openings=1)
+                before = ex._value_report(HALF, ex._dataset('dev', 'value'), PRIOR)
+                root = ex.home/'reference'/'dev'
+                actual.append(deepcopy(actual[0]) if malformed == 'duplicate' else malformed)
+                self.reindex(root, actual)
+                with self.assertRaises(ValueError):  # Never weaken the existing league/dataset checks.
+                    ex._dataset('dev', 'value')
+                # Exercise the additional diagnosis on a valid already loaded
+                # shard collection, separately from the admission guard.
+                ds = shards.open_index(root/'datasets'/'value')
+                after = ex._value_report(HALF, ds, PRIOR)
+                if malformed == 'duplicate':
+                    self.assertEqual(after['strata']['mapping']['unmapped'], {'repeated-game': 1})
+                else:
+                    self.assertEqual(after['strata']['mapping']['mapped'], 2)
+                    self.assertEqual(sum(after['strata']['mapping']['invalid_records'].values()), 1)
+                for key in ('counts', 'scores', 'gain', 'beats_both', 'by_phase'):
+                    self.assertEqual(after[key], before[key])
+
+    def test_raw_summaries_cannot_authorize_a_disk_dataset_mapping(self):
+        actual = self.ex.publish('dev', openings=1)
+        ds = self.ex._dataset('dev', 'value')
+        out = report(ds, actual)
+        self.assertEqual(out['strata']['mapping'], dict(trajectories=2, mapped=0, unmapped={'unverified-results': 2}))
+
+    def test_missing_or_changed_schedule_makes_every_attribution_unknown(self):
+        for corrupt, reason in ((False, 'missing-schedule'), (True, 'invalid-schedule')):
+            with self.subTest(corrupt=corrupt), TemporaryDirectory() as tmp:
+                ex = Stub(tmp)
+                ex.publish('dev', openings=1)
+                ds = ex._dataset('dev', 'value')
+                before = ex._value_report(HALF, ds, PRIOR)
+                path = ex.home/'reference'/'dev'/'schedule.json.gz'
+                old = archive.read(path)
+                path.unlink()
+                if corrupt:
+                    old['jobs'][0]['opponent'] = 'C'
+                    archive.write(path, old)
+                after = ex._value_report(HALF, ds, PRIOR)
+                self.assertEqual(after['strata']['mapping'], dict(trajectories=2, mapped=0, unmapped={reason: 2}))
+                self.assertEqual({k: v for k, v in after.items() if k != 'strata'},
+                                 {k: v for k, v in before.items() if k != 'strata'})
+
+    def test_current_partition_never_follows_a_recording_outside_it(self):
+        actual = self.ex.publish('dev', openings=1)
+        ds = self.ex._dataset('dev', 'value')
+        root = self.ex.home/'reference'/'dev'
+        original = root/'games'/actual[0]['artifact']/'recording.json.gz'
+        outside = root.parent/'unrelated'/'recording.json.gz'
+        outside.parent.mkdir()
+        original.rename(outside)
+        try:
+            original.symlink_to(outside)
+        except OSError as exc:
+            self.skipTest(f'cannot create fixture symlink: {type(exc).__name__}')
+        opened = []
+        read = archive.read
+        def spy(path, *args):
+            opened.append(path.resolve())
+            return read(path, *args)
+        with patch.object(archive, 'read', spy):
+            out = self.ex._value_report(HALF, ds, PRIOR)
+        self.assertEqual(out['strata']['mapping'], dict(trajectories=2, mapped=1, unmapped={'conflicting-recording': 1}))
+        self.assertTrue(opened and all(p.is_relative_to(root.resolve()) for p in opened))
+        self.assertFalse(any(p.name == 'evidence.json.gz' for p in opened))
 
     def test_frozen_test_reports_only_its_partition(self):
         self.ex.publish('train')
@@ -323,6 +504,27 @@ class ExperimentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'unqualified'):
                 self.ex.assess()
         self.assertFalse((self.ex.home/'validation').exists())
+
+    @SIM
+    def test_public_tiny_synthetic_dev_record_binds_without_a_fit(self):
+        from test_loop_study import FixturesOnly, fixture_plan
+        from training.loop import study
+        with TemporaryDirectory() as tmp:
+            s = study.Study(fixture_plan())  # existing three-second public fixture
+            ex = FixturesOnly(s, tmp)
+            root = ex.home/'reference'/'dev'
+            summaries = ex._record(root, s.pool(), s.reference_jobs('dev'), tasks=('value',))
+            shards.build(root, 'value', summaries, reference=s.reference, engine=s.engine,
+                         split='dev', salt=s.config['salt'])
+            ds = ex._dataset('dev', 'value')
+            spec = dict(weights(s.reference), phases=['value'])
+            prior = dict(PRIOR, reference=s.reference, engine=s.engine, salt=s.config['salt'])
+            out = ex._value_report(spec, ds, prior)
+            self.assertEqual(out['counts']['source'], 'synthetic')
+            self.assertEqual(out['strata']['mapping']['mapped'], len(summaries))
+            self.assertEqual(set(out['strata']['by_opponent']), set(s.config['known']))
+            self.assertFalse((ex.home/'reference'/'test').exists())
+            self.assertFalse((ex.home/'heads').exists())
 
 
 if __name__ == '__main__':

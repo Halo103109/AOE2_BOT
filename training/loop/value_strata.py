@@ -11,15 +11,36 @@ without one consistent job stays unmapped. Its opponent is never guessed.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from dataclasses import dataclass
+from pathlib import Path
 
 from . import metrics
-from .protocol import OUTCOMES, require
+from .protocol import OUTCOMES, digest, fingerprint, outcome, require
 
 SCHEMA = 'ab.loop.value-strata.v1'
 # Independent openings needed before showing a paired interval. A reading aid,
 # unrelated to the study's fit, release and coverage thresholds.
 MIN_FAMILIES = 8
 GROUPS = ('opponent', 'case', 'matchup', 'side')
+# Diagnostic archive damage must not erase the already valid pooled report.
+_DAMAGE = (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError,
+           IndexError, OverflowError, RecursionError)
+
+
+@dataclass(frozen=True)
+class Attribution:
+    """Internal, dataset-bound result of the per-game archive consistency checks."""
+    dataset: str
+    where: dict
+    reasons: dict
+    invalid_records: dict
+    origin: str = 'verified-archive'
+
+
+def unavailable(held, reason):
+    from .shards import dataset_id
+    where = {(a['match'], a['seat']): None for a in held['audits']}
+    return Attribution(dataset_id(held), where, {reason: len(where)}, {}, 'unavailable')
 
 
 def _names(audit, summary, held):
@@ -38,11 +59,27 @@ def _names(audit, summary, held):
                 side='mirrored' if reverse else 'original')
 
 
+def _claims(games):
+    """Malformed/unrelated records cannot create a lookup key or crash grouping."""
+    claims, invalid = defaultdict(list), Counter()
+    if games is None:
+        return claims, invalid
+    if not isinstance(games, (list, tuple)):
+        invalid['invalid-results-list'] += 1
+        return claims, invalid
+    for s in games:
+        if not isinstance(s, dict):
+            invalid['invalid-summary'] += 1
+        elif not fingerprint(s.get('match')):
+            invalid['invalid-match'] += 1
+        else:
+            claims[s['match']].append(s)
+    return claims, invalid
+
+
 def locate(held, games):
-    """({(match, seat): names or None}, reasons for every unmapped trajectory)."""
-    claims = defaultdict(list)
-    for s in games or ():
-        claims[s.get('match')].append(s)
+    """Pure join for explicitly synthetic, in-memory diagnostic fixtures only."""
+    claims, invalid = _claims(games)
     out, reasons = {}, Counter()
     for a in held['audits']:
         found = claims.get(a['match'], [])
@@ -51,7 +88,118 @@ def locate(held, games):
         if names is None:
             reasons['no-results' if games is None else 'missing-game' if not found else
                     'repeated-game' if len(found) > 1 else 'conflicting-game'] += 1
-    return out, dict(reasons)
+    return out, dict(reasons), dict(invalid)
+
+
+def _inside(root, path):
+    # A computed digest is a safe path component, but a symlink must not make
+    # this diagnostic read another partition (e.g. a sealed test recording).
+    try:
+        require(path.resolve().is_relative_to(root.resolve()), 'outside partition')
+    except RuntimeError as exc:
+        raise ValueError('invalid archive path') from exc
+    return path
+
+
+def verify_archive(held, root, *, pool, jobs):
+    """Bind grouping ONLY to this partition's existing per-game archive.
+
+    The results list is a claims index, not proof of the opponent. Recompute
+    the immutable game directory from the frozen schedule, compare the full
+    per-game summary, and rebuild the exact reference shard from its recording.
+    Value and imitation use the same seat-trajectory archive format; only the
+    V report is wired to this verifier here. This
+    is a read-only consistency audit of a trusted archive, not a signature
+    against someone who can replace the entire archive and its trust roots.
+    """
+    from . import archive, data
+    from .shards import dataset_id
+
+    task = held['task']
+    require(task in ('value', 'clone') and held['split'] in ('dev', 'test'), 'only held reference data')
+    root = Path(root)
+    try:
+        require(root.name == held['split'] and root.resolve() == root.parent.resolve()/held['split'],
+                'different partition directory')
+        require(Path(held.root).resolve() == _inside(root, root/'datasets'/task).resolve(),
+                'different dataset partition')
+        results = archive.read(_inside(root, root/'results.json.gz'), held.index['results'])
+    except FileNotFoundError:
+        return unavailable(held, 'missing-results')
+    except _DAMAGE:
+        return unavailable(held, 'invalid-results')
+    claims, invalid = _claims(results)
+    try:
+        schedule = archive.read(_inside(root, root/'schedule.json.gz'))
+        settings = schedule['settings']
+        expected = {digest(j): j for j in jobs}
+        require(expected and len(expected) == len(jobs) and digest(schedule['jobs']) == digest(jobs)
+                and schedule['pool'] == pool.identity and schedule['engine'] == pool.engine == held['engine']
+                and digest(schedule['entries']) == digest(pool.entries)
+                and isinstance(settings, dict) and isinstance(settings['tasks'], list)
+                and task in settings['tasks'] and 'ppo' not in settings['tasks']
+                and all(j['stage'] == 'reference' and j['split'] == held['split'] and j['salt'] == held['salt']
+                        for j in jobs), 'different schedule')
+        parts = {c['match']: c for c in held.index['chunks']}
+        require(len(parts) == len(held.index['chunks']), 'repeated shard')
+    except FileNotFoundError:
+        return unavailable(held, 'missing-schedule')
+    except _DAMAGE:
+        return unavailable(held, 'invalid-schedule')
+
+    where, reasons = {}, Counter()
+
+    def verify(a, summary):
+        names = _names(a, summary, held)
+        if names is None:
+            return None, 'conflicting-game'
+        try:
+            j = summary['job']
+            require(digest(j) in expected and digest(expected[digest(j)]) == digest(j)
+                    and summary['pool'] == pool.identity, 'job not scheduled')
+            key = digest(dict(pool=pool.identity, job=j, options=settings))
+            require(summary['artifact'] == key, 'changed job/artifact binding')
+            folder = _inside(root, root/'games'/key)
+            require(folder.resolve() == root.resolve()/'games'/key, 'different game directory')
+        except _DAMAGE:
+            return None, 'artifact-identity'
+        try:
+            stored = archive.read(_inside(root, folder/'summary.json.gz'))
+            require(digest(stored) == digest(summary), 'changed per-game summary')
+            require(all(fingerprint(stored[k]) for k in ('match', 'hash', 'evidence'))
+                    and isinstance(stored['winners'], list)
+                    and all(type(k) is int and k > 0 for k in stored['winners'])
+                    and len(set(stored['winners'])) == len(stored['winners'])
+                    and outcome(stored['status'], stored['winners'], a['seat']) == a['target'],
+                    'unreliable archived outcome')
+        except FileNotFoundError:
+            return None, 'missing-summary'
+        except _DAMAGE:
+            return None, 'conflicting-summary'
+        try:
+            require(fingerprint(stored['recording']), 'missing recording digest')
+            recording = archive.read(_inside(root, folder/'recording.json.gz'), stored['recording'])
+            # Use the identical construction used by shards.build, without
+            # rewriting the shard, executing a game or giving metadata to V.
+            part = data.dataset(task, episodes=recording[task], reference=held['reference'],
+                                engine=held['engine'], salt=held['salt'], split=held['split'], behavior=held['behavior'])
+            chunk = parts[a['match']]
+            require(part['audits'] == chunk['audits'] == [a] and digest(part) == chunk['key'],
+                    'recording does not bind this reference shard')
+        except FileNotFoundError:
+            return None, 'missing-recording'
+        except _DAMAGE:
+            return None, 'conflicting-recording'
+        return names, None
+
+    for a in held['audits']:
+        found = claims.get(a['match'], [])
+        names, problem = (verify(a, found[0]) if len(found) == 1 else
+                          (None, 'missing-game' if not found else 'repeated-game'))
+        where[a['match'], a['seat']] = names
+        if names is None:
+            reasons[problem] += 1
+    return Attribution(dataset_id(held), where, dict(reasons), dict(invalid))
 
 
 def _summary(points, draws):
@@ -79,7 +227,19 @@ def report(points, held, games=None, *, known=None, draws=2000):
     A positive gain means a smaller error than that baseline on the same rows.
     """
     require(points and held['split'] in ('dev', 'test'), 'diagnose only a held partition')
-    where, reasons = locate(held, games)
+    from .shards import dataset_id
+    if isinstance(games, Attribution):
+        if games.dataset != dataset_id(held):
+            games = unavailable(held, 'different-attribution-dataset')
+        where, reasons, invalid, origin = games.where, games.reasons, games.invalid_records, games.origin
+    else:
+        # Raw caller-supplied summaries cannot prove attribution, even when
+        # their caller claims synthetic source. Only internal archive evidence
+        # establishes names in a production report.
+        unbound = unavailable(held, 'no-results' if games is None else 'unverified-results')
+        where, reasons, invalid, origin = unbound.where, unbound.reasons, unbound.invalid_records, unbound.origin
+        _, malformed = _claims(games)
+        invalid = dict(malformed)
     groups = {k: defaultdict(list) for k in (*GROUPS, 'opening')}
     unmapped = []
     for p in points:
@@ -95,7 +255,10 @@ def report(points, held, games=None, *, known=None, draws=2000):
               for kind, table in groups.items()}
     for name, row in tables['by_opponent'].items():
         row['seen_in_training'] = None if known is None else name in known
+    mapping = dict(trajectories=len(where), mapped=len(where)-sum(reasons.values()), unmapped=reasons)
+    if invalid:
+        mapping['invalid_records'] = invalid
     return dict(schema=SCHEMA, role='diagnostic-only', split=held['split'], min_families=MIN_FAMILIES,
-                mapping=dict(trajectories=len(where), mapped=len(where)-sum(reasons.values()), unmapped=reasons),
+                mapping=mapping, mapping_evidence=origin,
                 reliability=metrics.reliability(points), **tables,
                 unmapped=_summary(unmapped, draws) if unmapped else None)

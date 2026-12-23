@@ -4,7 +4,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import archive, data, evaluation, games, guards, league, shards
+from . import archive, data, evaluation, games, guards, league, shards, value_strata
 from .archive import read, write
 from .protocol import digest, require
 from .registry import Registry, readiness
@@ -63,9 +63,15 @@ class Experiment:
 
     def _value_report(self, model, ds, prior):
         """Name diagnostic groups from the recordings behind this already opened partition."""
-        games = read(self.home/'reference'/ds['split']/'results.json.gz', ds.index['results'])
+        require(ds['task'] == 'value' and ds['split'] in ('dev', 'test'), 'only held V data')
+        try:
+            pool, jobs = self.study.pool(), self.study.reference_jobs(ds['split'])
+        except (AttributeError, KeyError, TypeError, ValueError, OSError):
+            proof = value_strata.unavailable(ds, 'unverified-study-schedule')
+        else:
+            proof = value_strata.verify_archive(ds, self.home/'reference'/ds['split'], pool=pool, jobs=jobs)
         return evaluation.value_report(model, ds, prior, draws=self.study.limits.draws,
-                                       games=games, known=self.p['known'])
+                                       games=proof, known=self.p['known'])
 
     def _qualified(self):
         home = self.home/'qualification'
