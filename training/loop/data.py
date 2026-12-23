@@ -11,7 +11,7 @@ from math import isclose, isfinite
 from statistics import fmean
 
 from .actions import ACTIONS_ID
-from .branches import paired_labels
+from .branches import consistent, paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
 from .protocol import OUTCOMES, digest, fingerprint, require
@@ -199,10 +199,18 @@ def _check_branches(a, batch):
                 and trials == [{k: r[k] for k in ATTEMPT} for r in batch], 'branch outcome mismatch')
 
 
+def _one_ending(audits):
+    """Compare all recorded trials, censored groups and other starts included."""
+    consistent([dict(t, seat=a['seat']) for a in audits for t in a['attempts']])
+
+
 def validate(data, *, for_fit=False):
     from .shards import DiskData
     if isinstance(data, DiskData):
-        return data.validate(for_fit=for_fit)
+        stats = data.validate(for_fit=for_fit)
+        if data['task'] == 'q':
+            _one_ending(data['audits'])
+        return stats
     task, rows, split, audits = data['task'], data['rows'], data['split'], data['audits']
     require(data['schema'] == SCHEMA and data['actions'] == ACTIONS_ID
             and data['features'] == digest([FIELDS, HISTORY, representation.SCHEMA_ID]) and fingerprint(data['reference'])
@@ -246,6 +254,8 @@ def validate(data, *, for_fit=False):
             if task == 'clone':
                 require(all(r['teacher'] == a['teacher'] for r in batch), 'changed teacher')
     require(audits and not groups, 'missing audit')
+    if task == 'q':
+        _one_ending(audits)
     if task == 'ppo':
         require(len({(a['gamma'], a['lam']) for a in audits}) == 1, 'mixed discount settings')
     return dict(families=stats['families'], episodes=len(audits), samples=len(rows), source=next(iter(sources)),
