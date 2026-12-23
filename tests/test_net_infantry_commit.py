@@ -6,13 +6,12 @@ import re
 import unittest
 from unittest import mock
 
-from tests import contact_stub
 from tests.contact_stub import Field, obj
 from tools import (native_inventory, net_contact_link as link, net_contact_per as c,
                    net_infantry_commit as n, teacher_flow)
 
 OLD, NEW = c.program(), n.program()
-ROWS = teacher_flow.parse(NEW.render())[0]
+OLD_ROWS, ROWS = (teacher_flow.parse(q.render())[0] for q in (OLD, NEW))
 INFANTRY, ARCHER = 906, 900
 
 
@@ -22,6 +21,7 @@ class Group(Field):
     def __init__(self, *, k1=False, size=12, cls=INFANTRY, ranged=False, group=6, cold=-1):
         self.k1 = k1
         super().__init__(ranged, size, group)
+        self.labels, self.rows = (OLD.labels, OLD_ROWS) if k1 else (NEW.labels, ROWS)
         self.g.update({g: cold for g in n.GOALS})
         self.g['var108'] = cls
         for s in self.soldiers:
@@ -29,10 +29,21 @@ class Group(Field):
         self.g['var132'] = 1
 
     def run(self, label):
-        if self.k1:
-            return super().run(label)
-        with mock.patch.multiple(contact_stub, ROWS=ROWS, ADDRESSES=NEW.labels):
-            return super().run(label)
+        # Bind the exact generated program to this instance on both the
+        # original and the integrated command double. Never patch global rows.
+        pc = self.labels[label]
+        for _ in range(1500):
+            if pc < c.START:
+                return pc
+            facts, actions = self.rows[pc-c.START]
+            pc += 1
+            if all(self.fact(f) for f in facts):
+                for cmd in actions:
+                    dest = self.act(cmd)
+                    if dest is not None:
+                        pc = dest
+                        break
+        raise AssertionError('nonterminating branch')
 
     def fact(self, expr):
         if expr[0] == 'up-point-explored':
@@ -40,9 +51,20 @@ class Group(Field):
         return super().fact(expr)
 
     def act(self, expr):
+        if expr[0] == 'up-set-indirect-goal' and not self.k1:
+            dst = self.rhs(*expr[1:3])
+            if dst in n.GOALS:
+                assert dst in n.UIDS  # Only the bounded scratch roster, never a cooldown table.
+                self.g[dst] = self.rhs(*expr[3:])
+                return None
         if expr[0] == 'up-set-target-object' and self.local[self.rhs(*expr[2:])].get('stale'):
             return None  # the selection fails and the previous object stays selected
         return super().act(expr)
+
+    def tower(self, x=3900, y=3000, uid=77, reach=10, cls=952, hp=50):
+        self.selected = self.targets[uid] = obj(uid, cls, (x, y), base=79, hitpoints=hp)
+        self.g.update(vartmp3264=uid, vartmp3265=reach)
+        assert self.run('tower') == 2078
 
     def scan(self, *foes, hit=1, buildings=(), raw=()):
         """One group scan in K's order: reset, damage, buildings, cover, units, guard."""
@@ -137,7 +159,7 @@ class CommitTests(unittest.TestCase):
         changes = dict(far={'precise-x': 2600}, dead={'hitpoints': 0}, ram={'class-id': 913},
                        lost={'precise-x': -1}, stale={'stale': True})
         for name, change in changes.items():
-            for fit, want in ((3, HOME), (4, KEEP)):
+            for fit, want in ((3, HOME), (4, HOME if name in ('lost', 'stale') else KEEP)):
                 with self.subTest(name=name, fit=fit):
                     f = Group()
                     for s in f.soldiers[fit:]:
@@ -147,6 +169,37 @@ class CommitTests(unittest.TestCase):
         for i, s in enumerate(f.soldiers):
             s['stale'] = i not in (0, 5, 9)
         self.assertEqual(f.scan(archer()), HOME)
+
+    def test_support_must_be_actual_own_alive_unique_units(self):
+        for change in ({'unique-id': 0}, {'unique-id': -1}, {'player': 2}, {'player': 4},
+                       {'player': -1}, {'player': 0}, {'hitpoints': -1}):
+            with self.subTest(change=change):
+                f = Group(size=4)
+                f.soldiers[0].update(change)
+                self.assertEqual(f.scan(archer()), HOME)
+                self.assertLess(f.g[n.NEAR], n.EDGE)
+        # A nonadjacent duplicate must never become the fourth supporter.
+        for ids in ((111, 112, 111, 112), (111, 112, 113, 111)):
+            f = Group(size=4)
+            for soldier, uid in zip(f.soldiers, ids):
+                soldier['unique-id'] = uid
+            self.assertEqual(f.scan(archer()), HOME)
+            self.assertLess(f.g[n.NEAR], n.EDGE)
+        # Check remaining roster entries even if enough were counted first.
+        f = Group(size=8)
+        f.soldiers[0].update({'unique-id': f.soldiers[-1]['unique-id'], 'player': 2})
+        self.assertEqual(f.scan(archer()), HOME)
+
+    def test_bounded_roster_complete_or_retreat(self):
+        f = Group(size=n.CAPACITY)
+        f.g['var132'] = n.CAPACITY//n.EDGE
+        self.assertEqual(f.scan(archer()), KEEP)
+        self.assertEqual(f.g[n.NEAR], n.CAPACITY)
+        self.assertEqual(set(f.g[g] for g in n.UIDS), {s['unique-id'] for s in f.soldiers})
+        for size, claimed, enemies in ((n.CAPACITY+1, n.CAPACITY+1, 1), (12, 13, 1), (12, 12, n.CAPACITY//n.EDGE+1)):
+            f = Group(size=size)
+            f.g.update(var104=claimed, var132=enemies)
+            self.assertEqual(f.scan(archer()), HOME)
 
     def test_unknown_soldier_position_near_the_map_corner(self):
         for lost, want in ((0, KEEP), (9, HOME)):
@@ -158,15 +211,27 @@ class CommitTests(unittest.TestCase):
             self.assertEqual(f.scan(obj(60, ARCHER, (350, 150))), want)
 
     def test_path(self):
-        for paths, want in (([5]*4, KEEP), ([6]*12, HOME), ([65535]*12, HOME), ([-1]*12, HOME),
+        for paths, want in (([5]*4, KEEP), ([6]*12, HOME), ([65535]*12, HOME), ([-1]*12, HOME), ([0]*12, HOME),
                             ([65535]*8 + [5]*4, KEEP), ([65535]*9 + [5]*3, HOME)):
             f = Group()
             f.paths = list(paths)
             self.assertEqual(f.scan(archer()), want, paths)
         f = Group()
         f.paths = [2]*12
-        f.scan(archer())
-        self.assertEqual(len(f.paths), 8)  # Four confirmed soldiers are enough. Stop asking.
+        self.assertEqual(f.scan(archer()), KEEP)
+        self.assertEqual(len(f.paths), 0)  # A complete bounded roster is checked.
+        # A short scalar path does not justify a straggler whose entire local
+        # approach envelope extends out of the assumed watch area.
+        f = Group(size=4)
+        for soldier in f.soldiers:
+            soldier['precise-x'] = 3600
+        f.paths = [4]*4
+        self.assertEqual(f.scan(archer()), HOME)
+        f = Group(size=4)
+        for soldier in f.soldiers:
+            soldier['precise-x'] = 2700
+        f.paths = [1]*4  # Implausible for a five-tile geometric separation.
+        self.assertEqual(f.scan(archer()), HOME)
 
     def test_foe_identity(self):
         cases = dict(
@@ -200,9 +265,35 @@ class CommitTests(unittest.TestCase):
         for name, edit in dict(gone=lambda f: (f.targets.clear(), setattr(f, 'selected', archer(uid=99))),
                                died=lambda f: f.targets[60].update(hitpoints=0),
                                hidden=lambda f: f.targets[60].update(fog=True),
-                               converted=lambda f: f.targets[60].update(player=1)).items():
+                               converted=lambda f: f.targets[60].update(player=1),
+                               moved_far=lambda f: f.targets[60].update({'precise-x': 4500}),
+                               moved_near=lambda f: f.targets[60].update({'precise-x': 3201}),
+                               owner_changed=lambda f: (f.focus_enemy.add(3), f.targets[60].update(player=3))).items():
             with self.subTest(name):
                 self.both(changed(edit), HOME, HOME)
+
+    def test_foe_revalidated_after_support_path_queries(self):
+        f = Group()
+        original = f.act
+        def late(expr):
+            result = original(expr)
+            if expr[0] == 'up-get-path-distance' and expr[-1] == str(n.WHO):
+                f.targets[60]['precise-x'] = 4500
+            return result
+        f.act = late
+        self.assertEqual(f.scan(archer()), HOME)
+
+    def test_support_distance_receipt_cannot_authorize_changed_soldier(self):
+        for changed in ({'player': 2}, {'unique-id': 999}, {'precise-x': 3700}, {'hitpoints': 0}):
+            f = Group(size=4)
+            original = f.act
+            def late(expr):
+                result = original(expr)
+                if expr[0] == 'up-get-path-distance' and expr[-1] == str(n.WHO):
+                    f.selected.update(changed)
+                return result
+            f.act = late
+            self.assertEqual(f.scan(archer()), HOME, changed)
 
     def test_filtered_foe_must_be_the_one_counted(self):
         f = Group()
@@ -212,15 +303,32 @@ class CommitTests(unittest.TestCase):
         self.assertEqual(f.run('guard'), 1873)
         self.assertEqual(f.g[c.REASON], 7)
 
+    def test_filtered_scan_must_also_be_complete_and_consistent(self):
+        for extra in (archer(500, 61), archer(), archer(201), archer(200, 60, player=3),
+                      archer(500, 61, hitpoints=-1)):
+            f = Group()
+            f.actions(n.reset())
+            f.selected = {'under-attack': 1, 'attacker-count': 0}
+            f.actions(c.damage())
+            f.cover()
+            f.target(archer())
+            f.selected = f.targets[extra['unique-id']] = extra
+            f.g.update(vartmp3356=extra['class-id'], ___ra3___=2306)
+            self.assertEqual(f.run('unit'), 9205)
+            self.assertEqual(f.run('guard'), 1873)
+            self.assertEqual(f.g[c.REASON], 7)
+
     def test_other_threats(self):
         for name, extra, want in (
                 ('second archer', archer(900, 61), HOME), ('monk', archer(-500, 61, cls=918), HOME),
                 ('unknown class', archer(500, 61, cls=999), HOME),
                 ('fogged', archer(900, 61, fog=True), HOME),
                 ('no position', obj(61, ARCHER, (-1, -1)), HOME),
-                ('worker', archer(500, 61, cls=904), KEEP),
+                ('worker', archer(500, 61, cls=904), HOME),
                 ('corpse', archer(500, 61, hitpoints=0), KEEP),
-                ('beyond the watch', archer(1001, 61), KEEP)):
+                ('hp unknown', archer(500, 61, hitpoints=-1), HOME),
+                ('owner unknown', archer(500, 61, player=-1), HOME),
+                ('beyond the watch', archer(1001, 61), HOME)):
             for filtered in (True, False):
                 with self.subTest(name, filtered=filtered):
                     def scene(f):
@@ -228,20 +336,29 @@ class CommitTests(unittest.TestCase):
                     self.both(scene, HOME, want)
 
     def test_buildings(self):
-        # Range 10. The foe stands 2 tiles away and needs more than 3 tiles of room itself.
-        for x, keep in ((3900, False), (4500, False), (4501, True), (1499, True), (1500, False)):
+        # Even if center and foe appear to clear a building, the scalar path
+        # query does NOT prove every supporting soldier's actual route is safe.
+        for x in (3900, 4500, 4501, 1499, 1500, 7000):
             for cls in (952, 982, 909):  # tower, and two firing buildings K1 does not track
                 with self.subTest(x=x, cls=cls):
                     # K1 stops instead of walking home when a tower covers the way back.
                     old = HOLD if x < 3000 and cls == 952 else HOME
-                    self.both(lambda f: f.scan(archer(), buildings=[dict(x=x, cls=cls)]),
-                              old, KEEP if keep else old)
-        for others, want in (([4600, 4700, 4400], HOME), ([4400, 4600, 4700], HOME),
-                             ([4600, 4700, 4800], KEEP)):
+                    self.both(lambda f: f.scan(archer(), buildings=[dict(x=x, cls=cls)]), old, old)
+        for others in ([4600, 4700, 4400], [4400, 4600, 4700], [4600, 4700, 4800]):
             self.both(lambda f: f.scan(archer(), buildings=[dict(x=x, uid=i+1) for i, x in
-                                                            enumerate(others)]), HOME, want)
+                                                            enumerate(others)]), HOME, HOME)
         self.both(lambda f: f.scan(archer(), buildings=[dict(x=-1, cls=982)]), HOME, HOME)
-        self.both(lambda f: f.scan(archer(), buildings=[dict(x=3300, reach=0)]), HOME, KEEP)
+        for reach in (0, -1):
+            self.both(lambda f: f.scan(archer(), buildings=[dict(x=3300, reach=reach)]), HOME, HOME)
+        self.both(lambda f: f.scan(archer(), buildings=[dict(x=4501, hp=-1)]), HOME, HOME)
+        self.both(lambda f: f.scan(archer(), buildings=[dict(x=3300, hp=0)]), HOME, KEEP)
+
+        # The original group-center clearance counterexample. Four soldiers
+        # are already 0.99 tiles INSIDE the tower's known nominal range.
+        f = Group()
+        for i, soldier in enumerate(f.soldiers):
+            soldier['precise-x'] = 3600 if i >= 8 else 2700
+        self.assertEqual(f.scan(archer(), buildings=[dict(x=4501, reach=10)]), HOME)
 
         def native(f):
             f.g['var154'] = 300
@@ -282,6 +399,21 @@ class CommitTests(unittest.TestCase):
         self.assertEqual(f.run('guard'), 1873)
         self.assertEqual(f.g[c.REASON], 7)
 
+    def test_scan_permit_cannot_be_reused_across_guard_group_or_clock(self):
+        f = Group()
+        self.assertEqual(f.scan(archer()), KEEP)
+        self.assertEqual(f.run('guard'), 1873)
+        self.assertEqual(f.g[c.REASON], 7)
+        for field, val in (('timemilli', 10001), ('var103', 5)):
+            f = Group()
+            run = f.run
+            def late(label):
+                if label == 'guard':
+                    f.g[field] = val
+                return run(label)
+            f.run = late
+            self.assertEqual(f.scan(archer()), HOME)
+
 
 class ScopeTests(unittest.TestCase):
     def test_other_units_match_k1_on_random_scenes(self):
@@ -318,7 +450,17 @@ class ScopeTests(unittest.TestCase):
             self.assertEqual(runs[1][:3], (KEEP, [], []))
             self.assertEqual(len([e for e in foes if e['class-id'] != 904]), 1)
             kept += 1
-        self.assertGreater(kept, 10)
+        self.assertGreaterEqual(kept, 10)
+
+    def test_random_open_field_approaches_keep_the_narrow_positive_case(self):
+        rng = random.Random(94)
+        for _ in range(64):
+            size, dx = rng.randint(4, n.CAPACITY), rng.randint(176, 300)
+            f = Group(size=size)
+            f.paths = [3]*size
+            rng.shuffle(f.soldiers)
+            self.assertEqual(f.scan(archer(dx)), KEEP)
+            self.assertEqual(f.g[n.NEAR], size)
 
     def test_scout_section_unchanged(self):
         for cls, hit, action, end in ((947, 1, 0, 7630), (906, 1, 0, 7630), (947, 0, 0, 7394)):
@@ -349,7 +491,9 @@ class ScopeTests(unittest.TestCase):
             r'\((?:up-modify-goal|up-get-point position-curr-object|up-get-object-data \S+|'
             r'up-get-point-distance \S+ \S+|up-get-path-distance \S+ _true) (\d+)', text)))
         self.assertTrue(writes <= set(n.GOALS), writes - set(n.GOALS))
-        self.assertNotRegex(text, r'up-target-(objects|point)|xs-script-call|up-set-indirect-goal')
+        self.assertNotRegex(text, r'up-target-(objects|point)|xs-script-call')
+        self.assertEqual(re.findall(r'\(up-set-indirect-goal[^)]*\)', text),
+                         [f'(up-set-indirect-goal g: {n.PTR} g: {n.SELF})'])
         self.assertNotIn(str(c.RIDER) + ' c:= 1', text)
         self.assertEqual(set(re.findall(r'up-modify-sn (\S+)', text)), {'sn-focus-player'})
 
@@ -358,7 +502,7 @@ class ScopeTests(unittest.TestCase):
         for taken in (range(12300, 13056), range(13000, 13081), range(13100, 13131)):
             self.assertFalse(set(n.GOALS) & set(taken))
         self.assertEqual(n.occupied(OLD.render()), [])
-        self.assertEqual(n.occupied('(goal 13200 1)(goal 113201 1)(goal 13218 1)'), [13200])
+        self.assertEqual(n.occupied('(goal 13200 1)(goal 113201 1)(goal 13218 1)(goal 13252 1)'), [13200, 13218])
         info = native_inventory.checked(NEW.render().encode())
         self.assertLessEqual(info['max_elements'], 32)
         self.assertEqual(info['footprints']['direct_orders'], 4)
