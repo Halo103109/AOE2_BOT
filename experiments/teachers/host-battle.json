@@ -1,0 +1,278 @@
+{
+  "areas": 8,
+  "calibrated": false,
+  "index": "e615834bd22a7396220c626a90aaa1caf01f7adc2f103e6491d0a5da1e08e2d7",
+  "missiles": 64,
+  "production": {
+    "finished": 3,
+    "orders": [
+      "train/mangonel",
+      "research/ballistics",
+      "train/archer"
+    ],
+    "paid": [
+      0,
+      485,
+      355,
+      0
+    ],
+    "researched": [
+      "ballistics"
+    ],
+    "trained": [
+      "archer",
+      "mangonel"
+    ],
+    "unchanged": true
+  },
+  "rules": "02d7d0dd0c1b8c9a21fe63f88185b1c8cf659e550277a1bf2e76cb50d5c27c82",
+  "schema": "ab.host.battle.v1",
+  "seed": 11,
+  "settings": "d60944aa86133bc1c9bdfae97a1f82b1690d37e314b5f697189a8c3ae0e72dba",
+  "shots": {
+    "2/crossing": {
+      "fork": true,
+      "frame_delay": 15,
+      "hp_loss": [
+        0,
+        0
+      ],
+      "hz": 2,
+      "impact": 4,
+      "lead": 0,
+      "level": 3,
+      "moving": true,
+      "radius": 0,
+      "radius100": 0,
+      "release": 2,
+      "result": "miss",
+      "shooter": "archer",
+      "splash": 0,
+      "windup_ms": 350
+    },
+    "2/far": {
+      "fork": true,
+      "frame_delay": 0,
+      "hp_loss": [
+        38,
+        0
+      ],
+      "hz": 2,
+      "impact": 4,
+      "lead": 0,
+      "level": 2,
+      "moving": false,
+      "radius": 1.0,
+      "radius100": 100,
+      "release": 1,
+      "result": "hit",
+      "shooter": "mangonel",
+      "splash": 0,
+      "windup_ms": 0
+    },
+    "2/leading": {
+      "fork": true,
+      "frame_delay": 15,
+      "hp_loss": [
+        2,
+        0
+      ],
+      "hz": 2,
+      "impact": 4,
+      "lead": 1,
+      "level": 3,
+      "moving": true,
+      "radius": 0,
+      "radius100": 0,
+      "release": 2,
+      "result": "hit",
+      "shooter": "archer",
+      "splash": 0,
+      "windup_ms": 350
+    },
+    "2/near": {
+      "fork": true,
+      "frame_delay": 0,
+      "hp_loss": [
+        38,
+        14.0
+      ],
+      "hz": 2,
+      "impact": 4,
+      "lead": 0,
+      "level": 2,
+      "moving": false,
+      "radius": 1.0,
+      "radius100": 100,
+      "release": 1,
+      "result": "hit",
+      "shooter": "mangonel",
+      "splash": 1,
+      "windup_ms": 0
+    },
+    "2/skirmisher": {
+      "fork": true,
+      "frame_delay": 19,
+      "hp_loss": [
+        0,
+        0
+      ],
+      "hz": 2,
+      "impact": 5,
+      "lead": 0,
+      "level": 3,
+      "moving": true,
+      "radius": 0,
+      "radius100": 0,
+      "release": 3,
+      "result": "miss",
+      "shooter": "skirmisher",
+      "splash": 0,
+      "windup_ms": 507
+    },
+    "2/standing": {
+      "fork": true,
+      "frame_delay": 15,
+      "hp_loss": [
+        2,
+        0
+      ],
+      "hz": 2,
+      "impact": 4,
+      "lead": 0,
+      "level": 3,
+      "moving": false,
+      "radius": 0,
+      "radius100": 0,
+      "release": 2,
+      "result": "hit",
+      "shooter": "archer",
+      "splash": 0,
+      "windup_ms": 350
+    },
+    "4/crossing": {
+      "fork": true,
+      "frame_delay": 15,
+      "hp_loss": [
+        0,
+        0
+      ],
+      "hz": 4,
+      "impact": 6,
+      "lead": 0,
+      "level": 3,
+      "moving": true,
+      "radius": 0,
+      "radius100": 0,
+      "release": 3,
+      "result": "miss",
+      "shooter": "archer",
+      "splash": 0,
+      "windup_ms": 350
+    },
+    "4/far": {
+      "fork": true,
+      "frame_delay": 0,
+      "hp_loss": [
+        38,
+        0
+      ],
+      "hz": 4,
+      "impact": 7,
+      "lead": 0,
+      "level": 2,
+      "moving": false,
+      "radius": 1.0,
+      "radius100": 100,
+      "release": 1,
+      "result": "hit",
+      "shooter": "mangonel",
+      "splash": 0,
+      "windup_ms": 0
+    },
+    "4/leading": {
+      "fork": true,
+      "frame_delay": 15,
+      "hp_loss": [
+        2,
+        0
+      ],
+      "hz": 4,
+      "impact": 6,
+      "lead": 1,
+      "level": 3,
+      "moving": true,
+      "radius": 0,
+      "radius100": 0,
+      "release": 3,
+      "result": "hit",
+      "shooter": "archer",
+      "splash": 0,
+      "windup_ms": 350
+    },
+    "4/near": {
+      "fork": true,
+      "frame_delay": 0,
+      "hp_loss": [
+        38,
+        14.0
+      ],
+      "hz": 4,
+      "impact": 7,
+      "lead": 0,
+      "level": 2,
+      "moving": false,
+      "radius": 1.0,
+      "radius100": 100,
+      "release": 1,
+      "result": "hit",
+      "shooter": "mangonel",
+      "splash": 1,
+      "windup_ms": 0
+    },
+    "4/skirmisher": {
+      "fork": true,
+      "frame_delay": 19,
+      "hp_loss": [
+        0,
+        0
+      ],
+      "hz": 4,
+      "impact": 7,
+      "lead": 0,
+      "level": 3,
+      "moving": true,
+      "radius": 0,
+      "radius100": 0,
+      "release": 4,
+      "result": "miss",
+      "shooter": "skirmisher",
+      "splash": 0,
+      "windup_ms": 507
+    },
+    "4/standing": {
+      "fork": true,
+      "frame_delay": 15,
+      "hp_loss": [
+        2,
+        0
+      ],
+      "hz": 4,
+      "impact": 6,
+      "lead": 0,
+      "level": 3,
+      "moving": false,
+      "radius": 0,
+      "radius100": 0,
+      "release": 3,
+      "result": "hit",
+      "shooter": "archer",
+      "splash": 0,
+      "windup_ms": 350
+    }
+  },
+  "source": "synthetic-per",
+  "techs": 113,
+  "training_eligible": false,
+  "units": 143
+}

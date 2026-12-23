@@ -67,10 +67,14 @@ def note(host, seat, frame, before, stats, eligible, watched):
             data["action_ticks"][state+"/weapon_clock"] += 1
 
 
-def run(key, home, releases, game, seconds, *, posture, seed=11):
+def run(key, home, releases, game, seconds, *, posture, seed=11, battle=False):
     from sim.posture import eligible
 
-    catalog, base = dev.progress.profile(home)
+    if battle:
+        from tools import host_battle_profile
+        catalog, base = host_battle_profile.profile(home)
+    else:
+        catalog, base = dev.progress.profile(home)
     military = {name for name, spec in catalog.rules.types.items() if eligible(spec)}
     case = CASES[key]
     base["systems"]["construction"]["independent_rally"] = True
@@ -95,6 +99,13 @@ def run(key, home, releases, game, seconds, *, posture, seed=11):
     row = dev.progress.run(host, case, seconds, observer=observed)
     row["control"] = control
     row["end"] = asdict(host.turn)
+    if battle:
+        data = host.referee_battle()
+        if not data["trajectories"]["enabled"] or data["tick"] != row["tick"]:
+            raise ValueError("missing projectile profile or mismatched end tick")
+        row["battle"] = {k: data[k] for k in ("players", "events", "trajectories")}
+        row["battle"]["catalog"] = catalog.digest
+        row["battle"]["rules"] = catalog.rules.fingerprint
     for seat, stats in row["seats"].items():
         counts = host.operation_counts(int(seat))
         stats["operations"] = {op: counts.get(op, 0) for op in dev.TRACK + (
@@ -113,13 +124,18 @@ def main():
     p.add_argument("--seconds", type=int, default=4200)
     p.add_argument("--seed", type=int, default=11)
     p.add_argument("--legacy", action="store_true")
+    p.add_argument("--battle", action="store_true", help="combine work and projectile profiles")
     args = p.parse_args()
     if not 1 <= args.seconds <= 7200:
         p.error("expected 1..7200 seconds")
     startup.use_sim(args.sim)
     row = run(args.case, args.profiles, args.releases, args.game, args.seconds,
-              posture=not args.legacy, seed=args.seed)
+              posture=not args.legacy, seed=args.seed, battle=args.battle)
     data = dict(schema=SCHEMA, key=args.case, posture=not args.legacy, result=row)
+    if args.battle:
+        data["schema"] = "ab.host.battle-window.v1"
+        # Canonicalize numeric keys before calculating the JSON receipt digest.
+        data = json.loads(json.dumps(data, allow_nan=False))
     print(json.dumps(dict(data, sha256=startup.digest(data)), allow_nan=False,
                      indent=2, sort_keys=True))
     if row["failure"]:

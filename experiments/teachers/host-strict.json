@@ -1,0 +1,73 @@
+{
+  "calibrated": false,
+  "fixture": "single-active-seat",
+  "index": "e615834bd22a7396220c626a90aaa1caf01f7adc2f103e6491d0a5da1e08e2d7",
+  "rules": "02d7d0dd0c1b8c9a21fe63f88185b1c8cf659e550277a1bf2e76cb50d5c27c82",
+  "samples": {
+    "core060": {
+      "accepted": {},
+      "digest": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "up-object-data",
+      "reason": "node:field:59",
+      "rejected": {},
+      "rule": 3701,
+      "scans": 0,
+      "steps": 0
+    },
+    "mirror010f": {
+      "accepted": {},
+      "digest": "ae89aa7d159c6891dc201b5293483cf9e269803af7823293333ea15b7df65fb5",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "up-find-local",
+      "reason": "unavailable:object:1252",
+      "rejected": {},
+      "rule": 3630,
+      "scans": 0,
+      "steps": 0
+    },
+    "net075": {
+      "accepted": {},
+      "digest": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "up-object-data",
+      "reason": "node:field:59",
+      "rejected": {},
+      "rule": 3701,
+      "scans": 0,
+      "steps": 0
+    },
+    "official": {
+      "accepted": {},
+      "digest": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "set-difficulty-parameter",
+      "reason": "manager:set-difficulty-parameter",
+      "rejected": {},
+      "rule": 12,
+      "scans": 0,
+      "steps": 0
+    },
+    "rehoboam180k": {
+      "accepted": {},
+      "digest": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "town-under-attack",
+      "reason": "threat:observed-damage-only",
+      "rejected": {},
+      "rule": 623,
+      "scans": 0,
+      "steps": 0
+    }
+  },
+  "schema": "ab.host.strict-openings.v1",
+  "seconds": 8,
+  "seed": 11,
+  "settings": "74faad4db5871721c093a0bf1faf3055d4d0ac560d67c71225c14ede72cb8cac",
+  "training_eligible": false
+}

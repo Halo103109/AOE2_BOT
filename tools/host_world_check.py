@@ -42,6 +42,24 @@ def bind_classes(index, raw, expected_digest, *, frames=False):
         index["types"][name].update(fields)
 
 
+def bind_inventory(index, raw, expected_digest):
+    """Only the original class codes for local lookup. No new unit definitions."""
+    if sha256(raw).hexdigest() != expected_digest or "inventory_classes" in index:
+        raise ValueError("unexpected reference source or duplicate inventory")
+    units = json.loads(raw)["units"]
+    if not units or set(units) != set(index["units"]):
+        raise ValueError("incomplete inventory")
+    classes = {}
+    for key, row in units.items():
+        code, value = row.get("id"), row.get("class_id")
+        if (type(code) is not int or str(code) != key or type(value) is not int
+                or value not in range(70) or type(row.get("age")) is not int
+                or row["age"] not in range(1, 5) or row["age"] != index["units"][key]["age"]):
+            raise ValueError("invalid inventory id, age or class")
+        classes[key] = value
+    index["inventory_classes"] = classes
+
+
 def training_capacity(catalog, raw, digest, producers):
     """Building slots for new recruits. Do not grant a general right to board."""
     if sha256(raw).hexdigest() != digest:
@@ -115,7 +133,8 @@ def add_gates(rules, index, book, raw, expected_digest):
     return result
 
 
-def profile(home, *, classes=False, frames=False, gates=False, civilizations=None, labels=()):
+def profile(home, *, classes=False, frames=False, gates=False, civilizations=None, labels=(),
+            inventory=False):
     """Bind the pinned work profile, including its one extra structure (tools.sim_work)."""
     from sim.per.host_catalog import Catalog
     from sim.rules import Rules, digest
@@ -139,11 +158,13 @@ def profile(home, *, classes=False, frames=False, gates=False, civilizations=Non
     index["types"]["fish_trap"] = dict(id=199, form_id=199, production_id=199, notes=[])
     index["unit_keys"]["id199"] = "fish_trap"
     index["rules_sha256"] = sha256(rules_file.read_bytes()).hexdigest()
-    if classes or frames or gates:
+    if classes or frames or gates or inventory:
         raw = (home / "rules.json").read_bytes()
         if gates:
             rules = add_gates(rules, index, book, raw, coverage["source_sha256"])
         bind_classes(index, raw, coverage["source_sha256"], frames=frames)
+        if inventory:
+            bind_inventory(index, raw, coverage["source_sha256"])
     if civilizations is not None or labels:
         return Catalog(rules, index, civilizations=civilizations, labels=labels), book
     return Catalog(rules, index), book

@@ -332,3 +332,5 @@
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "四版共 20 个驻防切片，指定一人恢复采集后交木 40。K 的四个 30 分钟窗口驻留 1315、1264、41、13 村民秒，末版人口回落。", "evidence": "docs/host-exits.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "34 个自然请求做 238 次副本扫描。增加 3 名可见掷矛手后 29 次仍拟造步弓手，5 次改拟掷矛手。保留未进入检查与无拟单的反例。", "evidence": "docs/host-request.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "Core、K 和官方原规则共 26 个姿态对照。验证巡逻往返、原地射击、禁攻和明确目标优先级。编队和威胁判断待验证。", "evidence": "docs/host-posture.md"}
+{"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "同一环境并行完成步弓手、投石车和弹道学，核对库存。实际原包严格开局仍有 4 类首个缺口。", "evidence": "docs/host-battle.md"}
+{"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "接入完整开局经济和弹道。两档步频下 12 个 PER 射击与飞行中分叉对照一致，覆盖横移、弹道学和溅射。实机误差未知。", "evidence": "docs/host-battle.md"}
