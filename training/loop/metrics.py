@@ -52,6 +52,31 @@ def outcomes(rows):
                 log_loss=log_loss, bins=bins, unresolved_rate=un, win_bounds=[lo, hi])
 
 
+def reliability(rows):
+    """Ten bins and an ECE for each outcome class, one opening one vote. Empty bins are omitted.
+
+    Rows must already have passed outcomes(). ECE is biased upwards with few openings.
+    """
+    groups = _groups(rows)
+    out = {}
+    for y, label in enumerate(OUTCOMES):
+        bins = defaultdict(list)
+        for family, group in groups.items():
+            total = sum(row.get('weight', 1.) for row in group)
+            for row in group:
+                p = row['probs'][y]
+                bins[min(9, int(p*10))].append((row.get('weight', 1.)/(total*len(groups)), p,
+                                                row['target'] == label, family))
+        table = []
+        for k, items in sorted(bins.items()):
+            mass = sum(w for w, *_ in items)
+            table.append(dict(bin=k, n=len(items), families=len({f for *_, f in items}), weight=mass,
+                              predicted=sum(w*p for w, p, *_ in items)/mass,
+                              observed=sum(w*hit for w, _, hit, _ in items)/mass))
+        out[label] = dict(ece=sum(b['weight']*abs(b['predicted']-b['observed']) for b in table), bins=table)
+    return out
+
+
 def paired(rows, *, seed=17, draws=2000):
     groups = _groups(rows)
     require(type(draws) is int and draws >= 100, 'too few bootstrap draws')

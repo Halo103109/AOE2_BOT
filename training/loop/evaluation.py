@@ -7,7 +7,7 @@ from math import log, isfinite
 from itertools import groupby
 from statistics import fmean
 
-from . import contrast, data, metrics, response
+from . import contrast, data, metrics, response, value_strata
 from .observation import FIELDS
 from .predict import Frozen, softmax
 from .shards import batches, dataset_id
@@ -113,12 +113,16 @@ def _summarize(pred):
     return result
 
 
-def value_report(spec, held, ref, *, draws=2000):
-    """A positive paired gain means a smaller error than the baseline."""
+def value_report(spec, held, ref, *, draws=2000, games=None, known=None):
+    """A positive paired gain means a smaller error than the baseline.
+
+    games and known only name the groups in strata. No other field depends on them.
+    """
     counts = _check(held, 'value', ('dev', 'test'), spec)
     require(ref['schema'] == 'ab.loop.baseline.v1' and all(held[k] == ref[k]
             for k in ('reference', 'salt', 'engine')), 'baseline from different conditions')
     series, pairs, strata = defaultdict(list), defaultdict(list), defaultdict(list)
+    points = []
     for r, z in _predict(spec, held):
         preds = baseline_pred(ref, r)
         preds['v'] = z['v']
@@ -129,13 +133,17 @@ def value_report(spec, held, ref, *, draws=2000):
                 for kind, score in losses[name].items():
                     pairs[name+'_'+kind].append(dict(family=r['family'], candidate=score,
                                                      baseline=losses['v'][kind], weight=r['weight']))
+        points.append(dict(series['v'][-1], match=r['match'], seat=r['seat'], gains={
+            name+'_'+kind: score-losses['v'][kind] for name in ('prior', 'logistic')
+            for kind, score in losses[name].items()}))
         minute = 60*r['x'][-len(FIELDS)+FIELDS.index('minutes')]
         strata['early' if minute < 15 else 'mid' if minute < 30 else 'late'].append(series['v'][-1])
     gain = {k: metrics.paired(rows, draws=draws) for k, rows in pairs.items()}
     return dict(counts=counts, model=digest(spec), dataset=dataset_id(held), baseline=digest(ref),
                 scores={k: _summarize(v) for k, v in series.items()}, gain=gain,
                 beats_both=all(g['low'] > 0 for g in gain.values()),
-                by_phase={k: _summarize(v) for k, v in strata.items()})
+                by_phase={k: _summarize(v) for k, v in strata.items()},
+                strata=value_strata.report(points, held, games, known=known, draws=draws))
 
 
 def policy_report(spec, held):
