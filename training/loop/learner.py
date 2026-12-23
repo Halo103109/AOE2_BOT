@@ -139,7 +139,9 @@ def prepare(data, settings, initial=None):
     counts = validate_data(data, for_fit=True)
     task = data['task']
     require(counts['families'] >= settings.min_families, 'too few independent openings')
-    require(counts['censored'] <= settings.max_censored*counts['episodes'],
+    # Imitation learns recorded orders, which exist whether or not the match
+    # ended. Its censoring stays in counts. Every outcome label needs coverage.
+    require(task == 'clone' or counts['censored'] <= settings.max_censored*counts['episodes'],
             'insufficient terminal coverage')
     if initial is not None:
         validate(initial)
