@@ -61,6 +61,12 @@ class Experiment:
                 'incomplete reference data')
         return ds
 
+    def _value_report(self, model, ds, prior):
+        """Name diagnostic groups from the recordings behind this already opened partition."""
+        games = read(self.home/'reference'/ds['split']/'results.json.gz', ds.index['results'])
+        return evaluation.value_report(model, ds, prior, draws=self.study.limits.draws,
+                                       games=games, known=self.p['known'])
+
     def _qualified(self):
         home = self.home/'qualification'
         evidence = read(home/'review.json.gz')
@@ -196,7 +202,7 @@ class Experiment:
         path = root/'assessment.json.gz'
         if not path.exists():
             if task == 'value':
-                report = evaluation.value_report(model, dev, prior, draws=self.study.limits.draws)
+                report = self._value_report(model, dev, prior)
             elif task == 'q':
                 report = evaluation.q_report(model, dev, draws=self.study.limits.draws)
             else:
@@ -270,7 +276,7 @@ class Experiment:
                       openings=sorted(games.family(s) for s in self.study.seeds[split]),
                       clone=evaluation.policy_report(model, sets['clone']),
                       q=evaluation.q_report(model, sets['q'], draws=self.study.limits.draws),
-                      value=evaluation.value_report(model, sets['value'], baseline, draws=self.study.limits.draws))
+                      value=self._value_report(model, sets['value'], baseline))
         write(path, report)
         return report
 

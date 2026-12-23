@@ -30,20 +30,21 @@ def seat_state():
                 map=[[0.]*GRID**2 for _ in CHANNELS])
 
 
-def played(target, critics, *, number=0):
+def played(target, critics, *, number=0, family=None, seed=None, split='train'):
     """A finished seat trajectory with chosen critic outputs and a chosen ending."""
-    family = FAMILIES[number]
+    family = FAMILIES[number] if family is None else family
+    seed = number if seed is None else seed
     match = digest(['match', number])
     config = dict(kind='network', sha256=ACTOR, sample=True)
     decisions = [dict(id=digest([match, i]), tick=i*PERIOD*HZ, hz=HZ, counter=i, seat=1, x=X,
                       state=seat_state(), mask=MASK, expert=1, action=1, suggested=1, probability=.5,
                       outputs=dict(pi=[.5, .5]+[0.]*(ACTION_COUNT-2), critic=v), behavior=ACTOR,
-                      permission='accepted', forced=False, match=match, family=family, seed=number,
-                      split='train', source='synthetic') for i, v in enumerate(critics)]
+                      permission='accepted', forced=False, match=match, family=family, seed=seed,
+                      split=split, source='synthetic') for i, v in enumerate(critics)]
     return SimpleNamespace(
         session=SimpleNamespace(done=True, tick=len(critics)*PERIOD*HZ), error=None, intervened=False,
-        players={1: config}, decisions=decisions, match=match, family=family, seed=number,
-        partition='train', source='synthetic', label=lambda seat: target,
+        players={1: config}, decisions=decisions, match=match, family=family, seed=seed,
+        partition=split, source='synthetic', label=lambda seat: target,
         _header=lambda: dict(match=match), snapshot=lambda: dict(sha256=digest([match, target])))
 
 
