@@ -11,16 +11,15 @@ from math import isclose, isfinite
 from statistics import fmean
 
 from .actions import ACTIONS_ID
-from .branches import consistent, paired_labels
+from .branches import ATTEMPT, audit_claims, audit_gap, consistent, intervention_audit, paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
 from .protocol import OUTCOMES, digest, fingerprint, require
-from .rewards import REWARD, bounds, gae, terminal
+from .rewards import REWARD, gae, terminal
 from . import representation
 from .splits import PARTITIONS, check
 
 SCHEMA = 'ab.loop.dataset.v3'
-ATTEMPT = ('action', 'target', 'match', 'final', 'order_digest', 'stop')
 TASKS = ('clone', 'value', 'q', 'ppo')
 BASE = ('tick', 'seat', 'x', 'state', 'mask', 'seed', 'family', 'split', 'match', 'source')
 
@@ -121,12 +120,10 @@ def dataset(task, *, episodes, reference, salt, engine, split, behavior=None):
     rows, audits = [], []
     if task == 'q':
         for group in episodes:
+            group = list(group)
             labels, reports = paired_labels(group)
             require(len(reports) == 1, 'expected one intervention point')
-            audit = {k: group[0][k] for k in ('source', 'family', 'split', 'seed', 'tick', 'continuation')}
-            audit.update(match=group[0]['parent'], legal=[k for k, ok in enumerate(group[0]['mask']) if ok])
-            audits.append(dict(audit, **reports[0], count=len(group),
-                               attempts=[{k: r[k] for k in ATTEMPT} for r in group]))
+            audits.append(intervention_audit(group, reports[0]))
             if labels:
                 siblings = [v['action'] for v in labels]
                 mean = fmean(v['score'] for v in labels)
@@ -170,22 +167,6 @@ def _policy_targets(batch, audit, behavior):
 def _check_branches(a, batch):
     """Censor a whole intervention, never drop the evidence for its other arms."""
     trials = a['attempts']
-    require(len(trials) == a['count'] >= 2 and type(a['tick']) is int and a['tick'] >= 0
-            and type(a['seat']) is int and a['seat'] > 0
-            and all(fingerprint(a[k]) for k in ('match', 'start', 'continuation'))
-            and a['legal'] and a['legal'][0] == 0 and a['legal'] == sorted(set(a['legal']))
-            and all(type(k) is int for k in a['legal'])
-            and len({v['action'] for v in trials}) == len({v['order_digest'] for v in trials}) == len(trials)
-            and a['censored'] is any(v['target'] == 'unresolved' for v in trials),
-            'incomplete intervention audit')
-    for v in trials:
-        choice = v['action']
-        require(type(choice) is int and choice in a['legal'] and v['target'] in OUTCOMES
-                and v['match'] == digest([a['match'], a['tick'], [(a['seat'], choice)]])
-                and fingerprint(v['order_digest']) and fingerprint(v['final'])
-                and type(v['stop']) is int and v['stop'] > a['tick'], 'invalid intervention evidence')
-    require(a['bounds'] == {str(v['action']): list(bounds(v['target'])) for v in trials},
-            'inconsistent intervention bounds')
     require(len(batch) == (0 if a['censored'] else a['count']), 'missing sibling')
     if batch:
         paired_labels(batch)
@@ -201,7 +182,7 @@ def _check_branches(a, batch):
 
 def _one_ending(audits):
     """Compare all recorded trials, censored groups and other starts included."""
-    consistent([dict(t, seat=a['seat']) for a in audits for t in a['attempts']])
+    consistent([t for a in audits for t in audit_claims(a)])
 
 
 def validate(data, *, for_fit=False):
@@ -220,6 +201,12 @@ def validate(data, *, for_fit=False):
             'wrong behavior ID')
     if for_fit:
         require(split == 'train' and rows, 'fit requires nonempty training partition')
+    if task == 'q':
+        for a in audits:
+            reason = audit_gap(a, split=split, salt=data['salt'])
+            require(reason is None, 'invalid intervention evidence/'+str(reason))
+        require(all(isinstance(r, dict) and fingerprint(r.get('start')) for r in rows),
+                'invalid intervention evidence/no-identity')
     manifest = audits+rows
     stats = check(manifest, salt=data['salt'])
     require(all(row['split'] == split for row in manifest), 'mixed partitions')
@@ -269,4 +256,7 @@ def compatible(*datasets):
     require(len({tuple(d[k] for k in keys) for d in datasets}) == 1, 'reference conditions changed')
     for data in datasets:
         validate(data)
+    # A complete session identity cannot acquire a different result or become
+    # a second independent opening just by being put in another dataset.
+    _one_ending(a for d in datasets if d['task'] == 'q' for a in d['audits'])
     return check([a for d in datasets for a in d['audits']], salt=datasets[0]['salt'])

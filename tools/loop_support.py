@@ -24,7 +24,8 @@ import zlib
 
 from training.loop import games, league, shards, strata
 from training.loop.archive import read
-from training.loop.branches import consistent
+from training.loop.actions import ACTIONS, extra_names
+from training.loop.branches import audit_claims, audit_gap, consistent
 from training.loop.evaluation import q_coverage
 from training.loop.protocol import OUTCOMES, digest, require
 from training.loop.rewards import terminal
@@ -32,7 +33,8 @@ from training.loop.rewards import terminal
 SCHEMA = 'ab.loop.support.v1'
 HEADS = dict(clone=('train', 'dev'), value=('train', 'dev', 'calibration'), q=('train', 'dev'))
 SPLITS = ('train', 'dev', 'calibration')
-DAMAGE = (ValueError, KeyError, TypeError, IndexError, OSError, EOFError, zlib.error)
+DAMAGE = (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError, EOFError,
+          OverflowError, RecursionError, zlib.error)
 
 
 def _get(path, check):
@@ -65,21 +67,50 @@ def _unresolved(task, audit):
     return audit['censored'] if task == 'q' else audit['target'] == 'unresolved'
 
 
-def _check_endings(chunks, known, split):
-    """Stored branch endings against each other and against their own parent game."""
-    trials = []
+def _ending_claims(chunks, known, split, salt):
+    """Partly audited groups contribute only individually valid receipts."""
+    out = []
     for c in chunks:
-        branches = [dict(t, seat=a['seat']) for a in c['audits']
-                    if a.get('seat') is not None for t in a['attempts']]
+        out.extend(t for a in c['audits'] for t in audit_claims(a, split=split, salt=salt))
+    # A branch may also coincide with a parent game with no intervention.
+    for s in known.values():
+        parent = {k: s['job'][k] for k in ('family', 'seed', 'split')}
+        out.extend(dict(parent, final=s['hash'], seat=s['job'][seat], target=s[side]['target'],
+                        action='parent')
+                   for seat, side in (('seat', 'subject'), ('against', 'opponent')))
+    return out
+
+
+def _check_endings(chunks, known, split, salt, menu_size):
+    """Stored branch endings against each other and against their own parent game."""
+    consistent(_ending_claims(chunks, known, split, salt))
+    for c in chunks:
         s = known[c['match']]
-        parent = [dict(final=s['hash'], seat=s['job'][seat], target=s[side]['target'], action='parent')
-                  for seat, side in (('seat', 'subject'), ('against', 'opponent'))]
-        consistent(branches+parent)
-        trials += branches
-        cover = q_coverage(c['audits'], split)
-        require(cover['status'] != 'complete' or cover['total']['labels'] == c['stats']['samples'],
-                'index labels disagree with its attempts')
-    consistent(trials)
+        probes = [p for p in s['probes'] if p['status'] == 'branched']
+        for a in c['audits']:
+            origin = dict(seed=c['seed'], split=split, seat=s['job']['seat'],
+                          source='sim-branch' if s['source'] == 'sim' else 'synthetic')
+            require(all(k not in a or type(a[k]) is type(v) and a[k] == v for k, v in origin.items()),
+                    'intervention identity differs from its scheduled game')
+            if audit_gap(a, split=split, salt=salt) is None:
+                matching = [p for p in probes if p.get('start') == a['start']]
+                require(len(matching) == 1 and type(matching[0].get('tick')) is int
+                        and matching[0]['tick'] == a['tick']
+                        and isinstance(matching[0].get('choices'), list)
+                        and all(type(k) is int for k in matching[0]['choices'])
+                        and matching[0]['choices'] == [t['action'] for t in a['attempts']]
+                        and max(a['legal']) < menu_size, 'intervention differs from its recorded probe')
+        cover = q_coverage(c['audits'], split, salt=salt)
+        if cover['status'] == 'complete':
+            total = cover['total']
+            require(type(c['stats']['samples']) is int and total['labels'] == c['stats']['samples']
+                    and type(c['groups']) is int
+                    and c['groups'] == total['starts']-total['censored_groups']-total['rejected_groups']
+                    and c['stats']['source'] == ('sim-branch' if s['source'] == 'sim' else 'synthetic'),
+                    'index labels disagree with its attempts')
+    # Detect repeated intervention keys across chunks while still inside the
+    # index validation boundary, so damaged history is reported as invalid.
+    q_coverage([a for c in chunks for a in c['audits']], split, salt=salt)
 
 
 def _check_results(frozen, split):
@@ -112,7 +143,8 @@ def _check_index(frozen, split, task, results):
                     and (task == 'q' or audits[0]['target'] == summary['subject']['target']),
                     'index disagrees with its games')
         if task == 'q':
-            _check_endings(chunks, known, split)
+            _check_endings(chunks, known, split, index['salt'],
+                           len(ACTIONS+extra_names(frozen['plan']['settings'].get('extras'))))
     return check
 
 
@@ -130,6 +162,21 @@ def _load(home, frozen):
                 # An index cannot be judged without the games it was built from.
                 files[task] = (state, 'results unusable' if state == 'invalid' else None)
         out[split] = files
+    # The fit combines train/dev; this read-only forecast must not endorse a
+    # shared complete session with inconsistent results or an aliased opening.
+    q_splits = HEADS['q']
+    if all(out[s]['q'][0] == 'complete' for s in q_splits):
+        try:
+            claims = []
+            for s in q_splits:
+                index = out[s]['q'][1]
+                results = {g['match']: g for g in out[s]['results'][1]}
+                claims.extend(_ending_claims(index['chunks'], results, s, index['salt']))
+            consistent(claims)
+        except DAMAGE as e:
+            why = f'{type(e).__name__}: {e}'[:200]
+            for s in q_splits:
+                out[s]['q'] = ('invalid', why)
     return out
 
 
@@ -190,9 +237,13 @@ def _contrasts(results, index):
             probes[p.get('trigger', 'clock')][p['status']] += 1
     layers = {_stratum(j): Counter() for j in jobs.values()}
     families = defaultdict(set)
+    unknown = 0
     for c in index['chunks']:
         name = _stratum(jobs[c['match']])
         for a in c['audits']:
+            if audit_gap(a, split=index['split'], salt=index['salt']) is not None:
+                unknown += 1
+                continue
             ends = {terminal(v['target']) for v in a['attempts']}
             kind = 'unresolved' if a['censored'] else 'different' if len(ends) > 1 else 'same'
             layers[name][kind] += 1
@@ -202,7 +253,7 @@ def _contrasts(results, index):
     total = sum(layers.values(), Counter())
     return dict(probes={k: dict(sorted(v.items())) for k, v in sorted(probes.items())},
                 no_payment_difference=sum(v['no-payment-difference'] for v in probes.values()),
-                starts=sum(total.values()), **{k: total[k] for k in kinds},
+                starts=sum(total.values()), unverified_starts=unknown, **{k: total[k] for k in kinds},
                 informative_families=len(set().union(*families.values())),
                 strata={k: dict({n: v[n] for n in kinds}, informative_families=len(families[k]))
                         for k, v in sorted(layers.items())})
@@ -211,7 +262,8 @@ def _contrasts(results, index):
 def _coverage(split, status, index):
     """All recorded trials of one partition. Unreadable history stays unknown."""
     done = status == 'complete'
-    out = q_coverage([a for c in index['chunks'] for a in c['audits']] if done else None, split)
+    out = q_coverage([a for c in index['chunks'] for a in c['audits']] if done else None, split,
+                     salt=index['salt'] if done else None)
     return dict(out, status=out['status'] if done else status,
                 games=len(index['chunks'])+len(index['untriggered']) if done else None,
                 untriggered_games=len(index['untriggered']) if done else None)
@@ -260,13 +312,15 @@ def _judge(task, facts, limits, screen):
             warnings.extend(f'only-seat-or-side-differs/{k}/{split}' for k in out['informative_strata']
                             if not out['strata'][k]['openings_differ'])
     if task == 'q':
-        if train and train['data']['episodes'] and not train['contrasts']['different']:
+        train_known = train and not train['contrasts']['unverified_starts']
+        dev_known = dev and not dev['contrasts']['unverified_starts']
+        if train_known and train['data']['episodes'] and not train['contrasts']['different']:
             blocked.append('no-branch-difference/train')
-        elif train and train['contrasts']['informative_families'] < limits['min_families']:
+        elif train_known and train['contrasts']['informative_families'] < limits['min_families']:
             against.append('few-contrast-openings/train')
-        if dev and not dev['contrasts']['different']:
+        if dev_known and not dev['contrasts']['different']:
             against.append('no-branch-difference/dev')
-        if train:
+        if train_known:
             layers = train['contrasts']['strata']
             found = [k for k, v in layers.items() if v['different']]
             if len(found) == 1 < len(layers):
@@ -292,6 +346,10 @@ def report(home):
                 results = files[split]['results'][1]
                 facts[split] = dict(data=_counts(task, index), **describe[task](results, index))
         blocked, against, warnings = _judge(task, facts, limits, plan['settings'].get('screen_probe', False))
+        covers = {s: _coverage(s, *v) for s, v in state.items()} if task == 'q' else None
+        if covers is not None:
+            blocked += ['unverified-intervention-audits/'+s for s, v in covers.items()
+                        if v['status'] == 'partial' or v['consistency']['status'] == 'conflict']
         statuses = {s for s, _ in state.values()}
         status = ('invalid' if 'invalid' in statuses else 'incomplete' if 'missing' in statuses else
                   'held' if blocked else 'not-advised' if against else 'ready')
@@ -299,7 +357,7 @@ def report(home):
                            blocked_by=blocked, not_advised=against, warnings=warnings,
                            limits=limits, splits=facts)
         if task == 'q':
-            heads[task]['coverage'] = {s: _coverage(s, *v) for s, v in state.items()}
+            heads[task]['coverage'] = covers
     evidence = {s: {k: status for k, (status, _) in v.items()} for s, v in files.items()}
     states = {status for v in evidence.values() for status in v.values()}
     return dict(schema=SCHEMA, study=digest(frozen), name=plan['name'],

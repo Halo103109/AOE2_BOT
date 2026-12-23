@@ -11,6 +11,7 @@ from loop_cases import ENGINE, REFERENCE
 from tools import loop_support
 from training.loop import archive, games, shards
 from training.loop.protocol import digest
+from training.loop.rewards import bounds
 
 DUEL = dict(name='duel', game=dict(teams=[1, 2], limit_s=3), lineup=['@', '?'])
 LIMITS = dict(max_censored=.25, min_families=3)
@@ -40,7 +41,8 @@ def summary(j, end, changes, probes):
     seen = dict(first_tick=9, intent=bool(changes), switchable=False, windows=windows)
     return dict(
         job=j, pool=FROZEN['pool'], engine=ENGINE, source='sim', match=digest(['match', j]),
-        evidence=REFERENCE, hash=ENGINE, status={'draw': 'draw', 'unresolved': 'timeout'}.get(end, 'win'),
+        evidence=REFERENCE, hash=digest(['full-session', j, end]),
+        status={'draw': 'draw', 'unresolved': 'timeout'}.get(end, 'win'),
         winners={'win': [j['seat']], 'loss': [j['against']]}.get(end, []), probes=probes,
         subject=dict(target=end, decisions=10, changes=changes, screen_response=seen),
         opponent=dict(target={'win': 'loss', 'loss': 'win'}.get(end, end)))
@@ -56,13 +58,23 @@ def index(task, split, results, ends):
             if s['probes'][0]['status'] != 'branched':
                 empty.append(source)
                 continue
-            lost = 'unresolved' in ends(j)
-            audit = dict(base, censored=lost, attempts=[dict(target=e) for e in ends(j)])
+            targets = ends(j)
+            lost = 'unresolved' in targets
+            probe = s['probes'][0]
+            attempts = [dict(action=k, target=e, stop=probe['tick']+31,
+                             match=digest([s['match'], probe['tick'], [(j['seat'], k)]]),
+                             final=digest([s['match'], 'branch', k, e]), order_digest=digest(['order', k]))
+                        for k, e in enumerate(targets)]
+            audit = dict(base, censored=lost, attempts=attempts, start=probe['start'],
+                         seat=j['seat'], tick=probe['tick'], split=split, seed=j['seed'],
+                         source='sim-branch', continuation=digest([s['match'], 'continuation']),
+                         legal=list(range(max(4, len(targets)))), count=len(attempts),
+                         bounds={str(k): list(bounds(e)) for k, e in enumerate(targets)})
         else:
             lost = s['subject']['target'] == 'unresolved'
             audit = dict(base, target=s['subject']['target'])
         # Unresolved trajectories stay in the value rows. Only a censored fork has none.
-        rows = 0 if lost and task == 'q' else 2
+        rows = (0 if lost else len(audit['attempts'])) if task == 'q' else 2
         chunks.append(dict(source, key=digest([task, j]), groups=int(rows > 0), audits=[audit],
                            stats=dict(families=1, episodes=1, samples=rows, censored=int(lost),
                                       source='sim-branch' if task == 'q' else 'sim')))
@@ -83,7 +95,13 @@ class SupportTests(unittest.TestCase):
             root = self.home/'reference'/split
             jobs = games.schedule([DUEL], OPENINGS[split], ['rule'], PLAN['known'], salt='study',
                                   split=split, stage='reference')
-            results = [summary(j, end(j), changes(j), [probe(j)]) for j in jobs]
+            results = []
+            for j in jobs:
+                p = dict(probe(j))
+                if p['status'] == 'branched':
+                    p.update(start=digest([digest(['match', j]), 'start']),
+                             choices=list(range(len(ends(j)))))
+                results.append(summary(j, end(j), changes(j), [p]))
             archive.write(root/'results.json.gz', results)
             for task in ('value',) if split == 'calibration' else ('clone', 'value', 'q'):
                 body = index(task, split, results, ends)
