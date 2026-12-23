@@ -169,6 +169,30 @@ class RunnerTest(unittest.TestCase):
                 self.assertLess(run.session.tick, run.session.interval_ticks)
                 self.assertEqual(Runner.restore(run.snapshot()).snapshot(), run.snapshot())
 
+    def test_q_audit_validates_censored_attempts_and_the_parent(self):
+        for decisive in (False, True):
+            run = micro(scenario(decisive=decisive))
+            rows = intervene(run, 1, [12, 13])
+            ds = data.dataset('q', episodes=[rows], engine=ENGINE, reference=REFERENCE,
+                              split=run.partition, salt=run.salt)
+            self.assertEqual(ds['audits'][0]['match'], run.match)
+            for change in (dict(action=188), dict(action=True), dict(match=digest('other')),
+                           dict(target='technical-failure'), dict(final='bad'), dict(stop=0),
+                           dict(order_digest=rows[0]['order_digest'])):
+                altered = deepcopy(ds)
+                altered['audits'][0]['attempts'][1].update(change)
+                with self.subTest(change=change, decisive=decisive), self.assertRaises(ValueError):
+                    data.validate(altered)
+            altered = deepcopy(ds)
+            altered['audits'][0]['bounds'] = {}
+            with self.assertRaisesRegex(ValueError, 'bounds'):
+                data.validate(altered)
+            if decisive:
+                altered = deepcopy(ds)
+                altered['audits'][0]['continuation'] = digest('other-policy')
+                with self.assertRaisesRegex(ValueError, 'branch outcome'):
+                    data.validate(altered)
+
     def test_trajectory_audit_and_disjoint_families(self):
         run = complete(micro(scenario(19)))
         for task in ('value', 'clone'):

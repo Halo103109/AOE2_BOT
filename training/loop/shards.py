@@ -9,7 +9,7 @@ from . import archive, games
 from .protocol import digest, require
 from .splits import check
 
-SCHEMA = 'ab.loop.shards.v2'
+SCHEMA = 'ab.loop.shards.v3'
 
 
 def _groups(shard):
@@ -35,7 +35,8 @@ def build(root, task, summaries, *, reference, engine, split, salt, behavior=Non
         shard = games.assemble(task, archive.records(root, [s]), reference=reference, salt=salt,
                                engine=engine, split=split, behavior=behavior)
         stats = validate(shard)
-        require(stats['families'] == 1 and all(a['family'] == j['family'] for a in shard['audits']),
+        require(stats['families'] == 1 and all(a['family'] == j['family'] and a['match'] == s['match']
+                and a['seat'] == j['seat'] for a in shard['audits']),
                 'unexpected family boundary')
         key = digest(shard)
         archive.write(directory/f'{key}.json.gz', shard)
@@ -107,6 +108,7 @@ class DiskData(dict):
             require(all(ds[k] == self[k] for k in ('reference', 'engine', 'task', 'salt', 'split', 'behavior'))
                     and ds['audits'] == chunk['audits'] and chunk['groups'] == _groups(ds)
                     and all(a['family'] == chunk['family'] and a['seed'] == chunk['seed']
+                            and a['match'] == chunk['match']
                             for a in ds['audits']), 'shard metadata drift')
             for a in ds['audits']:
                 key = (a['start'] if self['task'] == 'q' else a['match'], a['seat'])

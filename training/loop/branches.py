@@ -35,7 +35,8 @@ def intervene(runner, seat, choices, *, until=None):
                 and first['forced'], 'intervention mismatch')
         label = child.label(seat) if child.session.done else 'unresolved'
         rows.append(dict(start=initial, tick=now, seat=seat, family=runner.family, seed=runner.seed,
-                         match=child.branch, source='sim-branch' if runner.source == 'sim' else runner.source,
+                         parent=runner.branch, match=child.branch,
+                         source='sim-branch' if runner.source == 'sim' else runner.source,
                          split=runner.partition, action=k, target=label, score=terminal(label),
                          x=preview['x'], state=preview['state'], mask=mask, stop=child.session.tick,
                          decision=first['id'], expert=preview['expert'], suggested=preview['suggested'],
@@ -53,7 +54,8 @@ def paired_labels(rows):
     require(groups, 'no counterfactuals')
     labels, reports = [], []
     for (start, seat), batch in groups.items():
-        keys = ('tick', 'family', 'seed', 'split', 'x', 'state', 'mask', 'continuation', 'source', 'expert', 'suggested')
+        keys = ('parent', 'tick', 'family', 'seed', 'split', 'x', 'state', 'mask', 'continuation',
+                'source', 'expert', 'suggested')
         require(len({digest([r[k] for k in keys]) for r in batch}) == 1, 'incomparable branches')
         require(len(batch) >= 2 and len({r['action'] for r in batch}) == len(batch)
                 and len({r['match'] for r in batch}) == len(batch)

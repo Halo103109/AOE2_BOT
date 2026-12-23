@@ -14,11 +14,12 @@ from .branches import paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
 from .protocol import OUTCOMES, digest, fingerprint, require
-from .rewards import REWARD, gae, terminal
+from .rewards import REWARD, bounds, gae, terminal
 from . import representation
 from .splits import PARTITIONS, check
 
-SCHEMA = 'ab.loop.dataset.v2'
+SCHEMA = 'ab.loop.dataset.v3'
+ATTEMPT = ('action', 'target', 'match', 'final', 'order_digest', 'stop')
 TASKS = ('clone', 'value', 'q', 'ppo')
 BASE = ('tick', 'seat', 'x', 'state', 'mask', 'seed', 'family', 'split', 'match', 'source')
 
@@ -120,9 +121,10 @@ def dataset(task, *, episodes, reference, salt, engine, split, behavior=None):
         for group in episodes:
             labels, reports = paired_labels(group)
             require(len(reports) == 1, 'expected one intervention point')
-            audit = {k: group[0][k] for k in ('source', 'family', 'split', 'seed', 'match', 'continuation')}
+            audit = {k: group[0][k] for k in ('source', 'family', 'split', 'seed', 'tick', 'continuation')}
+            audit.update(match=group[0]['parent'], legal=[k for k, ok in enumerate(group[0]['mask']) if ok])
             audits.append(dict(audit, **reports[0], count=len(group),
-                               attempts=[{k: r[k] for k in ('action', 'target', 'match', 'final')} for r in group]))
+                               attempts=[{k: r[k] for k in ATTEMPT} for r in group]))
             rows.extend(dict(r, id=r['decision']) for r in labels)
     else:
         for batch, audit in episodes:
@@ -153,6 +155,34 @@ def _policy_targets(batch, audit, behavior):
     for r, delta, target, score in zip(rows, adv, ret, rewards, strict=True):
         require(r['reward'] == score and isclose(delta, r['advantage'], abs_tol=1e-7)
                 and isclose(target, r['return'], abs_tol=1e-7), 'PPO targets changed')
+
+
+def _check_branches(a, batch):
+    """Censor a whole intervention, never drop the evidence for its other arms."""
+    trials = a['attempts']
+    require(len(trials) == a['count'] >= 2 and type(a['tick']) is int and a['tick'] >= 0
+            and type(a['seat']) is int and a['seat'] > 0
+            and all(fingerprint(a[k]) for k in ('match', 'start', 'continuation'))
+            and a['legal'] and a['legal'][0] == 0 and a['legal'] == sorted(set(a['legal']))
+            and all(type(k) is int for k in a['legal'])
+            and len({v['action'] for v in trials}) == len({v['order_digest'] for v in trials}) == len(trials)
+            and a['censored'] is any(v['target'] == 'unresolved' for v in trials),
+            'incomplete intervention audit')
+    for v in trials:
+        choice = v['action']
+        require(type(choice) is int and choice in a['legal'] and v['target'] in OUTCOMES
+                and v['match'] == digest([a['match'], a['tick'], [(a['seat'], choice)]])
+                and fingerprint(v['order_digest']) and fingerprint(v['final'])
+                and type(v['stop']) is int and v['stop'] > a['tick'], 'invalid intervention evidence')
+    require(a['bounds'] == {str(v['action']): list(bounds(v['target'])) for v in trials},
+            'inconsistent intervention bounds')
+    require(len(batch) == (0 if a['censored'] else a['count']), 'missing sibling')
+    if batch:
+        paired_labels(batch)
+        first = batch[0]
+        require(first['parent'] == a['match'] and first['continuation'] == a['continuation']
+                and first['tick'] == a['tick'] and first['state']['choices'] == a['legal']
+                and trials == [{k: r[k] for k in ATTEMPT} for r in batch], 'branch outcome mismatch')
 
 
 def validate(data, *, for_fit=False):
@@ -188,16 +218,10 @@ def validate(data, *, for_fit=False):
         require(key not in seen and a['count'] > 0, 'duplicate or empty audit')
         seen.add(key)
         batch = groups.pop(key, [])
+        require(all(all(r[k] == a[k] for k in ('source', 'seed', 'family', 'split')) for r in batch),
+                'trajectory provenance mismatch')
         if task == 'q':
-            require(len(a['attempts']) == a['count'] >= 2 and
-                    len({v['action'] for v in a['attempts']}) == a['count']
-                    and a['censored'] == any(v['target'] == 'unresolved' for v in a['attempts']),
-                    'incomplete intervention audit')
-            require(len(batch) == (0 if a['censored'] else a['count']), 'missing sibling')
-            if batch:
-                paired_labels(batch)
-                require(a['attempts'] == [{k: r[k] for k in ('action', 'target', 'match', 'final')}
-                        for r in batch], 'branch outcome mismatch')
+            _check_branches(a, batch)
         else:
             n = 0 if task == 'ppo' and a['target'] == 'unresolved' else a['count']
             require(a['target'] in OUTCOMES and len(batch) == len({r['tick'] for r in batch}) == n
