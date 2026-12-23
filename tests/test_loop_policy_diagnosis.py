@@ -189,6 +189,173 @@ class DiagnosisTest(unittest.TestCase):
         self.assertEqual(strata['switch'][FOES[1]], dict(decisions=0, games=0, openings=0))
         self.assertEqual(out['dev']['switch'][FOES[1]], dict(decisions=0, openings=0))
 
+    def reindex(self, split, results):
+        root = self.home/'reference'/split
+        path, index = root/'results.json.gz', root/'datasets'/'clone'/'index.json.gz'
+        manifest = archive.read(index)
+        path.unlink()
+        index.unlink()
+        archive.write(path, results)
+        manifest['results'] = digest(results)
+        archive.write(index, manifest)
+
+    def test_resealed_match_swap_cannot_reverse_opponents_or_change_pooled_diagnosis(self):
+        menu = [0, BOWS, SCREENS]
+        train, dev = self.fill(train=lambda j: [step(SCREENS, menu)],
+                               dev=lambda j: [step(SCREENS if j['opponent'] == FOES[0] else BOWS, menu)])
+        self.heads(train, dev, .5)
+        before, _ = self.run_model(lambda r: SCREENS)
+        self.assertEqual(before['attribution']['train']['mapped'], 8)
+        self.assertEqual(before['attribution']['dev']['mapped'], 8)
+        self.assertEqual([before['dev']['controllable'][foe]['hits']['menu']['action']
+                          for foe in FOES], [1., 0.])
+        root = self.home/'reference'/'dev'
+        changed = archive.read(root/'results.json.gz')
+        # Only the aggregate match labels are exchanged between scheduled jobs.
+        # Same family, side, outcome and number of decisions pass the old gate.
+        for a in [x for x in changed if x['job']['opponent'] == FOES[0]]:
+            job = a['job']
+            b, = [x for x in changed if x['job']['opponent'] == FOES[1] and all(
+                x['job'][k] == job[k] for k in ('seed', 'family', 'reverse', 'seat', 'case'))]
+            a['match'], b['match'] = b['match'], a['match']
+        self.reindex('dev', changed)
+        self.refuse('^clone model: ', model=True)  # Do not weaken the model/data lineage guard.
+        # Recreate only the hand-written fixture's receipt for the new index.
+        # The exact shard rows, stand-in scorer and teacher actions stay put.
+        dev = shards.open_index(root/'datasets'/'clone')
+        self.heads(train, dev, .5)
+        seen = []
+        def many(batch):
+            for r in batch:
+                self.assertTrue({'opponent', 'job', 'case', 'mapping', 'attribution'}.isdisjoint(r))
+                seen.append(digest([r['x'], r['mask'], r['state']]))
+            return [dict(pi=[float(k == SCREENS) for k in range(len(r['mask']))]) for r in batch]
+        with patch.object(tool, 'open_scorer', return_value=SimpleNamespace(many=many)):
+            actual = tool.diagnose(self.home, model=True)
+        self.assertEqual(seen, [digest([r['x'], r['mask'], r['state']]) for r in dev['rows']])
+        self.assertEqual(actual['attribution']['dev'],
+                         dict(trajectories=8, mapped=0, unmapped={'conflicting-summary': 8},
+                              invalid_records={}, unknown_decisions=8, evidence='verified-archive'))
+        self.assertEqual(actual['attribution']['train'], before['attribution']['train'])
+        for foe in FOES:
+            self.assertEqual(actual['dev']['controllable'][foe], dict(decisions=0, openings=0))
+        self.assertEqual(actual['prior'], before['prior'])
+        self.assertEqual(actual['menu_prior'], before['menu_prior'])
+        self.assertEqual(actual['model'], before['model'])
+        for stratum in tool.STRATA:
+            self.assertEqual(actual['dev'][stratum]['all'], before['dev'][stratum]['all'])
+            self.assertEqual(actual['data']['dev']['strata'][stratum]['all'],
+                             before['data']['dev']['strata'][stratum]['all'])
+
+    def test_unreadable_or_invalid_receipts_make_only_attribution_unknown(self):
+        self.fill()
+        baseline = tool.diagnose(self.home)
+        for split in tool.SPLITS:
+            root = self.home/'reference'/split
+            result = archive.read(root/'results.json.gz')[0]
+            folder = root/'games'/result['artifact']
+            for kind, problem, replacement in (
+                    ('summary', 'conflicting-summary', None),
+                    ('summary', 'conflicting-summary', {'match': []}),
+                    ('recording', 'missing-recording', 'missing'),
+                    ('recording', 'conflicting-recording', 'deflate')):
+                with self.subTest(split=split, kind=kind, problem=problem):
+                    path = folder/(kind+'.json.gz')
+                    original = path.read_bytes()
+                    path.unlink()
+                    try:
+                        if replacement == 'deflate':
+                            path.write_bytes(b'\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff'+b'\x07'+b'\x00'*20)
+                        elif replacement != 'missing':
+                            archive.write(path, replacement)
+                        after = tool.diagnose(self.home)
+                        self.assertEqual(after['attribution'][split]['mapped'], 7)
+                        self.assertEqual(after['attribution'][split]['unmapped'], {problem: 1})
+                        self.assertEqual(after['attribution'][split]['unknown_decisions'], len(USUAL))
+                        self.assertEqual(after['prior'], baseline['prior'])
+                        self.assertEqual(after['menu_prior'], baseline['menu_prior'])
+                        for name in tool.STRATA:
+                            self.assertEqual(after['dev'][name]['all'], baseline['dev'][name]['all'])
+                    finally:
+                        path.write_bytes(original)
+
+    def test_malformed_aggregate_does_not_weaken_existing_admission(self):
+        self.fill()
+        path = self.home/'reference'/'dev'/'results.json.gz'
+        original = archive.read(path)
+        for malformed in (None, {'match': []}, deepcopy(original[0])):
+            with self.subTest(malformed=type(malformed).__name__):
+                self.reindex('dev', original+[malformed])
+                self.refuse('^dev results: ')
+
+    def test_value_and_clone_archive_partition_boundaries(self):
+        self.fill()
+        ds, proof = tool.load(self.home, FROZEN, 'train')
+        self.assertEqual(len(proof.where), 8)
+        pool = SimpleNamespace(identity=FROZEN['pool'], engine=FROZEN['engine'], entries=FROZEN['entries'])
+        jobs = list(games.schedule(PLAN['cases'], FROZEN['openings']['train'], ['rule'], FOES,
+                                   salt=PLAN['salt'], split='train', stage='reference'))
+        root = self.home/'reference'/'train'
+        wrong = tool.value_strata.verify_archive(ds, root, pool=pool, jobs=jobs,
+                                                expected_settings=dict(tool._settings(FROZEN), period=100))
+        self.assertEqual(wrong.reasons, {'invalid-schedule': 8})
+        # Rejected before any archive read. No actual sealed data is created.
+        with patch.object(archive, 'read', side_effect=AssertionError('partition opened')):
+            with self.assertRaisesRegex(ValueError, 'clone train/dev'):
+                tool.value_strata.verify_archive(dict(ds, split='test'), root, pool=pool, jobs=jobs)
+            with self.assertRaisesRegex(ValueError, 'value dev/test'):
+                tool.value_strata.verify_archive(dict(ds, task='value'), root, pool=pool, jobs=jobs)
+
+    def test_receipt_symlink_is_unknown_and_never_opens_another_partition(self):
+        self.fill()
+        root = self.home/'reference'/'dev'
+        result = archive.read(root/'results.json.gz')[0]
+        original = root/'games'/result['artifact']/'recording.json.gz'
+        outside = self.home/'reference'/'test'/'recording.json.gz'
+        outside.parent.mkdir(parents=True)
+        original.rename(outside)
+        try:
+            original.symlink_to(outside)
+        except OSError as exc:
+            self.skipTest(f'cannot create fixture symlink: {type(exc).__name__}')
+        opened, read = [], archive.read
+        def spy(path, *args):
+            opened.append(Path(path).resolve())
+            return read(path, *args)
+        with patch.object(archive, 'read', spy):
+            after = tool.diagnose(self.home)
+        self.assertEqual(after['attribution']['dev']['unmapped'], {'conflicting-recording': 1})
+        self.assertTrue(opened and all(not p.is_relative_to(outside.parent.resolve()) for p in opened))
+
+    def test_primary_archive_cannot_follow_a_link_into_test_or_another_head(self):
+        _, dev = self.fill()
+        root = self.home/'reference'/'dev'
+        checks = ((root/'schedule.json.gz', 'schedule', self.home/'reference'/'test'/'schedule.json.gz'),
+                  (root/'results.json.gz', 'results', self.home/'reference'/'test'/'results.json.gz'),
+                  (dev.root/'index.json.gz', 'clone data', root/'datasets'/'value'/'index.json.gz'),
+                  (dev.root/(dev.index['chunks'][0]['key']+'.json.gz'), 'clone data',
+                   self.home/'reference'/'test'/'part.json.gz'))
+        for path, stage, outside in checks:
+            with self.subTest(stage=stage):
+                outside.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(outside)
+                try:
+                    path.symlink_to(outside)
+                except OSError as exc:
+                    outside.rename(path)
+                    self.skipTest(f'cannot create fixture symlink: {type(exc).__name__}')
+                opened, read = [], archive.read
+                def spy(p, *args):
+                    opened.append(Path(p).resolve())
+                    return read(p, *args)
+                try:
+                    with patch.object(archive, 'read', spy):
+                        self.refuse('^dev '+stage+': ')
+                    self.assertNotIn(outside.resolve(), opened)
+                finally:
+                    path.unlink()
+                    outside.rename(path)
+
     def test_delegation_shows_what_the_base_would_build(self):
         same = step(0, [0, BOWS], screens=4, base=dict(screens=.2))
         self.fill(dev=lambda j: [same, step(0, [0, BOWS])])
@@ -391,6 +558,9 @@ class DiagnosisTest(unittest.TestCase):
                 (lambda b: [dict(pi=[float('nan')]*n)]*len(b), 'invalid policy probabilities'),
                 (lambda b: [dict(pi=[0.]*n)]*len(b), 'invalid policy probabilities'),
                 (lambda b: [dict(pi=[2., -1.]+[0.]*(n-2))]*len(b), 'invalid policy probabilities'),
+                (lambda b: [dict(pi=[1.00005]+[0.]*(n-1))]*len(b), 'invalid policy probabilities'),
+                (lambda b: [dict(pi=[1.000001]+[0.]*(n-1))]*len(b), 'invalid policy probabilities'),
+                (lambda b: [dict(pi=[.99995]+[0.]*(n-1))]*len(b), 'invalid policy probabilities'),
                 (lambda b: [dict(pi=[.9]+[0.]*(n-2)+[.1])]*len(b), 'illegal policy action')):
             with self.subTest(message=message), \
                     patch.object(tool, 'open_scorer', lambda *_, f=many: SimpleNamespace(many=f)):
@@ -480,6 +650,10 @@ class DiagnosisTest(unittest.TestCase):
         allowed = {'protocol.json.gz', *(f'heads/clone/{k}.json.gz' for k in ('model', 'final', 'assessment', 'gate'))}
         for split in ('train', 'dev'):
             allowed |= {f'reference/{split}/{k}.json.gz' for k in ('schedule', 'results')}
+            root = self.home/'reference'/split
+            for result in archive.read(root/'results.json.gz'):
+                allowed |= {f'reference/{split}/games/{result["artifact"]}/{k}.json.gz'
+                            for k in ('summary', 'recording')}
         self.assertTrue(allowed <= opened)
         self.assertTrue(all(p.startswith(('reference/train/datasets/clone/', 'reference/dev/datasets/clone/'))
                             for p in opened-allowed))

@@ -92,24 +92,28 @@ def locate(held, games):
     return out, dict(reasons), dict(invalid)
 
 
-def _inside(root, path):
+def _inside(root, path, *, exact=False):
     # A computed digest is a safe path component, but a symlink must not make
     # this diagnostic read another partition (e.g. a sealed test recording).
     try:
-        require(path.resolve().is_relative_to(root.resolve()), 'outside partition')
+        resolved, base = path.resolve(), root.resolve()
+        require(resolved.is_relative_to(base), 'outside partition')
+        if exact:
+            require(resolved == base/path.relative_to(root), 'different archive file')
     except RuntimeError as exc:
         raise ValueError('invalid archive path') from exc
     return path
 
 
-def verify_archive(held, root, *, pool, jobs):
+def verify_archive(held, root, *, pool, jobs, expected_settings=None):
     """Bind grouping ONLY to this partition's existing per-game archive.
 
     The results list is a claims index, not proof of the opponent. Recompute
     the immutable game directory from the frozen schedule, compare the full
     per-game summary, and rebuild the exact reference shard from its recording.
-    Value and imitation use the same seat-trajectory archive format; only the
-    V report is wired to this verifier here. This
+    Value and imitation use the same seat-trajectory archive format. Value
+    diagnostics only use dev/test, imitation diagnostics only train/dev. When
+    caller has frozen options, compare the entire options object too. This
     is a read-only consistency audit of a trusted archive, not a signature
     against someone who can replace the entire archive and its trust roots.
     """
@@ -117,21 +121,24 @@ def verify_archive(held, root, *, pool, jobs):
     from .shards import dataset_id
 
     task = held['task']
-    require(task in ('value', 'clone') and held['split'] in ('dev', 'test'), 'only held reference data')
+    require((task == 'value' and held['split'] in ('dev', 'test'))
+            or (task == 'clone' and held['split'] in ('train', 'dev')),
+            'only value dev/test or clone train/dev reference data')
     root = Path(root)
+    inside = lambda path: _inside(root, path, exact=task == 'clone')
     try:
         require(root.name == held['split'] and root.resolve() == root.parent.resolve()/held['split'],
                 'different partition directory')
-        require(Path(held.root).resolve() == _inside(root, root/'datasets'/task).resolve(),
+        require(Path(held.root).resolve() == inside(root/'datasets'/task).resolve(),
                 'different dataset partition')
-        results = archive.read(_inside(root, root/'results.json.gz'), held.index['results'])
+        results = archive.read(inside(root/'results.json.gz'), held.index['results'])
     except FileNotFoundError:
         return unavailable(held, 'missing-results')
     except _DAMAGE:
         return unavailable(held, 'invalid-results')
     claims, invalid = _claims(results)
     try:
-        schedule = archive.read(_inside(root, root/'schedule.json.gz'))
+        schedule = archive.read(inside(root/'schedule.json.gz'))
         settings = schedule['settings']
         expected = {digest(j): j for j in jobs}
         require(expected and len(expected) == len(jobs) and digest(schedule['jobs']) == digest(jobs)
@@ -139,6 +146,7 @@ def verify_archive(held, root, *, pool, jobs):
                 and digest(schedule['entries']) == digest(pool.entries)
                 and isinstance(settings, dict) and isinstance(settings['tasks'], list)
                 and task in settings['tasks'] and 'ppo' not in settings['tasks']
+                and (expected_settings is None or digest(settings) == digest(expected_settings))
                 and all(j['stage'] == 'reference' and j['split'] == held['split'] and j['salt'] == held['salt']
                         for j in jobs), 'different schedule')
         parts = {c['match']: c for c in held.index['chunks']}
@@ -160,12 +168,12 @@ def verify_archive(held, root, *, pool, jobs):
                     and summary['pool'] == pool.identity, 'job not scheduled')
             key = digest(dict(pool=pool.identity, job=j, options=settings))
             require(summary['artifact'] == key, 'changed job/artifact binding')
-            folder = _inside(root, root/'games'/key)
+            folder = inside(root/'games'/key)
             require(folder.resolve() == root.resolve()/'games'/key, 'different game directory')
         except _DAMAGE:
             return None, 'artifact-identity'
         try:
-            stored = archive.read(_inside(root, folder/'summary.json.gz'))
+            stored = archive.read(inside(folder/'summary.json.gz'))
             require(digest(stored) == digest(summary), 'changed per-game summary')
             require(all(fingerprint(stored[k]) for k in ('match', 'hash', 'evidence'))
                     and isinstance(stored['winners'], list)
@@ -179,7 +187,7 @@ def verify_archive(held, root, *, pool, jobs):
             return None, 'conflicting-summary'
         try:
             require(fingerprint(stored['recording']), 'missing recording digest')
-            recording = archive.read(_inside(root, folder/'recording.json.gz'), stored['recording'])
+            recording = archive.read(inside(folder/'recording.json.gz'), stored['recording'])
             # Use the identical construction used by shards.build, without
             # rewriting the shard, executing a game or giving metadata to V.
             part = data.dataset(task, episodes=recording[task], reference=held['reference'],

@@ -4,9 +4,10 @@
     python -m tools.loop_policy_diagnosis STUDY --model    also the frozen clone in heads/clone
 
 STUDY is the frozen folder with protocol.json.gz. Only the finished train and dev
-references and their clone shards are opened, plus heads/clone with --model. Test,
-league, unseen opponents, V, Q and PPO files are never opened. Nothing is written,
-fitted or gated.
+references, clone shards and each game's summary/recording are opened, plus
+heads/clone with --model. Only the clone portion of each recording is used.
+Test, league, unseen opponents, V/Q/PPO datasets and models, and referee evidence
+are never opened. Nothing is written, fitted or gated.
 
 Three baselines need no observation. "delegate" always picks action 0. "prior" picks
 the legal action the teacher chose most often in training decisions with a choice,
@@ -36,9 +37,9 @@ import sys
 from types import SimpleNamespace
 import zlib
 
-from training.loop import archive, data, games, league, metrics, response, shards
+from training.loop import archive, data, games, league, metrics, response, shards, value_strata
 from training.loop.actions import ACTIONS, COMBINED, extra_names
-from training.loop.protocol import digest, require
+from training.loop.protocol import digest, fingerprint, require
 from training.loop.representation import TABLES
 
 SCHEMA = 'ab.loop.policy-diagnosis.v1'
@@ -110,18 +111,23 @@ def load(home, frozen, split):
     jobs = list(games.schedule(plan['cases'], frozen['openings'][split], [plan['teach']], plan['known'],
                                salt=plan['salt'], split=split, stage='reference'))
     settings = _settings(frozen)
+    pool = SimpleNamespace(identity=frozen['pool'], engine=frozen['engine'], entries=frozen['entries'])
     with _Step(split+' schedule'):
+        require(root.resolve() == home.resolve()/'reference'/split, 'different partition directory')
         body = dict(jobs=jobs, pool=frozen['pool'], entries=frozen['entries'], engine=frozen['engine'],
                     settings=settings)
-        require(digest(archive.read(root/'schedule.json.gz')) == digest(body), 'another study')
+        require(digest(archive.read(value_strata._inside(root, root/'schedule.json.gz', exact=True))) == digest(body),
+                'another study')
     with _Step(split+' results'):
-        results = archive.read(root/'results.json.gz')
-        league.verify(SimpleNamespace(identity=frozen['pool'], engine=frozen['engine']), jobs, results)
+        results = archive.read(value_strata._inside(root, root/'results.json.gz', exact=True))
+        league.verify(pool, jobs, results)
         require(all(s['source'] == 'sim' and s['artifact'] ==
                     digest(dict(pool=frozen['pool'], job=s['job'], options=settings)) for s in results),
                 'not the scheduled simulator games')
     with _Step(split+' clone data'):
-        ds = shards.open_index(root/'datasets'/'clone')
+        directory = root/'datasets'/'clone'
+        value_strata._inside(root, directory/'index.json.gz', exact=True)
+        ds = shards.open_index(directory)
         expected = dict(task='clone', split=split, behavior=None, salt=plan['salt'],
                         **{k: frozen[k] for k in ('reference', 'engine')})
         require(dict(ds, audits=0, rows=0) == dict(expected, audits=0, rows=0)
@@ -136,8 +142,14 @@ def load(home, frozen, split):
             s = known[a['match']]
             require((a['seat'], a['count'], a['target']) == (s['job']['seat'], s['subject']['decisions'],
                     s['subject']['target']), 'trajectory differs from its game')
+        for chunk in ds.index['chunks']:
+            require(fingerprint(chunk['key']), 'invalid part key')
+            value_strata._inside(root, directory/(chunk['key']+'.json.gz'), exact=True)
         ds.validate(for_fit=False)
-    return ds, {m: s['job']['opponent'] for m, s in known.items()}
+    # The validated aggregate is still only a claims index. Bind the opponent
+    # to the per-game receipt and exact clone shard before reporting any name.
+    proof = value_strata.verify_archive(ds, root, pool=pool, jobs=jobs, expected_settings=settings)
+    return ds, proof
 
 
 def menu_key(legal, size):
@@ -153,7 +165,8 @@ def _choice(z, mask):
     require(isinstance(z, dict) and isinstance(z.get('pi'), (list, tuple)), 'no policy output')
     pi = z['pi']
     require(len(pi) == len(mask), 'policy and menu differ')
-    require(all(type(p) in (int, float) and isfinite(p) and p >= 0 for p in pi) and abs(sum(pi)-1) <= 1e-4,
+    require(all(type(p) in (int, float) and isfinite(p) and 0 <= p <= 1 for p in pi)
+            and abs(sum(pi)-1) < 1e-5,
             'invalid policy probabilities')
     top = max(range(len(pi)), key=pi.__getitem__)
     require(mask[top] and not any(p for p, ok in zip(pi, mask, strict=True) if not ok),
@@ -163,6 +176,10 @@ def _choice(z, mask):
 
 def observe(ds, opponents, labels, scorer=None):
     """Keep what the report needs from each decision. Observations are dropped."""
+    if isinstance(opponents, value_strata.Attribution):
+        require(opponents.dataset == shards.dataset_id(ds), 'attribution of another dataset')
+        opponents = {a['match']: (opponents.where[a['match'], a['seat']] or {}).get('opponent')
+                     for a in ds['audits']}
     out = []
     for batch in shards.batches(ds['rows'], 128):
         outputs = [None]*len(batch) if scorer is None else scorer.many(batch)
@@ -379,7 +396,8 @@ def load_model(home, frozen, train, dev):
     """The published clone and its lineage. A held gate is reported, not judged."""
     root, plan = home/'heads'/'clone', frozen['plan']
     with _Step('clone model'):
-        spec, final, report, gate = (archive.read(root/(name+'.json.gz'))
+        require(root.resolve() == home.resolve()/'heads'/'clone', 'different clone directory')
+        spec, final, report, gate = (archive.read(value_strata._inside(root, root/(name+'.json.gz'), exact=True))
                                      for name in ('model', 'final', 'assessment', 'gate'))
         key = digest(spec)
         cfg = dict(plan['learner'])
@@ -418,6 +436,7 @@ def diagnose(home, *, model=False, device='cpu'):
     """Return a JSON-ready report, or raise Evidence naming the evidence that failed."""
     home = Path(home)
     with _Step('protocol'):
+        require((home/'protocol.json.gz').resolve() == home.resolve()/'protocol.json.gz', 'different protocol file')
         frozen = archive.read(home/'protocol.json.gz')
         plan = frozen['plan']
         labels = tuple(map(tuple, ACTIONS+extra_names(plan['settings'].get('extras'))))
@@ -449,10 +468,17 @@ def diagnose(home, *, model=False, device='cpu'):
     if model:
         names += ('model',)
         info['nontrivial_accuracy'] = _reproduced(held, published)
+    attribution = {}
+    for split, (_, proof) in sets.items():
+        rows = fitted if split == 'train' else held
+        attribution[split] = dict(trajectories=len(proof.where), mapped=len(proof.where)-sum(proof.reasons.values()),
+                                  unmapped=proof.reasons, invalid_records=proof.invalid_records,
+                                  unknown_decisions=sum(r['opponent'] is None for r in rows), evidence=proof.origin)
     return dict(
         schema=SCHEMA, study=digest(frozen), name=plan['name'], teacher=plan['teach'], opponents=known,
         mode='model' if model else 'data', scope=SCOPE, measures=MEASURES,
         datasets={k: shards.dataset_id(ds) for k, (ds, _) in sets.items()},
+        attribution=attribution,
         weighting='equal openings, then equal games, then equal decisions, within each group',
         prior=dict(learned_from='train decisions with a choice', tie='lower action number', ranking=[
             dict(row, label='/'.join(labels[row['action']]), line=intent(labels[row['action']]))
