@@ -8,9 +8,12 @@ references and their clone shards are opened, plus heads/clone with --model. Tes
 league, unseen opponents, V, Q and PPO files are never opened. Nothing is written,
 fitted or gated.
 
-Two baselines need no observation. "delegate" always picks action 0. "prior" picks
+Three baselines need no observation. "delegate" always picks action 0. "prior" picks
 the legal action the teacher chose most often in training decisions with a choice,
-every opening weighing the same. Equal shares go to the lower action number.
+every opening weighing the same. "menu" does the same among training decisions with
+exactly the same set of legal actions, and falls back to "prior" for a set training
+never offered. Equal shares go to the lower action number. A policy that only matches
+"menu" has not shown that it reads the battle.
 
 All scores predict the teacher's action in states the teacher itself reached. They
 say nothing about payments, states the policy would reach, or winning.
@@ -26,6 +29,7 @@ from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from fractions import Fraction
 import json
+from math import isfinite
 from pathlib import Path
 from statistics import fmean
 import sys
@@ -48,6 +52,10 @@ CARRIED = tuple((name, OPTIONS.index(column)) for name, column in
                 (('bows', 'bows'), ('screens', 'screens'), ('scouts', 'horses')))
 SCOPE = ('Same-state prediction of teacher actions on teacher trajectories. '
          'Not payments, not closed-loop play, not a win rate, not a gate.')
+MEASURES = dict(
+    action_match='dev hits and paired differences, teacher action in the same state',
+    paid_production=None, terminal_return=None,
+    unknown='No baseline or policy action was executed here, so its payments and results are unknown.')
 
 
 class Evidence(ValueError):
@@ -132,6 +140,27 @@ def load(home, frozen, split):
     return ds, {m: s['job']['opponent'] for m, s in known.items()}
 
 
+def menu_key(legal, size):
+    """The complete legal set, whatever its order. A broken menu is refused, never guessed."""
+    require(isinstance(legal, (list, tuple)) and legal, 'missing or empty legal menu')
+    require(all(type(k) is int and 0 <= k < size for k in legal) and len(set(legal)) == len(legal)
+            and 0 in legal, 'invalid legal menu')
+    return tuple(sorted(legal))
+
+
+def _choice(z, mask):
+    """The favourite of one frozen policy output. The lowest number wins a tie."""
+    require(isinstance(z, dict) and isinstance(z.get('pi'), (list, tuple)), 'no policy output')
+    pi = z['pi']
+    require(len(pi) == len(mask), 'policy and menu differ')
+    require(all(type(p) in (int, float) and isfinite(p) and p >= 0 for p in pi) and abs(sum(pi)-1) <= 1e-4,
+            'invalid policy probabilities')
+    top = max(range(len(pi)), key=pi.__getitem__)
+    require(mask[top] and not any(p for p, ok in zip(pi, mask, strict=True) if not ok),
+            'illegal policy action')
+    return top
+
+
 def observe(ds, opponents, labels, scorer=None):
     """Keep what the report needs from each decision. Observations are dropped."""
     out = []
@@ -139,19 +168,16 @@ def observe(ds, opponents, labels, scorer=None):
         outputs = [None]*len(batch) if scorer is None else scorer.many(batch)
         for r, z in zip(batch, outputs, strict=True):
             legal, options = r['state']['choices'], r['state']['tables']['options']
+            key = menu_key(legal, len(labels))
+            require(list(legal) == [k for k, ok in enumerate(r['mask']) if ok], 'menu and mask differ')
+            require(type(r['expert']) is int and r['expert'] in key, 'no legal teacher label')
             require(len(r['mask']) == len(labels) and all(
                 tuple(tags[:2]) == labels[k] for k, (_, tags) in zip(legal, options, strict=True)),
                 'menu labels differ from the frozen action list')
-            top = None
-            if z is not None:
-                pi = z['pi']
-                require(len(pi) == len(r['mask']), 'policy and menu differ')
-                top = max(range(len(pi)), key=pi.__getitem__)
-                require(r['mask'][top] and not any(p for p, ok in zip(pi, r['mask'], strict=True) if not ok),
-                        'illegal policy action')
+            top = None if scorer is None else _choice(z, r['mask'])
             out.append(dict(
                 family=r['family'], match=r['match'], tick=r['tick'], opponent=opponents[r['match']],
-                legal=tuple(legal), teacher=r['expert'], model=top, weight=r['weight'],
+                split=r['split'], legal=key, teacher=r['expert'], model=top, weight=r['weight'],
                 carried=[name for name, i in CARRIED if options[0][0][i] > 0],
                 controllable=len(legal) > 1, switch=bool(response.intents(r)),
                 switch_now=bool(response.alternatives(r)), first_switch=False, first_switch_now=False))
@@ -190,6 +216,49 @@ def learn_prior(rows):
 def guess(order, legal):
     """An action never offered in training ranks last. The lowest number wins there too."""
     return next((k for k in order if k in legal), min(legal))
+
+
+def learn_menus(rows, size):
+    """The training favourite of each complete legal set. Openings weigh the same within a set."""
+    require(all(r['split'] == 'train' for r in rows), 'menu frequencies may only use train')
+    groups = defaultdict(list)
+    for r in rows:
+        if r['controllable']:
+            groups[menu_key(r['legal'], size)].append(r)
+    require(groups, 'no training decision offers a choice')
+    best, table = {}, []
+    for menu, group in sorted(groups.items()):
+        order, ranking = learn_prior(group)
+        best[menu] = order[0]
+        table.append(dict(menu=list(menu), action=order[0], share=ranking[0]['share'], decisions=len(group),
+                          games=len({r['match'] for r in group}), openings=len({r['family'] for r in group}),
+                          teacher={str(r['action']): r['chosen'] for r in ranking if r['chosen']}))
+    return best, table
+
+
+def guess_menu(best, order, chosen, legal, size):
+    """An action and where it came from. Every fallback uses training counts alone.
+
+    seen_menu: training offered exactly this set.
+    unseen_menu_prior: it did not, so take the best legal action of the global prior.
+    unseen_menu_no_teacher_action: nor did the teacher ever choose one of these actions
+    in training, so the global prior only breaks a tie at zero.
+    """
+    menu = menu_key(legal, size)
+    if menu in best:
+        return best[menu], 'seen_menu'
+    return guess(order, menu), ('unseen_menu_prior' if chosen.intersection(menu)
+                                else 'unseen_menu_no_teacher_action')
+
+
+def _unseen(rows):
+    """Every set of legal actions that development offered and training did not."""
+    groups = defaultdict(list)
+    for r in rows:
+        if r['controllable'] and r['menu_source'] != 'seen_menu':
+            groups[r['legal']].append(r)
+    return [dict(menu=list(menu), action=group[0]['menu'], source=group[0]['menu_source'], decisions=len(group),
+                 openings=len({r['family'] for r in group})) for menu, group in sorted(groups.items())]
 
 
 def _shares(rows, value):
@@ -272,23 +341,36 @@ def _paired(rows, a, b, draws):
                 by_opening=each)
 
 
+def _beyond(rows, base):
+    """Copying the baseline scores zero here, however common its favourite is."""
+    missed = [r for r in rows if r[base] != r['teacher']]
+    return {'same_as_'+base: round(sum(w*(r['model'] == r[base])
+                                       for r, w in zip(rows, weigh(rows), strict=True)), 6),
+            base+'_missed': len(missed), 'openings': len({r['family'] for r in missed}),
+            'model_hits_there': round(sum(w*(r['model'] == r['teacher']) for r, w in
+                                          zip(missed, weigh(missed), strict=True)), 6) if missed else None}
+
+
 def compare(rows, opponents, labels, names, draws):
+    pairs = [('prior', 'delegate'), ('menu', 'prior'), ('menu', 'delegate')]
+    if 'model' in names:
+        pairs += [('model', k) for k in ('menu', 'prior', 'delegate')]
+
+    def paired(group):
+        return {a+'-'+b: _paired(group, a, b, draws) for a, b in pairs}
+
     def one(group):
         if not group:
             return dict(decisions=0, openings=0)
         out = dict(decisions=len(group), openings=len({r['family'] for r in group}),
-                   hits={k: _score(group, k, labels) for k in names},
-                   paired={'prior-delegate': _paired(group, 'prior', 'delegate', draws)})
+                   hits={k: _score(group, k, labels) for k in names}, paired=paired(group),
+                   menu_coverage=_shares(group, lambda r: r['menu_source']))
+        # Without the fallback rows, "menu" is purely the frequency of the same legal set.
+        seen = [r for r in group if r['menu_source'] == 'seen_menu']
+        out['seen_menus'] = dict(decisions=len(seen), openings=len({r['family'] for r in seen}),
+                                 paired=paired(seen) if seen else None)
         if 'model' in names:
-            out['paired'].update({'model-'+k: _paired(group, 'model', k, draws) for k in ('prior', 'delegate')})
-            missed = [r for r in group if r['prior'] != r['teacher']]
-            # Copying the prior scores zero here, however common its favourite is.
-            out['beyond_prior'] = dict(
-                same_as_prior=round(sum(w*(r['model'] == r['prior'])
-                                        for r, w in zip(group, weigh(group), strict=True)), 6),
-                prior_missed=len(missed), openings=len({r['family'] for r in missed}),
-                model_hits_there=round(sum(w*(r['model'] == r['teacher']) for r, w in
-                                           zip(missed, weigh(missed), strict=True)), 6) if missed else None)
+            out.update(beyond_prior=_beyond(group, 'prior'), beyond_menu=_beyond(group, 'menu'))
         return out
     return _nested((name, other, one(group)) for name, other, group in _groups(rows, opponents))
 
@@ -356,22 +438,29 @@ def diagnose(home, *, model=False, device='cpu'):
     with _Step('train decisions'):
         fitted = observe(*sets['train'], labels)
         order, table = learn_prior(fitted)
+        best, menus = learn_menus(fitted, len(labels))
+        chosen = {row['action'] for row in table if row['chosen']}
     with _Step('dev decisions'):
         held = observe(*sets['dev'], labels, scorer)
-    names = ('prior', 'delegate')
+    names = ('prior', 'delegate', 'menu')
     for r in held:
-        r.update(prior=guess(order, r['legal']), delegate=0)
+        action, source = guess_menu(best, order, chosen, r['legal'], len(labels))
+        r.update(prior=guess(order, r['legal']), delegate=0, menu=action, menu_source=source)
     if model:
         names += ('model',)
         info['nontrivial_accuracy'] = _reproduced(held, published)
     return dict(
         schema=SCHEMA, study=digest(frozen), name=plan['name'], teacher=plan['teach'], opponents=known,
-        mode='model' if model else 'data', scope=SCOPE,
+        mode='model' if model else 'data', scope=SCOPE, measures=MEASURES,
         datasets={k: shards.dataset_id(ds) for k, (ds, _) in sets.items()},
         weighting='equal openings, then equal games, then equal decisions, within each group',
         prior=dict(learned_from='train decisions with a choice', tie='lower action number', ranking=[
             dict(row, label='/'.join(labels[row['action']]), line=intent(labels[row['action']]))
             for row in table]),
+        menu_prior=dict(learned_from='train decisions with a choice', key='complete legal set, any order',
+                        weighting='equal openings, then equal games, then equal decisions, within each set',
+                        tie='lower action number', fallback='global train prior', menus=menus,
+                        unseen_in_train=_unseen(held)),
         data={k: describe(rows, known, labels) for k, rows in (('train', fitted), ('dev', held))},
         model=info, dev=compare(held, known, labels, names, draws))
 
