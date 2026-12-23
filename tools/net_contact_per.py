@@ -18,6 +18,14 @@ SLOT = 12972
 SCOUT, SCOUT_ID = 12984, 12996
 STAGE, PATH, SPAN = 12997, 12998, 12999
 FAR = 65535
+# Opt-in recheck candidate only. Six fields for each of the 12 groups: the ordered
+# destination (x, y) and up to four towers already weighed for it. No frozen
+# package uses this block, and no base has been checked for collisions with it.
+ROUTE = 13000
+OLD, KNOWN = 13072, tuple(range(13074, 13078))
+PTR, EARLY, OTHER_ID = range(13078, 13081)
+SAFE = 50  # Same clearance K1 already requires halfway along a route.
+REROUTE = 10  # Not in REASONS: the frozen K1 reader must refuse candidate logs.
 NATIVE = '(up-jump-direct g: ___ra2___)'
 MELEE, RANGED = 1560, 2902
 MODE, GROUP, SIZE, CENTER = 'var121', 'var103', 'var104', 'vec223'
@@ -117,9 +125,11 @@ def damage():
             get('attacker-count', TEMP), op(HIT, 'max', TEMP, 'g'))
 
 
-def scan_towers(q):
+def scan_towers(q, recheck=False):
     """Use the existing enemy building scan, before it discounts ungarrisoned towers."""
     add = q.rule
+    second = [copy(OTHER_ID, 'varTmp3264')] if recheck else []
+    demoted = [copy(OTHER_ID, TOWER)] if recheck else []
     q.mark('tower')
     add([eq(MODE, 1, '>')], jump(2078))
     add([either(obj('class-id', '!=', 'class-tower'), eq('varTmp3265', 0, '<='),
@@ -130,8 +140,8 @@ def scan_towers(q):
     add([eq(TEMP, 300, '<=')], inc(CLOSE))
     add([same(TEMP, SECOND, '>=')], jump(2078))
     add([same(TEMP, GAP, '>=')], copy(SECOND, TEMP), point(OTHER, POS),
-        copy(RADIUS2, R), jump(2078))
-    add([eq(TOWER, 0, '>')], copy(SECOND, GAP), point(OTHER, FORT), copy(RADIUS2, REACH))
+        copy(RADIUS2, R), *second, jump(2078))
+    add([eq(TOWER, 0, '>')], copy(SECOND, GAP), point(OTHER, FORT), copy(RADIUS2, REACH), *demoted)
     add([], copy(TOWER, 'varTmp3264'), copy(GAP, TEMP), point(FORT, POS),
         copy(REACH, R), copy(DIST, D), jump(2078))
 
@@ -202,7 +212,7 @@ def scan_units(q):
     add([], back)
 
 
-def engage(q):
+def engage(q, recheck=False):
     """Run at #2480 after native lure processing. Return normally on every pass-through."""
     add = q.rule
     q.mark('guard')
@@ -218,7 +228,10 @@ def engage(q):
     add([eq(STATE, 0, '<=')], NATIVE)
     # Re-entry is suppressed only after we actually sent an escape order. Slots are
     # indexed by the original AI's group numbers, not player count or player IDs.
-    add([same(UNTIL, CLOCK, '>')], jump('finish'))
+    if recheck:
+        add([], put(EARLY, 0))
+        add([eq(SECOND, FAR, '>=')], put(OTHER_ID, -1))
+    add([same(UNTIL, CLOCK, '>')], jump('recheck' if recheck else 'finish'))
     add([eq(BOW, 1), eq(GAP, 150, '<=')], put(REASON, 1), jump('leave_tower'))
     add([eq(BOW, 1), eq(GAP, 300, '<='), either(eq(SKIRMS, 0, '>'), eq(HIT, 0, '>'))],
         put(REASON, 1), jump('leave_tower'))
@@ -287,7 +300,59 @@ def engage(q):
     add([], NATIVE)
 
 
-def escape(q):
+def slots():
+    """Point PTR at this group's first ROUTE field."""
+    return copy(PTR, INDEX), op(PTR, '+', ROUTE - SLOT)
+
+
+def recheck_route(q):
+    """During a cooldown, replace a retreat only if an unweighed, visible tower spoils it."""
+    add = q.rule
+    q.mark('recheck')
+    add([], *slots(), *[cmd for g in (OLD, OLD+1, *KNOWN) for cmd in
+                        (f'(up-get-indirect-goal g: {PTR} {g})', op(PTR, '+', 12))])
+    add([negative(OLD)], jump('finish'))  # The last order was a hold, not a route.
+    add([], point(TEST, ORIGIN), f'(up-add-point {TEST} {OLD} c: 1)',
+        op(TEST, '/', 2), op(TEST+1, '/', 2))
+    for uid, gap, pos, radius in ((TOWER, GAP, FORT, REACH), (OTHER_ID, SECOND, OTHER, RADIUS2)):
+        skip = f'skip_{uid}'
+        add([either(eq(uid, 0, '<='), *(same(uid, g) for g in KNOWN))], jump(skip))
+        # The building scan can return remembered objects. Require sight of it now.
+        add([], f'(up-set-target-by-id g: {uid})', get('unique-id', ID),
+            f'(up-get-point position-curr-object {TILE})')
+        add([either(same(ID, uid, '!='), obj('hitpoints', '<=', 0), negative(TILE),
+                    f'(not (up-point-explored {TILE} c:== explored-visible))')], jump(skip))
+        add([], point(SOURCE, pos), copy(DELTA, gap), distance(OLD, pos, D), op(D, '-', radius, 'g'))
+        add([eq(D, SAFE, '<=')], jump('reroute'))
+        add([], distance(TEST, pos, D), op(D, '-', radius, 'g'),
+            copy(LIMIT, gap), op(LIMIT, 'min', SAFE))
+        add([same(D, LIMIT, '<')], jump('reroute'))
+        q.mark(skip)
+    add([], jump('finish'))
+    q.mark('reroute')
+    add([], put(EARLY, 1), put(REASON, REROUTE), op(DELTA, '-', 350),
+        op(DELTA, 'min', -250), op(DELTA, 'max', -1500), jump('escape'))
+
+    # Between an old and a new tower every angle above can fail. Try straight out
+    # sideways. If that fails too, leave the old order and its deadline alone.
+    q.mark('aside')
+    add([], distance(ORIGIN, SOURCE, TEMP), op(STAGE, 'max', 3), inc(STAGE), point(DEST, ORIGIN))
+    add([either(eq(TEMP, 0, '<='), eq(STAGE, 5, '>'))], jump('finish'))
+    add([eq(STAGE, 4)], f'(up-cross-tiles {DEST} {SOURCE} c: 700)')
+    add([eq(STAGE, 5)], f'(up-cross-tiles {DEST} {SOURCE} c: -700)')
+    add([], f'(up-bound-precise-point {DEST} _true c: 100)', jump('test_destination'))
+
+    q.mark('remember')
+    add([eq(EARLY, 0)], put(KNOWN[2], -1), put(KNOWN[3], -1))
+    # Keep the towers behind the replaced order, so three towers taking turns as
+    # the nearest two cannot bounce the group between destinations.
+    add([eq(EARLY, 1)], copy(KNOWN[2], KNOWN[0]), copy(KNOWN[3], KNOWN[1]))
+    add([], copy(KNOWN[0], TOWER), copy(KNOWN[1], OTHER_ID), *slots(),
+        *[cmd for g in (DEST, DEST+1, *KNOWN) for cmd in
+          (f'(up-set-indirect-goal g: {PTR} g: {g})', op(PTR, '+', 12))], jump('finish'))
+
+
+def escape(q, recheck=False):
     add = q.rule
     q.mark('leave_tower')
     # Move outward until the group has roughly 3.5 tiles of clearance.
@@ -328,6 +393,9 @@ def escape(q):
         add([eq(gap, FAR, '<')], distance(TEST, pos, D), op(D, '-', radius, 'g'),
             op(LIMIT, 'min', 50))
         add([eq(gap, FAR, '<'), same(D, LIMIT, '<')], jump('reject'))
+        if recheck:  # An early replacement has to end outside both towers.
+            add([eq(EARLY, 1), eq(gap, FAR, '<')], distance(DEST, pos, D), op(D, '-', radius, 'g'))
+            add([eq(EARLY, 1), eq(gap, FAR, '<'), eq(D, SAFE, '<=')], jump('reject'))
     # Path distances are measured in tiles from the selected soldier. Reject
     # unreachable destinations and excessive detours before moving the group.
     add([], point(TILE, DEST), op(TILE, '/', 100), op(TILE+1, '/', 100),
@@ -341,15 +409,19 @@ def escape(q):
         f'(up-modify-sn sn-target-point-adjustment g:= {SAVED})',
         copy(UNTIL, CLOCK), op(UNTIL, '+', 1400),
         f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})',
-        '(xs-script-call "abContactRecord")', jump('finish'))
+        '(xs-script-call "abContactRecord")', jump('remember' if recheck else 'finish'))
     q.mark('reject')
     add([eq(STAGE, 2, '<')], inc(STAGE), jump('offset'))
     add([eq(STAGE, 2)], jump('home'))
     q.mark('hold')
+    forget = ()
+    if recheck:
+        add([eq(EARLY, 1)], jump('aside'))
+        forget = (*slots(), f'(up-set-indirect-goal g: {PTR} c: -1)')
     add([], put(REASON, 9), point(DEST, ORIGIN),
         '(up-target-point 0 action-stop formation-ignore stance-stand-ground)',
         copy(UNTIL, CLOCK), op(UNTIL, '+', 650),
-        f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})',
+        f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})', *forget,
         '(xs-script-call "abContactRecord")', jump('finish'))
     q.mark('finish')
     # Both paths have already unpacked state in #1879 and must repack it once.
@@ -401,11 +473,14 @@ def scout(q):
         put(REASON, 8), '(xs-script-call "abScoutRecord")', jump(7630))
 
 
-def program():
+def program(*, recheck=False):
+    """The default is frozen K1. recheck=True is an unpackaged experiment (docs/net-route-recheck.md)."""
     q = Program()
-    scan_towers(q)
+    scan_towers(q, recheck)
     scan_units(q)
-    engage(q)
-    escape(q)
+    engage(q, recheck)
+    escape(q, recheck)
+    if recheck:
+        recheck_route(q)
     scout(q)
     return q
