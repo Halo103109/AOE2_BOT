@@ -46,9 +46,9 @@ FROZEN = dict(plan=PLAN, openings=games.allocate(100, dict(train=2, dev=2, test=
               entries=dict(rule={}), rules=None, book=None)
 
 
-def step(teacher, legal, *, screens=0, waiting=False, base=None):
+def step(teacher, legal, *, screens=0, spears=0, waiting=False, base=None):
     """One decision. waiting: production lines are busy, so nothing can be sent now."""
-    return dict(teacher=teacher, legal=legal, screens=screens, waiting=waiting, base=base or {})
+    return dict(teacher=teacher, legal=legal, screens=screens, spears=spears, waiting=waiting, base=base or {})
 
 
 FORCED = step(0, [0])
@@ -79,7 +79,8 @@ def played(pool, job, script, labels=LABELS):
     rows = []
     for i, s in enumerate(script):
         x = [0.]*(STATE-1)+[1.]
-        x[FIELDS.index('visible_screens')-len(FIELDS)] = s['screens']/20
+        for name in ('screens', 'spears'):
+            x[FIELDS.index('visible_'+name)-len(FIELDS)] = s[name]/20
         rows.append(dict(ids, tick=30*i, id=digest([match, i]), x=x, state=state(s, labels),
                          mask=[k in s['legal'] for k in range(len(LABELS))], expert=s['teacher']))
     audit = dict(ids, count=len(rows), continuation=digest('c'), stop=stop, receipt=digest('r'),
@@ -172,7 +173,9 @@ class DiagnosisTest(unittest.TestCase):
         train = out['data']['train']
         self.assertEqual((train['decisions'], train['games'], train['openings'], train['forced']), (32, 8, 2, 8))
         sizes = {k: v['all']['decisions'] for k, v in train['strata'].items()}
-        self.assertEqual(sizes, dict(controllable=24, switch=16, switch_now=8, first_switch=8, first_switch_now=8))
+        self.assertEqual(sizes, dict(
+            controllable=24, switch=16, switch_now=8, first_switch=8, first_switch_now=8, combined_spears=0,
+            combined_no_spears=16, combined_few_screens=0, teacher_changed=8))
         every = train['strata']['controllable']['all']
         self.assertEqual(every['legal_actions'], {2: 8, 4: 16})
         self.assertEqual(every['teacher'], {
@@ -269,6 +272,25 @@ class DiagnosisTest(unittest.TestCase):
         self.assertEqual(set(out['after_contact']['train']['never_seen']['all']['intents']), {'teacher'})
         self.assertEqual([tool.side(LABELS[k]) for k in (0, 1, 5, 6, 7, 8, 10, BOTH)],
                          ['delegate', 'other', 'bows+counter', 'bows', 'counter', 'counter', 'other', 'counter'])
+
+    def test_combined_groups_split_on_spears_and_changes_skip_forced(self):
+        menu = [0, BOWS, SCREENS, BOTH]
+        script = [step(BOWS, menu, screens=2, spears=1), step(SCREENS, menu, screens=3, spears=1),
+                  FORCED, step(SCREENS, [0, BOWS, SCREENS], screens=3, spears=1),
+                  step(BOTH, menu, screens=3), step(BOTH, menu, screens=3, waiting=True), step(BOWS, menu)]
+        train, dev = self.fill(dev=lambda j: script)
+        self.heads(train, dev, 1.)
+        # Ignores spears: always the usual counter when it is legal.
+        out, _ = self.run_model(lambda r: BOTH if r['mask'][BOTH] else SCREENS if r['mask'][SCREENS] else 0)
+        got = {k: out['data']['dev']['strata'][k]['all'] for k in tool.STRATA[-4:]}
+        lines = {k: {n: v['decisions'] for n, v in g['teacher'].items()} for k, g in got.items()}
+        self.assertEqual(lines, dict(
+            combined_spears=dict(screens=8), combined_no_spears={'screens+scouts': 16},
+            combined_few_screens=dict(bows=16), teacher_changed={'screens': 8, 'screens+scouts': 8, 'bows': 8}))
+        hits = {k: out['dev'][k]['all']['hits']['model']['action'] for k in lines}
+        self.assertEqual(hits, dict(combined_spears=0., combined_no_spears=1., combined_few_screens=0.,
+                                    teacher_changed=.333333))
+        self.assertEqual(out['dev']['combined_spears'][FOES[0]]['decisions'], 4)
 
     def test_mask_table_weighs_openings_and_breaks_ties(self):
         def rows(*parts, legal=(0, BOWS, SCREENS)):

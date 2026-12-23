@@ -19,6 +19,11 @@ visible: recent_drop if the last decision with three or more was at most 60 game
 seconds ago, never_seen if the game had none so far. A drop may mean lost sight,
 deaths or retreat. The record does not tell which. Choices are intents, not payments.
 
+The combined_* groups hold decisions where screen_scout_full is legal: switches with
+and without a visible spearman line, and any decision with fewer than three visible
+screens. teacher_changed holds decisions with a choice where the teacher's action
+differs from its previous such decision in that game.
+
 All scores predict the teacher's action in states the teacher itself reached. They
 say nothing about payments, states the policy would reach, or winning.
 
@@ -41,17 +46,20 @@ import zlib
 
 from training.loop import archive, data, games, league, metrics, response, shards
 from training.loop.actions import ACTIONS, COMBINED, extra_names
+from training.loop.observation import FIELDS
 from training.loop.protocol import digest, require
 from training.loop.representation import TABLES
 
 SCHEMA = 'ab.loop.policy-diagnosis.v1'
 SPLITS = ('train', 'dev')
-STRATA = ('controllable', 'switch', 'switch_now', 'first_switch', 'first_switch_now')
+STRATA = ('controllable', 'switch', 'switch_now', 'first_switch', 'first_switch_now',
+          'combined_spears', 'combined_no_spears', 'combined_few_screens', 'teacher_changed')
 LINES = dict(archer='bows', skirmisher='screens', scout='scouts', mix='bows+screens', bank='bank')
 SIDES = {'bows': 'bows', 'bows+screens': 'bows+counter', 'delegate': 'delegate',
          **dict.fromkeys(('screens', 'scouts', 'screens+scouts'), 'counter')}
 PHASES = ('recent_drop', 'never_seen')
 RECENT_S = 60
+SPEARS = FIELDS.index('visible_spears')-len(FIELDS)
 DAMAGE = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError, EOFError, ImportError,
           RuntimeError, zlib.error)
 OPTIONS = TABLES['options'].columns
@@ -155,6 +163,8 @@ def observe(ds, jobs, labels, scorer=None):
         outputs = [None]*len(batch) if scorer is None else scorer.many(batch)
         for r, z in zip(batch, outputs, strict=True):
             legal, options = r['state']['choices'], r['state']['tables']['options']
+            seen, switch = response.visible(r), bool(response.intents(r))
+            combined, spears = (COMBINED, 'base') in [labels[k] for k in legal], r['x'][SPEARS] > 0
             require(len(r['mask']) == len(labels) and all(
                 tuple(tags[:2]) == labels[k] for k, (_, tags) in zip(legal, options, strict=True)),
                 'menu labels differ from the frozen action list')
@@ -169,8 +179,11 @@ def observe(ds, jobs, labels, scorer=None):
                 family=r['family'], match=r['match'], tick=r['tick'], opponent=jobs[r['match']]['opponent'],
                 legal=tuple(legal), teacher=r['expert'], model=top, weight=r['weight'],
                 carried=[name for name, i in CARRIED if options[0][0][i] > 0],
-                controllable=len(legal) > 1, visible=response.visible(r), switch=bool(response.intents(r)),
-                switch_now=bool(response.alternatives(r)), first_switch=False, first_switch_now=False))
+                controllable=len(legal) > 1, visible=seen, switch=switch,
+                switch_now=bool(response.alternatives(r)), first_switch=False, first_switch_now=False,
+                combined_spears=combined and switch and spears, teacher_changed=False,
+                combined_no_spears=combined and switch and not spears,
+                combined_few_screens=combined and not seen))
     for kind in ('switch', 'switch_now'):
         first = {}
         for r in out:
@@ -179,7 +192,17 @@ def observe(ds, jobs, labels, scorer=None):
         for r in first.values():
             r['first_'+kind] = True
     _phases(out, jobs)
+    _changes(out)
     return out
+
+
+def _changes(rows):
+    """Forced decisions are no choice, so they neither change nor reset anything."""
+    last = {}
+    for r in sorted(rows, key=lambda r: (r['match'], r['tick'])):
+        if r['controllable']:
+            r['teacher_changed'] = last.get(r['match'], r['teacher']) != r['teacher']
+            last[r['match']] = r['teacher']
 
 
 def _phases(rows, jobs):
