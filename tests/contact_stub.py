@@ -7,6 +7,7 @@ from tools import net_contact_per as c, teacher_flow
 
 ADDRESSES = c.program().labels
 ROWS, _, _ = teacher_flow.parse(c.program().render())
+RECHECK = c.program(recheck=True).labels, teacher_flow.parse(c.program(recheck=True).render())[0]
 OPS = {'==': operator.eq, '>=': operator.ge, '<=': operator.le, '!=': operator.ne,
        '>': operator.gt, '<': operator.lt, '=': lambda a, b: b, '+': operator.add,
        '-': operator.sub, '/': lambda a, b: int(a/b), '*': operator.mul, 'max': max, 'min': min}
@@ -35,7 +36,9 @@ def obj(uid, cls, pos, base=4, player=2, **details):
 
 
 class Field:
-    def __init__(self, ranged=True, size=12, group=6):
+    def __init__(self, ranged=True, size=12, group=6, recheck=False):
+        self.recheck = recheck
+        self.labels, self.rows = RECHECK if recheck else (ADDRESSES, ROWS)
         self.g = defaultdict(int, {'var103': group, 'var104': size, 'var121': int(ranged),
                                    'var108': 900 if ranged else 912, 'var110': 7 if ranged else 0,
                                    'var93': 7, 'var122': 2, 'var154': 9999, 'timemilli': 10000,
@@ -45,6 +48,7 @@ class Field:
         self.sn = {'sn-target-point-adjustment': 5, 'sn-focus-player': 7}
         self.focus_enemy = {2}
         self.targets, self.selected, self.visible = {}, {}, True
+        self.visible_tiles = {}  # Tile-specific overrides, not global enemy visibility.
         self.local, self.rams, self.orders, self.calls = [], [], [], []
         self.soldiers = [obj(111+j, self.g['var108'], self.pos(363), player=1,
                              **{'target-unique-id': -1}) for j in range(size)]
@@ -78,7 +82,7 @@ class Field:
             x = self.g[key(a[0])] if op == 'up-compare-goal' else self.selected[a[0][12:]]
             return OPS[a[1][2:]](x, self.rhs(a[1], a[2]))
         if op == 'up-point-explored':
-            return self.visible
+            return self.visible_tiles.get(self.pos(a[0]), self.visible)
         if op in ('player-valid', 'stance-toward'):
             return self.sn['sn-focus-player'] in self.focus_enemy
         raise AssertionError(expr)
@@ -96,7 +100,7 @@ class Field:
             g[key(a[2])] = g[self.rhs(*a[:2])]
         elif op == 'up-set-indirect-goal':
             dst = self.rhs(*a[:2])
-            assert c.SLOT <= dst < c.SCOUT_ID
+            assert c.SLOT <= dst < c.SCOUT_ID or self.recheck and c.ROUTE <= dst < c.OLD
             g[dst] = self.rhs(*a[2:])
         elif op == 'up-copy-point':
             self.pos(a[0], self.pos(a[1]))
@@ -156,11 +160,11 @@ class Field:
             assert self.act(expr) is None
 
     def run(self, label):
-        pc = ADDRESSES[label]
+        pc = self.labels[label]
         for _ in range(500):
             if pc < c.START:
                 return pc
-            facts, actions = ROWS[pc-c.START]
+            facts, actions = self.rows[pc-c.START]
             pc += 1
             if all(self.fact(f) for f in facts):
                 for cmd in actions:
@@ -170,8 +174,10 @@ class Field:
                         break
         raise AssertionError('nonterminating branch')
 
-    def tower(self, x=3900, y=3000, uid=77, reach=10, cls=952):
-        self.selected = obj(uid, cls, (x, y), base=79)
+    def tower(self, x=3900, y=3000, uid=77, reach=10, cls=952, visible=None, hp=50):
+        self.selected = self.targets[uid] = obj(uid, cls, (x, y), base=79, hitpoints=hp)
+        if visible is not None:
+            self.visible_tiles[x//100, y//100] = visible
         self.g.update(vartmp3264=uid, vartmp3265=reach)
         assert self.run('tower') == 2078
 
