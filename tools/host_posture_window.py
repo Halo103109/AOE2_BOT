@@ -67,7 +67,39 @@ def note(host, seat, frame, before, stats, eligible, watched):
             data["action_ticks"][state+"/weapon_clock"] += 1
 
 
-def run(key, home, releases, game, seconds, *, posture, seed=11, battle=False):
+def supply_control(catalog, case, prepared, seed, limit, factor):
+    """Change the stock of aggregate wood depots, not physical 100-wood trees."""
+    from sim.match import Match, setup
+
+    if type(factor) is not int or factor not in (1, 2):
+        raise ValueError("expected a baseline or doubled aggregate wood")
+    cfg = Match(teams=case.teams, cap=100, limit_s=limit, civs=("britons",)*len(case.teams))
+    candidate = dict(prepared, sites=[list(row) for row in prepared["sites"]])
+    for row in candidate["sites"]:
+        if row[0] == "wood":
+            row[3] *= factor
+
+    def reference(book):
+        world, _ = setup(cfg, seed=seed, rules=catalog.rules, book=book)
+        budget = Counter()
+        nodes = []
+        for k, site in world.nodes.items():
+            budget[site.kind] += site.amount
+            nodes.append([k, site.kind, site.pos, None if site.kind == "wood" else site.amount,
+                          site.medium, world.harvest.source(k)])
+        starts = [(u.id, u.owner, u.kind, u.pos) for u in world.units.values()]
+        shape = dev.multi.startup.digest([world.grid.rows, world.grid.heights, nodes, starts])
+        return shape, dict(budget)
+
+    first, budget = reference(prepared)
+    second, changed = reference(candidate)
+    if (first != second or any(changed[k] != v for k, v in budget.items() if k != "wood")
+            or (factor == 2 and changed["wood"] <= budget["wood"])):
+        raise ValueError("unpaired resource intervention")
+    return candidate, dict(factor=factor, geometry=first, baseline=budget, stock=changed)
+
+
+def run(key, home, releases, game, seconds, *, posture, seed=11, battle=False, wood_factor=None):
     from sim.posture import eligible
 
     if battle:
@@ -82,6 +114,8 @@ def run(key, home, releases, game, seconds, *, posture, seed=11, battle=False):
     if posture:
         base["systems"]["posture"] = {"defensive_radius": 4}
     prepared, control = dev.progress.split_herd(catalog, base, case, seconds+1)
+    if wood_factor is not None:
+        prepared, control["supply"] = supply_control(catalog, case, prepared, seed, seconds+1, wood_factor)
     book = dict(prepared, systems=dict(prepared["systems"], incoming={}))
     host = dev.multi.for_layout(case, catalog, book, releases=releases, game=game,
                                 limit_s=seconds+1, seed=seed)
@@ -125,15 +159,21 @@ def main():
     p.add_argument("--seed", type=int, default=11)
     p.add_argument("--legacy", action="store_true")
     p.add_argument("--battle", action="store_true", help="combine work and projectile profiles")
+    p.add_argument("--wood-factor", type=int, choices=(1, 2), help="diagnose limited aggregate wood stock")
     args = p.parse_args()
     if not 1 <= args.seconds <= 7200:
         p.error("expected 1..7200 seconds")
     startup.use_sim(args.sim)
     row = run(args.case, args.profiles, args.releases, args.game, args.seconds,
-              posture=not args.legacy, seed=args.seed, battle=args.battle)
+              posture=not args.legacy, seed=args.seed, battle=args.battle, wood_factor=args.wood_factor)
     data = dict(schema=SCHEMA, key=args.case, posture=not args.legacy, result=row)
+    if args.wood_factor is not None:
+        data["schema"] = "ab.host.supply-window.v1"
+        data["battle"] = args.battle
+        data["wood_factor"] = args.wood_factor
     if args.battle:
-        data["schema"] = "ab.host.battle-window.v1"
+        if args.wood_factor is None:
+            data["schema"] = "ab.host.battle-window.v1"
         # Canonicalize numeric keys before calculating the JSON receipt digest.
         data = json.loads(json.dumps(data, allow_nan=False))
     print(json.dumps(dict(data, sha256=startup.digest(data)), allow_nan=False,

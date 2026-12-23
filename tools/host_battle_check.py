@@ -155,17 +155,17 @@ def check(row):
         raise ValueError("crossing or area controls changed")
 
 
-def strict(home, releases, game, seconds=8):
+def strict(home, releases, game, seconds=8, *, reference=False):
     """Stop before guessing the first unmodeled fact for each fixed package."""
     from sim.match import Match
     from sim.per.host_probe import probe
 
-    catalog, base = battle.profile(home)
+    catalog, base = battle.profile(home, reference=reference)
     systems = base["systems"]
     systems["construction"]["independent_rally"] = True
     systems["shelter"] = battle.work.shelter(home, catalog)
     systems["posture"] = {"defensive_radius": 4}
-    systems["incoming"] = {}
+    systems["incoming"] = {"threats": "damage"} if reference else {}
     case = battle.progress.CASES["k-official"]
     book, _ = battle.progress.split_herd(catalog, base, case, seconds+1)
     cfg = Match(teams=case.teams, civs=("britons",)*len(case.teams), limit_s=seconds+1, cap=100)
@@ -185,7 +185,8 @@ def strict(home, releases, game, seconds=8):
                 raise ValueError(f"unrecognized stop for {key} at tick {sample['end_tick']}")
             row.update(rule=int(m[1]), operation=m[2], reason=m[3])
         rows[key] = row
-    return dict(schema="ab.host.strict-openings.v1", calibrated=False, training_eligible=False, seed=11,
+    schema = "ab.host.strict-reference.v1" if reference else "ab.host.strict-openings.v1"
+    return dict(schema=schema, calibrated=False, training_eligible=False, seed=11,
                 fixture="single-active-seat", seconds=seconds, rules=catalog.rules.fingerprint,
                 index=catalog.digest, settings=startup.digest(book), samples=rows)
 
@@ -196,15 +197,18 @@ def main():
     parser.add_argument("--profiles", type=Path, default=Path("build/sim-data"))
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--strict", action="store_true", help="probe each original script separately")
+    parser.add_argument("--reference", action="store_true", help="include extra object fields and damage alerts")
     parser.add_argument("--releases", type=Path)
     parser.add_argument("--game", type=Path)
     args = parser.parse_args()
     startup.use_sim(args.sim)
+    if args.reference and not args.strict:
+        parser.error("--reference needs --strict")
     if args.strict:
         if not args.releases or not args.game:
             parser.error("strict package checks need --game and --releases")
-        path = RECEIPT.with_name("host-strict.json")
-        result = strict(args.profiles, args.releases, args.game)
+        path = RECEIPT.with_name("host-strict-ref.json" if args.reference else "host-strict.json")
+        result = strict(args.profiles, args.releases, args.game, reference=args.reference)
     else:
         path = RECEIPT
         result = collect(args.profiles)

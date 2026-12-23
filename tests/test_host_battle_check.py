@@ -47,6 +47,30 @@ class BattleTests(TestCase):
         with self.assertRaises(ValueError):
             check.check(row)
 
+    def test_extra_observations_cannot_change_program_identity_or_rules(self):
+        from tools import host_reference
+
+        root = check.RECEIPT
+        ref = json.loads(root.with_name("host-strict-ref.json").read_bytes())
+        first = json.loads(root.with_name("host-strict.json").read_bytes())
+        self.assertEqual(ref["rules"], first["rules"])
+        self.assertNotEqual(ref["index"], first["index"])
+        self.assertEqual(ref["samples"].keys(), first["samples"].keys())
+        self.assertIs(ref["training_eligible"], False)
+        for key, row in ref["samples"].items():
+            self.assertEqual(row["digest"], first["samples"][key]["digest"])
+            self.assertFalse(row["ok"])
+            self.assertEqual((row["end_tick"], row["scans"]), (0, 0))
+        self.assertEqual(ref["samples"]["mirror010f"]["reason"], "point:unchecked-search-center")
+        self.assertEqual(ref["samples"]["rehoboam180k"]["reason"], "manager:up-set-offense-priority")
+        summary = json.loads(host_reference.SUMMARY.read_bytes())
+        self.assertEqual([summary[k] for k in ("flags", "resources", "children")], [327, 9, 2])
+        with TemporaryDirectory() as d:
+            root = Path(d)
+            (root/host_reference.LOCAL).write_text("{}", encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "changed"):
+                host_reference.load(root)
+
     def test_overlay_keeps_labor_changes_and_refuses_ambiguous_edits(self):
         base = {"types": {"base": 1}, "techs": {"a": 1}, "label": "base", "rates": {"wood": .1},
                 "civilizations": {"one": {"disabled": ["old"], "effects": ["base"]}}}

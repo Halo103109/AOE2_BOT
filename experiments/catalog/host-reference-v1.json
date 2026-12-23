@@ -1,0 +1,10 @@
+{
+  "build": 188329,
+  "children": 2,
+  "digest": "94429326733db624a39f96655b1a647566bde956641034900aba420ccef76944",
+  "flags": 327,
+  "resources": 9,
+  "rules_sha256": "e606e3904b3a648214a9828cfbf596ae5aa8f0df1e23adc6d17c13e7339b6fd7",
+  "schema": "ab.host.reference.v1",
+  "source_sha256": "d0aefd92428e2215d6f4d9b1d544901e6f171e19183f9e0b88218de5153a337f"
+}

@@ -113,7 +113,35 @@ def bind(index, raw, digest, siege, technologies, settings):
     return index
 
 
-def profile(home, *, civilizations=None, labels=()):
+def extra_fields(index, home):
+    """Opt-in observations and conservative prerequisite checks for normal starts."""
+    from tools import host_reference
+
+    meta = host_reference.load(home)
+    if (meta["rules_sha256"] != index["source_sha256"] or meta["build"] != index["build"]
+            or meta["flags"].keys() != index["units"].keys()):
+        raise ValueError("reference and world disagree")
+    for record in index["types"].values():
+        record["hero_flags"] = meta["flags"][str(record["form_id"])]
+    index["inventory_resources"] = meta["resources"]
+    # 204 is the loaded form of 128 in the pinned build. A cart carrying
+    # gold cannot precede the unlocked empty form. No route is created.
+    cart = index["units"]["128"]
+    if (cart["age"] != 2 or cart["producer_id"] != 84 or "204" in index["units"]
+            or "204" in meta["children"]):
+        raise ValueError("unreviewed trade cart profile")
+    index["inventory_children"] = {**meta["children"], "204": [128]}
+    ages = {}
+    for key, item in index["research"].items():
+        if (not item.get("key") and item["producer_id"] > 0 and item["seconds"] > 0
+                and item["required"] and len(item["required"]) == item["required_count"]):
+            gate = set(item["required"]) & {101, 102, 103}
+            if gate:
+                ages[key] = max(gate)-99
+    index["inventory_research"] = ages
+
+
+def profile(home, *, civilizations=None, labels=(), reference=False):
     """Verify both original inputs separately before building the in-memory view."""
     from sim.per.host_catalog import Catalog
     from sim.rules import Rules
@@ -133,4 +161,6 @@ def profile(home, *, civilizations=None, labels=()):
     rules = Rules.from_dict(overlay)
     index = bind(index, raw, source["source_sha256"], SIEGE, TECHS, settings)
     index["rules_sha256"] = rules.fingerprint
+    if reference:
+        extra_fields(index, home)
     return Catalog(rules, index, civilizations=civilizations, labels=labels), combine(book, settings)

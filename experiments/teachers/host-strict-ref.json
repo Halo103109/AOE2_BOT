@@ -1,0 +1,73 @@
+{
+  "calibrated": false,
+  "fixture": "single-active-seat",
+  "index": "e61e075a355c90169131b35cc3b5aec1562bd76d197c0bfee6a46f5356a623f7",
+  "rules": "02d7d0dd0c1b8c9a21fe63f88185b1c8cf659e550277a1bf2e76cb50d5c27c82",
+  "samples": {
+    "core060": {
+      "accepted": {},
+      "digest": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "up-object-data",
+      "reason": "node:field:59",
+      "rejected": {},
+      "rule": 3701,
+      "scans": 0,
+      "steps": 0
+    },
+    "mirror010f": {
+      "accepted": {},
+      "digest": "ae89aa7d159c6891dc201b5293483cf9e269803af7823293333ea15b7df65fb5",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "up-find-resource",
+      "reason": "point:unchecked-search-center",
+      "rejected": {},
+      "rule": 3729,
+      "scans": 0,
+      "steps": 0
+    },
+    "net075": {
+      "accepted": {},
+      "digest": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "up-object-data",
+      "reason": "node:field:59",
+      "rejected": {},
+      "rule": 3701,
+      "scans": 0,
+      "steps": 0
+    },
+    "official": {
+      "accepted": {},
+      "digest": "4d33eb6a03a4a7489edb8da72a89a575762dd596134daf741cb122445a6159a5",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "set-difficulty-parameter",
+      "reason": "manager:set-difficulty-parameter",
+      "rejected": {},
+      "rule": 12,
+      "scans": 0,
+      "steps": 0
+    },
+    "rehoboam180k": {
+      "accepted": {},
+      "digest": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e",
+      "end_tick": 0,
+      "ok": false,
+      "operation": "up-set-offense-priority",
+      "reason": "manager:up-set-offense-priority",
+      "rejected": {},
+      "rule": 2051,
+      "scans": 0,
+      "steps": 0
+    }
+  },
+  "schema": "ab.host.strict-reference.v1",
+  "seconds": 8,
+  "seed": 11,
+  "settings": "314decc512deb72d3a98dc1c7eb4eb6cbdbf89ca6d6fd54a7e03b994c86d39c9",
+  "training_eligible": false
+}
