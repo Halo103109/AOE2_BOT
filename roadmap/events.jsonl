@@ -337,3 +337,4 @@
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "官方第 12 条初始化接入飞行物。8 组同弹分叉验证横移和损血分开统计。两档步频的投石车溅射有偏差，未校准。", "evidence": "docs/host-battle.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "done", "note": "原包 34 个拟单时点另列。严格合成场景从侦察、预留、选址、扣费跟到转兵完工、取消退款，另核对拒单与真实交付。未推断原包转兵时机。", "evidence": "docs/host-battle.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "六次原规则局部检查区分编组攻击和自主射击，木墙、伐木场与房屋的首次命中已核对。路径与视野联动待验。", "evidence": "docs/host-battle.md"}
+{"date": "2026-12-23", "id": "VALUE-01", "state": "doing", "note": "完成三轮 Claude 协作与 180 项测试，冻结转产先导 fbd09e4d。对两类可见规则先采一族换边，生产扣款、续打差异与未决比例待核实。", "evidence": "docs/rl-screen-pilot.md"}

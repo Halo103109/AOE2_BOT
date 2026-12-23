@@ -2,7 +2,7 @@
 
 2026-12-23 · [实验方向](rl-loop.md) · [输入与扩展](rl-observation.md) · [源码](../training/loop/) · [配置示例](../experiments/learning/structured-v2.json) · [单会话笔记本](../training/loop/colab.ipynb)
 
-**状态为训练暂停。** 已实现三个网络、数据管道与评审代码。本轮仅做手工观察、短合成单测、前向和梯度检查、静态脚本核对。没有采集正式样本、更新学习参数、校准胜率、启动 Colab、续跑联赛或改动实机包。下文区分软件覆盖和实验结论。
+**当前执行[封建转产先导协议](rl-screen-pilot.md)。** 通过两轮 Claude 复评后，采样与 GPU 拟合分机进行，按证据分别判断 π、V、Q 能否进入下一步。下文早期离线结果保留为版本记录。
 
 ## 从一份观察到一个选择
 
@@ -25,7 +25,7 @@ py -3.11 -B -X utf8 -m training.loop status --engine ../AOE2_sim --profile build
 py -3.11 -B -X utf8 -m training.loop.inspect_inputs --engine ../AOE2_sim --rules build/sim-data/work-v1/match.rules.json --forward
 ```
 
-`plan` 为默认入口，展示用到的规则和开局摘要、对手来源、控制权限、场景、每阶段预算和最多续打次数。`status` 只查看对应目录。二者均不冻结编号或开跑。配置可用 `--plan` 指定。规则目录包含 `match.rules.json` 与 `combined.json`，需要本机已有的文件。省略 `--profile` 会选择模拟器参考规则。不要将其与本次 [56 文明规则检查](../experiments/learning/inputs-v2.json)混算。默认模板没有为各席指定具体文明。
+`plan` 为默认入口，展示用到的规则和开局摘要、对手来源、控制权限、场景、每阶段预算和最多续打次数。`status` 只查看对应目录。二者均不冻结编号或开跑。配置可用 `--plan` 指定。规则目录包含 `match.rules.json` 与 `combined.json`，需要本机已有的文件。省略 `--profile` 会选择模拟器参考规则。不要将其与本次 [56 文明规则检查](../experiments/learning/inputs-v3.json)混算。默认模板没有为各席指定具体文明。
 
 ```powershell
 $engine = (Resolve-Path ../AOE2_sim).Path
@@ -36,7 +36,7 @@ py -3.11 -P -B -X utf8 -c "import sim; print(sim.__file__)"
 py -3.11 -P -B -X utf8 -m unittest discover -s tests -p "test_loop_*.py"
 ```
 
-测试命令使用 -P 让指定目录优先于工作目录中的同名 sim 子模块。核对上一步输出的引擎路径和跳过项。缺少扩展脚本宿主或 torch 时，只能验证部分功能。本轮全套离线检查使用 Python 3.11、PyTorch 2.8.0 CPU 和 [模拟器 226891f](https://github.com/Halo103109/AOE2_sim/tree/226891f6bf1bea9d8dd94f6b3839bd64609668ce)。CPU 用于测试随机参数的形状、遮罩、梯度与恢复过程。无法据此判断 CUDA 的吞吐、跨机断点或学习效果。
+测试命令使用 -P 让指定目录优先于工作目录中的同名 sim 子模块。核对上一步输出的引擎路径和跳过项。缺少扩展脚本宿主或 torch 时，只能验证部分功能。初始版本离线检查使用 Python 3.11、PyTorch 2.8.0 CPU 和 [模拟器 226891f](https://github.com/Halo103109/AOE2_sim/tree/226891f6bf1bea9d8dd94f6b3839bd64609668ce)。CPU 用于测试随机参数的形状、遮罩、梯度与恢复过程。无法据此判断 CUDA 的吞吐、跨机断点或学习效果。
 
 | 复核环境 | 通过 | 跳过 | 原因 |
 |---|---:|---:|---|
@@ -68,13 +68,15 @@ py -3.11 -B -E -S -X utf8 -m training.loop.teachers --engine ../AOE2_sim --libra
 
 ## 恢复训练后的阶段
 
-以下列出程序已有入口和限制，执行需等待用户恢复训练。示例的更新次数、开局数、硬件和阈值用于检验调度，未经过试点估算。正式预算要先用开发数据估计触发率、未决率、开局间方差和有意义的最小收益。
+以下为通用入口。先导使用单独的 [v3 配置](../experiments/learning/screen-pilot-v3.json) 和首轮预算。示例的更新次数、开局数、硬件和阈值用于检验调度，未经过试点估算。正式预算要先用开发数据估计触发率、未决率、开局间方差和有意义的最小收益。
 
 | 阶段 | 输入、输出与退出条件 |
 |---|---|
 | freeze | 固定实现、规则、开局表、对手、时间、控制权和分区。按开局族隔离训练、开发、校准与测试。旧 4,992 局的 807000 至 807063 号种子保留 |
 | reference | 生成冻结示范、V 终局、Q 分叉。开发和校准与训练分开，校准只取 V。失去触发机会、无替代项、技术失败和未决分别记录 |
 | fit | 在一个 Colab 运行时里独立拟合 clone、value、q。可单独指定任务。π 先做模仿，V 与先验和逻辑回归比较并在专用分区校温，Q 学同起点不同合法选择。没有不同终局时拒绝拟合 Q |
+| preview | 只运行首个训练开局的全部对手与换边，复用完整赛程。不提前发布训练集。 |
+| sample、fit-policy、audit | 分别采样、拟合、验收同一编号的 PPO 更新。以完整分片、模型和优化器摘要绑定，已完成的 GPU 结果可由 CPU 复核。 |
 | update、optimize | 从已冻结的模仿策略开始，按现策略重新采样，使用时长折扣、GAE、截断 PPO 和独立 critic。保留优化器和每轮曲线。每轮换新开发开局对照前一版和底座，策略偏移过大、消极停产或明确退步时暂停 |
 | qualify、assess | 开发开局给挑战对手定级。先锁定一份候选，再用独立测试开局评估模仿偏差、V 的 Brier、对数损失和分箱误差，以及 Q 的实测覆盖、排序和选错代价 |
 | challenge | 另一批独立开局做共同对手换边、各版本互打、挑战已定级对手。固定队友轮岗。按开局族做配对区间，保留未决上下界、经济底线和专项退步记录 |
