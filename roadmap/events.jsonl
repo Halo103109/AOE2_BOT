@@ -341,3 +341,4 @@
 {"date": "2026-12-23", "id": "HOST-05", "state": "done", "note": "核对分组、姿态、目标回执及渡口的可见、记忆与再侦察。三组原包开局区分电脑对手与旁观者。路径与管理器仍属近似。", "evidence": "docs/host-long-windows.md"}
 {"date": "2026-12-23", "id": "HOST-06", "state": "done", "note": "已对照限定陆图十个窗口的经济、出兵、交战与脚本调度。官方脚本认输一次，九次到时未决。增木改变结果，保留未知分支，未获训练准入。", "evidence": "docs/host-long-windows.md"}
 {"date": "2026-12-23", "id": "HOST-07", "state": "doing", "note": "发现复制时报告标签顺序不稳定，已加反例并修正。用三组原包对照连续运行、局中复制及换进程恢复。", "evidence": "docs/host-long-windows.md"}
+{"date": "2026-12-23", "id": "VALUE-01", "state": "doing", "note": "首个训练开局换边 4 局通过复用检查。整局 932 步重放、75 步恢复首个分叉与 4 种付款轨迹均一致。两组干预含未决，按约定不给 Q 标签。已启动 64、32、32 局三个分区。", "evidence": "docs/rl-screen-pilot.md"}
