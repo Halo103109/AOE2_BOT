@@ -264,6 +264,138 @@ class DiagnosisTest(unittest.TestCase):
                          dict(delta=0., low=0., high=0.))
         self.assertFalse(out['model']['nontrivial_accuracy']['equal'])
 
+    def test_a_menu_reader_cannot_pass_for_a_situation_reader(self):
+        # Two legal sets, two teacher actions, and the same visible army in both.
+        def script(job):
+            return [step(BOWS, [0, BOWS, SCREENS], screens=4), step(SCREENS, [0, BOWS, SCREENS, BOTH], screens=4)]
+        train, dev = self.fill(script, script)
+        self.heads(train, dev, 1.)
+        out, _ = self.run_model(lambda r: SCREENS if r['mask'][BOTH] else BOWS)
+        group = out['dev']['controllable']['all']
+        self.assertEqual({k: v['action'] for k, v in group['hits'].items()},
+                         dict(delegate=0., prior=.5, menu=1., model=1.))
+        self.assertEqual({k: v['delta'] for k, v in group['paired'].items()},
+                         {'prior-delegate': .5, 'menu-prior': .5, 'menu-delegate': 1.,
+                          'model-menu': 0., 'model-prior': .5, 'model-delegate': 1.})
+        self.assertEqual(set(group['paired']['model-menu']['by_opening'].values()), {0.})
+        self.assertEqual(group['beyond_menu'],
+                         dict(same_as_menu=1., menu_missed=0, openings=0, model_hits_there=None))
+        self.assertEqual([(m['menu'], m['action'], m['share'], m['decisions'], m['openings'])
+                          for m in out['menu_prior']['menus']],
+                         [([0, BOWS, SCREENS], BOWS, 1., 8, 2), ([0, BOWS, SCREENS, BOTH], SCREENS, 1., 8, 2)])
+        self.assertEqual((out['measures']['paid_production'], out['measures']['terminal_return']), (None, None))
+
+    def test_reading_the_battle_beats_the_menu(self):
+        def script(job):
+            return [step(BOWS, [0, BOWS, SCREENS]), step(SCREENS, [0, BOWS, SCREENS], screens=4)]
+        train, dev = self.fill(script, script)
+        self.heads(train, dev, 1.)
+        column = FIELDS.index('visible_screens')-len(FIELDS)
+        group = self.run_model(lambda r: SCREENS if r['x'][column] else BOWS)[0]['dev']['controllable']['all']
+        self.assertEqual((group['hits']['menu']['action'], group['paired']['model-menu']['delta']), (.5, .5))
+        self.assertEqual(group['beyond_menu'],
+                         dict(same_as_menu=.5, menu_missed=8, openings=2, model_hits_there=1.))
+
+    def test_unseen_menus_fall_back_to_train_and_stay_counted(self):
+        # Development always wants scouts, which training never offered.
+        dev = [OPENING, step(SCOUTS, [0, BOWS, SCOUTS]), step(SCOUTS, [0, SCOUTS])]
+        self.fill(dev=lambda j: dev)
+        out = tool.diagnose(self.home)
+        group = out['dev']['controllable']['all']
+        self.assertEqual(group['menu_coverage'], {
+            'seen_menu': dict(decisions=8, openings=2, share=.333333),
+            'unseen_menu_prior': dict(decisions=8, openings=2, share=.333333),
+            'unseen_menu_no_teacher_action': dict(decisions=8, openings=2, share=.333333)})
+        self.assertEqual(sum(v['decisions'] for v in group['menu_coverage'].values()), group['decisions'])
+        self.assertEqual(out['menu_prior']['unseen_in_train'], [
+            dict(menu=[0, BOWS, SCOUTS], action=BOWS, source='unseen_menu_prior', decisions=8, openings=2),
+            dict(menu=[0, SCOUTS], action=0, source='unseen_menu_no_teacher_action', decisions=8, openings=2)])
+        self.assertEqual(group['hits']['menu']['action'], .333333)
+        self.assertEqual((group['seen_menus']['decisions'], group['seen_menus']['openings'],
+                          group['seen_menus']['paired']['menu-delegate']['delta']), (8, 2, 1.))
+
+    def test_no_seen_menu_leaves_the_covered_comparison_unknown(self):
+        self.fill(dev=lambda j: [step(SCREENS, [0, SCREENS])])
+        group = tool.diagnose(self.home)['dev']['controllable']['all']
+        self.assertEqual(group['seen_menus'], dict(decisions=0, openings=0, paired=None))
+
+    def test_menus_are_learned_on_train_alone(self):
+        self.sample('train')
+        reports = []
+        for teacher in (BOWS, SCREENS):
+            shutil.rmtree(self.home/'reference'/'dev', ignore_errors=True)
+            self.sample('dev', lambda j, k=teacher: [step(k, [0, BOWS, SCREENS, BOTH])])
+            reports.append(tool.diagnose(self.home))
+        self.assertEqual(reports[0]['menu_prior'], reports[1]['menu_prior'])
+        self.assertEqual([r['dev']['controllable']['all']['hits']['menu']['action'] for r in reports], [0., 0.])
+        for split in ('dev', 'calibration', 'test'):
+            with self.assertRaisesRegex(ValueError, 'only use train'):
+                tool.learn_menus([self.row('a', BOWS, (0, BOWS)), self.row('b', BOWS, (0, BOWS), split)], len(LABELS))
+
+    @staticmethod
+    def row(family, teacher, legal, split='train', match=None):
+        return dict(family=family, match=match or family, split=split, controllable=len(legal) > 1,
+                    teacher=teacher, legal=legal)
+
+    def test_menu_order_ties_and_opening_size(self):
+        size, menu = len(LABELS), (0, BOWS, SCREENS)
+        rows = [self.row('a', SCREENS, menu), self.row('b', BOWS, menu[::-1]), self.row('c', 0, (0,))]
+        for part in (rows, rows[::-1]):
+            best, table = tool.learn_menus(part, size)
+            self.assertEqual(best, {menu: BOWS})    # one key, and a tie goes to the lower action
+            self.assertEqual((table[0]['decisions'], table[0]['share'], table[0]['teacher']),
+                             (2, .5, {str(BOWS): 1, str(SCREENS): 1}))
+        for legal in (menu, menu[::-1], (BOWS, 0, SCREENS)):
+            self.assertEqual(tool.guess_menu(best, [0], {0}, legal, size), (BOWS, 'seen_menu'))
+        # A subset or a superset is another menu.
+        self.assertEqual(tool.guess_menu(best, [BOWS, 0], {BOWS}, (BOWS, 0), size), (BOWS, 'unseen_menu_prior'))
+        # Nine decisions of one opening, in one game or in three, do not outvote two openings.
+        for games_ in (1, 3):
+            rows = [self.row('a', BOWS, menu, match=f'a{i % games_}') for i in range(9)]
+            rows += [self.row(f, SCREENS, menu) for f in 'bc']
+            best, table = tool.learn_menus(rows, size)
+            self.assertEqual((best[menu], round(table[0]['share'], 6)), (SCREENS, .666667))
+        with self.assertRaisesRegex(ValueError, 'offers a choice'):
+            tool.learn_menus([self.row('a', 0, (0,))], size)
+
+    def test_broken_menus_and_labels_are_refused(self):
+        for legal in (None, [], (), 'menu', {0, BOWS}):
+            with self.subTest(legal=legal), self.assertRaisesRegex(ValueError, 'missing or empty legal menu'):
+                tool.menu_key(legal, len(LABELS))
+        for legal in ([BOWS], [0, BOWS, BOWS], [0, -1], [0, len(LABELS)], [0, True], [0, 1.], [0, None]):
+            with self.subTest(legal=legal), self.assertRaisesRegex(ValueError, 'invalid legal menu'):
+                tool.menu_key(legal, len(LABELS))
+        good = dict(family='f', match='m', split='dev', tick=0, weight=1., expert=BOWS, x=[0.]*STATE,
+                    mask=[k in (0, BOWS) for k in range(len(LABELS))], state=state(OPENING))
+        opponents, labels = dict(m=FOES[0]), tuple(map(tuple, LABELS))
+        self.assertEqual(tool.observe(dict(rows=[good]), opponents, labels)[0]['legal'], (0, BOWS))
+        for changes, message in ((dict(state=dict(good['state'], choices=[])), 'empty legal menu'),
+                                 (dict(state=dict(good['state'], choices=None)), 'missing or empty'),
+                                 (dict(state=dict(good['state'], choices=[BOWS, 0])), 'menu and mask differ'),
+                                 (dict(state=dict(good['state'], choices=[0, SCREENS])), 'menu and mask differ'),
+                                 (dict(expert=None), 'no legal teacher'), (dict(expert=SCREENS), 'no legal teacher')):
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                tool.observe(dict(rows=[good, dict(good, **changes)]), opponents, labels)
+
+    def test_broken_scorers_are_refused(self):
+        train, dev = self.fill()
+        self.heads(train, dev, 1.)
+        n = len(LABELS)
+
+        def crash(batch):
+            raise RuntimeError('frozen scorer failed')
+        for many, message in (
+                (crash, 'frozen scorer failed'), (lambda b: [], 'argument 2 is shorter'),
+                (lambda b: [None]*len(b), 'no policy output'), (lambda b: [{}]*len(b), 'no policy output'),
+                (lambda b: [dict(pi=[1.])]*len(b), 'policy and menu differ'),
+                (lambda b: [dict(pi=[float('nan')]*n)]*len(b), 'invalid policy probabilities'),
+                (lambda b: [dict(pi=[0.]*n)]*len(b), 'invalid policy probabilities'),
+                (lambda b: [dict(pi=[2., -1.]+[0.]*(n-2))]*len(b), 'invalid policy probabilities'),
+                (lambda b: [dict(pi=[.9]+[0.]*(n-2)+[.1])]*len(b), 'illegal policy action')):
+            with self.subTest(message=message), \
+                    patch.object(tool, 'open_scorer', lambda *_, f=many: SimpleNamespace(many=f)):
+                self.refuse('^dev decisions: .*'+message, model=True)
+
     def test_right_line_is_kept_apart_from_right_action(self):
         single = step(2, [0, 2, BOWS])
         with patch.dict(VALUES, {2: dict(bows=.2)}):
