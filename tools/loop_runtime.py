@@ -20,7 +20,8 @@ from training.loop.protocol import digest, require
 
 PROJECT = Path(__file__).resolve().parents[1]
 CORE = ('training/loop', 'tools/project_data.py')
-TOOLS = ('tools/loop_handoff.py', 'tools/loop_device.py')
+TOOLS = ('tools/loop_handoff.py', 'tools/loop_device.py',
+         'tools/loop_reference.py', 'tools/loop_cached_fit.py')
 
 
 def _source(repo, revision, paths):
