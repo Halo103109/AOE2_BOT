@@ -235,6 +235,66 @@ class DiagnosisTest(unittest.TestCase):
         self.assertEqual((pair['delta'], pair['low'], pair['high'], pair['better'], pair['worse']),
                          (0., -1., 1., 1, 1))
 
+    def test_phases_use_the_last_contact_and_the_clock_of_the_case(self):
+        def rows(match):
+            seen = {30: True, 60: True}
+            return [dict(match=match, tick=t, visible=seen.get(t, False)) for t in (0, 30, 60, 61, 180, 181, 300, 301)]
+        out = rows('slow')+rows('fast')
+        jobs = {k: dict(case=dict(game=g)) for k, g in (('slow', {}), ('fast', dict(hz=4)))}
+        tool._phases(out[::-1], jobs)
+        early = ['never_seen', 'visible', 'visible', 'recent_drop', 'recent_drop']
+        self.assertEqual([r['phase'] for r in out[:8]], early+['older_drop']*3)
+        self.assertEqual([r['phase'] for r in out[8:]], early+['recent_drop']*2+['older_drop'])
+
+    def test_intents_below_three_visible_screens(self):
+        menu = [0, BOWS, SCREENS]
+        # Bows again as soon as fewer than three are visible. A forced sighting still starts the clock.
+        script = [step(SCREENS, menu), step(0, [0], screens=3), step(BOWS, menu, screens=2),
+                  step(0, menu, base=dict(bows=.2)), step(BOWS, [0, BOWS])]
+        train, dev = self.fill(dev=lambda j: script if j['opponent'] == FOES[0] else [OPENING])
+        self.heads(train, dev, 1.)
+        out, _ = self.run_model(lambda r: SCREENS if r['mask'][SCREENS] else 0)
+        drop, never = (out['after_contact']['dev'][k] for k in ('recent_drop', 'never_seen'))
+        self.assertEqual({k: drop['all'][k] for k in ('decisions', 'games', 'openings', 'offered')},
+                         dict(decisions=12, games=4, openings=2, offered=dict(bows=12, counter=8, both=8)))
+        teacher = drop['all']['intents']['teacher']
+        self.assertEqual({k: v['decisions'] for k, v in teacher.items()}, dict(bows=8, delegate=4))
+        self.assertEqual(drop['all']['delegated_orders']['teacher'], dict(bows=4))
+        self.assertEqual({k: v['decisions'] for k, v in drop['all']['intents']['model'].items()},
+                         dict(counter=8, delegate=4))
+        self.assertEqual(set(drop['all']['intents']), {'teacher', 'prior', 'mask', 'model'})
+        self.assertEqual((drop[FOES[1]]['decisions'], never[FOES[0]]['decisions'], never[FOES[1]]['decisions']),
+                         (0, 4, 4))
+        self.assertEqual(set(never[FOES[0]]['intents']['teacher']), {'counter'})
+        self.assertEqual(set(out['after_contact']['train']['never_seen']['all']['intents']), {'teacher'})
+        self.assertEqual([tool.side(LABELS[k]) for k in (0, 1, 5, 6, 7, 8, 10, BOTH)],
+                         ['delegate', 'other', 'bows+counter', 'bows', 'counter', 'counter', 'other', 'counter'])
+
+    def test_mask_table_weighs_openings_and_breaks_ties(self):
+        def rows(*parts, legal=(0, BOWS, SCREENS)):
+            return [dict(family=f, match=f, controllable=len(legal) > 1, teacher=k, legal=legal)
+                    for f, k, n in parts for _ in range(n)]
+        long = rows(('a', BOWS, 9), ('b', SCREENS, 1), ('c', SCREENS, 1))
+        tie = rows(('a', SCREENS, 5), ('b', BOWS, 1), legal=(0, BOWS, SCREENS, BOTH))
+        forced = rows(('a', 0, 4), legal=(0,))
+        for part in (long+tie+forced, (long+tie+forced)[::-1]):
+            self.assertEqual(tool.learn_masks(part), {(0, BOWS, SCREENS): SCREENS, (0, BOWS, SCREENS, BOTH): BOWS})
+
+    def test_mask_alone_may_beat_the_prior(self):
+        # The favourite overall is BOTH, but one menu always led to bows, one is new.
+        odd, new = step(BOWS, [0, BOWS, BOTH]), step(SCREENS, [0, SCREENS, BOTH])
+        train, dev = self.fill(train=lambda j: [CONTACT, CONTACT, odd], dev=lambda j: [CONTACT, odd, odd, new])
+        self.heads(train, dev, .75)
+        out, _ = self.run_model(lambda r: r['expert'] if r['mask'][BOWS] else BOTH)
+        self.assertEqual(out['mask'], dict(learned_from='train decisions with a choice', menus=2, fallback='prior'))
+        group = out['dev']['controllable']['all']
+        self.assertEqual(group['mask_seen_in_train'], dict(decisions=24, openings=2, share=.75, action=1.))
+        self.assertEqual([group['hits'][k]['action'] for k in ('prior', 'mask', 'model')], [.25, .75, .75])
+        self.assertEqual([group['paired'][k]['delta'] for k in ('mask-prior', 'model-prior', 'model-mask')],
+                         [.5, .5, 0.])
+        self.assertEqual(set(group['paired']['model-mask']['by_opening'].values()), {0.})
+        self.assertEqual(group['beyond_mask'], dict(same_as_mask=1., mask_missed=8, openings=2, model_hits_there=0.))
+
     def test_model_is_compared_on_the_same_rows(self):
         odd = step(SCREENS, [0, BOWS, SCREENS, BOTH], screens=4)
         train, dev = self.fill(dev=lambda j: [FORCED, OPENING, CONTACT, odd])

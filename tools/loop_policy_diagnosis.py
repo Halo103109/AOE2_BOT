@@ -8,9 +8,16 @@ references and their clone shards are opened, plus heads/clone with --model. Tes
 league, unseen opponents, V, Q and PPO files are never opened. Nothing is written,
 fitted or gated.
 
-Two baselines need no observation. "delegate" always picks action 0. "prior" picks
+Three baselines never see the game. "delegate" always picks action 0. "prior" picks
 the legal action the teacher chose most often in training decisions with a choice,
-every opening weighing the same. Equal shares go to the lower action number.
+every opening weighing the same. "mask" does so separately for each exact set of
+legal actions and falls back to "prior" for a set absent from training. Equal shares
+go to the lower action number.
+
+"after_contact" looks at decisions with a choice while fewer than three screens are
+visible: recent_drop if the last decision with three or more was at most 60 game
+seconds ago, never_seen if the game had none so far. A drop may mean lost sight,
+deaths or retreat. The record does not tell which. Choices are intents, not payments.
 
 All scores predict the teacher's action in states the teacher itself reached. They
 say nothing about payments, states the policy would reach, or winning.
@@ -41,6 +48,10 @@ SCHEMA = 'ab.loop.policy-diagnosis.v1'
 SPLITS = ('train', 'dev')
 STRATA = ('controllable', 'switch', 'switch_now', 'first_switch', 'first_switch_now')
 LINES = dict(archer='bows', skirmisher='screens', scout='scouts', mix='bows+screens', bank='bank')
+SIDES = {'bows': 'bows', 'bows+screens': 'bows+counter', 'delegate': 'delegate',
+         **dict.fromkeys(('screens', 'scouts', 'screens+scouts'), 'counter')}
+PHASES = ('recent_drop', 'never_seen')
+RECENT_S = 60
 DAMAGE = (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError, EOFError, ImportError,
           RuntimeError, zlib.error)
 OPTIONS = TABLES['options'].columns
@@ -88,6 +99,11 @@ def intent(label):
     return LINES.get(name.removesuffix('_full'), 'other')
 
 
+def side(label):
+    """Bows, a counter to screens, both, delegation or something else."""
+    return SIDES.get(intent(label), 'other')
+
+
 def _settings(frozen):
     opts = frozen['plan']['settings']
     return dict(book=frozen['book'], rules=frozen['rules'], economy_s=opts['economy_s'], period=opts['period'],
@@ -129,10 +145,10 @@ def load(home, frozen, split):
             require((a['seat'], a['count'], a['target']) == (s['job']['seat'], s['subject']['decisions'],
                     s['subject']['target']), 'trajectory differs from its game')
         ds.validate(for_fit=False)
-    return ds, {m: s['job']['opponent'] for m, s in known.items()}
+    return ds, {m: s['job'] for m, s in known.items()}
 
 
-def observe(ds, opponents, labels, scorer=None):
+def observe(ds, jobs, labels, scorer=None):
     """Keep what the report needs from each decision. Observations are dropped."""
     out = []
     for batch in shards.batches(ds['rows'], 128):
@@ -150,10 +166,10 @@ def observe(ds, opponents, labels, scorer=None):
                 require(r['mask'][top] and not any(p for p, ok in zip(pi, r['mask'], strict=True) if not ok),
                         'illegal policy action')
             out.append(dict(
-                family=r['family'], match=r['match'], tick=r['tick'], opponent=opponents[r['match']],
+                family=r['family'], match=r['match'], tick=r['tick'], opponent=jobs[r['match']]['opponent'],
                 legal=tuple(legal), teacher=r['expert'], model=top, weight=r['weight'],
                 carried=[name for name, i in CARRIED if options[0][0][i] > 0],
-                controllable=len(legal) > 1, switch=bool(response.intents(r)),
+                controllable=len(legal) > 1, visible=response.visible(r), switch=bool(response.intents(r)),
                 switch_now=bool(response.alternatives(r)), first_switch=False, first_switch_now=False))
     for kind in ('switch', 'switch_now'):
         first = {}
@@ -162,7 +178,23 @@ def observe(ds, opponents, labels, scorer=None):
                 first[r['match']] = r
         for r in first.values():
             r['first_'+kind] = True
+    _phases(out, jobs)
     return out
+
+
+def _phases(rows, jobs):
+    """Time since three screens were last visible, on the clock of each game."""
+    last = {}
+    for r in sorted(rows, key=lambda r: (r['match'], r['tick'])):
+        if r['visible']:
+            last[r['match']] = r['tick']
+            r['phase'] = 'visible'
+        elif r['match'] not in last:
+            r['phase'] = 'never_seen'
+        else:
+            # The simulator's own default is 2 when a case names no clock.
+            hz = jobs[r['match']]['case']['game'].get('hz', 2)
+            r['phase'] = 'recent_drop' if r['tick']-last[r['match']] <= RECENT_S*hz else 'older_drop'
 
 
 def weigh(rows, one=1.):
@@ -192,6 +224,21 @@ def guess(order, legal):
     return next((k for k in order if k in legal), min(legal))
 
 
+def learn_masks(rows):
+    """The teacher's most common action for each exact menu, each opening weighing the same."""
+    menus = defaultdict(list)
+    for r in rows:
+        if r['controllable']:
+            menus[r['legal']].append(r)
+    out = {}
+    for legal, group in menus.items():
+        share = Counter()
+        for r, w in zip(group, weigh(group, Fraction(1)), strict=True):
+            share[r['teacher']] += w
+        out[legal] = min(share, key=lambda k: (-share[k], k))
+    return out
+
+
 def _shares(rows, value):
     weights = weigh(rows)
     share, count, families = Counter(), Counter(), defaultdict(set)
@@ -202,6 +249,11 @@ def _shares(rows, value):
         families[k].add(r['family'])
     return {k: dict(decisions=count[k], openings=len(families[k]), share=round(share[k], 6))
             for k in sorted(count, key=lambda k: (-count[k], str(k)))}
+
+
+def _carried(rows, name):
+    """Military orders of the base controller in the decisions left to it."""
+    return dict(Counter('+'.join(r['carried']) or 'none' for r in rows if r[name] == 0))
 
 
 def _groups(rows, opponents):
@@ -229,8 +281,7 @@ def describe(rows, opponents, labels):
                     openings=len({r['family'] for r in group}),
                     legal_actions=dict(sorted(Counter(len(r['legal']) for r in group).items())),
                     teacher=_shares(group, lambda r: intent(labels[r['teacher']])),
-                    delegated_orders=dict(Counter('+'.join(r['carried']) or 'none' for r in group
-                                                  if r['teacher'] == 0)))
+                    delegated_orders=_carried(group, 'teacher'))
     return dict(decisions=len(rows), games=len({r['match'] for r in rows}),
                 openings=len({r['family'] for r in rows}), forced=sum(not r['controllable'] for r in rows),
                 strata=_nested((name, other, one(group)) for name, other, group in _groups(rows, opponents)))
@@ -272,23 +323,56 @@ def _paired(rows, a, b, draws):
                 by_opening=each)
 
 
+def after_contact(rows, opponents, labels, names):
+    """What each chooser wants while fewer than three screens are visible, and what the menu allowed."""
+    kind = [side(label) for label in labels]
+
+    def one(group):
+        if not group:
+            return dict(decisions=0, games=0, openings=0)
+        offers = [{kind[k] for k in r['legal']} for r in group]
+        return dict(decisions=len(group), games=len({r['match'] for r in group}),
+                    openings=len({r['family'] for r in group}),
+                    offered=dict(bows=sum('bows' in v for v in offers), counter=sum('counter' in v for v in offers),
+                                 both=sum({'bows', 'counter'} <= v for v in offers)),
+                    intents={k: _shares(group, lambda r: kind[r[k]]) for k in names},
+                    delegated_orders={k: _carried(group, k) for k in names})
+    return {phase: {other: one([r for r in rows if r['controllable'] and r['phase'] == phase
+                                and other in ('all', r['opponent'])]) for other in ('all', *opponents)}
+            for phase in PHASES}
+
+
+def _beyond(rows, base):
+    """Copying the baseline scores zero where it missed, however common its favourite is."""
+    missed = [r for r in rows if r[base] != r['teacher']]
+    return {'same_as_'+base: round(sum(w*(r['model'] == r[base]) for r, w in
+                                       zip(rows, weigh(rows), strict=True)), 6),
+            base+'_missed': len(missed), 'openings': len({r['family'] for r in missed}),
+            'model_hits_there': round(sum(w*(r['model'] == r['teacher']) for r, w in
+                                          zip(missed, weigh(missed), strict=True)), 6) if missed else None}
+
+
+def _coverage(rows):
+    known = [r for r in rows if r['mask_known']]
+    return dict(decisions=len(known), openings=len({r['family'] for r in known}),
+                share=round(sum(w for r, w in zip(rows, weigh(rows), strict=True) if r['mask_known']), 6),
+                action=round(sum(w*(r['mask'] == r['teacher']) for r, w in
+                                 zip(known, weigh(known), strict=True)), 6) if known else None)
+
+
 def compare(rows, opponents, labels, names, draws):
     def one(group):
         if not group:
             return dict(decisions=0, openings=0)
         out = dict(decisions=len(group), openings=len({r['family'] for r in group}),
                    hits={k: _score(group, k, labels) for k in names},
-                   paired={'prior-delegate': _paired(group, 'prior', 'delegate', draws)})
+                   mask_seen_in_train=_coverage(group),
+                   paired={'-'.join(k): _paired(group, *k, draws)
+                           for k in (('prior', 'delegate'), ('mask', 'prior'))})
         if 'model' in names:
-            out['paired'].update({'model-'+k: _paired(group, 'model', k, draws) for k in ('prior', 'delegate')})
-            missed = [r for r in group if r['prior'] != r['teacher']]
-            # Copying the prior scores zero here, however common its favourite is.
-            out['beyond_prior'] = dict(
-                same_as_prior=round(sum(w*(r['model'] == r['prior'])
-                                        for r, w in zip(group, weigh(group), strict=True)), 6),
-                prior_missed=len(missed), openings=len({r['family'] for r in missed}),
-                model_hits_there=round(sum(w*(r['model'] == r['teacher']) for r, w in
-                                           zip(missed, weigh(missed), strict=True)), 6) if missed else None)
+            out['paired'].update({'model-'+k: _paired(group, 'model', k, draws)
+                                  for k in ('prior', 'delegate', 'mask')})
+            out.update({'beyond_'+k: _beyond(group, k) for k in ('prior', 'mask')})
         return out
     return _nested((name, other, one(group)) for name, other, group in _groups(rows, opponents))
 
@@ -356,11 +440,13 @@ def diagnose(home, *, model=False, device='cpu'):
     with _Step('train decisions'):
         fitted = observe(*sets['train'], labels)
         order, table = learn_prior(fitted)
+        menus = learn_masks(fitted)
     with _Step('dev decisions'):
         held = observe(*sets['dev'], labels, scorer)
-    names = ('prior', 'delegate')
+    names = ('prior', 'delegate', 'mask')
     for r in held:
-        r.update(prior=guess(order, r['legal']), delegate=0)
+        prior = guess(order, r['legal'])
+        r.update(prior=prior, delegate=0, mask=menus.get(r['legal'], prior), mask_known=r['legal'] in menus)
     if model:
         names += ('model',)
         info['nontrivial_accuracy'] = _reproduced(held, published)
@@ -372,7 +458,10 @@ def diagnose(home, *, model=False, device='cpu'):
         prior=dict(learned_from='train decisions with a choice', tie='lower action number', ranking=[
             dict(row, label='/'.join(labels[row['action']]), line=intent(labels[row['action']]))
             for row in table]),
+        mask=dict(learned_from='train decisions with a choice', menus=len(menus), fallback='prior'),
         data={k: describe(rows, known, labels) for k, rows in (('train', fitted), ('dev', held))},
+        after_contact=dict(train=after_contact(fitted, known, labels, ['teacher']),
+                           dev=after_contact(held, known, labels, ['teacher', *(k for k in names if k != 'delegate')])),
         model=info, dev=compare(held, known, labels, names, draws))
 
 
