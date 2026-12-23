@@ -45,7 +45,7 @@ def _tree(files, root):
                    for k, v in files.items() if k.startswith(root)})
 
 
-def runtime(study, output, *, bot, sim, engine, profile, tools=None, project=PROJECT):
+def runtime(study, output, *, bot, sim, engine, profile, tools=None, policy_handoff=False, project=PROJECT):
     """Only allow profiles and source trees that reproduce the frozen protocol."""
     record = read(study/'protocol.json.gz')
     plan, key = record['plan'], digest(record)
@@ -54,8 +54,11 @@ def runtime(study, output, *, bot, sim, engine, profile, tools=None, project=PRO
     files.update({'AOE2_sim/'+k: v for k, v in _source(engine, sim, ('sim',))})
     computed = digest(dict(sim=_tree(files, 'AOE2_sim/sim/'), loop=_tree(files, 'AOE2_BOT/training/loop/')))
     require(computed == record['engine'], 'runtime code does not match the frozen study')
+    require(not policy_handoff or tools, 'the policy handoff needs pinned tools')
     if tools:
-        files.update({'AOE2_BOT/'+k: v for k, v in _source(project, tools, TOOLS)})
+        names = (*TOOLS, 'tools/loop_policy_handoff.py') if policy_handoff else TOOLS
+        files.update({'AOE2_BOT/'+k: v for k, v in _source(project, tools, names)})
+        require(all('AOE2_BOT/'+k in files for k in names), 'missing runtime tools')
     required = {'AOE2_BOT/training/loop/__main__.py', 'AOE2_BOT/tools/project_data.py',
                 'AOE2_sim/sim/session/__init__.py'}
     require(required <= set(files), 'missing runtime components')
@@ -98,6 +101,7 @@ def main(argv=None):
     p.add_argument('--bot', required=True)
     p.add_argument('--sim', required=True)
     p.add_argument('--tools', help='Optional commit with the handoff and device-check utilities')
+    p.add_argument('--policy-handoff', action='store_true', help='Include the first PPO exchange tool')
     print(json.dumps(runtime(**vars(p.parse_args(argv))), sort_keys=True))
 
 

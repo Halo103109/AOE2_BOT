@@ -78,6 +78,27 @@ class Runtime(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'full pinned'):
                     list(runtime._source('.', k, runtime.CORE))
 
+    def test_first_ppo_exchange_is_explicit_and_pinned(self):
+        with TemporaryDirectory() as folder:
+            tmp = Path(folder)
+            files, source, args = self.kit(tmp)
+            policy = 'tools/loop_policy_handoff.py'
+
+            def checkout(repo, rev, paths):
+                if rev == 'c'*40:
+                    return [(k, b'tool') for k in paths]
+                return source(repo, rev, paths)
+
+            with patch.object(runtime, '_source', side_effect=checkout):
+                with self.assertRaisesRegex(ValueError, 'pinned tools'):
+                    runtime.runtime(**args, output=tmp/'missing.zip', policy_handoff=True)
+                for use in (False, True):
+                    out = tmp/f'{use}.zip'
+                    runtime.runtime(**args, output=out, tools='c'*40, policy_handoff=use)
+                    with ZipFile(out) as bundle:
+                        self.assertEqual('AOE2_BOT/'+policy in bundle.namelist(), use)
+                        self.assertTrue(all('AOE2_BOT/'+k in bundle.namelist() for k in runtime.TOOLS))
+
 
 @SIM
 @unittest.skipUnless(find_spec('torch'), 'torch unavailable')
