@@ -24,6 +24,8 @@ import zlib
 
 from training.loop import games, league, shards, strata
 from training.loop.archive import read
+from training.loop.branches import consistent
+from training.loop.evaluation import q_coverage
 from training.loop.protocol import OUTCOMES, digest, require
 from training.loop.rewards import terminal
 
@@ -63,6 +65,23 @@ def _unresolved(task, audit):
     return audit['censored'] if task == 'q' else audit['target'] == 'unresolved'
 
 
+def _check_endings(chunks, known, split):
+    """Stored branch endings against each other and against their own parent game."""
+    trials = []
+    for c in chunks:
+        branches = [dict(t, seat=a['seat']) for a in c['audits']
+                    if a.get('seat') is not None for t in a['attempts']]
+        s = known[c['match']]
+        parent = [dict(final=s['hash'], seat=s['job'][seat], target=s[side]['target'], action='parent')
+                  for seat, side in (('seat', 'subject'), ('against', 'opponent'))]
+        consistent(branches+parent)
+        trials += branches
+        cover = q_coverage(c['audits'], split)
+        require(cover['status'] != 'complete' or cover['total']['labels'] == c['stats']['samples'],
+                'index labels disagree with its attempts')
+    consistent(trials)
+
+
 def _check_results(frozen, split):
     plan = frozen['plan']
     jobs = list(games.schedule(plan['cases'], frozen['openings'][split], [plan['teach']], plan['known'],
@@ -92,6 +111,8 @@ def _check_index(frozen, split, task, results):
                     and sum(_unresolved(task, a) for a in audits) == c['stats']['censored']
                     and (task == 'q' or audits[0]['target'] == summary['subject']['target']),
                     'index disagrees with its games')
+        if task == 'q':
+            _check_endings(chunks, known, split)
     return check
 
 
@@ -187,6 +208,15 @@ def _contrasts(results, index):
                         for k, v in sorted(layers.items())})
 
 
+def _coverage(split, status, index):
+    """All recorded trials of one partition. Unreadable history stays unknown."""
+    done = status == 'complete'
+    out = q_coverage([a for c in index['chunks'] for a in c['audits']] if done else None, split)
+    return dict(out, status=out['status'] if done else status,
+                games=len(index['chunks'])+len(index['untriggered']) if done else None,
+                untriggered_games=len(index['untriggered']) if done else None)
+
+
 def _blocks(task, split, counts, limits):
     """Mirror the order of the frozen admission checks for one partition."""
     if task == 'q' and not counts['episodes']:
@@ -268,6 +298,8 @@ def report(home):
         heads[task] = dict(status=status, missing=[s for s, v in state.items() if v[0] == 'missing'],
                            blocked_by=blocked, not_advised=against, warnings=warnings,
                            limits=limits, splits=facts)
+        if task == 'q':
+            heads[task]['coverage'] = {s: _coverage(s, *v) for s, v in state.items()}
     evidence = {s: {k: status for k, (status, _) in v.items()} for s, v in files.items()}
     states = {status for v in evidence.values() for status in v.values()}
     return dict(schema=SCHEMA, study=digest(frozen), name=plan['name'],

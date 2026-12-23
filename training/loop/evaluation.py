@@ -8,10 +8,11 @@ from itertools import groupby
 from statistics import fmean
 
 from . import contrast, data, metrics, response, value_strata
+from .branches import conflicts
 from .observation import FIELDS
 from .predict import Frozen, softmax
 from .shards import batches, dataset_id
-from .protocol import OUTCOMES, digest, require
+from .protocol import OUTCOMES, digest, fingerprint, require
 
 # Last visible frame only. Compare temporal features to a cheaper baseline.
 LINEAR = ('minutes', 'age', 'food', 'wood', 'gold', 'stone', 'pop', 'workers', 'army',
@@ -191,6 +192,122 @@ def policy_report(spec, held):
                 nontrivial_accuracy=hits/nontrivial if nontrivial else None)
 
 
+COVERAGE = ('starts', 'legal', 'attempted', 'natural', 'unresolved', 'contradictory',
+            'censored_groups', 'rejected_groups', 'labels')
+
+
+def _gap(a):
+    """Why an intervention audit cannot be counted, or None."""
+    trials, legal = a.get('attempts'), a.get('legal')
+    if not (isinstance(a.get('family'), str) and a['family'].strip() and fingerprint(a.get('start'))
+            and type(a.get('seat')) is int and a.get('split') is not None):
+        return 'no-identity'
+    if not (isinstance(legal, list) and legal and all(type(k) is int for k in legal)
+            and len(set(legal)) == len(legal)):
+        return 'no-legal-menu'
+    if not (isinstance(trials, list) and trials):
+        return 'no-attempts'
+    if len(trials) < 2 or a.get('count') != len(trials):
+        return 'incomplete-siblings'
+    if not all(fingerprint(t.get('final')) and type(t.get('stop')) is int for t in trials):
+        return 'no-terminal-evidence'
+    actions = [t.get('action') for t in trials]
+    if not (all(type(k) is int and k in legal for k in actions) and len(set(actions)) == len(actions)
+            and all(t.get('target') in OUTCOMES for t in trials)
+            and a.get('censored') is any(t['target'] == 'unresolved' for t in trials)):
+        return 'inconsistent-audit'
+    return None
+
+
+def q_coverage(audits, split):
+    """What was really tried in one partition, from every intervention audit.
+
+    Labels exist only where all siblings ended, so counting them hides censored
+    trials. Counts cover the auditable starts. A share is None as soon as a start
+    in its scope is unknown. legal and attempted count (start, action) pairs,
+    families counts independent openings. Reads audits only, never a model.
+    attempted = natural + unresolved + contradictory.
+    """
+    known, gaps, seen = [], [], set()
+    for a in audits or ():
+        require(a.get('split') in (None, split), 'mixed partitions')
+        key = (a.get('start'), a.get('seat'))
+        require(None in key or key not in seen, 'duplicate intervention audit')
+        seen.add(key)
+        reason = _gap(a)
+        if reason:
+            family = a.get('family')
+            gaps.append((reason, family if isinstance(family, str) and family.strip() else None))
+        else:
+            known.append(a)
+    # An incomplete group can still contradict a complete one.
+    recorded = [dict(t, start=a.get('start'), seat=a.get('seat')) for a in audits or ()
+                for t in a.get('attempts') or ()]
+    trials = [t for t in recorded if fingerprint(t.get('final')) and t.get('target') in OUTCOMES
+              and type(t['seat']) is int]
+    clashes = conflicts(trials)
+    rejected = {(t['start'], t['seat']) for _, _, batch in clashes for t in batch}
+
+    total, actions, families = Counter(), defaultdict(Counter), defaultdict(Counter)
+    openings = defaultdict(lambda: defaultdict(set))
+    for a in known:
+        family, tried = a['family'], {t['action']: t['target'] for t in a['attempts']}
+        bad = (a['start'], a['seat']) in rejected
+        lost = a['censored'] and not bad
+        group = dict(starts=1, censored_groups=int(lost), rejected_groups=int(bad))
+        total.update(group)
+        families[family].update(group)
+        for k in a['legal']:
+            point = dict(legal=1)
+            if k in tried:
+                ending = 'contradictory' if bad else 'unresolved' if tried[k] == 'unresolved' else 'natural'
+                point.update({'attempted': 1, ending: 1, 'labels': int(not bad and not lost)})
+                actions[k].update({n: group[n] for n in ('censored_groups', 'rejected_groups')})
+            actions[k].update(point, starts=1)
+            total.update(point)
+            families[family].update(point)
+            for name in ('legal', 'attempted', 'labels'):
+                if point.get(name):
+                    openings[k][name].add(family)
+
+    unknown = {f for _, f in gaps}
+    # A start of unknown origin could belong to any opening.
+    lone = None in unknown
+
+    def row(counts, complete):
+        if audits is None:
+            return dict.fromkeys((*COVERAGE, 'attempted_share'))
+        share = counts['attempted']/counts['legal'] if complete and counts['legal'] else None
+        return dict({k: counts[k] for k in COVERAGE}, attempted_share=share)
+
+    by_family = {f: row(families[f], not lone and f not in unknown)
+                 for f in sorted(set(families) | (unknown-{None}))}
+    shares = [r['attempted_share'] for r in by_family.values()]
+    status = ('missing' if audits is None else 'empty' if not audits else
+              'partial' if gaps else 'complete')
+    return dict(schema='ab.loop.coverage.v1', split=split, status=status,
+                recorded_starts=None if audits is None else len(known)+len(gaps),
+                unknown_starts=None if audits is None else len(gaps),
+                unknown_reasons=dict(sorted(Counter(r for r, _ in gaps).items())),
+                total=dict(row(total, not gaps), families=None if audits is None else len(families),
+                           labeled_families=None if audits is None else
+                           sum(c['labels'] > 0 for c in families.values()),
+                           # Each opening once, however many starts it produced.
+                           opening_mean_share=fmean(shares) if shares and None not in shares else None),
+                actions={str(k): dict(row(c, not gaps), **{n+'_families': len(openings[k][n])
+                                                           for n in ('legal', 'attempted', 'labels')})
+                         for k, c in sorted(actions.items())},
+                families=by_family,
+                consistency=dict(
+                    status=('conflict' if clashes else 'unknown' if gaps or not known else 'consistent'),
+                    trials=len(trials), unverified_trials=len(recorded)-len(trials),
+                    recordings=len({t['final'] for t in trials}),
+                    contradictory_starts=len(rejected),
+                    conflicts=[dict(reason=reason, final=final, trials=[
+                        {k: t.get(k) for k in ('start', 'seat', 'action', 'target', 'stop')} for t in batch])
+                        for reason, final, batch in clashes]))
+
+
 def q_report(spec, held, *, draws=2000):
     """The oracle sees the best *sampled* sibling, not its expected return."""
     counts = _check(held, 'q', ('dev', 'test'), spec)
@@ -234,10 +351,15 @@ def q_report(spec, held, *, draws=2000):
                 covered[name] += 1
                 comparisons[name].append(dict(family=r['family'], candidate=actual, baseline=values[k]))
     diagnosis = contrast.summarize(contrasts, held['audits'], draws=draws)
+    coverage = q_coverage(held['audits'], held['split'])
+    require(coverage['status'] == 'complete' and coverage['total']['labels'] == evaluated_total,
+            'labels and intervention audits disagree')
     return dict(counts=counts, model=digest(spec), dataset=dataset_id(held),
                 paired_starts=len(groups), choices_differ=separated, **diagnosis,
                 suboptimal_choices=sum(v > 0 for v in regrets),
-                sampled_actions=evaluated_total, legal_actions=legal_total, top_covered=dict(top_covered),
+                # These two describe labeled starts. coverage describes every recorded start.
+                sampled_actions=evaluated_total, legal_actions=legal_total, coverage=coverage,
+                top_covered=dict(top_covered),
                 resolved_only=_summarize(predictions) if predictions else None,
                 sample_regret=metrics.paired(oracle, draws=draws), covered=dict(covered),
                 gain={name: metrics.paired(pairs, draws=draws) for name, pairs in comparisons.items()})
