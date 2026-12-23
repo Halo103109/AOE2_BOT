@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from zlib import error as DeflateError
 
 from . import metrics
 from .protocol import OUTCOMES, digest, fingerprint, outcome, require
@@ -24,7 +25,7 @@ MIN_FAMILIES = 8
 GROUPS = ('opponent', 'case', 'matchup', 'side')
 # Diagnostic archive damage must not erase the already valid pooled report.
 _DAMAGE = (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError,
-           IndexError, OverflowError, RecursionError)
+           IndexError, OverflowError, RecursionError, DeflateError)
 
 
 @dataclass(frozen=True)

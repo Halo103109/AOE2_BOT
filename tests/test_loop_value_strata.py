@@ -458,6 +458,33 @@ class ExperimentTests(unittest.TestCase):
                 self.assertEqual({k: v for k, v in after.items() if k != 'strata'},
                                  {k: v for k, v in before.items() if k != 'strata'})
 
+    def test_invalid_deflate_payload_is_unknown_not_a_failed_pooled_report(self):
+        from zlib import error as DeflateError
+        # Valid gzip header, invalid compressed DEFLATE block (reserved type).
+        corrupt = b'\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\xff' + b'\x07' + b'\x00'*20
+        for kind, reason, mapped in (('recording', 'conflicting-recording', 1),
+                                     ('summary', 'conflicting-summary', 1),
+                                     ('schedule', 'invalid-schedule', 0),
+                                     ('results', 'invalid-results', 0)):
+            with self.subTest(kind=kind), TemporaryDirectory() as tmp:
+                ex = Stub(tmp)
+                actual = ex.publish('dev', openings=1)
+                ds = ex._dataset('dev', 'value')
+                before = ex._value_report(HALF, ds, PRIOR)
+                root = ex.home/'reference'/'dev'
+                folder = root/'games'/actual[0]['artifact'] if mapped else root
+                path = folder/(kind+'.json.gz')
+                path.write_bytes(corrupt)
+                with self.assertRaises(DeflateError):
+                    archive.read(path)
+                # Only the additional diagnosis on an already admitted dataset
+                # degrades. We do not bypass or relax dataset admission.
+                after = ex._value_report(HALF, ds, PRIOR)
+                self.assertEqual(after['strata']['mapping'],
+                                 dict(trajectories=2, mapped=mapped, unmapped={reason: 2-mapped}))
+                self.assertEqual({k: v for k, v in after.items() if k != 'strata'},
+                                 {k: v for k, v in before.items() if k != 'strata'})
+
     def test_current_partition_never_follows_a_recording_outside_it(self):
         actual = self.ex.publish('dev', openings=1)
         ds = self.ex._dataset('dev', 'value')
