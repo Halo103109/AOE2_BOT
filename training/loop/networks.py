@@ -80,6 +80,17 @@ class Networks(nn.Module):
                 require(bool(((y >= 0) & (y <= 1)).all()), 'invalid score')
                 pred = out['q'].gather(1, action[:, None]).squeeze(1)
                 terms = (pred-y).square()
+                # The Q loss must distinguish actions at a fixed start. Group
+                # members can land in different minibatches. Re-score all
+                # sampled siblings on this same state, leaving unsampled
+                # actions out of both means. Each term keeps its family weight.
+                if any('siblings' in r for r in batch):
+                    pick = torch.tensor([[i in r['siblings'] for i in range(width)] for r in batch],
+                                        device=device, dtype=torch.bool)
+                    require(bool(((pick.sum(1) >= 2) & ~(pick & ~mask).any(1)).all()),
+                            'bad sibling selection')
+                    center = (out['q']*pick).sum(1)/pick.sum(1)
+                    terms = terms + (pred-center-col('relative_score')).square()
                 if 'q_logits' in out:
                     labels = torch.tensor([OUTCOMES[:3].index(r['target']) for r in batch], device=device)
                     logits = out['q_logits'][torch.arange(len(batch), device=device), action]

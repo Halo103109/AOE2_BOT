@@ -12,7 +12,7 @@ from math import isfinite
 from .observation import FIELDS
 from .protocol import digest, require
 
-VERSION = 'ab.loop.seat.v2'
+VERSION = 'ab.loop.seat.v3'
 GRID = 12
 RESOURCES = ('food', 'wood', 'gold', 'stone')
 LAGS = (1200, 600, 300, 120, 60, 30, 15, 0)  # seconds, in chronological order
@@ -162,7 +162,8 @@ TABLES = {
         {_four('cost',150)} {_four('cost_delta',100)} {_four('remaining',500)}
         visible_opponents:20 can_hit:20 threatened_by:20 outrange:20
         favorable_damage:20 hostile_min_range:10 affected_army:12 affected_workers:12
-        relevant_upgrades:5
+        relevant_upgrades:5 authorize_bows authorize_screens authorize_scouts
+        waiting_for_site immediate_line:4
     """, 'line stance target_kind verb item producer'),
 }
 SETS = tuple(k for k in TABLES if k not in ('context', 'history', 'options'))

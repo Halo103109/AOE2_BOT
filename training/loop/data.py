@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from math import isclose, isfinite
+from statistics import fmean
 
 from .actions import ACTIONS_ID
 from .branches import paired_labels
@@ -90,6 +91,7 @@ def episode(run, seat, task, *, behavior=None, imitation='rule', lam=.95, gamma=
                           teacher=audit['teacher'])
         if task == 'ppo':
             sample.update(action=row['action'], probability=row['probability'], behavior=behavior,
+                          distribution=list(row['outputs']['pi']),
                           value=values[i], advantage=adv[i], reward=rewards[i],
                           elapsed=times[i], **{'return': target[i]})
         samples.append(sample)
@@ -125,7 +127,11 @@ def dataset(task, *, episodes, reference, salt, engine, split, behavior=None):
             audit.update(match=group[0]['parent'], legal=[k for k, ok in enumerate(group[0]['mask']) if ok])
             audits.append(dict(audit, **reports[0], count=len(group),
                                attempts=[{k: r[k] for k in ATTEMPT} for r in group]))
-            rows.extend(dict(r, id=r['decision']) for r in labels)
+            if labels:
+                siblings = [v['action'] for v in labels]
+                mean = fmean(v['score'] for v in labels)
+                rows.extend(dict(r, id=r['decision'], siblings=siblings,
+                                 relative_score=r['score']-mean) for r in labels)
     else:
         for batch, audit in episodes:
             rows.extend(dict(r) for r in batch)
@@ -149,6 +155,10 @@ def _policy_targets(batch, audit, behavior):
     for r in rows:
         require(r['behavior'] == behavior and 0 < r['probability'] <= 1 and r['elapsed'] > 0
                 and isfinite(r['elapsed']), 'invalid behavior data')
+        p = r['distribution']
+        require(len(p) == len(r['mask']) and all(isfinite(v) and 0. <= v <= 1. and (ok or v == 0)
+                for v, ok in zip(p, r['mask'], strict=True)) and abs(sum(p)-1.) <= 1e-5
+                and isclose(p[r['action']], r['probability'], abs_tol=1e-8), 'invalid behavior distribution')
     rewards = [0.]*(len(rows)-1)+[2*terminal(audit['target'])-1]
     discounts = [audit['gamma']**(r['elapsed']/60.) for r in rows]
     adv, ret = gae(rewards, [r['value'] for r in rows]+[0.], discounts, lam=audit['lam'])
@@ -179,6 +189,10 @@ def _check_branches(a, batch):
     require(len(batch) == (0 if a['censored'] else a['count']), 'missing sibling')
     if batch:
         paired_labels(batch)
+        mean = fmean(r['score'] for r in batch)
+        choices = [r['action'] for r in batch]
+        require(all(r['siblings'] == choices and r['relative_score'] == r['score']-mean
+                    for r in batch), 'altered within-start comparison')
         first = batch[0]
         require(first['parent'] == a['match'] and first['continuation'] == a['continuation']
                 and first['tick'] == a['tick'] and first['state']['choices'] == a['legal']

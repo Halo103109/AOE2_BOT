@@ -96,9 +96,13 @@ class BoundaryTest(unittest.TestCase):
         restored = type(self.net).restore(self.weights)
         kl = _ppo_check(restored, ds['rows'], 'cpu', 4, origin=True)
         self.assertAlmostEqual(kl, 0., places=5)
+        before = ds['rows'][0]['probability']
         ds['rows'][0]['probability'] = .2
         with self.assertRaisesRegex(ValueError, 'sampling probabilities'):
             _ppo_check(restored, ds['rows'], 'cpu', 4, origin=True)
+        with self.assertRaisesRegex(ValueError, 'distribution'):
+            data.validate(ds)
+        ds['rows'][0]['probability'] = before
         ds['rows'][0]['reward'] = 9.
         with self.assertRaisesRegex(ValueError, 'targets changed'):
             data.validate(ds)

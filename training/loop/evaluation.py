@@ -7,7 +7,7 @@ from math import log, isfinite
 from itertools import groupby
 from statistics import fmean
 
-from . import data, metrics
+from . import contrast, data, metrics, response
 from .observation import FIELDS
 from .predict import Frozen, softmax
 from .shards import batches, dataset_id
@@ -141,7 +141,9 @@ def value_report(spec, held, ref, *, draws=2000):
 def policy_report(spec, held):
     counts = _check(held, 'clone', ('dev', 'test'), spec)
     vectors = _predict(spec, held)
-    mass = correct = loss = nontrivial = hits = 0.
+    mass = correct = loss = nontrivial = hits = delegated = sampled = 0.
+    strata = defaultdict(Counter)
+    families = defaultdict(set)
     for r, z in vectors:
         w, k = r['weight'], r['expert']
         pi = z['pi']
@@ -154,8 +156,28 @@ def policy_report(spec, held):
         if sum(r['mask']) > 1:
             nontrivial += w
             hits += w*(top == k)
+            delegated += w*(k == 0)
+            sampled += w*pi[k]
+            for group, active in (('override', k != 0), ('screen_switch', response.alternatives(r))):
+                if active:
+                    families[group].add(r['family'])
+                    stats = strata[group]
+                    stats['opportunities'] += 1
+                    stats['hits'] += w*(top == k)
+                    stats['mass'] += w
+                    stats['probability'] += w*pi[k]
+
+    def rates(group):
+        s = strata[group]
+        return dict(opportunities=s['opportunities'], families=len(families[group]),
+                    top_accuracy=s['hits']/s['mass'] if s['mass'] else None,
+                    expected_agreement=s['probability']/s['mass'] if s['mass'] else None)
+
     return dict(model=digest(spec), dataset=dataset_id(held), counts=counts,
                 accuracy=correct/mass, log_loss=loss/mass, nontrivial_fraction=nontrivial/mass,
+                override=rates('override'), screen_switch=rates('screen_switch'),
+                sampled_disagreement=1.-sampled/nontrivial if nontrivial else None,
+                always_base_accuracy=delegated/nontrivial if nontrivial else None,
                 nontrivial_accuracy=hits/nontrivial if nontrivial else None)
 
 
@@ -164,8 +186,7 @@ def q_report(spec, held, *, draws=2000):
     counts = _check(held, 'q', ('dev', 'test'), spec)
     scorer = Frozen(spec)
     groups, comparisons = set(), defaultdict(list)
-    informed = set()
-    menu_comparisons = defaultdict(list)
+    contrasts = []
     oracle, regrets = [], []
     covered, top_covered = Counter(), Counter()
     separated = legal_total = evaluated_total = 0
@@ -183,27 +204,18 @@ def q_report(spec, held, *, draws=2000):
         evaluated_total += len(values)
         if len(set(values.values())) > 1:
             separated += 1
-            informed.add(r['family'])
         proposals = {h: max(legal, key=lambda k: (scores[h][k], -k)) for h in ('q', 'pi')}
         for head, proposal in proposals.items():
             top_covered[head] += proposal in values
-        # A best-of-sampled comparison is useful diagnostically but can hide
-        # a bad full-menu recommendation. Bound an unplayed action by [0,1].
-        # Identical choices always tie, including when neither was simulated.
-        selected = proposals['q']
-        for name, other in [('base', 0), ('rule', r['expert']), ('suggested', r['suggested']),
-                            ('policy', proposals['pi'])]:
-            same = selected == other
-            low = 0. if same else values.get(selected, 0.) - values.get(other, 1.)
-            high = 0. if same else values.get(selected, 1.) - values.get(other, 0.)
-            menu_comparisons[name].append((r['family'], low, high))
+        contrasts.append((key, r['family'], values, r['mask'], scores['q'],
+                          dict(base=0, rule=r['expert'], suggested=r['suggested'], policy=proposals['pi'])))
         if 'q_wdl' in scores:
             for child in batch:
                 probabilities = scores['q_wdl'][child['action']]
                 predictions.append(dict(family=r['family'], probs=[*probabilities, 0.],
                                         target=child['target'], weight=child['weight']))
-        key = max(values, key=lambda k: (scores['q'][k], -k))
-        actual = values[key]
+        top, _ = contrast._first(scores['q'], values)
+        actual = fmean(values[k] for k in top)
         oracle.append(dict(family=r['family'], candidate=best, baseline=actual))
         regrets.append(best-actual)
         for name, k in [('base', 0), ('rule', r['expert']), ('suggested', r['suggested']),
@@ -211,14 +223,9 @@ def q_report(spec, held, *, draws=2000):
             if k in values:
                 covered[name] += 1
                 comparisons[name].append(dict(family=r['family'], candidate=actual, baseline=values[k]))
-    def interval(pairs, column):
-        return metrics.paired([dict(family=t[0], candidate=t[column], baseline=0.) for t in pairs],
-                              draws=draws)
-
+    diagnosis = contrast.summarize(contrasts, held['audits'], draws=draws)
     return dict(counts=counts, model=digest(spec), dataset=dataset_id(held),
-                paired_starts=len(groups), choices_differ=separated, informative_families=len(informed),
-                menu_gain={name: dict(pessimistic=interval(pairs, 1), optimistic=interval(pairs, 2))
-                           for name, pairs in menu_comparisons.items()},
+                paired_starts=len(groups), choices_differ=separated, **diagnosis,
                 suboptimal_choices=sum(v > 0 for v in regrets),
                 sampled_actions=evaluated_total, legal_actions=legal_total, top_covered=dict(top_covered),
                 resolved_only=_summarize(predictions) if predictions else None,

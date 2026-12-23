@@ -71,15 +71,17 @@ class Study:
                             book=digest(openings(self.book)))
         self.entries = builtin() if entries is None else deepcopy(entries)
         opts = p['settings']
-        require(set(opts)-{'extras'} == {'period', 'scope', 'tactics', 'reserve', 'economy_s', 'probes',
+        switch = opts.get('screen_probe', False)
+        require(set(opts)-{'extras', 'screen_probe'} == {'period', 'scope', 'tactics', 'reserve', 'economy_s', 'probes',
                               'alternatives', 'gamma', 'lam'} and type(opts['period']) is int
                 and opts['period'] > 0 and type(opts['economy_s']) is int and opts['economy_s'] > 0
                 and opts['scope'] in ('order', 'period') and type(opts['tactics']) is bool
                 and len(opts['reserve']) == 4 and all(type(v) is int and v >= 0 for v in opts['reserve'])
-                and 0 < opts['gamma'] <= 1 and 0 <= opts['lam'] <= 1 and opts['probes']
+                and 0 < opts['gamma'] <= 1 and 0 <= opts['lam'] <= 1
+                and type(switch) is bool and (opts['probes'] or switch)
                 and all(type(t) is int and t >= 0 for t in opts['probes'])
                 and opts['probes'] == sorted(set(opts['probes']))
-                and type(opts['alternatives']) is int and opts['alternatives'] >= 3,
+                and type(opts['alternatives']) is int and opts['alternatives'] >= (5 if switch else 3),
                 'invalid decision settings')
         require(0 <= p['max_ece'] <= 1 and all(p['families'][k] >= self.limits.min_families
                 for k in ('qualify', 'assessment', 'league')), 'insufficient gate budget')
@@ -101,6 +103,7 @@ class Study:
         require(rule in self.entries and self.entries[rule]['origin'] == 'visible-rule',
                 'a checkpoint demonstrator still needs a visible rule control')
         self.comparators = list(dict.fromkeys(['base', rule, p['teach']]))
+        self.rule = rule
         for n in self.comparators:
             info = self.entries[n]
             require(info['strategy'] == self.strategy and info['controller'].get('bottom') in
@@ -190,8 +193,11 @@ class Study:
         return opponents
 
     def audit_jobs(self, step):
+        subjects = ['candidate', 'behavior', *self.comparators]
+        if step > 1:
+            subjects.append('imitation')
         return list(games.schedule(self.config['cases'], self.seeds[f'audit-{step}'],
-                    ['candidate', 'behavior', 'base'], self.config['known'], salt=self.config['salt'],
+                    subjects, self.config['known'], salt=self.config['salt'],
                     split='dev', stage='audit'))
 
     def policy_jobs(self, step):
@@ -203,7 +209,8 @@ class Study:
         p = self.config
         stages = {k: len(self.reference_jobs(k)) for k in ('train', 'calibration', 'dev', 'test')}
         settings = p['settings']
-        forks = (stages['train']+stages['dev']+stages['test'])*len(settings['probes'])*settings['alternatives']
+        triggers = len(settings['probes']) + int(settings.get('screen_probe', False))
+        forks = (stages['train']+stages['dev']+stages['test'])*triggers*settings['alternatives']
         rounds = range(1, p['policy']['updates']+1)
         stages.update(qualification=len(self.qualification_jobs()), league=len(self.league_jobs()),
                       ppo=sum(len(self.policy_jobs(i)) for i in rounds),
@@ -216,4 +223,5 @@ class Study:
                     schedule=stages, max_full_games=sum(stages.values()), max_continuations=forks,
                     cases=cases, authority=self.authority, controls=self.controls(),
                     learning=p['learner'], limits=asdict(self.limits), representation=inventory(),
-                    intervention_probes=p['settings']['probes'], status='configuration-only')
+                    intervention_probes=settings['probes'], screen_probe=settings.get('screen_probe', False),
+                    status='configuration-only')

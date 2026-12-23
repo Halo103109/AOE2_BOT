@@ -5,11 +5,11 @@ from collections import Counter
 from itertools import product
 from random import Random
 
-from .actions import PRODUCTION
+from . import response
 from .representation import TABLES
 from .branches import intervene
 from .data import dataset, episode
-from .observation import FIELDS
+from .observation import FIELDS, SCREENS
 from .pool import name_ok
 from .protocol import digest, require
 from .runner import Runner
@@ -108,14 +108,18 @@ def _situations(trace):
             seen.add('attack')
             if had_pressure and not feat['home_pressure']:
                 seen.add('reengage')
-        free = any(ok and PRODUCTION[i] not in ('base', 'bank')
-                   for i, ok in enumerate(r['mask'][:len(PRODUCTION)]))
+        free = _can_produce(r)
         streak = streak+1 if free else 0
         if streak >= 2 and (theirs or not ours):
             seen.add('idle')
         if free and not feat['home_pressure'] and ours >= max(6, 2*theirs):
             seen.add('spam')
     return sorted(seen)
+
+
+def _can_produce(r):
+    col = TABLES['options'].columns.index('immediate_line')
+    return any(values[col] > 0 for values, _ in r['state']['tables']['options'])
 
 
 def _outcomes(run, seat):
@@ -137,13 +141,13 @@ def _outcomes(run, seat):
                 for order, receipt in zip(r['issued'], r['receipts'], strict=True) if receipt['accepted']]
     production = [[j['paid'], j['actor'], j['item'], j['verb'], j['cost']]
                   for j in assigned if j['paid'] is not None]
-    column = TABLES['options'].columns.index('military')
-    free = [r for r in trace if any(v[column] > 0 for v, _ in r['state']['tables']['options'])]
+    free = [r for r in trace if _can_produce(r)]
     return dict(target=run.label(seat) if run.session.done else None,
                 workers=workers, delivered=deliveries, income=sum(deliveries),
                 age=info['age'], military=troops, losses=info['loss_value'], hp_value=info['hp_value'],
                 produced=info['produced'], lost=info['lost'], decisions=len(trace),
                 opportunities=len(free), changes=sum(r['action'] != 0 for r in trace),
+                screen_response=response.execution(trace, assigned),
                 accepted_trace=digest(accepted), paid_trace=digest(production),
                 actions=dict(Counter(str(r['action']) for r in trace)),
                 refused=sum(not j['accepted'] for j in jobs),
@@ -154,21 +158,27 @@ def _outcomes(run, seat):
                 no_production=bool(free and not troops))
 
 
-def _alternatives(preview, n, seed):
+def _alternatives(preview, n, seed, priority=()):
     legal = [i for i, x in enumerate(preview['mask']) if x]
     Random(digest([seed, preview['tick'], preview['seat']])).shuffle(legal)
     # Include ordinary play, the visible rule and base whenever the budget allows.
-    return list(dict.fromkeys([preview['suggested'], preview['expert'], 0]+legal))[:n]
+    return list(dict.fromkeys([preview['suggested'], preview['expert'], 0, *priority]+legal))[:n]
+
+
+def _screen_contact(view):
+    friendly = set(view.allies) | {view.owner}
+    return sum(u.kind in SCREENS and u.owner not in friendly for u in view.visible) >= 3
 
 
 def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0, rules=None, book=None,
-         source='sim', gamma=1., lam=.95, economy_s=900):
+         source='sim', gamma=1., lam=.95, economy_s=900, screen_probe=False):
     """Execute one frozen job. Start each requested branch before the observed action."""
     require(not tasks or source != 'diagnostic', 'diagnostics cannot produce datasets')
     require(not set(tasks)-{'value', 'q', 'clone', 'ppo'} and
             ('ppo' not in tasks or tuple(tasks) == ('ppo',)), 'incompatible recording jobs')
-    require('q' not in tasks or (type(alternatives) is int and alternatives >= 2
-            and probes and list(probes) == sorted(set(probes))
+    require('q' not in tasks or (type(alternatives) is int and type(screen_probe) is bool
+            and alternatives >= (5 if screen_probe else 2)
+            and (probes or screen_probe) and list(probes) == sorted(set(probes))
             and all(type(t) is int and t >= 0 for t in probes)), 'invalid branch budget')
     seat = job['seat']
     run, bindings = setup(pool, job, sample='ppo' in tasks, period=period, stream=stream,
@@ -177,19 +187,28 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
     economy = None
     require(type(economy_s) is int and economy_s > 0, 'invalid economic audit clock')
     points = list(probes) if 'q' in tasks else []
+    seek_switch = 'q' in tasks and screen_probe
     while not run.session.done:
         s = run.session
-        if points and s.time >= points[0] and seat in s.active and s.tick >= run.next_tick[seat]:
-            desired = points.pop(0)
-            peek = run.preview(seat)
-            choices = _alternatives(peek, alternatives, run.seed)
-            item = dict(requested=desired, tick=s.tick, choices=choices, status='no-alternative')
+        ready = seat in s.active and s.tick >= run.next_tick[seat]
+        timed = ready and points and s.time >= points[0]
+        contact = ready and seek_switch and _screen_contact(s.observe(seat))
+        peek = run.preview(seat) if timed or contact else None
+        switch = response.alternatives(peek) if contact else ()
+        if timed or switch:
+            desired = points.pop(0) if timed else None
+            choices = _alternatives(peek, alternatives, run.seed, switch)
+            item = dict(requested=desired, tick=s.tick, choices=choices, status='no-alternative',
+                        trigger='screen-switch' if switch else 'clock')
+            if switch:
+                seek_switch = False
             if len(choices) >= 2:
                 start = run.snapshot()
                 # Reconstruct once from disk-compatible data before trusting a
                 # physical fork. A stateful controller must give the same menu.
                 other = Runner.restore(start, bindings, expected=start['sha256'], engine=pool.engine)
                 require(other.preview(seat) == peek, 'inconsistent continuation')
+                del other
                 batch = intervene(run, seat, choices)
                 item.update(status='branched', start=start['sha256'], tape_frames=len(run.tape))
                 branch_groups.append(batch)
@@ -202,6 +221,8 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
             economy = dict(second=s.time, **{k: economic[k] for k in (
                 'workers', 'income', 'military', 'losses', 'age', 'opportunities', 'completed')})
     status.extend(dict(requested=t, status='not-reached') for t in points)
+    if seek_switch:
+        status.append(dict(requested=None, trigger='screen-switch', status='not-reached'))
     for task in tasks:
         if task == 'q':
             inputs[task] = branch_groups

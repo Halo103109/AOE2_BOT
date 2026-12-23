@@ -1,0 +1,451 @@
+{
+  "calibrated": false,
+  "cases": {
+    "bow_tower": {
+      "AB-NetK0": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 12,
+        "ram_detected": null,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:expanded-bounds",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      },
+      "AB-NetK1": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 11,
+        "ram_detected": 0,
+        "report": {
+          "goalx": 1000,
+          "goaly": 1250,
+          "group": 6,
+          "gx": 1850,
+          "gy": 1250,
+          "kind": "contact",
+          "n": 1,
+          "offset": 0,
+          "ram": 0,
+          "reason": 1,
+          "seat": 1,
+          "seconds": 8,
+          "serial": 1,
+          "skirms": 0,
+          "spears": 0,
+          "target_id": -1,
+          "tower_distance": 300,
+          "tower_id": 3,
+          "tower_range": 800,
+          "under": 0,
+          "unit": 4,
+          "upgrade": 24
+        },
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:tasks-or-attacker-unknown",
+          "contact:under-attack-window",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:public-path",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      }
+    },
+    "engaged_ram": {
+      "AB-NetK0": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 9,
+        "ram_detected": null,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:expanded-bounds",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 302,
+        "verb": "move"
+      },
+      "AB-NetK1": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 9,
+        "ram_detected": 1,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:tasks-or-attacker-unknown",
+          "contact:under-attack-window",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:expanded-bounds",
+          "point:unchecked-search-center",
+          "unavailable:object:1258"
+        ],
+        "target_hp_lost": 302,
+        "verb": "move"
+      }
+    },
+    "guarded_ram": {
+      "AB-NetK0": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 9,
+        "ram_detected": null,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:expanded-bounds",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 302,
+        "verb": "move"
+      },
+      "AB-NetK1": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 8,
+        "ram_detected": 1,
+        "report": {
+          "goalx": 1000,
+          "goaly": 1250,
+          "group": 6,
+          "gx": 1850,
+          "gy": 1250,
+          "kind": "contact",
+          "n": 1,
+          "offset": 0,
+          "ram": 1,
+          "reason": 3,
+          "seat": 1,
+          "seconds": 8,
+          "serial": 1,
+          "skirms": 0,
+          "spears": 1,
+          "target_id": -1,
+          "tower_distance": 300,
+          "tower_id": 4,
+          "tower_range": 800,
+          "under": 0,
+          "unit": 38,
+          "upgrade": 38
+        },
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:tasks-or-attacker-unknown",
+          "contact:under-attack-window",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:public-path",
+          "point:unchecked-search-center",
+          "unavailable:object:1258"
+        ],
+        "target_hp_lost": 302,
+        "verb": "move"
+      }
+    },
+    "no_ram": {
+      "AB-NetK0": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 9,
+        "ram_detected": null,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:expanded-bounds",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      },
+      "AB-NetK1": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 8,
+        "ram_detected": 0,
+        "report": {
+          "goalx": 1000,
+          "goaly": 1250,
+          "group": 6,
+          "gx": 1850,
+          "gy": 1250,
+          "kind": "contact",
+          "n": 1,
+          "offset": 0,
+          "ram": 0,
+          "reason": 2,
+          "seat": 1,
+          "seconds": 8,
+          "serial": 1,
+          "skirms": 0,
+          "spears": 0,
+          "target_id": -1,
+          "tower_distance": 300,
+          "tower_id": 3,
+          "tower_range": 800,
+          "under": 0,
+          "unit": 38,
+          "upgrade": 38
+        },
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:tasks-or-attacker-unknown",
+          "contact:under-attack-window",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:public-path",
+          "point:unchecked-search-center",
+          "unavailable:object:1258"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      }
+    },
+    "passing_ram": {
+      "AB-NetK0": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 9,
+        "ram_detected": null,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:expanded-bounds",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      },
+      "AB-NetK1": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": 8,
+        "ram_detected": 0,
+        "report": {
+          "goalx": 1000,
+          "goaly": 1250,
+          "group": 6,
+          "gx": 1850,
+          "gy": 1250,
+          "kind": "contact",
+          "n": 1,
+          "offset": 0,
+          "ram": 0,
+          "reason": 2,
+          "seat": 1,
+          "seconds": 8,
+          "serial": 1,
+          "skirms": 0,
+          "spears": 0,
+          "target_id": -1,
+          "tower_distance": 300,
+          "tower_id": 4,
+          "tower_range": 800,
+          "under": 0,
+          "unit": 38,
+          "upgrade": 38
+        },
+        "stance": 3,
+        "tags": [
+          "contact:base-stats",
+          "contact:tasks-or-attacker-unknown",
+          "contact:under-attack-window",
+          "contact:unknown-activity",
+          "movement:destination",
+          "order:formation-unmodeled",
+          "point:public-path",
+          "point:unchecked-search-center",
+          "unavailable:object:1258"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      }
+    },
+    "under_fire": {
+      "AB-NetK0": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": null,
+        "ram_detected": null,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:assume-ready",
+          "contact:base-stats",
+          "contact:unknown-posture",
+          "movement:destination",
+          "object:unknown-language-id",
+          "order:formation-unmodeled",
+          "point:expanded-bounds",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      },
+      "AB-NetK1": {
+        "accepted": 2,
+        "actor_hp_lost": 8,
+        "exit_tick": null,
+        "ram_detected": 0,
+        "report": {
+          "goalx": 1850,
+          "goaly": 1550,
+          "group": 6,
+          "gx": 1850,
+          "gy": 1250,
+          "kind": "contact",
+          "n": 1,
+          "offset": 0,
+          "ram": 0,
+          "reason": 5,
+          "seat": 1,
+          "seconds": 9,
+          "serial": 1,
+          "skirms": 0,
+          "spears": 0,
+          "target_id": 3,
+          "tower_distance": 65535,
+          "tower_id": -1,
+          "tower_range": 0,
+          "under": 1,
+          "unit": 4,
+          "upgrade": 24
+        },
+        "stance": 2,
+        "tags": [
+          "contact:assume-ready",
+          "contact:base-stats",
+          "contact:tasks-or-attacker-unknown",
+          "contact:under-attack-window",
+          "contact:unknown-posture",
+          "movement:destination",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 15,
+        "verb": "attack"
+      }
+    },
+    "worker": {
+      "AB-NetK0": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": null,
+        "ram_detected": null,
+        "report": null,
+        "stance": 3,
+        "tags": [
+          "contact:assume-ready",
+          "contact:base-stats",
+          "contact:unknown-posture",
+          "movement:destination",
+          "object:unknown-language-id",
+          "order:formation-unmodeled",
+          "point:unchecked-search-center",
+          "unavailable:object:0"
+        ],
+        "target_hp_lost": 0,
+        "verb": "move"
+      },
+      "AB-NetK1": {
+        "accepted": 2,
+        "actor_hp_lost": 0,
+        "exit_tick": null,
+        "ram_detected": 0,
+        "report": {
+          "goalx": 1850,
+          "goaly": 1550,
+          "group": 6,
+          "gx": 1850,
+          "gy": 1250,
+          "kind": "contact",
+          "n": 1,
+          "offset": 0,
+          "ram": 0,
+          "reason": 6,
+          "seat": 1,
+          "seconds": 8,
+          "serial": 1,
+          "skirms": 0,
+          "spears": 0,
+          "target_id": 3,
+          "tower_distance": 65535,
+          "tower_id": -1,
+          "tower_range": 0,
+          "under": 0,
+          "unit": 4,
+          "upgrade": 24
+        },
+        "stance": 2,
+        "tags": [
+          "contact:assume-ready",
+          "contact:base-stats",
+          "contact:tasks-or-attacker-unknown",
+          "contact:under-attack-window",
+          "contact:unknown-posture",
+          "movement:destination",
+          "point:unchecked-search-center"
+        ],
+        "target_hp_lost": 15,
+        "verb": "attack"
+      }
+    }
+  },
+  "hz": 2,
+  "index": "e61e075a355c90169131b35cc3b5aec1562bd76d197c0bfee6a46f5356a623f7",
+  "isolated": true,
+  "rules": "02d7d0dd0c1b8c9a21fe63f88185b1c8cf659e550277a1bf2e76cb50d5c27c82",
+  "schema": "ab.host.contact.v1",
+  "scripts": {
+    "AB-NetK0": "23c4e79f5ace4eada963686dbffdcbf6c4ff8ee6e965edd45f76aaa7310b2bde",
+    "AB-NetK1": "00b366eb706fc06ae57eb3b1f3f2959be02ed4c6f9dc72da29799b10a0bd5b09"
+  },
+  "seed": 11,
+  "settings": "968c94ec03af646453f115ac499a9cc805858666c8ff1f5fd7be9d0451fae0a3",
+  "states": {
+    "bow_tower": "0906146eeb8731e7d0b0210be3bc9e31493a0a57fff83c942bba7d343ec21032",
+    "engaged_ram": "71884adb471d272b38a528dd3e58ca2d09d308ae3b4b9fbeea5c2db3cbeb7e72",
+    "guarded_ram": "59d5bc254014cb81218a652a5e9e492d4192a96b6c3413caa7313179a9f19136",
+    "no_ram": "e927ab00fb8e0117dc0997605bb9a8087dd3bcd10c7aa218aefb0807782c5199",
+    "passing_ram": "bf68d34853b46a8f25cc131eced3304249dc2000f635431c96513c8a70ca0d85",
+    "under_fire": "2771341f98cd25d74e2ece8702099a9600326abb66043807303562c55ac2db66",
+    "worker": "6b1f8fdbba0cc86d45d6b73769f67aa24ecbe619249f0cae2d03a9c7fe3c64a6"
+  },
+  "ticks": 15,
+  "training_eligible": false
+}

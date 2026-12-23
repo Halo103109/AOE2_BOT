@@ -49,7 +49,9 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(plan['max_full_games'], sum(plan['schedule'].values()))
         self.assertEqual(plan['max_continuations'], 7776)
         self.assertEqual(plan['schedule']['audit'], sum(len(a.audit_jobs(i)) for i in range(1, 9)))
-        self.assertEqual({j['subject'] for j in a.audit_jobs(1)}, {'candidate', 'behavior', 'base'})
+        controls = {'candidate', 'behavior', 'base', 'rule'}
+        self.assertEqual({j['subject'] for j in a.audit_jobs(1)}, controls)
+        self.assertEqual({j['subject'] for j in a.audit_jobs(2)}, controls | {'imitation'})
         self.assertEqual({j['opponent'] for j in a.policy_jobs(4)},
                          {*p['known'], 'behavior', 'imitation', 'historical'})
         with tempfile.TemporaryDirectory() as path:
@@ -180,13 +182,15 @@ class PersistenceTest(unittest.TestCase):
             held[task] = dict(model=k, counts=dict(source='sim-branch' if task == 'q' else 'sim',
                               families=64, episodes=64, censored=0))
         held['value'].update(scores={'v': {'win_ece': .01}}, beats_both=True)
-        held['q'].update(choices_differ=40, informative_families=35,
+        held['q'].update(choices_differ=40, informative_families=35, uniform_gain=dict(families=35, low=.01),
                          menu_gain={b: dict(pessimistic=dict(families=64, low=0.)) for b in ('base', 'rule')},
                          gain={b: dict(families=64, low=.01) for b in ('base', 'rule')})
         held['clone'].update(nontrivial_fraction=.2)
         def gate():
             return readiness(model, league, held, max_ece=.05, min_families=32)
         self.assertTrue(gate()['eligible'])
+        held['q']['uniform_gain']['low'] = 0.
+        self.assertIn('unproven-action-ranking', gate()['reasons'])
         held['q']['menu_gain']['base']['pessimistic']['low'] = -.2
         self.assertIn('unproven-full-menu/base', gate()['reasons'])
         held['q']['informative_families'] = 1

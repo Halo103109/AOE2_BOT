@@ -42,6 +42,9 @@ def readiness(model, league, evaluation, *, max_ece, min_families):
         reasons.append('indistinguishable-outcomes')
     if evaluation['q'].get('informative_families', 0) < min_families:
         reasons.append('insufficient-action-contrasts')
+    discrimination = evaluation['q'].get('uniform_gain')
+    if not discrimination or discrimination['families'] < min_families or discrimination['low'] <= 0:
+        reasons.append('unproven-action-ranking')
     for name in ('base', 'rule'):
         comparison = evaluation['q']['gain'].get(name)
         if not comparison or comparison['families'] < min_families or comparison['low'] < 0:
