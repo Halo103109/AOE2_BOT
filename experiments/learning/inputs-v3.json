@@ -1,0 +1,362 @@
+{
+  "build": {
+    "loop": "42a7ee5a76ae7658c97411deacb127158f63b2fc4a409dd72c77ce61bbba5a38",
+    "sim": "33b1680572bb3ec573e15456ed8a86e1e396bc1bca8908bd142763d0e9ca793a"
+  },
+  "catalog": {
+    "attempted": 285,
+    "blocked": {
+      "duplicate-or-outdated-tech": 3,
+      "equivalent": 4,
+      "not-trainable-or-population": 26,
+      "unavailable": 102
+    },
+    "effects": 1861,
+    "entities": 274,
+    "extra_legal": {
+      "research": 67,
+      "train": 47
+    },
+    "legal": 150,
+    "matchups": 15618,
+    "paired_permutation": true,
+    "seed": 2,
+    "width": 64
+  },
+  "changes": {
+    "alliance": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": true,
+      "structured": true
+    },
+    "approach_direction": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "coast": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "construction": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "cooldown": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "decision_period": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "enemy_tower": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": true,
+      "structured": true
+    },
+    "food": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": true,
+      "structured": true
+    },
+    "inventory": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "node_age": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "node_depleted": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "order": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "position": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "prior_contact": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": true,
+      "structured": true
+    },
+    "prior_fleet_location": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "public_modules": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "queue": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": true,
+      "structured": true
+    },
+    "tech": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": true,
+      "structured": true
+    },
+    "transport": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "troop_ownership": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "unresearched_bonus": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "worker_capacity": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    },
+    "wounded": {
+      "changed_output": {
+        "pi": true,
+        "q_wdl": true,
+        "v": true
+      },
+      "small": false,
+      "structured": true
+    }
+  },
+  "civilizations": 56,
+  "counts_by_age": {
+    "1": 56,
+    "2": 56,
+    "3": 56,
+    "4": 56
+  },
+  "distinct_observations": 224,
+  "fixture": "hand-authored-view",
+  "forward_config": {
+    "device": "cpu",
+    "seed": 2,
+    "torch": "2.8.0+cpu",
+    "width": 16
+  },
+  "forward_only": 224,
+  "layout": {
+    "history_seconds": [
+      1200,
+      600,
+      300,
+      120,
+      60,
+      30,
+      15,
+      0
+    ],
+    "map": [
+      50,
+      12,
+      12
+    ],
+    "schema": "51cde92a84a41b5a7d66d214a536b57e0cb2851808ae5ad33ff5f458237baea8",
+    "tables": {
+      "context": [
+        103,
+        5
+      ],
+      "dependencies": [
+        12,
+        3
+      ],
+      "economy": [
+        4,
+        2
+      ],
+      "effects": [
+        12,
+        6
+      ],
+      "entities": [
+        76,
+        7
+      ],
+      "history": [
+        80,
+        2
+      ],
+      "jobs": [
+        14,
+        2
+      ],
+      "lines": [
+        54,
+        5
+      ],
+      "matchups": [
+        33,
+        2
+      ],
+      "modifiers": [
+        2,
+        3
+      ],
+      "nodes": [
+        13,
+        2
+      ],
+      "objectives": [
+        13,
+        2
+      ],
+      "options": [
+        68,
+        6
+      ],
+      "seats": [
+        24,
+        2
+      ],
+      "technology": [
+        17,
+        2
+      ]
+    }
+  },
+  "legal_count_distribution": {
+    "31": 18,
+    "39": 72,
+    "40": 78,
+    "9": 56
+  },
+  "local_handle_invariant": true,
+  "matches": 0,
+  "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+  "schema": "ab.loop.input-audit.v1",
+  "stress": {
+    "eight-solo-visible": {
+      "actions": 36,
+      "entities": 1600,
+      "seats": 8
+    },
+    "one-versus-two": {
+      "actions": 36,
+      "entities": 72,
+      "seats": 3
+    },
+    "two-versus-two": {
+      "actions": 36,
+      "entities": 128,
+      "seats": 4
+    }
+  },
+  "stress_forward_only": 3,
+  "technologies": 108,
+  "types": 137,
+  "updates": 0
+}

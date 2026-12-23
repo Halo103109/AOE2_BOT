@@ -21,7 +21,16 @@ from .shards import batches, dataset_id
 from .protocol import digest, fingerprint, require
 
 PART = dict(clone='actor', ppo='actor', value='reference', q='intervention')
-CHECKPOINT = 'ab.loop.fit.v1'
+CHECKPOINT = 'ab.loop.fit.v2'
+
+
+class InsufficientSupport(ValueError):
+    """Valid records, but the requested estimator cannot learn from them."""
+
+
+def _support(ok, message):
+    if not ok:
+        raise InsufficientSupport(message)
 
 
 @dataclass(frozen=True)
@@ -105,7 +114,7 @@ def _normalized(rows):
 
 
 def _ppo_check(net, rows, device, size, *, origin):
-    """Check old propensities before any update and monitor sampled forward KL."""
+    """Check all propensities. Forced moves never dilute the decision KL."""
     estimates = mass = 0.
     with torch.no_grad():
         for b in batches(rows, size):
@@ -114,14 +123,19 @@ def _ppo_check(net, rows, device, size, *, origin):
                 return torch.tensor([r[name] for r in b], device=device, dtype=dtype)
 
             out = net.outputs(b, 'ppo')
-            new = out['logits'].log_softmax(-1).gather(1, col('action', torch.long)[:, None]).squeeze(1)
+            logp = out['logits'].log_softmax(-1)
+            new = logp.gather(1, col('action', torch.long)[:, None]).squeeze(1)
             log_ratio = new-col('probability').log()
+            before = torch.tensor([r['distribution']+[0.]*(logp.size(1)-len(r['distribution'])) for r in b],
+                                  dtype=logp.dtype, device=device)
             if origin:
                 require(bool((log_ratio.abs() <= 1.e-4).all())
+                        and torch.allclose(logp.exp(), before, atol=1.e-5, rtol=1.e-5)
                         and torch.allclose(out['critic'], col('value'), atol=1.e-5, rtol=1.e-5),
                         'behavior does not reproduce sampling probabilities or critic')
-            w = col('weight')
-            estimates += ((log_ratio.exp()-1-log_ratio)*w).sum().item()
+            w = col('weight') * torch.isfinite(logp).sum(1).gt(1)
+            kl = torch.where(before > 0., before*(before.log()-logp), 0.).sum(1)
+            estimates += (kl*w).sum().item()
             mass += w.sum().item()
     require(mass > 0 and isfinite(estimates), 'invalid policy shift')
     return max(0., estimates/mass)
@@ -138,10 +152,10 @@ def prepare(data, settings, initial=None):
     """Validate the training boundary. Does not allocate an optimizer or fit."""
     counts = validate_data(data, for_fit=True)
     task = data['task']
-    require(counts['families'] >= settings.min_families, 'too few independent openings')
+    _support(counts['families'] >= settings.min_families, 'too few independent openings')
     # Imitation learns recorded orders, which exist whether or not the match
     # ended. Its censoring stays in counts. Every outcome label needs coverage.
-    require(task == 'clone' or counts['censored'] <= settings.max_censored*counts['episodes'],
+    _support(task == 'clone' or counts['censored'] <= settings.max_censored*counts['episodes'],
             'insufficient terminal coverage')
     if initial is not None:
         validate(initial)
@@ -151,17 +165,19 @@ def prepare(data, settings, initial=None):
     if task == 'ppo':
         require(initial is not None and digest(initial) == data['behavior']
                 and 'clone' in initial['phases'], 'PPO requires the exact sampled imitation lineage')
-        require(any(sum(r['mask']) > 1 for r in data['rows']), 'no controllable action')
+        _support(any(sum(r['mask']) > 1 for r in data['rows']), 'no controllable action')
+        _support(len({a['target'] for a in data['audits']} - {'unresolved'}) > 1,
+                 'on-policy results do not separate outcomes')
     if task == 'q':
         points = {}
         for r in data['rows']:
             points.setdefault((r['start'], r['seat']), set()).add(r['score'])
-        require(any(len(scores) > 1 for scores in points.values()), 'no branch outcome differences')
+        _support(any(len(scores) > 1 for scores in points.values()), 'no branch outcome differences')
     if task == 'value':
-        require(len({r['target'] for r in data['rows']} - {'unresolved'}) > 1,
+        _support(len({a['target'] for a in data['audits']} - {'unresolved'}) > 1,
                 'value labels do not separate outcomes')
     if task == 'clone':
-        require(any(sum(r['mask']) > 1 and r['expert'] != 0 for r in data['rows']),
+        _support(any(sum(r['mask']) > 1 and r['expert'] != 0 for r in data['rows']),
                 'no actionable demonstration')
     if settings.device == 'cuda':
         require(torch.cuda.is_available(), 'CUDA requested but unavailable')
@@ -186,7 +202,15 @@ def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=
         start = initial
     else:
         args = [vocabulary(rows)] if factory is Structured else []
-        start = factory(settings.width, *args, seed=settings.seed).export(data['reference'])
+        fresh = factory(settings.width, *args, seed=settings.seed)
+        if task == 'clone':
+            # No artificial advantage variance from a randomly initialized
+            # critic. For the first full-return update the baseline is zero.
+            with torch.no_grad():
+                layer = fresh.actor.baseline if factory is Structured else fresh.actor[-1]
+                layer.weight[-1].zero_()
+                layer.bias[-1].zero_()
+        start = fresh.export(data['reference'])
     phases = set(start['phases']) | {task}
     temperature = 1. if task == 'value' else start['temperature']
     curve, updates, begin = [], offset, 0
@@ -234,7 +258,7 @@ def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=
         kl = _ppo_check(model, rows, settings.device, settings.batch, origin=False) if task == 'ppo' else None
         stop = kl is not None and kl > settings.max_kl
         curve.append(dict(epoch=epoch, updates=updates, loss=loss_sum/len(rows),
-                          grad_norm_max=norm_max, sampled_kl=kl))
+                          grad_norm_max=norm_max, decision_kl=kl))
         exported = model.export(data['reference'], phases=phases, temperature=temperature)
         validate(exported)
         state = dict(plan=plan, counts=counts, epoch=epoch, updates=updates, curve=list(curve),

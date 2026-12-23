@@ -30,7 +30,7 @@ def named(record, table):
 
 class Manifest(unittest.TestCase):
     def test_census_matches_layout(self):
-        path = Path(__file__).resolve().parents[1]/'experiments'/'learning'/'inputs-v2.json'
+        path = Path(__file__).resolve().parents[1]/'experiments'/'learning'/'inputs-v3.json'
         census = json.loads(path.read_bytes())
         self.assertEqual(census['layout'], inventory())
         self.assertEqual(census['matches']+census['updates'], 0)

@@ -242,12 +242,16 @@ def _catalog(view, profile, live, queue, room, tables):
 
 def _options(view, profile, menu, pos, contacts, public_types, threats, w, h, impact, own):
     types, techs = profile[:2]
+    aliases = profile[4]
     compare = mechanics.counters(types, public_types, view)
+    existing = {u.id: u.kind for u in view.own}
 
     def item(o):
         if o.verb == 'research':
             return techs.get(o.item)
-        if o.verb in ('build', 'train', 'renew'):
+        if o.verb == 'renew':
+            return types.get(existing.get(o.target))
+        if o.verb in ('build', 'train'):
             return types.get(o.item)
         return None
     base = _sum_cost(item(o) for o in menu.base)
@@ -265,10 +269,23 @@ def _options(view, profile, menu, pos, contacts, public_types, threats, w, h, im
         point = target.pos if target else path.point if path else None
         actor = aimed or path
         t = public_types.get(target.kind) if target else None
-        selected = [o for o in (opt.issued or opt.orders) if o.verb in ('research', 'train')]
+        # Economic orders remain in the total cost and population accounting.
+        # They must not become the identity or counter stats of a line option
+        # merely because the chosen military order matches the bottom's order.
+        controlled = [o for o in opt.orders if o.verb == 'train' and o.item in LINES]
+        selected = ([o for o in opt.issued if o.verb in ('research', 'train')]
+                    if ':' in prod else controlled)
+        line = menu.mandate(i)
+        intents = []
+        if line.endswith('_full'):
+            family = line.removesuffix('_full')
+            names = {'mix': ('archer', 'skirmisher'),
+                     'screen_scout': ('skirmisher', 'scout')}.get(family, (family,))
+            intents = [aliases.get(k, k) for k in names if aliases.get(k, k) in types]
+        pending = bool(intents and not controlled)
         order = selected[0] if selected else None
         origin = pos[order.actor] if order else None
-        named = item(order) if order else None
+        named = item(order) if order else types[intents[0]] if pending else None
         out.append(row('options', [
             i == 0, prod == 'bank', prod.endswith('_full'), stance == 'attack',
             stance == 'defend', stance == 'withdraw',
@@ -286,9 +303,11 @@ def _options(view, profile, menu, pos, contacts, public_types, threats, w, h, im
             bool(order), *_xy(origin, w, h), getattr(named, 'seconds', 0), getattr(named, 'new_age', 0),
             getattr(named, 'transport', 0), getattr(named, 'attack', 0), getattr(named, 'reach', 0),
             getattr(named, 'windup', 0), len({o.actor for o in selected}), *cost, *delta, *remain,
-            *compare(selected, impact, own)],
-            [prod, stance, target.kind if target else '', order.verb if order else '',
-             order.item if order else '', getattr(named, 'producer', '')]))
+            *compare(selected, impact, own, intended=intents if pending else ()),
+            any(k in BOWS for k in intents), any(k in SCREENS for k in intents),
+            any(k in HORSE for k in intents), pending, len(controlled)],
+            [prod, stance, target.kind if target else '', order.verb if order else 'mandate' if pending else '',
+             order.item if order else named.name if pending else '', getattr(named, 'producer', '')]))
     return out
 
 

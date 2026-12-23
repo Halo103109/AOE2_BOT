@@ -122,8 +122,8 @@ def counters(types, public_types, view):
         memo[unit] = (hit, vulnerable, longer, favorable, minimum)
         return memo[unit]
 
-    def for_option(selected, impact, own):
-        units = [o.item for o in selected if o.verb == 'train' and o.item in types]
+    def for_option(selected, impact, own, *, intended=()):
+        units = intended or [o.item for o in selected if o.verb == 'train' and o.item in types]
         research = [o.item for o in selected if o.verb == 'research']
         affected = set().union(*(impact.get(k, ()) for k in research))
         effects = [k for k in affected if k in types and k in own]

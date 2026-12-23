@@ -4,11 +4,10 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import archive, data, evaluation, games, league, shards
+from . import archive, data, evaluation, games, guards, league, shards
 from .archive import read, write
 from .protocol import digest, require
 from .registry import Registry, readiness
-from .rewards import REWARD
 from .splits import partition
 
 
@@ -48,7 +47,25 @@ class Experiment:
                                book=self.study.book, rules=self.study.rules, **self.clocks, **kwargs)
 
     def _dataset(self, split, task):
-        return shards.open_index(self.home/'reference'/split/'datasets'/task)
+        parent = self.home/'reference'/split
+        ds = shards.open_index(parent/'datasets'/task)
+        results = read(parent/'results.json.gz', ds.index['results'])
+        require(ds['reference'] == self.study.reference and ds['engine'] == self.study.engine
+                and ds['salt'] == self.p['salt'] and ds['task'] == task and ds['split'] == split,
+                'unexpected data reference')
+        league.verify(self.study.pool(), self.study.reference_jobs(split), results)
+        expected = {r['match']: (r['job']['family'], r['job']['seed'], r['source']) for r in results}
+        parts = ds.index['chunks'] + ds.index['untriggered']
+        require(len(parts) == len(expected) and (task == 'q' or not ds.index['untriggered'])
+                and {c['match']: (c['family'], c['seed'], c['source']) for c in parts} == expected,
+                'incomplete reference data')
+        return ds
+
+    def _qualified(self):
+        home = self.home/'qualification'
+        evidence = read(home/'review.json.gz')
+        return league.verify_qualification(self.study.pool(), self.study.qualification_jobs(),
+                read(home/'results.json.gz', evidence['results']), evidence, self.study.limits)
 
     def _reference(self, split):
         root = self.home/'reference'/split
@@ -56,7 +73,8 @@ class Experiment:
         opts = self.p['settings']
         jobs = self.study.reference_jobs(split)
         summaries = self._record(root, self.study.pool(), jobs, tasks=tasks,
-                                 probes=opts['probes'], alternatives=opts['alternatives'])
+                                 probes=opts['probes'], alternatives=opts['alternatives'],
+                                 screen_probe=opts.get('screen_probe', False))
         reports = {}
         for task in tasks:
             ds = shards.build(root, task, summaries, reference=self.study.reference,
@@ -103,43 +121,112 @@ class Experiment:
         write(root/'final.json.gz', result)
         return result
 
+    def _head_data(self, task):
+        """Corruption or leakage is fatal. A correctly empty branch study holds only Q."""
+        from .learner import InsufficientSupport, prepare
+        train, dev = (self._dataset(s, task) for s in ('train', 'dev'))
+        groups = [train, dev]
+        if task == 'value':
+            groups.append(self._dataset('calibration', task))
+        for ds in groups:
+            if not ds.index['chunks']:
+                require(task == 'q' and ds.index['untriggered'], 'missing head data')
+                raise InsufficientSupport('no intervention opportunities in '+ds['split'])
+            stats = data.validate(ds)
+            require(stats['source'] == 'sim', 'need simulator observations')
+            if not stats['samples']:
+                raise InsufficientSupport('no labeled rows in '+ds['split'])
+            if task != 'clone' and stats['censored'] > self._settings(task).max_censored*stats['episodes']:
+                raise InsufficientSupport('insufficient terminal coverage in '+ds['split'])
+        data.compatible(*groups)
+        prepare(train, self._settings(task))
+        return groups
+
+    def _value_artifacts(self, root, raw, train, calibration):
+        """Reuse the exact frozen CPU prior after a cross-machine resume."""
+        prior, scale = root/'baselines.json.gz', root/'calibration.json.gz'
+        if not prior.exists():
+            write(prior, evaluation.baselines(train))
+        ref = read(prior)
+        require(ref['train'] == shards.dataset_id(train) and ref['reference'] == self.study.reference,
+                'wrong prior')
+        if not scale.exists():
+            _, record = evaluation.calibrate(raw, calibration)
+            write(scale, record)
+        record = read(scale)
+        require(record['original'] == digest(raw) and record['set'] == shards.dataset_id(calibration)
+                and record['temperature'] in evaluation.TEMPERATURES, 'wrong temperature provenance')
+        return dict(raw, temperature=record['temperature']), ref
+
+    def _fit_head(self, task, groups):
+        root = self.home/'heads'/task
+        train, dev, *extra = groups
+        model = self._fit(root, train)['model']
+        if task == 'value':
+            model, prior = self._value_artifacts(root, model, train, extra[0])
+        key = write(root/'model.json.gz', model)
+        path = root/'assessment.json.gz'
+        if not path.exists():
+            if task == 'value':
+                report = evaluation.value_report(model, dev, prior, draws=self.study.limits.draws)
+            elif task == 'q':
+                report = evaluation.q_report(model, dev, draws=self.study.limits.draws)
+            else:
+                report = evaluation.policy_report(model, dev)
+            write(path, dict(report, model=key, dataset=shards.dataset_id(dev)))
+        report = read(path)
+        require(report['model'] == key and report['dataset'] == shards.dataset_id(dev),
+                'mismatched development assessment')
+        if task == 'clone':
+            reasons = guards.imitation(report, screen=self.p['settings'].get('screen_probe', False))
+            write(root/'gate.json.gz', dict(model=key, assessment=digest(report), hold=reasons))
+        return key
+
     def fit_heads(self, *, tasks=('clone', 'value', 'q'), parallel=3):
-        """Independent supervised heads can share a single Colab CUDA runtime."""
+        """Independent stages share a CUDA runtime. Insufficient evidence is local to a head."""
         self.freeze()
         require(tasks and set(tasks) <= {'clone', 'value', 'q'} and len(set(tasks)) == len(tasks)
                 and type(parallel) is int and 1 <= parallel <= 3, 'invalid model tasks')
         import torch
-        from .learner import combine, prepare
+        from .learner import InsufficientSupport, combine
         if self.p['learner']['device'] == 'cuda':
             require(torch.cuda.is_available(), 'requested CUDA device unavailable')
             torch.cuda.init()
-        # Fail before allocating any optimizer for a mismatched requested split.
-        sources = {k: self._dataset('train', k) for k in tasks}
-        for task, ds in sources.items():
-            prepare(ds, self._settings(task))
-
-        def train(task):
-            root = self.home/'heads'/task
-            ds = sources[task]
-            result = self._fit(root, ds)
-            model = result['model']
-            if task == 'value':
-                cal = self._dataset('calibration', task)
-                data.compatible(ds, cal)
-                ref = evaluation.baselines(ds)
-                model, curve = evaluation.calibrate(model, cal)
-                write(root/'baselines.json.gz', ref)
-                write(root/'calibration.json.gz', curve)
-            return write(root/'model.json.gz', model)
-
+        sources, holds = {}, {}
+        for task in tasks:
+            try:
+                sources[task] = self._head_data(task)
+            except InsufficientSupport as exc:
+                holds[task] = str(exc)
+                write(self.home/'heads'/task/'support.json.gz', dict(task=task, hold=str(exc)))
         with ThreadPoolExecutor(max_workers=parallel) as executor:
-            keys = dict(zip(tasks, executor.map(train, tasks), strict=True))
+            futures = {k: executor.submit(self._fit_head, k, v) for k, v in sources.items()}
+            keys = {k: f.result() for k, f in futures.items()}
+        if 'clone' in keys:
+            reasons = read(self.home/'heads'/'clone'/'gate.json.gz')['hold']
+            if reasons:
+                holds['policy'] = reasons
+        if holds:
+            keys['held'] = holds
         files = [self.home/'heads'/k/'model.json.gz' for k in ('clone', 'value', 'q')]
-        if all(p.is_file() for p in files):
+        if all(p.is_file() and (p.parent/'assessment.json.gz').is_file() for p in files):
             merged = combine(*(read(path) for path in files))
             keys['imitation'] = write(self.home/'imitation.json.gz', merged)
             self._assess(merged, 'dev', self.home/'heads'/'assessment.json.gz')
         return keys
+
+    def _imitation_policy(self):
+        root = self.home/'heads'/'clone'
+        gate = read(root/'gate.json.gz')
+        model = read(root/'model.json.gz', gate['model'])
+        report = read(root/'assessment.json.gz', gate['assessment'])
+        require(report['model'] == gate['model'] and model['reference'] == self.study.reference
+                and model['phases'] == ['clone']
+                and report['dataset'] == shards.dataset_id(self._dataset('dev', 'clone')),
+                'wrong imitation lineage')
+        require(not gate['hold'] and not guards.imitation(report, screen=self.p['settings'].get('screen_probe', False)),
+                'imitation held on development openings')
+        return model
 
     def _assess(self, model, split, path):
         sets = {k: self._dataset(split, k) for k in ('clone', 'value', 'q')}
@@ -164,45 +251,14 @@ class Experiment:
     def _review_policy(self, step, initial, result):
         """After *every* update run a paired, fresh development audit, including failed updates."""
         root = self._round(step)/'reward-review'
-        live = result['model']
-        pool = self.study.pool(dict(behavior=initial, candidate=live))
+        actors = dict(behavior=initial, candidate=result['model'])
+        if step > 1:
+            actors['imitation'] = self._imitation_policy()
+        pool = self.study.pool(actors)
         jobs = self.study.audit_jobs(step)
         rows = self._record(root, pool, jobs)
-        league.verify(pool, jobs, rows)
-        pairs = {}
-        for s in rows:
-            pairs.setdefault(s['job']['pair'], {})[s['job']['subject']] = s
-        summary = league._paired(pairs, 'candidate', 'behavior', self.study.limits)
-        baseline = league._paired(pairs, 'candidate', 'base', self.study.limits)
-        blockers, checks = [], []
-        tests = [row['candidate']['subject'] for row in pairs.values()]
-        # Greedy actions can stay the same across one small PPO update.
-        # Check authority against the unchanged bottom, not the previous weights.
-        if not summary['effect']['accepted_changed']:
-            checks.append('unchanged-greedy-orders')
-        if not any(s['opportunities'] for s in tests):
-            checks.append('no-production-opportunity')
-        elif baseline['effect']['pairs'] != len(pairs) or not baseline['effect']['accepted_changed']:
-            blockers.append('no-effective-orders')
-        elif not self.p['settings']['tactics'] and not baseline['effect']['production_changed']:
-            blockers.append('no-production-difference')
-        if result['kl_stop']:
-            blockers.append('policy-shift')
-        if any(s['no_production'] for s in tests):
-            blockers.append('military-stall')
-        if summary['outcomes']['optimistic']['high'] < -self.study.limits.max_regression:
-            blockers.append('independent-regression')
-        if not summary['reward']['complete']:
-            checks.append('missing-situations')
-        if not summary['reward']['noninferior']:
-            checks.append('inspect-case-regressions')
-        audit = dict(update=step, observed=summary, versus_base=baseline,
-                     reward=REWARD, behavior=digest(initial),
-                     candidate=digest(live), curve=result['curve'], hold=blockers, investigate=checks,
-                     decision='stop' if blockers else 'keep-frozen-reward',
-                     rationale='No training reward changes after opening the development results.',
-                     next_test='Retest failures with the same authority and fresh openings before changing reward.',
-                     results=digest(rows))
+        audit = guards.policy(step, pool, jobs, rows, initial, result, self.study.limits,
+                              tactics=self.p['settings']['tactics'], rule=self.study.rule)
         write(root/'review.json.gz', audit)
         return audit
 
@@ -210,7 +266,7 @@ class Experiment:
         self.freeze()
         require(type(step) is int and 1 <= step <= self.p['policy']['updates'], 'unplanned update')
         root = self._round(step)
-        imitation = read(self.home/'imitation.json.gz')
+        imitation = self._imitation_policy()
         previous = None
         if step > 1:
             prev = self._round(step-1)
@@ -231,7 +287,15 @@ class Experiment:
         rows = self._record(root, pool, jobs, tasks=('ppo',), stream=step, lam=opts['lam'], gamma=opts['gamma'])
         ds = shards.build(root, 'ppo', rows, reference=self.study.reference, engine=pool.engine,
                           split='train', salt=self.p['salt'], behavior=digest(initial))
-        result = self._fit(root/'fit', ds, step=step, initial=initial, previous=previous)
+        from .learner import InsufficientSupport
+        try:
+            result = self._fit(root/'fit', ds, step=step, initial=initial, previous=previous)
+        except InsufficientSupport as exc:
+            hold = dict(update=step, candidate=None, behavior=digest(initial), hold=[str(exc)],
+                        decision='insufficient-evidence', investigate=['on-policy-labels'],
+                        results=digest(rows), schedule=digest(jobs))
+            write(root/'reward-review'/'review.json.gz', hold)
+            return hold
         return self._review_policy(step, initial, result)
 
     def optimize(self):
@@ -253,10 +317,15 @@ class Experiment:
         review = read(path/'reward-review'/'review.json.gz')
         require(result['finished'] and not review['hold'] and digest(result['model']) == review['candidate'],
                 'held or incomplete candidate')
-        return result['model']
+        from .learner import combine
+        return combine(result['model'], *(read(self.home/'heads'/task/'model.json.gz')
+                                         for task in ('value', 'q')))
 
     def assess(self):
         self.freeze()
+        evidence = self._qualified()
+        require(evidence['records'] and all(r['strong'] for r in evidence['records']),
+                'unqualified opponents cannot open final assessment')
         model = self._candidate()
         root = self.home/'validation'
         # Reserve a single nomination before revealing final outcomes.
@@ -271,9 +340,7 @@ class Experiment:
         model = self._candidate()
         held = read(root/'held.json.gz')
         require(held['model'] == digest(model) and held['split'] == 'test', 'wrong assessment')
-        evidence = read(self.home/'qualification'/'review.json.gz')
-        require(evidence['schedule'] == digest(self.study.qualification_jobs()) and
-                evidence['engine'] == self.study.engine, 'different qualification schedule')
+        evidence = self._qualified()
         missing = [r for r in evidence['records'] if not r['strong']]
         if missing or not evidence['records']:
             return dict(eligible=False, reasons=['unqualified-opponent'],
@@ -295,6 +362,9 @@ class Experiment:
         """Explicit simulator-only change. Never called automatically by training."""
         self.freeze()
         root = self.home/'validation'
+        evidence = self._qualified()
+        require(evidence['records'] and all(r['strong'] for r in evidence['records']),
+                'unqualified opponents cannot support promotion')
         review = read(root/'league'/'review.json.gz')
         gate = read(root/'gate.json.gz')
         held = read(root/'held.json.gz')
@@ -311,14 +381,17 @@ class Experiment:
 
     def cycle(self):
         counts = self.reference()
-        # Keep the final partitions closed if there is no causal support.
-        if any(not counts[group][k]['samples'] for group in ('train', 'dev')
-               for k in ('clone', 'value', 'q')):
-            return dict(eligible=False, reasons=['missing-training-or-dev-labels'], counts=counts)
-        self.fit_heads()
+        if counts['train']['clone'].get('source') != 'sim':
+            return dict(eligible=False, reasons=['no-simulation-data'], counts=counts)
+        heads = self.fit_heads()
+        held = heads.get('held', {})
+        if 'clone' in held or 'policy' in held:
+            return dict(eligible=False, reasons=['imitation-not-ready'], heads=heads)
         updates = self.optimize()
         if updates[-1]['hold']:
             return dict(eligible=False, reasons=updates[-1]['hold'])
+        if 'imitation' not in heads:
+            return dict(eligible=False, reasons=['incomplete-heads'], heads=heads)
         evidence = self.qualify()
         if not all(r['strong'] for r in evidence['records']):
             return dict(eligible=False, reasons=['unqualified-opponent'])
