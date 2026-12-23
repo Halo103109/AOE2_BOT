@@ -54,11 +54,13 @@ class Group(Field):
         if expr[0] == 'up-set-indirect-goal' and not self.k1:
             dst = self.rhs(*expr[1:3])
             if dst in n.GOALS:
-                assert dst in n.UIDS  # Only the bounded scratch roster, never a cooldown table.
+                assert dst in n.UIDS + n.XS + n.YS  # Only bounded scratch receipts.
                 self.g[dst] = self.rhs(*expr[3:])
                 return None
-        if expr[0] == 'up-set-target-object' and self.local[self.rhs(*expr[2:])].get('stale'):
-            return None  # the selection fails and the previous object stays selected
+        if expr[0] == 'up-set-target-object':
+            i = self.rhs(*expr[2:])
+            if not 0 <= i < len(self.local) or self.local[i].get('stale'):
+                return None  # failed selection leaves the previous object selected
         return super().act(expr)
 
     def tower(self, x=3900, y=3000, uid=77, reach=10, cls=952, hp=50):
@@ -414,6 +416,125 @@ class CommitTests(unittest.TestCase):
             f.run = late
             self.assertEqual(f.scan(archer()), HOME)
 
+    def test_remote_mode_scan_cannot_authorize_melee_same_group_and_tick(self):
+        f = Group(ranged=True)
+        f.actions(n.reset())
+        f.selected = {'under-attack': 1, 'attacker-count': 0}
+        f.actions(c.damage())
+        f.tower(x=4501, reach=10)
+        # Same numeric group and timestamp, different native mode and return.
+        # No reset for this melee scan: the tower observation belongs to ranged.
+        f.g[c.MODE], f.g['___ra2___'] = 0, c.MELEE
+        f.g['var110'] = 0
+        f.cover()
+        f.target(archer())
+        self.assertEqual(f.run('guard'), 1873)
+        self.assertEqual((f.g[c.REASON], f.g[n.FRESH], f.g[n.NEAR]), (7, 0, 0))
+        f.g['timemilli'] += 1500
+        self.assertEqual(f.scan(archer(), buildings=[dict(x=4501)]), HOME)
+        f.g['timemilli'] += 1500
+        self.assertEqual(f.scan(archer()), KEEP)
+
+    def test_scan_stage_or_identity_changes_invalidate_permit(self):
+        cases = ('changed-tower-group', 'changed-unit-mode', 'changed-unit-class',
+                 'tower-after-cover', 'cover-twice', 'unexpected-unit-phase',
+                 'wrong-return')
+        for case in cases:
+            with self.subTest(case=case):
+                f = Group()
+                f.actions(n.reset())
+                f.selected = {'under-attack': 1, 'attacker-count': 0}
+                f.actions(c.damage())
+                if case == 'changed-tower-group':
+                    f.g[c.GROUP] = 5
+                    f.tower(x=4501)
+                    f.g[c.GROUP] = 6
+                f.cover()
+                if case == 'tower-after-cover':
+                    f.tower(x=4501)
+                if case == 'cover-twice':
+                    f.local.clear()
+                    f.cover()
+                if case.startswith('changed-unit'):
+                    field = c.MODE if case.endswith('mode') else c.CLASS
+                    old = f.g[field]
+                    f.g[field] = 1 if field == c.MODE else ARCHER
+                    f.target(archer())
+                    f.g[field] = old
+                if case == 'unexpected-unit-phase':
+                    f.selected = archer()
+                    f.g['___ra3___'] = 2307
+                    self.assertEqual(f.run('unit'), 9205)
+                f.target(archer())
+                if case == 'wrong-return':
+                    f.g['___ra2___'] = c.RANGED
+                self.assertEqual(f.run('guard'), 1873)
+                self.assertEqual(f.g[c.REASON], 7)
+
+    def test_complete_roster_reread_after_last_path_query(self):
+        # The first path-checked entry was slot 3. Previously stale STATE/SIZE
+        # and four cached support receipts let a changed roster keep fighting.
+        edits = dict(
+            removed=lambda f: f.local.pop(),
+            replaced=lambda f: f.local.__setitem__(3, obj(999, INFANTRY, (3000, 3000), player=1)),
+            reordered=lambda f: f.local.reverse(),
+            duplicate=lambda f: f.local.__setitem__(3, f.local[2]),
+            died=lambda f: f.local[3].update(hitpoints=0),
+            unknown_hp=lambda f: f.local[3].update(hitpoints=-1),
+            converted=lambda f: f.local[3].update(player=2),
+            moved=lambda f: f.local[3].update({'precise-x': 3300}),
+            changed_class=lambda f: f.local[3].update({'class-id': 913}),
+            unknown_id=lambda f: f.local[3].update({'unique-id': 0}),
+            stale_slot=lambda f: f.local[3].update(stale=True))
+        for name, edit in edits.items():
+            with self.subTest(name=name):
+                f = Group(size=4)
+                original = f.act
+                seen = []
+                def late(expr):
+                    out = original(expr)
+                    if expr[0] == 'up-get-path-distance' and expr[-1] == str(n.WHO):
+                        seen.append(f.selected['unique-id'])
+                        if len(seen) == 4:
+                            edit(f)
+                    return out
+                f.act = late
+                self.assertEqual(f.scan(archer()), HOME)
+                self.assertEqual(seen, [114, 113, 112, 111])
+
+    def test_roster_size_checked_before_selection_and_after_final_foe(self):
+        for phase in ('before-support', 'final-foe', 'final-resized', 'final-tick',
+                      'final-group', 'final-mode', 'final-center', 'unknown-state'):
+            with self.subTest(phase=phase):
+                f = Group(size=4)
+                original = f.act
+                count = 0
+                def late(expr):
+                    nonlocal count
+                    if phase == 'unknown-state' and expr[0] == 'up-get-search-state' and expr[-1] == str(n.OBS_STATE):
+                        return None  # native query fails to write a fresh local count
+                    out = original(expr)
+                    if expr[0] == 'up-set-target-by-id' and expr[-1] == str(c.FOE):
+                        count += 1
+                        if ((phase == 'before-support' and count == 1) or
+                                (phase == 'final-foe' and count == 2)):
+                            f.local.pop()
+                        if count == 2:
+                            if phase == 'final-resized':
+                                f.local.pop()
+                                f.g[c.STATE] = f.g[c.SIZE] = len(f.local)
+                            elif phase == 'final-tick':
+                                f.g['timemilli'] += 1
+                            elif phase == 'final-group':
+                                f.g[c.GROUP] = 5
+                            elif phase == 'final-mode':
+                                f.g[c.MODE] = 1
+                            elif phase == 'final-center':
+                                f.pos(c.CENTER, (3001, 3000))
+                    return out
+                f.act = late
+                self.assertEqual(f.scan(archer()), (3029, 'action-move', 7) if phase == 'final-mode' else HOME)
+
 
 class ScopeTests(unittest.TestCase):
     def test_other_units_match_k1_on_random_scenes(self):
@@ -493,7 +614,8 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(writes <= set(n.GOALS), writes - set(n.GOALS))
         self.assertNotRegex(text, r'up-target-(objects|point)|xs-script-call')
         self.assertEqual(re.findall(r'\(up-set-indirect-goal[^)]*\)', text),
-                         [f'(up-set-indirect-goal g: {n.PTR} g: {n.SELF})'])
+                         [f'(up-set-indirect-goal g: {n.PTR} g: {g})'
+                          for g in (n.SELF, n.READY, n.SPOT, n.SPOT+1)])
         self.assertNotIn(str(c.RIDER) + ' c:= 1', text)
         self.assertEqual(set(re.findall(r'up-modify-sn (\S+)', text)), {'sn-focus-player'})
 
@@ -502,7 +624,7 @@ class ScopeTests(unittest.TestCase):
         for taken in (range(12300, 13056), range(13000, 13081), range(13100, 13131)):
             self.assertFalse(set(n.GOALS) & set(taken))
         self.assertEqual(n.occupied(OLD.render()), [])
-        self.assertEqual(n.occupied('(goal 13200 1)(goal 113201 1)(goal 13218 1)(goal 13252 1)'), [13200, 13218])
+        self.assertEqual(n.occupied(f'(goal 13200 1)(goal 113201 1)(goal 13218 1)(goal {n.LAST+1} 1)'), [13200, 13218])
         info = native_inventory.checked(NEW.render().encode())
         self.assertLessEqual(info['max_elements'], 32)
         self.assertEqual(info['footprints']['direct_orders'], 4)
