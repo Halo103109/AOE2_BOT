@@ -1,0 +1,346 @@
+{
+  "calibrated": false,
+  "index": "e61e075a355c90169131b35cc3b5aec1562bd76d197c0bfee6a46f5356a623f7",
+  "isolated": true,
+  "rules": "02d7d0dd0c1b8c9a21fe63f88185b1c8cf659e550277a1bf2e76cb50d5c27c82",
+  "samples": {
+    "2/archer": {
+      "late": {
+        "elapsed": 2,
+        "fired": [
+          12
+        ],
+        "loss": 4,
+        "orders": [],
+        "reasons": [],
+        "response": null,
+        "settings": [
+          75,
+          100
+        ],
+        "tags": []
+      },
+      "original": {
+        "elapsed": 2,
+        "fired": [
+          12
+        ],
+        "loss": 0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 2,
+      "state": "8fbe410e6ca02c633b9eee533f33ed2b7486eef87c3c91fea9758aa632ff4a04"
+    },
+    "2/mangonel": {
+      "late": {
+        "elapsed": 3,
+        "fired": [
+          12
+        ],
+        "loss": 9.142857143,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          100
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "original": {
+        "elapsed": 3,
+        "fired": [
+          12
+        ],
+        "loss": 9.142857143,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 1,
+      "state": "a6da787382eb2953bfe9600bc7c071632e7e7fdf4170da490b391f88e3cfa886"
+    },
+    "2/scorpion": {
+      "late": {
+        "elapsed": 2,
+        "fired": [
+          12
+        ],
+        "loss": 11,
+        "orders": [],
+        "reasons": [],
+        "response": null,
+        "settings": [
+          75,
+          100
+        ],
+        "tags": []
+      },
+      "original": {
+        "elapsed": 2,
+        "fired": [
+          12
+        ],
+        "loss": 0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 2,
+      "state": "c7afa36732cc9e48b24fa98642c956b8910ed1ac045081d79ad5e5a83a44fcdc"
+    },
+    "2/skirmisher": {
+      "late": {
+        "elapsed": 2,
+        "fired": [
+          12
+        ],
+        "loss": 5,
+        "orders": [],
+        "reasons": [],
+        "response": null,
+        "settings": [
+          75,
+          100
+        ],
+        "tags": []
+      },
+      "original": {
+        "elapsed": 2,
+        "fired": [
+          12
+        ],
+        "loss": 0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 3,
+      "state": "da8637a353ef065158c6726d5d43aa4fd51c945e6ac784a731b445ffc54e96dc"
+    },
+    "8/archer": {
+      "late": {
+        "elapsed": 5,
+        "fired": [
+          12
+        ],
+        "loss": 4,
+        "orders": [],
+        "reasons": [],
+        "response": null,
+        "settings": [
+          75,
+          100
+        ],
+        "tags": []
+      },
+      "original": {
+        "elapsed": 5,
+        "fired": [
+          12
+        ],
+        "loss": 0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 4,
+      "state": "d610f9b2c7a01c53885cdfac7c97d9588a35a7bd5ea21ba92884201df5254a76"
+    },
+    "8/mangonel": {
+      "late": {
+        "elapsed": 10,
+        "fired": [
+          12
+        ],
+        "loss": 8.0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          100
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "original": {
+        "elapsed": 10,
+        "fired": [
+          12
+        ],
+        "loss": 8.0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 1,
+      "state": "5a79bde916017834f3fecdba40b57732086946b37fcee9dd42741528e74f4587"
+    },
+    "8/scorpion": {
+      "late": {
+        "elapsed": 6,
+        "fired": [
+          12
+        ],
+        "loss": 11,
+        "orders": [],
+        "reasons": [],
+        "response": null,
+        "settings": [
+          75,
+          100
+        ],
+        "tags": []
+      },
+      "original": {
+        "elapsed": 7,
+        "fired": [
+          12
+        ],
+        "loss": 0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 3,
+      "state": "185aa5bd49b5c98a067c61870201fd519f00bb0016c7033736b8c53e67042435"
+    },
+    "8/skirmisher": {
+      "late": {
+        "elapsed": 5,
+        "fired": [
+          12
+        ],
+        "loss": 5,
+        "orders": [],
+        "reasons": [],
+        "response": null,
+        "settings": [
+          75,
+          100
+        ],
+        "tags": []
+      },
+      "original": {
+        "elapsed": 5,
+        "fired": [
+          12
+        ],
+        "loss": 0,
+        "orders": [
+          "move"
+        ],
+        "reasons": [
+          ""
+        ],
+        "response": "dodge",
+        "settings": [
+          75,
+          0
+        ],
+        "tags": [
+          "reaction:dodge"
+        ]
+      },
+      "release": 6,
+      "state": "b5883bb000e01273d8acf2fc5f02d754eafb0f74764e9da5a679374cc003b87a"
+    }
+  },
+  "schema": "ab.host.reactions.v1",
+  "script": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+  "seat": 2,
+  "seed": 11,
+  "settings": "3296aba2069efb1b28b7d4d06ae58663f9a41623e37242e187ac2e96c29b80ef",
+  "training_eligible": false
+}

@@ -334,3 +334,4 @@
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "Core、K 和官方原规则共 26 个姿态对照。验证巡逻往返、原地射击、禁攻和明确目标优先级。编队和威胁判断待验证。", "evidence": "docs/host-posture.md"}
 {"date": "2026-12-23", "id": "HOST-04", "state": "doing", "note": "同一环境并行完成步弓手、投石车和弹道学，核对库存。实际原包严格开局仍有 4 类首个缺口。", "evidence": "docs/host-battle.md"}
 {"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "接入完整开局经济和弹道。两档步频下 12 个 PER 射击与飞行中分叉对照一致，覆盖横移、弹道学和溅射。实机误差未知。", "evidence": "docs/host-battle.md"}
+{"date": "2026-12-23", "id": "HOST-05", "state": "doing", "note": "官方第 12 条初始化接入飞行物。8 组同弹分叉验证横移和损血分开统计。两档步频的投石车溅射有偏差，未校准。", "evidence": "docs/host-battle.md"}
