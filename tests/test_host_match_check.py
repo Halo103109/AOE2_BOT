@@ -48,6 +48,19 @@ class MultiTests(TestCase):
         self.assertEqual(set(self.rows["manual"]["seats"]), {"3"})
         self.assertEqual(len(self.rows["four"]["seats"]), 4)
 
+    def test_spectating_does_not_add_an_empty_human_or_extra_team(self):
+        for key, field, value in (("k-official", "manual_empty_seats", [3]),
+                                  ("official-k", "seats", {"1": {}}),
+                                  ("k-official", "starting_centers", {"1": [], "2": [], "3": []}),
+                                  ("manual", "manual_empty_seats", []),
+                                  ("manual", "manual_empty_seats", [True, 2])):
+            changed = deepcopy(self.receipt)
+            rows = changed["samples"]
+            rows[key][field] = value
+            changed["samples_sha256"] = multi.startup.digest(rows)
+            with self.subTest(key=key, field=field), self.assertRaisesRegex(ValueError, "roster"):
+                multi.verify(changed, rows)
+
     def test_missing_case_changed_digest_invalid_duration(self):
         selected = {"four": self.rows["four"]}
         multi.verify(self.receipt, selected)

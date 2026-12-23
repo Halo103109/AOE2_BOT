@@ -102,6 +102,16 @@ def verify(receipt, actual):
     if (receipt.get("schema") != SCHEMA or set(samples) != set(CASES) or not actual
             or startup.digest(samples) != receipt.get("samples_sha256")):
         raise ValueError("invalid simultaneous host samples")
+    # A spectator has no seat. An empty manual slot still changes the
+    # conditional branches loaded by the AI, even when it never issues orders.
+    for key, case in CASES.items():
+        row = samples[key]
+        manual = [i for i, script in enumerate(case.scripts, 1) if script is None]
+        scripted = {str(i) for i, script in enumerate(case.scripts, 1) if script is not None}
+        if (row.get("manual_empty_seats") != manual or any(type(i) is not int for i in row["manual_empty_seats"])
+                or set(row["seats"]) != scripted
+                or set(row["starting_centers"]) != scripted | set(map(str, manual))):
+            raise ValueError(f"incorrect player roster: {key}")
     for key, row in actual.items():
         if (row.get("training_eligible") is not False or row.get("requested_seconds") != SECONDS
                 or row != samples.get(key)):
