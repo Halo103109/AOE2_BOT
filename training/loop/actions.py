@@ -3,6 +3,11 @@
 The bottom controller still supplies economy, construction, research and micro.
 A production option changes only line orders from the named facilities. Modes
 with identical resulting orders and duration share a single action.
+
+Under a period scope a *_full option may also be a standing mandate. It is
+legal with no order of its own while an unlocked producer is busy. Such an
+option is waiting: nothing is paid or queued until a later beat rebuilds the
+menu and rechecks stock, reserve, population, age, technology and producers.
 """
 from __future__ import annotations
 
@@ -19,6 +24,8 @@ PRODUCTION = ('base', 'bank', 'archer', 'skirmisher', 'scout', 'mix',
 POSTURE = ('base', 'attack', 'defend', 'withdraw')
 ACTIONS = tuple((prod, mode) for mode in POSTURE for prod in PRODUCTION)
 ACTIONS_ID = digest(ACTIONS)
+# Opt-in slot after every other label. The 40 slots above never move.
+COMBINED = 'screen_scout_full'
 LINES = (*BOWS, *SCREENS, 'scout', 'light_cavalry', 'hussar')
 FIELD = ('attack', 'assault', 'move', 'guard', 'stop', 'patrol')
 
@@ -30,19 +37,23 @@ class Option:
     removed: tuple
     issued: tuple
     rally: tuple | None
+    waiting: bool = False
 
 
 def extra_names(extras):
     """Stable names for additional, explicitly authorized one-site interventions."""
     if extras is None:
         return ()
-    require(isinstance(extras, dict) and set(extras) <= {'train', 'research'}, 'invalid extra order')
+    require(isinstance(extras, dict) and set(extras) <= {'train', 'research', 'combined'}
+            and type(extras.get('combined', False)) is bool, 'invalid extra order')
     out = []
     for verb in ('train', 'research'):
         keys = extras.get(verb, ())
         require(isinstance(keys, (list, tuple)) and all(isinstance(k, str) and 0 < len(k) <= 200
                 and ':' not in k for k in keys) and len(set(keys)) == len(keys), 'bad item list')
         out.extend((verb+':'+name, 'base') for name in keys)
+    if extras.get('combined'):
+        out.append((COMBINED, 'base'))
     return tuple(out)
 
 
@@ -57,7 +68,7 @@ class Menu:
         require(scope in ('order', 'period'), 'invalid order scope')
         self.scope = scope
         self.base = tuple(prepare(view, list(base), 4096))
-        types, techs, _, _, aliases, disabled = rules.profile(view.civ, view.techs)
+        types, techs, _, supplies, aliases, disabled = rules.profile(view.civ, view.techs)
         complete = set(view.techs) | {u.kind for u in view.own if u.finished}
         players = set(view.allies) | {view.owner}
         foes = [c for c in view.visible if c.owner not in players]
@@ -73,9 +84,14 @@ class Menu:
         available = [a-b for a, b in zip(view.stock, reserve, strict=True)]
         room = view.limit-view.pop-sum(types[k].pop for u in view.own for k in u.queue if k in types)
         known_costs = True
+        fields = {u.id: u.kind for u in view.own if u.kind in supplies}
         for o in protected:
             if o.verb in ('build', 'train', 'research', 'renew'):
-                item = techs.get(o.item) if o.verb == 'research' else types.get(o.item)
+                # A renewal names a site, not an item. The engine charges that
+                # site's full price or nothing, so its price is a safe bound.
+                # An unidentified site still blocks. Order scope is unchanged.
+                name = fields.get(o.target) if o.verb == 'renew' and scope == 'period' else o.item
+                item = techs.get(name) if o.verb == 'research' else types.get(name)
                 if item is None:
                     known_costs = False
                     continue
@@ -89,6 +105,49 @@ class Menu:
                        key=lambda u: u.id)
         screens = sum(u.kind in SCREENS for u in live)
         bows = sum(u.kind in BOWS for u in live)
+
+        def unlocked(pick):
+            """Current name and definition of a line, or None while it is locked."""
+            unit = aliases.get(pick, pick)
+            item = types.get(unit)
+            if item is None or unit in blocked or item.age > view.age or not prerequisites(
+                    item, complete, aliases):
+                return None
+            return unit, item
+
+        def standing(picks):
+            """An unlocked line has a producer occupied by a paid queue or a base order."""
+            return any(u.kind in producers(line[1], aliases) and (u.queue or u.id in engaged)
+                       for line in map(unlocked, picks) if line for u in live)
+
+        def combined():
+            """Scouts from stables and screens from ranges. One order per building."""
+            picks = ('scout', 'skirmisher')
+            if scope != 'period':
+                return (), 'period-only'
+            if not known_costs:
+                return (), 'unknown-reservation'
+            lines = [unlocked(p) for p in picks]
+            if not all(line and any(u.kind in producers(line[1], aliases) for u in live)
+                       for line in lines):
+                return (), 'unavailable'
+            budget, slots, extra, used = list(available), room, [], set()
+            reason = 'no-idle-producer'
+            for unit, item in lines:
+                for site in sites:
+                    if site.id in used or site.kind not in producers(item, aliases):
+                        continue
+                    if item.pop > slots:
+                        reason = 'population'
+                        continue
+                    if any(a < b for a, b in zip(budget, item.cost, strict=True)):
+                        reason = 'resources-or-escrow'
+                        continue
+                    extra.append(Order(site.id, 'train', item=unit))
+                    used.add(site.id)
+                    slots -= item.pop
+                    budget = [a-b for a, b in zip(budget, item.cost, strict=True)]
+            return protected + tuple(extra), None if extra or standing(picks) else reason
 
         def production(name):
             if name == 'base':
@@ -108,12 +167,11 @@ class Menu:
                 if line == 'mix':
                     pick = 'skirmisher' if screens + sum(o.item in SCREENS for o in extra) <= (
                         bows + sum(o.item in BOWS for o in extra)) else 'archer'
-                unit = aliases.get(pick, pick)
-                item = types.get(unit)
-                if item is None or unit in blocked or item.age > view.age or not prerequisites(
-                        item, complete, aliases):
+                ready = unlocked(pick)
+                if ready is None:
                     reason = 'unavailable'
                     continue
+                unit, item = ready
                 if site.kind not in producers(item, aliases):
                     continue
                 if item.pop > slots:
@@ -127,6 +185,9 @@ class Menu:
                 budget = [a-b for a, b in zip(budget, item.cost, strict=True)]
                 if not full:
                     break
+            if not extra and full and scope == 'period' and standing(
+                    ('skirmisher', 'archer') if line == 'mix' else (line,)):
+                return protected, None
             return protected + tuple(extra), None if extra else reason
 
         def posture(mode):
@@ -188,6 +249,8 @@ class Menu:
         self.reasons = {}
         canonical = {}
         builds = {p: production(p) for p in PRODUCTION}
+        if (COMBINED, 'base') in self.labels:
+            builds[COMBINED] = combined()
         fronts = {m: posture(m) for m in POSTURE}
         for i, (prod, mode) in enumerate(self.labels):
             plan, a = builds[prod] if prod in builds else extension(prod)
@@ -206,7 +269,9 @@ class Menu:
             canonical[signature] = i
             self.options[i] = Option(i, plan, tuple(o for o in self.base if o not in plan),
                                      tuple(o for o in plan if o not in self.base),
-                                     enemy.pos if enemy else None)
+                                     enemy.pos if enemy else None,
+                                     prod in builds and prod.endswith('_full')
+                                     and builds[prod][0] == protected)
         self.mask = tuple(i in self.options for i in range(len(self.labels)))
         require(self.mask[0], 'base orders must survive')
 
@@ -233,6 +298,7 @@ class Menu:
     def trace(self, suggestion, option, reason):
         return dict(suggested=suggestion, action=option.index, permission=reason or 'accepted',
                     selected=list(self.labels[option.index]), mandate=self.mandate(option.index),
+                    waiting=option.waiting,
                     override_causes=['production-reallocation' if o.verb == 'train' else 'posture-change'
                                      for o in option.removed],
                     mask=list(self.mask), blocked={str(i): s for i, s in self.reasons.items()},
@@ -251,6 +317,8 @@ def fixed(view, menu, priority=None):
                 and all(p in PRODUCTION for p in priority), 'unknown fixed strategy')
     elif screens >= 3 and not spear:
         priority = ('scout_full', 'scout', 'skirmisher_full', 'skirmisher')
+        if (COMBINED, 'base') in menu.labels:
+            priority = (COMBINED, *priority)
     elif screens >= 3 or bows >= 3:
         priority = ('skirmisher_full', 'skirmisher', 'mix_full', 'mix')
     elif any(u.kind in FORTS for u in enemies) and view.age == 2 and view.stock[0] > 450:

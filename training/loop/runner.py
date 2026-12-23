@@ -15,7 +15,7 @@ from .trace import Ledger
 from .representation import LAGS, SCHEMA_ID
 from .sensors import sense
 
-VERSION = 'ab.loop.runner.v2'
+VERSION = 'ab.loop.runner.v3'
 
 
 @dataclass(frozen=True)
@@ -159,22 +159,28 @@ class Runner:
     def _between(self, k, view, orders):
         # With a period mandate, filter subsequent NEW line requests. Never
         # cancel paid production. A one-site mandate has spent its quota on
-        # the initial order. A full mandate can reuse newly free sites.
+        # the initial order. A full mandate can reuse newly free sites. Each
+        # beat rebuilds the menu from the current view, so payment, reserve,
+        # population and prerequisites are never carried over from the decision.
         ident, i, destination = self.leases.get(k, (None, 0, None))
+        waiting = False
         prod = (ACTIONS+extra_names(self.players[k].get('extras')))[i][0]
         if self.players[k].get('scope') == 'period' and prod != 'base' and ':' not in prod:
             safe = tuple(o for o in orders if not (o.verb == 'train' and o.item in LINES))
             if prod.endswith('_full'):
-                menu = Menu(view, self.rules, safe, reserve=self.players[k].get('reserve', (0,)*4))
+                menu = Menu(view, self.rules, safe, reserve=self.players[k].get('reserve', (0,)*4),
+                            extras=self.players[k].get('extras'), scope='period')
                 index = menu.resolve((prod, 'base'))
                 plan = menu.options[index].orders if index is not None else safe
+                waiting = index is not None and menu.options[index].waiting
             else:
                 plan = safe
             reason = 'period'
         else:
             ident, plan, reason = None, orders, 'delegate'
         trace = dict(suggested=None, action=i if ident else None, mask=[], blocked={},
-                     permission=reason, overridden=[asdict(o) for o in orders if o not in plan],
+                     permission=reason, waiting=waiting,
+                     overridden=[asdict(o) for o in orders if o not in plan],
                      override_causes=['period-budget' for o in orders if o not in plan],
                      rally=destination if ident else None, issued=[asdict(o) for o in plan])
         return plan, (ident, view, trace)
