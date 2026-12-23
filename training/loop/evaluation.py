@@ -164,6 +164,8 @@ def q_report(spec, held, *, draws=2000):
     counts = _check(held, 'q', ('dev', 'test'), spec)
     scorer = Frozen(spec)
     groups, comparisons = set(), defaultdict(list)
+    informed = set()
+    menu_comparisons = defaultdict(list)
     oracle, regrets = [], []
     covered, top_covered = Counter(), Counter()
     separated = legal_total = evaluated_total = 0
@@ -179,10 +181,22 @@ def q_report(spec, held, *, draws=2000):
         legal = [i for i, ok in enumerate(r['mask']) if ok]
         legal_total += len(legal)
         evaluated_total += len(values)
-        separated += len(set(values.values())) > 1
-        for head in ('q', 'pi'):
-            proposal = max(legal, key=lambda k: (scores[head][k], -k))
+        if len(set(values.values())) > 1:
+            separated += 1
+            informed.add(r['family'])
+        proposals = {h: max(legal, key=lambda k: (scores[h][k], -k)) for h in ('q', 'pi')}
+        for head, proposal in proposals.items():
             top_covered[head] += proposal in values
+        # A best-of-sampled comparison is useful diagnostically but can hide
+        # a bad full-menu recommendation. Bound an unplayed action by [0,1].
+        # Identical choices always tie, including when neither was simulated.
+        selected = proposals['q']
+        for name, other in [('base', 0), ('rule', r['expert']), ('suggested', r['suggested']),
+                            ('policy', proposals['pi'])]:
+            same = selected == other
+            low = 0. if same else values.get(selected, 0.) - values.get(other, 1.)
+            high = 0. if same else values.get(selected, 1.) - values.get(other, 0.)
+            menu_comparisons[name].append((r['family'], low, high))
         if 'q_wdl' in scores:
             for child in batch:
                 probabilities = scores['q_wdl'][child['action']]
@@ -197,8 +211,14 @@ def q_report(spec, held, *, draws=2000):
             if k in values:
                 covered[name] += 1
                 comparisons[name].append(dict(family=r['family'], candidate=actual, baseline=values[k]))
+    def interval(pairs, column):
+        return metrics.paired([dict(family=t[0], candidate=t[column], baseline=0.) for t in pairs],
+                              draws=draws)
+
     return dict(counts=counts, model=digest(spec), dataset=dataset_id(held),
-                paired_starts=len(groups), choices_differ=separated,
+                paired_starts=len(groups), choices_differ=separated, informative_families=len(informed),
+                menu_gain={name: dict(pessimistic=interval(pairs, 1), optimistic=interval(pairs, 2))
+                           for name, pairs in menu_comparisons.items()},
                 suboptimal_choices=sum(v > 0 for v in regrets),
                 sampled_actions=evaluated_total, legal_actions=legal_total, top_covered=dict(top_covered),
                 resolved_only=_summarize(predictions) if predictions else None,

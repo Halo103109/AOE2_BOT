@@ -40,10 +40,15 @@ def readiness(model, league, evaluation, *, max_ece, min_families):
             reasons.append('insufficient-coverage/'+task)
     if not evaluation['q']['choices_differ']:
         reasons.append('indistinguishable-outcomes')
+    if evaluation['q'].get('informative_families', 0) < min_families:
+        reasons.append('insufficient-action-contrasts')
     for name in ('base', 'rule'):
         comparison = evaluation['q']['gain'].get(name)
         if not comparison or comparison['families'] < min_families or comparison['low'] < 0:
             reasons.append('action-regression/'+name)
+        bound = evaluation['q'].get('menu_gain', {}).get(name, {}).get('pessimistic')
+        if not bound or bound['families'] < min_families or bound['low'] < 0:
+            reasons.append('unproven-full-menu/'+name)
     if evaluation['clone']['nontrivial_fraction'] <= 0:
         reasons.append('no-choice')
     return dict(model=key, league=digest(league), assessment=digest(evaluation),

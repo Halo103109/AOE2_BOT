@@ -160,6 +160,19 @@ class BoundaryTest(unittest.TestCase):
         self.assertEqual(q['sample_regret']['delta'], 0.)
         self.assertIsNone(terminal('unresolved'))
 
+    def test_unsimulated_first_choice_is_not_the_best_tested_choice(self):
+        from copy import deepcopy
+        spec = deepcopy(self.weights)
+        # Only 12 and 13 have been played. Force Q to prefer action 0.
+        spec['tensors']['intervention.2.bias'][0] = 20.
+        report = evaluation.q_report(spec, self.dataset('q', split='dev'), draws=100)
+        self.assertEqual(report['top_covered']['q'], 0)
+        self.assertEqual(report['informative_families'], 0)
+        self.assertEqual(report['sample_regret']['delta'], 0.)
+        self.assertEqual(report['menu_gain']['base']['pessimistic']['delta'], 0.)
+        self.assertEqual(report['menu_gain']['policy']['pessimistic']['delta'], -1.)
+        self.assertEqual(report['menu_gain']['policy']['optimistic']['delta'], 0.)
+
 
 if __name__ == '__main__':
     unittest.main()

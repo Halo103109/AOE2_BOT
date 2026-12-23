@@ -180,11 +180,17 @@ class PersistenceTest(unittest.TestCase):
             held[task] = dict(model=k, counts=dict(source='sim-branch' if task == 'q' else 'sim',
                               families=64, episodes=64, censored=0))
         held['value'].update(scores={'v': {'win_ece': .01}}, beats_both=True)
-        held['q'].update(choices_differ=28, gain={b: dict(families=64, low=.01) for b in ('base', 'rule')})
+        held['q'].update(choices_differ=40, informative_families=35,
+                         menu_gain={b: dict(pessimistic=dict(families=64, low=0.)) for b in ('base', 'rule')},
+                         gain={b: dict(families=64, low=.01) for b in ('base', 'rule')})
         held['clone'].update(nontrivial_fraction=.2)
         def gate():
             return readiness(model, league, held, max_ece=.05, min_families=32)
         self.assertTrue(gate()['eligible'])
+        held['q']['menu_gain']['base']['pessimistic']['low'] = -.2
+        self.assertIn('unproven-full-menu/base', gate()['reasons'])
+        held['q']['informative_families'] = 1
+        self.assertIn('insufficient-action-contrasts', gate()['reasons'])
         held['q']['counts'].update(censored=10)
         self.assertIn('insufficient-coverage/q', gate()['reasons'])
         held['q']['choices_differ'] = 0
