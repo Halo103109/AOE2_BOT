@@ -12,6 +12,8 @@ from .metrics import paired, tournament
 from .protocol import digest, fingerprint, outcome, require
 from .rewards import audit, bounds, REWARD
 
+QUALIFICATION = 'ab.loop.qualify.v2'
+
 
 @dataclass(frozen=True)
 class Limits:
@@ -70,8 +72,19 @@ def _rate(group, draws):
     return paired(rows, draws=draws)
 
 
+def _strong(record, limits):
+    """The only strength rule. Review reapplies it instead of trusting a stored flag."""
+    score = record['score']
+    return (record['source'] == 'sim' and score['families'] >= limits.min_families
+            and score['low'] >= limits.qualification and record['unresolved'] <= limits.max_timeout
+            and record['produced'] >= 1-limits.max_timeout)
+
+
 def qualify(pool, jobs, summaries, limits):
-    """Measure strength on development openings only, by scope and against each anchor."""
+    """Measure strength on development openings only, by scope and against each anchor.
+
+    The anchors come from the schedule, so a weak or missing pairing stays visible.
+    """
     verify(pool, jobs, summaries)
     groups, records = defaultdict(list), []
     for s in summaries:
@@ -88,15 +101,46 @@ def qualify(pool, jobs, summaries, limits):
         metric = _rate(group, limits.draws)
         unresolved = fmean(s['status'] == 'timeout' for s in group)
         active = fmean(s['subject']['military'] > 0 for s in group)
-        strong = (group[0]['source'] == 'sim' and metric['families'] >= limits.min_families
-                  and metric['low'] >= limits.qualification and unresolved <= limits.max_timeout
-                  and active >= 1-limits.max_timeout)
-        records.append(dict(name=name, policy=pool.policy_id(name), origin=pool.entries[name]['origin'],
-                            case=case, anchor=anchor, anchor_policy=pool.policy_id(anchor), strong=strong,
-                            score=metric, unresolved=unresolved, produced=active))
-    return dict(schema='ab.loop.qualify.v1', engine=pool.engine, limits=asdict(limits), records=records,
+        record = dict(name=name, policy=pool.policy_id(name), origin=pool.entries[name]['origin'],
+                      case=case, setting=digest(group[0]['job']['case']), source=group[0]['source'],
+                      anchor=anchor, anchor_policy=pool.policy_id(anchor),
+                      score=metric, unresolved=unresolved, produced=active)
+        records.append(dict(record, strong=_strong(record, limits)))
+    return dict(schema=QUALIFICATION, engine=pool.engine, limits=asdict(limits), records=records,
+                anchors={n: pool.policy_id(n) for n in sorted({j['opponent'] for j in jobs})},
                 schedule=digest(jobs), results=digest(summaries),
                 families=sorted({s['job']['family'] for s in summaries}))
+
+
+def verify_qualification(pool, jobs, summaries, evidence, limits):
+    """Recompute stored evidence from its games. Return it only when nothing differs.
+
+    Use the pool and the schedule of the qualification stage. A league pool has
+    more entries and another identity.
+    """
+    expected = qualify(pool, jobs, summaries, limits)
+    # The digest also separates values Python calls equal, such as True and 1.
+    require(evidence == expected and digest(evidence) == digest(expected),
+            'qualification evidence does not match its games')
+    return evidence
+
+
+def _qualified(pool, qualification, name, case, limits):
+    """Exactly one trusted, matching and strong record against every declared anchor."""
+    anchors = qualification['anchors']
+    entry = pool.entries[name]
+    for anchor, policy in anchors.items():
+        found = [r for r in qualification['records']
+                 if (r['name'], r['case'], r['anchor']) == (name, case['name'], anchor)]
+        if len(found) != 1 or anchor not in pool.entries:
+            return False
+        r = found[0]
+        if (r['policy'] != pool.policy_id(name) or r['origin'] != entry['origin']
+                or r['origin'] == 'host-diagnostic' or r['setting'] != digest(case)
+                or not r['anchor_policy'] == policy == pool.policy_id(anchor)
+                or r['strong'] is not True or not _strong(r, limits)):
+            return False
+    return bool(anchors)
 
 
 def _paired(cells, subject, control, limits):
@@ -165,10 +209,13 @@ def review(pool, jobs, summaries, *, candidate, controls, qualification, limits)
     require(controls and candidate not in controls and len(set(controls)) == len(controls),
             'invalid controls')
     require({j['stage'] for j in jobs} == {'common', 'mutual', 'challenge'}, 'missing league stage')
-    require(qualification['schema'] == 'ab.loop.qualify.v1' and qualification['engine'] == pool.engine
+    require(qualification['schema'] == QUALIFICATION and qualification['engine'] == pool.engine
             and qualification['limits'] == asdict(limits), 'wrong qualification')
-    ready = {(s['policy'], s['case']) for s in qualification['records'] if s['strong']}
     reasons = set()
+    rivals = {(j['opponent'], j['case']['name']): j['case'] for j in jobs if j['stage'] == 'challenge'}
+    if not all(_qualified(pool, qualification, name, case, limits)
+               for (name, _), case in rivals.items()):
+        reasons.add('unqualified-opponent')
     if pool.entries[candidate]['origin'] != 'checkpoint':
         reasons.add('not-a-checkpoint')
     if not {'sim-proxy', 'visible-rule', 'checkpoint'} <= {pool.entries[n]['origin'] for n in controls}:
@@ -203,8 +250,6 @@ def review(pool, jobs, summaries, *, candidate, controls, qualification, limits)
                 direct[peer].append(dict(family=j['family'], candidate=s[a]['target'],
                                          baseline=s[b]['target']))
             continue
-        if j['stage'] == 'challenge' and (pool.policy_id(other), j['case']['name']) not in ready:
-            reasons.add('unqualified-opponent')
         require(name not in cells[j['pair']], 'duplicate pair member')
         cells[j['pair']][name] = s
         if name == candidate:
