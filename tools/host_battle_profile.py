@@ -141,9 +141,8 @@ def extra_fields(index, home):
     index["inventory_research"] = ages
 
 
-def profile(home, *, civilizations=None, labels=(), reference=False):
-    """Verify both original inputs separately before building the in-memory view."""
-    from sim.per.host_catalog import Catalog
+def components(home, *, reference=False):
+    """Verify both original inputs and return data for an in-memory or local export."""
     from sim.rules import Rules
     from tools.sim_combat_profile import SIEGE, TECHS
 
@@ -163,4 +162,12 @@ def profile(home, *, civilizations=None, labels=(), reference=False):
     index["rules_sha256"] = rules.fingerprint
     if reference:
         extra_fields(index, home)
-    return Catalog(rules, index, civilizations=civilizations, labels=labels), combine(book, settings)
+    return rules, index, combine(book, settings)
+
+
+def profile(home, *, civilizations=None, labels=(), reference=False):
+    """Assemble the same data for the headless PER/XS host."""
+    from sim.per.host_catalog import Catalog
+
+    rules, index, book = components(home, reference=reference)
+    return Catalog(rules, index, civilizations=civilizations, labels=labels), book
