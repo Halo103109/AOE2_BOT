@@ -67,14 +67,26 @@ class Experiment:
         return league.verify_qualification(self.study.pool(), self.study.qualification_jobs(),
                 read(home/'results.json.gz', evidence['results']), evidence, self.study.limits)
 
-    def _reference(self, split):
+    def preview(self):
+        """Process only the first training family, keeping every mirror and opponent."""
+        self.freeze()
+        results = self._reference('train', preview=True)
+        return dict(study=self.study.id, scope='first-training-family', games=[
+            dict(opponent=s['job']['opponent'], reverse=s['job']['reverse'],
+                 seconds=s['seconds'], target=s['subject']['target'], changes=s['subject']['changes'],
+                 response=s['subject']['screen_response'], probes=s['probes'], match=s['match'])
+            for s in results])
+
+    def _reference(self, split, *, preview=False):
         root = self.home/'reference'/split
         tasks = ('value',) if split == 'calibration' else ('value', 'clone', 'q')
         opts = self.p['settings']
         jobs = self.study.reference_jobs(split)
-        summaries = self._record(root, self.study.pool(), jobs, tasks=tasks,
+        summaries = self._record(root, self.study.pool(), jobs, tasks=tasks, preview=preview,
                                  probes=opts['probes'], alternatives=opts['alternatives'],
                                  screen_probe=opts.get('screen_probe', False))
+        if preview:
+            return summaries
         reports = {}
         for task in tasks:
             ds = shards.build(root, task, summaries, reference=self.study.reference,
@@ -108,8 +120,18 @@ class Experiment:
         return Fit(**cfg)
 
     def _fit(self, root, ds, *, step=0, initial=None, previous=None):
-        from .learner import fit
+        from .learner import InsufficientSupport, fit
         cfg = self._settings(ds['task'], step)
+        offsets = None
+        if ds['task'] == 'ppo':
+            from . import strata
+            results = read(self._round(step)/'results.json.gz', ds.index['results'])
+            report = strata.report(results)
+            first = step == 1 and self.p['settings']['lam'] == self.p['settings']['gamma'] == 1
+            if first and not report['hold']:
+                offsets = strata.offsets(results)
+            if report['hold']:
+                raise InsufficientSupport(','.join(report['hold']))
         snapshots = sorted(root.glob('epoch-*.json.gz'))
         resume = read(snapshots[-1]) if snapshots else None
 
@@ -117,7 +139,12 @@ class Experiment:
             write(root/f'epoch-{state["epoch"]:06}.json.gz', state)
             if self.progress:
                 self.progress(dict(stage=ds['task'], iteration=step, **state['curve'][-1]))
-        result = fit(ds, cfg, initial=initial, previous=previous, resume=resume, checkpoint=checkpoint)
+        result = fit(ds, cfg, initial=initial, previous=previous, resume=resume, checkpoint=checkpoint,
+                     offsets=offsets)
+        if ds['task'] == 'ppo':
+            write(root/'strata.json.gz', dict(report, results=ds.index['results'],
+                    adjustment='other-families-rms' if offsets else 'ordinary-gae',
+                    offsets=digest(offsets) if offsets else None))
         write(root/'final.json.gz', result)
         return result
 
@@ -133,7 +160,8 @@ class Experiment:
                 require(task == 'q' and ds.index['untriggered'], 'missing head data')
                 raise InsufficientSupport('no intervention opportunities in '+ds['split'])
             stats = data.validate(ds)
-            require(stats['source'] == 'sim', 'need simulator observations')
+            expected = 'sim-branch' if task == 'q' else 'sim'
+            require(stats['source'] == expected, 'need simulator observations')
             if not stats['samples']:
                 raise InsufficientSupport('no labeled rows in '+ds['split'])
             if task != 'clone' and stats['censored'] > self._settings(task).max_censored*stats['episodes']:
@@ -237,6 +265,7 @@ class Experiment:
         baseline = read(self.home/'heads'/'value'/'baselines.json.gz')
         require(baseline['train'] == shards.dataset_id(self._dataset('train', 'value')), 'wrong prior')
         report = dict(schema='ab.loop.assess.v1', model=digest(model), reference=self.study.reference,
+                      population=self.study.population(split),
                       engine=self.study.engine, split=split,
                       openings=sorted(games.family(s) for s in self.study.seeds[split]),
                       clone=evaluation.policy_report(model, sets['clone']),
@@ -263,40 +292,10 @@ class Experiment:
         return audit
 
     def update(self, step):
-        self.freeze()
-        require(type(step) is int and 1 <= step <= self.p['policy']['updates'], 'unplanned update')
-        root = self._round(step)
-        imitation = self._imitation_policy()
-        previous = None
-        if step > 1:
-            prev = self._round(step-1)
-            audit = read(prev/'reward-review'/'review.json.gz')
-            previous = read(prev/'fit'/'final.json.gz')
-            require(not audit['hold'] and audit['candidate'] == digest(previous['model']),
-                    'previous update held or changed')
-        initial = previous['model'] if previous else imitation
-        actors = dict(behavior=initial)
-        opponents = self.study.policy_opponents(step)
-        if 'imitation' in opponents:
-            actors['imitation'] = imitation
-        if 'historical' in opponents:
-            actors['historical'] = read(self._round(step-2)/'fit'/'final.json.gz')['model']
-        pool = self.study.pool(actors)
-        jobs = self.study.policy_jobs(step)
-        opts = self.p['settings']
-        rows = self._record(root, pool, jobs, tasks=('ppo',), stream=step, lam=opts['lam'], gamma=opts['gamma'])
-        ds = shards.build(root, 'ppo', rows, reference=self.study.reference, engine=pool.engine,
-                          split='train', salt=self.p['salt'], behavior=digest(initial))
-        from .learner import InsufficientSupport
-        try:
-            result = self._fit(root/'fit', ds, step=step, initial=initial, previous=previous)
-        except InsufficientSupport as exc:
-            hold = dict(update=step, candidate=None, behavior=digest(initial), hold=[str(exc)],
-                        decision='insufficient-evidence', investigate=['on-policy-labels'],
-                        results=digest(rows), schedule=digest(jobs))
-            write(root/'reward-review'/'review.json.gz', hold)
-            return hold
-        return self._review_policy(step, initial, result)
+        from . import stages
+        stages.sample(self, step)
+        stages.fit_policy(self, step)
+        return stages.audit(self, step)
 
     def optimize(self):
         """Resume all scheduled updates until a hard stop or the fixed budget."""

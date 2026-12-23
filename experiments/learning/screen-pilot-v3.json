@@ -1,0 +1,121 @@
+{
+  "schema": "ab.loop.study.v1",
+  "name": "screen-pilot-v3",
+  "salt": "ab-loop-screen-v3-001",
+  "first_seed": 1263100,
+  "settings": {
+    "period": 15,
+    "scope": "period",
+    "tactics": false,
+    "reserve": [0, 0, 0, 0],
+    "economy_s": 600,
+    "probes": [],
+    "alternatives": 5,
+    "gamma": 1,
+    "lam": 1,
+    "screen_probe": true,
+    "extras": {
+      "combined": true
+    }
+  },
+  "cases": [
+    {
+      "name": "feudal-lines",
+      "lineup": ["@", "?"],
+      "game": {
+        "teams": [1, 2],
+        "terrain": "open",
+        "stock": [360, 420, 200, 100],
+        "ages": [2, 2],
+        "spacing": 27,
+        "limit_s": 4500,
+        "hz": 2,
+        "interval": 3,
+        "cap": 60
+      }
+    }
+  ],
+  "teach": "rule",
+  "known": ["screen-pressure", "range-pressure"],
+  "unseen": ["stable-pressure", "economy"],
+  "anchors": ["base", "rule"],
+  "families": {
+    "train": 16,
+    "dev": 8,
+    "calibration": 8,
+    "qualify": 32,
+    "assessment": 32,
+    "league": 32
+  },
+  "learner": {
+    "width": 64,
+    "batch": 128,
+    "device": "cuda",
+    "seed": 7321,
+    "architecture": "structured",
+    "max_censored": 0.1,
+    "min_families": 8,
+    "tasks": {
+      "clone": {
+        "epochs": 8,
+        "lr": 0.0005
+      },
+      "value": {
+        "epochs": 8,
+        "lr": 0.0004
+      },
+      "q": {
+        "epochs": 12,
+        "lr": 0.0004,
+        "batch": 16
+      },
+      "ppo": {
+        "epochs": 3,
+        "lr": 0.0001,
+        "clip": 0.2,
+        "max_kl": 0.02,
+        "entropy": 0.01,
+        "critic": 0.5
+      }
+    }
+  },
+  "policy": {
+    "updates": 1,
+    "families_per_update": 16,
+    "replay_period": 2,
+    "dev_per_update": 16
+  },
+  "gate": {
+    "min_families": 32,
+    "min_cases": 4,
+    "max_timeout": 0.1,
+    "max_regression": 0.05,
+    "min_gain": 0,
+    "min_income_ratio": 0.95,
+    "max_workers_lost": 2,
+    "qualification": 0.5,
+    "draws": 2000
+  },
+  "max_ece": 0.05,
+  "opening": {
+    "safe_radius": 8,
+    "rules": "4da297de72422d480e791b3e7b696edd29ec0d380149ddc7995cdaa1b4d97ed4",
+    "book": "f36f45262688cefc48d87330085b95c1cad92e67e1c9895f625eda1f29b83af2",
+    "add": [
+      ["range", 0.5, -4.5],
+      ["stable", -3.5, 4.5],
+      ["house", 4, 0],
+      ["house", 2, 5],
+      ["house", -1, 5],
+      ["villager", -1.5, 3.5],
+      ["villager", -0.5, 3.5],
+      ["villager", 0.5, 3.5],
+      ["villager", 1.5, 3.5],
+      ["villager", 1.5, 2.5],
+      ["villager", -2.5, -0.5],
+      ["villager", -2.5, -1.5],
+      ["villager", -2.5, 1.5],
+      ["villager", 2.5, 1.5]
+    ]
+  }
+}

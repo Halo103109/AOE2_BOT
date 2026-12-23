@@ -32,6 +32,7 @@ class ResponseTests(unittest.TestCase):
         second = runner.preview(1)
         self.assertFalse(games._can_produce(second))
         self.assertFalse(response.alternatives(second))
+        self.assertTrue(response.intents(second))
         columns = TABLES['options'].columns
         options = {tags[0]: (dict(zip(columns, values, strict=True)), tags)
                    for values, tags in second['state']['tables']['options']}
@@ -52,8 +53,10 @@ class ResponseTests(unittest.TestCase):
         self.assertIn(7, games._alternatives(peek, 5, 7, options))
         run.step()
         observed = games._outcomes(run, 1)['screen_response']
-        self.assertEqual(observed, dict(visible=1, switchable=1,
+        self.assertEqual({k: observed[k] for k in ('visible', 'switchable', 'paid')},
+                         dict(visible=1, switchable=1,
                                         paid=dict(bows=0, screens=2, scouts=0)))
+        self.assertFalse(observed['windows']['60']['complete'])
         # Between decisions the bottom controller can submit untagged orders.
         entries = [dict(item='archer', tick=1, paid=1, verb='train', decision=None),
                    dict(item='scout', tick=2, paid=None, verb='train', decision=None)]
@@ -71,6 +74,8 @@ class ResponseTests(unittest.TestCase):
             trigger = [p for p in probes if p['trigger'] == 'screen-switch']
             self.assertEqual(len(trigger), 1)
             if visible:
+                self.assertTrue(trigger[0]['immediate'])
+                self.assertGreaterEqual(trigger[0]['effect']['variants'], 2)
                 self.assertTrue({0, 6, 7}.issubset(trigger[0]['choices']))
                 self.assertEqual(trigger[0]['status'], 'branched')
                 self.assertEqual(len(probes), 1)

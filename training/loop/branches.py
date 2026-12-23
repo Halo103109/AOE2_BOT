@@ -4,8 +4,33 @@ from __future__ import annotations
 from collections import defaultdict
 from statistics import fmean
 
+from .actions import LINES
 from .protocol import digest, require
 from .rewards import bounds, terminal
+
+
+def production_effect(runner, seat, choices):
+    """Compare new line purchases before the next decision, not nominal labels.
+
+    This is a post-decision audit only. It never appears in an observation. A
+    contact without any variation in paid production cannot supervise a
+    production contrast. Keep its receipt even when no continuation is run.
+    """
+    start, trace = runner.session.tick, []
+    for index in choices:
+        child = runner.fork()
+        first = len(child.ledger.jobs)
+        child.step({seat: index})
+        while (not child.session.done and seat in child.session.active
+               and child.session.tick < child.next_tick[seat]):
+            child.step()
+        paid = [[j['tick']-start, j['paid']-start, j['item'], j['actor']]
+                for j in child.ledger.jobs[first:] if j['owner'] == seat and j['tick'] >= start
+                and j['verb'] == 'train' and j['item'] in LINES and j['paid'] is not None]
+        trace.append(dict(action=index, paid=paid, stop=child.session.tick))
+        del child
+    variants = len({digest(x['paid']) for x in trace})
+    return dict(variants=variants, choices=trace)
 
 
 def intervene(runner, seat, choices, *, until=None):

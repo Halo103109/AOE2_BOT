@@ -7,7 +7,7 @@ from random import Random
 
 from . import response
 from .representation import TABLES
-from .branches import intervene
+from .branches import intervene, production_effect
 from .data import dataset, episode
 from .observation import FIELDS, SCREENS
 from .pool import name_ok
@@ -147,7 +147,7 @@ def _outcomes(run, seat):
                 age=info['age'], military=troops, losses=info['loss_value'], hp_value=info['hp_value'],
                 produced=info['produced'], lost=info['lost'], decisions=len(trace),
                 opportunities=len(free), changes=sum(r['action'] != 0 for r in trace),
-                screen_response=response.execution(trace, assigned),
+                screen_response=response.execution(trace, assigned, stop=run.session.tick),
                 accepted_trace=digest(accepted), paid_trace=digest(production),
                 actions=dict(Counter(str(r['action']) for r in trace)),
                 refused=sum(not j['accepted'] for j in jobs),
@@ -194,7 +194,7 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
         timed = ready and points and s.time >= points[0]
         contact = ready and seek_switch and _screen_contact(s.observe(seat))
         peek = run.preview(seat) if timed or contact else None
-        switch = response.alternatives(peek) if contact else ()
+        switch = response.intents(peek) if contact else ()
         if timed or switch:
             desired = points.pop(0) if timed else None
             choices = _alternatives(peek, alternatives, run.seed, switch)
@@ -202,7 +202,11 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
                         trigger='screen-switch' if switch else 'clock')
             if switch:
                 seek_switch = False
-            if len(choices) >= 2:
+                item['immediate'] = bool(response.alternatives(peek))
+                item['effect'] = production_effect(run, seat, choices)
+                if item['effect']['variants'] < 2:
+                    item['status'] = 'no-payment-difference'
+            if len(choices) >= 2 and item['status'] != 'no-payment-difference':
                 start = run.snapshot()
                 # Reconstruct once from disk-compatible data before trusting a
                 # physical fork. A stateful controller must give the same menu.

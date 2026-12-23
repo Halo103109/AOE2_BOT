@@ -158,7 +158,8 @@ def policy_report(spec, held):
             hits += w*(top == k)
             delegated += w*(k == 0)
             sampled += w*pi[k]
-            for group, active in (('override', k != 0), ('screen_switch', response.alternatives(r))):
+            for group, active in (('override', k != 0), ('screen_switch', response.intents(r)),
+                                  ('screen_immediate', response.alternatives(r))):
                 if active:
                     families[group].add(r['family'])
                     stats = strata[group]
@@ -176,6 +177,7 @@ def policy_report(spec, held):
     return dict(model=digest(spec), dataset=dataset_id(held), counts=counts,
                 accuracy=correct/mass, log_loss=loss/mass, nontrivial_fraction=nontrivial/mass,
                 override=rates('override'), screen_switch=rates('screen_switch'),
+                screen_immediate=rates('screen_immediate'),
                 sampled_disagreement=1.-sampled/nontrivial if nontrivial else None,
                 always_base_accuracy=delegated/nontrivial if nontrivial else None,
                 nontrivial_accuracy=hits/nontrivial if nontrivial else None)

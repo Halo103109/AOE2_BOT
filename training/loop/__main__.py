@@ -32,6 +32,7 @@ def arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', nargs='?', default='plan', choices=(
         'plan', 'schema', 'status', 'freeze', 'reference', 'fit', 'update', 'optimize',
+        'sample', 'fit-policy', 'audit', 'preview',
         'qualify', 'assess', 'challenge', 'cycle', 'promote', 'rollback'))
     parser.add_argument('--engine', type=Path, help='local AOE2_sim checkout containing sim/')
     parser.add_argument('--plan', type=Path, default=DEFAULT)
@@ -93,6 +94,10 @@ def main(argv=None):
         emit(run.fit_heads(tasks=args.heads, parallel=args.parallel_heads))
     elif args.stage == 'update':
         emit(run.update(args.step))
+    elif args.stage in ('sample', 'fit-policy', 'audit'):
+        from . import stages
+        operation = {'sample': stages.sample, 'fit-policy': stages.fit_policy, 'audit': stages.audit}
+        emit(operation[args.stage](run, args.step))
     elif args.stage == 'promote':
         emit(run.promote(args.reason))
     else:

@@ -4,6 +4,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import asdict
 import json
+from math import isfinite
 from pathlib import Path
 
 from . import games, league
@@ -53,7 +54,7 @@ class Study:
                  trusted=(), incumbent=None, rules=None, book=None):
         self.config = p = deepcopy(plan)
         require(p['schema'] == SCHEMA and name_ok(p['name']) and isinstance(p['salt'], str)
-                and set(p) == {'schema', 'name', 'salt', 'first_seed', 'settings', 'cases',
+                and set(p)-{'opening'} == {'schema', 'name', 'salt', 'first_seed', 'settings', 'cases',
                                'teach', 'known', 'unseen', 'anchors', 'families', 'learner',
                                'policy', 'gate', 'max_ece'}, 'unknown study contract')
         self.seeds = assignments(p)
@@ -65,6 +66,26 @@ class Study:
         from sim.rules import Rules
         from sim.match import openings
         profile = Rules.from_dict(self.rules) if self.rules is not None else Rules.load()
+        if 'opening' in p:
+            start = p['opening']
+            require(self.book is not None and self.rules is not None and isinstance(start, dict)
+                    and set(start)-{'safe_radius'} == {'rules', 'book', 'add'}
+                    and start['rules'] == profile.fingerprint and start['book'] == digest(self.book),
+                    'wrong or missing source profile for opening')
+            additions = start['add']
+            require(isinstance(additions, list) and additions and all(
+                isinstance(item, list) and len(item) == 3 and isinstance(item[0], str)
+                and item[0] in profile.types and all(type(v) in (float, int) and isfinite(v) for v in item[1:])
+                for item in additions), 'invalid symmetric opening additions')
+            self.book['start'].extend(deepcopy(additions))
+            if 'safe_radius' in start:
+                # The generator reserves only each start object's center.
+                # A prepared building also needs its footprint kept clear.
+                radius = start['safe_radius']
+                require(type(radius) is int and isinstance(self.book.get('landscape'), dict)
+                        and radius >= self.book['landscape'].get('safe_radius', 6),
+                        'invalid landscape reservation')
+                self.book['landscape']['safe_radius'] = radius
         self.profile = dict(source='explicit' if self.rules is not None else 'simulator-default',
                             units=len(profile.types), technologies=len(profile.techs),
                             civilizations=len(profile.civilizations), rules=profile.fingerprint,
@@ -168,6 +189,14 @@ class Study:
         return list(games.schedule(p['cases'], self.seeds[split], [p['teach']], opponents,
                                    salt=p['salt'], split=split, stage='reference'))
 
+    def population(self, split):
+        """Name evaluation opponents explicitly. Test performance is out of population."""
+        pool = self.pool()
+        names = self.config['unseen' if split == 'test' else 'known']
+        return dict(reference=self.reference, held_out_opponents=split == 'test',
+                    demonstrator=self.config['teach'],
+                    opponents={k: pool.policy_id(k) for k in names})
+
     def qualification_jobs(self):
         p = self.config
         return list(games.schedule(p['cases'], self.seeds['qualification'], p['unseen'], p['anchors'],
@@ -224,4 +253,7 @@ class Study:
                     cases=cases, authority=self.authority, controls=self.controls(),
                     learning=p['learner'], limits=asdict(self.limits), representation=inventory(),
                     intervention_probes=settings['probes'], screen_probe=settings.get('screen_probe', False),
+                    discount=dict(gamma=settings['gamma'], lam=settings['lam']),
+                    population=self.population('train'), challenge_population=self.population('test'),
+                    policy=p['policy'],
                     status='configuration-only')

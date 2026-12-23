@@ -94,7 +94,7 @@ def _dispatch(args):
     return _execute(*args)
 
 
-def collect(directory, pool, jobs, *, workers=1, progress=None, **settings):
+def collect(directory, pool, jobs, *, workers=1, progress=None, preview=False, **settings):
     """Each successful game is independently resumable. Stage order is explicit."""
     jobs = list(jobs)
     require(type(workers) is int and workers > 0 and jobs and
@@ -103,6 +103,10 @@ def collect(directory, pool, jobs, *, workers=1, progress=None, **settings):
     root = Path(directory)
     write(root/'schedule.json.gz', dict(jobs=jobs, pool=pool.identity, entries=pool.entries,
                                         engine=pool.engine, settings=settings))
+    if preview:
+        require(all(j['stage'] == 'reference' and j['split'] == 'train' for j in jobs),
+                'only training demonstrations may be previewed')
+        jobs = [j for j in jobs if j['family'] == jobs[0]['family']]
     results = []
     # Finish common opponents before mutual matches and challenges.
     from itertools import groupby
@@ -121,7 +125,8 @@ def collect(directory, pool, jobs, *, workers=1, progress=None, **settings):
         else:
             with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker) as ex:
                 gather(ex.map(_dispatch, args))
-    write(root/'results.json.gz', results)
+    if not preview:
+        write(root/'results.json.gz', results)
     return results
 
 

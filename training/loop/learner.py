@@ -94,11 +94,24 @@ def _restore_optimizer(opt, params, rows, updates):
         opt.state[p] = state
 
 
-def _normalized(rows):
-    mass = sum(r['weight'] for r in rows)
-    mu = sum(r['weight']*r['advantage'] for r in rows)/mass
-    var = sum(r['weight']*(r['advantage']-mu)**2 for r in rows)/mass
-    require(isfinite(var) and var > 1.e-12, 'constant advantage, review terminal coverage')
+def _normalized(rows, offsets=None):
+    """Center once. A leave-family-out zero must remain zero after scaling."""
+    def raw(r):
+        if offsets is None:
+            return r['advantage']
+        require(r['match'] in offsets and abs(r['value']) <= 1e-7, 'invalid first-update baseline')
+        return r['advantage'] - offsets[r['match']]
+
+    mass = total = squares = 0.
+    for r in rows:
+        w, a = r['weight'], raw(r)
+        mass += w
+        total += w*a
+        squares += w*a*a
+    mu = total/mass if offsets is None else 0.
+    var = squares/mass - mu*mu
+    require(isfinite(var), 'invalid advantage')
+    _support(var > 1.e-12, 'constant advantage, review terminal coverage')
     class Normalized:
         def __iter__(self):
             return self.stream()
@@ -106,7 +119,7 @@ def _normalized(rows):
         def stream(self, rng=None):
             source = rows.stream(rng) if hasattr(rows, 'stream') else iter(rows)
             for r in source:
-                yield dict(r, advantage=(r['advantage']-mu)/sqrt(var))
+                yield dict(r, advantage=(raw(r)-mu)/sqrt(var))
 
         def __len__(self):
             return len(rows)
@@ -184,7 +197,7 @@ def prepare(data, settings, initial=None):
     return counts
 
 
-def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=None):
+def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=None, offsets=None):
     """Optimize a single phase, yielding a recoverable state after each epoch."""
     counts = prepare(data, settings, initial)
     plan = protocol(data, settings, initial)
@@ -196,7 +209,12 @@ def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=
                 and previous['plan']['data'] != plan['data'], 'stale optimizer or reused trajectories')
         offset = previous['updates']
         plan['prior_update'] = digest(previous)
-    rows = _normalized(data['rows']) if task == 'ppo' else data['rows']
+    if offsets is not None:
+        require(task == 'ppo' and previous is None
+                and all(a['gamma'] == a['lam'] == 1 for a in data['audits'])
+                and set(offsets) == {a['match'] for a in data['audits'] if a['target'] != 'unresolved'},
+                'offsets require initial undiscounted on-policy batch')
+    rows = _normalized(data['rows'], offsets) if task == 'ppo' else data['rows']
     factory = Structured if settings.architecture == 'structured' else Networks
     if initial is not None:
         start = initial

@@ -1,5 +1,6 @@
 """Adversarial, wholly synthetic reports. These are not match observations."""
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -116,3 +117,21 @@ class Audits(unittest.TestCase):
                  patch.object(ex, '_fit_head', side_effect=AssertionError('allocated optimizer')):
                 with self.assertRaisesRegex(ValueError, 'invalid data'):
                     ex.fit_heads()
+
+    def test_only_q_accepts_branch_provenance(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest('torch unavailable')
+        with TemporaryDirectory() as path:
+            ex = Experiment(self.study, path)
+            for task, source, wrong in (('q', 'sim-branch', 'sim'), ('clone', 'sim', 'sim-branch')):
+                ds = SimpleNamespace(index={'chunks': [1]})
+                stats = dict(source=source, samples=8, censored=0, episodes=4)
+                with patch.object(ex, '_dataset', return_value=ds), \
+                     patch('training.loop.data.validate', return_value=stats), \
+                     patch('training.loop.data.compatible'), patch('training.loop.learner.prepare'):
+                    self.assertEqual(ex._head_data(task), [ds, ds])
+                    stats['source'] = wrong
+                    with self.assertRaisesRegex(ValueError, 'need simulator'):
+                        ex._head_data(task)
