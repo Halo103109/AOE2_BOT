@@ -1,0 +1,895 @@
+{
+  "calibrated": false,
+  "cases": {
+    "core-immortal": {
+      "off": {
+        "announced": false,
+        "input": "9b74b41c1500b47239daaecb32a8b3d25bf7abfc1b0ce43670cc9ef43f0b51d6",
+        "layout": "86c2b630fe1b804b7f419f49f3c7a1a09f7f889c593d27700f269ffb82877f02",
+        "seats": {
+          "core060": {
+            "calls": 5399,
+            "completed": {},
+            "digest": "44d9296b24b3dbbcbd5f61d5e5121db8567f728673c1a97bffbada75ced83f1d",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "livestock/move": 25,
+              "manager/gather": 3,
+              "move": 3,
+              "stance": 3,
+              "train/villager": 1
+            },
+            "reasons": 104,
+            "rejected": {},
+            "scans": 12,
+            "steps": 401506,
+            "top": [
+              [
+                "private:unknown:21",
+                12,
+                1112,
+                0,
+                4254
+              ],
+              [
+                "point:unchecked-search-center",
+                12,
+                612,
+                0,
+                3850
+              ],
+              [
+                "unavailable:object:1258",
+                12,
+                492,
+                0,
+                4769
+              ],
+              [
+                "unavailable:object:926",
+                12,
+                480,
+                0,
+                2858
+              ],
+              [
+                "private:unknown:19",
+                12,
+                145,
+                0,
+                4284
+              ],
+              [
+                "count:visible-only",
+                12,
+                114,
+                0,
+                4707
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 145,
+              "private:unknown:21": 1112,
+              "private:unknown:50": 48
+            },
+            "xs_calls": 0
+          },
+          "mirror010f": {
+            "calls": 3372,
+            "completed": {},
+            "digest": "c7a82d2ccbf7e9ffd99cf6a95cd61ebf9f96bc360fcdd6e3439f57c96eb4ae5c",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "hold_inside": 1,
+              "livestock/move": 17,
+              "manager/gather": 1,
+              "move": 6,
+              "stance": 3,
+              "train/villager": 1
+            },
+            "reasons": 47,
+            "rejected": {},
+            "scans": 12,
+            "steps": 232163,
+            "top": [
+              [
+                "point:unchecked-search-center",
+                12,
+                1044,
+                0,
+                3729
+              ],
+              [
+                "unavailable:object:1258",
+                12,
+                492,
+                0,
+                2797
+              ],
+              [
+                "unavailable:object:926",
+                12,
+                492,
+                0,
+                2624
+              ],
+              [
+                "private:unknown:19",
+                12,
+                144,
+                0,
+                4125
+              ],
+              [
+                "node:field:59",
+                12,
+                66,
+                0,
+                3896
+              ],
+              [
+                "math:zero-divisor-preserve",
+                12,
+                48,
+                0,
+                5087
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 144,
+              "private:unknown:21": 10,
+              "private:unknown:50": 48
+            },
+            "xs_calls": 0
+          }
+        },
+        "session": "2ed04e35821e678e220023fa8a92070e7319632358c6f18a5d1add8cd8e9cbfd",
+        "status": "running",
+        "tick": 24
+      },
+      "on": {
+        "announced": true,
+        "input": "bf808590ed77fac4c9cfc9f0522cadf3817fa7c21c66ee12528bb2945bddc505",
+        "layout": "86c2b630fe1b804b7f419f49f3c7a1a09f7f889c593d27700f269ffb82877f02",
+        "seats": {
+          "core060": {
+            "calls": 4094,
+            "completed": {},
+            "digest": "f9ffdbf36d8654fa53e46fc62dd4a04e0da108006fde72099a281b7fd900a166",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "livestock/move": 25,
+              "manager/gather": 3,
+              "move": 3,
+              "stance": 3,
+              "train/villager": 1
+            },
+            "reasons": 101,
+            "rejected": {},
+            "scans": 12,
+            "steps": 401506,
+            "top": [
+              [
+                "point:unchecked-search-center",
+                12,
+                612,
+                0,
+                3850
+              ],
+              [
+                "unavailable:object:1258",
+                12,
+                492,
+                0,
+                4769
+              ],
+              [
+                "unavailable:object:926",
+                12,
+                480,
+                0,
+                2858
+              ],
+              [
+                "count:visible-only",
+                12,
+                114,
+                0,
+                4707
+              ],
+              [
+                "node:field:59",
+                12,
+                104,
+                0,
+                3701
+              ],
+              [
+                "type-data:unavailable:125",
+                12,
+                96,
+                0,
+                327
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 0,
+              "private:unknown:21": 0,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 0
+          },
+          "mirror010f": {
+            "calls": 3170,
+            "completed": {},
+            "digest": "7cd2046790a9368bc65135ab502559fecf003e00e2def9ccb95dbafd9278c7b0",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "hold_inside": 1,
+              "livestock/move": 17,
+              "manager/gather": 1,
+              "move": 6,
+              "stance": 3,
+              "train/villager": 1
+            },
+            "reasons": 44,
+            "rejected": {},
+            "scans": 12,
+            "steps": 232163,
+            "top": [
+              [
+                "point:unchecked-search-center",
+                12,
+                1044,
+                0,
+                3729
+              ],
+              [
+                "unavailable:object:1258",
+                12,
+                492,
+                0,
+                2797
+              ],
+              [
+                "unavailable:object:926",
+                12,
+                492,
+                0,
+                2624
+              ],
+              [
+                "node:field:59",
+                12,
+                66,
+                0,
+                3896
+              ],
+              [
+                "math:zero-divisor-preserve",
+                12,
+                48,
+                0,
+                5087
+              ],
+              [
+                "movement:destination",
+                12,
+                34,
+                0,
+                1060
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 0,
+              "private:unknown:21": 0,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 0
+          }
+        },
+        "session": "d1b0f4c3cfd25712050b71de1a9afc65c08ff39f911211cb09494e992257256d",
+        "status": "running",
+        "tick": 24
+      }
+    },
+    "k-official": {
+      "off": {
+        "announced": false,
+        "input": "22f8701e53104f5de6380af9b075144e2d58d76cb014302acb517bb838d5a555",
+        "layout": "86c2b630fe1b804b7f419f49f3c7a1a09f7f889c593d27700f269ffb82877f02",
+        "seats": {
+          "net075": {
+            "calls": 5399,
+            "completed": {},
+            "digest": "44d9296b24b3dbbcbd5f61d5e5121db8567f728673c1a97bffbada75ced83f1d",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "livestock/move": 25,
+              "manager/gather": 3,
+              "move": 3,
+              "stance": 3,
+              "train/villager": 1
+            },
+            "reasons": 104,
+            "rejected": {},
+            "scans": 12,
+            "steps": 401699,
+            "top": [
+              [
+                "private:unknown:21",
+                12,
+                1112,
+                0,
+                4254
+              ],
+              [
+                "point:unchecked-search-center",
+                12,
+                612,
+                0,
+                3850
+              ],
+              [
+                "unavailable:object:1258",
+                12,
+                492,
+                0,
+                4769
+              ],
+              [
+                "unavailable:object:926",
+                12,
+                480,
+                0,
+                2858
+              ],
+              [
+                "private:unknown:19",
+                12,
+                145,
+                0,
+                4284
+              ],
+              [
+                "count:visible-only",
+                12,
+                114,
+                0,
+                4707
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 145,
+              "private:unknown:21": 1112,
+              "private:unknown:50": 48
+            },
+            "xs_calls": 20
+          },
+          "official": {
+            "calls": 4786,
+            "completed": {},
+            "digest": "6d418b237e7066e811f656b3ee6eba50bd8e61b6efffdcb86f86264322193c29",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "finish": 1,
+              "helper/gather": 2,
+              "move": 3,
+              "train/villager": 1
+            },
+            "reasons": 136,
+            "rejected": {},
+            "scans": 12,
+            "steps": 44727,
+            "top": [
+              [
+                "count:visible-only",
+                12,
+                568,
+                0,
+                104
+              ],
+              [
+                "walls:no-perimeter-service",
+                12,
+                239,
+                0,
+                321
+              ],
+              [
+                "private:unknown:19",
+                12,
+                195,
+                0,
+                314
+              ],
+              [
+                "resource:food-source",
+                12,
+                152,
+                0,
+                110
+              ],
+              [
+                "private:unknown:21",
+                12,
+                132,
+                0,
+                340
+              ],
+              [
+                "unavailable:object:-215",
+                12,
+                120,
+                0,
+                3989
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 195,
+              "private:unknown:21": 132,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 2
+          }
+        },
+        "session": "aa860f6d57194ce88c00a576e1b839bddf23f883f478d1425a69c2ed9e84b188",
+        "status": "running",
+        "tick": 24
+      },
+      "on": {
+        "announced": true,
+        "input": "b41deb2bce4ec9251c985f30be51ad2ce23132a1b39a3ad1e29337604bdb57d5",
+        "layout": "86c2b630fe1b804b7f419f49f3c7a1a09f7f889c593d27700f269ffb82877f02",
+        "seats": {
+          "net075": {
+            "calls": 4094,
+            "completed": {},
+            "digest": "f9ffdbf36d8654fa53e46fc62dd4a04e0da108006fde72099a281b7fd900a166",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "livestock/move": 25,
+              "manager/gather": 3,
+              "move": 3,
+              "stance": 3,
+              "train/villager": 1
+            },
+            "reasons": 101,
+            "rejected": {},
+            "scans": 12,
+            "steps": 401699,
+            "top": [
+              [
+                "point:unchecked-search-center",
+                12,
+                612,
+                0,
+                3850
+              ],
+              [
+                "unavailable:object:1258",
+                12,
+                492,
+                0,
+                4769
+              ],
+              [
+                "unavailable:object:926",
+                12,
+                480,
+                0,
+                2858
+              ],
+              [
+                "count:visible-only",
+                12,
+                114,
+                0,
+                4707
+              ],
+              [
+                "node:field:59",
+                12,
+                104,
+                0,
+                3701
+              ],
+              [
+                "type-data:unavailable:125",
+                12,
+                96,
+                0,
+                327
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 0,
+              "private:unknown:21": 0,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 20
+          },
+          "official": {
+            "calls": 4459,
+            "completed": {},
+            "digest": "941ecc34bda2741ca32df02330e5b4f829b7934f98de89c795e23f8d8e74821e",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "finish": 1,
+              "helper/gather": 2,
+              "move": 3,
+              "train/villager": 1
+            },
+            "reasons": 134,
+            "rejected": {},
+            "scans": 12,
+            "steps": 44727,
+            "top": [
+              [
+                "count:visible-only",
+                12,
+                568,
+                0,
+                104
+              ],
+              [
+                "walls:no-perimeter-service",
+                12,
+                239,
+                0,
+                321
+              ],
+              [
+                "resource:food-source",
+                12,
+                152,
+                0,
+                110
+              ],
+              [
+                "unavailable:object:-215",
+                12,
+                120,
+                0,
+                3989
+              ],
+              [
+                "unavailable:object:971",
+                12,
+                114,
+                0,
+                307
+              ],
+              [
+                "unavailable:object:939",
+                12,
+                100,
+                0,
+                604
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 0,
+              "private:unknown:21": 0,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 2
+          }
+        },
+        "session": "c4132c993098ca807344f0f325504b1b60ccaf72ee83f3eaafe586cd5dd853a3",
+        "status": "running",
+        "tick": 24
+      }
+    },
+    "rehoboam-official": {
+      "off": {
+        "announced": false,
+        "input": "e515d74e27651cf0429f8373ac914f21fbd3abcdb9b430f6643b309c81e454b3",
+        "layout": "86c2b630fe1b804b7f419f49f3c7a1a09f7f889c593d27700f269ffb82877f02",
+        "seats": {
+          "official": {
+            "calls": 4786,
+            "completed": {},
+            "digest": "6d418b237e7066e811f656b3ee6eba50bd8e61b6efffdcb86f86264322193c29",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "finish": 1,
+              "helper/gather": 2,
+              "move": 3,
+              "train/villager": 1
+            },
+            "reasons": 136,
+            "rejected": {},
+            "scans": 12,
+            "steps": 44727,
+            "top": [
+              [
+                "count:visible-only",
+                12,
+                568,
+                0,
+                104
+              ],
+              [
+                "walls:no-perimeter-service",
+                12,
+                239,
+                0,
+                321
+              ],
+              [
+                "private:unknown:19",
+                12,
+                195,
+                0,
+                314
+              ],
+              [
+                "resource:food-source",
+                12,
+                152,
+                0,
+                110
+              ],
+              [
+                "private:unknown:21",
+                12,
+                132,
+                0,
+                340
+              ],
+              [
+                "unavailable:object:-215",
+                12,
+                120,
+                0,
+                3989
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 195,
+              "private:unknown:21": 132,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 2
+          },
+          "rehoboam180k": {
+            "calls": 2066,
+            "completed": {},
+            "digest": "8f5d520bf1b60d4d36b5dc6ec8078ee28185df8780b8976ebf3487dd2668dd28",
+            "helpers": 12,
+            "orders": {
+              "approach/move": 2,
+              "gather": 9,
+              "livestock/move": 20,
+              "move": 4,
+              "stance": 2,
+              "train/villager": 1
+            },
+            "reasons": 15,
+            "rejected": {},
+            "scans": 12,
+            "steps": 7538476,
+            "top": [
+              [
+                "number:numeric-prefix",
+                12,
+                1807,
+                0,
+                4153
+              ],
+              [
+                "movement:destination",
+                12,
+                72,
+                0,
+                5004
+              ],
+              [
+                "node:field:50",
+                12,
+                24,
+                0,
+                4233
+              ],
+              [
+                "node:field:51",
+                12,
+                12,
+                0,
+                4233
+              ],
+              [
+                "register:player-token-as-strategic",
+                12,
+                12,
+                0,
+                4269
+              ],
+              [
+                "unavailable:object:909",
+                11,
+                110,
+                0,
+                4250
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 0,
+              "private:unknown:21": 0,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 0
+          }
+        },
+        "session": "f95d4e731025038e0f18297c2c1aa540e15bfb176feb0611e6a059144c11d68e",
+        "status": "running",
+        "tick": 24
+      },
+      "on": {
+        "announced": true,
+        "input": "77e8080b2fe25a8d32a8d357c0a07b90207f50b919aec3bdc24b8d9b4214428a",
+        "layout": "86c2b630fe1b804b7f419f49f3c7a1a09f7f889c593d27700f269ffb82877f02",
+        "seats": {
+          "official": {
+            "calls": 4459,
+            "completed": {},
+            "digest": "941ecc34bda2741ca32df02330e5b4f829b7934f98de89c795e23f8d8e74821e",
+            "helpers": 12,
+            "orders": {
+              "build/house": 2,
+              "finish": 1,
+              "helper/gather": 2,
+              "move": 3,
+              "train/villager": 1
+            },
+            "reasons": 134,
+            "rejected": {},
+            "scans": 12,
+            "steps": 44727,
+            "top": [
+              [
+                "count:visible-only",
+                12,
+                568,
+                0,
+                104
+              ],
+              [
+                "walls:no-perimeter-service",
+                12,
+                239,
+                0,
+                321
+              ],
+              [
+                "resource:food-source",
+                12,
+                152,
+                0,
+                110
+              ],
+              [
+                "unavailable:object:-215",
+                12,
+                120,
+                0,
+                3989
+              ],
+              [
+                "unavailable:object:971",
+                12,
+                114,
+                0,
+                307
+              ],
+              [
+                "unavailable:object:939",
+                12,
+                100,
+                0,
+                604
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 0,
+              "private:unknown:21": 0,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 2
+          },
+          "rehoboam180k": {
+            "calls": 2066,
+            "completed": {},
+            "digest": "8f5d520bf1b60d4d36b5dc6ec8078ee28185df8780b8976ebf3487dd2668dd28",
+            "helpers": 12,
+            "orders": {
+              "approach/move": 2,
+              "gather": 9,
+              "livestock/move": 20,
+              "move": 4,
+              "stance": 2,
+              "train/villager": 1
+            },
+            "reasons": 15,
+            "rejected": {},
+            "scans": 12,
+            "steps": 7538476,
+            "top": [
+              [
+                "number:numeric-prefix",
+                12,
+                1807,
+                0,
+                4153
+              ],
+              [
+                "movement:destination",
+                12,
+                72,
+                0,
+                5004
+              ],
+              [
+                "node:field:50",
+                12,
+                24,
+                0,
+                4233
+              ],
+              [
+                "node:field:51",
+                12,
+                12,
+                0,
+                4233
+              ],
+              [
+                "register:player-token-as-strategic",
+                12,
+                12,
+                0,
+                4269
+              ],
+              [
+                "unavailable:object:909",
+                11,
+                110,
+                0,
+                4250
+              ]
+            ],
+            "unavailable_facts": {
+              "private:unknown:19": 0,
+              "private:unknown:21": 0,
+              "private:unknown:50": 0
+            },
+            "xs_calls": 0
+          }
+        },
+        "session": "cee77b9f180d009a855c0d959d2b560df7bf2e9e97326347c145f4402e1aab8d",
+        "status": "running",
+        "tick": 24
+      }
+    }
+  },
+  "schema": "ab.host.roster.v1",
+  "scripts": {
+    "core060": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+    "mirror010f": "ff412faaab922dd348c5cc547275a002388992fb896b33e4495e7f9db136b42f",
+    "net075": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "official": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+    "rehoboam180k": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e"
+  },
+  "seconds": 12,
+  "training_eligible": false
+}

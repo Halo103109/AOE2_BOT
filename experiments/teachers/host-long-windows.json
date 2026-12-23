@@ -1,0 +1,851 @@
+{
+  "calibrated": false,
+  "hz": 2,
+  "map_sha256": "3ef810ec1347e160ce0f4543ce8ba86977f6e0a0c7b0df23210102895b2ab30b",
+  "schema": "ab.host.long-windows.v1",
+  "scripts": {
+    "core060": "fbb74b24adb9916b0dca303b849da7ed1a39051ea7826de34910b4562bccbaf1",
+    "mirror010f": "ff412faaab922dd348c5cc547275a002388992fb896b33e4495e7f9db136b42f",
+    "net075": "ba6131cd21fad9ceae1876c48e55e7eec634322ef254321ef952a7a4d275ddd6",
+    "official": "6f6ff5e0cf5ca279d065aa17c517e938d03c46a359e38adefaa82152471c587d",
+    "rehoboam180k": "d4099208e9e5092946b87eae4d2a57b37a6fa6702df52abd8fcf30445635c40e"
+  },
+  "seconds": 4200,
+  "seed": 11,
+  "simulations": {
+    "battle": "226cb39e3f2fafbd0225c293d5d0f35783dba95d",
+    "posture": "81078a43a7256872ecc2c2df863abb83dbd906a1",
+    "supply": "81078a43a7256872ecc2c2df863abb83dbd906a1"
+  },
+  "supply_geometry": "ba554034af434a2412334f86be3fba695b70de8a7920dfe1b6077c9614d116bf",
+  "training_eligible": false,
+  "windows": {
+    "battle/core-immortal": {
+      "initial_wood": 16610,
+      "input_digest": "eda450ad7ce22545f485051a573ebaa71167217f84c19ff4e6d1e3abd96ff5ee",
+      "missiles": {
+        "indirect_only": 78,
+        "launched": 9404,
+        "miss": 2305,
+        "primary_hit": 4035,
+        "stray_hit": 2984,
+        "unresolved": 2
+      },
+      "raw_sha256": "bb8cf1ab8ed08eb8639ab02731b2f8d8a8368cf94984880bb0b19c8790c69de5",
+      "report_sha256": "f014c9fdb7402e99c0855c94cc1b3d2112f0fb3ceed32eda1d976364accbc76f",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 61694,
+          "age": 4,
+          "age_ticks": [
+            1846,
+            3608,
+            4728
+          ],
+          "completed": {
+            "constructed": 90,
+            "researched": 25,
+            "trained": 184
+          },
+          "contact_tick": 2651,
+          "first_2991": 3476,
+          "first_attack_tick": 2798,
+          "first_patrol": 3476,
+          "helpers": 4200,
+          "idle": 23,
+          "patrol_unit_ticks": 3009,
+          "patrols": 1142,
+          "population": 41,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": 108,
+          "sample": "core060",
+          "scans": 4200,
+          "steps": 67716568,
+          "wood_delivered": 8957,
+          "wood_gathered": 8997,
+          "wood_left": 3,
+          "workers": 23,
+          "xs_calls": 0
+        },
+        "2": {
+          "accepted": 32917,
+          "age": 4,
+          "age_ticks": [
+            1368,
+            3178,
+            4340
+          ],
+          "completed": {
+            "constructed": 67,
+            "researched": 23,
+            "trained": 166
+          },
+          "contact_tick": 2648,
+          "first_2991": null,
+          "first_attack_tick": 3900,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 5,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 30,
+          "rejected": 3,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "mirror010f",
+          "scans": 4200,
+          "steps": 127565688,
+          "wood_delivered": 7600,
+          "wood_gathered": 7613,
+          "wood_left": 73,
+          "workers": 24,
+          "xs_calls": 0
+        }
+      },
+      "session_digest": "ba4d677c86f4dbac12dd44e024b81114a7db5a2996fe6554be7f89c2e85e6a38",
+      "tick": 8400,
+      "winners": []
+    },
+    "battle/k-official": {
+      "initial_wood": 16610,
+      "input_digest": "73662622f5f49c0d687963258bd67736910d2d1adf20690f00dfe33cb1be0680",
+      "missiles": {
+        "indirect_only": 0,
+        "launched": 11891,
+        "miss": 2437,
+        "primary_hit": 8860,
+        "stray_hit": 593,
+        "unresolved": 1
+      },
+      "raw_sha256": "4c1a12bf5d39b04d827081193ee6e6af8e1fd2e83db6a582f859181ee3b82855",
+      "report_sha256": "ad1222a58adb0979e077a28b9207472ac8d7a8246c1a8d1e9a19f097f4e38b2a",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 30772,
+          "age": 4,
+          "age_ticks": [
+            1754,
+            2998,
+            5470
+          ],
+          "completed": {
+            "constructed": 93,
+            "researched": 24,
+            "trained": 123
+          },
+          "contact_tick": 858,
+          "first_2991": null,
+          "first_attack_tick": 1998,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 65,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 90,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": 0,
+          "sample": "net075",
+          "scans": 4200,
+          "steps": 59240816,
+          "wood_delivered": 8210,
+          "wood_gathered": 8210,
+          "wood_left": 10,
+          "workers": 67,
+          "xs_calls": 4996
+        },
+        "2": {
+          "accepted": 5897,
+          "age": 4,
+          "age_ticks": [
+            1610,
+            2382,
+            4184
+          ],
+          "completed": {
+            "constructed": 66,
+            "researched": 22,
+            "trained": 168
+          },
+          "contact_tick": 858,
+          "first_2991": null,
+          "first_attack_tick": null,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 3,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 16,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 4200,
+          "steps": 16182062,
+          "wood_delivered": 7988,
+          "wood_gathered": 8400,
+          "wood_left": 18,
+          "workers": 3,
+          "xs_calls": 430
+        }
+      },
+      "session_digest": "f3ede894150e7a787f680addfdf8c32bff984a1003ec9f24e084697ee095118d",
+      "tick": 8400,
+      "winners": []
+    },
+    "battle/rehoboam-official": {
+      "initial_wood": 16610,
+      "input_digest": "a2b19a7a3de2a94e164845e6fce698a59b5e1d8093a3f057c1a6eacbdd6939ff",
+      "missiles": {
+        "indirect_only": 0,
+        "launched": 7015,
+        "miss": 391,
+        "primary_hit": 3937,
+        "stray_hit": 2686,
+        "unresolved": 1
+      },
+      "raw_sha256": "5b04db97e95cc07a91a2f91456fa0a046ba90181f2d0f38f671ba25df33e8431",
+      "report_sha256": "1318f9043e9995470e94facf30478b4f32da8a0e3598e6671dad1610bc2a730e",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 9898,
+          "age": 3,
+          "age_ticks": [
+            2484,
+            3154,
+            null
+          ],
+          "completed": {
+            "constructed": 76,
+            "researched": 10,
+            "trained": 123
+          },
+          "contact_tick": 332,
+          "first_2991": null,
+          "first_attack_tick": 2612,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 56,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 71,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "rehoboam180k",
+          "scans": 4200,
+          "steps": 260940805,
+          "wood_delivered": 7370,
+          "wood_gathered": 7371,
+          "wood_left": 5,
+          "workers": 56,
+          "xs_calls": 0
+        },
+        "2": {
+          "accepted": 5026,
+          "age": 4,
+          "age_ticks": [
+            1776,
+            2824,
+            4610
+          ],
+          "completed": {
+            "constructed": 75,
+            "researched": 34,
+            "trained": 107
+          },
+          "contact_tick": 332,
+          "first_2991": null,
+          "first_attack_tick": null,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 63,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 100,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 4200,
+          "steps": 14252441,
+          "wood_delivered": 8752,
+          "wood_gathered": 8815,
+          "wood_left": 212,
+          "workers": 65,
+          "xs_calls": 496
+        }
+      },
+      "session_digest": "24f4fe05b607c982d0345afd554e2a1d6e1e411a5a90d638ce803aa1dd62c2db",
+      "tick": 8400,
+      "winners": []
+    },
+    "posture/core-immortal": {
+      "initial_wood": 16610,
+      "input_digest": "02ef8a54010a0d187f2934212cf2435508f1744b5547809fee45f94ea4963111",
+      "raw_sha256": "95533a08f1270a07c3d0051f54f64f2eb2340dcd34b5cbad82e9229fc593a4e7",
+      "report_sha256": "c10ebe52544fc0134cb9aaf7b773c288fead3c82fac4fca444aae86fbcd0c68c",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 50697,
+          "age": 4,
+          "age_ticks": [
+            1846,
+            3608,
+            4922
+          ],
+          "completed": {
+            "constructed": 82,
+            "researched": 20,
+            "trained": 189
+          },
+          "contact_tick": 2651,
+          "first_2991": 3476,
+          "first_attack_tick": 2798,
+          "first_patrol": 3476,
+          "helpers": 4200,
+          "idle": 17,
+          "patrol_unit_ticks": 804,
+          "patrols": 236,
+          "population": 41,
+          "rejected": 1,
+          "resignations": 0,
+          "rule_2991": 26,
+          "sample": "core060",
+          "scans": 4200,
+          "steps": 63207794,
+          "wood_delivered": 8804,
+          "wood_gathered": 8908,
+          "wood_left": 11,
+          "workers": 29,
+          "xs_calls": 0
+        },
+        "2": {
+          "accepted": 36642,
+          "age": 4,
+          "age_ticks": [
+            1368,
+            3178,
+            5186
+          ],
+          "completed": {
+            "constructed": 71,
+            "researched": 20,
+            "trained": 190
+          },
+          "contact_tick": 2648,
+          "first_2991": null,
+          "first_attack_tick": 3700,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 53,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 82,
+          "rejected": 3,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "mirror010f",
+          "scans": 4200,
+          "steps": 141903435,
+          "wood_delivered": 7643,
+          "wood_gathered": 7702,
+          "wood_left": 20,
+          "workers": 71,
+          "xs_calls": 0
+        }
+      },
+      "session_digest": "5011e6c65b48dbddd2d19dbae8ac3e3b3f027d1190263843ccc0936f974285e4",
+      "tick": 8400,
+      "winners": []
+    },
+    "posture/k-official": {
+      "initial_wood": 16610,
+      "input_digest": "c043f9e3eda36d1996fa35161d6e1a4db3d5f735dea9afdc48c48979e7645c2e",
+      "raw_sha256": "6e3ba091c4f5364f2070c3a2079687c1b56327483f97c6a77e9a759dbb1d8aad",
+      "report_sha256": "fae095023d73972585fb4ad6f83838bec6f199796ce69bec0083f9218242f881",
+      "result": "win",
+      "seats": {
+        "1": {
+          "accepted": 28732,
+          "age": 3,
+          "age_ticks": [
+            1754,
+            3276,
+            null
+          ],
+          "completed": {
+            "constructed": 71,
+            "researched": 16,
+            "trained": 157
+          },
+          "contact_tick": 858,
+          "first_2991": 5726,
+          "first_attack_tick": 1992,
+          "first_patrol": 5726,
+          "helpers": 3313,
+          "idle": 0,
+          "patrol_unit_ticks": 218,
+          "patrols": 87,
+          "population": 96,
+          "rejected": 4,
+          "resignations": 0,
+          "rule_2991": 4,
+          "sample": "net075",
+          "scans": 3314,
+          "steps": 45817151,
+          "wood_delivered": 8760,
+          "wood_gathered": 8760,
+          "wood_left": 174,
+          "workers": 23,
+          "xs_calls": 4180
+        },
+        "2": {
+          "accepted": 4604,
+          "age": 3,
+          "age_ticks": [
+            1560,
+            2188,
+            null
+          ],
+          "completed": {
+            "constructed": 61,
+            "researched": 20,
+            "trained": 210
+          },
+          "contact_tick": 858,
+          "first_2991": null,
+          "first_attack_tick": 1890,
+          "first_patrol": null,
+          "helpers": 3313,
+          "idle": 0,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 0,
+          "rejected": 0,
+          "resignations": 1,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 3314,
+          "steps": 12881116,
+          "wood_delivered": 7745,
+          "wood_gathered": 7850,
+          "wood_left": 420,
+          "workers": 0,
+          "xs_calls": 354
+        }
+      },
+      "session_digest": "2386918f3c58df764841d085548c4b36bf9e8ff3185943cc5b9dde5516c14bfd",
+      "tick": 6627,
+      "winners": [
+        1
+      ]
+    },
+    "posture/k-official-legacy": {
+      "initial_wood": 16610,
+      "input_digest": "dbebf726c9316c9a60694caec37844407ffcab2f21f340811677cebfe48b1619",
+      "raw_sha256": "58a78c69ef00a5db888397510ba2b04d2aad87b8577263bb3ab90f851e861398",
+      "report_sha256": "7332b140abd5748b8bc9c28c0cf9649759e22029e9b4efd00907dbbe506a4637",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 20963,
+          "age": 3,
+          "age_ticks": [
+            1742,
+            3146,
+            null
+          ],
+          "completed": {
+            "constructed": 70,
+            "researched": 22,
+            "trained": 177
+          },
+          "contact_tick": 858,
+          "first_2991": null,
+          "first_attack_tick": 2254,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 39,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 92,
+          "rejected": 11,
+          "resignations": 0,
+          "rule_2991": 0,
+          "sample": "net075",
+          "scans": 4200,
+          "steps": 61264152,
+          "wood_delivered": 8564,
+          "wood_gathered": 8564,
+          "wood_left": 0,
+          "workers": 39,
+          "xs_calls": 6203
+        },
+        "2": {
+          "accepted": 2084,
+          "age": 3,
+          "age_ticks": [
+            1560,
+            2244,
+            null
+          ],
+          "completed": {
+            "constructed": 61,
+            "researched": 19,
+            "trained": 137
+          },
+          "contact_tick": 858,
+          "first_2991": null,
+          "first_attack_tick": 2430,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 18,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 44,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 4200,
+          "steps": 16233561,
+          "wood_delivered": 7930,
+          "wood_gathered": 8046,
+          "wood_left": 20,
+          "workers": 30,
+          "xs_calls": 370
+        }
+      },
+      "session_digest": "156ea4a093c4882a10ba8e805f50d6e87e0376b7ac002982899fc61b769910b6",
+      "tick": 8400,
+      "winners": []
+    },
+    "posture/rehoboam-official": {
+      "initial_wood": 16610,
+      "input_digest": "23db8eaa905cdce540bf32c29278bdbab7d8e67868fb6cd0596e04285bdbbdd6",
+      "raw_sha256": "b0131d17e21b21f83801cfb966685fb42fd473027869d2c775a4ff9febce76e7",
+      "report_sha256": "75956418a14a8aaacafb9e43962ac4fec463d5e8077ae16f03b5a8e22b318e28",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 6040,
+          "age": 3,
+          "age_ticks": [
+            2484,
+            3254,
+            null
+          ],
+          "completed": {
+            "constructed": 76,
+            "researched": 9,
+            "trained": 152
+          },
+          "contact_tick": 332,
+          "first_2991": null,
+          "first_attack_tick": 2644,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 28,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 36,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "rehoboam180k",
+          "scans": 4200,
+          "steps": 306595893,
+          "wood_delivered": 7242,
+          "wood_gathered": 7250,
+          "wood_left": 35,
+          "workers": 30,
+          "xs_calls": 0
+        },
+        "2": {
+          "accepted": 5361,
+          "age": 4,
+          "age_ticks": [
+            1776,
+            2918,
+            4678
+          ],
+          "completed": {
+            "constructed": 78,
+            "researched": 35,
+            "trained": 110
+          },
+          "contact_tick": 332,
+          "first_2991": null,
+          "first_attack_tick": 2106,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 56,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 100,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 4200,
+          "steps": 14425515,
+          "wood_delivered": 8891,
+          "wood_gathered": 8957,
+          "wood_left": 1,
+          "workers": 65,
+          "xs_calls": 520
+        }
+      },
+      "session_digest": "98174c4c7b6003f2737f16c5b8b1e71892194c3c6314dd8f3dd37403f31e4970",
+      "tick": 8400,
+      "winners": []
+    },
+    "supply/k-official": {
+      "initial_wood": 30016,
+      "input_digest": "561b18bf27732eba366941110fdcdbc28a6111a09c69de5d70f35ba6cb3fb1f4",
+      "raw_sha256": "d479eabb5ff33f9e492d3898a4dabe67f9f26670e797099bac2ede36dd7a2dbe",
+      "report_sha256": "17658152d619eb4f7931d27aac083309e9af48e263c6ca42482f3a7208d12cb7",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 39887,
+          "age": 3,
+          "age_ticks": [
+            1796,
+            3134,
+            null
+          ],
+          "completed": {
+            "constructed": 81,
+            "researched": 20,
+            "trained": 264
+          },
+          "contact_tick": 858,
+          "first_2991": 4544,
+          "first_attack_tick": 1470,
+          "first_patrol": 4544,
+          "helpers": 4200,
+          "idle": 3,
+          "patrol_unit_ticks": 920,
+          "patrols": 274,
+          "population": 28,
+          "rejected": 2,
+          "resignations": 0,
+          "rule_2991": 42,
+          "sample": "net075",
+          "scans": 4200,
+          "steps": 60795816,
+          "wood_delivered": 13584,
+          "wood_gathered": 13614,
+          "wood_left": 1784,
+          "workers": 19,
+          "xs_calls": 5894
+        },
+        "2": {
+          "accepted": 5071,
+          "age": 4,
+          "age_ticks": [
+            1560,
+            2280,
+            4380
+          ],
+          "completed": {
+            "constructed": 63,
+            "researched": 31,
+            "trained": 159
+          },
+          "contact_tick": 858,
+          "first_2991": null,
+          "first_attack_tick": 2052,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 41,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 100,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 4200,
+          "steps": 14946735,
+          "wood_delivered": 13670,
+          "wood_gathered": 13841,
+          "wood_left": 260,
+          "workers": 58,
+          "xs_calls": 350
+        }
+      },
+      "session_digest": "8c21ea4e10af773853279abeadffe6b3b6b0ad6ac28886afa1d7fadccafcc9d6",
+      "tick": 8400,
+      "winners": []
+    },
+    "supply/k-official-legacy": {
+      "initial_wood": 30016,
+      "input_digest": "95c31fe2d3422b63c9e0a4000f9ee73abb3ef39083af39d0c9ca4057cb5aa222",
+      "raw_sha256": "c2285b5f7a8b0e8f1d1665b2b99bfeb783717582f540465ae41051cb46a0fd87",
+      "report_sha256": "1862cc03c289c7156745a943ab68e774e2878601a349d91498c03b08f8c96408",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 39086,
+          "age": 3,
+          "age_ticks": [
+            1790,
+            3062,
+            null
+          ],
+          "completed": {
+            "constructed": 80,
+            "researched": 23,
+            "trained": 191
+          },
+          "contact_tick": 858,
+          "first_2991": 7976,
+          "first_attack_tick": 1460,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 0,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 99,
+          "rejected": 7,
+          "resignations": 0,
+          "rule_2991": 146,
+          "sample": "net075",
+          "scans": 4200,
+          "steps": 80452639,
+          "wood_delivered": 14320,
+          "wood_gathered": 14405,
+          "wood_left": 3540,
+          "workers": 23,
+          "xs_calls": 6264
+        },
+        "2": {
+          "accepted": 1402,
+          "age": 3,
+          "age_ticks": [
+            1560,
+            2330,
+            null
+          ],
+          "completed": {
+            "constructed": 43,
+            "researched": 22,
+            "trained": 220
+          },
+          "contact_tick": 858,
+          "first_2991": null,
+          "first_attack_tick": null,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 15,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 53,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 4200,
+          "steps": 16247909,
+          "wood_delivered": 11645,
+          "wood_gathered": 11989,
+          "wood_left": 3775,
+          "workers": 17,
+          "xs_calls": 364
+        }
+      },
+      "session_digest": "6ba155137996a7aebbb5259a025accc73a65ab7d4cbd3994f9c9bfa58569e2d7",
+      "tick": 8400,
+      "winners": []
+    },
+    "supply/rehoboam-official": {
+      "initial_wood": 30016,
+      "input_digest": "6da1930349fec095e3dbebf6db6cdeacb0437ff979c8b88feb197af1a0b974db",
+      "raw_sha256": "805cccbfb664fd9dd4b1c8afd04a97780264836de090b06ac26b9b1601b008b1",
+      "report_sha256": "64a40e2c9c10239785456ebb5890539fbd15bf2955c9793f0642a2c33a575da1",
+      "result": "unresolved",
+      "seats": {
+        "1": {
+          "accepted": 4127,
+          "age": 3,
+          "age_ticks": [
+            2384,
+            3104,
+            null
+          ],
+          "completed": {
+            "constructed": 94,
+            "researched": 11,
+            "trained": 162
+          },
+          "contact_tick": 332,
+          "first_2991": null,
+          "first_attack_tick": 2544,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 47,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 69,
+          "rejected": 7,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "rehoboam180k",
+          "scans": 4200,
+          "steps": 252954092,
+          "wood_delivered": 8870,
+          "wood_gathered": 8896,
+          "wood_left": 180,
+          "workers": 62,
+          "xs_calls": 0
+        },
+        "2": {
+          "accepted": 5724,
+          "age": 4,
+          "age_ticks": [
+            1734,
+            2704,
+            4774
+          ],
+          "completed": {
+            "constructed": 129,
+            "researched": 39,
+            "trained": 118
+          },
+          "contact_tick": 332,
+          "first_2991": null,
+          "first_attack_tick": 1848,
+          "first_patrol": null,
+          "helpers": 4200,
+          "idle": 21,
+          "patrol_unit_ticks": 0,
+          "patrols": 0,
+          "population": 100,
+          "rejected": 0,
+          "resignations": 0,
+          "rule_2991": null,
+          "sample": "official",
+          "scans": 4200,
+          "steps": 14163575,
+          "wood_delivered": 19253,
+          "wood_gathered": 19536,
+          "wood_left": 758,
+          "workers": 65,
+          "xs_calls": 472
+        }
+      },
+      "session_digest": "ea7c2f08cadcf260d721e69ed1a11d0b88378247c0f8bf0ca15ca09fb66c0b17",
+      "tick": 8400,
+      "winners": []
+    }
+  },
+  "windows_sha256": "1fe4b9e0afd734757a64f5e32020a6de07d690944f37cd6548b585db3627613a"
+}
