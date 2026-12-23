@@ -17,6 +17,30 @@ SITE = {**CAMP, 8720: 'production counters', 8753: 'XS ready', 9004: 'visible en
 READY_AT = sum(prior.net_fork_wire.LENGTH[tag] for tag in prior._START[:-1])
 
 
+def _boundary(events, cursor, end, seat, last, following):
+    """A contact needs a completed startup. Only notices can precede the next one."""
+    _, next_seat, ready = struct.unpack_from('<3i', following)
+    stop = cursor
+    while stop < len(events) and events[stop]['offset'] == end:
+        stop += 1
+    # The longest suffix that could precede the next startup, and the longest
+    # prefix that could still belong to this one, must meet at a unique cut.
+    first = stop
+    while first > cursor:
+        row = events[first-1]
+        if row['kind'] != 'notice' or row['seat'] != next_seat or row['seconds'] >= ready:
+            break
+        if first < stop and row['seconds'] > events[first]['seconds']:
+            break
+        first -= 1
+    while cursor < stop and events[cursor]['seat'] == seat and events[cursor]['seconds'] >= last:
+        last = events[cursor]['seconds']
+        cursor += 1
+    if cursor != first:
+        raise ValueError('ambiguous or inconsistent events between K starts')
+    return first
+
+
 def segments(raw, tag):
     """Restore every original K frame. Require K0/K1's own startup marker per segment."""
     if tag not in TAGS:
@@ -29,13 +53,16 @@ def segments(raw, tag):
         _, seat, seconds = struct.unpack_from('<3i', part)
         end = start+len(part)
         rows = []
-        while cursor < len(events):
+        stop = len(events)
+        while cursor < stop:
             row = events[cursor]
             # Early messages can precede the first probe of a later start.
             if row['offset'] > end:
                 break
-            if row['offset'] == end and i+1 < len(parts):
-                if row['seconds'] < struct.unpack_from('<3i', parts[i+1])[2]:
+            if row['offset'] == end and i+1 < len(parts) and stop == len(events):
+                stop = _boundary(events, cursor, end, seat, rows[-1]['seconds'] if rows else seconds,
+                                 parts[i+1])
+                if cursor == stop:
                     break
             if row['seat'] != seat or rows and row['seconds'] < rows[-1]['seconds']:
                 raise ValueError('mismatched event seat or chronology')

@@ -21,9 +21,9 @@ def contact(**fields):
     return wire.CONTACT.pack(wire.CONTACT_HEAD, *event.values(), wire.CONTACT_HEAD+1)
 
 
-def ready(seat=2):
-    raw = start(seat)
-    return raw[:POS]+notice(value=seat, seat=seat)+raw[POS:]
+def ready(seat=2, t=3):
+    raw = start(seat, t)
+    return raw[:POS]+notice(value=seat, seat=seat, t=t)+raw[POS:]
 
 
 class ContactWireTests(unittest.TestCase):
@@ -46,6 +46,21 @@ class ContactWireTests(unittest.TestCase):
         groups = session.segments(ready(2) + early + ready(3) + ready(3), K0)
         self.assertEqual([len(v) for _, v in groups], [1, 2, 1])
         self.assertEqual(groups[1][1][0]['label'], 'wood')
+
+    def test_late_contact_before_slow_restart_and_distinct_seats(self):
+        gold = notice(1002, -5, t=9)
+        wood = notice(947, -3, t=1)
+        groups = session.segments(ready()+gold+contact()+wood+ready(t=11), K1)
+        self.assertEqual([[r['label'] for r in rows] for _, rows in groups],
+                         [['XS ready', 'gold', 'ranged_tower'], ['wood', 'XS ready']])
+        groups = session.segments(ready()+gold+ready(seat=3, t=11), K0)
+        self.assertEqual([len(rows) for _, rows in groups], [2, 1])
+
+    def test_never_guess_which_same_seat_start_wrote_a_notice(self):
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            session.segments(ready()+notice(1002, -5, t=9)+ready(t=11), K0)
+        with self.assertRaisesRegex(ValueError, 'inconsistent'):
+            session.segments(ready()+contact(seat=3)+ready(seat=3, t=11), K1)
 
     def test_reject_damage_even_at_the_end(self):
         for frame in (contact(), notice()):
