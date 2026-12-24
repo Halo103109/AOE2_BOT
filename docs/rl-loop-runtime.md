@@ -119,17 +119,21 @@ py -3.11 -B -E -S -X utf8 -m training.loop.teachers --engine ../AOE2_sim --libra
 
 索引自己的计数证明不了它没有遗漏。[integrity](../training/loop/integrity.py) 用同一归档里的 `results.json.gz` 核对 Q 索引，凭据是其中的逐局探针：
 
+- 每局 summary 的 `engine`、`job.split`、`job.salt` 必须与索引一致，缺字段也拒绝。内存数据集和分片归档用同一检查 `check_source`。
 - 每个计划对局恰好出现一次。有分叉的对局必须在 `chunks`，不能列为 `untriggered`。
 - 每局的审计与探针一一对应，起点、时钟、尝试菜单、执行窗口和比较判定都相同。
 - 新录制的探针另存全部尝试的摘要 `attempts`，因此改写任一分支的终局或录制编号也会被发现。
 - 训练与开发分区一起核对，同一录制不能属于两个分区或有两种结果。
+- 测试分区解封后，训练、开发、测试三个分区两两核对，规则相同。只有最终评估及其复用会做这一步。拟合、选模、开发评估、`loop_support` 和 `loop_handoff` 都不打开测试分区，因此也不会提前报告它与开发分区重复。
 
 | 入口 | 拿不到或对不上证据时 |
 |---|---|
 | `Experiment._dataset`（拟合、评估、合并和候选都经过这里） | 报错，不写文件 |
 | `prepare`、`fit`（含断点恢复）、`q_report` | 报错。内存数据集没有归档，须用 `games` 传入全部对局的 summary |
 | 复用已发布的 Q 头、`_candidate` | 另核对该头确实由当前索引拟合和评估 |
-| `challenge`、`promote` | 重新核对测试分区的索引，并重算评估报告里的计数 |
+| `assess` | 三个分区核对通过后才评分和写 `held.json.gz`。提名和测试录制在此之前已经写入 |
+| 测试分区的 `q_report` | 从同一归档读取训练、开发分区并两两核对。缺少它们或只给内存数据集时报错 |
+| `challenge`、`promote` | 重新核对测试分区的索引，重算评估报告里的计数，并再次核对三个分区 |
 | `loop_handoff` 的 heads-in、heads-out 与导入 | 拒绝，不留下产物。只传 π、V 时不要求 Q 证据 |
 | `loop_support` | 标为 `invalid` |
 

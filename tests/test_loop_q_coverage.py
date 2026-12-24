@@ -19,7 +19,7 @@ from training.loop.splits import partition
 
 SALT = credit.SALT
 SPLIT_FAMILIES = {s: [f for f in (f'cover-{i}' for i in range(400)) if partition(f, SALT) == s][:6]
-                  for s in ('train', 'dev')}
+                  for s in ('train', 'dev', 'test')}
 SEEDS = {f: i for i, f in enumerate(sum(SPLIT_FAMILIES.values(), []))}
 
 

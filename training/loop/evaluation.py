@@ -431,10 +431,13 @@ def q_report(spec, held, *, draws=2000, games=None):
     """The oracle sees the best *sampled* sibling, not its expected return.
 
     games are the summaries behind an in-memory set. A sharded one reads its own.
+    Test data must also lie beside the train and dev data it is independent of.
     """
     from . import integrity
     counts = _check(held, 'q', ('dev', 'test'), spec)
     integrity.admit(held, games)
+    if held['split'] == 'test':
+        integrity.check_final(held)
     require(not counts['unverified'], 'interventions without proof of an executed difference')
     scorer = Frozen(spec)
     groups, comparisons = set(), defaultdict(list)

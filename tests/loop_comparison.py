@@ -43,7 +43,29 @@ class Scene(loop_joint.Scene):
             super().__init__(config, players, **options)
 
 
+def record_partitions(out):
+    """Two real races for each of train, dev and test. The test openings are public fixtures too."""
+    plan = loop_joint.plan()
+    plan['cases'] = plan['cases'][:1]
+    s = study.Study(plan)
+    seeds = {split: s.seeds[split][:2] for split in ('train', 'dev', 'test')}
+    numbers = [seed for chosen in seeds.values() for seed in chosen]
+    Scene.kinds = dict.fromkeys(numbers, 'race')
+    Scene.stocks = {seed: 5*i for i, seed in enumerate(numbers)}
+    pool = s.pool()
+    with patch.object(games, 'Runner', Scene):
+        for split, chosen in seeds.items():
+            root = out/'reference'/split
+            jobs = games.schedule(plan['cases'], chosen, ['rule'], ['base'], salt=plan['salt'], split=split,
+                                  stage='reference', mirrors=(False,))
+            results = archive.collect(root, pool, jobs, tasks=('q',), probes=[0, 15], alternatives=2,
+                                      book=s.book, rules=s.rules)
+            shards.build(root, 'q', results, reference=s.reference, engine=s.engine, split=split, salt=plan['salt'])
+
+
 def record(out, part):
+    if part == 'partitions':
+        return record_partitions(out)
     from tools import rl_training_eligibility as rl
     chosen = PARTS[part]
     plan = loop_joint.plan()

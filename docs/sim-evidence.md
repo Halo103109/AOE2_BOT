@@ -132,6 +132,8 @@ AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -
 PYTHONPATH=tests:sim python -B -m unittest -v test_loop_q_integrity
 ```
 
+来源身份和三分区隔离的手写用例在 `test_loop_q_integrity` 的 `SourceTests`、`FinalTests`，跨机交接的在 `test_loop_handoff`。真实录制的对照在 `test_loop_q_comparison`：`PinnedEngineTests` 把 8 个有效对比族中一局的 `engine` 或 `salt` 改掉后重新封存，内存和分片都应拒绝。`PinnedPartitionTests` 另录训练、开发、测试各 2 局公开小场景，走完最终评估、挑战和发布复核。两个分区共用一个完整分叉终局的反例只能手写，因为引擎的录制编号绑定开局种子。
+
 `test_loop_q_comparison` 重现 8 个开局族、16 组、48 条旧标签的反例，确认旧的数值门槛会接纳而现在拒绝，并把抽样的保留组和剔除动作交给引擎的 `compare_forks` 核对。
 
 Windows PowerShell 将 `AOE2_SIM_EVIDENCE_ROOT` 设为同一精确版本外部检出目录，在 BOT 根目录运行 `py -3.11 -B -m unittest discover -s tests -p test_loop_sim_evidence.py`。未指定外部检出时这些真实回放测试跳过，不会尝试访问本机私有游戏文件或联网获取实际数据。

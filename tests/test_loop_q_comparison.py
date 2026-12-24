@@ -381,6 +381,28 @@ class PinnedEngineTests(unittest.TestCase):
             self.assertEqual({k: v for k, v in self.admit(ex._dataset('train', 'q')).items() if k != 'untriggered'},
                              stats)
 
+    def test_eight_real_contrasts_of_another_engine_or_salt_are_refused(self):
+        """One summary changes who it was, the digests are sealed again, and no recorded game changes."""
+        races = loop_comparison.SETS['ends']['contrast']
+        for name in ('engine', 'no_engine', 'salt', 'no_salt'):
+            with self.subTest(name), TemporaryDirectory() as tmp:
+                ex = self.archive_of(tmp, races)
+                root = Path(tmp)/'reference'/'train'
+                stats = self.admit(ex._dataset('train', 'q'))
+                self.assertEqual((stats['contrast_families'], stats['samples']), (8, 16))
+                changed = integrity.relabel(root, integrity.FOREIGN[name])
+                ds = shards.open_index(root/'datasets'/'q')
+                self.assertEqual(data.validate(ds), stats)
+                before = integrity.files(tmp)
+                with self.assertRaisesRegex(ValueError, 'results of other games'):
+                    self.admit(ds)
+                with patch.object(self, 'games', return_value=changed), \
+                        self.assertRaisesRegex(ValueError, 'results of other games'):
+                    self.admit(self.sets['contrast'], races)
+                with self.assertRaises((ValueError, KeyError)):
+                    ex._head_data('q')
+                self.assertEqual(integrity.files(tmp), before)
+
     def test_a_censored_game_cannot_be_filed_as_untriggered(self):
         """Eight contrasts and four undecided openings. Only the index is changed, nothing recorded."""
         names = loop_comparison.PARTS['ends']['names']
@@ -466,6 +488,45 @@ class PinnedEngineTests(unittest.TestCase):
                 elif found['status'] == 'refused':
                     self.assertTrue(codes & {'match_duplicate', 'fork_no_executed_difference', 'order_rejected'})
         self.assertLessEqual({('comparable', 'MATCH'), ('refused', 'REFUSED'), ('undecided', 'REFUSED')}, seen)
+
+
+@unittest.skipUnless(ENGINE and find_spec('torch'), 'needs the pinned public AOE2_sim checkout and CPU torch')
+class PinnedPartitionTests(integrity.FinalChecks, unittest.TestCase):
+    """Real recordings of train, dev and test openings in front of the final stages."""
+    @classmethod
+    def setUpClass(cls):
+        folder = TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.recorded = Path(folder.name).resolve()/'recorded'
+        engine = bridge._engine(Path(ENGINE).resolve())
+        done = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', BOOT, str(engine), str(bridge.PROJECT),
+                               str(cls.recorded), 'partitions'], cwd=engine, capture_output=True, text=True,
+                              timeout=600)
+        if done.returncode:
+            raise RuntimeError(done.stderr)
+
+    def experiment(self, home, change=None):
+        """A copy of the recorded archive. change edits one test summary, then the digests are sealed again."""
+        shutil.copytree(self.recorded/'reference', home/'reference')
+        if change:
+            integrity.relabel(home/'reference'/'test', change)
+        results = {s: archive.read(home/'reference'/s/'results.json.gz') for s in ('train', 'dev', 'test')}
+        index = archive.read(home/'reference'/'test'/'datasets'/'q'/'index.json.gz')
+        ex = integrity.over(home, results, **{k: index[k] for k in ('salt', 'reference', 'engine')})
+        model = dict(phases=['q'], reference=index['reference'])
+        return integrity.assessable(ex, model), model
+
+    def test_real_independent_partitions_pass_every_final_stage(self):
+        with TemporaryDirectory() as tmp:
+            held = self.check_accepted(*self.experiment(Path(tmp)))
+        self.assertEqual((held['q']['counts']['source'], held['q']['counts']['comparable']), ('sim-branch', 2))
+
+    def test_a_dev_game_claimed_again_by_test_is_refused(self):
+        dev = archive.read(self.recorded/'reference'/'dev'/'results.json.gz')
+        with TemporaryDirectory() as tmp:
+            ex, model = self.experiment(Path(tmp), lambda s: dict(s, hash=dev[0]['hash']))
+            ex._dataset('test', 'q')  # sound alone
+            self.check_refused(ex, model, 'contradictory terminal evidence')
 
 
 if __name__ == '__main__':

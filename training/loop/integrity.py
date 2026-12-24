@@ -99,16 +99,25 @@ def check_endings(chunks, known, split, salt, menu=None):
     q_coverage([a for c in chunks for a in c['audits']], split, salt=salt)
 
 
+def check_source(results, origin):
+    """Every summary names the engine, partition and partition salt of its data set."""
+    engine, split, salt = (origin[k] for k in ('engine', 'split', 'salt'))
+    require(all(isinstance(s, dict) and isinstance(s.get('job'), dict) and s.get('engine') == engine
+                and s['job'].get('split') == split and s['job'].get('salt') == salt for s in results),
+            'results of other games')
+
+
 def check_games(index, results, menu=None):
     """Every game once, on the right side of the index, with every audit it recorded."""
     require(index['results'] == digest(results), 'index of another study or result file')
+    check_source(results, index)
     task, split = index['task'], index['split']
     known = {s['match']: s for s in results}
     chunks, empty = index['chunks'], index['untriggered']
     require(len(known) == len(results) == len(chunks)+len(empty) and (task == 'q' or not empty)
             and {c['match']: (c['family'], c['seed'], c['source'], c['split']) for c in chunks+empty} ==
-            {m: (s['job']['family'], s['job']['seed'], s['source'], split) for m, s in known.items()}
-            and all(s['job']['split'] == split for s in results), 'incomplete index')
+            {m: (s['job']['family'], s['job']['seed'], s['source'], split) for m, s in known.items()},
+            'incomplete index')
     require(task != 'q' or not any(branched(known[c['match']]) for c in empty),
             'branched game listed as untriggered')
     for c in chunks:
@@ -172,15 +181,33 @@ def admit(ds, games=None):
     if isinstance(ds, shards.DiskData):
         check_games(ds.index, results)
         return results
+    check_source(results, ds)
     known, by = {s['match']: s for s in results}, {}
     for a in ds['audits']:
         by.setdefault(a['match'], []).append(a)
-    require(len(known) == len(results) and set(by) <= set(known)
-            and all(s['engine'] == ds['engine'] and s['job']['split'] == ds['split']
-                    and s['job']['salt'] == ds['salt'] for s in results), 'results of other games')
+    require(len(known) == len(results) and set(by) <= set(known), 'results of other games')
     consistent(ending_claims(ds['audits'], known, ds['split'], ds['salt']))
     for match, summary in known.items():
         audits = by.get(match, [])
         require(all(a['family'] == summary['job']['family'] for a in audits), 'results of other games')
         check_audits(summary, audits, ds['split'], ds['salt'])
     return results
+
+
+def check_final(ds):
+    """Test data shares no recording with the train and dev data of its own archive.
+
+    Only a final report asks this, once the test partition is open. Nothing in training,
+    model choice or a dev report may call it, because those must leave the test data closed.
+    """
+    require(ds['split'] == 'test' and isinstance(ds, shards.DiskData),
+            'final Q data without its train and dev partitions')
+    parts = [(ds.index, recorded_games(ds))]
+    for split in ('train', 'dev'):
+        folder = ds.root.parent.parent.parent/split/'datasets'/'q'
+        require((folder/'index.json.gz').is_file(), 'final Q data without its train and dev partitions')
+        other = shards.open_index(folder)
+        require(other['split'] == split and all(other[k] == ds[k] for k in ('task', 'reference', 'engine', 'salt')),
+                'partitions of different studies')
+        parts.append((other.index, admit(other)))
+    separate(*parts)

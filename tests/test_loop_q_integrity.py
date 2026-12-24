@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from loop_cases import ENGINE, REFERENCE, played, q_audit
 import test_loop_q_coverage as cover
@@ -122,6 +122,62 @@ REASONS = dict(moved='listed as untriggered', dropped_game='incomplete', repeate
                changed_ending='attempts differ')
 
 
+def other_job(**change):
+    return lambda s: dict(s, job=dict(s['job'], **change))
+
+
+def without(name, job=False):
+    def change(s):
+        body = {k: v for k, v in (s['job'] if job else s).items() if k != name}
+        return dict(s, job=body) if job else body
+    return change
+
+
+# Each changes who one game says it was, and nothing it recorded.
+FOREIGN = dict(engine=lambda s: dict(s, engine=digest('another engine')), no_engine=without('engine'),
+               salt=other_job(salt='another study'), no_salt=without('salt', job=True),
+               split=other_job(split='calibration'), no_split=without('split', job=True), no_job=without('job'))
+
+
+def relabel(root, change):
+    """One summary is changed. The results and the index digest over them are sealed again."""
+    path, index = root/'results.json.gz', root/'datasets'/'q'/'index.json.gz'
+    first, *rest = archive.read(path)
+    results = [change(first), *rest]
+    replace(path, results)
+    replace(index, dict(archive.read(index), results=digest(results)))
+    return results
+
+
+def assessable(ex, model):
+    """What the final stage needs beside Q data. The Q data stands in for the other two heads."""
+    load = ex._dataset
+    ex._dataset = lambda split, task: load(split, 'q')
+    ex.study.config, ex.study.id = ex.p, digest('study')
+    ex.study.limits = SimpleNamespace(draws=100, min_families=2)
+    ex.study.population = lambda split: dict(split=split)
+    ex.study.seeds = {s: [j['seed'] for j in ex.study.reference_jobs(s)] for s in ('train', 'dev', 'test')}
+    ex.study.incumbent, ex.study.league_jobs = None, lambda: []
+    ex.p.update(max_ece=.1, known=[])
+    ex.registry = SimpleNamespace(promote=Mock(return_value='promoted'))
+    ex._candidate = lambda: model
+    ex._reference = lambda split: None  # the games are already recorded
+    ex._qualified = lambda: dict(records=[dict(strong=True)])
+    ex._published_policy_controls = lambda ds: None
+    ex._value_report = Mock(return_value=dict(beats_both=False))
+    archive.write(ex.home/'heads'/'value'/'baselines.json.gz', dict(train=shards.dataset_id(ex._dataset('train', 'value'))))
+    return ex
+
+
+def released(ex, model, held):
+    """A finished league and gate around this assessment, so that promote reaches the registry."""
+    root, review = ex.home/'validation', dict(schedule=digest([]), results=digest([]))
+    archive.write(root/'league'/'results.json.gz', [])
+    archive.write(root/'league'/'review.json.gz', review)
+    archive.write(root/'gate.json.gz', dict(eligible=True, league=digest(review), assessment=digest(held),
+                                            model=digest(model)))
+
+
 def recorded(split):
     """Contrasts first, one undecided opening last. Two starts in every game."""
     openings = [('win', 'loss')]*3+[('win', 'unresolved')]
@@ -215,6 +271,185 @@ class IndexTests(ArchiveCase):
             integrity.check_audits(game, [a], 'dev', cover.SALT)
 
 
+class SourceTests(ArchiveCase):
+    """A game of another engine, partition or salt is refused in an archive as it is in memory."""
+    def test_archives_and_memory_refuse_the_same_games(self):
+        whole = dataset(*(g for groups in recorded('dev') for g in groups))
+        for name, change in FOREIGN.items():
+            with self.subTest(name), TemporaryDirectory() as tmp:
+                ex = experiment(tmp, train=recorded('train'), dev=recorded('dev'))
+                for split in ('train', 'dev'):
+                    root = Path(tmp)/'reference'/split
+                    honest = data.validate(shards.open_index(root/'datasets'/'q'))
+                    results = relabel(root, change)
+                    ds = shards.open_index(root/'datasets'/'q')
+                    self.assertEqual(data.validate(ds), honest)  # shards, probes and endings are untouched
+                    before = files(tmp)
+                    with self.assertRaisesRegex(ValueError, 'results of other games'):
+                        integrity.admit(ds)
+                    with self.assertRaises((ValueError, KeyError)):  # the frozen schedule refuses it first
+                        ex._dataset(split, 'q')
+                    self.assertEqual(files(tmp), before)
+                self.refused('results of other games', lambda: self.report(ds))
+                self.refused('results of other games', lambda: self.report(whole, games=results))
+        self.report(self.ex._dataset('dev', 'q'))
+        self.report(whole, games=played(whole))
+
+    @TORCH
+    def test_no_fit_or_resume_reads_them(self):
+        from training.loop import learner
+        self.ex.p['learner']['tasks']['q'] = dict(max_censored=.25)
+        root, settings = self.home/'reference'/'train', self.ex._settings('q')
+        counts = dict(data.validate(shards.open_index(root/'datasets'/'q')), source='sim-branch')
+        saved = files(root)
+        with patch.object(learner, 'validate_data', return_value=counts), \
+                patch('torch.optim.AdamW', side_effect=AssertionError('optimizer')):
+            learner.prepare(shards.open_index(root/'datasets'/'q'), settings)
+            for name, change in FOREIGN.items():
+                relabel(root, change)
+                ds = shards.open_index(root/'datasets'/'q')
+                with self.subTest(name):
+                    for call in (lambda: learner.prepare(ds, settings), lambda: learner.fit(ds, settings),
+                                 lambda: learner.fit(ds, settings, resume=dict(finished=True))):
+                        self.refused('results of other games', call)
+                for path, body in saved.items():
+                    path.write_bytes(body)
+
+
+class FinalChecks:
+    """The last stages over one archive with all three partitions. Also run on real recordings."""
+    MODEL = dict(phases=['q'], reference=REFERENCE)
+
+    def scored(self):
+        return (patch.object(evaluation, 'Frozen', cover.Scripted),
+                patch.object(evaluation, 'policy_report', return_value='pi'))
+
+    def check_accepted(self, ex, model):
+        frozen, policy = self.scored()
+        with frozen, policy:
+            test = ex._dataset('test', 'q')
+            alone = evaluation.q_report(model, test, draws=100)
+            held = ex.assess()
+        self.assertEqual((held['split'], held['q']), ('test', alone))
+        self.assertGreater(held['q']['counts']['samples'], 0)
+        self.assertEqual(ex._held(model), held)
+        self.assertEqual(ex.challenge(), dict(eligible=False, reasons=['reference-calibration']))
+        released(ex, model, held)
+        self.assertEqual(ex.promote('test'), 'promoted')
+        return held
+
+    def check_refused(self, ex, model, message):
+        """Neither a first assessment nor a stored one survives, and nothing is written or scored."""
+        root, test = ex.home/'validation', ex._dataset('test', 'q')
+        frozen, policy = self.scored()
+
+        def refuses(call):
+            before = files(ex.home)
+            with self.assertRaisesRegex(ValueError, message):
+                call()
+            self.assertEqual(files(ex.home), before)
+        with frozen as scorer, policy as clone:
+            refuses(lambda: evaluation.q_report(model, test, draws=100))
+            archive.write(root/'nomination.json.gz', dict(study=ex.study.id, model=digest(model),
+                                                          opens=ex.study.seeds['test']))
+            refuses(ex.assess)
+            clone.assert_not_called()
+            ex._value_report.assert_not_called()
+        held = dict(model=digest(model), split='test', q=dict(
+            dataset=shards.dataset_id(test), counts=data.validate(test)))
+        archive.write(root/'held.json.gz', held)
+        released(ex, model, held)
+        for reuse in (lambda: ex._held(model), ex.challenge, lambda: ex.promote('test')):
+            refuses(reuse)
+        ex.registry.promote.assert_not_called()
+
+
+class FinalTests(FinalChecks, unittest.TestCase):
+    """Hand-written evidence. The real engine cannot give two openings one recording."""
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+
+    def experiment(self, **shares):
+        """Three partitions. The named ones hold one identical finished branch, same seat, stop and result."""
+        games = {s: recorded(s) for s in ('train', 'dev', 'test')}
+        for split in shares.get('same', ()):
+            cover.shared(games[split][0][0], digest('one finished branch'))
+        return assessable(experiment(self.home, **games), self.MODEL)
+
+    @staticmethod
+    def part(ex, split):
+        ds = ex._dataset(split, 'q')
+        return ds.index, integrity.recorded_games(ds)
+
+    def test_three_independent_partitions_pass_every_final_stage(self):
+        self.check_accepted(self.experiment(), self.MODEL)
+
+    def test_dev_and_test_cannot_share_a_recording(self):
+        ex = self.experiment(same=('dev', 'test'))
+        train, dev, test = (self.part(ex, s) for s in ('train', 'dev', 'test'))
+        # Every partition is sound alone, and training knows neither.
+        integrity.separate(train, dev)
+        integrity.separate(train, test)
+        self.check_refused(ex, self.MODEL, 'different-opening-for-one-recording')
+
+    def test_train_and_test_cannot_share_a_recording(self):
+        ex = self.experiment(same=('train', 'test'))
+        integrity.separate(self.part(ex, 'train'), self.part(ex, 'dev'))
+        self.check_refused(ex, self.MODEL, 'different-opening-for-one-recording')
+
+    def test_a_final_report_needs_the_other_partitions(self):
+        ex = self.experiment()
+        test = ex._dataset('test', 'q')
+        whole = dataset(*(g for groups in recorded('test') for g in groups), split='test')
+        frozen, _ = self.scored()
+        with frozen:
+            with self.assertRaisesRegex(ValueError, 'without its train and dev'):
+                evaluation.q_report(self.MODEL, whole, draws=100, games=played(whole))
+            for split in ('train', 'dev'):
+                path = self.home/'reference'/split/'datasets'/'q'/'index.json.gz'
+                saved = path.read_bytes()
+                replace(path, moved(archive.read(path), path.parent))
+                with self.assertRaisesRegex(ValueError, 'listed as untriggered'):
+                    evaluation.q_report(self.MODEL, test, draws=100)
+                replace(path, dict(archive.read(path), reference=digest('another study')))
+                with self.assertRaisesRegex(ValueError, 'different studies'):
+                    evaluation.q_report(self.MODEL, test, draws=100)
+                path.unlink()
+                with self.assertRaisesRegex(ValueError, 'without its train and dev'):
+                    evaluation.q_report(self.MODEL, test, draws=100)
+                path.write_bytes(saved)
+            evaluation.q_report(self.MODEL, test, draws=100)
+
+    @TORCH
+    def test_earlier_stages_never_open_the_test_data(self):
+        """The test files are unreadable and share a recording with dev. No earlier stage may notice."""
+        ex = self.experiment(same=('dev', 'test'))
+        ex.p['learner']['tasks']['q'] = dict(max_censored=.25)
+        sealed = self.home/'reference'/'test'
+        for path in files(sealed):
+            path.write_bytes(b'never open')
+        opened, read = [], archive.gzip.open
+
+        def spy(path, *args, **kwargs):
+            opened.append(Path(path))
+            return read(path, *args, **kwargs)
+        model = dict(actor=1)
+        archive.write(ex._round(1)/'fit'/'final.json.gz', dict(finished=True, model=model))
+        archive.write(ex._round(1)/'reward-review'/'review.json.gz', dict(hold=[], candidate=digest(model)))
+        frozen, policy = self.scored()
+        with frozen, policy, patch.object(archive.gzip, 'open', spy), \
+                patch('training.loop.learner.combine', return_value=model):
+            ex._q_support()
+            self.assertEqual(Experiment._candidate(ex), model)
+            evaluation.q_report(self.MODEL, ex._dataset('dev', 'q'), draws=100)
+            ex._assess(self.MODEL, 'dev', self.home/'dev.json.gz')
+            integrity.admit(ex._dataset('train', 'q'))
+        self.assertTrue(opened)
+        self.assertFalse([p for p in opened if p.is_relative_to(sealed)])
+
+
 @TORCH
 class GateTests(ArchiveCase):
     """The same archive in front of the fit, a reused head, the candidate and the release."""
@@ -279,16 +514,19 @@ class GateTests(ArchiveCase):
         self.ex._q_support()
 
     def test_release_reads_the_test_data_again(self):
-        # The fixture has no test openings. Its dev archive stands in for them.
-        ex, ds = self.ex, self.ex._dataset('dev', 'q')
+        with TemporaryDirectory() as tmp:
+            self.release(experiment(tmp, **{s: recorded(s) for s in ('train', 'dev', 'test')}))
+
+    def release(self, ex):
+        ds = ex._dataset('test', 'q')
         model = dict(final=True)
         counts = data.validate(ds)
         held = dict(model=digest(model), split='test', q=dict(dataset=shards.dataset_id(ds), counts=counts))
-        path = self.home/'validation'/'held.json.gz'
-        with patch.object(ex, '_dataset', return_value=ds) as load:
+        path = ex.home/'validation'/'held.json.gz'
+        with patch.object(ex, '_dataset', side_effect=ex._dataset) as load:
             archive.write(path, held)
             self.assertEqual(ex._held(model), held)
-            load.assert_called_once_with('test', 'q')
+            self.assertCountEqual([c.args for c in load.call_args_list], [(s, 'q') for s in ('train', 'dev', 'test')])
             for change in (dict(dataset=digest('other')), dict(counts=dict(counts, undecided=0)), dict(counts={})):
                 replace(path, dict(held, q=dict(held['q'], **change)))
                 with self.assertRaisesRegex(ValueError, 'assessment of other Q data'):

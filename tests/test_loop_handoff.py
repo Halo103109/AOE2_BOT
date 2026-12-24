@@ -337,6 +337,22 @@ class HandoffTest(unittest.TestCase):
         games_path.write_bytes(saved)
         self.assertTrue(handoff.import_heads(good, self.home, expected=key)['added'])
 
+    def test_q_results_of_another_engine_or_salt_never_travel(self):
+        """One summary changes who it was. Results, index and head are sealed again around it."""
+        path, games_path, original = self.train_q()
+        first, *rest = archive.read(games_path)
+        for name, summary in dict(engine=dict(first, engine=digest('another engine')),
+                                  salt=dict(first, job=dict(first['job'], salt='another study'))).items():
+            with self.subTest(name):
+                results = [summary, *rest]
+                replace(games_path, results)
+                replace(path, dict(original, results=digest(results)))
+                fit(self.home, 'q')
+                for kind in handoff.KINDS:
+                    self.refused('mismatched game', handoff.export, self.home, self.back, kind=kind, heads=['q'],
+                                 versions=VERSIONS)
+                shutil.rmtree(self.home/'heads')
+
     def test_import_checks_the_local_q_data_behind_a_matching_head(self):
         """Both machines hold the same misfiled index, so every digest agrees."""
         path, _, original = self.train_q()

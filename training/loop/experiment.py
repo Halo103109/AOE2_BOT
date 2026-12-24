@@ -193,6 +193,10 @@ class Experiment:
     def _separate(*sets):
         integrity.separate(*((ds.index, integrity.recorded_games(ds)) for ds in sets))
 
+    def _separate_final(self, test):
+        """Every pair of partitions, once the final stage has opened the test data."""
+        self._separate(self._dataset('train', 'q'), self._dataset('dev', 'q'), test)
+
     def _q_support(self):
         """A published Q head is reused only while its recorded data still qualifies."""
         from .learner import support_q
@@ -214,6 +218,7 @@ class Experiment:
         counts = q_support(ds.index)
         require(held['q']['dataset'] == shards.dataset_id(ds)
                 and {k: held['q']['counts'].get(k) for k in counts} == counts, 'assessment of other Q data')
+        self._separate_final(ds)
         return held
 
     def _value_artifacts(self, root, raw, train, calibration):
@@ -420,7 +425,10 @@ class Experiment:
         for ds in sets.values():
             require(ds['reference'] == self.study.reference and ds['engine'] == self.study.engine,
                     'unexpected data reference')
-        self._separate(self._dataset('train', 'q'), sets['q'])
+        if split == 'test':
+            self._separate_final(sets['q'])
+        else:
+            self._separate(self._dataset('train', 'q'), sets['q'])
         baseline = read(self.home/'heads'/'value'/'baselines.json.gz')
         require(baseline['train'] == shards.dataset_id(self._dataset('train', 'value')), 'wrong prior')
         controls = self._published_policy_controls(sets['clone'])
