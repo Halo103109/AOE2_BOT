@@ -443,28 +443,64 @@ def special_form(f):
     return state("unknown", "no_source_field", *unreviewed)
 
 
+def age_steps(units, uid):
+    """The forms that the converter compares: age, the entry's own form, the last one, the new one."""
+    first = 1 if uid == 109 else base.get(units, uid)["age"]
+    entry = prior = base.form(units, uid, first)
+    for age in range(first + 1, 5):
+        fresh = base.form(units, uid, age)
+        yield age, entry, prior, fresh
+        prior = fresh
+
+
+def main_class(unit):
+    """The base damage class that a weapon entry stands for. None if the form has no such attack."""
+    attacks = unit["attacks"]
+    if attacks is None or None in attacks.values():
+        raise Empty("attacks")
+    return next((k for k in ("3", "4") if attacks.get(k, 0) > 0), None)
+
+
+def age_gaps(entry, fresh):
+    """What an age patch leaves at the value of the entry's form, field by field.
+
+    A patch adds one attack and two armor differences to the classes that the entry already has.
+    It never moves an attack to another class, and it neither adds nor removes a class.
+    """
+    if not {*AGE_FIXED, "attacks", "armors"} <= entry.keys() & fresh.keys():
+        raise Absent("age form")
+    if None in (entry["armors"], fresh["armors"]):
+        raise Empty("armors")
+    gaps = {k: f"{k}_change_not_translated" for k in AGE_FIXED if entry[k] != fresh[k]}
+    before, after = main_class(entry), main_class(fresh)
+    if before and after and before != after:
+        gaps["primary_attack_class"] = "primary_attack_class_not_converted"
+        skip = {"3", "4"}  # both follow from the class change
+    else:
+        skip = {before} if before == after else set()
+    rest = [{k: v for k, v in u["attacks"].items() if k not in skip} for u in (entry, fresh)]
+    if rest[0] != rest[1]:
+        gaps["attacks"] = "attacks_change_not_translated"
+    # The patch follows the value of a paired armor class, but not whether the class exists.
+    rest = [{k: k in ("3", "4") or v for k, v in u["armors"].items()} for u in (entry, fresh)]
+    if rest[0] != rest[1]:
+        gaps["armors"] = "armors_change_not_translated"
+    return gaps
+
+
 def age_forms(f, units):
-    variants = f.source.get("age_variants")
+    variants = f.peek("age_variants")
     if f.get("kind") != "building" or not variants:
         return state("not_applicable", "no_age_variants")
     if f.spec is None:
         return f.absent()
+    f.reads.add("id")
     if f.uid != f.detail["id"]:
         return state("approximate", "represented_by_canonical_form", layer="rules")
-    gaps, prior = set(), f.source
-    for age in range(2, 5):
-        fresh = base.form(units, f.uid, age)
-        if not {*AGE_FIXED, "attacks", "armors"} <= prior.keys() & fresh.keys():
-            raise Absent("age form")
-        gaps.update(k for k in AGE_FIXED if prior[k] != fresh[k])
-        # The age patch keeps only the two paired base classes in step.
-        for field in ("attacks", "armors"):
-            old, new = ({k: v for k, v in u[field].items() if k not in ("3", "4")} for u in (prior, fresh))
-            if old != new or bool(prior[field]) != bool(fresh[field]):
-                gaps.add(field)
-        prior = fresh
+    f.reads.update(("age", "attacks", "armors", *AGE_FIXED))
+    gaps = {reason for _, entry, _, fresh in age_steps(units, f.uid) for reason in age_gaps(entry, fresh).values()}
     if gaps:
-        return state("approximate", *(f"{k}_change_not_translated" for k in gaps), layer="rules")
+        return state("approximate", *gaps, layer="rules")
     return state("mapped", layer="rules")
 
 
@@ -549,11 +585,14 @@ class Effects:
             command = (op, own, *rest)
             if command not in self.commands[tid]:
                 return False
+        return bool(self.replay(f, tid, command))
+
+    def replay(self, f, tid, command):
+        """The patches that the translator makes of one command for this entry alone."""
         if (f.key, tid, command) not in self.memo:
             specs = self.specs if tid != 437 else self.profile["types"]
             cache = dict(self.cache, techs={str(tid): {"effect_id": 0}}, effects={"0": [command]})
-            patches, _ = fx.translate(cache, {own: f.key}, specs, tid)
-            self.memo[f.key, tid, command] = bool(patches)
+            self.memo[f.key, tid, command] = fx.translate(cache, {f.detail["id"]: f.key}, specs, tid)[0]
         return self.memo[f.key, tid, command]
 
     def refusal(self, f, mechanism, tid, command):

@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from sim import Rules
+from sim.civilizations import derive
 from tests.test_catalog_effect_roundtrip import build_synthetic_catalog_cache, make_tech, make_unit
 from tools import sim_catalog as catalog
 from tools import sim_combat_profile as combat
@@ -398,6 +400,70 @@ class AgeFormTests(SourceCase):
             found = audit.area_damage(form)
             self.assertEqual(found["status"], status)
             self.assertEqual("differs_from_canonical_form" in found["reasons"], reason is not None)
+
+
+class PrimaryAttackClassTests(SourceCase):
+    """Town center 109 and its age forms, equal in everything except their attack classes."""
+    GAP = "primary_attack_class_not_converted"
+    OTHER = "attacks_change_not_translated"
+
+    def ages(self, *attacks):
+        def change(units, _):
+            for uid, values in zip((109, 141, 142, 143), attacks):
+                units[str(uid)] = dict(deepcopy(units["109"]), id=uid, age=units[str(uid)]["age"], attacks=values,
+                                       attack_entries=[[int(k), v] for k, v in values.items()],
+                                       displayed_attack=next(v for k, v in values.items() if k in "34" and v > 0))
+                if uid != 109:
+                    units[str(uid)].pop("age_variants")
+        cache, reference, rules, lookup = self.convert(change)
+        self.built = [dict(derive(Rules.from_dict(rules), "", ages)[0]["town_center"].attacks)
+                      for ages in ([], ["feudal"], ["feudal", "castle_age"])]
+        return audit.build(cache, rules, lookup, reference)
+
+    def test_change_between_the_base_classes(self):
+        for old, new in (("3", "4"), ("4", "3")):
+            report = self.ages({old: 5}, {new: 5}, {new: 5}, {new: 5})
+            self.assertEqual(self.built, [{int(old): 5}] * 3)  # what the engine really uses
+            self.check(report, 109, "age_forms", "approximate", self.GAP)
+
+    def test_temporary_change_and_changed_value(self):
+        self.check(self.ages({"3": 5}, {"4": 5}, {"3": 5}, {"3": 5}), 109, "age_forms", "approximate", self.GAP)
+        self.check(self.ages({"3": 5}, {"3": 5}, {"3": 6}, {"4": 9}), 109, "age_forms", "approximate", self.GAP)
+
+    def test_same_class_is_mapped(self):
+        report = self.ages({"3": 5, "11": 2}, {"3": 6, "11": 2}, {"3": 8, "11": 2}, {"3": 8, "11": 2})
+        self.assertEqual(self.built, [{3: 5, 11: 2}, {3: 6, 11: 2}, {3: 8, 11: 2}])
+        self.check(report, 109, "age_forms", "mapped")
+
+    def test_other_classes_are_not_netted(self):
+        same = {"3": 5, "11": 7}
+        self.check(self.ages({"3": 5, "11": 4}, {"3": 8, "11": 1}, same, same), 109, "age_forms", "approximate",
+                   self.OTHER)
+        self.check(self.ages({"3": 5, "4": -2}, {"3": 5, "4": 0}, {"3": 5, "4": 0}, {"3": 5, "4": 0}), 109,
+                   "age_forms", "approximate", self.OTHER)
+        moved = {"4": 5, "11": 7}
+        self.check(self.ages({"3": 5, "11": 5}, moved, moved, moved), 109, "age_forms", "approximate",
+                   self.GAP, self.OTHER)
+
+    def test_paired_armor_class_that_appears(self):
+        def change(units, _):
+            units["1012"]["armors"] = {"3": 9, "11": 0}
+        self.check(self.reports(change)[0], 12, "age_forms", "approximate", "armors_change_not_translated")
+
+    def test_missing_attacks_are_unknown(self):
+        units = self.convert(lambda *_: None)[0]["units"]
+        for value in (None, {"3": None}):
+            changed = dict(units, **{"141": dict(units["141"], attacks=value)})
+            form = audit.Form(units["109"], "own", "town_center", {"id": 109}, {"attack": 5})
+            self.assertEqual(audit.guarded(audit.age_forms, form, changed),
+                             audit.state("unknown", "source_value_missing"))
+
+    def test_fields_read(self):
+        fields = {uid: row["source_fields"]["age_forms"] for uid, row in self.ages(*[{"3": 5}] * 4)["forms"].items()}
+        self.assertLessEqual({"age_variants", "attacks", "armors", "kind", "id", "age", *audit.AGE_FIXED},
+                             set(fields["109"]))
+        self.assertEqual(fields["70"], ["age_variants", "kind"])
+        self.assertEqual(fields["621"], ["age_variants", "id", "kind"])
 
 
 class SpecialActionTests(SourceCase):

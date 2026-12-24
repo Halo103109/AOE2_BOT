@@ -1,6 +1,6 @@
 # 规则转换的逐机制覆盖审计
 
-[工具](../tools/sim_mechanism_audit.py) · [测试](../tests/test_sim_mechanism_audit.py) · [规则目录](sim-catalog.md) · [可选战斗配置](sim-improvements.md) · [数值核对](sim-numeric.md)
+[工具](../tools/sim_mechanism_audit.py) · [测试](../tests/test_sim_mechanism_audit.py) · [规则目录](sim-catalog.md) · [席位实际生效核验](sim-context-audit.md) · [可选战斗配置](sim-improvements.md) · [数值核对](sim-numeric.md)
 
 一个单位进入规则目录，只说明它有一份可运行的近似属性。本工具逐个形态列出各项机制的转换状态，并同时保留所有原因。它复用现有转换器，不生成第二份目录，也不判断单位能否用于训练。
 
@@ -47,7 +47,7 @@ py -3.11 -m tools.sim_mechanism_audit --combat build/sim-data/combat-v1 --output
 | `multi_projectile`、`burst_timing` | 分别处理弹丸数量和各段间隔。副弹与主弹不同而配置只复制主弹时，算近似。缓存没有间隔字段，因此多弹单位的间隔为 `unknown` |
 | `continuous_fire`、`special_form` | 依据已审阅的编号名单。名单只能证明存在，不在名单上仍为 `unknown` |
 | `garrison_fire`、`garrison_capacity` | 建筑箭数沿用代理。移动单位驻军的效果无法从字段确认 |
-| `age_forms`、`production_sites` | 检查时代形态中未随升代转换的字段，以及被省略的其他生产地 |
+| `age_forms`、`production_sites` | 检查时代形态中未随升代转换的字段（含主攻击类别），以及被省略的其他生产地 |
 | `availability` | 列出全部筛选原因。目录索引仍只保存首个原因 |
 | `civilization_bonuses`、`team_effects`、`research_effects` | 只追踪直接指向该单位编号或类别的属性命令，并用现有转换器重放。资源、启用、脚本等间接影响不作判断。隐藏或条件性加成未经审阅时单列原因 |
 | `aura` | 缓存没有光环条件字段，全部为 `unknown` |
@@ -67,6 +67,8 @@ py -3.11 -m tools.sim_mechanism_audit --combat build/sim-data/combat-v1 --output
 | `secondary_projectile_use_unconfirmed`、`secondary_projectile_missing` | 有副弹编号但弹丸数不超过一，或编号缺值。字段存在不等于实际发射 |
 
 **时代形态。** 可选系统只按规则条目的源形态生成。其他形态的命令、范围半径、弹丸数或驻军与之不同时，列出 `differs_from_canonical_form`，不沿用主形态的结论。主形态没有对应配置时，列出 `canonical_form_has_no_value`。
+
+升代只修改主形态已有攻击类别的数值，不会改变类别。某个时代形态的主攻击在穿刺（3）与近战（4）之间变化时，`age_forms` 列出 `primary_attack_class_not_converted`，即使攻击值相同或后续时代又变回来。其余类别逐项比较，不看合计。
 
 **没有普通攻击。** 自毁等特殊动作可以没有普通攻击值。审阅名单中的自毁单位若有范围半径，`area_damage` 为 `unmapped`。不在名单上但留有半径或弹体编号的单位为 `unknown`，因为残留字段既不能证明机制存在，也不能排除它。
 

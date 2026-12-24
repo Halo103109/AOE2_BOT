@@ -1,6 +1,6 @@
 # 常规对局规则目录
 
-[数值核对](sim-numeric.md) · [本机构建工具](../tools/sim_catalog.py) · [效果转换](../tools/sim_catalog_effects.py) · [匿名覆盖摘要](../experiments/catalog/coverage-v1.json) · [测试](../tests/test_sim_catalog.py) · [逐机制覆盖审计](sim-mechanism-audit.md)
+[数值核对](sim-numeric.md) · [本机构建工具](../tools/sim_catalog.py) · [效果转换](../tools/sim_catalog_effects.py) · [匿名覆盖摘要](../experiments/catalog/coverage-v1.json) · [测试](../tests/test_sim_catalog.py) · [逐机制覆盖审计](sim-mechanism-audit.md) · [席位实际生效核验](sim-context-audit.md)
 
 本工具从[已校验的本机缓存](sim-data.md)构建一份可以独立读取的 `sim.rules.v1`。对局只需 `sim/` 和生成的 `match.rules.json`。查表、提取、构建和训练脚本均不进入模拟器。旧版[竞技场和固定时代规则](sim-profile.md)仍可按原有方式生成。
 
