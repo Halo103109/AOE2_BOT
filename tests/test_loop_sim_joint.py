@@ -5,6 +5,7 @@ engine. It checks the engine's replay evidence against what BOT recorded, then h
 three synthetic checkpoints between two folders. Nothing is fitted and nothing here is a strength
 result: the study is four staged openings per partition.
 """
+from dataclasses import replace
 from importlib.util import find_spec
 import json
 import os
@@ -134,8 +135,8 @@ class JointTest(unittest.TestCase):
         labelled = {r['decision'] for r in q['rows']}
         self.assertEqual({r['target'] for r in q['rows']}, {'win', 'loss'})
         self.assertTrue(labelled)
-        audits = {t['final']: a for a in q['audits'] for t in a['attempts']}
-        statuses = set()
+        audits = {(a['tick'], t['final']): a for a in q['audits'] for t in a['attempts']}
+        statuses, repeated = set(), set()
         for group in self.facts['forks']:
             siblings, kind = group['siblings'], group['kind']
             tick = siblings[0]['tick']
@@ -144,11 +145,18 @@ class JointTest(unittest.TestCase):
                 fork = report['fork']
                 finals = {s['final'] for s in siblings}
                 self.assertEqual('match_duplicate' in report['group_refusals'], len(finals) < len(siblings))
+                audit = audits[tick, siblings[0]['final']]
+                verdict = audit['comparison']
+                rows = [r['action'] for r in q['rows'] if r['start'] == audit['start']]
+                self.assertCountEqual(rows, verdict['actions'])
                 if len(finals) == 1:
                     # Every busy-line choice sent the same orders, so this is one game told three times.
-                    # BOT keeps its rows under the existing Q rules. The engine offers no comparison.
+                    # The engine offers no comparison and BOT makes no label from it.
                     self.assertEqual((report['status'], fork['seat']), ('REFUSED', None))
                     self.assertFalse(any(s['debits'] for s in siblings))
+                    self.assertEqual((verdict['status'], rows),
+                                     ('undecided' if kind == 'clock' else 'refused', []))
+                    repeated.add((siblings[0]['item']['seat'], tick, kind))
                     continue
                 self.assertEqual((fork['seat'], fork['tick']), (siblings[0]['item']['seat'], tick))
                 self.assertEqual([b['terminal']['decided'] for b in fork['branches']],
@@ -159,7 +167,6 @@ class JointTest(unittest.TestCase):
                     self.assertEqual(b['match'], s['final'])
                     # Every order behind a legal menu entry was accepted by the engine.
                     self.assertEqual((s['execution']['rejected'], s['execution']['complete']), (0, True))
-                audit = audits[siblings[0]['final']]
                 self.assertEqual(audit['censored'], kind == 'clock')
                 self.assertEqual('fork_undecided' in report['group_refusals'], kind == 'clock')
                 equal = len({json.dumps(s['debits']) for s in siblings}) < len(siblings)
@@ -170,6 +177,7 @@ class JointTest(unittest.TestCase):
                 if tick and None not in pair:
                     pair = self.review([s['item'] for s in pair], fork=True).report
                     statuses.add((kind, pair['status']))
+        self.assertEqual({(seat, tick) for seat, tick, _ in repeated}, {(1, 30), (2, 30)})
         self.assertIn(('win', 'MATCH'), statuses)
         self.assertNotIn(('clock', 'MATCH'), statuses)
         # In the race the first payment decides, and BOT learns that from both seats.
@@ -258,6 +266,10 @@ class JointTest(unittest.TestCase):
         self.assertEqual(report['model']['sha256'], digest(clone))
         self.assertEqual(report['attribution']['dev']['unknown_decisions'], 0)
         self.assertEqual(tree(home), after)
+
+        # One contrasting opening is enough for this fixture alone. Two are already refused.
+        with self.assertRaisesRegex(InsufficientSupport, 'different branch outcomes'):
+            prepare(here._dataset('train', 'q'), replace(here._settings('q'), min_families=2))
 
         # What this fixture cannot give: the formal study's support and a qualified teacher.
         formal = json.loads((bridge.PROJECT/'experiments'/'learning'/'structured-v2.json').read_bytes())['learner']

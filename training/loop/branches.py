@@ -4,13 +4,15 @@ from __future__ import annotations
 from collections import defaultdict
 from statistics import fmean
 
+from . import comparison
 from .actions import ACTIONS, LINES
 from .protocol import OUTCOMES, digest, fingerprint, require
 from .rewards import bounds, terminal
 from .splits import PARTITIONS, RESERVED_SEEDS, partition
 
 ATTEMPT = ('action', 'target', 'match', 'final', 'order_digest', 'stop')
-EXECUTION = 'ab.loop.q-execution.v1'
+EXECUTION = comparison.EXECUTION
+LEGACY_EXECUTION = 'ab.loop.q-execution.v1'  # totals only, cannot show where two arms diverged
 
 
 def _production(action):
@@ -22,9 +24,8 @@ def _production(action):
 def _execution(child, seat, start, rowmark, jobmark, action, complete):
     """Actual first-intervention-window receipts; only the referee sees them."""
     accepted, submitted = [], 0
-    for row in child.ledger.rows[rowmark:]:
-        if row['seat'] != seat:
-            continue
+    own = [row for row in child.ledger.rows[rowmark:] if row['seat'] == seat]
+    for row in own:
         for order, receipt in zip(row['issued'], row['receipts'], strict=True):
             submitted += 1
             if receipt['accepted']:
@@ -45,7 +46,8 @@ def _execution(child, seat, start, rowmark, jobmark, action, complete):
                  production=_production(action), submitted=submitted, accepted=len(accepted),
                  rejected=submitted-len(accepted), accepted_digest=digest(sorted(accepted, key=digest)),
                  paid=len(paid), paid_digest=digest(sorted(paid, key=digest)),
-                 line_paid=len(lines), line_paid_digest=digest(sorted(lines, key=digest))),
+                 line_paid=len(lines), line_paid_digest=digest(sorted(lines, key=digest)),
+                 turns=comparison.turns(own, child.ledger.jobs, start), ending=None),
             sorted(trace, key=digest))
 
 
@@ -54,9 +56,13 @@ def valid_execution(row, tick):
         return False
     e = row.get('execution')
     keys = ('submitted', 'accepted', 'rejected', 'paid', 'line_paid')
-    return (isinstance(e, dict) and set(e) == {'schema', 'stop', 'complete', 'production',
-                                             'accepted_digest', 'paid_digest', 'line_paid_digest', *keys}
-            and e['schema'] == EXECUTION and type(e['stop']) is int and tick < e['stop'] <= row['stop']
+    fields = {'schema', 'stop', 'complete', 'production', 'accepted_digest', 'paid_digest',
+              'line_paid_digest', *keys}
+    if not isinstance(e, dict) or e.get('schema') not in (EXECUTION, LEGACY_EXECUTION):
+        return False
+    current = e['schema'] == EXECUTION
+    return (set(e) == fields | ({'turns', 'ending'} if current else set())
+            and type(e['stop']) is int and tick < e['stop'] <= row['stop']
             and type(e['complete']) is bool and type(e['production']) is bool
             and (e['complete'] or (e['stop'] == row['stop'] and row.get('target') == 'unresolved'))
             and type(row['action']) is int and row['action'] >= 0
@@ -65,7 +71,8 @@ def valid_execution(row, tick):
             and e['accepted']+e['rejected'] == e['submitted']
             and e['line_paid'] <= e['paid'] <= e['accepted']
             and all(fingerprint(e[k+'_digest']) and (e[k] == 0) == (e[k+'_digest'] == digest([]))
-                    for k in ('accepted', 'paid', 'line_paid')))
+                    for k in ('accepted', 'paid', 'line_paid'))
+            and (not current or comparison.valid_turns(e, e['stop']-tick)))
 
 
 def execution_group(attempts, tick):
@@ -130,7 +137,7 @@ def intervene(runner, seat, choices, *, until=None):
         child = runner.fork()
         start = len(child.decisions)
         rowmark, jobmark = len(child.ledger.rows), len(child.ledger.jobs)
-        execution = None
+        execution = window = None
         while not child.session.done and (until is None or child.session.tick < until):
             ticks = None if until is None else min(child.session.interval_ticks, until-child.session.tick)
             child.step({seat: k} if child.session.tick == now else {}, ticks=ticks)
@@ -139,12 +146,17 @@ def intervene(runner, seat, choices, *, until=None):
                             or child.session.tick >= child.next_tick[seat])
                 if complete or (until is not None and child.session.tick >= until):
                     execution, _ = _execution(child, seat, now, rowmark, jobmark, k, complete)
+                    window = len(child.ledger.rows)
         first = next(d for d in child.decisions[start:] if d['seat'] == seat)
         require(first['x'] == preview['x'] and first['state'] == preview['state']
                 and first['mask'] == mask and first['action'] == k
                 and first['forced'], 'intervention mismatch')
         label = child.label(seat) if child.session.done else 'unresolved'
         require(execution is not None, 'missing intervention receipt window')
+        # A payment can still be refunded after the window. Read its final state.
+        own = [r for r in child.ledger.rows[rowmark:window] if r['seat'] == seat]
+        execution.update(turns=comparison.turns(own, child.ledger.jobs, now),
+                         ending=comparison.ending(child.session) if child.session.done else None)
         rows.append(dict(start=initial, tick=now, seat=seat, family=runner.family, seed=runner.seed,
                          parent=runner.branch, match=child.branch,
                          source='sim-branch' if runner.source == 'sim' else runner.source,
@@ -213,7 +225,26 @@ def audit_gap(a, *, split=None, salt=None):
                     for v in recorded_bounds.values())
             and recorded_bounds == {str(t['action']): list(bounds(t['target'])) for t in trials}):
         return 'inconsistent-bounds'
+    if 'comparison' in a:
+        if a['comparison'] != comparison.compare(trials):
+            return 'inconsistent-comparison'
+    elif any(t.get('execution', {}).get('schema') == EXECUTION for t in trials):
+        # Only recordings from before this rule may lack the verdict.
+        return 'missing-comparison'
     return None
+
+
+def q_support(index):
+    """The Q counts an index can prove from its audits alone. Its own totals are not used.
+
+    An audit that fails validation counts as unverified, like one from before the comparison rule.
+    """
+    audits = [a for c in index['chunks'] for a in c['audits']]
+    valid = [a for a in audits if audit_gap(a, split=index['split'], salt=index['salt']) is None]
+    out = comparison.counts(valid)
+    out['unverified'] += len(audits)-len(valid)
+    return dict(out, samples=sum(len(comparison.labelled(a)) for a in valid),
+                families=len({a['family'] for a in valid if comparison.labelled(a)}))
 
 
 def audit_claims(a, *, split=None, salt=None):
@@ -311,7 +342,7 @@ def consistent(trials):
 
 
 def paired_labels(rows):
-    """Use only complete paired sets; report discarded uncertainty separately."""
+    """Label only arms proven to differ in execution; report every other set separately."""
     rows = list(rows)
     groups = defaultdict(list)
     for row in rows:
@@ -335,14 +366,17 @@ def paired_labels(rows):
             require(type(a) is int and 0 <= a < len(r['mask']) and r['mask'][a] and
                     terminal(r['target']) == r['score'] and fingerprint(r['final']),
                     'invalid branch label')
+        require(all(valid_execution(r, r['tick']) for r in batch if 'execution' in r),
+                'invalid intervention evidence/invalid-execution-evidence')
         censored = any(r['score'] is None for r in batch)
         report = dict(start=start, seat=seat, censored=censored,
-                      bounds={str(r['action']): list(bounds(r['target'])) for r in batch})
+                      bounds={str(r['action']): list(bounds(r['target'])) for r in batch},
+                      comparison=comparison.compare(batch))
         reason = audit_gap(intervention_audit(batch, report))
         require(reason is None, 'invalid intervention evidence/'+str(reason))
         reports.append(report)
-        if not censored:
-            labels.extend(dict(r, weight=1/len(batch)) for r in batch)
+        kept = report['comparison']['actions']
+        labels.extend(dict(r, weight=1/len(kept)) for r in batch if r['action'] in kept)
     consistent(rows)
     return labels, reports
 

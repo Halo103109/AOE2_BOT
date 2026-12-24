@@ -181,6 +181,7 @@ class PersistenceTest(unittest.TestCase):
         for task in ('clone', 'value', 'q'):
             held[task] = dict(model=k, counts=dict(source='sim-branch' if task == 'q' else 'sim',
                               families=64, episodes=64, censored=0))
+        held['q']['counts'].update(comparable=64, refused=0, undecided=0, unverified=0)
         held['value'].update(scores={'v': {'win_ece': .01}}, beats_both=True)
         held['q'].update(choices_differ=40, informative_families=35, uniform_gain=dict(families=35, low=.01),
                          menu_gain={b: dict(pessimistic=dict(families=64, low=0.)) for b in ('base', 'rule')},
@@ -189,6 +190,16 @@ class PersistenceTest(unittest.TestCase):
         def gate():
             return readiness(model, league, held, max_ece=.05, min_families=32)
         self.assertTrue(gate()['eligible'])
+        # Neither an old assessment nor repeated recordings can hide behind their totals.
+        counts = held['q']['counts']
+        for change, reason in ((dict(unverified=1), 'unverified-comparison/q'),
+                               (dict(comparable=0, refused=64), 'unverified-comparison/q'),
+                               (dict(comparable=8, refused=52, undecided=4), 'insufficient-coverage/q')):
+            held['q']['counts'] = dict(counts, **change)
+            self.assertIn(reason, gate()['reasons'])
+        held['q']['counts'] = {k: counts[k] for k in ('source', 'families', 'episodes', 'censored')}
+        self.assertIn('unverified-comparison/q', gate()['reasons'])
+        held['q']['counts'] = counts
         held['q']['uniform_gain']['low'] = 0.
         self.assertIn('unproven-action-ranking', gate()['reasons'])
         held['q']['menu_gain']['base']['pessimistic']['low'] = -.2

@@ -17,8 +17,9 @@ import stat
 from tempfile import TemporaryDirectory
 import zlib
 
-from training.loop import data, policy_baseline, shards, transfer
+from training.loop import comparison, data, policy_baseline, shards, transfer
 from training.loop.archive import read
+from training.loop.branches import q_support
 from training.loop.protocol import digest, fingerprint, require
 
 HEADS = ('clone', 'value', 'q')
@@ -150,6 +151,12 @@ def _head(home, source, protocol, task, torch):
     require(final['finished'] is True and plan['phase'] == task and plan['data'] == train
             and all(plan['settings'].get(k) == v for k, v in settings.items()),
             f'head from other data or settings: {task}')
+    if task == 'q':
+        # The same admission as the fit, from the audits of the data this head names.
+        require({'min_families', 'max_censored'} <= set(plan['settings']), 'q head without support limits')
+        reasons = [f'{r}/{s}' for s, index in indexes.items() for r in comparison.holds(
+            q_support(index), s, **{k: plan['settings'][k] for k in ('min_families', 'max_censored')})]
+        require(not reasons, f'q head without comparable support: {", ".join(reasons)}')
     require(plan['torch'] == torch, f'{task} was fitted with torch {plan["torch"]}')
     epochs = [f'epoch-{i:06}' for i in range(1, final['epoch']+1)]
     load(epochs[-1], digest(final))

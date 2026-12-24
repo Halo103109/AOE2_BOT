@@ -11,6 +11,7 @@ from math import isclose, isfinite
 from statistics import fmean
 
 from .actions import ACTIONS_ID
+from . import comparison
 from .branches import attempt_record, audit_claims, audit_gap, consistent, intervention_audit, paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
@@ -165,9 +166,17 @@ def _policy_targets(batch, audit, behavior):
 
 
 def _check_branches(a, batch):
-    """Censor a whole intervention, never drop the evidence for its other arms."""
+    """Censor a whole intervention, never drop the evidence for its other arms.
+
+    The audit keeps every attempt. Only arms with an executed difference have rows.
+    An older audit has no comparison. Its rows stay readable and never support a fit.
+    """
     trials = a['attempts']
-    require(len(batch) == (0 if a['censored'] else a['count']), 'missing sibling')
+    if 'comparison' in a:
+        trials = [t for t in trials if t['action'] in a['comparison']['actions']]
+    elif a['censored']:
+        trials = []
+    require(len(batch) == len(trials), 'missing sibling')
     if batch:
         paired_labels(batch)
         mean = fmean(r['score'] for r in batch)
@@ -251,7 +260,8 @@ def validate(data, *, for_fit=False):
     # and V already retain their unresolved-game rows.
     return dict(families=len({r['family'] for r in rows}), attempted_families=stats['families'],
                 episodes=len(audits), samples=len(rows), source=next(iter(sources)),
-                censored=sum(bool(a.get('censored', a.get('target') == 'unresolved')) for a in audits))
+                censored=sum(bool(a.get('censored', a.get('target') == 'unresolved')) for a in audits),
+                **(comparison.counts(audits) if task == 'q' else {}))
 
 
 def compatible(*datasets):

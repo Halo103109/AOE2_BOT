@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, REFERENCE, SIM, micro, scenario
+from loop_cases import ENGINE, REFERENCE, SIM, executed, micro, scenario
 import test_loop_credit as credit
 import test_loop_support as support
 from tools import loop_support
-from training.loop import archive, data, evaluation, games, shards
+from training.loop import archive, comparison, data, evaluation, games, shards
 from training.loop.branches import conflicts, execution_group, intervene, paired_labels
 from training.loop.protocol import digest
 from training.loop.rewards import terminal
@@ -36,6 +36,16 @@ def group(targets, *, opening=0, start=0, seat=1, legal=2, split='dev', final=No
                          seed=SEEDS[family], parent=parent, match=match, split=split, action=k,
                          target=target, score=terminal(target), stop=tick+30, decision=digest([match, seat]),
                          order_digest=digest(['order', k]), final=final or digest([match, target])))
+        rows[-1]['execution'] = executed(rows[-1])
+    return rows
+
+
+def shared(rows, final, *, stop=None):
+    """Only the first arm of this start is the named recording. Receipts follow the new clock."""
+    rows[0]['final'] = final
+    for r in rows:
+        r['stop'] = stop or r['stop']
+        r['execution'] = executed(r)
     return rows
 
 
@@ -118,10 +128,8 @@ class EvidenceTests(unittest.TestCase):
         train = dataset(group(('win', 'loss'), split='train'), split='train')
         dev = dataset(group(('win', 'loss')))
         self.assertEqual(data.compatible(train, dev)['families'], 2)
-        a, b = group(('win', 'win'), final=same), group(('win', 'win'), start=1, final=same)
-        for r in b:
-            r['stop'] = a[0]['stop']
-        ds = dataset(a, b)
+        a = shared(group(('win', 'win')), same)
+        ds = dataset(a, shared(group(('win', 'win'), start=1), same, stop=a[0]['stop']))
         self.assertEqual((data.validate(ds)['families'], data.validate(ds)['samples']), (1, 4))
 
     def test_one_recording_has_one_stop_and_one_result(self):
@@ -141,13 +149,20 @@ class EvidenceTests(unittest.TestCase):
     def test_other_actions_may_reach_the_same_ending(self):
         for end in ('win', 'draw', 'loss', 'unresolved'):
             with self.subTest(end=end):
-                ds = dataset(group((end, end), final=digest('alias')))
+                # Two payments with one ending are evidence. One recording told twice is not.
+                ds = dataset(group((end, end)))
                 self.assertEqual(data.validate(ds)['samples'], 0 if end == 'unresolved' else 2)
                 self.assertTrue(all(r['relative_score'] == 0 for r in ds['rows']))
+                ds = dataset(group((end, end), final=digest('alias')))
+                stats = data.validate(ds)
+                self.assertEqual((stats['samples'], stats['comparable']), (0, 0))
+                self.assertEqual(ds['audits'][0]['comparison']['refused'],
+                                 {} if end == 'unresolved' else
+                                 {'0': 'no-comparable-alternative', '1': 'duplicate-recording'})
 
     def test_seats_of_one_recording_may_win_and_lose(self):
         same = digest('one session')
-        ds = dataset(group(('win', 'win'), final=same), group(('loss', 'loss'), seat=2, final=same))
+        ds = dataset(shared(group(('win', 'win')), same), shared(group(('loss', 'loss'), seat=2), same))
         self.assertEqual(data.validate(ds)['samples'], 4)
         self.assertEqual(evaluation.q_coverage(ds['audits'], 'dev')['consistency']['status'], 'consistent')
         with self.assertRaisesRegex(ValueError, 'different-kind-of-ending'):
@@ -155,9 +170,8 @@ class EvidenceTests(unittest.TestCase):
 
     def test_starts_are_compared_with_each_other(self):
         same = digest('one session')
-        a, b = group(('win', 'win'), final=same), group(('loss', 'loss'), start=1, final=same)
-        for r in b:
-            r['stop'] = a[0]['stop']
+        a = shared(group(('win', 'win')), same)
+        b = shared(group(('loss', 'loss'), start=1), same, stop=a[0]['stop'])
         with self.assertRaisesRegex(ValueError, 'different-result-for-one-seat'):
             dataset(a, b)
 
@@ -170,12 +184,13 @@ class EvidenceTests(unittest.TestCase):
             for r in altered['rows']:
                 if r['start'] == altered['audits'][i]['start']:
                     r['final'] = trials[0]['final']
-            with self.subTest(group=i), self.assertRaisesRegex(ValueError, 'contradictory terminal'):
+            with self.subTest(group=i), self.assertRaisesRegex(
+                    ValueError, 'contradictory terminal|inconsistent-comparison'):
                 data.validate(altered)
 
     def test_shards_are_compared_with_each_other(self):
         same = digest('one session')
-        parts = [dataset(group((end, end), opening=i, final=same)) for i, end in enumerate(('win', 'loss'))]
+        parts = [dataset(shared(group((end, end), opening=i), same)) for i, end in enumerate(('win', 'loss'))]
         with TemporaryDirectory() as tmp:
             chunks = []
             for ds in parts:
@@ -337,7 +352,7 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual((c['status'], c['split']), ('complete', 'dev'))
         self.assertEqual(c['total'], dict(
             starts=2, legal=6, attempted=4, natural=3, unresolved=1, contradictory=0, censored_groups=1,
-            rejected_groups=0, labels=2, attempted_share=4/6, families=2, labeled_families=1,
+            rejected_groups=0, refused_groups=0, unverified_groups=0, labels=2, legacy_labels=0, attempted_share=4/6, families=2, labeled_families=1,
             opening_mean_share=.75))
         one, three = c['actions']['1'], c['actions']['3']
         self.assertEqual([one[k] for k in ('legal', 'attempted', 'natural', 'unresolved',
@@ -444,6 +459,7 @@ class CoverageTests(unittest.TestCase):
     def test_contradictions_are_listed_apart_from_labels(self):
         audits = dataset(group(('win', 'loss')), group(('win', 'loss'), opening=1))['audits']
         audits[0]['attempts'][1]['final'] = audits[0]['attempts'][0]['final']
+        audits[0]['comparison'] = comparison.compare(audits[0]['attempts'])
         out = evaluation.q_coverage(audits, 'dev')
         self.assertEqual([out['total'][k] for k in ('attempted', 'natural', 'contradictory',
                                                     'rejected_groups', 'labels')], [4, 2, 2, 1, 2])
@@ -491,7 +507,11 @@ class RealExecutionTests(unittest.TestCase):
         self.assertEqual(run.snapshot(), before)
         self.assertEqual([r['target'] for r in rows], ['win', 'win'])
         self.assertEqual(rows[0]['final'], rows[1]['final'])
-        self.assertEqual(len(paired_labels(rows)[0]), 2)
+        # One game under two production names is not a comparison.
+        labels, (report,) = paired_labels(rows)
+        self.assertEqual((labels, report['comparison']['status']), ([], 'refused'))
+        self.assertEqual(report['comparison']['refused'],
+                         {'10': 'no-comparable-alternative', '11': 'duplicate-recording'})
         self.assertEqual(execution_group(rows, run.session.tick),
                          dict(status='complete', production=True, accepted_variants=1,
                               paid_variants=1, line_paid_variants=1))
@@ -504,14 +524,14 @@ class RealExecutionTests(unittest.TestCase):
         self.assertEqual((execution['observed_attempts'], execution['attempts_with_accepted_orders'],
                           execution['attempts_with_payments'], execution['no_accepted_difference_groups'],
                           execution['production_no_payment_difference_groups']), (2, 2, 0, 1, 1))
-        self.assertEqual(data.validate(ds)['samples'], 2)
-        # A legacy history is still a terminal audit, but execution unknown.
+        self.assertEqual(data.validate(ds)['samples'], 0)
+        # Without receipts the endings still count, but nothing shows what was compared.
         old = deepcopy(rows)
         for r in old:
             r.pop('execution')
         ds = self.build(run, old)
         result = evaluation.q_coverage(ds['audits'], run.partition)
-        self.assertEqual(result['total']['labels'], 2)
+        self.assertEqual([result['total'][k] for k in ('natural', 'labels', 'unverified_groups')], [2, 0, 1])
         self.assertEqual((result['execution']['status'], result['execution']['unknown_groups']),
                          ('partial', 1))
 
@@ -554,7 +574,7 @@ class RealExecutionTests(unittest.TestCase):
         effect = evaluation.q_coverage(ds['audits'], run.partition)['execution']
         self.assertEqual((effect['submitted_commands'], effect['accepted_commands'],
                           effect['rejected_commands'], effect['paid_train_research']), (4, 2, 2, 0))
-        self.assertEqual(data.validate(ds)['samples'], 2)
+        self.assertEqual(data.validate(ds)['samples'], 0)
 
     def test_partial_window_and_malformed_execution_not_claimed(self):
         run = self.runner(decisive=False)
@@ -588,9 +608,10 @@ class RealExecutionTests(unittest.TestCase):
         ds = self.build(run, result['inputs']['q'][0])
         self.assertEqual(evaluation.q_coverage(ds['audits'], run.partition)['execution']
                          ['production_no_payment_difference_groups'], 1)
-        self.assertEqual(data.validate(ds)['samples'], 2)
+        self.assertEqual(data.validate(ds)['samples'], 0)
         a = ds['audits'][0]
-        chunk = dict({k: a[k] for k in ('match', 'family', 'seed')}, groups=1,
+        self.assertEqual(item['comparison'], a['comparison'])
+        chunk = dict({k: a[k] for k in ('match', 'family', 'seed')}, groups=0,
                      stats=data.validate(ds), audits=ds['audits'])
         summary = result['summary']
         loop_support._check_endings([chunk], {summary['match']: summary}, run.partition,

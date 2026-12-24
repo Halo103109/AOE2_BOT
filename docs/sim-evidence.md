@@ -117,7 +117,15 @@ AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -
 
 它在固定引擎的独立进程里运行 BOT 原有的 Study、参考采集、合法菜单、分叉和分片流程，录制 32 局训练/开发小场景与 16 局校准小场景，再逐局核对引擎证据：终局、扣款、单席编码、分区和换边一致，未决分叉没有 Q 标签。随后用未经更新的合成检查点走完三网络 heads-in、发布、heads-out、导入、只读评估和策略诊断。开局是手工布置的，每个分区只有 4 个开局族，低于正式门槛 8 族，也没有合格教师，因此正式训练资格仍为 BLOCKED。这些结果不代表学习提升或实机表现。
 
-引擎分叉审查比 BOT 的 Q 标签更严格。时钟触发的探针在生产线都忙时，几个菜单动作可能发出相同订单，得到同一份录制。引擎按 `match_duplicate` 拒绝比较，BOT 按既有 Q 规则仍保留各动作的同值标签。本入口不改变该规则。
+时钟触发的探针在生产线都忙时，几个菜单动作可能发出相同订单，得到同一份录制。引擎按 `match_duplicate` 拒绝比较，BOT 也不再从中生成 Q 标签，见 [Q 的比较资格](rl-loop-runtime.md#q-的比较资格)。
+
+同一规则另有专门回归，两组小场景在固定引擎上并行录制，需要 CPU 版 Torch，不拟合：
+
+```sh
+AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -m unittest -v test_loop_q_comparison
+```
+
+它重现 8 个开局族、16 组、48 条旧标签的反例，确认旧的数值门槛会接纳而现在拒绝，并把抽样的保留组和剔除动作交给引擎的 `compare_forks` 核对。
 
 Windows PowerShell 将 `AOE2_SIM_EVIDENCE_ROOT` 设为同一精确版本外部检出目录，在 BOT 根目录运行 `py -3.11 -B -m unittest discover -s tests -p test_loop_sim_evidence.py`。未指定外部检出时这些真实回放测试跳过，不会尝试访问本机私有游戏文件或联网获取实际数据。
 

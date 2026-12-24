@@ -7,7 +7,7 @@ from math import fsum, log, isfinite
 from itertools import groupby
 from statistics import fmean
 
-from . import contrast, data, metrics, policy_baseline, response, value_strata
+from . import comparison, contrast, data, metrics, policy_baseline, response, value_strata
 from .branches import (audit_claims, audit_gap, audit_identity, conflicts,
                        execution_group, intervention_conflicts)
 from .observation import FIELDS
@@ -236,7 +236,9 @@ def policy_report(spec, held, *, controls=None):
 
 
 COVERAGE = ('starts', 'legal', 'attempted', 'natural', 'unresolved', 'contradictory',
-            'censored_groups', 'rejected_groups', 'labels')
+            'censored_groups', 'rejected_groups', 'refused_groups', 'unverified_groups', 'labels',
+            'legacy_labels')
+GROUPS = ('censored_groups', 'rejected_groups', 'refused_groups', 'unverified_groups')
 EXECUTION_COUNTS = ('observed_groups', 'unknown_groups', 'observed_attempts',
                     'attempts_with_accepted_orders', 'attempts_with_payments', 'attempts_with_line_payments',
                     'submitted_commands', 'accepted_commands', 'rejected_commands',
@@ -259,10 +261,14 @@ def _opening_disagreements(audits):
 def q_coverage(audits, split, *, salt=None):
     """What was really tried in one partition, from every intervention audit.
 
-    Labels exist only where all siblings ended, so counting them hides censored
-    trials. Counts cover the auditable starts. A share is None as soon as a start
-    in its scope is unknown. legal and attempted count (start, action) pairs,
-    families counts independent openings. Reads audits only, never a model.
+    Labels exist only where all siblings ended and at least two were executed
+    differently, so counting them hides censored and repeated trials. A refused group
+    ended without a provable comparison. An unverified group lacks the evidence to
+    tell, and legacy_labels are the rows its old data set still holds.
+
+    Counts cover the auditable starts. A share is None as soon as a start in its
+    scope is unknown. legal and attempted count (start, action) pairs, families
+    counts independent openings. Reads audits only, never a model.
     attempted = natural + unresolved + contradictory.
     """
     require(split in PARTITIONS, 'unknown partition')
@@ -356,15 +362,20 @@ def q_coverage(audits, split, *, salt=None):
         else:
             execution['unknown_groups'] += 1
         lost = a['censored'] and not bad
-        group = dict(starts=1, censored_groups=int(lost), rejected_groups=int(bad))
+        verdict, kept = comparison.status(a), comparison.labelled(a)
+        usable = not bad and not lost
+        group = dict(starts=1, censored_groups=int(lost), rejected_groups=int(bad),
+                     refused_groups=int(usable and verdict in ('refused', 'undecided')),
+                     unverified_groups=int(usable and verdict == 'unverified'))
         total.update(group)
         families[family].update(group)
         for k in a['legal']:
             point = dict(legal=1)
             if k in tried:
                 ending = 'contradictory' if bad else 'unresolved' if tried[k] == 'unresolved' else 'natural'
-                point.update({'attempted': 1, ending: 1, 'labels': int(not bad and not lost)})
-                actions[k].update({n: group[n] for n in ('censored_groups', 'rejected_groups')})
+                point.update({'attempted': 1, ending: 1, 'labels': int(not bad and k in kept),
+                              'legacy_labels': int(usable and 'comparison' not in a)})
+                actions[k].update({n: group[n] for n in GROUPS})
             actions[k].update(point, starts=1)
             total.update(point)
             families[family].update(point)
@@ -387,7 +398,7 @@ def q_coverage(audits, split, *, salt=None):
     shares = [r['attempted_share'] for r in by_family.values()]
     status = ('missing' if audits is None else 'empty' if not audits else
               'partial' if gaps else 'complete')
-    return dict(schema='ab.loop.coverage.v1', split=split, status=status,
+    return dict(schema='ab.loop.coverage.v2', split=split, status=status,
                 recorded_starts=None if audits is None else len(known)+len(gaps),
                 unknown_starts=None if audits is None else len(gaps),
                 unknown_reasons=dict(sorted(Counter(r for r, _ in gaps).items())),
@@ -419,6 +430,7 @@ def q_coverage(audits, split, *, salt=None):
 def q_report(spec, held, *, draws=2000):
     """The oracle sees the best *sampled* sibling, not its expected return."""
     counts = _check(held, 'q', ('dev', 'test'), spec)
+    require(not counts['unverified'], 'interventions without proof of an executed difference')
     scorer = Frozen(spec)
     groups, comparisons = set(), defaultdict(list)
     contrasts = []

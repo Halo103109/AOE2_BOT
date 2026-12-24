@@ -5,7 +5,7 @@ from collections import Counter
 from itertools import islice
 from pathlib import Path
 
-from . import archive, games
+from . import archive, comparison, games
 from .protocol import digest, require
 from .splits import check
 
@@ -118,9 +118,14 @@ class DiskData(dict):
             # Old v3 indexes stored attempted families under "families".
             # Recompute both shapes from the actual shard; no stored value
             # grants training support, and legacy indexes stay read-only.
-            legacy = dict(result, families=result['attempted_families'])
-            del legacy['attempted_families']
-            require(chunk['stats'] in (result, legacy), 'shard counts changed')
+            known = [result]
+            if self['task'] == 'q' and not any('comparison' in a for a in ds['audits']):
+                known.append({k: v for k, v in result.items() if k not in comparison.COUNTS})
+            for current in tuple(known):
+                old = dict(current, families=current['attempted_families'])
+                del old['attempted_families']
+                known.append(old)
+            require(chunk['stats'] in known, 'shard counts changed')
             stats.append(result)
             del ds
         require(stats and len({s['source'] for s in stats}) == 1, 'no consistent records, inspect triggers')
@@ -134,7 +139,8 @@ class DiskData(dict):
         return dict(families=self['rows'].effective, attempted_families=len(groups),
                     untriggered=len(self.index['untriggered']), episodes=len(self['audits']),
                     samples=len(self['rows']), source=stats[0]['source'],
-                    censored=sum(c['censored'] for c in stats))
+                    censored=sum(c['censored'] for c in stats),
+                    **(comparison.counts(self['audits']) if self['task'] == 'q' else {}))
 
 
 def open_index(folder):

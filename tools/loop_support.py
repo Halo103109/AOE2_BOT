@@ -22,13 +22,12 @@ from pathlib import Path
 from types import SimpleNamespace
 import zlib
 
-from training.loop import games, league, shards, strata
+from training.loop import comparison, games, league, shards, strata
 from training.loop.archive import read
 from training.loop.actions import ACTIONS, extra_names
-from training.loop.branches import audit_claims, audit_gap, consistent, execution_group
+from training.loop.branches import audit_claims, audit_gap, consistent, execution_group, q_support
 from training.loop.evaluation import q_coverage
 from training.loop.protocol import OUTCOMES, digest, require
-from training.loop.rewards import terminal
 
 SCHEMA = 'ab.loop.support.v1'
 HEADS = dict(clone=('train', 'dev'), value=('train', 'dev', 'calibration'), q=('train', 'dev'))
@@ -103,12 +102,20 @@ def _check_endings(chunks, known, split, salt, menu_size):
                 if 'execution' in matching[0] or any('execution' in t for t in a['attempts']):
                     require(matching[0].get('execution') == execution_group(a['attempts'], a['tick']),
                             'intervention execution differs from its recorded probe')
+                if 'comparison' in matching[0] or 'comparison' in a:
+                    require(matching[0].get('comparison') == a.get('comparison'),
+                            'intervention comparison differs from its recorded probe')
         cover = q_coverage(c['audits'], split, salt=salt)
         if cover['status'] == 'complete':
             total = cover['total']
-            require(type(c['stats']['samples']) is int and total['labels'] == c['stats']['samples']
+            old = all('comparison' not in a for a in c['audits'])
+            recorded = {k: c['stats'][k] for k in comparison.COUNTS if k in c['stats']}
+            require(type(c['stats']['samples']) is int
+                    and total['labels']+total['legacy_labels'] == c['stats']['samples']
                     and type(c['groups']) is int
-                    and c['groups'] == total['starts']-total['censored_groups']-total['rejected_groups']
+                    and c['groups'] == sum(bool(comparison.labelled(a)) or 'comparison' not in a
+                                           and not a['censored'] for a in c['audits'])
+                    and (recorded == comparison.counts(c['audits']) or old and not recorded)
                     and c['stats']['source'] == ('sim-branch' if s['source'] == 'sim' else 'synthetic'),
                     'index labels disagree with its attempts')
     # Detect repeated intervention keys across chunks while still inside the
@@ -187,9 +194,10 @@ def _counts(task, index):
     """The same totals the sharded dataset reports, from its index alone."""
     chunks = index['chunks']
     audits = [a for c in chunks for a in c['audits']]
-    return dict(samples=sum(c['stats']['samples'] for c in chunks), episodes=len(audits),
-                families=len({c['family'] for c in chunks if c['groups']}),
-                unresolved=sum(_unresolved(task, a) for a in audits),
+    support = q_support(index) if task == 'q' else dict(
+        samples=sum(c['stats']['samples'] for c in chunks),
+        families=len({c['family'] for c in chunks if c['groups']}))
+    return dict(support, episodes=len(audits), unresolved=sum(_unresolved(task, a) for a in audits),
                 sources=sorted({c['stats']['source'] for c in chunks}))
 
 
@@ -247,12 +255,16 @@ def _contrasts(results, index):
             if audit_gap(a, split=index['split'], salt=index['salt']) is not None:
                 unknown += 1
                 continue
-            ends = {terminal(v['target']) for v in a['attempts']}
-            kind = 'unresolved' if a['censored'] else 'different' if len(ends) > 1 else 'same'
+            verdict = comparison.status(a)
+            if verdict == 'unverified':
+                unknown += 1
+                continue
+            kind = ('unresolved' if verdict == 'undecided' else 'refused' if verdict == 'refused' else
+                    'different' if comparison.separated(a) else 'same')
             layers[name][kind] += 1
             if kind == 'different':
                 families[name].add(c['family'])
-    kinds = ('same', 'different', 'unresolved')
+    kinds = ('same', 'different', 'refused', 'unresolved')
     total = sum(layers.values(), Counter())
     return dict(probes={k: dict(sorted(v.items())) for k, v in sorted(probes.items())},
                 no_payment_difference=sum(v['no-payment-difference'] for v in probes.values()),
@@ -279,6 +291,8 @@ def _blocks(task, split, counts, limits):
     out = []
     if counts['sources'] != ['sim-branch' if task == 'q' else 'sim']:
         out.append('not-simulator-data/'+split)
+    if task == 'q':
+        return out+[r+'/'+split for r in comparison.holds(counts, split, **limits)]
     if not counts['samples']:
         out.append('no-labeled-rows/'+split)
     if task != 'clone' and counts['unresolved'] > limits['max_censored']*counts['episodes']:
@@ -315,15 +329,7 @@ def _judge(task, facts, limits, screen):
             warnings.extend(f'only-seat-or-side-differs/{k}/{split}' for k in out['informative_strata']
                             if not out['strata'][k]['openings_differ'])
     if task == 'q':
-        train_known = train and not train['contrasts']['unverified_starts']
-        dev_known = dev and not dev['contrasts']['unverified_starts']
-        if train_known and train['data']['episodes'] and not train['contrasts']['different']:
-            blocked.append('no-branch-difference/train')
-        elif train_known and train['contrasts']['informative_families'] < limits['min_families']:
-            against.append('few-contrast-openings/train')
-        if dev_known and not dev['contrasts']['different']:
-            against.append('no-branch-difference/dev')
-        if train_known:
+        if train and not train['contrasts']['unverified_starts']:
             layers = train['contrasts']['strata']
             found = [k for k, v in layers.items() if v['different']]
             if len(found) == 1 < len(layers):

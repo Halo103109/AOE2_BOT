@@ -10,7 +10,7 @@ from itertools import combinations, groupby
 from math import isfinite
 from statistics import fmean
 
-from . import metrics
+from . import comparison, metrics
 from .predict import Frozen
 from .protocol import require
 
@@ -60,7 +60,8 @@ def report(spec, held, *, draws=2000):
     uniform_gain   first choice minus a uniform draw, informative starts only
     pair_accuracy  share of differing sibling pairs in the right order, same starts
     menu_gain      full-menu bounds against base and rule, over every start. A start
-                   with an unresolved sibling has no scored state and spans [-1, 1]
+                   without labels, unresolved or refused as a comparison, has no
+                   scored state and spans [-1, 1]
     """
     scorer = Frozen(spec)
     def records():
@@ -103,11 +104,14 @@ def summarize(records, audits, *, draws):
 
     # Rows hold complete groups only. Without the audits, unresolved starts
     # would silently leave the conservative bounds.
-    complete = {(a['start'], a['seat']) for a in audits if not a['censored']}
+    def scored(a):
+        return bool(comparison.labelled(a)) if 'comparison' in a else not a['censored']
+    complete = {(a['start'], a['seat']) for a in audits if scored(a)}
     require(complete == seen, 'rows and intervention audits disagree')
-    unresolved = [a['family'] for a in audits if a['censored']]
+    unscored = [a['family'] for a in audits if not scored(a)]
+    unresolved = sum(a['censored'] for a in audits)
     for bounds in menu.values():
-        bounds.extend((family, -1., 1.) for family in unresolved)
+        bounds.extend((family, -1., 1.) for family in unscored)
 
     def interval(rows):
         return metrics.paired(rows, draws=draws) if rows else None
@@ -116,7 +120,8 @@ def summarize(records, audits, *, draws):
         return interval([dict(family=b[0], candidate=b[column], baseline=0.) for b in bounds])
 
     return dict(schema='ab.loop.contrast.v1', tolerance=TIE,
-                starts=len(seen)+len(unresolved), unresolved_starts=len(unresolved),
+                starts=len(seen)+len(unscored), unresolved_starts=unresolved,
+                refused_starts=len(unscored)-unresolved,
                 informative_starts=informative, informative_families=len(informed),
                 tied_first=tied_first, untested_first=untested_first,
                 pairs=pairs, tied_pairs=tied_pairs,

@@ -36,6 +36,8 @@ def plan():
     p['learner'].update(min_families=2, max_censored=.5, device='cpu', width=8, batch=8)
     for task in ('clone', 'value', 'q'):
         p['learner']['tasks'][task].update(epochs=1)
+    # Only the race separates outcomes, so one opening per partition can carry a Q contrast.
+    p['learner']['tasks']['q'].update(min_families=1)
     return p
 
 
