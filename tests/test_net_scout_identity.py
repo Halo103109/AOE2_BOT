@@ -4,9 +4,11 @@ from copy import deepcopy
 import json
 import re
 import unittest
+from unittest import mock
 
 from tests.contact_stub import Field, obj
 from tests.test_net_contact_wire import contact, notice, ready
+from tests.test_net_infantry_commit import HostSteps, host
 from tools import (native_inventory, net_contact_link as link, net_contact_per as c,
                    net_contact_wire as wire, net_per as p, net_scout_identity as s, teacher_flow)
 
@@ -61,9 +63,12 @@ class Scouts(Field):
         self.g.update(var72=chosen, vartmp2888=roster_owner, vartmp2882=cls, var5152=slot, timemilli=t)
         self.g[p.SELF] = seat
         self.pos(84, at)
-        self.actions(c.scout_inputs() if self.k1 else s.scout_inputs())
         before = len(self.orders)
-        return self.run('scout'), len(self.orders) - before
+        return self.enter(), len(self.orders) - before
+
+    def enter(self):
+        self.actions(c.scout_inputs() if self.k1 else s.scout_inputs())
+        return self.run('scout')
 
     def live(self):
         if self.g[s.LAST_TIME] == s.REWOUND:
@@ -76,6 +81,17 @@ class Scouts(Field):
 
 
 SENT, HELD, NATIVE = (7630, 1), (7630, 0), (7394, 0)
+
+
+class LinkedScouts(HostSteps, Scouts):
+    """Enter through #7393 of the public synthetic host, with the reads that were linked there."""
+
+    def __init__(self, script, **kw):
+        super().__init__(**kw)
+        self.script = script
+
+    def enter(self):
+        return self.run('scout')
 
 
 class IdentityTests(unittest.TestCase):
@@ -335,6 +351,36 @@ class NeighbourTests(unittest.TestCase):
         self.assertLessEqual(info['max_elements'], 32)
         self.assertEqual(info['footprints']['direct_orders'], 4)
         self.assertLess(c.START + len(NEW.rows), 10000)
+
+
+class LinkTests(unittest.TestCase):
+    def linked(self, size=14):
+        return teacher_flow.parse(link.dry_link(host(size), s.program(), s.GOALS, synthetic=True)[0].decode())[0]
+
+    def test_linked_hook_matches_the_fragment(self):
+        turns = [(501, 3, 0, {}), (502, 3, 100, {}), (501, 4, 200, {}), (501, 4, 1999, {}), (501, 4, 2000, {}),
+                 (503, 5, 2100, dict(hit=0)), (503, 5, 2100, dict(hit=0, action=600)), (504, 6, 2200, dict(hp=0)),
+                 (504, 6, 2200, dict(player=2)), (504, 6, 2200, dict(roster_owner=2)), (504, 6, 2200, dict(cls=904)),
+                 (504, 12, 2200, {}), (504, 6, 2200, dict(listed=False)), (504, 6, 50, {}), (501, 4, 60, {})]
+        for size in (12, 14):
+            a, b = Scouts(), LinkedScouts(self.linked(size))
+            ends = []
+            for uid, slot, ms, kw in turns:
+                ends.append(a.turn(uid, slot, T0+ms, **kw))
+                self.assertEqual(b.turn(uid, slot, T0+ms, **kw), ends[-1], (size, uid, ms, kw))
+                self.assertEqual((a.table(), a.orders, a.calls, a.sn), (b.table(), b.orders, b.calls, b.sn))
+            self.assertEqual({SENT, HELD, NATIVE}, set(ends))
+            self.assertEqual(b.g[20000], len(turns))  # The native condition ran once per entry.
+            self.assertEqual(b.frames, a.frames)
+
+    def test_k1_reads_at_the_hook_would_disable_the_candidate(self):
+        """The shared link used to add only K1's reads. The owner was never read, so nothing was ever ordered."""
+        with mock.patch.object(s.Program, 'scout_inputs', c.Program.scout_inputs):
+            old = self.linked()
+        self.assertEqual(LinkedScouts(old).turn(501, 3, T0), NATIVE)
+        self.assertEqual(LinkedScouts(self.linked()).turn(501, 3, T0), SENT)
+        k1 = teacher_flow.parse(link.patch(host()).decode())[0]
+        self.assertEqual(old[7393][1][:-1], k1[7393][1][:-1])
 
 
 class FrozenTests(unittest.TestCase):

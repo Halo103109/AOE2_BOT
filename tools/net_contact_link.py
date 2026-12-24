@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -12,6 +12,7 @@ import struct
 from tools import (native_core, native_inventory, net_ablation as parent, net_contact_per as c,
                    net_contact_wire as wire, net_fork_shadow as k, net_fork_wire, net_per as p,
                    teacher_flow, xs_archive)
+from tools.audit_ai import TOKENS
 from tools.learned_link import _require
 from tools.net_retreat_data import snapshot
 
@@ -26,6 +27,7 @@ RULE = re.compile(r'(?m)^[ \t]*\(defrule\b')
 CHAT = re.compile(r'\((?:chat-to-(?:all|enemies)|up-chat-data-to-all) "([^"]*)"(?: ([gc]): (\w+))?\)')
 HOOKS = {1885, 1904, 2077, 2094, 2410, 2480, 7393, 8715}
 ANCHOR = '(up-modify-goal 12224 c:= 0)'  # The earlier observer's last action in #1885.
+INTEGER = re.compile(r'[+-]?[0-9]+')
 DIRECT = re.compile(rb'\(up-target-(?:objects|point)\s+[^)]+\)')
 NOTICE_CODES = frozenset((
     364, 517, 518, 535, 537, 758, 947, 1002, 1005, 1152, 1776, 2081, 2482, 2484, 2626,
@@ -63,12 +65,66 @@ def notice(code, match):
     return '\r\n    '.join(actions)
 
 
-def heads(form):
-    """Every command name of a parsed (lower-case, comment-free) rule, nested ones included."""
+def forms(form):
+    """Every command of a parsed (lower-case, comment-free) rule, nested ones included."""
     for part in form:
         if isinstance(part, tuple):
-            yield part[0]
-            yield from heads(part)
+            yield part
+            yield from forms(part)
+
+
+def heads(form):
+    return (part[0] for part in forms(form))
+
+
+def constants(text):
+    """Every value a script gives each defconst name, in ANY #load branch."""
+    tokens = [t for t in TOKENS.findall(text.lower()) if not t.startswith(';')]
+    values = defaultdict(set)
+    for first, command, name, value, last in zip(*(tokens[i:] for i in range(5))):
+        if (first, command, last) == ('(', 'defconst', ')'):
+            values[name].add(value)
+    return values
+
+
+def static_jumps(text, rules=None):
+    """Check every jump whose destination the script itself states. Raise if one is impossible.
+
+    Returns (rule, destination) pairs and counts. `literal` and `symbolic` destinations are
+    all inside the script. A symbol counts only if every defconst value of it is. Two groups
+    are NOT checked: `unresolved` symbols, and `indirect` jumps through a goal or strategic
+    number. Rule numbers assume that every conditional branch is loaded.
+    `rules` may pass the parsed form of the same text.
+    """
+    rules = rules or teacher_flow.parse(text)[0]
+    names, edges = constants(text), []
+    seen = Counter(literal=0, symbolic=0, unresolved=0, indirect=0)
+    for i, form in ((i, form) for i, rule in enumerate(rules) for side in rule for form in forms(side)):
+        if form[0] not in teacher_flow.JUMPS:
+            continue
+        args = ('c:', *form[1:]) if form[0] == 'up-jump-rule' else form[1:]  # It takes no kind.
+        _require(len(args) == 2 and args[0] in ('c:', 'g:', 's:') and isinstance(args[1], str),
+                 f'malformed jump in rule #{i}')
+        kind, value = args
+        if kind != 'c:':
+            seen['indirect'] += 1
+            continue
+        literal = INTEGER.fullmatch(value)
+        _require(literal or not (value.lstrip('+-')[:1].isdigit() or value[0] in '+-"'),
+                 f'malformed jump in rule #{i}')
+        options = {value} if literal else names.get(value, ())
+        if not options or not all(INTEGER.fullmatch(v) for v in options):
+            seen['unresolved'] += 1  # Perhaps an engine constant, or a chain of names.
+            continue
+        base = 0 if form[0] == 'up-jump-direct' else i + 1  # The others count from the next rule.
+        inside = {base + int(v) for v in options if 0 <= base + int(v) < len(rules)}
+        _require(inside, f'jump outside the script: rule #{i} to {value}')
+        if len(inside) != len({int(v) for v in options}):
+            seen['unresolved'] += 1  # Which definition is loaded decides whether it is valid.
+            continue
+        seen['literal' if literal else 'symbolic'] += 1
+        edges += ((i, target) for target in sorted(inside))
+    return edges, dict(seen)
 
 
 def detour(original, jump):
@@ -84,8 +140,11 @@ def detour(original, jump):
     return result
 
 
-def edit_rule(number, original, addresses, end):
-    """Every original address remains valid. Edit only reviewed call sites."""
+def edit_rule(number, original, addresses, end, inputs=None):
+    """Every original address remains valid. Edit only reviewed call sites.
+
+    `inputs` are the program's own #7393 reads. K1's are the default.
+    """
     if number in NOTICE_CODES:
         _require(len(CHAT.findall(original)) == 1, 'unknown notice context')
         return CHAT.sub(lambda m: notice(number, m), original)
@@ -111,7 +170,7 @@ def edit_rule(number, original, addresses, end):
     if number == 2480:
         return once(original, c.NATIVE, go('guard'))
     if number == 7393:
-        result = extend('(up-set-target-by-id g: var72)', *c.scout_inputs())
+        result = extend('(up-set-target-by-id g: var72)', *(inputs or c.scout_inputs()))
         marker = '(up-get-search-state ducState)'
         return once(result, marker, marker + '\r\n\t\t' + go('scout'))
     if number == 8715:
@@ -142,7 +201,7 @@ def verify_patch(old, new, program, *, control=False):
              and ''.join(after[c.START:end]) == body, 'unexpected PER insertion')
     for n, (a, b) in enumerate(zip(before[:-1], after[:c.START], strict=True)):
         if n in NOTICE_CODES or (not control and n in HOOKS):
-            _require(b == edit_rule(n, a, program.labels, end) and a != b, 'incorrect hook')
+            _require(b == edit_rule(n, a, program.labels, end, program.scout_inputs()) and a != b, 'incorrect hook')
             after[n] = a
     _require(start + ''.join(after[:c.START]) + after[end] == old, 'unrelated rule drift')
     _require(Counter(i for i, part in enumerate(after[:c.START]) for _ in CHAT.finditer(part))
@@ -158,7 +217,7 @@ def patch(raw, *, control=False, program=None):
     end = c.START + len(program.rows)
     _require(len(parts) == c.START + 1 and end < 10000, 'base rule count or limit')
     for i in (NOTICE_CODES if control else HOOKS | NOTICE_CODES):
-        parts[i] = edit_rule(i, parts[i], program.labels, end)
+        parts[i] = edit_rule(i, parts[i], program.labels, end, program.scout_inputs())
     parts.insert(c.START, program.render().replace('\n', '\r\n'))
     dst = identity(head + ''.join(parts), control=control)
     verify_patch(src, dst, program, control=control)
@@ -169,21 +228,25 @@ def patch(raw, *, control=False, program=None):
     return dst.encode('utf-8')
 
 
+def frozen(raw):
+    return sha(raw) == json.loads(LOCK.read_bytes())['package']['per_sha256']
+
+
 def dry_link(raw, program, goals, *, synthetic=False):
     """Link a candidate into a whole K script in memory and check every rule. Never writes a package.
 
     Only the frozen K script counts as a host. `synthetic` is for public same-shape tests
-    and stays marked as such in the receipt.
+    and stays marked as such in the receipt. Destinations are checked as far as static_jumps()
+    can read them. tools.net_candidate_preflight reports the rest and is the acceptance gate.
     """
-    proven = sha(raw) == json.loads(LOCK.read_bytes())['package']['per_sha256']
+    proven = frozen(raw)
     _require(proven or synthetic, 'host is not the frozen K script, refusing to link')
     _require(not c.occupied(raw.decode(), goals), 'candidate goals in use')
     dst = patch(raw, program=program)
     info = native_inventory.checked(dst)  # Raises if ANY rule exceeds 32 elements.
     rules = teacher_flow.parse(dst.decode())[0]
-    _require(len(rules) == info['rules'] and all(
-        int(act[-1]) < len(rules) for _, actions in rules for act in actions
-        if act[:2] == ('up-jump-direct', 'c:') and act[-1].isdecimal()), 'jump outside the script')
+    _require(len(rules) == info['rules'], 'rule counts disagree')
+    static_jumps(dst.decode(), rules)
     return dst, dict(host='frozen K' if proven else 'synthetic', packaged=False, tested_in_game=False,
                      rules=info['rules'], max_elements=info['max_elements'])
 

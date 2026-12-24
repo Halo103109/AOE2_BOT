@@ -49,6 +49,13 @@ def scout_inputs():
     return (*c.scout_inputs(), c.get('hitpoints', HEALTH), c.get('player', OWNER))
 
 
+class Program(c.Program):
+    """K1's program, except that #7393 must also read the scout's life and owner."""
+
+    def scout_inputs(self):
+        return scout_inputs()
+
+
 def invalid_owner():
     # The roster is a hint, not proof of ownership of the currently selected
     # object. The record's seat must agree as well (the K bootstrap's goal).
@@ -131,7 +138,7 @@ def scout(q):
 
 
 def program():
-    q = c.Program()
+    q = Program()
     for section in (c.scan_towers, c.scan_units, c.engage, c.escape, scout):
         section(q)
     return q

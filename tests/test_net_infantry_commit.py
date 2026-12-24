@@ -1,5 +1,4 @@
 """Execute the generated infantry rules. Positions and time are staged by hand, not by the game."""
-import csv
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -9,6 +8,7 @@ import unittest
 from unittest import mock
 
 from tests.contact_stub import Field, obj
+from tools.net_candidate_preflight import MARKERS, MIX, NEXT, SEED, SERIAL, host, native
 from tools import (native_inventory, net_contact_link as link, net_contact_per as c,
                    net_infantry_commit as n, teacher_flow)
 
@@ -646,42 +646,6 @@ class CommitTests(unittest.TestCase):
         self.assertEqual(set(n.VERDICTS), {0, n.KEPT, n.BEYOND, n.SEVERAL, n.UNCOUNTED, n.FAILED})
 
 
-SEED, MIX, NEXT, SERIAL = 20000, 20001, 20002, 12218
-MARKERS = {1904: '(up-get-object-data object_data-next-attack varTmp3193)',
-           2077: '(up-modify-goal varTmp3266 g:- varTmp3265)',
-           2094: '(up-modify-goal varTmp3280 g:/ var104)',
-           2410: '(up-jump-direct c: 9205)', 2480: c.NATIVE, 8715: f'(up-jump-direct c: {c.START})'}
-
-
-def native(size, *last):
-    """One condition with a side effect, then order-sensitive actions up to `size` elements."""
-    steps = [f'(up-modify-goal {MIX} c:{"*" if i % 2 else "+"} {i+2})' for i in range(size-1-len(last))]
-    return c.p.rule([f'(up-modify-goal {SEED} c:+ 1)'], *steps, *last)
-
-
-def host(size=14, reset=None):
-    """A public stand-in for K: its rule count, anchors, notices and AB-Core's published rule sizes.
-
-    12 elements is the published #1885. 14 adds the two actions of the earlier observer.
-    """
-    path = link.native_core.ROOT/'experiments/teachers/ab-core-signatures.csv'
-    with path.open(newline='') as stream:
-        public = {int(row['id']): int(row['size']) for row in csv.DictReader(stream)}
-    assert public[1885] == 12
-    rows = [c.p.rule([c.p.TRUE], '(do-nothing)') for _ in range(c.START+1)]
-    rows[0] = c.p.rule([c.p.TRUE], f'(up-change-name "{link.k.NAME} {link.k.VERSION}")')
-    for i in link.NOTICE_CODES | link.KEEP:
-        rows[i] = c.p.rule([c.p.TRUE], '(chat-to-all "note")')
-    rows[5659] = c.p.rule([c.p.TRUE], *(x.decode() for x in link.native_core.CREDITS), *['(chat-to-all "by")']*2)
-    for i, marker in MARKERS.items():
-        rows[i] = native(public.get(i, 2), marker)
-    rows[7393] = native(public[7393], '(up-set-target-by-id g: var72)', '(up-get-search-state ducState)')
-    observer = (f'(up-modify-goal {SERIAL} c:+ 1)',) if size == 14 else ()
-    rows[1885] = reset or native(size, *observer, link.ANCHOR)
-    rows[1886] = c.p.rule([c.p.TRUE], f'(up-modify-goal {NEXT} c:+ 1)')
-    return (f'(include "{link.k.NAME}.xs")\n' + ''.join(rows)).replace('\n', '\r\n').encode()
-
-
 @lru_cache
 def linked(size, k1=False):
     raw = host(size)
@@ -695,7 +659,7 @@ def parsed(size, k1=False):
 
 class HostSteps:
     """Execute whole host rules of `script`, entering at the native hook sites."""
-    AT = dict(reset=1885, tower=2077, cover=2094, unit=2410, guard=2480)
+    AT = dict(reset=1885, tower=2077, cover=2094, unit=2410, guard=2480, scout=7393)
 
     def fact(self, expr):
         if expr[0] == 'up-modify-goal':  # PER allows this action as a condition.

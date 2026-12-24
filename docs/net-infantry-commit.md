@@ -98,7 +98,7 @@ py -3.11 -B -m tools.net_infantry_commit --per
 py -3.11 -B -m unittest tests.test_net_infantry_commit tests.test_net_contact_per tests.test_net_contact_link tests.test_net_contact_wire tests.test_contact_wire_identity tests.test_net_contact_observations tests.test_net_scout_identity tests.test_net_route_recheck tests.test_net_fork_wire
 ```
 
-持有冻结 K 包时，用下面的命令检查真实接线。它只输出检查结果，不写文件。
+持有冻结 K 包时，用下面的命令检查真实接线。它只输出检查结果，不写文件。验收以三项候选共用的[接线预检](net-candidate-preflight.md)为准，它另外核对跳转、Goal 和返回地址。
 
 ```powershell
 py -3.11 -B -m tools.net_infantry_commit --host build/releases/AOE2_BOT-Net-075.zip

@@ -129,6 +129,10 @@ class Program:
     def rule(self, facts, *actions):
         self.rows.append(p.rule(facts or (p.TRUE,), *actions))
 
+    def scout_inputs(self):
+        """What the host's #7393 must read for this program's scout section."""
+        return scout_inputs()
+
     def render(self):
         def address(match):
             key = match[1]
