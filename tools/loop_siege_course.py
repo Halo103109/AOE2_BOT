@@ -17,6 +17,8 @@ mirrors and the same opponents on one bottom.
 push and threat lost their comparison and stay experimental. siege-course-v3.json compares base and
 hold only, under one authority, before any training.
 An unresolved game stays unresolved. A failed game stays in the denominator.
+--verify also explains every unresolved game from its replay. The explanation is never a result:
+no outcome, precheck or gate reads it.
 """
 from __future__ import annotations
 
@@ -29,16 +31,27 @@ from math import dist
 from pathlib import Path
 from statistics import fmean
 import sys
+import zlib
 
 from training.loop import archive, games, siege
+from training.loop.actions import ACTIONS
 from training.loop.pool import Pool, builtin, entry
-from training.loop.protocol import digest, require
+from training.loop.protocol import digest, outcome, require, unseal
+from training.loop.runner import Runner
 from training.loop.splits import partition
 
 COURSE = Path(__file__).resolve().parents[1]/'experiments/learning/siege-course-v1.json'
 SCHEMA = 'ab.loop.siege-course.v1'
 STAGE = 'siege-course'
 ORIGIN = dict(base='sim-proxy', fixed='visible-rule')
+PROOF = 'ab.loop.siege-proof.v1'
+DIAGNOSIS = 'ab.loop.siege-diagnosis.v1'
+CAUSES = ('storage-blocked', 'progressing', 'tactical-stall', 'insufficient-evidence')
+# Fixed windows before the end, in game seconds. A gathering trip is far shorter than HELD, and
+# PACE spans several waves. Fixed before any v3 game was explained.
+HELD, PACE = 300, 600
+FLOWS = ('delivered', 'refund', 'spent')
+DAMAGED = (OSError, EOFError, zlib.error, ValueError)
 
 
 def load(path=COURSE):
@@ -207,33 +220,266 @@ def measure(run, seat, beats):
     return out
 
 
+def tally(run, seat, beats):
+    """Count the rams in the field after one beat, and those with company."""
+    tools, types = siege.micro(), run.rules.types
+    own = [u for u in run.session.observe(seat).own if u.finished and not u.inside]
+    rams = [u for u in own if tools._is_melee_ram(types[u.kind])]
+    army = [u for u in own if tools._is_land_escort(types[u.kind])]
+    beats['beats'] += len(rams)
+    beats['escorted'] += sum(any(dist(u.pos, r.pos) <= siege.GUARD for u in army) for r in rams)
+    beats['idle'] += sum(r.order.verb in ('guard', 'idle') for r in rams)
+
+
 def play(pool, course, preset, job):
     """Play one frozen job to its own end and keep what is needed to replay it."""
     run, _ = start(pool, course, preset, job)
-    seat, tools = job['seat'], siege.micro()
-    beats = dict(beats=0, escorted=0, idle=0)
+    seat, beats = job['seat'], dict(beats=0, escorted=0, idle=0)
     while not run.session.done:
         run.step()
-        own = [u for u in run.session.observe(seat).own if u.finished and not u.inside]
-        types = run.rules.types
-        rams = [u for u in own if tools._is_melee_ram(types[u.kind])]
-        army = [u for u in own if tools._is_land_escort(types[u.kind])]
-        beats['beats'] += len(rams)
-        beats['escorted'] += sum(any(dist(u.pos, r.pos) <= siege.GUARD for u in army) for r in rams)
-        beats['idle'] += sum(r.order.verb in ('guard', 'idle') for r in rams)
+        tally(run, seat, beats)
     return dict(job=job, pool=pool.identity, engine=pool.engine, match=run.match, hash=run.session.checksum,
                 result=measure(run, seat, beats), snapshot=run.snapshot(),
                 execution=run.ledger.rows, jobs=run.ledger.jobs)
 
 
+class Watched(Runner):
+    """A replay that also notes what the archive does not hold. Nothing that decides can read it."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.beats = {k: dict(beats=0, escorted=0, idle=0) for k in self.session.seats}
+        self.trail = [self._sample()]
+
+    def step(self, forced=None, *, ticks=None):
+        turn = super().step(forced, ticks=ticks)
+        for seat, beats in self.beats.items():
+            tally(self, seat, beats)
+        self.trail.append(self._sample())
+        return turn
+
+    def _sample(self):
+        world = self.session._world
+        makers = Counter()
+        for u in world.units.values():
+            if u.kind in world._producers and not u.builders_needed:
+                makers[u.owner] += u.hp
+        return dict(tick=world.tick, mark=len(world.events), seats={
+            k: dict(stock=list(p.stock), makers=makers[k], **{f: list(p.totals.get(f, (0,)*4)) for f in FLOWS})
+            for k, p in world.players.items()})
+
+
 def replay(pool, course, preset, row):
     """Rebuild a recorded game from its command tape, controllers and memory included."""
-    from training.loop.runner import Runner
     _, bindings = start(pool, course, preset, row['job'])
-    again = Runner.restore(row['snapshot'], bindings, expected=row['snapshot']['sha256'], engine=pool.engine)
+    again = Watched.restore(row['snapshot'], bindings, expected=row['snapshot']['sha256'], engine=pool.engine)
+    seat = row['job']['seat']
     require(digest([again.ledger.rows, again.ledger.jobs]) == digest([row['execution'], row['jobs']])
             and again.session.checksum == row['hash'], 'replay changed the recorded game')
-    return dict(game=row['hash'], job=row['job'])
+    require(digest(measure(again, seat, again.beats[seat])) == digest(row['result']),
+            'replay changed the recorded result')
+    return again
+
+
+def game_name(course, pool, job):
+    """One file name per task and code version, for the game, its proof and its diagnosis."""
+    return f"{digest(dict(pool=pool, course=course, job=job))}.json.gz"
+
+
+def evidence(course, row):
+    """Everything a replay proof is about. Equal end states of two tasks stay two proofs."""
+    return dict(schema=PROOF, course=digest(course), job=row['job'], pool=row['pool'], engine=row['engine'],
+                match=row['match'], game=row['hash'], snapshot=row['snapshot']['sha256'],
+                execution=digest([row['execution'], row['jobs']]), result=digest(row['result']))
+
+
+def recorded(course, row):
+    """The sealed snapshot must describe this very job, end state and ledger. Needs no engine."""
+    job, end, body = row['job'], row['result'], unseal(row['snapshot'])
+    header = {k: v for k, v in body.items() if k not in ('tape', 'session', 'memory', 'execution', 'branch')}
+    spec, pool = json.loads(body['specification']), entries(course)
+    names = ['arm-'+a if i == job['seat'] else a for i, a in enumerate(job['actors'], 1)]
+    game = dict(job['case']['game'], strategies=[pool[n]['strategy'] for n in names])
+    require(digest(header) == row['match'] == body['branch'] and body['engine'] == row['engine']
+            and body['session'] == row['hash'] and body['execution'] == digest([row['execution'], row['jobs']]),
+            'the recorded game contradicts its own snapshot')
+    require([spec['seed'], spec['reverse'], digest(spec['rules']), digest(spec['book']),
+             {k: spec['config'].get(k) for k in game}]
+            == [job['seed'], job['reverse'], course['rules'], course['book'], game]
+            and [body['family'], body['salt'], body['period'], body['players']]
+            == [job['family'], job['salt'], course['period'],
+                {str(i): pool[n]['controller'] for i, n in enumerate(names, 1)}],
+            'the recorded game is not the scheduled match')
+    require(end['target'] == outcome(end['status'], end['winners'], job['seat'])
+            and end['natural'] == (end['status'] in ('win', 'draw')), 'contradictory recorded ending')
+
+
+def _window(run, owners, span):
+    """What each seat really did in the last span seconds, from engine totals, events and receipts."""
+    world, hz = run.session._world, run.session.hz
+    types, last = run.rules.types, run.trail[-1]
+    first = next((s for s in reversed(run.trail) if s['tick'] <= last['tick']-span*hz), run.trail[0])
+    out = {k: dict(done=Counter(), dealt=Counter(), taken=Counter(), lost=Counter(), razed=0) for k in world.players}
+
+    def part(uid):
+        return 'buildings' if types[owners[uid][1]].footprint else 'units'
+    for e in world.events[first['mark']:]:
+        op = e['event']
+        if op in ('trained', 'constructed', 'researched'):
+            out[e['owner']]['done'][op] += 1
+        elif op in ('damage', 'death') and e['actor' if op == 'death' else 'target'] in owners:
+            victim, source = (e['actor'], e['source']) if op == 'death' else (e['target'], e['actor'])
+            owner, by = owners[victim][0], owners.get(source, (None,))[0]
+            hostile = by is not None and not world.allied(by, owner)
+            if op == 'death':
+                out[owner]['lost'][part(victim)] += 1
+                if hostile and part(victim) == 'buildings':
+                    out[by]['razed'] += 1
+            elif hostile:
+                out[by]['dealt'][part(victim)] += e['damage']
+                out[owner]['taken'][part(victim)] += e['damage']
+    for k, row in out.items():
+        a, b = first['seats'][k], last['seats'][k]
+        flow = {f: [y-x for x, y in zip(a[f], b[f], strict=True)] for f in FLOWS}
+        rows = [r for r in run.ledger.rows if r['seat'] == k and r['tick'] >= first['tick']]
+        answers = [x['accepted'] for r in rows for x in r['receipts']]
+        changes = zip(a['stock'], b['stock'], *flow.values(), strict=True)
+        row.update({n: dict(v) for n, v in row.items() if isinstance(v, Counter)}, **flow,
+                   stock=[a['stock'], b['stock']], producer_hp=[a['makers'], b['makers']],
+                   # Trade or tribute would show here. The engine books everything else.
+                   unexplained=[y-x-got-back+out for x, y, got, back, out in changes],
+                   orders=dict(beats=len(rows), delegated=sum(r['permission'] == 'delegate' for r in rows),
+                               issued=len(answers), accepted=sum(answers)))
+    return dict(seconds=(last['tick']-first['tick'])/hz, seats=out)
+
+
+def _standing(run, seat):
+    """What one seat has left at the end, from the referee's world."""
+    from sim.economy import unlocked
+    from sim.rules import RESOURCES
+    world, hz = run.session._world, run.session.hz
+    p = world.players[seat]
+    own = [(u, world.spec(u)) for u in world.units.values() if u.owner == seat]
+    ready = [(u, s) for u, s in own if not u.builders_needed]
+    crew = [(u, s) for u, s in ready if s.gathers and not s.footprint]
+    loaded = [(u, s) for u, s in crew if u.cargo]
+
+    def accepted(u, medium, places):
+        return any(s.medium == medium and u.cargo_kind in s.accepts for _, s in places)
+
+    def cargo(units):
+        return [sum(u.cargo for u, _ in units if u.cargo_kind == r) for r in RESOURCES]
+    stranded = [(u, s) for u, s in loaded if not accepted(u, s.medium, ready)]
+    needed = {(s.medium, u.cargo_kind) for u, s in stranded}
+    sites = [(u, s) for u, s in own if u.builders_needed and not u.renewing]
+    open_jobs = [j for j in run.ledger.jobs if j['owner'] == seat and j['paid'] is not None
+                 and j['completed'] is None and j['cancelled'] is None and j['lost'] is None]
+    same = Counter(j['actor'] for j in open_jobs) == Counter({u.id: len(u.queue) for u, _ in own if u.queue})
+    return dict(
+        stock=list(p.stock), age=p.age, pop=p.pop, limit=p.limit,
+        alive=dict(sorted(Counter(u.kind for u, _ in ready).items())),
+        foundations=dict(sorted(Counter(u.kind for u, _ in sites).items())),
+        producers=dict(sorted(Counter(u.kind for u, s in ready if u.kind in world._producers).items())),
+        depots=dict(sorted(Counter(u.kind for u, s in ready if s.accepts).items())),
+        workers=dict(alive=len(crew), loaded=len(loaded), full=sum(u.cargo >= s.capacity for u, s in loaded),
+                     cargo=cargo(loaded), stranded=len(stranded), stranded_cargo=cargo(stranded),
+                     orders=dict(sorted(Counter(u.order.verb for u, _ in crew).items()))),
+        depot_in_progress=any(s.medium == m and r in s.accepts for _, s in sites for m, r in needed),
+        # Legal by age, buildings and stock alone. Whether a free site is known is not checked.
+        affordable_depots=sorted(n for n, s in p.types.items() if s.footprint and unlocked(world, p, s)
+                                 and any(s.medium == m and r in s.accepts for m, r in needed)
+                                 and all(a >= b for a, b in zip(p.stock, s.cost, strict=True))),
+        paid_queue=[dict(item=j['item'], paid=j['paid']/hz, cost=j['cost']) for j in open_jobs] if same else 'unknown')
+
+
+def _menu(run, seat, since):
+    """What the seat's own menu allowed and refused, as recorded when it decided."""
+    picks = [d for d in run.decisions if d['seat'] == seat and d['tick'] >= since]
+
+    def label(i):
+        return '/'.join(ACTIONS[i]) if i < len(ACTIONS) else f'extra-{i}'
+    return dict(decisions=len(picks),
+                allowed=dict(sorted(Counter(label(i) for d in picks for i, ok in enumerate(d['mask']) if ok).items())),
+                chosen=dict(sorted(Counter(label(d['action']) for d in picks).items())),
+                refused=dict(sorted(Counter(r for d in picks for r in d['blocked'].values()).items())))
+
+
+def diagnose(run):
+    """Why a replayed game was still open at its limit. Referee facts, read after play, never a result."""
+    from sim.timeout_report import summarize
+    world, hz = run.session._world, run.session.hz
+    require(run.session.turn.status == 'timeout', 'only an unresolved game needs a diagnosis')
+    engine = summarize(world, recent_s=HELD)
+    owners = {e['actor']: (e['owner'], e['kind_name']) for e in world.events if e['event'] == 'spawn'}
+    windows = {span: _window(run, owners, span) for span in (HELD, PACE)}
+    last = {k: dict.fromkeys(('delivery', 'payment', 'building_damage')) for k in world.players}
+    for e in world.events:
+        what = ('delivery' if e['event'] == 'delivery' else 'payment' if 'cost' in e else
+                'building_damage' if e['event'] == 'damage' and e['damage'] and e['target'] in owners
+                and run.rules.types[owners[e['target']][1]].footprint else None)
+        if what and e['actor'] in owners and not (
+                what == 'building_damage' and world.allied(owners[e['actor']][0], owners[e['target']][0])):
+            last[owners[e['actor']][0]][what] = e['tick']/hz
+    missing = [] if engine['trace']['complete'] else [f"events-{engine['trace']['reason']}"]
+    missing += [f'history-under-{n}s' for n, w in windows.items() if w['seconds'] < n]
+    missing += [f'stock-unexplained:{k}' for k in world.players
+                if any(any(w['seats'][k]['unexplained']) for w in windows.values())]
+    seats = {str(k): dict(
+        _standing(run, k), last=last[k],
+        production={n: engine['players'][str(k)]['production'][n] for n in ('can_continue_producing', 'blockers')},
+        menu=_menu(run, k, run.session.tick-HELD*hz),
+        windows={str(span): w['seats'][k] for span, w in windows.items()}) for k in world.players}
+    facts = dict(seconds=run.session.time, limit=world.limit/hz, engine=engine['attribution'], seats=seats)
+    return dict(schema=DIAGNOSIS, **classify(facts, missing), **facts)
+
+
+def classify(facts, missing=()):
+    """The first cause whose evidence is complete. All signals stay listed. Never a winner."""
+    signals = []
+    for k, seat in facts['seats'].items():
+        held, pace, crew = seat['windows'][str(HELD)], seat['windows'][str(PACE)], seat['workers']
+        if not any(held['delivered']) and crew['loaded']:
+            # Cargo without any place for it, or cargo that simply was not brought back.
+            blocked = crew['stranded'] and not seat['depot_in_progress']
+            signals.append(f"{'storage-blocked' if blocked else 'cargo-undelivered'}:{k}")
+        before, after = pace['producer_hp']
+        # At this pace the rest would fall within one more match limit, repairs and new buildings included.
+        if before and pace['taken'].get('buildings') and before-after >= before*PACE/facts['limit']:
+            signals.append(f'losing-producers:{k}')
+        if any(held['delivered']) or any(held['spent']) or held['done']:
+            signals.append(f'working:{k}')
+        if any(pace['dealt'].values()):
+            signals.append(f'attacking:{k}')
+    seen = {s.partition(':')[0] for s in signals}
+    cause = ('storage-blocked' if 'storage-blocked' in seen else 'progressing' if 'losing-producers' in seen else
+             'tactical-stall' if seen & {'working', 'attacking'} else 'insufficient-evidence')
+    missing = list(missing) or (['no-known-cause'] if cause == 'insufficient-evidence' else [])
+    return dict(cause='insufficient-evidence' if missing else cause, signals=signals, missing=missing)
+
+
+def unexplained(reason):
+    return dict(schema=DIAGNOSIS, cause='insufficient-evidence', signals=[], missing=[reason])
+
+
+def _verify(pool, course, preset, out, name):
+    """Replay once for whatever is still missing: the proof, and why an unresolved game stayed open."""
+    row = archive.read(out/'games'/name)
+    receipt, note = out/'verified'/name, out/'diagnosed'/name
+    explain = row['result']['target'] == 'unresolved' and not note.exists()
+    if receipt.exists() and not explain:
+        return
+    run, proof = replay(pool, course, preset, row), evidence(course, row)
+    # Receipts from before the full proof keep their bytes. Any other content must be equal.
+    if not (receipt.exists() and 'schema' not in archive.read(receipt)):
+        archive.write(receipt, proof)
+    if explain:
+        try:
+            found = diagnose(run)
+        except Exception as e:
+            # The game and its replay are sound. A diagnosis that failed is missing, not a failed game.
+            print(json.dumps(dict(undiagnosed=name, error=type(e).__name__, reason=str(e)[:512])),
+                  file=sys.stderr, flush=True)
+        else:
+            archive.write(note, dict(proof=proof, diagnosis=found))
 
 
 def _task(args):
@@ -241,8 +487,8 @@ def _task(args):
     engine, course, out, job, verify = args
     use_engine(engine)
     pool, preset = prepare(course)
-    name = f"{digest(dict(pool=pool.identity, course=course, job=job))}.json.gz"
-    path, receipt = Path(out)/'games'/name, Path(out)/'verified'/name
+    name = game_name(course, pool.identity, job)
+    path = Path(out)/'games'/name
     try:
         if path.exists():
             row = archive.read(path)
@@ -250,8 +496,8 @@ def _task(args):
         else:
             row = play(pool, course, preset, job)
             archive.write(path, row)
-        if verify and not receipt.exists():
-            archive.write(receipt, replay(pool, course, preset, archive.read(path)))
+        if verify:
+            _verify(pool, course, preset, Path(out), name)
     except Exception as e:
         error = dict(job=job, pool=pool.identity, error=type(e).__name__, reason=str(e)[:512])
         archive.write(Path(out)/'failed'/f'{digest(error)}.json.gz', error)
@@ -266,8 +512,12 @@ def use_engine(engine):
         pin(engine)
 
 
-def report(course, jobs, rows, failed, verified=0):
-    """Per arm totals and matched differences. No pooled score and no strength claim."""
+def report(course, jobs, rows, failed, proofs=None, notes=None, version=None):
+    """Per arm totals and matched differences. No pooled score and no strength claim.
+
+    proofs is what prove() found. notes explain unresolved games and change no other field.
+    """
+    proofs = proofs or dict(proven=[], legacy=0, rejected=[])
     require(len({digest(r['job']) for r in rows}) == len(rows)
             and {digest(r['job']) for r in rows} <= {digest(j) for j in jobs}, 'games of another schedule')
     cells = {}
@@ -314,17 +564,27 @@ def report(course, jobs, rows, failed, verified=0):
     gaps = {name: round(a['unresolved']/a['games'], 4) if a['games'] else None for name, a in arms.items()}
     coverage = len(rows) == len(jobs) and all(g is not None and g <= course['max_timeout'] for g in gaps.values())
     engines = sorted({r['engine'] for r in rows})
+    versions = {(r['pool'], r['engine']) for r in rows} | ({version} if version else set())
+    planned, proven = {digest(j) for j in jobs}, set(proofs['proven'])
     kept = [a for n, a in arms.items() if course['arms'][n]['escrow'] == 'hold']
     # Fixed before any game. They only allow the original data stages to start, which judge on their own.
-    checks = dict(all_played=len(rows) == len(jobs), one_version=len(engines) == 1, no_failure=not failed,
-                  all_replayed=verified == len(jobs), natural_endings=coverage,
+    checks = dict(all_played=len(rows) == len(jobs), one_version=len(versions) == 1, no_failure=not failed,
+                  all_replayed=proven == planned and not proofs['rejected'], natural_endings=coverage,
                   plan_kept=bool(rows) and not any(a['escrow']['replanned'] or a['pace']['over_quota']
                                                    or a['pace']['stale'] for a in kept))
     seed = {j['pair']: j['seed'] for j in jobs}
+    still = [dict({k: r['job'][k] for k in ('seed', 'opponent', 'reverse', 'seat', 'subject')},
+                  **(notes or {}).get(digest(r['job']), unexplained('not-replayed')))
+             for r in rows if r['result']['target'] == 'unresolved']
     return dict(
         schema='ab.loop.siege-report.v1', course=digest(course),
         scheduled=len(jobs), played=len(rows), failed=failed, missing=len(jobs)-len(rows), complete_pairs=size,
-        verified=verified, arms=arms, unresolved=gaps,
+        verified=len(proven), proofs=dict(legacy=proofs['legacy'], rejected=proofs['rejected'],
+                                          unproven=sum(digest(r['job']) not in proven for r in rows)),
+        arms=arms, unresolved=gaps,
+        # Explanations only. They decide no game and appear in no check.
+        undecided=dict(games=still, causes={
+            n: dict(Counter(g['cause'] for g in still if g['subject'] == n)) for n in course['arms']}),
         matched=matched(list(whole.values())),
         # A gain against one opponent family must not hide a loss against the other.
         by_opponent={o: dict(
@@ -341,18 +601,81 @@ def report(course, jobs, rows, failed, verified=0):
         interpretation='Matched public scenes with visible rules. Not a win rate, a policy gain or real-game evidence.')
 
 
+def _differences(found, wanted):
+    return sorted(k for k in {*found, *wanted} if k not in found or k not in wanted or found[k] != wanted[k])
+
+
+def prove(course, rows, folder):
+    """Bind each replay proof to one played task. rows maps the only valid file names to the games.
+
+    A copied, foreign, stale or altered proof proves nothing, and its presence fails the check.
+    """
+    proven, legacy, rejected = [], 0, []
+    for p in sorted(Path(folder).glob('*.json.gz')):
+        row, reason = rows.get(p.name), None
+        try:
+            found = archive.read(p)
+            require(isinstance(found, dict), 'not a proof')
+        except DAMAGED:
+            reason = 'unreadable'
+        else:
+            if row is None:
+                reason = 'no-such-game'
+            else:
+                wanted = evidence(course, row)
+                if 'schema' not in found:
+                    # Written before the full proof. The file name binds course and version.
+                    wanted = {k: wanted[k] for k in ('game', 'job')}
+                wrong = _differences(found, wanted)
+                reason = 'different-'+'-'.join(wrong) if wrong else None
+        if reason:
+            rejected.append(dict(file=p.name, reason=reason))
+        else:
+            proven.append(digest(row['job']))
+            legacy += 'schema' not in found
+    return dict(proven=proven, legacy=legacy, rejected=rejected)
+
+
+def explain(course, rows, folder):
+    """The stored diagnosis of every unresolved game, or why there is none."""
+    out = {}
+    for name, row in rows.items():
+        if row['result']['target'] != 'unresolved':
+            continue
+        note = unexplained('not-replayed')
+        if (Path(folder)/name).exists():
+            try:
+                found = archive.read(Path(folder)/name)
+                wrong = _differences(found['proof'], evidence(course, row))
+                note = found['diagnosis']
+                if wrong:
+                    note = unexplained('diagnosis-of-different-'+'-'.join(wrong))
+                elif note['schema'] != DIAGNOSIS or note['cause'] not in CAUSES:
+                    note = unexplained('other-diagnosis-version')
+            except (*DAMAGED, KeyError, TypeError):
+                note = unexplained('diagnosis-unreadable')
+        out[digest(row['job'])] = note
+    return out
+
+
 def collect(course, jobs, out):
-    root = Path(out)
-    rows = [archive.read(p) for p in sorted((root/'games').glob('*.json.gz'))]
-    done = {digest(r['job']) for r in rows}
+    root, rows, version = Path(out), {}, None
+    for p in sorted((root/'games').glob('*.json.gz')):
+        row = rows[p.name] = archive.read(p)
+        require(p.name == game_name(course, row['pool'], row['job']), f'game file of another task: {p.name}')
+        recorded(course, row)
+    if (root/'schedule.json.gz').exists():
+        frozen = archive.read(root/'schedule.json.gz')
+        require(frozen['course'] == course and {digest(j) for j in jobs} <= {digest(j) for j in frozen['jobs']},
+                'the output folder was frozen for another schedule')
+        version = frozen['pool'], frozen['engine']
+    done = {digest(r['job']) for r in rows.values()}
     errors = [archive.read(p) for p in sorted((root/'failed').glob('*.json.gz'))]
-    known = {(r['hash'], digest(r['job'])) for r in rows}
-    receipts = [archive.read(p) for p in sorted((root/'verified').glob('*.json.gz'))]
-    require(all((v['game'], digest(v['job'])) in known for v in receipts), 'replay receipt of another game')
     # Report every failure, also one that a later attempt got past.
     failed = [dict(job=digest(e['job']), played=digest(e['job']) in done, error=e['error'], reason=e['reason'])
               for e in errors]
-    return report(course, jobs, rows, failed, len(receipts))
+    return report(course, jobs, list(rows.values()), failed, prove(course, rows, root/'verified'),
+                  explain(course, rows, root/'diagnosed'), version)
 
 
 def same(out, other):
@@ -379,7 +702,8 @@ def main(argv=None):
     parser.add_argument('--workers', type=int, default=1)
     parser.add_argument('--opponent', help='only the matched openings against this opponent, the report stays partial')
     parser.add_argument('--pairs', type=int, help='only the first N matched openings, the report stays partial')
-    parser.add_argument('--verify', action='store_true', help='replay every game from its snapshot as well')
+    parser.add_argument('--verify', action='store_true',
+                        help='replay every game from its snapshot, and explain the unresolved ones')
     args = parser.parse_args(argv)
     course = load(args.course)
     jobs = schedule(course)

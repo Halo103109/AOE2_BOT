@@ -3,7 +3,11 @@
     PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege_sim
 """
 from copy import deepcopy
+from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from loop_cases import SIM
 from siege_cases import ARCHER, EXTRA, FULL, RAM, STOCK, Yard, course_tool, second, start
@@ -291,6 +295,40 @@ class PushGames(unittest.TestCase):
         self.assertFalse([k for k in facts['rejected'] if k.startswith('ram/')])
         self.assertEqual(facts['natural'], facts['status'] in ('win', 'draw'))
         self.assertEqual(facts['target'] == 'unresolved', facts['status'] == 'timeout')
+
+
+@SIM
+class ProofGames(unittest.TestCase):
+    def test_a_real_pair_is_proved_and_explained(self):
+        """The first v3 pair cut to 60 seconds: played, archived, replayed, explained and reported."""
+        plan = course.load(Path(course.COURSE).parent/'siege-course-v3.json')
+        plan['case']['game']['limit_s'] = 60
+        jobs = course.schedule(plan)[:2]
+        with TemporaryDirectory() as out, patch.object(course, 'use_engine'):
+            names = [course._task(('x', plan, out, j, True)) for j in jobs]
+            got = course.collect(plan, jobs, out)
+            self.assertNotIn(None, names, got['failed'])
+            self.assertEqual((got['verified'], got['proofs'], got['failed']),
+                             (2, dict(legacy=0, rejected=[], unproven=0), []))
+            self.assertEqual((got['precheck']['all_replayed'], got['precheck']['natural_endings']), (True, False))
+            self.assertEqual([g['subject'] for g in got['undecided']['games']], [j['subject'] for j in jobs])
+            for g in got['undecided']['games']:
+                # Too short for either window. The facts are there, a cause is not claimed.
+                self.assertEqual((g['cause'], g['missing']),
+                                 ('insufficient-evidence', ['history-under-300s', 'history-under-600s']))
+                for seat in g['seats'].values():
+                    window = seat['windows']['600']
+                    self.assertEqual(window['unexplained'], [0]*4)
+                    self.assertGreater(sum(window['delivered']), 0)
+                    self.assertGreater(window['orders']['accepted'], 0)
+                    self.assertNotEqual(seat['paid_queue'], 'unknown')
+            first, second = (Path(out)/'verified'/n for n in names)
+            second.unlink()
+            self.assertFalse(course.collect(plan, jobs, out)['precheck']['all_replayed'])
+            copyfile(first, second)
+            got = course.collect(plan, jobs, out)
+            self.assertEqual((got['precheck']['all_replayed'], got['verified'], len(got['proofs']['rejected'])),
+                             (False, 1, 1))
 
 
 if __name__ == '__main__':

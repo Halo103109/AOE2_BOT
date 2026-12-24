@@ -1,8 +1,11 @@
 """Live siege reservation and escorts. Tick 0 views and pure functions, no game is played here."""
+from contextlib import redirect_stderr
 from copy import deepcopy
 from dataclasses import replace
+from io import StringIO
 import json
 from pathlib import Path
+from shutil import copyfile
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -605,7 +608,7 @@ class CourseTests(unittest.TestCase):
                                 over_quota=0, stale=0, **dict.fromkeys(
                           ('beats', 'waits', 'no_enemy_in_sight', 'outnumbered', 'no_known_site',
                            'ram_in_queue', 'offered'), 1)))
-        return dict(job=job, engine='e', result=dict(result, **changes))
+        return dict(job=job, pool='p', engine='e', result=dict(result, winners=[job['seat']], **changes))
 
     def test_schedule_is_frozen_and_paired(self):
         self.assertEqual(self.jobs, course.schedule(course.load()))
@@ -664,7 +667,9 @@ class CourseTests(unittest.TestCase):
 
     def test_precheck_needs_every_planned_game(self):
         rows = [self.row(j) for j in self.jobs]
-        size = len(rows)
+        def proven(jobs=self.jobs, rejected=()):
+            return dict(proven=[digest(j) for j in jobs], legacy=0, rejected=list(rejected))
+        size = proven()
         got = course.report(self.course, self.jobs, rows, [], size)
         self.assertEqual((got['precheck']['passed'], got['training_eligible'], got['experimental']), (True, False, ['push']))
         self.assertEqual({k: len(v) for k, v in got['by_opening'].items()},
@@ -677,10 +682,14 @@ class CourseTests(unittest.TestCase):
                 for j in self.jobs]
         for name, args in dict(
                 all_played=(rows[1:], [], size), one_version=([dict(rows[0], engine='f'), *rows[1:]], [], size),
-                no_failure=(rows, [dict(error='x')], size), all_replayed=(rows, [], size-1),
+                no_failure=(rows, [dict(error='x')], size), all_replayed=(rows, [], proven(self.jobs[1:])),
                 natural_endings=(late, [], size), plan_kept=(changed(stale=1), [], size)).items():
             check = course.report(self.course, self.jobs, *args)['precheck']
             self.assertEqual((check[name], check['passed']), (False, False), name)
+        for proofs in (proven([*self.jobs[1:], self.jobs[1]]), proven(rejected=[dict(file='x', reason='y')])):
+            self.assertFalse(course.report(self.course, self.jobs, rows, [], proofs)['precheck']['all_replayed'])
+        for args in ((rows, [], size, None, ('p', 'other')), ([dict(rows[0], pool='q'), *rows[1:]], [], size)):
+            self.assertFalse(course.report(self.course, self.jobs, *args)['precheck']['one_version'])
         self.assertFalse(course.report(self.course, self.jobs, changed(over_quota=1), [], size)['precheck']['passed'])
         self.assertFalse(course.report(self.course, self.jobs, [], [])['precheck']['passed'])
 
@@ -735,28 +744,47 @@ class CourseTests(unittest.TestCase):
     def test_runs_resume_and_keep_failures(self):
         """The archive around the games. The game itself is replaced, nothing is simulated."""
         pool = SimpleNamespace(identity='p', engine='e')
+        self.course = cases.written_course(course, 'siege-course-v1')
         jobs = self.jobs[:3]
 
         def fake(pool, _, preset, job):
             if job == jobs[1] and not seen:
                 raise RuntimeError('broken')
-            return dict(self.row(job), pool='p', hash=digest(job))
+            late = dict(target='unresolved', status='timeout', natural=False, winners=[]) if job == jobs[2] else {}
+            return cases.written_game(course, self.course, job, dict(self.row(job)['result'], **late))
         seen = []
         with TemporaryDirectory() as out, patch.object(course, 'use_engine'), \
                 patch.object(course, 'prepare', return_value=(pool, {})), \
                 patch.object(course, 'play', side_effect=fake) as games, \
-                patch.object(course, 'replay', side_effect=lambda p, c, b, row: dict(game=row['hash'], job=row['job'])):
+                patch.object(course, 'replay') as replays, \
+                patch.object(course, 'diagnose', side_effect=RuntimeError('no facts')) as reasons, \
+                redirect_stderr(StringIO()) as errors:
             first = [course._task(('x', self.course, out, j, False)) for j in jobs]
             self.assertEqual([k is None for k in first], [False, True, False])
             got = course.collect(self.course, self.jobs, out)
             self.assertEqual((got['played'], got['failed'][0]['played'], got['verified']), (2, False, 0))
             seen.append(True)
+            # An older receipt keeps its bytes, also when the game is replayed for its diagnosis.
+            old = Path(out)/'verified'/course.game_name(self.course, 'p', jobs[2])
+            course.archive.write(old, dict(game=digest(['end', jobs[2]]), job=jobs[2]))
+            before = old.read_bytes()
             for _ in range(2):
                 self.assertTrue(all(course._task(('x', self.course, out, j, True)) for j in jobs))
-            self.assertEqual(games.call_count, 4)
+            self.assertEqual((games.call_count, replays.call_count, reasons.call_count), (4, 4, 2))
+            self.assertIn('no facts', errors.getvalue())
             got = course.collect(self.course, self.jobs, out)
             self.assertEqual((got['played'], len(got['failed']), got['failed'][0]['played'], got['verified']),
                              (3, 1, True, 3))
+            self.assertEqual((got['proofs'], before), (dict(legacy=1, rejected=[], unproven=0), old.read_bytes()))
+            self.assertEqual(got['undecided']['games'][0]['missing'], ['not-replayed'])
+            # A later attempt can still explain the game, once.
+            reasons.side_effect = lambda run: dict(course.unexplained('x'), cause='progressing', missing=[])
+            for _ in range(2):
+                course._task(('x', self.course, out, jobs[2], True))
+            self.assertEqual((replays.call_count, reasons.call_count), (5, 3))
+            got = course.collect(self.course, self.jobs, out)
+            self.assertEqual((got['undecided']['causes'][jobs[2]['subject']], len(got['failed']), got['verified']),
+                             (dict(progressing=1), 1, 3))
 
     @SIM
     def test_measure_counts_real_targets_only(self):
@@ -804,6 +832,349 @@ class CourseTests(unittest.TestCase):
     def test_empty_report_claims_nothing(self):
         got = course.report(self.course, self.jobs, [], [])
         self.assertEqual((got['complete_pairs'], got['matched'], got['terminal_coverage']), (0, {}, 'insufficient'))
+
+
+class ProofTests(unittest.TestCase):
+    """One replay proof per played task. Written games, the first matched pair of the v3 course."""
+    def setUp(self):
+        self.course = cases.written_course(course)
+        self.jobs = course.schedule(self.course)[:2]
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name)
+
+    def row(self, job, end=None, **changes):
+        result = CourseTests.row(self, job)['result']
+        return cases.written_game(course, self.course, job, dict(result, **changes), end=end)
+
+    def store(self, *rows):
+        for r in rows:
+            course.archive.write(self.path('games', r), r)
+
+    def path(self, folder, row):
+        return self.out/folder/course.game_name(self.course, row['pool'], row['job'])
+
+    def check(self):
+        return course.collect(self.course, self.jobs, self.out)
+
+    def assert_refused(self, *reasons, proven=1):
+        got = self.check()
+        self.assertEqual((got['precheck']['all_replayed'], got['precheck']['passed'], got['verified']),
+                         (False, False, proven))
+        self.assertEqual([r['reason'] for r in got['proofs']['rejected']], list(reasons))
+        # Nothing but the replay check may move.
+        self.assertTrue(all(v for k, v in got['precheck'].items() if k not in ('all_replayed', 'passed')))
+        self.assertEqual((got['played'], got['training_eligible']), (2, False))
+
+    def forms(self):
+        """The full proof and the receipt written before it."""
+        return dict(full=lambda r: course.evidence(self.course, r), legacy=lambda r: dict(game=r['hash'], job=r['job']))
+
+    def test_every_game_needs_its_own_proof(self):
+        first, second = rows = [self.row(j) for j in self.jobs]
+        self.store(*rows)
+        names = [self.path('verified', r) for r in rows]
+        for form, make in self.forms().items():
+            with self.subTest(form):
+                self.assert_refused(proven=0)
+                course.archive.write(names[0], make(first))
+                self.assert_refused()  # missing
+                # The reported fault: a byte copy of the first proof counted as the second.
+                copyfile(names[0], names[1])
+                wrong = course._differences(make(first), make(second))
+                self.assertIn('job', wrong)
+                self.assert_refused('different-'+'-'.join(wrong))
+                names[1].unlink()
+                course.archive.write(names[1], make(second))
+                got = self.check()
+                self.assertEqual((got['precheck']['passed'], got['verified'], got['training_eligible']),
+                                 (True, 2, False))
+                self.assertEqual(got['proofs'], dict(legacy=2 if form == 'legacy' else 0, rejected=[], unproven=0))
+                extra = names[1].with_name('0copy.json.gz')
+                copyfile(names[0], extra)
+                self.assert_refused('no-such-game', proven=2)
+                for p in (*names, extra):
+                    p.unlink()
+
+    def test_equal_end_states_stay_two_proofs(self):
+        """Two arms can play the same physical game. The task decides, not the end state."""
+        rows = [self.row(j, end='same') for j in self.jobs]
+        self.store(*rows)
+        for make in self.forms().values():
+            for r in rows:
+                course.archive.write(self.path('verified', r), make(r))
+            self.assertTrue(self.check()['precheck']['passed'])
+            for r, other in zip(rows, reversed(rows), strict=True):
+                self.path('verified', r).unlink()
+                course.archive.write(self.path('verified', r), make(other))
+            self.assertEqual(self.check()['verified'], 0)
+            for r in rows:
+                self.path('verified', r).unlink()
+
+    def test_every_field_is_bound(self):
+        first, second = rows = [self.row(j) for j in self.jobs]
+        self.store(*rows)
+        course.archive.write(self.path('verified', first), course.evidence(self.course, first))
+        path, good = self.path('verified', second), course.evidence(self.course, second)
+        bad = {k: dict(good, **{k: 'other'}) for k in good}
+        bad['extra'] = dict(good, extra=1)
+        bad.update({f'no-{k}': {n: v for n, v in good.items() if n != k} for k in good})
+        for name, proof in bad.items():
+            with self.subTest(name):
+                course.archive.write(path, proof)
+                self.assertEqual((self.check()['precheck']['all_replayed'], self.check()['verified']), (False, 1))
+                path.unlink()
+        course.archive.write(path, good)
+        self.assertTrue(self.check()['precheck']['passed'])
+        whole = path.read_bytes()
+        for blob in (whole[:len(whole)//2], b'', b'text'):
+            path.write_bytes(blob)
+            self.assert_refused('unreadable')
+        course.archive.write(path.with_name('other-'+path.name), [good])
+        path.write_bytes(whole)
+        self.assert_refused('unreadable', proven=2)
+
+    def test_proof_of_an_unplayed_or_older_game(self):
+        first, second = rows = [self.row(j) for j in self.jobs]
+        self.store(first)
+        for r in rows:
+            course.archive.write(self.path('verified', r), course.evidence(self.course, r))
+        got = self.check()
+        self.assertEqual((got['verified'], [r['reason'] for r in got['proofs']['rejected']]), (1, ['no-such-game']))
+        self.path('verified', second).unlink()
+        self.store(second)
+        # The proof of the same task under earlier code.
+        old = dict(second, pool='earlier')
+        course.archive.write(self.path('verified', old), course.evidence(self.course, old))
+        self.assert_refused('no-such-game')
+
+    def test_games_must_be_the_scheduled_match(self):
+        first, second = (self.row(j) for j in self.jobs)
+        self.store(first)
+        with self.assertRaisesRegex(ValueError, 'another task'):
+            course.archive.write(self.out/'games'/'0copy.json.gz', first)
+            self.check()
+        (self.out/'games'/'0copy.json.gz').unlink()
+        other = course.schedule(self.course)[4]
+        for name, row, message in (
+                ('relabelled arm', dict(first, job=second['job']), 'not the scheduled match'),
+                ('relabelled seat', dict(first, job=other), 'not the scheduled match'),
+                ('ledger', dict(second, jobs=[dict(x=1)]), 'contradicts'),
+                ('end state', dict(second, hash='x'), 'contradicts'),
+                ('engine', dict(second, engine='x'), 'contradicts'),
+                ('match', dict(second, match='x'), 'contradicts'),
+                ('ending', dict(second, result=dict(second['result'], status='timeout')), 'ending|outcome'),
+                ('natural', dict(second, result=dict(second['result'], target='unresolved', status='timeout',
+                                                     winners=[])), 'ending')):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, message):
+                self.store(row)
+                try:
+                    self.check()
+                finally:
+                    self.path('games', row).unlink()
+
+    def test_the_frozen_schedule_is_the_reference(self):
+        rows = [self.row(j) for j in self.jobs]
+        self.store(*rows)
+        for r in rows:
+            course.archive.write(self.path('verified', r), course.evidence(self.course, r))
+        path = self.out/'schedule.json.gz'
+        frozen = dict(course=self.course, jobs=self.jobs, pool='p', engine='e')
+        course.archive.write(path, frozen)
+        self.assertTrue(self.check()['precheck']['passed'])
+        path.unlink()
+        course.archive.write(path, dict(frozen, engine='new'))
+        self.assertEqual((self.check()['precheck']['one_version'], self.check()['precheck']['passed']), (False, False))
+        for changed in (dict(jobs=self.jobs[:1]), dict(course=dict(self.course, max_timeout=1))):
+            path.unlink()
+            course.archive.write(path, dict(frozen, **changed))
+            with self.assertRaisesRegex(ValueError, 'another schedule'):
+                self.check()
+
+    def test_a_diagnosis_changes_nothing_else(self):
+        late = dict(target='unresolved', status='timeout', natural=False, winners=[])
+        first, second = rows = [self.row(self.jobs[0]), self.row(self.jobs[1], **late)]
+        self.store(*rows)
+        for r in rows:
+            course.archive.write(self.path('verified', r), course.evidence(self.course, r))
+        plain, path = self.check(), self.path('diagnosed', second)
+        self.assertEqual((plain['unresolved'], plain['precheck']['natural_endings'], plain['precheck']['all_replayed']),
+                         (dict(base=0., hold=1.), False, True))
+        self.assertEqual((plain['undecided']['causes'], plain['undecided']['games'][0]['missing']),
+                         (dict(base={}, hold={'insufficient-evidence': 1}), ['not-replayed']))
+        proof = course.evidence(self.course, second)
+        for cause in course.CAUSES:
+            found = dict(schema=course.DIAGNOSIS, cause=cause, signals=[], missing=[], seats={})
+            course.archive.write(path, dict(proof=proof, diagnosis=found))
+            got = self.check()
+            self.assertEqual(got['undecided']['causes']['hold'], {cause: 1})
+            self.assertEqual({k: v for k, v in got.items() if k != 'undecided'},
+                             {k: v for k, v in plain.items() if k != 'undecided'})
+            path.unlink()
+        for doc, reason in (
+                (dict(proof=course.evidence(self.course, first), diagnosis=found), 'diagnosis-of-different-'),
+                (dict(proof=dict(proof, result='x'), diagnosis=found), 'diagnosis-of-different-result'),
+                (dict(proof=proof, diagnosis=dict(found, cause='win')), 'other-diagnosis-version'),
+                (dict(proof=proof, diagnosis=dict(found, schema='x')), 'other-diagnosis-version'),
+                (dict(proof=proof), 'diagnosis-unreadable'), ([], 'diagnosis-unreadable')):
+            course.archive.write(path, doc)
+            game, = self.check()['undecided']['games']
+            self.assertEqual((game['cause'], len(game['missing'])), ('insufficient-evidence', 1))
+            self.assertTrue(game['missing'][0].startswith(reason), game['missing'])
+            path.unlink()
+
+
+@SIM
+class ReplayTests(unittest.TestCase):
+    """Real matches of the frozen courses at tick 0. The clock and the losses below are edited, not played."""
+    @classmethod
+    def setUpClass(cls):
+        cls.course = course.load(Path(course.COURSE).parent/'siege-course-v3.json')
+        cls.jobs = course.schedule(cls.course)
+        cls.pool, cls.preset = course.prepare(cls.course)
+
+    def row(self, setup, job):
+        plan, pool, preset = setup
+        run, _ = course.start(pool, plan, preset, job)
+        end = dict(target='unresolved', status='timeout', natural=False, winners=[])
+        row = dict(job=job, pool=pool.identity, engine=pool.engine, match=run.match, hash=run.session.checksum,
+                   result=end, snapshot=run.snapshot(), execution=run.ledger.rows, jobs=run.ledger.jobs)
+        return json.loads(json.dumps(row))
+
+    def test_real_openings_match_their_schedule(self):
+        for name in ('v1', 'v2', 'v3'):
+            plan = course.load(Path(course.COURSE).parent/f'siege-course-{name}.json')
+            setup = plan, *course.prepare(plan)
+            jobs = course.schedule(plan)[:4*len(plan['arms'])]
+            for job in jobs:
+                row = self.row(setup, job)
+                course.recorded(plan, row)
+                with self.assertRaisesRegex(ValueError, 'scheduled match'):
+                    course.recorded(plan, dict(row, job=jobs[jobs.index(job)-1]))
+
+    def test_a_replay_repeats_the_recorded_result(self):
+        row = self.row((self.course, self.pool, self.preset), self.jobs[1])
+        with patch.object(course, 'measure', return_value=row['result']) as facts:
+            run = course.replay(self.pool, self.course, self.preset, row)
+            self.assertEqual(facts.call_args.args[1:], (row['job']['seat'], dict(beats=0, escorted=0, idle=0)))
+            self.assertEqual((run.session.tick, len(run.trail), run.snapshot()), (0, 1, row['snapshot']))
+            with self.assertRaisesRegex(ValueError, 'recorded result'):
+                course.replay(self.pool, self.course, self.preset, dict(row, result=dict(row['result'], status='win')))
+            with self.assertRaisesRegex(ValueError, 'recorded game'):
+                course.replay(self.pool, self.course, self.preset, dict(row, hash='x'))
+
+    def late(self, edit=lambda w, own, note: None, *, notes=(2400, 2700)):
+        """An unresolved end of one opening. edit(world, own, second) is called at every noted second."""
+        row = self.row((self.course, self.pool, self.preset), self.jobs[1])
+        _, bindings = course.start(self.pool, self.course, self.preset, self.jobs[1])
+        run = course.Watched.restore(row['snapshot'], bindings, engine=self.pool.engine)
+        world = run.session._world
+
+        def own(seat, kind):
+            return [u for u in world.units.values() if (u.owner, u.kind) == (seat, kind)]
+        for second in (*notes, 3000):
+            world.tick = second*world.hz
+            edit(world, own, second)
+            run.trail.append(run._sample())
+        world.outcome = dict(status='timeout', winners=[])
+        return run
+
+    def strand(self, world, own):
+        """What the replays found: the town center is gone and the villagers cannot unload."""
+        world.kill(own(1, 'town_center')[0], own(2, 'scout')[0].id)
+        for u, r in zip(own(1, 'villager'), ('wood', 'food', 'gold'), strict=False):
+            u.cargo, u.cargo_kind = 10, r
+
+    def test_cargo_without_a_place(self):
+        run = self.late(lambda w, own, t: self.strand(w, own) if t == 2400 else None)
+        got = course.diagnose(run)
+        self.assertEqual((got['cause'], got['signals'], got['missing']), ('storage-blocked', ['storage-blocked:1'], []))
+        seat, foe = got['seats']['1'], got['seats']['2']
+        self.assertEqual((seat['depots'], seat['workers']['stranded_cargo'], seat['workers']['full']),
+                         ({}, [10, 10, 10, 0], 3))
+        self.assertEqual(seat['affordable_depots'], ['lumber_camp', 'mill', 'mining_camp'])
+        self.assertIn('stable', seat['producers'])
+        self.assertEqual((foe['depots'], foe['affordable_depots']), (dict(town_center=1), []))
+        self.assertEqual(seat['windows']['600']['stock'], [[400, 400, 300, 0]]*2)
+        # The game and its label are as before.
+        self.assertEqual((run.session.turn.status, run.label(1), run.label(2)), ('timeout', 'unresolved', 'unresolved'))
+        json.dumps(got, allow_nan=False)
+
+        def rebuild(world, own, second):
+            if second == 2400:
+                self.strand(world, own)
+            elif second == 3000:
+                spot = next((x+.5, y+.5) for x in range(5, 40) for y in range(5, 40)
+                            if all(world.grid.buildable(x+i, y+j, 'land') for i in (-1, 0, 1) for j in (-1, 0, 1))
+                            and all(abs(u.x-x)+abs(u.y-y) > 5 for u in world.units.values()))
+                size = world.players[1].types['lumber_camp'].footprint
+                world.spawn(1, 'lumber_camp', spot if size % 2 else (spot[0]-.5, spot[1]-.5), hp=1, foundation=True)
+        got = course.diagnose(self.late(rebuild))
+        self.assertEqual((got['signals'], got['seats']['1']['foundations']),
+                         (['cargo-undelivered:1'], dict(lumber_camp=1)))
+        self.assertEqual((got['cause'], got['missing']), ('insufficient-evidence', ['no-known-cause']))
+
+    def test_flows_damage_and_pace(self):
+        def trade(share):
+            def edit(world, own, second):
+                p, hut = world.players[1], own(2, 'barracks')[0]
+                if second != 2850:
+                    return
+                worker, hall = own(1, 'villager')[0], own(1, 'town_center')[0]
+                p.stock[1] += 10
+                p.log_cost('delivered', (0, 10, 0, 0))
+                world.event('delivery', worker.id, target=hall.id, resource='wood', amount=10)
+                p.stock[0] -= 50
+                p.log_cost('spent', (50, 0, 0, 0))
+                world.event('queued', hall.id, item='villager', cost=(50, 0, 0, 0))
+                loss = share*sum(u.hp for u in world.units.values() if u.owner == 2 and u.kind in world._producers)
+                hut.hp -= loss
+                world.event('damage', own(1, 'scout')[0].id, target=hut.id, damage=loss, hp=hut.hp)
+                world.event('damage', own(1, 'scout')[0].id, target=own(1, 'house')[0].id, damage=9, hp=1)
+            return edit
+        # 600 of 3000 seconds, so a fifth of the producers' health is the pace of one more match.
+        for share, cause in ((.01, 'tactical-stall'), (.198, 'tactical-stall'), (.202, 'progressing')):
+            with self.subTest(share):
+                got = course.diagnose(self.late(trade(share), notes=(2400, 2700, 2850)))
+                self.assertEqual((got['cause'], got['missing']), (cause, []))
+        seat = got['seats']['1']
+        window = seat['windows']['600']
+        self.assertEqual((window['delivered'], window['spent'], window['stock'][1], window['unexplained']),
+                         ([0, 10, 0, 0], [50, 0, 0, 0], [350, 410, 300, 0], [0]*4))
+        self.assertEqual((set(window['dealt']), seat['last']),
+                         ({'buildings'}, dict(delivery=2850., payment=2850., building_damage=2850.)))
+        self.assertEqual(got['seats']['2']['windows']['600']['taken'], window['dealt'])
+        self.assertEqual(got['signals'], ['working:1', 'attacking:1', 'losing-producers:2'])
+        # The ledger never saw that payment, and the producer shows no queue: nothing is paid and open.
+        self.assertEqual(seat['paid_queue'], [])
+
+    def test_what_is_not_known_is_named(self):
+        def gift(world, own, second):
+            if second == 2700:
+                world.players[2].stock[2] += 100
+        self.assertEqual(course.diagnose(self.late(gift))['missing'], ['stock-unexplained:2'])
+        self.assertEqual(course.diagnose(self.late(notes=(2700,)))['cause'], 'insufficient-evidence')
+        idle = course.diagnose(self.late())
+        self.assertEqual((idle['cause'], idle['signals'], idle['missing']),
+                         ('insufficient-evidence', [], ['no-known-cause']))
+        run = self.late(lambda w, own, t: self.strand(w, own) if t == 2400 else None)
+        run.session._world.events.pop()
+        got = course.diagnose(run)
+        self.assertEqual((got['cause'], got['missing'], got['signals']),
+                         ('insufficient-evidence', ['events-events_incomplete'], ['storage-blocked:1']))
+        run = self.late()
+        run.trail[0]['tick'] = 2500*2
+        del run.trail[1:-1]
+        self.assertIn('history-under-600s', course.diagnose(run)['missing'])
+        run = self.late()
+        from sim.model import Job
+        stable = next(u for u in run.session._world.units.values() if u.kind == 'stable')
+        stable.queue.append(Job('scout', 9, (80, 0, 0, 0)))
+        self.assertEqual({k: v['paid_queue'] for k, v in course.diagnose(run)['seats'].items()},
+                         {'1': 'unknown', '2': []})
+        run.session._world.outcome = dict(status='win', winners=[1])
+        with self.assertRaisesRegex(ValueError, 'only an unresolved'):
+            course.diagnose(run)
 
 
 if __name__ == '__main__':

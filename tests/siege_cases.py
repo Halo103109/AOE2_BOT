@@ -9,6 +9,7 @@ import sys
 from training.loop import siege
 from training.loop.actions import ACTIONS
 from training.loop.pool import Pool, entry
+from training.loop.protocol import digest, sealed
 from training.loop.runner import Runner, _escrow
 
 SEED = 2216100
@@ -37,6 +38,28 @@ def course_tool():
         sys.modules[name] = module_from_spec(spec)
         spec.loader.exec_module(sys.modules[name])
     return sys.modules[name]
+
+
+def written_course(tool, name='siege-course-v3'):
+    """A frozen course around written games: rules and book are placeholders, so no engine is needed."""
+    course = tool.load(Path(tool.COURSE).parent/f'{name}.json')
+    return dict(course, rules=digest('rules'), book=digest('book'))
+
+
+def written_game(tool, course, job, result, *, pool='p', engine='e', end=None):
+    """An archived game that agrees with itself. Nothing was played."""
+    import json
+    actors, seat = tool.entries(course), job['seat']
+    names = ['arm-'+a if i == seat else a for i, a in enumerate(job['actors'], 1)]
+    spec = dict(mode='match', config=dict(job['case']['game'], strategies=[actors[n]['strategy'] for n in names]),
+                seed=job['seed'], reverse=job['reverse'], rules='rules', book='book')
+    header = dict(engine=engine, specification=json.dumps(spec), family=job['family'], salt=job['salt'],
+                  players={str(i): actors[n]['controller'] for i, n in enumerate(names, 1)}, period=course['period'])
+    execution, jobs, match = [dict(tick=0, seat=seat, jobs=[])], [], digest(header)
+    end = digest(['end', job]) if end is None else end
+    snapshot = sealed(dict(header, tape=[], session=end, memory='m', execution=digest([execution, jobs]), branch=match))
+    return dict(job=job, pool=pool, engine=engine, match=match, hash=end, result=result, snapshot=snapshot,
+                execution=execution, jobs=jobs)
 
 
 def book(*, reserve=True, stable=False, workshop=True, units=()):
