@@ -22,7 +22,7 @@ from sim import Rules
 from sim.civilizations import Effect, derive, pairs
 from sim.economy import unlocked
 from sim.map import Grid
-from sim.model import Slot
+from sim.model import Order, Slot
 from sim.rules import prerequisites, producers
 from sim.world import World
 from tools import sim_catalog as catalog
@@ -47,6 +47,7 @@ START = {"town_center", "villager"}  # the same assumption as catalog.reachable
 FARMS = (12, 13, 14)
 UNIT_OPS, PRICE_OPS = (0, 4, 5), (101, 103)
 AGE_FIELDS = {"population_space": "housing"}
+PITCH, SHORE = 8, 12  # trial map: one column per building, water below row 12
 
 
 def parse_seat(text):
@@ -82,9 +83,9 @@ class Player:
     def profile(p):
         return p.types, p.definitions, p.rates, p.supplies, p.aliases, p.disabled
 
-    def slot(self):
+    def slot(self, **options):
         s = self.seat
-        return Slot(s["seat"], s["team"], age=s["age"], techs=tuple(s["admitted"]), civ=self.civ)
+        return Slot(s["seat"], s["team"], age=s["age"], techs=tuple(s["admitted"]), civ=self.civ, **options)
 
     def world(self, players):
         return World(Grid(["."]), [p.slot() for p in players], rules=self.book.rules).players
@@ -120,6 +121,60 @@ class Player:
     def researched(self, name):
         new_age = self.book.rules.techs[name].new_age
         return name in self.state.techs or 0 < new_age <= self.seat["age"]
+
+    def waiting(self, name):
+        """Why the engine would not start this research or unit now. Empty if it would, at some place."""
+        done = ["already_researched"] if name in self.book.rules.techs and self.researched(name) else []
+        return done + self.blocked(self.state, name, self.complete)
+
+    def trial(self, name, site, stock=None):
+        """Let a villager build this place in the engine, then use it once.
+
+        Other required buildings stand finished from the start. The stock is exactly what both
+        orders cost unless another one is given. Nothing is assumed: a refusal is the engine's own.
+        """
+        p = self.state
+        unit = name in p.types
+        item, place = p.types[name] if unit else p.definitions[name], p.types[site]
+        named = {p.aliases.get(n, n) for i in (item, place) for n in (*i.requires, *i.requires_any, *i.bypass_any)}
+        ready = ["town_center", *sorted((named & self.complete & p.types.keys()) - START - {site})]
+        grid = Grid.plain(PITCH * (len(ready) + 1), 2 * SHORE, water_y=SHORE)
+        price = [0 if site in START else n for n in place.cost]
+        world = World(grid, [self.slot(stock=stock or tuple(map(sum, zip(price, item.cost))))], rules=self.book.rules,
+                      hz=1, limit_s=place.seconds + item.seconds + 200, trace=False)
+        uid, seat = next(iter(world.players.items()))
+
+        def point(column, spec):
+            half = spec.footprint % 2 / 2
+            y = SHORE + spec.footprint / 2 if spec.medium == "water" else PITCH / 2 + half
+            return PITCH * column + PITCH / 2 + half, y
+
+        def attempt(actor, verb, seconds, finished, **order):
+            before, start = tuple(seat.stock), world.tick
+            reason = world.issue({uid: [Order(actor, verb, **order)]})[0][2]
+            paid = tuple(a - b for a, b in zip(before, seat.stock))
+            while not reason and not finished() and world.tick - start < seconds + 60:
+                world.step()
+            return dict(refused=reason, paid=paid, ticks=world.tick - start,
+                        completed=not reason and bool(finished()))
+
+        for column, kind in enumerate(ready):
+            host = world.spawn(uid, kind, point(column, p.types[kind]))
+            if kind == site:
+                producer = host
+        built = None
+        if site not in START:
+            x, y = point(len(ready), place)
+            edge = SHORE - .5 if place.medium == "water" else y + place.footprint / 2 + .5
+            worker = world.spawn(uid, "villager", (x, edge))
+            built = attempt(worker, "build", place.seconds, lambda: world.constructed[uid, site], point=(x, y), item=site)
+            if not built["completed"]:
+                return dict(build=built, use=None)
+            producer = next(u.id for u in world.units.values() if u.kind == site)
+        made = p.aliases.get(name, name)
+        used = attempt(producer, "train" if unit else "research", item.seconds,
+                       lambda: world.produced[uid, made] if unit else name in seat.techs, item=name)
+        return dict(build=built, use=used)
 
     def without(self, token, change):
         """Derive again with one effect left out. Return what differs from the actual rules."""
@@ -269,11 +324,11 @@ class Rows:
         self.rows = []
 
     def add(self, kind, status, *reasons, source=None, provider=None, commands=(), target=None, forms=(),
-            fields=(), active=True, configured=False):
+            fields=(), active=True, configured=False, **evidence):
         self.rows.append(dict(kind=kind, status=status, reasons=sorted(set(reasons)), source=source,
                               provider=provider or self.player.seat["seat"], commands=sorted(commands),
                               target=target, forms=sorted(forms), fields=sorted(set(fields)),
-                              active=active, configured=configured))
+                              active=active, configured=configured, **evidence))
 
     def settle(self, kind, active, why, token, cut, targets, whole=None, **row):
         """A configured effect. Only a difference in the engine's own result makes it effective.
@@ -345,26 +400,64 @@ class Rows:
                 self.add("availability", "unmapped", "research_not_in_rules", source=tid)
 
     def sites(self):
-        """Alternate places of research that this civilization's own tree lists."""
+        """Other places of research and training, as this civilization really has them."""
         book, p = self.book, self.player
         if p.info is None:
             return
         for note in book.lookup["alternate_producers"]:
-            if p.info["id"] not in note["civs"]:
-                continue
-            key, site = book.keys[note["tech"]], book.names.get(note["site"])
-            row = dict(source=note["tech"], target=key, forms=[note["site"]])
-            if note["reason"]:
-                self.add("production_site", "unmapped", note["reason"], **row)
-            elif key in p.state.disabled:
-                self.add("production_site", "inactive", "target_disabled", configured=True, **row)
-            elif site in p.complete and site in producers(p.state.definitions[key], p.state.aliases):
-                self.add("production_site", "effective", fields=["producers"], configured=True, **row)
-            else:
-                self.add("production_site", "inactive", "producer_unavailable", configured=True, **row)
+            if p.info["id"] in note["civs"]:
+                record = book.cache["techs"][str(note["tech"])]
+                self.site(book.keys[note["tech"]], note["site"], record["time_s"], record["research_locations"],
+                          note["reason"], source=note["tech"], forms=[note["site"]])
         for key, form in book.entries.items():
-            if form.source["kind"] != "building" and len(form.source["train_locations"]) > 1 and self.listed(form.uid):
+            places = form.source["train_locations"]
+            if form.source["kind"] == "building" or len(places) < 2 or not self.listed(form.uid):
+                continue
+            # The rules keep the first place only. Another one counts if this seat's replacement leads there.
+            bound = [uid for uid, _ in places[1:] if self.resolved(key, uid)[1]]
+            for uid in bound:
+                self.site(key, uid, form.source["time_s"], places, "first_producer_only", forms=[form.uid])
+            if len(bound) < len(places) - 1:
                 self.add("production_site", "unmapped", "first_producer_only", target=key, forms=[form.uid])
+
+    def resolved(self, key, uid):
+        """The building that stands for a source place in this seat, and whether the engine uses it."""
+        state, name = self.player.state, self.book.names.get(uid)
+        item = state.types.get(key) or state.definitions[key]
+        actual = state.aliases.get(name, name)
+        return actual, actual in producers(item, state.aliases)
+
+    def site(self, key, uid, seconds, times, reason, **row):
+        """One source place. Usable place, order possible now and engine trial are three separate facts."""
+        book, p = self.book, self.player
+        row["target"] = key
+        actual, bound = self.resolved(key, uid)
+        if not bound:
+            return self.add("production_site", "unmapped", reason or "producer_unavailable", **row)
+        actual_id, times = book.types[actual]["id"], dict(times)
+        if {times.get(i, seconds) for i in (uid, actual_id)} != {seconds}:
+            self.add("production_site", "unmapped", "location_specific_duration", fields=["seconds"], **row)
+        closed = [] if actual in START else p.blocked(p.state, actual, p.complete)
+        waiting, trial = p.waiting(key), p.trial(key, actual)
+        built, used = trial["build"], trial["use"]
+        require((built is None or built["completed"]) == (not closed), f"engine trial disagrees on place {uid}")
+        require(closed or (not used["refused"]) == (not waiting), f"engine trial disagrees on use of place {uid}")
+        spec = p.state.types.get(key) or p.state.definitions[key]
+        price = p.state.types[actual].cost
+        row.update(place=dict(source=uid, source_key=book.names[uid], actual=actual_id, actual_key=actual,
+                              blocked=closed, inherited_time=actual_id not in times),
+                   waiting=waiting,
+                   trial=dict(built=None if built is None else built["completed"],
+                              refused=(used or built)["refused"], completed=bool(used and used["completed"]),
+                              paid_in_full=bool(used and used["paid"] == spec.cost
+                                                and (built is None or built["paid"] == price))))
+        if key in p.state.disabled:
+            self.add("production_site", "inactive", "target_disabled", configured=True, **row)
+        elif closed:
+            self.add("production_site", "inactive", "producer_unavailable", configured=True, **row)
+        else:
+            self.add("production_site", "effective", *(["reached_through_replacement"] if reason else []),
+                     fields=["producers"], configured=True, **row)
 
     def age_forms(self):
         book, p = self.book, self.player
@@ -702,7 +795,8 @@ def summarize(report):
     """Counts recomputed from the rows alone. No civilization, unit or technology names."""
     require(report.get("schema") == SCHEMA and report["calibrated"] is False, "unexpected audit format")
     kinds, active, reasons = (defaultdict(Counter) for _ in range(3))
-    total, civs = Counter(), Counter()
+    total, civs, refusals = Counter(), Counter(), Counter()
+    places = Counter(listed=0, usable=0, replaced=0, ready=0, completed=0)
     for seat in report["seats"]:
         civs[seat["civ_status"]] += 1
         derived = seat["civ_status"] in ("known", "generic")
@@ -715,6 +809,15 @@ def summarize(report):
             require(status not in ("unmapped", "unknown") or not row["configured"], "configured gap")
             require(status != "effective" or row["active"] and (row["fields"] or kind == "availability"),
                     "effective without an observed change")
+            if kind == "production_site" and row["configured"]:
+                place, trial = row["place"], row["trial"]
+                usable, ready = not place["blocked"], not place["blocked"] and not row["waiting"]
+                require(status != "effective" or usable, "effective without a usable place")
+                require(ready == (not trial["refused"]) and (ready or not trial["completed"]), "malformed trial")
+                require(not trial["completed"] or trial["paid_in_full"], "completed without payment")
+                places.update(listed=1, usable=usable, replaced=place["source"] != place["actual"], ready=ready,
+                              completed=trial["completed"])
+                refusals.update([trial["refused"]] * (not ready))
             total[status] += 1
             kinds[kind][status] += 1
             reasons[kind].update(row["reasons"])
@@ -728,6 +831,7 @@ def summarize(report):
                 seats=len(report["seats"]), sides=len({s["side"] for s in report["seats"]}),
                 civilizations=dict(civs), totals={s: total[s] for s in STATUSES},
                 open_items=open_items, all_settled=not open_items,
+                production_places=dict(places, refused=dict(refusals)),
                 kinds={k: dict(c) for k, c in kinds.items()}, active_sources={k: dict(c) for k, c in active.items()},
                 reasons={k: dict(c) for k, c in reasons.items()})
 

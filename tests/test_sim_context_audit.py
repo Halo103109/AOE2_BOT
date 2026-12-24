@@ -10,6 +10,8 @@ from unittest.mock import patch
 
 from sim import Rules
 from sim.civilizations import derive
+from sim.combat import damage
+from sim.rules import producers
 from tests.test_catalog_effect_roundtrip import make_unit
 from tests.test_sim_mechanism_audit import GAPPED, STRAY, fixture
 from tools import sim_catalog as catalog
@@ -307,6 +309,224 @@ class AgeClassTests(ContextCase):
         report, built = self.build(base={"3": 5}, feudal={"3": 8}, castle={"3": 8})
         self.assertEqual(built, {3: 8})
         self.assertEqual(self.gaps(report, source=101), {("effective", (), "attack", "attacks")})
+
+
+def entries(cache, civ, kind, uid):
+    return [e for e in cache["civs"][civ]["entries"] if (e["kind"], e["id"]) == (kind, uid)]
+
+
+class PlaceTests(ContextCase):
+    """Alternate places under the civilization's own replacement. The engine answers every order itself."""
+    MONASTERY, CHURCH, UNIVERSITY, KNIGHT = 104, 1806, 209, 38
+
+    def setUp(self):
+        self.source, _ = world()
+        # The reviewed counterexample: the stable first, the monastery as the other place.
+        self.source["techs"]["435"].update(producer_id=101, research_locations=[[101, 30], [104, 30]], age=2)
+
+    def build(self, *seats):
+        rules, lookup = self.convert(self.source, self.reference)
+        self.book = context.Book(self.source, rules, lookup, self.reference)
+        return context.build(self.source, rules, lookup, self.reference, seats)
+
+    def player(self, text):
+        return context.admit(self.book, context.parse_seat(text))
+
+    def site(self, report, number, status, *reasons, target="bloodlines", **match):
+        return self.expect(number, "production_site", status, *reasons, report=report, target=target, **match)
+
+    def check(self, row, actual, *, waiting=(), blocked=(), refused="", built=True):
+        done = not refused
+        self.assertEqual((row["place"]["actual_key"], row["place"]["blocked"], row["waiting"]),
+                         (actual, list(blocked), list(waiting)))
+        self.assertEqual(row["trial"], dict(built=built, refused=refused, completed=done, paid_in_full=done))
+
+    def test_original_and_replaced_place(self):
+        report = self.build("1:1:alpha:3", "2:1:beta:3")
+        for number, actual_id, actual in ((1, self.MONASTERY, "monastery"), (2, self.CHURCH, "fortified_church")):
+            row = self.site(report, number, "effective")
+            self.check(row, actual)
+            self.assertEqual((row["place"]["source"], row["place"]["source_key"], row["place"]["actual"], row["forms"]),
+                             (self.MONASTERY, "monastery", actual_id, [self.MONASTERY]))
+            self.assertEqual(row["place"]["inherited_time"], number == 2)
+        beta = self.player("2:1:beta:3")
+        self.assertEqual(producers(beta.state.definitions["bloodlines"], beta.state.aliases),
+                         ("stable", "fortified_church"))
+        # Both the first place and the replacement charge the real price and finish in the stated time.
+        for site in ("stable", "fortified_church"):
+            used = beta.trial("bloodlines", site)["use"]
+            self.assertEqual(used, dict(refused="", paid=(150, 0, 100, 0), ticks=30, completed=True), site)
+        # The source building itself cannot be built by this seat, nor used without the replacement.
+        self.assertEqual(beta.trial("bloodlines", "monastery"),
+                         dict(build=dict(refused="locked", paid=(0, 0, 0, 0), ticks=0, completed=False), use=None))
+
+    def test_place_and_research_wait_for_their_own_age(self):
+        report = self.build("1:1:alpha:2", "2:1:beta:2", "3:1:beta:1")
+        for number, actual in ((1, "monastery"), (2, "fortified_church")):
+            # The research itself is open at the stable. Only this place is not.
+            self.check(self.site(report, number, "inactive", "producer_unavailable"), actual,
+                       blocked=["age_not_reached"], refused="locked", built=False)
+        self.assertTrue(self.player("2:1:beta:2").trial("bloodlines", "stable")["use"]["completed"])
+        self.check(self.site(report, 3, "inactive", "producer_unavailable"), "fortified_church",
+                   blocked=["age_not_reached"], waiting=["age_not_reached", "producer_unavailable"],
+                   refused="locked", built=False)
+        # The other way round: the place stands, the research is one age later.
+        self.source["techs"]["435"]["age"] = 4
+        row = self.site(self.build("2:1:beta:3"), 2, "effective")
+        self.check(row, "fortified_church", waiting=["age_not_reached"], refused="locked")
+
+    def test_missing_prerequisite(self):
+        self.source["techs"]["435"]["required"] = [FORGING]
+        report = self.build("1:1:beta:3", "2:1:beta:3:forging")
+        self.check(self.site(report, 1, "effective"), "fortified_church", waiting=["prerequisite_missing"],
+                   refused="locked")
+        self.check(self.site(report, 2, "effective"), "fortified_church")
+
+    def test_research_is_not_repeated(self):
+        row = self.site(self.build("2:1:beta:3:bloodlines"), 2, "effective")
+        self.check(row, "fortified_church", waiting=["already_researched"], refused="duplicate_tech")
+
+    def test_place_missing_from_the_civilization(self):
+        civ = self.source["civs"]["3"]
+        civ["entries"] = [e for e in civ["entries"] if (e["kind"], e["id"]) != ("building", self.MONASTERY)]
+        report = self.build("5:2:gamma:3")
+        self.check(self.site(report, 5, "inactive", "producer_unavailable"), "monastery",
+                   blocked=["disabled_for_civilization"], refused="locked", built=False)
+
+    def test_disabled_research_at_a_usable_place(self):
+        self.source["techs"]["34"]["research_locations"].append([self.UNIVERSITY, 50])
+        for cid in self.source["civs"]:
+            entries(self.source, cid, "tech", 34)[0]["building_id"] = self.UNIVERSITY
+        report = self.build("1:1:alpha:3", "5:2:gamma:3")
+        research = self.lookup["tech_keys"]["tech34"]
+        self.check(self.site(report, 1, "effective", target=research), "university")
+        row = self.site(report, 5, "inactive", "target_disabled", target=research)
+        self.check(row, "university", waiting=["disabled_for_civilization"], refused="locked")
+
+    def test_tree_names_the_replacement_itself(self):
+        self.source["techs"]["435"].update(producer_id=104, research_locations=[[104, 30]], age=3)
+        for uid, reason in ((self.CHURCH, "reached_through_replacement"), (self.UNIVERSITY, None)):
+            entries(self.source, "2", "tech", BLOODLINES)[0]["building_id"] = uid
+            report = self.build("1:1:alpha:3", "2:1:beta:3")
+            self.assertEqual(self.find(1, "production_site", report, target="bloodlines"), [])
+            if reason:
+                row = self.site(report, 2, "effective", reason)
+                self.check(row, "fortified_church")
+                self.assertEqual((row["place"]["source"], row["place"]["actual"]), (uid, uid))
+            else:  # a place that no replacement leads to stays a gap, and the engine refuses it
+                self.assertNotIn("trial", self.site(report, 2, "unmapped", "unverified_location"))
+                used = self.player("2:1:beta:3").trial("bloodlines", "university")
+                self.assertEqual((used["build"]["completed"], used["use"]["refused"], used["use"]["paid"]),
+                                 (True, "locked", (0, 0, 0, 0)))
+
+    def test_other_time_at_the_replacement_stays_open(self):
+        self.source["techs"]["435"]["research_locations"].append([self.CHURCH, 45])
+        report = self.build("1:1:alpha:3", "2:1:beta:3")
+        self.check(self.site(report, 1, "effective"), "monastery")
+        self.assertCountEqual([(r["status"], r["reasons"], r["fields"])
+                               for r in self.find(2, "production_site", report, target="bloodlines")],
+                              [("effective", [], ["producers"]),
+                               ("unmapped", ["location_specific_duration"], ["seconds"])])
+
+    def test_training_place(self):
+        knight = self.source["units"][str(self.KNIGHT)]
+        knight.update(producer_id=104, train_locations=[[104, knight["time_s"]], [1806, knight["time_s"]]])
+        report = self.build("1:1:alpha:3", "2:1:beta:3", "3:1:beta:2")
+        # Without the replacement the second place is a gap. With it, it is the place the engine uses.
+        self.assertNotIn("trial", self.site(report, 1, "unmapped", "first_producer_only", target="knight"))
+        self.check(self.site(report, 2, "effective", "reached_through_replacement", target="knight"),
+                   "fortified_church")
+        self.check(self.site(report, 3, "inactive", "producer_unavailable", target="knight"), "fortified_church",
+                   blocked=["age_not_reached"], waiting=["age_not_reached", "producer_unavailable"],
+                   refused="locked", built=False)
+        for text, site in (("1:1:alpha:3", "monastery"), ("2:1:beta:3", "fortified_church")):
+            seat = self.player(text)
+            spec, used = seat.state.types["knight"], seat.trial("knight", site)["use"]
+            self.assertTrue(any(spec.cost))
+            self.assertEqual((used["refused"], used["paid"], used["completed"]), ("", spec.cost, True))
+        # An upgraded unit is no longer trained under its old name.
+        seat = self.player("2:1:beta:3:crossbows")
+        self.assertEqual(seat.trial("archer", "range")["use"]["refused"], "unknown_or_outdated_unit")
+        self.assertTrue(seat.trial("crossbowman", "range")["use"]["completed"])
+
+    def test_stock_is_charged_or_refused(self):
+        self.build("2:1:beta:3")
+        seat = self.player("2:1:beta:3")
+        place, item = seat.state.types["fortified_church"].cost, seat.state.definitions["bloodlines"].cost
+        exact = [a + b for a, b in zip(place, item)]
+        short = seat.trial("bloodlines", "fortified_church", stock=(exact[0] - 1, *exact[1:]))
+        self.assertEqual((short["build"]["paid"], short["use"]["refused"], short["use"]["paid"]),
+                         (place, "resources", (0, 0, 0, 0)))
+        poor = seat.trial("bloodlines", "fortified_church", stock=(150, 0, 100, 0))
+        self.assertEqual((poor["build"]["refused"], poor["use"]), ("resources", None))
+
+    def test_every_reachable_item_can_be_made(self):
+        """The trial map itself must not decide anything, on land, at the shore or in the town center."""
+        self.build("2:1:beta:3")
+        seats = self.player("1:1:alpha:4"), self.player("2:1:beta:3")
+        checked = set()
+        for seat in seats:
+            for name in sorted(seat.state.types.keys() | seat.state.definitions.keys()):
+                item = seat.state.types.get(name) or seat.state.definitions[name]
+                if not item.producer:
+                    continue
+                for site in producers(item, seat.state.aliases):
+                    if site not in seat.complete:
+                        continue
+                    used = seat.trial(name, site)["use"]
+                    self.assertEqual(used["completed"], not seat.waiting(name), (name, site, used))
+                    self.assertEqual(any(used["paid"]), used["completed"] and any(item.cost), (name, site))
+                    checked.add((site, used["completed"]))
+        self.assertLessEqual({("dock", True), ("town_center", True), ("fortified_church", True)}, checked)
+
+    def test_a_different_engine_answer_stops_the_audit(self):
+        def refuse(player, name, site, stock=None):
+            return dict(original(player, name, site), use=dict(refused="locked", paid=(0,) * 4, ticks=0,
+                                                               completed=False))
+        original = context.Player.trial
+        with patch.object(context.Player, "trial", refuse), self.assertRaisesRegex(ValueError, "trial disagrees"):
+            self.build("2:1:beta:3")
+
+    def test_summary_keeps_the_three_facts_apart(self):
+        report = self.build("1:1:alpha:3", "2:1:beta:2", "3:1:beta:3:bloodlines", "4:1:beta:3")
+        rows = [r for s in report["seats"] for r in s["rows"] if r["kind"] == "production_site" and r["configured"]]
+        summary = context.summarize(report)
+        found = summary["production_places"]
+        self.assertEqual({k: found[k] for k in ("listed", "usable", "ready", "completed")}, dict(
+            listed=len(rows), usable=sum(not r["place"]["blocked"] for r in rows),
+            ready=sum(not r["place"]["blocked"] and not r["waiting"] for r in rows),
+            completed=sum(r["trial"]["completed"] for r in rows)))
+        self.assertEqual(found["replaced"], 3)  # each beta seat, never alpha
+        self.assertTrue(found["listed"] > found["usable"] > found["completed"] > 0)
+        self.assertEqual(sum(found["refused"].values()), found["listed"] - found["ready"])
+        self.assertNotIn("fortified_church", json.dumps(summary))
+        for part, change in (("trial", dict(completed=False, refused="locked")), ("trial", dict(paid_in_full=False)),
+                             ("place", dict(blocked=["age_not_reached"]))):
+            broken = deepcopy(report)
+            next(r for r in broken["seats"][3]["rows"] if r["target"] == "bloodlines"
+                 and r["kind"] == "production_site")[part].update(change)
+            with self.assertRaises(ValueError, msg=str(change)):
+                context.summarize(broken)
+
+
+class PairedArmorTests(ContextCase):
+    def test_scalar_change_is_not_the_paired_class(self):
+        """The rules field changes, and the damage does not. The report must show both."""
+        cache, reference = world()
+        for uid, armors in ((109, {"4": 1}), (141, {"3": 9, "4": 1})):
+            cache["units"][str(uid)].update(armors=armors, armor_entries=[[int(k), v] for k, v in armors.items()])
+        rules, lookup = self.convert(cache, reference)
+        report = context.build(cache, rules, lookup, reference, ["1:1:-:2"])
+        rows = [(r["status"], r["reasons"], r["fields"]) for r in
+                self.find(1, "age_form", report, target="town_center", source=101)]
+        self.assertIn(("effective", [], ["shield"]), rows)
+        self.assertIn(("unmapped", ["armors_change_not_translated"], ["armors"]), rows)
+        types = derive(Rules.from_dict(rules), "", ["feudal"])[0]
+        target = types["town_center"]
+        self.assertEqual((target.shield, dict(target.armors)), (9, {4: 1}))
+        shooter = types["archer"]
+        self.assertEqual(damage(shooter, target), 1)
+        self.assertNotIn(3, dict(target.armors))
 
 
 class TeamTests(ContextCase):
