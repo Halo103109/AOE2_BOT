@@ -16,7 +16,7 @@ from loop_cases import SIM
 from test_loop_pool import synthetic_summaries
 from test_loop_stages import Fake, load_learner, replace, weights
 from test_loop_study import fixture_plan
-from training.loop import archive, shards, stages, study, transfer
+from training.loop import archive, policy_baseline, shards, stages, study, transfer
 from training.loop.experiment import Experiment
 from training.loop.protocol import digest
 
@@ -269,6 +269,29 @@ class PolicyHandoffTests(unittest.TestCase):
                      'head from other', export)
         self.refused('outside the archive', handoff.export, home, home/'x.tar', kind='policy-in', versions=VERSIONS)
         export()
+
+    def test_a_clone_with_a_frozen_control_is_sent_like_any_other(self):
+        self.sampled()
+        folder, ref = self.local.home/'heads'/'clone', self.local.home/'reference'
+        train = shards.open_index(ref/'train'/'datasets'/'clone')
+        control = dict(policy_baseline._identity(train, self.local.clone), table=policy_baseline.learn([]))
+        report = dict(archive.read(folder/'assessment.json.gz'), menu_comparison=dict(
+            artifact=digest(control), **{k: control[k] for k in ('train', 'source_model', 'parameters')}))
+        replace(folder/'assessment.json.gz', report)
+        replace(folder/'gate.json.gz', dict(archive.read(folder/'gate.json.gz'), assessment=digest(report)))
+
+        def export():
+            return handoff.export(self.local.home, self.bundle, kind='policy-in', versions=VERSIONS)
+
+        self.refused('menu-controls', export)
+        archive.write(folder/'menu-controls.json.gz', dict(control, train=digest(0)))
+        self.refused('digest', export)
+        replace(folder/'menu-controls.json.gz', control)
+        self.send()
+        # The PPO side needs the gated model only, exactly as before.
+        self.assertEqual({p.name for p in (self.remote.home/'heads'/'clone').iterdir()},
+                         {f'{n}.json.gz' for n in ('model', 'assessment', 'gate')})
+        self.assertEqual(self.finish()[0]['status'], 'fitted')
 
     def test_a_stored_gate_is_not_trusted_alone(self):
         self.sampled()

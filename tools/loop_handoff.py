@@ -85,7 +85,7 @@ def _inputs(home, protocol, heads):
 
 
 def _control_proof(report, controls=None):
-    """Only an absent proof on an authenticated legacy clone is legacy."""
+    """The control a report was made with. Only a report without the whole field is legacy."""
     if 'menu_comparison' not in report:
         return None
     proof = report['menu_comparison']
@@ -99,11 +99,10 @@ def _control_proof(report, controls=None):
 
 
 def _controls(load, source, protocol, indexes, model, report):
-    """Validate the immutable control against the same manifests as the fit.
+    """Whether this clone has a frozen control, after checking it against the fit's own manifests.
 
-    Heads-in has the train/dev indexes and shards, not raw games. The frozen
-    control's identity is defined by those exact indexes, including their
-    audit populations, so no game, test data, network or re-learning is needed.
+    The train and dev indexes, including their audits, define the control's identity.
+    No game, test data, network or repeated learning is needed.
     """
     proof = _control_proof(report)
     if proof is None:
@@ -161,12 +160,15 @@ def _head(home, source, protocol, task, torch):
         fitted = dict(fitted, temperature=scale['temperature'])
     require(model == fitted and report['model'] == digest(model) and report['dataset'] == dev,
             f'model or assessment does not belong to this fit: {task}')
-    names += ['model', 'assessment']
+    names.append('model')
     if task == 'clone':
         gate = load('gate')
         require(gate['model'] == digest(model) and gate['assessment'] == digest(report), 'gate of another clone')
+        # Same order as _fit_head: the control exists before the assessment that binds it.
         if _controls(load, source, protocol, indexes, model, report):
             names.append('menu-controls')
+    names.append('assessment')
+    if task == 'clone':
         names.append('gate')
     names = [n+'.json.gz' for n in names]
     require(present == set(names), f'missing or unexpected files in {folder}: {sorted(present ^ set(names))[:3]}')
