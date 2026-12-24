@@ -48,36 +48,40 @@ ARENA_GROUPS = {
 GROUP = {uid: group for group, ids in ARENA_GROUPS.items() for uid in ids}
 
 
-def exclusion(u):
+def exclusions(u):
+    """Every independent screening reason, in the order that decides the recorded one."""
     uid = u['id']
     if any(k > 4 and v for k, v, _ in u['cost_entries']):
-        return 'nonstandard resource cost'
+        yield 'nonstandard resource cost'
     if u['range'] < u['min_range']:
-        return 'unresolved base range'
+        yield 'unresolved base range'
     if u['collision'][0] != u['collision'][1]:
-        return 'rectangular footprint'
+        yield 'rectangular footprint'
     if u['stack_id'] >= 0:
-        return 'construction head or stacked object'
+        yield 'construction head or stacked object'
     if uid in (125, 775, 1811):
-        return 'healing, conversion or relic interaction'
+        yield 'healing, conversion or relic interaction'
     if uid in (42, 331, 1759, 1761, 1962):
-        return 'packing or alternate attack mode'
+        yield 'packing or alternate attack mode'
     if uid in (279, 542, 1004, 1006, 1120, 1122, 1741, 1743):
-        return 'projectile hitting multiple targets'
+        yield 'projectile hitting multiple targets'
     if uid in (1234, 1236, 1701, 1703, 1800, 1802):
-        return 'armor bypass or armor modification'
+        yield 'armor bypass or armor modification'
     if uid in (440, 527, 528, 1104, 1263):
-        return 'self-destruct'
+        yield 'self-destruct'
     if uid in (529, 532, 1103, 1302):
-        return 'continuous fire'
+        yield 'continuous fire'
     if u['blast_radius'] > 0:
-        return 'area damage'
+        yield 'area damage'
     if u['kind'] != 'building' and u['attacks'] and (
             u['projectiles'] != 1 or u['max_projectiles'] != 1):
-        return 'multiple or unresolved projectiles'
+        yield 'multiple or unresolved projectiles'
     if uid not in GROUP:
-        return 'special mechanics or unreviewed form'
-    return None
+        yield 'special mechanics or unreviewed form'
+
+
+def exclusion(u):
+    return next(exclusions(u), None)
 
 
 def select(cache, ids=None):
