@@ -30,19 +30,21 @@ py -3.11 -m tools.sim_mechanism_audit --combat build/sim-data/combat-v1 --output
 | `missing_value` | 机制适用，源记录的值为空。模拟器补零时另列 `no_animation_delay_assumed_zero` |
 | `unmapped` | 源数据显示有此机制，当前配置没有承载。未转换的单位另列 `type_not_converted` |
 | `disabled` | 被审阅名单明确停用，或在所有文明中均被禁用。只用于 `availability` |
-| `not_applicable` | 源字段足以说明不适用，例如无攻击、范围半径为零 |
-| `unknown` | 现有字段无法确认。不计入已映射，也不计入 `forms_with_several_gaps` |
+| `not_applicable` | 源字段足以说明不适用，例如范围半径为零，或既无普通攻击也无其他相关证据 |
+| `unknown` | 现有字段无法确认是否适用，或缺少判断所需的字段。不计入已映射，也不计入 `forms_with_several_gaps` |
 
 每个形态还有一个关联类型。`own` 是规则条目的源形态，`alias` 是解析到同一条目的其他形态，`excluded` 是被排除的候选，`unindexed` 只存在于缓存。后两类没有规则名，也不会借用相似单位的结果。`layer` 说明配置来自基础规则还是可选系统。
+
+每条本机记录可追溯到两端：`entry_form_id` 是实际承载配置的源形态，`source_fields` 列出各字段类机制读取了哪些源字段。这里只记字段名，不复制数值。
 
 ## 机制与依据
 
 | 机制 | 依据与限制 |
 |---|---|
 | `attack_delay`、`reload`、`accuracy` | 逐值比对源字段与规则 |
-| `projectile_flight`、`projectile_technology` | 弹速可比对，轨迹、散射和误中始终算近似。弹道学与扳指命令来自科技效果，需要可选系统 |
-| `area_damage` | 依据源范围半径判断。没有转换备注时也会报告遗漏 |
-| `multi_projectile`、`burst_timing` | 分别处理弹丸数量和各段间隔。缓存没有间隔字段，因此多弹单位的间隔为 `unknown` |
+| `projectile_flight`、`projectile_technology` | 弹速可比对，轨迹、散射和误中始终算近似。弹道学与扳指命令来自科技效果，需要可选系统，详见下节 |
+| `area_damage` | 依据源范围半径判断，不要求有普通攻击。没有转换备注时也会报告遗漏 |
+| `multi_projectile`、`burst_timing` | 分别处理弹丸数量和各段间隔。副弹与主弹不同而配置只复制主弹时，算近似。缓存没有间隔字段，因此多弹单位的间隔为 `unknown` |
 | `continuous_fire`、`special_form` | 依据已审阅的编号名单。名单只能证明存在，不在名单上仍为 `unknown` |
 | `garrison_fire`、`garrison_capacity` | 建筑箭数沿用代理。移动单位驻军的效果无法从字段确认 |
 | `age_forms`、`production_sites` | 检查时代形态中未随升代转换的字段，以及被省略的其他生产地 |
@@ -51,6 +53,24 @@ py -3.11 -m tools.sim_mechanism_audit --combat build/sim-data/combat-v1 --output
 | `aura` | 缓存没有光环条件字段，全部为 `unknown` |
 
 `unread_source_fields` 列出已提取但转换从未使用的字段，例如 `garrison_firepower` 和 `blast_level`。本工具不推断它们的含义。生命、成本、护甲等数值由[数值核对](sim-numeric.md)负责。
+
+## 逐形态判断
+
+**主弹与副弹。** 每个形态用自己的主弹、副弹编号匹配弹道学命令，再与规则条目实际携带的配置比较。
+
+| 原因 | 含义 |
+|---|---|
+| `projectile_lead_not_applied`、`tracking_mode_3_not_applied` | 命令指向该形态的弹体，配置没有承载 |
+| `secondary_projectile_lead_not_applied` | 命令指向副弹，配置没有承载。若转换只保留主弹，同时列出 `primary_rock_only_no_satellites` |
+| `secondary_projectile_represented_by_primary` | 配置把额外弹丸当作主弹的副本，因此只算近似 |
+| `primary_lead_also_on_secondary_projectile` | 命令只指向主弹，配置却让副本一起提前瞄准 |
+| `secondary_projectile_use_unconfirmed`、`secondary_projectile_missing` | 有副弹编号但弹丸数不超过一，或编号缺值。字段存在不等于实际发射 |
+
+**时代形态。** 可选系统只按规则条目的源形态生成。其他形态的命令、范围半径、弹丸数或驻军与之不同时，列出 `differs_from_canonical_form`，不沿用主形态的结论。主形态没有对应配置时，列出 `canonical_form_has_no_value`。
+
+**没有普通攻击。** 自毁等特殊动作可以没有普通攻击值。审阅名单中的自毁单位若有范围半径，`area_damage` 为 `unmapped`。不在名单上但留有半径或弹体编号的单位为 `unknown`，因为残留字段既不能证明机制存在，也不能排除它。
+
+**缺值。** 缺值、合法零和非零分别处理。筛选字段缺值时，`availability` 列出 `<字段>_missing`，并保留其余全部原因。目录索引记录的首个原因及其报错行为不变。类型错误等非法结构仍会被拒绝。
 
 ## 校验与发布边界
 

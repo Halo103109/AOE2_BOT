@@ -158,6 +158,20 @@ class MechanismTests(AuditCase):
         links = {k: self.plain["forms"][k]["link"] for k in ("109", "141", "621", "35", "1258")}
         self.assertEqual(links, {"109": "own", "141": "alias", "621": "alias", "35": "own", "1258": "alias"})
 
+    def test_rows_point_to_source_and_configuration(self):
+        for uid, row in self.full["forms"].items():
+            self.assertEqual(row["entry_form_id"] is None, row["key"] is None)
+            if row["link"] == "own":
+                self.assertEqual(row["entry_form_id"], int(uid))
+            known = self.cache["units"][uid].keys() | {"age_variants"}
+            self.assertEqual(set(row["source_fields"]), set(audit.MECHANISMS) - {
+                "aura", "civilization_bonuses", "team_effects", "research_effects"})
+            for name, fields in row["source_fields"].items():
+                self.assertTrue(fields and set(fields) <= known, (uid, name))
+        self.assertEqual(self.full["forms"]["141"]["entry_form_id"], 109)
+        self.assertLessEqual({"projectile_id", "secondary_projectile_id", "projectiles", "class_id"},
+                             set(self.full["forms"]["280"]["source_fields"]["projectile_technology"]))
+
     def test_direct_effects(self):
         self.expect(38, "team_effects", "unmapped", "team_effect_not_translated")
         self.expect(12, "team_effects", "unknown", "no_direct_command_found")
@@ -233,6 +247,269 @@ class CombatTests(AuditCase):
         meta["systems_sha256"] = base.checksum(systems)
         with self.assertRaisesRegex(ValueError, "systems section 'projectiles'"):
             audit.build(self.cache, self.rules, self.lookup, self.reference, (doc, systems, meta))
+
+
+class SourceCase(unittest.TestCase):
+    """Change the public source, convert it with the unchanged converters, then audit the result."""
+
+    def convert(self, change):
+        cache, reference = fixture()
+        change(cache["units"], cache)
+        rules, index = catalog.convert(cache, reference)
+        return cache, reference, rules, json.loads(data.encode(index))
+
+    def reports(self, change):
+        cache, reference, rules, lookup = self.convert(change)
+        self.profile = tuple(json.loads(data.encode(x)) for x in combat.convert(cache, rules, lookup))
+        self.lookup = lookup
+        return (audit.build(cache, rules, lookup, reference),
+                audit.build(cache, rules, lookup, reference, self.profile))
+
+    def check(self, report, uid, mechanism, status, *reasons):
+        found = report["forms"][str(uid)]["mechanisms"][mechanism]
+        self.assertEqual((found["status"], found["reasons"]), (status, sorted(reasons)), (uid, mechanism))
+
+
+def lead(cache, **modes):
+    cache["effects"]["5093"] = [[0, int(k[1:]), -1, 19, mode] for k, mode in modes.items()]
+
+
+class ProjectileRoleTests(SourceCase):
+    """Primary 600, secondary 601. Mangonels keep one rock, tower shots are copies of the primary."""
+
+    def volley(self, extra=lambda units: None, **modes):
+        def change(units, cache):
+            for uid in (280, 550, 588):
+                units[str(uid)].update(projectiles=5, max_projectiles=5)
+            units["79"].update(projectile_id=600, projectile_speed=7.0, secondary_projectile_id=601,
+                               secondary_projectile_speed=7.0, max_projectiles=5)
+            lead(cache, **modes)
+            extra(units)
+        return self.reports(change)
+
+    def test_secondary_only(self):
+        plain, full = self.volley(p601=1)
+        self.assertNotIn("lead_tech", self.profile[1]["projectiles"]["weapons"]["mangonel"])
+        self.assertIn("primary_rock_only_no_satellites", self.profile[2]["types"]["mangonel"]["notes"])
+        name, gap = "projectile_technology", "secondary_projectile_lead_not_applied"
+        self.check(plain, 280, name, "unmapped", "type_not_converted", gap)
+        self.check(full, 280, name, "unmapped", gap, "primary_rock_only_no_satellites")
+        self.check(plain, 79, name, "unmapped", "projectile_system_not_connected", gap)
+        self.check(full, 79, name, "unmapped", gap)
+
+    def test_both_projectiles(self):
+        plain, full = self.volley(p600=1, p601=1)
+        name, gap = "projectile_technology", "secondary_projectile_lead_not_applied"
+        self.check(plain, 280, name, "unmapped", "type_not_converted", "projectile_lead_not_applied", gap)
+        self.check(full, 280, name, "approximate", "uncalibrated_lead_and_scatter", gap,
+                   "primary_rock_only_no_satellites")
+        self.check(full, 79, name, "approximate", "uncalibrated_lead_and_scatter",
+                   "secondary_projectile_represented_by_primary")
+
+    def test_primary_only(self):
+        _, full = self.volley(p600=1)
+        self.check(full, 280, "projectile_technology", "approximate", "uncalibrated_lead_and_scatter")
+        self.check(full, 79, "projectile_technology", "approximate", "uncalibrated_lead_and_scatter",
+                   "primary_lead_also_on_secondary_projectile")
+
+    def test_secondary_mode_3(self):
+        _, full = self.volley(p600=1, p601=3)
+        self.check(full, 79, "projectile_technology", "approximate", "uncalibrated_lead_and_scatter",
+                   "secondary_projectile_lead_not_applied", "tracking_mode_3_not_applied")
+
+    def test_no_command(self):
+        for report in self.volley(p777=1):
+            for uid in (79, 280):
+                self.check(report, uid, "projectile_technology", "not_applicable", "no_technology_command")
+
+    def test_field_alone_does_not_prove_use(self):
+        def single(units):
+            units["79"].update(max_projectiles=1)
+            units[str(STRAY)].update(projectile_id=600, secondary_projectile_id=None)
+        for report in self.volley(single, p601=1):
+            self.check(report, 79, "projectile_technology", "unknown", "secondary_projectile_use_unconfirmed")
+            self.check(report, STRAY, "projectile_technology", "unknown", "secondary_projectile_missing")
+
+    def test_copies_of_the_primary_are_not_a_mapped_volley(self):
+        def pair(units):
+            units["492"].update(projectile_id=600, secondary_projectile_id=601, projectiles=2, max_projectiles=2,
+                                secondary_projectile_speed=3.0)
+            units["21"].update(projectile_id=600, secondary_projectile_id=600, projectiles=2, max_projectiles=2,
+                               secondary_projectile_speed=7.0)
+        for report in self.volley(pair, p600=1):
+            self.check(report, 492, "multi_projectile", "approximate", "secondary_projectile_not_converted")
+            self.check(report, 21, "multi_projectile", "mapped")
+            self.assertIn("secondary_projectile_speed_not_converted",
+                          report["forms"]["492"]["mechanisms"]["projectile_flight"]["reasons"])
+
+
+class AgeFormTests(SourceCase):
+    def test_each_form_uses_its_own_command(self):
+        def change(units, cache):
+            for uid, projectile in ((109, 600), (141, 602), (142, 600), (143, 603)):
+                units[str(uid)].update(projectile_id=projectile, projectile_speed=7.0)
+            lead(cache, p600=1, p602=3)
+        plain, full = self.reports(change)
+        name = "projectile_technology"
+        self.check(plain, 109, name, "unmapped", "projectile_system_not_connected", "projectile_lead_not_applied")
+        self.check(plain, 141, name, "unmapped", "projectile_system_not_connected", "tracking_mode_3_not_applied")
+        self.check(plain, 143, name, "not_applicable", "no_technology_command")
+        for uid in (109, 142):
+            self.check(full, uid, name, "approximate", "uncalibrated_lead_and_scatter")
+        self.check(full, 141, name, "unmapped", "differs_from_canonical_form", "tracking_mode_3_not_applied")
+        # The entry leads this form's shots too, although the source has no command for them.
+        self.check(full, 143, name, "approximate", "differs_from_canonical_form")
+
+    def test_entry_without_the_command(self):
+        def change(units, cache):
+            units["109"].update(projectile_id=602, projectile_speed=7.0)
+            for uid in (141, 142, 143):
+                units[str(uid)].update(projectile_id=600, projectile_speed=7.0)
+            lead(cache, p600=1, p602=3)
+        _, full = self.reports(change)
+        self.check(full, 109, "projectile_technology", "unmapped", "tracking_mode_3_not_applied")
+        self.check(full, 141, "projectile_technology", "unmapped", "differs_from_canonical_form",
+                   "projectile_lead_not_applied")
+
+    def test_form_that_gains_or_loses_its_attack(self):
+        def change(units, _):
+            # Barracks 12 is unarmed, its later form is not. The town center loses its attack once.
+            units["3012"].update(attacks={"3": 5}, displayed_attack=5, projectile_id=600, projectile_speed=7.0,
+                                 projectiles=3, max_projectiles=3, blast_radius=.5)
+            units["141"].update(attacks={}, displayed_attack=0, garrison=0)
+            units["142"].update(attack_delay_s=None)
+        for report in self.reports(change):
+            for name in ("attack_delay", "reload", "accuracy", "projectile_flight", "multi_projectile"):
+                self.check(report, 12, name, "not_applicable", "no_attack")
+                self.assertEqual(report["forms"]["3012"]["mechanisms"][name]["status"], "unmapped", name)
+            self.check(report, 3012, "area_damage", "unmapped", "blast_radius_not_converted")
+            self.check(report, 141, "reload", "approximate", "differs_from_canonical_form", "no_attack")
+            self.check(report, 141, "garrison_capacity", "approximate", "differs_from_canonical_form",
+                       "explicit_zero")
+            self.check(report, 142, "attack_delay", "missing_value", "source_value_missing",
+                       "represented_by_canonical_form")
+
+    def test_area_of_another_form(self):
+        source, spec = self.convert(lambda *_: None)[0]["units"]["109"], {"attack": 5}
+        for radius, status, reason in ((.5, "approximate", None), (.7, "approximate", "differs_from_canonical_form"),
+                                       (0, "approximate", "differs_from_canonical_form")):
+            systems = {"battlefield": {"weapons": {"x": {"radius": .5}}}}
+            form = audit.Form(dict(source, blast_radius=radius), "alias", "x", {}, spec, systems=systems)
+            found = audit.area_damage(form)
+            self.assertEqual(found["status"], status)
+            self.assertEqual("differs_from_canonical_form" in found["reasons"], reason is not None)
+
+
+class SpecialActionTests(SourceCase):
+    def special(self, **changes):
+        def change(units, cache):
+            units["440"] = dict(make_unit(440, age=3, producer_id=49), blast_radius=1.5) | changes
+            for civ in cache["civs"].values():
+                civ["entries"].append(dict(id=440, kind="unit", age=3, building_id=49, trigger_tech_id=None,
+                                           status="ResearchRequired"))
+        return self.reports(change)
+
+    def test_self_destruct_without_an_ordinary_attack(self):
+        for report in self.special():
+            self.check(report, 440, "area_damage", "unmapped", "type_not_converted", "self-destruct",
+                       "blast_radius_not_converted", "no_attack")
+            self.check(report, 440, "special_form", "unmapped", "type_not_converted", "self-destruct")
+            self.check(report, 440, "availability", "unmapped", "self-destruct", "area damage",
+                       "special mechanics or unreviewed form")
+            self.check(report, 440, "reload", "unknown", "no_attack", "self-destruct")
+            self.check(report, 440, "projectile_flight", "not_applicable", "no_attack")
+
+    def test_missing_and_zero_radius(self):
+        self.check(self.special(blast_radius=None)[0], 440, "area_damage", "missing_value",
+                   "source_value_missing", "self-destruct", "no_attack")
+        self.check(self.special(blast_radius=0)[0], 440, "area_damage", "not_applicable", "explicit_zero",
+                   "self-destruct", "no_attack")
+
+    def test_plain_unarmed_and_unexplained_sources(self):
+        def change(units, _):
+            units[str(STRAY)].update(attacks={}, displayed_attack=0, blast_radius=1.5, projectile_id=600)
+        for report in self.reports(change):
+            self.check(report, 70, "area_damage", "not_applicable", "explicit_zero", "no_attack")
+            for name in ("reload", "continuous_fire", "projectile_flight", "special_form"):
+                self.assertEqual(report["forms"]["70"]["mechanisms"][name]["status"],
+                                 "unknown" if name == "special_form" else "not_applicable")
+            # A leftover radius or projectile proves neither an action nor its absence.
+            self.check(report, STRAY, "area_damage", "unknown", "blast_radius_without_ordinary_attack", "no_attack")
+            self.check(report, STRAY, "accuracy", "unknown", "projectile_without_ordinary_attack", "no_attack")
+
+    def test_unknown_applicability(self):
+        source = make_unit(STRAY, attacks={})
+        for changes, status, reason in (
+                (dict(blast_radius=None), "unknown", "source_value_missing"),
+                (dict(blast_radius=1, attacks=None), "unknown", "attacks_missing"),
+                (dict(blast_radius=-1), "unknown", "negative_source_value"),
+                (dict(blast_radius=1, attacks={"4": 0}), "unknown", "no_positive_attack"),
+                (dict(blast_radius=1, attacks={"4": 5}), "unmapped", "blast_radius_not_converted")):
+            found = audit.guarded(audit.area_damage, audit.Form(dict(source, **changes), "unindexed"))
+            self.assertEqual(found["status"], status, changes)
+            self.assertIn(reason, found["reasons"])
+
+    def test_armed_unit_keeps_its_timing_without_a_projectile_id(self):
+        form = audit.Form(dict(make_unit(STRAY, attacks={"4": 5}), projectile_id=None), "unindexed")
+        self.assertEqual(audit.guarded(audit.reload, form)["status"], "unmapped")
+        self.assertEqual(audit.guarded(audit.accuracy, form)["reasons"], ["source_value_missing"])
+
+
+class MissingSourceTests(SourceCase):
+    def test_radius_that_the_converter_never_reads(self):
+        before = self.convert(lambda *_: None)
+        for uid in (GAPPED, STRAY):
+            after = self.convert(lambda units, _: units[str(uid)].update(blast_radius=None))
+            self.assertEqual(after[2], before[2])
+            self.assertEqual(after[3]["excluded_units"], before[3]["excluded_units"])
+        for report in self.reports(lambda units, _: [units[str(u)].update(blast_radius=None)
+                                                     for u in (GAPPED, STRAY)]):
+            for uid in (GAPPED, STRAY):
+                self.check(report, uid, "area_damage", "missing_value", "source_value_missing")
+            self.check(report, GAPPED, "availability", "unmapped", "armor bypass or armor modification",
+                       "blast_radius_missing", "multiple or unresolved projectiles",
+                       "special mechanics or unreviewed form")
+            self.check(report, STRAY, "availability", "unknown", "not_a_catalog_candidate",
+                       "blast_radius_missing", "special mechanics or unreviewed form")
+
+    def test_every_other_empty_field_of_an_unread_record(self):
+        fields = ("cost_entries", "range", "min_range", "collision", "stack_id", "attacks", "blast_radius",
+                  "projectiles", "max_projectiles", "projectile_id", "secondary_projectile_id", "class_id",
+                  "garrison", "reload_s", "accuracy")
+        cache, reference, *_ = self.convert(lambda *_: None)
+        for absent in (False, True):
+            for uid in (STRAY, DENIED):
+                for name in fields:
+                    cache["units"][str(uid)].pop(name) if absent else cache["units"][str(uid)].update({name: None})
+            rules, index = catalog.convert(cache, reference)
+            report = audit.build(cache, rules, json.loads(data.encode(index)), reference)
+            audit.summarize(report)
+            found = report["forms"][str(DENIED)]["mechanisms"]["availability"]
+            self.assertEqual(found["status"], "disabled")
+            self.assertLessEqual({"conditional_unlock_or_alternate_site", "range_missing", "attacks_missing",
+                                  "blast_radius_missing"}, set(found["reasons"]))
+            statuses = {row["status"] for row in report["forms"][str(STRAY)]["mechanisms"].values()}
+            self.assertFalse(statuses & {"mapped", "approximate"})
+
+    def test_recorded_reason_still_stops_at_the_first_match(self):
+        unit = shooter(GAPPED, blast_radius=None, projectiles=3)
+        self.assertEqual(base.exclusion(unit), "armor bypass or armor modification")
+        self.assertEqual(base.exclusion(dict(unit, cost_entries=[[5, 1, 1]], range=None)), "nonstandard resource cost")
+        self.assertEqual(list(base.exclusions(dict(unit, cost_entries=[[5, 1, 1]], range=None))),
+                         ["nonstandard resource cost", "armor bypass or armor modification",
+                          "multiple or unresolved projectiles", "special mechanics or unreviewed form"])
+        self.assertEqual(base.undecided(dict(unit, range=None)), ["blast_radius", "range"])
+        # A missing value ahead of the first reason was refused before and still is.
+        self.assertRaises(TypeError, base.exclusion, shooter(4, blast_radius=None))
+        self.assertRaises(TypeError, base.exclusion, dict(unit, range=None))
+        self.assertRaises(KeyError, base.exclusion, {k: v for k, v in shooter(4).items() if k != "projectiles"})
+
+    def test_invalid_structure_is_refused(self):
+        for changes in (dict(blast_radius="0"), dict(blast_radius=[]), dict(blast_radius=True),
+                        dict(collision=[]), dict(range="1"), dict(attacks=[1])):
+            cache, reference, rules, lookup = self.convert(lambda units, _: units[str(STRAY)].update(changes))
+            with self.assertRaisesRegex(ValueError, "invalid", msg=str(changes)):
+                audit.build(cache, rules, lookup, reference)
 
 
 class VerificationTests(AuditCase):
@@ -387,6 +664,14 @@ class CommandTests(AuditCase):
         path.write_bytes(b"{}\n")
         self.refuse("differs from fresh conversion", "--output", str(target))
         self.assertEqual(path.read_bytes(), b"{}\n")
+
+    def test_output_cannot_leave_through_a_link(self):
+        outside = self.folder / "public"
+        outside.mkdir()
+        (self.work / "link").symlink_to(outside, target_is_directory=True)
+        self.refuse("output must be below", "--output", str(self.work / "link"))
+        self.refuse("output must be below", "--output", str(self.work / "link/deeper"))
+        self.assertEqual(list(outside.iterdir()), [])
 
     def test_duplicate_keys_in_a_file(self):
         path = self.work / "catalog/lookup.json"

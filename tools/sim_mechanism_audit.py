@@ -30,6 +30,8 @@ LINKS = ("own", "alias", "excluded", "unindexed")
 SPECIAL = {"healing, conversion or relic interaction", "packing or alternate attack mode",
            "projectile hitting multiple targets", "armor bypass or armor modification",
            "self-destruct", "construction head or stacked object", "rectangular footprint"}
+# Reviewed actions that a unit can have without any ordinary attack value.
+ACTIONS = SPECIAL - {"construction head or stacked object", "rectangular footprint"} | {"continuous fire"}
 # Every conversion note belongs to exactly one mechanism. An unlisted note is refused, not dropped.
 NOTES = {
     "no_animation_delay_assumed_zero": "attack_delay",
@@ -66,6 +68,10 @@ class Absent(Exception):
     """The source record does not have the field at all."""
 
 
+class Empty(Exception):
+    """The field is there without a value, so whether the mechanism applies stays open."""
+
+
 def state(status, *reasons, layer=None):
     return dict(status=status, reasons=sorted(set(reasons)), layer=layer)
 
@@ -78,12 +84,27 @@ class Form:
         self.detail, self.spec = detail, spec
         self.uid = source["id"]
         self.notes = set(notes)
-        self.screen = list(base.exclusions(source))
+        radius = source.get("blast_radius")
+        require(radius is None or type(radius) in (int, float), "invalid blast radius in source")
+        self.reasons, self.undecided = list(base.exclusions(source)), base.undecided(source)
+        self.reads = set()
         systems = systems or {}
+        # Both come from the entry's own form. Another form must be compared before it uses them.
         self.shot = systems.get("projectiles", {}).get("weapons", {}).get(key)
         self.area = systems.get("battlefield", {}).get("weapons", {}).get(key)
 
+    @property
+    def screen(self):
+        self.reads.add("id")
+        return self.reasons
+
+    def peek(self, name):
+        """A supporting field. None if it is absent or has no value."""
+        self.reads.add(name)
+        return self.source.get(name)
+
     def get(self, name):
+        self.reads.add(name)
         if name not in self.source:
             raise Absent(name)
         return self.source[name]
@@ -91,50 +112,102 @@ class Form:
     def noted(self, mechanism):
         return [n for n in self.notes if NOTES[n] == mechanism]
 
-    def unarmed(self):
+    def unattacked(self):
+        """Why the record has no ordinary attack. None if it has one."""
         attacks = self.get("attacks")
+        if attacks is None or None in attacks.values() and max((v for v in attacks.values() if v), default=0) <= 0:
+            raise Empty("attacks")
         if not attacks:
-            return state("not_applicable", "no_attack")
-        if max(attacks.values()) <= 0:
-            return state("not_applicable", "no_positive_attack")
-        return None
+            return "no_attack"
+        return "no_positive_attack" if max(v for v in attacks.values() if v is not None) <= 0 else None
 
-    def ballistic(self):
-        return (self.get("projectile_id") >= 0 or self.get("secondary_projectile_id") >= 0
-                or bool(self.spec and self.spec.get("projectile", 0) > 0))
+    def unarmed(self, evidence):
+        """No ordinary attack only settles a mechanism if nothing else in the source points to it."""
+        reason = self.unattacked()
+        if reason is None:
+            return None
+        if self.spec and self.spec.get("attack", 0) > 0:
+            return self.differs(reason)
+        found = evidence()
+        return state("unknown" if found else "not_applicable", reason, *found)
+
+    def shooting(self):
+        """Evidence of a launched weapon, for a record without an ordinary attack."""
+        try:
+            return ["projectile_without_ordinary_attack"] if self.launched() else []
+        except (Absent, Empty):
+            return ["projectile_value_missing"]
+
+    def actions(self):
+        return [r for r in self.screen if r in ACTIONS] + self.shooting()
+
+    def launched(self):
+        ids = self.get("projectile_id"), self.get("secondary_projectile_id")
+        if any(i is not None and i >= 0 for i in ids):
+            return True
+        if None in ids:
+            raise Empty("projectile_id")
+        return any((self.peek(k) or 0) > 0 for k in ("projectile_speed", "secondary_projectile_speed"))
 
     def unlaunched(self):
-        return self.unarmed() or (None if self.ballistic() else state("not_applicable", "no_projectile"))
+        if skip := self.unarmed(self.shooting):
+            return skip
+        if self.launched():
+            return None
+        if self.spec and self.spec.get("projectile", 0) > 0:
+            return self.differs("no_projectile")
+        return state("not_applicable", "no_projectile")
+
+    def barrels(self):
+        """The projectile that a converted weapon stands for, then the second one beside it."""
+        primary, secondary = self.get("projectile_id"), self.peek("secondary_projectile_id")
+        if primary is None:
+            raise Empty("projectile_id")
+        if primary < 0:
+            return secondary, -1
+        return primary, secondary
+
+    def volley(self):
+        """True if the counts show more than one projectile, None if they leave it open."""
+        counts = self.peek("projectiles"), self.peek("max_projectiles")
+        if any(n is not None and n > 1 for n in counts):
+            return True
+        return None if None in counts else False
 
     def absent(self, *reasons):
         return state("unmapped", "type_not_converted", *reasons)
 
-    def differs(self, *reasons):
+    def differs(self, *reasons, layer="rules"):
         """Only another form may differ from the entry. The entry's own form never can."""
         require(self.link == "alias", "converted configuration contradicts its source form")
-        return state("approximate", "differs_from_canonical_form", *reasons, layer="rules")
+        return state("approximate", "differs_from_canonical_form", *reasons, layer=layer)
 
     def exact(self, field, value, *reasons):
         if value is None:
             return state("missing_value", "source_value_missing", *reasons)
         if self.spec is None:
             return self.absent(*reasons)
-        if self.spec.get(field) != fx.value(value):
+        if field not in self.spec:
+            require(self.link == "alias", "converted configuration lacks a value of its source form")
+            return state("unmapped", "canonical_form_has_no_value", *reasons)
+        if self.spec[field] != fx.value(value):
             return self.differs(*reasons)
         return state("mapped", *reasons, layer="rules")
 
 
 def attack_delay(f):
-    if skip := f.unarmed():
+    if skip := f.unarmed(f.actions):
         return skip
     delay = f.get("attack_delay_s")
     if delay is None and f.spec is not None:
-        return f.exact("windup", None, "no_animation_delay_assumed_zero")
+        # Another form gets the entry's delay, which need not be an assumed zero.
+        return f.exact("windup", None, "no_animation_delay_assumed_zero" if f.link == "own"
+                       else "represented_by_canonical_form")
     return f.exact("windup", delay, *(["explicit_zero"] if delay == 0 else []))
 
 
 def reload(f):
-    return f.unarmed() or f.exact("reload", f.get("reload_s"))
+    return f.unarmed(f.actions) or f.exact("reload", f.get("reload_s"))
 
 
 def accuracy(f):
@@ -151,9 +224,13 @@ def accuracy(f):
 def projectile_flight(f):
     if skip := f.unlaunched():
         return skip
+    main, second = f.barrels()
     primary = f.get("projectile_id") >= 0
     speed = f.get("projectile_speed" if primary else "secondary_projectile_speed")
     notes = f.noted("projectile_flight")
+    if (f.volley() and second is not None and second >= 0
+            and f.peek("secondary_projectile_speed") != speed):
+        notes.append("secondary_projectile_speed_not_converted")
     if f.spec is not None and not primary and not f.spec.get("projectile"):
         return state("unmapped", "secondary_projectile_not_converted", *notes)
     found = f.exact("projectile", speed, *notes)
@@ -166,48 +243,95 @@ def projectile_flight(f):
 
 
 def projectile_technology(f, selectors):
-    if skip := f.unlaunched():
+    """Match the commands with this form's own projectiles, then with what its entry carries."""
+    skip = f.unlaunched()
+    if skip and skip["status"] != "unknown":
         return skip
     if selectors is None:
         return state("unknown", "technology_commands_unavailable")
     lead, shooters = selectors
-    projectile = f.get("projectile_id")
-    if projectile < 0:
-        projectile = f.get("secondary_projectile_id")
-    wanted = {}
-    if projectile in lead:
-        wanted["lead_tech"] = "tracking_mode_3_not_applied" if lead[projectile] == 3 else "projectile_lead_not_applied"
-    if f.get("class_id") in shooters:
-        wanted["accuracy_tech"] = "accuracy_research_not_applied"
-    if not wanted:
+    main, second = f.barrels()
+    shot = f.shot or {}
+    # done: carried by the systems. gaps: a command without effect. doubts: use not proven.
+    # mismatch: the systems follow the entry's own form, whose commands differ from this one's.
+    done, gaps, doubts, mismatch = set(), set(), set(), False
+    mode = lead.get(main)
+    if mode == 1 and "lead_tech" in shot:
+        done.add("uncalibrated_lead_and_scatter")
+    elif mode:
+        gaps.add("tracking_mode_3_not_applied" if mode == 3 else "projectile_lead_not_applied")
+    mismatch |= bool(shot) and (mode == 1) != ("lead_tech" in shot)
+    trained = f.get("class_id") in shooters
+    if trained and "accuracy_tech" not in shot:
+        gaps.add("accuracy_research_not_applied")
+    mismatch |= bool(shot) and trained != ("accuracy_tech" in shot)
+    # Extra shots of a converted weapon are copies of its main projectile.
+    copies = bool(f.spec) and (f.spec.get("shots", 1) > 1 or bool(f.spec.get("garrison")))
+    fired, extra = f.volley(), lead.get(second) if second is not None and second >= 0 else None
+    if main is None or second is None:
+        doubts.add("secondary_projectile_missing")
+    elif extra and not fired:
+        doubts.add("secondary_projectile_use_unconfirmed")
+    elif extra == 1 and "lead_tech" in shot and copies:
+        done.add("secondary_projectile_represented_by_primary")
+    elif extra:
+        gaps.add("secondary_projectile_lead_not_applied")
+        gaps.update(["tracking_mode_3_not_applied"] if extra == 3 else [])
+        gaps.update([] if copies else f.noted("multi_projectile"))
+    elif fired and second >= 0 and "lead_tech" in shot and copies:
+        doubts.add("primary_lead_also_on_secondary_projectile")
+    if mismatch:
+        require(f.link == "alias", "converted configuration contradicts its source form")
+        doubts.add("differs_from_canonical_form")
+    if not (gaps or doubts or done or trained):
         return state("not_applicable", "no_technology_command")
-    if f.spec is None:
-        return f.absent()
-    if not f.shot:
-        return state("unmapped", "projectile_system_not_connected")
-    gaps = [reason for field, reason in wanted.items() if field not in f.shot]
-    if len(gaps) == len(wanted):
-        return state("unmapped", *gaps)
-    if gaps or "lead_tech" in wanted:
-        return state("approximate", "uncalibrated_lead_and_scatter", *gaps, layer="systems")
-    return state("mapped", layer="systems")
+    if skip:
+        return state("unknown", *skip["reasons"], *gaps, *doubts)
+    if f.spec is None or not shot:
+        if not gaps:
+            return state("unknown", *doubts)
+        return f.absent(*gaps, *doubts) if f.spec is None else state(
+            "unmapped", "projectile_system_not_connected", *gaps, *doubts)
+    if done or trained and "accuracy_tech" in shot:
+        partial = done or gaps or doubts
+        return state("approximate" if partial else "mapped", *done, *gaps, *doubts, layer="systems")
+    if gaps:
+        return state("unmapped", *gaps, *doubts)
+    if mismatch:
+        return state("approximate", *doubts, layer="systems")
+    return state("unknown", *doubts)
 
 
 def area_damage(f):
-    if skip := f.unarmed():
-        return skip
+    """The source radius decides. An ordinary attack is not required for a special area action."""
     radius, notes = f.get("blast_radius"), f.noted("area_damage")
+    special = [r for r in f.screen if r == "self-destruct"]
+    try:
+        unattacked = f.unattacked()
+    except (Absent, Empty):
+        unattacked = "attacks_missing"
+    context = [*special, *([unattacked] if unattacked else [])]
+    proven = special or not unattacked
     if radius is None:
-        return state("missing_value", "source_value_missing", *notes)
+        return state("missing_value" if proven else "unknown", "source_value_missing", *notes, *context)
+    if radius < 0:
+        return state("unknown", "negative_source_value", *notes, *context)
     if radius == 0:
+        if f.area:
+            return f.differs("explicit_zero", *context, layer="systems")
         if notes:
             return state("unknown", "note_contradicts_zero_source_value", *notes)
-        return state("not_applicable", "explicit_zero")
+        return state("not_applicable", "explicit_zero", *context)
+    if not proven:
+        return state("unknown", "blast_radius_without_ordinary_attack", *context)
     if f.spec is None:
-        return f.absent()
+        return f.absent("blast_radius_not_converted", *context)
     if f.area:
-        return state("approximate", "uncalibrated_blast_filter_falloff_and_friendly_fire", *notes, layer="systems")
-    return state("unmapped", "blast_radius_not_converted", *notes)
+        proxy = "uncalibrated_blast_filter_falloff_and_friendly_fire"
+        if f.area["radius"] != fx.value(radius):
+            return f.differs(proxy, *notes, *context, layer="systems")
+        return state("approximate", proxy, *notes, *context, layer="systems")
+    return state("unmapped", "blast_radius_not_converted", *notes, *context)
 
 
 def _single(f):
@@ -223,10 +347,17 @@ def multi_projectile(f):
     if single is None:
         return state("missing_value", "source_value_missing", *notes)
     if single:
+        if f.spec and f.spec.get("shots", 1) != 1:
+            return f.differs("single_projectile")
         return state("not_applicable", "single_projectile", *notes)
     if f.spec is None:
         return f.absent()
+    if "shots" not in f.spec:
+        return f.exact("shots", f.get("projectiles"))
+    main, second = f.barrels()
     extra = ["max_projectiles_not_converted"] if f.get("max_projectiles") != f.get("projectiles") else []
+    if second is not None and second >= 0 and second != main:
+        extra.append("secondary_projectile_not_converted")
     if f.spec["shots"] != f.get("projectiles"):
         if notes:
             return state("approximate", *notes, *extra, layer="rules")
@@ -243,25 +374,28 @@ def burst_timing(f):
 
 
 def continuous_fire(f):
-    if skip := f.unarmed():
-        return skip
     if "continuous fire" in f.screen:
         if f.spec is None:
             return f.absent("continuous fire")
+        if skip := f.unarmed(lambda: ["continuous fire"]):
+            return skip
         return state("approximate", "stream_as_single_projectile", *f.noted("continuous_fire"), layer="rules")
-    if not f.ballistic():
-        return state("not_applicable", "no_projectile")
+    if skip := f.unlaunched():
+        return skip
     # The reviewed list is positive only. Absence from it proves nothing.
     return state("unknown", "no_source_field")
 
 
 def garrison_fire(f):
-    if skip := f.unarmed():
+    # Without a projectile, an unarmed building only shelters or trains.
+    if skip := f.unarmed(f.shooting):
         return skip
     seats = f.get("garrison")
     if seats is None:
         return state("missing_value", "source_value_missing")
     if seats == 0:
+        if f.spec and f.spec.get("garrison"):
+            return f.differs("explicit_zero")
         return state("not_applicable", "explicit_zero")
     if f.get("kind") != "building":
         return state("unknown", "mobile_garrison_effect_not_in_source")
@@ -278,6 +412,8 @@ def garrison_capacity(f):
     if seats is None:
         return state("missing_value", "source_value_missing", *notes)
     if seats == 0:
+        if f.spec and (f.spec.get("garrison") or f.spec.get("transport")):
+            return f.differs("explicit_zero")
         return state("not_applicable", "explicit_zero", *notes)
     if f.spec is None:
         return f.absent()
@@ -318,6 +454,8 @@ def age_forms(f, units):
     gaps, prior = set(), f.source
     for age in range(2, 5):
         fresh = base.form(units, f.uid, age)
+        if not {*AGE_FIXED, "attacks", "armors"} <= prior.keys() & fresh.keys():
+            raise Absent("age form")
         gaps.update(k for k in AGE_FIXED if prior[k] != fresh[k])
         # The age patch keeps only the two paired base classes in step.
         for field in ("attacks", "armors"):
@@ -337,11 +475,15 @@ def production_sites(f, keys):
         return f.absent()
     if keys.get(f"id{f.get('producer_id')}") != f.spec.get("producer"):
         return f.differs()
-    several = ["first_producer_only"] if len(f.get("train_locations")) > 1 else []
+    sites = f.get("train_locations")
+    if sites is None:
+        raise Empty("train_locations")
+    several = ["first_producer_only"] if len(sites) > 1 else []
     return state("approximate" if several else "mapped", *several, *f.noted("production_sites"), layer="rules")
 
 
 def availability(f, excluded, names, civs):
+    f.reads.add("id")
     if f.spec is not None:
         off = sum(f.key in c["disabled"] for c in civs.values())
         if civs and off == len(civs):
@@ -350,9 +492,12 @@ def availability(f, excluded, names, civs):
         if f.link == "alias":
             reasons.append("represented_by_canonical_form")
         return state("mapped", *reasons, layer="rules")
+    f.reads.update(k for _, fields, _ in base.SCREENS for k in fields)
+    # A screen without its value stays open. It neither passes nor hides the other reasons.
+    screen = [*f.screen, *(f"{k}_missing" for k in f.undecided)]
     if f.link == "unindexed":
-        return state("unknown", "not_a_catalog_candidate", *f.screen)
-    reasons = [excluded[str(f.uid)], *f.screen]
+        return state("unknown", "not_a_catalog_candidate", *screen)
+    reasons = [excluded[str(f.uid)], *screen]
     if f.get("kind") != "building" and f.get("producer_id") not in names:
         reasons.append("unsupported_producer")
     if f.uid in catalog.UNSUPPORTED:
@@ -435,7 +580,7 @@ class Effects:
         return None if self.applied(f, tid, command) else "unsupported_effect"
 
     def classify(self, f):
-        rows = self.by_unit[f.uid] + self.by_class[f.get("class_id")]
+        rows = self.by_unit[f.uid] + self.by_class[f.peek("class_id")]
         result = {}
         for mechanism in ("civilization_bonuses", "team_effects", "research_effects"):
             done, gaps, open_questions = 0, set(), set()
@@ -474,6 +619,8 @@ def guarded(check, *args):
         return check(*args)
     except Absent:
         return state("unknown", "source_field_absent")
+    except Empty:
+        return state("unknown", "source_value_missing")
 
 
 def _same(actual, expected, label):
@@ -550,16 +697,24 @@ def build(cache, rules, lookup, reference, profile=None):
     names = {row["id"] for row in lookup["types"].values()}
     effects = Effects(cache, rules, lookup, names, doc if profile else None)
     rows = {}
-    for f in forms(cache, rules, lookup, profile):
-        found = {name: guarded(check, f) for name, check in FIELD_CHECKS.items()}
-        found["projectile_technology"] = guarded(projectile_technology, f, selectors)
-        found["age_forms"] = guarded(age_forms, f, cache["units"])
-        found["production_sites"] = guarded(production_sites, f, lookup["unit_keys"])
-        found["availability"] = guarded(availability, f, lookup["excluded_units"], names,
-                                        doc["civilizations"])
-        found.update(effects.classify(f))
-        found["aura"] = state("unknown", "no_source_field")
-        rows[str(f.uid)] = dict(key=f.key, link=f.link, mechanisms=found)
+    checks = {name: (check,) for name, check in FIELD_CHECKS.items()}
+    checks.update(projectile_technology=(projectile_technology, selectors),
+                  age_forms=(age_forms, cache["units"]), production_sites=(production_sites, lookup["unit_keys"]),
+                  availability=(availability, lookup["excluded_units"], names, doc["civilizations"]))
+    try:
+        for f in forms(cache, rules, lookup, profile):
+            found, fields = {}, {}
+            for name, (check, *args) in checks.items():
+                f.reads = set()
+                found[name] = guarded(check, f, *args)
+                fields[name] = sorted(f.reads)
+            found.update(effects.classify(f))
+            found["aura"] = state("unknown", "no_source_field")
+            # Names only. The values stay in the source record and the entry that they point to.
+            rows[str(f.uid)] = dict(key=f.key, link=f.link, mechanisms=found, source_fields=fields,
+                                    entry_form_id=f.detail and f.detail["form_id"])
+    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ValueError(f"invalid source structure: {type(exc).__name__}") from exc
     audit = dict(schema=SCHEMA, build=cache["build"], calibrated=False, native_trials=0,
                  source_sha256=base.checksum(cache), rules_sha256=base.checksum(rules),
                  index_sha256=base.checksum(lookup), reference_sha256=lookup["reference_sha256"],

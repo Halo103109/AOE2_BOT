@@ -48,40 +48,47 @@ ARENA_GROUPS = {
 GROUP = {uid: group for group, ids in ARENA_GROUPS.items() for uid in ids}
 
 
-def exclusions(u):
-    """Every independent screening reason, in the order that decides the recorded one."""
-    uid = u['id']
-    if any(k > 4 and v for k, v, _ in u['cost_entries']):
-        yield 'nonstandard resource cost'
-    if u['range'] < u['min_range']:
-        yield 'unresolved base range'
-    if u['collision'][0] != u['collision'][1]:
-        yield 'rectangular footprint'
-    if u['stack_id'] >= 0:
-        yield 'construction head or stacked object'
-    if uid in (125, 775, 1811):
-        yield 'healing, conversion or relic interaction'
-    if uid in (42, 331, 1759, 1761, 1962):
-        yield 'packing or alternate attack mode'
-    if uid in (279, 542, 1004, 1006, 1120, 1122, 1741, 1743):
-        yield 'projectile hitting multiple targets'
-    if uid in (1234, 1236, 1701, 1703, 1800, 1802):
-        yield 'armor bypass or armor modification'
-    if uid in (440, 527, 528, 1104, 1263):
-        yield 'self-destruct'
-    if uid in (529, 532, 1103, 1302):
-        yield 'continuous fire'
-    if u['blast_radius'] > 0:
-        yield 'area damage'
-    if u['kind'] != 'building' and u['attacks'] and (
-            u['projectiles'] != 1 or u['max_projectiles'] != 1):
-        yield 'multiple or unresolved projectiles'
-    if uid not in GROUP:
-        yield 'special mechanics or unreviewed form'
+# Reason, the fields that must have a value to decide it, and the test itself. The order
+# decides which reason is recorded. A missing projectile count is itself unresolved.
+SCREENS = (
+    ('nonstandard resource cost', ('cost_entries',),
+     lambda u: any(k > 4 and v for k, v, _ in u['cost_entries'])),
+    ('unresolved base range', ('range', 'min_range'), lambda u: u['range'] < u['min_range']),
+    ('rectangular footprint', ('collision',), lambda u: u['collision'][0] != u['collision'][1]),
+    ('construction head or stacked object', ('stack_id',), lambda u: u['stack_id'] >= 0),
+    ('healing, conversion or relic interaction', ('id',), lambda u: u['id'] in (125, 775, 1811)),
+    ('packing or alternate attack mode', ('id',), lambda u: u['id'] in (42, 331, 1759, 1761, 1962)),
+    ('projectile hitting multiple targets', ('id',),
+     lambda u: u['id'] in (279, 542, 1004, 1006, 1120, 1122, 1741, 1743)),
+    ('armor bypass or armor modification', ('id',),
+     lambda u: u['id'] in (1234, 1236, 1701, 1703, 1800, 1802)),
+    ('self-destruct', ('id',), lambda u: u['id'] in (440, 527, 528, 1104, 1263)),
+    ('continuous fire', ('id',), lambda u: u['id'] in (529, 532, 1103, 1302)),
+    ('area damage', ('blast_radius',), lambda u: u['blast_radius'] > 0),
+    ('multiple or unresolved projectiles', ('kind', 'attacks'),
+     lambda u: u['kind'] != 'building' and u['attacks'] and (
+         u['projectiles'] != 1 or u['max_projectiles'] != 1)),
+    ('special mechanics or unreviewed form', ('id',), lambda u: u['id'] not in GROUP),
+)
 
 
 def exclusion(u):
-    return next(exclusions(u), None)
+    """The recorded reason. Stops at the first match and refuses a missing value before it."""
+    return next((reason for reason, _, test in SCREENS if test(u)), None)
+
+
+def undecided(u):
+    """Screening fields without a value. Missing is neither zero nor a reason to stop."""
+    def empty(value):
+        return value is None or isinstance(value, list) and None in value
+
+    return sorted({k for _, fields, _ in SCREENS for k in fields if empty(u.get(k))})
+
+
+def exclusions(u):
+    """Every independent reason that the available values support, in the recorded order."""
+    empty, row = set(undecided(u)), {'projectiles': None, 'max_projectiles': None, **u}
+    return (reason for reason, fields, test in SCREENS if not empty & set(fields) and test(row))
 
 
 def select(cache, ids=None):
