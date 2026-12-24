@@ -7,10 +7,11 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import struct
 
 from tools import (native_core, native_inventory, net_ablation as parent, net_contact_per as c,
-                   net_contact_wire as wire, net_fork_shadow as k, net_per as p, teacher_flow,
-                   xs_archive)
+                   net_contact_wire as wire, net_fork_shadow as k, net_fork_wire, net_per as p,
+                   teacher_flow, xs_archive)
 from tools.learned_link import _require
 from tools.net_retreat_data import snapshot
 
@@ -33,6 +34,11 @@ NOTICE_CODES = frozenset((
     8344, 8720, 8724, 8725, 8726, 8727, 8728, 8730, 8731, 8732, 8733, 8734, 8753, 9004,
     9058, 9069, 9237,
 ))
+
+# The route recheck candidate's own record. The frozen K1 reader refuses this header.
+ROUTE_HEAD = 75031901
+ROUTE_FIELDS = (*wire.CONTACT_FIELDS, 'other_id', 'memory', 'memory_1', 'memory_2', 'since', 'clock', 'until')
+ROUTE = struct.Struct(f'<{len(ROUTE_FIELDS)+2}i')
 
 
 def sha(raw):
@@ -57,6 +63,14 @@ def notice(code, match):
     return '\r\n    '.join(actions)
 
 
+def heads(form):
+    """Every command name of a parsed (lower-case, comment-free) rule, nested ones included."""
+    for part in form:
+        if isinstance(part, tuple):
+            yield part[0]
+            yield from heads(part)
+
+
 def detour(original, jump):
     """Leave #1885 by one final jump. Its condition and native actions stay as they are."""
     rules, _, _ = teacher_flow.parse(original)
@@ -64,7 +78,7 @@ def detour(original, jump):
     facts, actions = rules[0]
     anchor, step = (tuple(text.strip('()').split()) for text in (ANCHOR, jump))
     _require(actions[-1] == anchor and actions.count(anchor) == 1, 'reset anchor is not the last action')
-    _require(teacher_flow.JUMPS.isdisjoint(native_inventory.HEAD.findall(original)), 'reset rule already jumps')
+    _require(teacher_flow.JUMPS.isdisjoint(heads(rules[0])), 'reset rule already jumps')
     result = once(original, ANCHOR, ANCHOR + '\r\n\t\t' + jump)
     _require(teacher_flow.parse(result)[0] == [(facts, (*actions, step))], 'native reset actions changed')
     return result
@@ -155,6 +169,34 @@ def patch(raw, *, control=False, program=None):
     return dst.encode('utf-8')
 
 
+def dry_link(raw, program, goals, *, synthetic=False):
+    """Link a candidate into a whole K script in memory and check every rule. Never writes a package.
+
+    Only the frozen K script counts as a host. `synthetic` is for public same-shape tests
+    and stays marked as such in the receipt.
+    """
+    proven = sha(raw) == json.loads(LOCK.read_bytes())['package']['per_sha256']
+    _require(proven or synthetic, 'host is not the frozen K script, refusing to link')
+    _require(not c.occupied(raw.decode(), goals), 'candidate goals in use')
+    dst = patch(raw, program=program)
+    info = native_inventory.checked(dst)  # Raises if ANY rule exceeds 32 elements.
+    rules = teacher_flow.parse(dst.decode())[0]
+    _require(len(rules) == info['rules'] and all(
+        int(act[-1]) < len(rules) for _, actions in rules for act in actions
+        if act[:2] == ('up-jump-direct', 'c:') and act[-1].isdecimal()), 'jump outside the script')
+    return dst, dict(host='frozen K' if proven else 'synthetic', packaged=False, tested_in_game=False,
+                     rules=info['rules'], max_elements=info['max_elements'])
+
+
+def contact_logger(name, head, trace):
+    block = p.logger(head=head, foot=head+1, trace=trace, name=name)
+    for item in trace:
+        if isinstance(item, str):
+            # Constants for fields that the dedicated scout path does not have.
+            block = block.replace(f'xsGetGoal({item})', item)
+    return block
+
+
 def loggers(*, control=False):
     notice_trace = (OWNER, p.NOW, CODE, VALUE)
     _require(len(wire.NOTICE_FIELDS) == len(notice_trace) and
@@ -166,13 +208,61 @@ def loggers(*, control=False):
     if control:
         return parent.lines(text+'\n')
     for name, trace in (('abContactRecord', c.TRACE), ('abScoutRecord', c.SCOUT_TRACE)):
-        block = p.logger(head=wire.CONTACT_HEAD, foot=wire.CONTACT_HEAD+1, trace=trace, name=name)
-        for item in trace:
-            if isinstance(item, str):
-                # Constants for fields that the dedicated scout path does not have.
-                block = block.replace(f'xsGetGoal({item})', item)
-        text += '\n' + block
+        text += '\n' + contact_logger(name, wire.CONTACT_HEAD, trace)
     return parent.lines(text+'\n')
+
+
+def route_loggers():
+    """XS for the unpackaged route recheck candidate. It has no K1 contact recorder at all."""
+    text = loggers(control=True).decode()
+    for name, trace in zip(c.ROUTE_RECORDERS, (c.ROUTE_TRACE, c.ROUTE_SCOUT_TRACE), strict=True):
+        _require(len(trace) == len(ROUTE_FIELDS), 'trace shape')
+        text += parent.lines('\n' + contact_logger(name, ROUTE_HEAD, trace) + '\n').decode()
+    return text.encode()
+
+
+def _route_ok(e):
+    """What the candidate must have established before it writes a record."""
+    why, since, now, until = (e[k] for k in ('reason', 'since', 'clock', 'until'))
+    extra = tuple(e[k] for k in ('other_id', 'memory', 'memory_1', 'memory_2'))
+    if (not 1 <= e['seat'] <= 8 or e['seconds'] < 0 or e['n'] < 1 or e['ram'] not in (0, 1)
+            or min(e[k] for k in ('spears', 'skirms', 'under', 'gx', 'gy', 'goalx', 'goaly')) < 0):
+        return False
+    if why == 8:
+        return wire._scout_ok(e) and (*extra, since, now) == (-1, 0, -1, -1, -1, -1) and until >= 0
+    if (why not in c.REASONS and why != c.REROUTE or not wire._group_ok(e) or now < 0
+            or not 1 <= e['group'] <= 6 or e['memory'] not in (0, c.INCOMPLETE)):
+        return False
+    if why == c.REROUTE:
+        return (e['tower_id'] > 0 and c.INCOMPLETE not in extra and since <= now < until
+                and until == min(now+1400, since+c.CHAIN))
+    if why in (5, 6):
+        return since == now >= until  # An attack starts no cooldown.
+    return since == now and until == now + (650 if why == 9 else 1400)
+
+
+def route_split(blob):
+    """Take out candidate records. The rest is K's stream. Refuse any K1 contact record in it."""
+    view = memoryview(blob).cast('B')
+    rest, events, pos = bytearray(), [], 0
+    known = {**net_fork_wire.LENGTH, wire.NOTICE_HEAD: wire.NOTICE.size, ROUTE_HEAD: ROUTE.size}
+    while pos < len(view):
+        if pos + 4 > len(view):
+            raise ValueError('short record header')
+        head, = struct.unpack_from('<i', view, pos)
+        size = known.get(head)
+        if not size or pos + size > len(view):
+            raise ValueError(f'unknown, foreign or incomplete frame at {pos}')
+        if head == ROUTE_HEAD:
+            nums = ROUTE.unpack_from(view, pos)
+            e = dict(zip(ROUTE_FIELDS, nums[1:-1], strict=True))
+            if nums[-1] != ROUTE_HEAD+1 or not _route_ok(e):
+                raise ValueError(f'bad route candidate frame at {pos}')
+            events.append({**e, 'offset': len(rest)})
+        else:
+            rest.extend(view[pos:pos+size])
+        pos += size
+    return bytes(rest), events
 
 
 def build(source, *, control=False):

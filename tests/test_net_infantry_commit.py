@@ -636,6 +636,10 @@ class CommitTests(unittest.TestCase):
         f.g['var132'] = 4
         f.scan(archer(301))
         self.assertEqual(f.g[n.VERDICT], n.BEYOND)
+        # BEYOND is the first veto reached, not a promise about the later ones.
+        for size, kw in ((3, {}), (12, dict(count=2))):
+            f = Group(size=size)
+            self.assertEqual((f.scan(archer(301), **kw), f.g[n.VERDICT]), (HOME, n.BEYOND))
         f = Group(size=3)
         f.scan(archer())
         self.assertEqual(f.g[n.VERDICT], n.FAILED)
@@ -689,13 +693,9 @@ def parsed(size, k1=False):
     return teacher_flow.parse(linked(size, k1).decode())[0]
 
 
-class Linked(Group):
-    """Enter through the edited host rules, so hooks, reset and returns are the linked ones."""
+class HostSteps:
+    """Execute whole host rules of `script`, entering at the native hook sites."""
     AT = dict(reset=1885, tower=2077, cover=2094, unit=2410, guard=2480)
-
-    def __init__(self, *, elements=14, **kw):
-        super().__init__(**kw)
-        self.script = parsed(elements, self.k1)
 
     def fact(self, expr):
         if expr[0] == 'up-modify-goal':  # PER allows this action as a condition.
@@ -719,6 +719,14 @@ class Linked(Group):
 
     def run(self, label):
         return self.step(self.AT[label])
+
+
+class Linked(HostSteps, Group):
+    """Enter through the edited host rules, so hooks, reset and returns are the linked ones."""
+
+    def __init__(self, *, elements=14, script=None, **kw):
+        super().__init__(**kw)
+        self.script = script or parsed(elements, self.k1)
 
     def reset(self):
         assert self.run('reset') == 1886
@@ -843,6 +851,34 @@ class WiringTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ValueError):
                 n.wire(changed.encode(), synthetic=True)
 
+    def test_jump_before_the_reset_is_refused_in_any_case(self):
+        """The interpreter, like the parser, ignores case. So must the wiring check."""
+        def unchecked(original, jump):
+            return link.once(original, link.ANCHOR, link.ANCHOR + '\r\n\t\t' + jump)
+        for size in (12, 14):
+            for text in ('(up-jump-direct c: 1886)', '(UP-JUMP-DIRECT c: 1886)', '(Up-Jump-Direct c: 1886)',
+                         '(UP-JUMP-RULE 1)', '(Up-Jump-Dynamic g: 1)', '( UP-JUMP-DIRECT c: 1886)'):
+                raw = host(size, reset=native(size, text, link.ANCHOR))
+                with self.subTest(size=size, text=text):
+                    with self.assertRaisesRegex(ValueError, 'already jumps'):
+                        n.wire(raw, synthetic=True)
+                if 'direct' not in text.lower():
+                    continue
+                # Why it matters: linked anyway, the real interpreter skips the whole reset.
+                with mock.patch.object(link, 'detour', unchecked):
+                    script = teacher_flow.parse(link.patch(raw, program=n.program()).decode())[0]
+                f = Linked(script=script)
+                f.g.update({12224: 9, n.ARMED: -9})
+                f.reset()
+                self.assertEqual((f.g[12224], f.g[n.ARMED]), (9, -9))
+        # Comments are not commands, and the untouched rule resets once and reaches #1886 once.
+        reset = native(14, link.ANCHOR).replace('=>', '=> ; (up-jump-direct c: 1886)\n')
+        f = Linked(script=teacher_flow.parse(n.wire(host(reset=reset), synthetic=True)[0].decode())[0])
+        f.g.update({12224: 9, n.ARMED: -9, NEXT: 0})
+        f.reset()
+        self.assertEqual((f.g[12224], f.g[n.ARMED], f.g[NEXT]), (0, 1, 0))
+        self.assertEqual((f.step(1886), f.g[NEXT]), (1887, 1))
+
     def test_tampered_link_is_detected(self):
         old, new = host().decode(), linked(14).decode()
         link.verify_patch(old, new, NEW)
@@ -949,10 +985,11 @@ class ScopeTests(unittest.TestCase):
 
     def test_goal_block_and_limits(self):
         self.assertEqual(n.LAST, n.GOALS[-1])
-        for taken in (range(12300, 13056), range(13000, 13081), range(13100, 13131)):
+        for taken in (range(12300, 13056), c.ROUTE_GOALS, range(13100, 13131)):
             self.assertFalse(set(n.GOALS) & set(taken))
         self.assertEqual(n.occupied(OLD.render()), [])
         self.assertEqual(n.occupied(f'(goal 13200 1)(goal 113201 1)(goal 13218 1)(goal {n.LAST+1} 1)'), [13200, 13218])
+        self.assertEqual(n.occupied('(up-get-search-state 13199)'), [13200, 13201, 13202])
         info = native_inventory.checked(NEW.render().encode())
         self.assertLessEqual(info['max_elements'], 32)
         self.assertEqual(info['footprints']['direct_orders'], 4)

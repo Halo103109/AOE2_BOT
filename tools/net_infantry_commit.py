@@ -10,7 +10,6 @@ import argparse
 from hashlib import sha256
 import json
 from pathlib import Path
-import re
 
 from tools import (native_inventory, net_contact_link as link, net_contact_per as c, net_per as p,
                    teacher_flow)
@@ -26,7 +25,7 @@ SUPPORT = 500  # A soldier farther than this from the foe is not local support.
 DETOUR = 3     # Extra path tiles allowed over the straight line.
 PATH_PAD = 200 # Allow two tiles for tile-endpoint / distance rounding in the envelope.
 EDGE = 4       # Supporting soldiers required per enemy.
-# Private block. 13000..13080 and 13100..13130 belong to other candidates.
+# Private block. 13000..13096, 13140..13175 and 13100..13130 belong to other candidates.
 CAPACITY = 24  # A bounded complete local roster, never a count of approximate slots.
 GOALS = range(13200, 13237+3*CAPACITY)
 SPOT, TILE = GOALS[0], GOALS[2]  # points
@@ -47,6 +46,7 @@ YS = tuple(GOALS[34+2*CAPACITY:34+3*CAPACITY])
 ATTACKERS, STRUCK, VERDICT = GOALS[34+3*CAPACITY:]
 LAST = GOALS[-1]
 # Diagnosis only, valid right after a guard call. Nothing reads it to decide or to order.
+# It names the FIRST veto reached. It never says that the later checks would have passed.
 VERDICTS = {0: 'not_considered', 1: 'handed_back', 2: 'foe_beyond_close', 3: 'several_attackers',
             4: 'attacker_count_unknown', 5: 'other_evidence_failed'}
 KEPT, BEYOND, SEVERAL, UNCOUNTED, FAILED = range(1, 6)
@@ -352,32 +352,20 @@ def borrowed(q, section, entry):
 
 def occupied(source):
     """Literal uses of the private block in a base script. Must be empty before linking."""
-    return sorted({int(n) for n in re.findall(r'(?<![\w.-])\d{5}(?![\w.])', source)} & set(GOALS))
+    return c.occupied(source, GOALS)
 
 
 def wire(raw, *, synthetic=False):
-    """Link into a whole K script in memory and check every rule. Never writes a package.
-
-    Only the frozen K script counts as a host. `synthetic` is for public same-shape tests
-    and stays marked as such in the receipt.
-    """
-    proven = link.sha(raw) == json.loads(link.LOCK.read_bytes())['package']['per_sha256']
-    _require(proven or synthetic, 'host is not the frozen K script, refusing to link')
-    _require(not occupied(raw.decode()), 'candidate goals in use')
+    """The shared dry link, then this candidate's own reset detour. Never writes a package."""
     q = program()
-    dst = link.patch(raw, program=q)
-    info = native_inventory.checked(dst)  # Raises if ANY rule exceeds 32 elements.
+    dst, receipt = link.dry_link(raw, q, GOALS, synthetic=synthetic)
     before, after = (link.blocks(text.decode())[1] for text in (raw, dst))
     start, first = q.labels['reset'], c.START
     anchor, added = (teacher_flow.parse(text)[0] for text in (after[1885], ''.join(after[first:])))
     _require(anchor[0][1][-1] == ('up-jump-direct', 'c:', str(start)) and
              added[start+1-first][1][-1] == ('up-jump-direct', 'c:', '1886') and
              before[1886] == after[1886], 'reset does not return to the next native rule')
-    _require(all(int(act[-1]) < len(after) for _, actions in added for act in actions
-                 if act[:2] == ('up-jump-direct', 'c:')), 'jump outside the script')
-    return dst, dict(host='frozen K' if proven else 'synthetic', packaged=False, tested_in_game=False,
-                     rules=info['rules'], max_elements=info['max_elements'],
-                     anchor_elements=native_inventory.measure(after[1885])['max_elements'])
+    return dst, dict(receipt, anchor_elements=native_inventory.measure(after[1885])['max_elements'])
 
 
 def evidence():
