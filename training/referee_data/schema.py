@@ -1,4 +1,4 @@
-"""Frozen field list of aoe2.referee.v1 and the checks every stored row must pass.
+"""Frozen field list of the aoe2.referee packages and the checks every stored row must pass.
 
 A name states what is measured and its unit is in UNITS. Nothing is scaled. A value whose
 mask is 0 is a placeholder and carries no information, including the stored 0.0.
@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from functools import cached_property
 from math import isfinite
 
-from training.loop import sim_evidence as bridge
+from training.loop import engines, sim_evidence as bridge
 from training.loop.protocol import digest, require
 
-SCHEMA = 'aoe2.referee.v1'
+SCHEMA, SCHEMA_V2 = 'aoe2.referee.v1', 'aoe2.referee.v2'
 GRID = 12
 MINUTE_S = 60
 WINDOWS_S = (60, 300, 600)
@@ -148,6 +148,13 @@ class Profile:
     engine: dict        # without the build, which only the pinned worker can compute
     rule: dict
     producer: str
+    package: str = SCHEMA
+    sources: dict | None = None     # the only {sim, loop, siege} build this profile accepts
+
+    @property
+    def build(self):
+        """The build every recording must name, or None if the package has to say it."""
+        return None if self.sources is None else digest(self.sources)
 
     @cached_property
     def windows(self):
@@ -159,6 +166,28 @@ V1 = Profile(FEATURE_SCHEMA, FEATURE_NAMES, UNITS, GRID_CHANNELS,
              dict(revision=bridge.ENGINE_REVISION, tree=bridge.ENGINE_TREE, kernel=bridge.ENGINE_KERNEL),
              dict(fingerprint=bridge.PUBLIC_RULES, label='public reference rules, uncalibrated'),
              'training.referee_data')
+# The same features and inputs, measured on AOE2_sim a4d23fc2, for games of the joint reference stage.
+# The producer of the games is part of the profile: any change to training/loop needs a new entry here,
+# made on purpose. Nothing recorded, cached, packed or fitted under one version is valid under another.
+PIN_V2 = dict(revision='a4d23fc2b0dedc8554fe3be6dbf282ea75a53897', tree='6feb0a1a4ed24ff812f8fc3b3f99e8919cc83108',
+              kernel='4bd2dbd71eb9430a3c501b0579daf6962ea53a709383537038b7f7ad31e49ccb',
+              build='af70ecef7f5b7257a35d444ec163c973d30ef88f92ed890021bd50a584b31aee',
+              rules='f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4',
+              openings='4a198f43079fcc739ce845bba6fbdfda3980a386b6aa1d224290b5c7171bc317')
+V2 = Profile(FEATURE_SCHEMA, FEATURE_NAMES, UNITS, GRID_CHANNELS,
+             {k: PIN_V2[k] for k in ('revision', 'tree', 'kernel')},
+             dict(fingerprint=PIN_V2['rules'], label=V1.rule['label']), V1.producer, SCHEMA_V2,
+             dict(sim=PIN_V2['build'], loop='fc0b8b75755b340b6633433c789dffaeb5f1662f281000b81e04c7f0fe521f1d',
+                  siege='4ba780ecc6c358bfa01471aad82fd559b7e78d0224f1e670f94ed9b4b0290399'))
+PROFILES = dict(v1=V1, v2=V2)
+
+
+def version_for(pin):
+    """The profile version for the engine a frozen plan names. A plan without one is older than this field."""
+    if pin is None or pin == engines.ORIGINAL:
+        return 'v1'
+    bridge.need(pin == PIN_V2, 'engine_not_registered', 'BLOCKED')
+    return 'v2'
 
 
 def number(v):

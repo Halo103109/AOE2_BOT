@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 
+from training.loop import identity
 from training.loop.protocol import digest, require
 from training.loop.sim_evidence import need
 
@@ -22,8 +23,6 @@ MATCH = dict(teams=[None, None], strategies=[], terrain='open', spacing=36, limi
 RESOURCES = ('food', 'wood', 'gold', 'stone')
 # Starting stock of the engine's own opening book, by the digest that a frozen protocol names.
 STOCKS = {'4a198f43079fcc739ce845bba6fbdfda3980a386b6aa1d224290b5c7171bc317': [200, 200, 100, 150]}
-# Snapshot fields that are not part of the header a match is named after.
-PLAYED = ('tape', 'session', 'memory', 'execution', 'branch')
 GROUPS = (('another study, family or source', ('engine', 'family', 'salt', 'source', 'period')),
           ('other controllers', ('players', 'config.strategies')),
           ('another opening', None))
@@ -100,8 +99,7 @@ def compare(found, wanted):
 def check(body, wanted):
     """The snapshot is the natural, undisturbed game of exactly this task."""
     compare(played(body), wanted)
-    header = {k: v for k, v in body.items() if k not in PLAYED}
-    require(digest(header) == body['branch'] and not any(f['forced'] for f in body['tape']),
+    require(identity.match(identity.header(body)) == body['branch'] and not any(f['forced'] for f in body['tape']),
             'not the natural parent game')
 
 

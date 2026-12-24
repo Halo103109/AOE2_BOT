@@ -20,12 +20,14 @@ from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
 from training.loop import archive, comparison, games, league, study
-from training.loop.protocol import digest, encode, fingerprint, load, require, save
+from training.loop.protocol import digest, encode, fingerprint, label as seat_label, load, require, save
 from training.loop.sim_evidence import PUBLIC_RULES, Refused, need
 
-from . import batches, package, replay, schema, tasks
+from . import batches, package, replay, schema, seats, tasks
 
-LEDGER = 'aoe2.referee.collection.v2'
+LEDGER = 'aoe2.referee.collection.v3'
+# Its seat recordings were only known by their digest, and its endings by the displayed result.
+OLDER, UNBOUND = 'aoe2.referee.collection.v2', 'older-ledger-without-seat-check'
 UNREAD = 'sources-not-read'
 MEMBERS = frozenset(('protocol.json.gz', 'ledger.json', 'request.json', 'package'))
 SEALED_PLAN = 'sealed-schedule.json'
@@ -38,7 +40,7 @@ SEALED_PLAN = 'sealed-schedule.json'
 STATES = ('outside', 'missing', 'failed', 'invalid', 'repeated', 'conflict', 'recorded', 'refused', 'verified')
 PLANNED = ('key', 'split', 'family', 'seed', 'case', 'subject', 'opponent', 'seat', 'reverse')
 # What the recorded files alone say about a game, and what only its replay adds.
-SOURCED = ('failures', 'recording', 'match', 'session', 'summary', 'trajectory', 'result')
+SOURCED = ('failures', 'recording', 'match', 'session', 'summary', 'trajectory', 'result', 'seats')
 REPLAYED = ('world', 'opening', 'end_tick', 'ending')
 IDENTITIES = ('match', 'session', 'recording')
 
@@ -60,6 +62,9 @@ class Frozen:
                 'openings differ from the frozen plan')
         self.rules, self.book = (body['profile'][k] for k in ('rules', 'book'))
         need(self.rules == PUBLIC_RULES, 'public_reference_rules_required', 'BLOCKED')
+        # The engine named by the plan decides the version. A v2 study must come from the registered code.
+        self.version = schema.version_for(self.plan.get('engine'))
+        need(schema.PROFILES[self.version].build in (None, self.engine), 'study_of_an_unregistered_producer', 'BLOCKED')
         self.stock = tasks.book_stock(body['book'], self.book)
         self.name = self.plan['name']+'-'+self.id[:16]
 
@@ -119,8 +124,7 @@ def _recorded(folder, job, frozen, settings):
             and summary['artifact'] == folder.name, 'recorded for another plan or build')
     source = settings.get('source', 'sim')
     require(summary['source'] == source, 'wrong source')
-    # The rows of the seats belong to the same stored game, although the referee uses none of them.
-    archive.read(folder/'recording.json.gz', summary['recording'])
+    stored = archive.read(folder/'recording.json.gz', summary['recording'])
     evidence = archive.read(folder/'evidence.json.gz', summary['evidence'])
     snapshot = evidence['snapshot']
     body = snapshot['body']
@@ -129,8 +133,11 @@ def _recorded(folder, job, frozen, settings):
     require(body['branch'] == summary['match'], 'summary of another game')
     require(body['session'] == summary['hash']
             and body['execution'] == digest([evidence['execution'], evidence['jobs']]), 'session or orders differ')
+    # The referee uses no row of the seats, but they must be the rows of this parent and of no other game.
+    found = seats.check(stored, evidence, summary, job, settings)
     return dict(recording=snapshot['sha256'], match=summary['match'], session=body['session'], summary=digest(summary),
-                trajectory=tasks.trajectory(body), result=[summary['status'], summary['winners'], summary['seconds']])
+                trajectory=tasks.trajectory(body), seats=found,
+                result=[summary['status'], summary['winners'], summary['seconds'], summary['ending']])
 
 
 def _look(root, identity, job, frozen, settings):
@@ -246,12 +253,17 @@ def _conflicts(rows):
     return rows
 
 
-def _ending(row, match, label, hz):
+def _ending(row, match, pair, hz):
     """The class and reason of a result, once the replay and the recorded summary tell the same story."""
-    status, winners, seconds = row['result']
+    status, winners, seconds, *cause = row['result']
+    label = pair[min(pair)]
     real = label['evidence']
     require([real['status'], real['winners'], match['end_tick']] == [status, winners, round(seconds*hz)],
             'the recorded summary has another ending than the replay')
+    if cause:       # absent only in an older ledger, which never qualifies
+        require(cause == [real['engine_reason']], 'the recorded summary has another ending than the replay, by cause')
+        require(all(p['outcome'] == seat_label(status, winners, side, cause[0]) for side, p in pair.items()),
+                'a seat was labelled with another ending than the replay')
     return ['decided' if label['outcome'] in ('win', 'loss') else label['outcome'], label['reason']]
 
 
@@ -272,7 +284,8 @@ def _mark(rows, home, frozen, cache, fixture):
                 require((m['match_id'], m['session'], m['seed'], m['engine'], m['intervened'])
                         == (row['match'], row['session'], row['seed'], frozen.engine, False), 'rows of another game')
                 try:
-                    row = dict(row, state='verified', ending=_ending(row, m, head['labels'][0], hz[row['case']]),
+                    pair = {r['perspective']: r for r in head['labels']}
+                    row = dict(row, state='verified', ending=_ending(row, m, pair, hz[row['case']]),
                                **{k: m[k] for k in ('world', 'opening', 'end_tick')})
                 except ValueError as exc:
                     row = dict(row, state='invalid', reason=str(exc))
@@ -324,6 +337,7 @@ def audit(home, *, cache=None, fixture=False):
     """One row per planned game. Reads recordings one at a time, starts no replay and writes nothing."""
     home = Path(home)
     frozen = Frozen.open(home)
+    require(cache is None or cache.version == frozen.version, 'cache of another version')
     rows, partitions, everything = [], [], frozen.planned(fixture)
     for split in schema.SPLITS:
         root, settings = home/'reference'/split, frozen.settings(split, fixture)
@@ -334,24 +348,30 @@ def audit(home, *, cache=None, fixture=False):
     rows = _repeated(rows)
     if cache is not None:
         rows = _mark(rows, home, frozen, cache, fixture)
-    return _seal(dict(schema=LEDGER, study=frozen.id, salt=frozen.salt, engine=frozen.engine, fixture=fixture,
-                      rows=rows, partitions=partitions, heads=_heads(home, frozen), package=None))
+    return _seal(dict(schema=LEDGER, study=frozen.id, salt=frozen.salt, engine=frozen.engine, version=frozen.version,
+                      fixture=fixture, rows=rows, partitions=partitions, heads=_heads(home, frozen), package=None))
 
 
 # --- request, package and their proof ---
+
+def _version(ledger):
+    """The profile entry of a request. A v1 request keeps the form it always had."""
+    return {} if ledger.get('version', 'v1') == 'v1' else dict(version=ledger['version'])
+
 
 def request(home, ledger, states=('recorded', 'refused', 'verified')):
     """The ordinary export request for the listed states, in schedule order."""
     items = [item(home, r) for r in ledger['rows'] if r['state'] in states]
     need(items, 'no_usable_game', 'BLOCKED')
-    return dict(schema=replay.REQUEST, salt=ledger['salt'], fixture=ledger['fixture'], items=items)
+    return dict(schema=replay.REQUEST, salt=ledger['salt'], fixture=ledger['fixture'], items=items, **_version(ledger))
 
 
 def _check_engine(engine, frozen, jobs, timeout):
     """Let the pinned engine fill in every planned configuration before any of them is trusted."""
     each = [dict(j['case']['game'], strategies=[frozen.entries[n]['strategy'] for n in j['actors']]) for j in jobs]
     distinct = list({digest(g): g for g in each}.values())
-    reply = replay.isolated(engine, dict(task='configs', games=distinct, book=frozen.body['book']), timeout=timeout)
+    reply = replay.isolated(engine, dict(task='configs', games=distinct, book=frozen.body['book']), timeout=timeout,
+                            version=frozen.version)
     tasks.confirm_engine(reply, distinct, book=frozen.book, stock=frozen.stock)
 
 
@@ -361,11 +381,12 @@ def collect(home, output, *, engine, cache, fixture=False, partial=False, sealed
     Without `partial` every planned game must be there and pass. A partial collection is for diagnosis.
     It says so in its own ledger and can never qualify.
     """
-    home, output, cache = Path(home).resolve(), Path(output).absolute(), batches.Cache(cache)
+    home, output, cache = Path(home).resolve(), Path(output).absolute(), Path(cache).absolute()
     engine = Path(engine).absolute()
-    need(not any(replay.bridge._under(p, root) for p in (output, cache.root) for root in (home, engine)),
+    need(not any(replay.bridge._under(p, root) for p in (output, cache) for root in (home, engine)),
          'output_inside_input')
     frozen = Frozen.open(home)
+    cache = batches.Cache(cache, frozen.version)
     if sealed_schedule is not None:
         check_sealed_schedule(sealed_schedule, frozen)
     ledger = audit(home, cache=cache, fixture=fixture)
@@ -417,7 +438,7 @@ def _check_request(raw, ledger):
     rows = [r for r in ledger['rows'] if r['state'] == 'verified']
     wanted = dict(schema=replay.REQUEST, salt=ledger['salt'], fixture=ledger['fixture'], items=[
         dict(recording=f'reference/{r["split"]}/games/{r["key"]}/evidence.json.gz', sha256=r['recording'],
-             family=r['family']) for r in rows])
+             family=r['family']) for r in rows], **_version(ledger))
     require(digest(_portable(raw)) == digest(wanted), 'request differs from the verified rows')
 
 
@@ -426,7 +447,8 @@ def _check_package(folder, ledger, frozen):
     package.verify(folder)
     m = package.manifest(folder)
     require(m['package'] == ledger['package'] and m['split_salt'] == frozen.salt
-            and m['engine']['build'] == frozen.engine and (m['purpose'] == 'fixture') == ledger['fixture'],
+            and m['schema'] == schema.PROFILES[frozen.version].package and m['engine']['build'] == frozen.engine
+            and (m['purpose'] == 'fixture') == ledger['fixture'],
             'package of another collection')
     keys = ('family', 'split', 'seed', 'recording', 'session', 'world', 'opening', 'end_tick')
     rows = {r['match']: r for r in ledger['rows'] if r['state'] == 'verified'}
@@ -436,8 +458,7 @@ def _check_package(folder, ledger, frozen):
     labels, hz = package.labels(folder, m), frozen.clocks()
     for x in m['matches']:
         row = rows[x['match_id']]
-        first = labels[x['match_id']][min(labels[x['match_id']])]
-        require(_ending(row, x, first, hz[row['case']]) == row['ending'],
+        require(_ending(row, x, labels[x['match_id']], hz[row['case']]) == row['ending'],
                 'the ledger names another ending than the package')
 
 
@@ -468,7 +489,13 @@ def confirm(folder, study=None):
     names = {p.name for p in folder.iterdir()}
     require(MEMBERS <= names <= MEMBERS | {SEALED_PLAN}, 'unexpected collection members')
     frozen, ledger = Frozen(archive.read(folder/'protocol.json.gz')), load(folder/'ledger.json')
-    require(ledger['schema'] == LEDGER, 'older collection without per-game identities, collect it again')
+    require(ledger['schema'] in (LEDGER, OLDER), 'older collection without per-game identities, collect it again')
+    older = ledger['schema'] == OLDER
+    require(not older or study is None, 'older collection whose seat recordings were never compared, collect it again')
+    require(ledger.get('version', 'v1') == frozen.version and (older or 'version' in ledger),
+            'ledger of another version')
+    require(older or all(len(r['result']) == 4 and r['seats'] for r in ledger['rows'] if r['recording']),
+            'a recorded game without its cause or its checked seats')
     require((ledger['study'], ledger['salt'], ledger['engine']) == (frozen.id, frozen.salt, frozen.engine),
             'ledger of another study')
     planned = [p for p, _ in frozen.planned(ledger['fixture'])]
@@ -485,7 +512,7 @@ def confirm(folder, study=None):
     plan = load(folder/SEALED_PLAN) if SEALED_PLAN in names else None
     if plan is not None:
         check_sealed_schedule(plan, frozen)
-    return dict(ledger, holds=sorted(ledger['holds']+([UNREAD] if study is None else [])), sealed_schedule=plan,
+    return dict(ledger, holds=sorted(ledger['holds']+[UNREAD]*(study is None)+[UNBOUND]*older), sealed_schedule=plan,
                 checked=dict(package=True, sources=study is not None),
                 # Content only, so the same collection in another place is the same proof.
                 proof=dict(study=frozen.id, collection=digest(ledger), schedule=None if plan is None else digest(plan)))
@@ -557,7 +584,8 @@ def sealed_request(home, plan, recordings, seal):
          and fingerprint(seal), 'invalid_host_item')
     for key, row in rows.items():
         need(recordings[key]['identity'] == digest(row['expected']), f'sealed_identity_mismatch/{key[:16]}', 'MISMATCH')
-    raw = dict(schema=replay.REQUEST, salt=frozen.salt, fixture=False, seal=seal, schedule=plan, items=[
+    raw = dict(_version(dict(version=frozen.version)), schema=replay.REQUEST, salt=frozen.salt, fixture=False, seal=seal,
+               schedule=plan, items=[
         dict(recording=recordings[k]['recording'], sha256=recordings[k]['sha256'], family=row['job']['family'], task=k)
         for k, row in rows.items()])
     replay.request(raw, Path.cwd())     # checks partitions, tasks and repeats from the declaration alone

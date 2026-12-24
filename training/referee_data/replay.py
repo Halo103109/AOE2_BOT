@@ -38,13 +38,15 @@ def request(raw, base):
 
     A request is open or sealed as a whole. 'seal' is the id of the study registry that guards test games.
     Real sealed games also carry their frozen 'schedule', and each item names its task in it.
+    'version' names the registered profile of the recordings. Without it they belong to v1.
     """
-    need(type(raw) is dict and set(raw)-{'seal', 'schedule'} == {'schema', 'salt', 'fixture', 'items'}
+    need(type(raw) is dict and set(raw)-{'seal', 'schedule', 'version'} == {'schema', 'salt', 'fixture', 'items'}
          and raw['schema'] == REQUEST
          and fingerprint(raw.get('seal', '0'*64)) and bridge._nonempty(raw['salt'])
          and type(raw['fixture']) is bool, 'invalid_host_request')
     need(type(raw['items']) is list and 1 <= len(raw['items']) <= MAX_ITEMS, 'invalid_host_request')
-    plan = raw.get('schedule')
+    version, plan = raw.get('version', 'v1'), raw.get('schedule')
+    need(version in schema.PROFILES and raw.get('version') != 'v1', 'unknown_profile_version')
     need('schedule' not in raw or ('seal' in raw and not raw['fixture'] and type(plan) is dict), 'invalid_host_request')
     items, known = [], ITEM if plan is None else ITEM | {'task'}
     for item in raw['items']:
@@ -61,8 +63,9 @@ def request(raw, base):
             tasks.assigned(items, plan)
         except (KeyError, TypeError) as exc:
             raise Refused('invalid_sealed_schedule') from exc
-        need(plan['salt'] == raw['salt'], 'sealed_task_mismatch', 'MISMATCH')
-    return dict(raw, items=items, seal=raw.get('seal'), schedule=plan)
+        need(plan['salt'] == raw['salt'] and schema.PROFILES[version].build in (None, plan.get('engine')),
+             'sealed_task_mismatch', 'MISMATCH')
+    return dict(raw, items=items, seal=raw.get('seal'), schedule=plan, version=version)
 
 
 def declared(body):
@@ -242,8 +245,9 @@ def extract(snapshot, *, family, salt, engine, fixture=False, bindings=None):
 
 # --- worker, inside the isolated process ---
 
-def identities():
+def identities(version='v1'):
     """Check what is really imported. Returns the build that every recording must name."""
+    profile = schema.PROFILES[version]
     import sim
     from tools import rl_training_eligibility as rl
     from training.loop import pool
@@ -251,17 +255,20 @@ def identities():
     need(Path(sim.__file__).resolve() == engine/'sim/__init__.py'
          and Path(rl.__file__).resolve() == engine/'tools/rl_training_eligibility.py',
          'verifier_import_collision', 'BLOCKED')
-    need(rl.engine_fingerprint() == bridge.ENGINE_KERNEL, 'verifier_kernel_mismatch', 'BLOCKED')
-    need(sim.Rules.load().fingerprint == bridge.PUBLIC_RULES, 'public_rules_mismatch', 'BLOCKED')
-    return digest(pool.build_id())
+    need(rl.engine_fingerprint() == profile.engine['kernel'], 'verifier_kernel_mismatch', 'BLOCKED')
+    need(sim.Rules.load().fingerprint == profile.rule['fingerprint'], 'public_rules_mismatch', 'BLOCKED')
+    build = pool.build_id()
+    need(profile.sources in (None, build), 'producer_not_registered', 'BLOCKED')
+    return digest(build)
 
 
-def described(contexts, build):
+def described(contexts, build, version='v1'):
     """Manifest identities shared by all games, and the controllers in their fixed contexts."""
     from training.loop.runner import VERSION
+    profile = schema.PROFILES[version]
     seen = {p['controller']['version']: p['controller']['type'] for c in contexts for p in c['players']}
     return dict(
-        engine=dict(schema.V1.engine, build=build), rule=schema.V1.rule,
+        profile=profile, engine=dict(profile.engine, build=build), rule=profile.rule,
         controller=dict(runner=VERSION, versions=[dict(version=v, type=t) for v, t in sorted(seen.items())]))
 
 
@@ -274,7 +281,7 @@ def _is_planned(snapshot, wanted):
 
 
 def _export(body, folder):
-    build = identities()
+    build = identities(body['version'])
     results, planned = [], tasks.scheduled(body['schedule']) if body['schedule'] else {}
     for index, item in enumerate(body['items']):
         try:
@@ -287,7 +294,8 @@ def _export(body, folder):
             raise Refused(f'item_{index}/{exc.reason}', exc.status) from exc
     summary = package.write(folder, results, purpose='fixture' if body['fixture'] else 'data', salt=body['salt'],
                             seal=body['seal'],
-                            **described((f['context'] for r in results for f in r['frames'][:1]), build))
+                            **described((f['context'] for r in results for f in r['frames'][:1]), build,
+                                        body['version']))
     if body['seal'] is not None:
         return dict(summary=summary)    # events and endings of a sealed game stay inside the package
     return dict(summary=summary, events=dict(Counter(e['event'] for r in results for e in r['events'])))
@@ -295,6 +303,7 @@ def _export(body, folder):
 
 def _worker():
     job = json.load(sys.stdin)
+    version = job['version']
     try:
         if job['task'] == 'export':
             reply = dict(ok=_export(job['request'], Path(job['folder'])))
@@ -302,14 +311,14 @@ def _worker():
             from . import batches
             reply = dict(ok=batches.replay_batch(job))
         elif job['task'] == 'configs':
-            identities()
+            identities(version)
             reply = dict(ok=tasks.engine_forms(job['games'], job['book']))
         elif job['task'] == 'pilot':
             from . import pilot
-            reply = dict(ok=pilot.record(Path(job['folder']), identities()))
+            reply = dict(ok=pilot.record(Path(job['folder']), identities(version), version=version))
         else:
             from . import acceptance
-            reply = dict(ok=acceptance.record(Path(job['folder']), identities(), long=job['long']))
+            reply = dict(ok=acceptance.record(Path(job['folder']), identities(version), long=job['long']))
     except Refused as exc:
         reply = dict(refused=[exc.reason, exc.status])
     except ValueError as exc:
@@ -321,17 +330,24 @@ BOOT = ('import sys; engine, bot = sys.argv[1:3]; sys.path[:0] = [engine, bot]; 
         'from training.referee_data import replay; replay._worker()')
 
 
-def isolated(engine, job, *, timeout):
+def checkout(engine, version='v1'):
+    """The pristine clone of exactly the revision that this profile version names."""
+    pin = schema.PROFILES[version].engine
+    return bridge._engine(Path(engine), pin['revision'], pin['tree'])
+
+
+def isolated(engine, job, *, timeout, version='v1'):
     """Run one job against the verified checkout and nothing else on the import path."""
-    root = bridge._engine(Path(engine))
+    root = checkout(engine, version)
     done = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', BOOT, str(root), str(bridge.PROJECT)],
-                          cwd=root, input=encode(job), capture_output=True, timeout=timeout, check=False)
+                          cwd=root, input=encode(dict(job, version=version)), capture_output=True, timeout=timeout,
+                          check=False)
     if done.returncode:
         raise Refused('worker_failed: '+done.stderr.decode('utf8', 'replace')[-1500:], 'BLOCKED')
     reply = json.loads(done.stdout)
     if 'refused' in reply:
         raise Refused(*reply['refused'])
-    bridge._engine(root)
+    checkout(root, version)
     return reply['ok']
 
 
@@ -350,10 +366,12 @@ def export(engine, raw, output, *, base=None, timeout=7200, registry=None, cache
         need(not bridge._under(output, Path(engine).absolute()), 'output_inside_engine')
         folder = package.staging(output)
         if cache is None:
-            result = isolated(engine, dict(task='export', request=body, folder=str(folder)), timeout=timeout)
+            result = isolated(engine, dict(task='export', request=body, folder=str(folder)), timeout=timeout,
+                              version=body['version'])
         else:
             from . import batches
-            result = batches.export(engine, body, folder, batches.Cache(cache), timeout=timeout, **options)
+            result = batches.export(engine, body, folder, batches.Cache(cache, body['version']), timeout=timeout,
+                                    **options)
         # The parent reads the files again itself instead of trusting the worker's summary.
         require(package.verify(folder, staged=True) == result['summary'], 'package changed after the export')
         package.publish(folder, output)

@@ -8,6 +8,10 @@ record() runs inside the isolated worker and steps the simulator through each st
 stage: recorded games, value, imitation and Q data. run() then collects the same parent games for the
 referee and damages copies of the result. Four-minute games end on the clock, so this proves the path
 and supplies no supervision.
+
+`joint` is the same single study for profile v2, on AOE2_sim a4d23fc2 and with written-out rules and
+openings in their authored key order. Its first training game is also played again by the official
+replay with every Q fork, before the referee reads the very same recording.
 """
 from __future__ import annotations
 
@@ -26,6 +30,9 @@ BATCH = 5
 # Frozen before any recording. Opponents are never chosen by looking at which games came out different.
 PLANS = dict(single=dict(name='referee-pilot-single', salt='referee-pilot-single-v1', first_seed=9600, known=['pressure']),
              repeated=dict(name='referee-pilot', salt='referee-pilot-v1', first_seed=9400))
+JOINT = dict(joint=dict(name='referee-pilot-joint', salt='referee-pilot-joint-v1', first_seed=9800,
+                        known=['pressure']))
+STUDIES = dict(v1=PLANS, v2=JOINT)
 # Real, legal games of another configuration, filed under a planned calibration game.
 OTHER_STOCK = [740, 320, 200, 100]
 
@@ -33,7 +40,10 @@ OTHER_STOCK = [740, 320, 200, 100]
 def plan(which='single'):
     from training.loop import study
     p = study.load_plan()
-    p.update(PLANS[which])
+    p.update({**PLANS, **JOINT}[which])
+    if which in JOINT:
+        pin = schema.PIN_V2
+        p.update(engine=dict(pin), profile=dict(rules=pin['rules'], book=pin['openings']))
     p['cases'] = [dict(name='open-duel', lineup=['@', '?'], game=dict(
         teams=[1, 2], terrain='open', interval=3, hz=2, limit_s=240))]
     p['settings'].update(economy_s=120, probes=[60], alternatives=3)
@@ -59,13 +69,30 @@ def _variant(folder, home, pool, **changes):
     archive.write(folder/'summary.json.gz', summary)
 
 
-def record(folder, build):
-    """Play the open reference partitions of both studies, each stopped once after its first training opening."""
+def written_out():
+    """The public rules and openings as the engine writes them, not in sorted order."""
+    from sim.match import openings
+    from sim.rules import Rules
+    out = dict(rules=Rules.load().export(), book=json.loads(json.dumps(openings())))
+    require(all(json.dumps(v) != json.dumps(v, sort_keys=True) for v in out.values()), 'the profile is sorted already')
+    return out
+
+
+def _proved(run, frozen):
+    """The official replay of the first training game from disk, with every Q fork."""
+    from training.loop import proof
+    root = run.home/'reference'/'train'
+    summary = archive.read(root/'results.json.gz')[0]
+    return proof.prove(root, frozen.pool(), summary, branches=True, options=proof.planned_options(run, 'train'))
+
+
+def record(folder, build, *, version='v1'):
+    """Play the open reference partitions of the studies, each stopped once after its first training opening."""
     from training.loop.experiment import Experiment
     from training.loop.study import Study
     out = {}
-    for which in PLANS:
-        frozen = Study(plan(which))
+    for which in STUDIES[version]:
+        frozen = Study(plan(which), **(written_out() if which in JOINT else {}))
         require(frozen.engine == build, 'the study runs on another build')
         seen = []
         run = Experiment(frozen, folder/which, progress=seen.append)
@@ -73,7 +100,9 @@ def record(folder, build):
         run.reference()
         out[which] = dict(home=str(run.home), first=first, played=sum(not r['cached'] for r in seen),
                           resumed=sum(r['cached'] for r in seen))
-        if which == 'single':
+        if which in JOINT:
+            out[which]['proof'] = _proved(run, frozen)
+        if which != 'repeated':
             _variant(folder/'other-stock', run.home, frozen.pool(), stock=OTHER_STOCK)
             _variant(folder/'same-stock', run.home, frozen.pool(), stock=collection.Frozen.open(run.home).stock)
     return out
@@ -101,6 +130,23 @@ def _exchange(home, variant):
     results = archive.read(root/'results.json.gz')
     _replace(root/'results.json.gz', [summary if s['artifact'] == summary['artifact'] else s for s in results])
     return summary['artifact']
+
+
+def exchange_seats(home):
+    """Give two mirrored games each other's seat recording, with every digest made to fit."""
+    root = home/'reference'/'train'
+    results = archive.read(root/'results.json.gz')
+    pair = [s for s in results if s['job']['family'] == results[0]['job']['family']][:2]
+    folders = [root/'games'/s['artifact'] for s in pair]
+    data = [(f/'recording.json.gz').read_bytes() for f in folders]
+    changed = {}
+    for i, (s, f) in enumerate(zip(pair, folders)):
+        (f/'recording.json.gz').chmod(0o644)
+        (f/'recording.json.gz').write_bytes(data[1-i])
+        changed[s['artifact']] = dict(s, recording=pair[1-i]['recording'])
+        _replace(f/'summary.json.gz', changed[s['artifact']])
+    _replace(root/'results.json.gz', [changed.get(s['artifact'], s) for s in results])
+    return list(changed)
 
 
 def relabel(folder):
@@ -230,15 +276,40 @@ def _check_repeated(output, made, options, report):
                    lambda: collection.collect(home, output/'repeated-collected', partial=True, **options))
 
 
-def run(engine, output, *, timeout=7200):
+def _check_joint(engine, output, home, made, ledger, report, timeout):
+    """One recorded parent serves the seats, their real Q forks and the referee, and nothing else passes for it."""
+    facts, rows = made['proof'], {r['match']: r for r in ledger['rows']}
+    row = rows.get(facts['match'])
+    report.check('the official replay proves the parent and every Q fork', facts['branches'] and facts['forks'] > 0
+                 and facts['probes'] > 0, facts)
+    report.check('the referee read that same recording', row is not None and row['seats']['q']['forks'] == facts['forks']
+                 and (row['recording'], row['summary'], row['state']) == (facts['snapshot'], facts['summary'], 'verified'), row)
+    report.check('a clock ending stays unresolved for both sides', all(
+        r['ending'][0] == 'unresolved' and not r['seats']['natural']
+        for r in ledger['rows'] if r['state'] == 'verified'))
+    copy = output/'exchanged-seats'/home.name
+    shutil.copytree(home, copy)
+    keys = exchange_seats(copy)
+    found = [_state(copy, k) for k in keys]
+    report.check('exchanged seat recordings of two mirrors are refused', all(
+        r['state'] == 'invalid' and 'of another game' in r['reason'] for r in found), [r['reason'] for r in found])
+    report.refused('exchanged seat recordings contradict the proof', 'sources do not support the ledger',
+                   lambda: collection.confirm(output/'collected', copy))
+    raw = {k: v for k, v in collection.request(home, ledger).items() if k != 'version'}
+    old = replay.export(engine, raw, output/'as-v1', base=home, timeout=timeout)
+    report.check('the older profile does not accept this engine', old['status'] == 'BLOCKED'
+                 and old['reason'] == 'verifier_revision_mismatch', old)
+
+
+def run(engine, output, *, timeout=7200, version='v1'):
     """Record, stop, continue, compare, damage. PASSED only if every check held."""
     engine, output = Path(engine).absolute(), Path(output).absolute()
     require(not output.exists() and not replay.bridge._under(output, engine), 'need a new folder outside the engine')
     output.mkdir(parents=True)
     report = Report()
     check, refused = report.check, report.refused
-    both = replay.isolated(engine, dict(task='pilot', folder=str(output)), timeout=timeout)
-    made = both['single']
+    both = replay.isolated(engine, dict(task='pilot', folder=str(output)), timeout=timeout, version=version)
+    made = both['single' if version == 'v1' else 'joint']
     home, cache = Path(made['home']), output/'cache'
     check('recording continued after a stop', made['resumed'] == made['first'] > 0, made)
     before = _tree(home.parent)
@@ -250,7 +321,7 @@ def run(engine, output, *, timeout=7200):
     refused('collection stops at its limit', 'cache_limit_reached',
             lambda: collection.collect(home, output/'collected', max_cache_bytes=1, **options))
     check('a stop publishes nothing', not (output/'collected').exists())
-    kept = collection.audit(home, cache=batches.Cache(cache))
+    kept = collection.audit(home, cache=batches.Cache(cache, version))
     done = sum(c['states']['verified'] for c in kept['counts'].values())
     check('finished games survive the stop', done == BATCH, done)
     result = collection.collect(home, output/'collected', **options)
@@ -284,5 +355,8 @@ def run(engine, output, *, timeout=7200):
     _check_configurations(output, home, report)
     _check_proof(output, home, report)
     _check_sealed(home, report)
-    _check_repeated(output, both['repeated'], options, report)
+    if version == 'v1':
+        _check_repeated(output, both['repeated'], options, report)
+    else:
+        _check_joint(engine, output, home, made, ledger, report, timeout)
     return dict(status='PASSED' if all(c['ok'] for c in report.checks) else 'FAILED', checks=report.checks, report=result)

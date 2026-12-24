@@ -31,6 +31,7 @@ MATCH_KEYS = frozenset(('match_id', 'family', 'split', 'seed', 'source', 'record
                         'engine', 'intervened', 'frames', 'frame_weight', 'missed_minutes', 'end_tick'))
 FILE_KEYS = frozenset(('name', 'records', 'bytes', 'sha256', 'content_sha256'))
 PURPOSES = ('data', 'fixture')
+REGISTERED = tuple(schema.PROFILES.values())
 PARTIAL = '.partial-'
 
 
@@ -91,7 +92,8 @@ def store_rows(path, rows):
                 content_sha256=plain.hexdigest())
 
 
-def write(folder, results, *, purpose, salt, engine, rule, controller, seal=None):
+def write(folder, results, *, purpose, salt, engine, rule, controller, seal=None,
+          profile=schema.V1):
     """Fill an empty staging folder from replay results. The caller publishes it afterwards."""
     folder = Path(folder)
     require(folder.is_dir() and not any(folder.iterdir()), 'staging folder is not empty')
@@ -104,10 +106,10 @@ def write(folder, results, *, purpose, salt, engine, rule, controller, seal=None
     files = {name: dict(name=FILES[name], **store_rows(folder/FILES[name], (row for r in results for row in r[name])))
              for name in FILES}
     families = sorted({(m['family'], m['split']) for m in matches})
-    body = dict(schema=schema.SCHEMA, feature_schema=schema.FEATURE_SCHEMA,
-                input_schema=schema.INPUT_SCHEMA, feature_names=list(schema.FEATURE_NAMES),
-                feature_units=schema.UNITS, windows_s=list(schema.WINDOWS_S), grid_size=schema.GRID,
-                grid_channels=list(schema.GRID_CHANNELS), grid_layout=list(schema.GRID_LAYOUT),
+    body = dict(schema=profile.package, feature_schema=profile.feature_schema,
+                input_schema=schema.INPUT_SCHEMA, feature_names=list(profile.names),
+                feature_units=profile.units, windows_s=list(schema.WINDOWS_S), grid_size=schema.GRID,
+                grid_channels=list(profile.channels), grid_layout=list(schema.GRID_LAYOUT),
                 purpose=purpose, seal=seal, split_salt=salt, engine=engine, rule=rule, controller=controller,
                 producer=producer(), families=[dict(family=f, split=s) for f, s in families],
                 matches=matches, files=files)
@@ -141,6 +143,7 @@ def _check_source(m, profile):
     engine, made = m['engine'], m['producer']
     require(isinstance(engine, dict) and fingerprint(engine.get('build'))
             and engine == dict(profile.engine, build=engine['build']), 'another engine than the registered one')
+    require(profile.build in (None, engine['build']), 'games of a producer that is not registered')
     require(m['rule'] == profile.rule, 'other rules than the registered ones')
     require(isinstance(made, dict) and set(made) == {'module', 'files'} and made['module'] == profile.producer
             and isinstance(made['files'], dict) and made['files'] and all(map(fingerprint, made['files'].values())),
@@ -149,7 +152,7 @@ def _check_source(m, profile):
     require(all(r['engine'] == engine['build'] for r in m['matches']), 'match recorded on another engine build')
 
 
-def manifest(folder, *, purposes=PURPOSES, profiles=(schema.V1,)):
+def manifest(folder, *, purposes=PURPOSES, profiles=REGISTERED):
     """The checked manifest alone. It opens no row file and proves nothing about them yet."""
     folder = Path(folder)
     require(folder.is_dir() and {p.name for p in folder.iterdir()} == {MANIFEST, *FILES.values()}
@@ -157,7 +160,7 @@ def manifest(folder, *, purposes=PURPOSES, profiles=(schema.V1,)):
     m = _parse((folder/MANIFEST).read_bytes())
     require(isinstance(m, dict) and set(m) == MANIFEST_KEYS, 'unknown manifest field')
     require(m['package'] == digest({k: v for k, v in m.items() if k != 'package'}), 'manifest digest mismatch')
-    require(m['schema'] == schema.SCHEMA, 'unknown package schema')
+    require(m['schema'] in {p.package for p in profiles}, 'unknown package schema')
     require(m['purpose'] in PURPOSES, 'unknown package purpose')
     require(m['purpose'] in purposes, f'a {m["purpose"]} package is not accepted here')
     profile = profile_of(m, profiles)
@@ -184,8 +187,8 @@ def manifest(folder, *, purposes=PURPOSES, profiles=(schema.V1,)):
     return m
 
 
-def profile_of(m, profiles=(schema.V1,)):
-    found = [p for p in profiles if p.feature_schema == m['feature_schema']]
+def profile_of(m, profiles=REGISTERED):
+    found = [p for p in profiles if (p.package, p.feature_schema) == (m['schema'], m['feature_schema'])]
     require(found, 'unregistered feature schema')
     return found[0]
 
@@ -256,7 +259,7 @@ def verify(folder, *, staged=False):
     m = manifest(folder)
     require(staged or m['seal'] is None, 'sealed package: its rows stay closed')
     ends = labels(folder, m)
-    count = sum(1 for _ in frames(folder, m, ends))
+    count = sum(1 for _ in frames(folder, m, ends, profile_of(m)))
     known = set(ends)
     for row in rows(folder, 'events', m['files']['events']):
         require(row['match_id'] in known and row['event'] in schema.EVENTS
@@ -276,7 +279,8 @@ def verify(folder, *, staged=False):
 def compatible(folders):
     """Several packages used together must still be one clean partition of one experiment."""
     found = [manifest(f) for f in folders]
-    require(found and len({digest([m[k] for k in ('feature_schema', 'purpose', 'split_salt', 'engine', 'rule')])
+    require(found and len({digest([m[k] for k in ('schema', 'feature_schema', 'purpose', 'split_salt', 'engine',
+                                                          'rule')])
                            for m in found}) == 1, 'packages from different experiments')
     check_matches([r for m in found for r in m['matches']], found[0]['split_salt'])
     return dict(packages=[m['package'] for m in found], matches=sum(len(m['matches']) for m in found))

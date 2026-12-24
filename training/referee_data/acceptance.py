@@ -111,10 +111,10 @@ def record(folder, build, *, long):
     return facts
 
 
-def _request(games, *, fixture, seal=None):
+def _request(games, *, fixture, seal=None, version='v1'):
     return dict(schema=replay.REQUEST, salt=SALT, fixture=fixture, items=[
         dict(recording=f'{g["name"]}.json', sha256=g['sha256'], family=g['family']) for g in games],
-        **({} if seal is None else dict(seal=seal)))
+        **({} if seal is None else dict(seal=seal)), **({} if version == 'v1' else dict(version=version)))
 
 
 def _read(folder):
@@ -157,7 +157,7 @@ def check_scenes(found, by_name, check):
     check('stock is explained by its sources', paid == 1000 and stock[0] == 900+stock[1]-stock[2], [paid, *stock])
 
 
-def run(engine, output, *, long=False, timeout=7200):
+def run(engine, output, *, long=False, timeout=7200, version='v1'):
     """Everything in one call. Returns a report whose status is PASSED only if every check held."""
     output = Path(output).absolute()
     require(not output.exists(), 'the output already exists')
@@ -171,15 +171,19 @@ def run(engine, output, *, long=False, timeout=7200):
 
     def export(name, raw):
         return replay.export(engine, raw, output/name, base=recordings, timeout=timeout)
-    recorded = replay.isolated(engine, dict(task='record', folder=str(recordings), long=long), timeout=timeout)
+
+    def wanted(games, **options):
+        return _request(games, version=version, **options)
+    recorded = replay.isolated(engine, dict(task='record', folder=str(recordings), long=long), timeout=timeout,
+                               version=version)
     hidden = [g for g in recorded if partition(g['family'], SALT) == schema.SEALED]
     games = [g for g in recorded if g not in hidden]
     by_name = {g['name']: g for g in games}
     reports, found = {}, {}
     for name, fixture in (('data', False), ('fixture', True)):
         chosen = [g for g in games if g['fixture'] == fixture]
-        reports[name] = export(name, _request(chosen, fixture=fixture))
-        again = export(name+'-again', _request(chosen, fixture=fixture))
+        reports[name] = export(name, wanted(chosen, fixture=fixture))
+        again = export(name+'-again', wanted(chosen, fixture=fixture))
         ok = reports[name]['status'] == again['status'] == 'EXPORTED'
         check(f'{name} exported', ok, None if ok else [reports[name], again])
         if not ok:
@@ -201,7 +205,7 @@ def run(engine, output, *, long=False, timeout=7200):
         check(f'{a}: mirror has the same opening', openings[by_name[a]['match_id']] == openings[by_name[b]['match_id']])
     check_scenes(found, by_name, check)
     study = registry.create(output/'registry')
-    request = _request(hidden, fixture=True, seal=study.id)
+    request = wanted(hidden, fixture=True, seal=study.id)
     reports['sealed'], again = export('sealed', request), export('sealed-again', request)
     ok = reports['sealed']['status'] == again['status'] == 'EXPORTED'
     check('sealed scene exported alone', ok and package.manifest(output/'sealed')['seal'] == study.id
@@ -221,20 +225,20 @@ def run(engine, output, *, long=False, timeout=7200):
     one = [by_name['raid']]
     sealed_family = next(f'opening-{n}' for n in range(9100, 9999) if partition(f'opening-{n}', SALT) == 'test')
     # The sealed request names a file that does not exist. The refusal must come before any access.
-    refused('sealed partition stays closed', dict(_request(one, fixture=True), items=[
+    refused('sealed partition stays closed', dict(wanted(one, fixture=True), items=[
         dict(recording='absent.json', sha256='0'*64, family=sealed_family)]), 'sealed_test_partition')
-    refused('real test games need a receipt', dict(_request(one, fixture=False, seal=study.id), items=[
+    refused('real test games need a receipt', dict(wanted(one, fixture=False, seal=study.id), items=[
         dict(recording='absent.json', sha256='0'*64, family=sealed_family)]), 'sealed_test_partition')
-    refused('wrong digest', dict(_request(one, fixture=True), items=[
-        dict(_request(one, fixture=True)['items'][0], sha256='0'*64)]), 'recording_digest_mismatch')
-    refused('relabelled family', dict(_request(one, fixture=True), items=[
-        dict(_request(one, fixture=True)['items'][0], family=by_name['growth']['family'])]), 'family_or_salt_mismatch')
-    refused('fixture is not data', _request(one, fixture=False), 'wrong_source')
+    refused('wrong digest', dict(wanted(one, fixture=True), items=[
+        dict(wanted(one, fixture=True)['items'][0], sha256='0'*64)]), 'recording_digest_mismatch')
+    refused('relabelled family', dict(wanted(one, fixture=True), items=[
+        dict(wanted(one, fixture=True)['items'][0], family=by_name['growth']['family'])]), 'family_or_salt_mismatch')
+    refused('fixture is not data', wanted(one, fixture=False), 'wrong_source')
     body = json.loads((recordings/'raid.json').read_bytes())['body']
     body['tape'][0]['frame'] = '0'*64
     altered = sealed(body)
     (recordings/'altered.json').write_bytes(encode(altered))
-    refused('resealed change', dict(_request(one, fixture=True), items=[
+    refused('resealed change', dict(wanted(one, fixture=True), items=[
         dict(recording='altered.json', sha256=altered['sha256'], family=by_name['raid']['family'])]), 'replay_diverged')
     return dict(status='PASSED' if all(c['ok'] for c in checks) else 'FAILED', checks=checks, reports=reports,
                 games=[{k: g[k] for k in ('name', 'match_id', 'end_tick')} for g in games])

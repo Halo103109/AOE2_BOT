@@ -578,7 +578,8 @@ class ManifestTests(Folder):
         refuse('registered schema', lambda m: m['grid_channels'].reverse())
         refuse('registered schema', lambda m: m['feature_units'].update({'stock.food': 'hp'}))
         refuse('unregistered feature schema', lambda m: m.update(feature_schema='aoe2.referee.features.v1/'+'0'*64))
-        refuse('unknown package schema', lambda m: m.update(schema='aoe2.referee.v2'))
+        refuse('unknown package schema', lambda m: m.update(schema='aoe2.referee.v3'))
+        refuse('another engine', lambda m: m.update(schema='aoe2.referee.v2'))      # v2 is another engine
         refuse('input schema', lambda m: m.update(input_schema='other'))
         refuse('input schema', lambda m: m.update(grid_layout=['channel', 'column_x', 'row_y']))
         refuse('unknown manifest field', lambda m: m.update(collector=1))
@@ -749,7 +750,7 @@ class SealTests(Folder):
             return dict(proof=dict(study=digest('s'), collection=digest('c'), schedule=digest(plan)), tasks=sorted(
                 [g['match']['recording'], row['task']] for g, row in zip(games, plan['jobs'])))
 
-        def worker(engine, job, *, timeout):
+        def worker(engine, job, *, timeout, version):
             return dict(summary=package.write(job['folder'], [one], **META, seal=job['request']['seal']))
 
         def attempt(request, root=study.root):
@@ -799,7 +800,7 @@ class RequestTests(Folder):
             self.assertEqual(list(self.root.iterdir()), [])
 
     def test_the_parent_publishes_only_what_it_verified(self):
-        def worker(engine, job, *, timeout):
+        def worker(engine, job, *, timeout, version):
             return dict(summary=package.write(job['folder'], [game('a', family('train'), 'train')], **META), events={})
         with patch.object(replay, 'isolated', side_effect=worker):
             report = replay.export('engine', self.raw(family('train')), self.root/'out', base=self.root)
@@ -891,7 +892,7 @@ class RequestTests(Folder):
 
 class AcceptanceWiringTests(Folder):
     """acceptance.run with invented games in place of the engine. The real one runs on Dot."""
-    def worker(self, engine, job, *, timeout):
+    def worker(self, engine, job, *, timeout, version):
         folder = Path(job['folder'])
         if job['task'] == 'record':
             facts = []

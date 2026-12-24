@@ -16,12 +16,15 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
-from tests.loop_cases import SIM
+from tests.loop_cases import SIM, executed
 from tests.test_referee_export import ENDINGS, Folder, game
 from tools import referee_export as cli, referee_value as value_cli
-from training.loop import archive, experiment, games, study
+from training.loop import archive, comparison, experiment, games, identity, study
+from training.loop.branches import attempt_record, execution_group
+from training.loop.data import BASE
 from training.loop.pool import builtin
-from training.loop.protocol import digest, encode, load, outcome, sealed
+from training.loop.protocol import digest, encode, label, load, sealed
+from training.loop.rewards import terminal
 from training.loop.runner import Runner
 from training.loop.splits import partition
 from training.referee_data import batches, collection, package, pilot, registry, replay, schema, tasks
@@ -29,7 +32,8 @@ from training.referee_value import handoff, study as referee
 
 BUILD, BOOK = digest('build'), dict(schema='hand-written', stock=[200, 200, 100, 150])
 RULES = dict(schema='hand-written rules')
-PILOT_CHECKS, HANDOFF_CHECKS = 39, 14
+PILOT_CHECKS, JOINT_CHECKS, HANDOFF_CHECKS = 39, 40, 14
+TICKS, STEP, PERIOD, HZ = 246, 6, 30, 2      # every hand-written game
 FILES = (package.MANIFEST, *package.FILES.values())
 
 
@@ -48,7 +52,22 @@ def protocol(p=None, **changes):
                 **changes)
 
 
-def snapshot(frozen, job, source='sim', forced=(), game=(), course=None, top=(), **changes):
+def decided(body, menu):
+    """Both seats' decisions every 15 seconds, each with the given number of legal actions."""
+    out, spec = [], json.loads(body['specification'])
+    for tick in range(0, TICKS, PERIOD):
+        for seat in sorted(map(int, body['players'])):
+            counter = tick//PERIOD
+            out.append(dict(
+                id=digest([body['branch'], seat, tick, counter]), tick=tick, hz=HZ, counter=counter, seat=seat,
+                x=[tick/TICKS, seat/2, 1.], state=dict(choices=list(range(menu)), seat=seat, tick=tick),
+                mask=[k < menu for k in range(3)], expert=0, suggested=0, action=0, forced=False, match=body['branch'],
+                family=body['family'], seed=spec['seed'], source=body['source'],
+                split=partition(body['family'], body['salt'])))
+    return out
+
+
+def snapshot(frozen, job, source='sim', forced=(), game=(), course=None, top=(), menu=1, **changes):
     """The stored form of one parent game, without playing it.
 
     game changes match settings and top the settings beside them. course names the physical course of the
@@ -61,22 +80,77 @@ def snapshot(frozen, job, source='sim', forced=(), game=(), course=None, top=(),
     header = dict(dict(version='v', action_schema='a', observation='o', structured='s', engine=frozen.engine,
                        specification=json.dumps(spec), family=job['family'], salt=frozen.salt, period=15, source=source,
                        players={str(k): a['controller'] for k, a in enumerate(actors, 1)}), **changes)
+    rows = decided(dict(header, branch=digest(header)), menu)
     return sealed(dict(header, memory='', tape=[
-        dict(ticks=6, forced=dict(forced), frame=digest([course or header, i]), decisions='') for i in range(41)],
+        dict(ticks=STEP, forced=dict(forced), frame=digest([course or header, at]),
+             decisions=digest([r for r in rows if r['tick'] == at])) for at in range(0, TICKS, STEP)],
                        session=digest([header, 's']), execution=digest([[], []]), branch=digest(header)))
+
+
+def forked(summary, snap, decision, tick=120):
+    """One Q start whose two arms buy something else and end differently, with its probe."""
+    group, start = [], digest([snap['sha256'], tick])
+    for action, target in enumerate(('win', 'loss')):
+        match = digest([summary['match'], tick, [[decision['seat'], action]]])
+        row = dict(start=start, tick=tick, seat=decision['seat'], family=decision['family'], seed=decision['seed'],
+                   parent=summary['match'], match=match, split=decision['split'],
+                   source='sim-branch' if summary['source'] == 'sim' else summary['source'], action=action, target=target,
+                   score=terminal(target), **{k: decision[k] for k in ('x', 'state', 'mask', 'expert', 'suggested')},
+                   stop=tick+PERIOD, decision=digest([match, decision['seat'], tick, decision['counter']]),
+                   continuation=identity.match(identity.header(snap['body'])), order_digest=digest(['order', action]),
+                   final=digest([match, 'end']))
+        group.append(dict(row, execution=executed(row)))
+    return group, dict(requested=tick//HZ, tick=tick, choices=[0, 1], status='branched', trigger='clock', start=start,
+                       tape_frames=tick//STEP, execution=execution_group(group, tick),
+                       comparison=comparison.compare(group), attempts=digest([attempt_record(r) for r in group]))
+
+
+def seat_data(summary, snap, rows, seat, planned, branches):
+    """What games.play hands to the seats of this game."""
+    body, mine = snap['body'], [r for r in rows if r['seat'] == seat]
+    config, target = digest(body['players'][str(seat)]), summary['subject']['target']
+    audit = dict(match=summary['match'], seat=seat, family=body['family'], seed=summary['job']['seed'],
+                 split=summary['job']['split'], source=body['source'], target=target, ending=summary['ending'],
+                 count=len(mine), continuation=identity.match(identity.header(body)), stop=TICKS,
+                 receipt=snap['sha256'], controller=config)
+    base = [dict({k: r[k] for k in BASE}, id=r['id'], target=target) for r in mine]
+    out = dict(value=[[base, audit]], q=branches, clone=[[
+        [dict(b, expert=r['action'], teacher=config) for b, r in zip(base, mine)], dict(audit, teacher=config)]])
+    return {k: out[k] for k in planned}
+
+
+def joined(p=None, **changes):
+    """The protocol of a study on the engine and producer that profile v2 registers."""
+    pin = schema.PIN_V2
+    p = dict(p or plan(), engine=dict(pin), profile=dict(rules=pin['rules'], book=pin['openings']))
+    return protocol(p, **{'engine': schema.V2.build, **changes})
 
 
 def record(root, frozen, identity, job, snap=None, source='sim', end='win'):
     """Publish one game as archive._execute does. Returns its summary."""
     status, winners = ENDINGS[end][:2]
     snap = snap or snapshot(frozen, job, source)
-    evidence = dict(snapshot=snap, execution=[], jobs=[], decisions=[], branches=[], probes=[])
-    folder = root/'games'/identity['key']
+    menu = len(snap['body']['tape']) and next(
+        n for n in (1, 2) if digest([r for r in decided(snap['body'], n) if not r['tick']])
+        == snap['body']['tape'][0]['decisions'])
+    rows, planned = decided(snap['body'], menu), frozen.settings(job['split'], source == 'synthetic')['tasks']
+    cause = ENDINGS[end][2]
     summary = dict(job=job, pool=frozen.pool, engine=frozen.engine, source=source, match=snap['body']['branch'],
-                   hash=snap['body']['session'], seconds=123.0, status=status, winners=winners, probes=[],
-                   **{k: dict(target=outcome(status, winners, job[s])) for k, s in (('subject', 'seat'), ('opponent', 'against'))},
-                   evidence=archive.write(folder/'evidence.json.gz', evidence), artifact=identity['key'],
-                   recording=archive.write(folder/'recording.json.gz', dict(value=[])))
+                   hash=snap['body']['session'], seconds=TICKS/HZ, status=status, winners=winners, ending=cause,
+                   **{k: dict(target=label(status, winners, job[s], cause))
+                      for k, s in (('subject', 'seat'), ('opponent', 'against'))}, artifact=identity['key'])
+    branches, probes = [], []
+    if 'q' in planned:
+        at = next(r for r in rows if (r['tick'], r['seat']) == (120, job['seat']))
+        if menu > 1:
+            group, probe = forked(summary, snap, at)
+            branches, probes = [group], [probe]
+        else:
+            probes = [dict(requested=60, tick=120, choices=[0], status='no-alternative', trigger='clock')]
+    folder = root/'games'/identity['key']
+    evidence = dict(snapshot=snap, execution=[], jobs=[], decisions=rows, branches=branches, probes=probes)
+    summary.update(probes=probes, evidence=archive.write(folder/'evidence.json.gz', evidence), recording=archive.write(
+        folder/'recording.json.gz', seat_data(summary, snap, rows, job['seat'], planned, branches)))
     archive.write(folder/'summary.json.gz', summary)
     return summary
 
@@ -98,8 +172,8 @@ def finish(home, frozen, split, summaries, fixture=False):
 def measured(raw, family, salt, source, end):
     """Rows a replay of this recording would give, from the hand-written World."""
     body = json.loads(raw)['body']
-    header = {k: v for k, v in body.items() if k not in tasks.PLAYED}
-    return encode(game(header, family, partition(family, salt), end=end, source=source,
+    header = identity.header(body)
+    return encode(game(header, family, partition(family, salt), end=end, source=source, engine=body['engine'],
                        recording=json.loads(raw)['sha256']))
 
 
@@ -122,7 +196,8 @@ class Worker:
                 row['world'] = self.worlds[snap['sha256']]
         return found
 
-    def isolated(self, engine, job, *, timeout):
+    def isolated(self, engine, job, *, timeout, version='v1'):
+        job = dict(job, version=version)
         if job['task'] == 'configs':    # as the engine fills in its own defaults
             return json.loads(encode(dict(book=digest(BOOK), stock=BOOK['stock'],
                                           games=[{**tasks.MATCH, **self.defaults, **g} for g in job['games']])))
@@ -139,9 +214,9 @@ class Case(Folder):
         super().setUp()
         self.worker = Worker()
         for name, new in (('isolated', self.worker.isolated), ('extract', self.worker.extract),
-                          ('identities', lambda: BUILD)):
+                          ('identities', lambda version: schema.PROFILES[version].build or BUILD)):
             self.enterContext(patch.object(replay, name, new))
-        self.enterContext(patch.object(replay.bridge, '_engine', lambda root: root))
+        self.enterContext(patch.object(replay.bridge, '_engine', lambda root, *pin: root))
         self.enterContext(patch.object(collection, 'PUBLIC_RULES', digest(RULES)))
         self.home = self.study()
         self.frozen = collection.Frozen.open(self.home)
@@ -590,6 +665,9 @@ class ProofTests(Case):
                 ('another study', lambda v: v.update(study='0'*64)),
                 ('request differs from the verified rows', lambda v: row(v).update(recording='0'*64)),
                 ('package games differ', lambda v: row(v).update(world='0'*64)),
+                ('without its cause', lambda v: row(v).update(result=row(v)['result'][:3])),
+                ('without its cause', lambda v: row(v).update(seats=None)),
+                ('another version', lambda v: v.update(version='v2')),
                 ('older collection', lambda v: v.update(schema='aoe2.referee.collection.v1'))):
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 collection.confirm(self.edit(change))
@@ -623,7 +701,7 @@ class ProofTests(Case):
         ledger = load(folder/'ledger.json')
         found = next(r for r in ledger['rows'] if r['ending'] and r['ending'][0] == 'unresolved')
         found['ending'] = ['decided', 'conquest']
-        for result in (found['result'], ['win', [1], 123.0]):
+        for result in (found['result'], ['win', [1], 123.0, 'conquest']):
             found['result'] = result
             (folder/'ledger.json').write_bytes(encode(sealed(collection._seal(ledger))))
             for study_folder in (None, self.home):
@@ -937,18 +1015,18 @@ class ConstructionTests(unittest.TestCase):
 
 
 class PilotTests(Case):
-    def recorded(self, folder):
+    def recorded(self, folder, version):
         """What pilot.record leaves behind, with hand-written recordings that all reach the time limit."""
         out = {}
-        for which in pilot.PLANS:
-            body = protocol(pilot.plan(which))
+        for which in pilot.STUDIES[version]:
+            body = (protocol if version == 'v1' else joined)(pilot.plan(which))
             frozen = collection.Frozen(body)
             home = self.study(folder/which, skip=lambda i: True, body=body)
             for split in schema.SPLITS:
                 root, summaries = home/'reference'/split, []
                 for p, j in frozen.planned():
                     if p['split'] == split:
-                        snap = snapshot(frozen, j, course=[j['family'], j['reverse']])
+                        snap = snapshot(frozen, j, course=[j['family'], j['reverse']], menu=1+(version == 'v2'))
                         self.worker.ends[snap['sha256']] = 'timeout'
                         summaries.append(record(root, frozen, p, j, snap, end='timeout'))
                 (root/'results.json.gz').unlink()
@@ -958,7 +1036,12 @@ class PilotTests(Case):
             path.unlink()
             archive.write(path, counts)
             out[which] = dict(home=str(home), first=4, played=24, resumed=4)
-            if which == 'single':
+            if version == 'v2':
+                first = archive.read(home/'reference'/'train'/'results.json.gz')[0]
+                snap = archive.read(home/'reference'/'train'/'games'/first['artifact']/'evidence.json.gz')['snapshot']
+                out[which]['proof'] = dict(summary=digest(first), match=first['match'], snapshot=snap['sha256'],
+                                           branches=True, probes=1, forks=2)
+            if which != 'repeated':
                 identity, job = next((p, j) for p, j in frozen.planned() if p['split'] == 'calibration')
                 for name, stock in (('other-stock', pilot.OTHER_STOCK), ('same-stock', BOOK['stock'])):
                     record(folder/name, frozen, identity, job, snapshot(frozen, job, game=dict(stock=stock)), end='timeout')
@@ -969,15 +1052,25 @@ class PilotTests(Case):
 
     def test_every_check_of_the_dot_pilot_and_its_handoff_is_reached(self):
         """pilot.run with hand-written recordings in place of its games. The real one runs on Dot."""
+        self.check_pilot('v1', PILOT_CHECKS)
+
+    def test_every_check_of_the_joint_pilot_and_its_handoff_is_reached(self):
+        self.check_pilot('v2', JOINT_CHECKS)
+
+    def check_pilot(self, wanted, count):
         replayed = self.worker.isolated
 
-        def isolated(engine, job, *, timeout):
-            return self.recorded(Path(job['folder'])) if job['task'] == 'pilot' else replayed(engine, job, timeout=timeout)
+        def isolated(engine, job, *, timeout, version='v1'):
+            if version != wanted:       # what the strict check of the real clone answers
+                raise replay.Refused('verifier_revision_mismatch', 'BLOCKED')
+            if job['task'] == 'pilot':
+                return self.recorded(Path(job['folder']), version)
+            return replayed(engine, job, timeout=timeout, version=version)
         with patch.object(replay, 'isolated', isolated):
-            report = pilot.run(self.root/'engine', self.root/'run')
+            report = pilot.run(self.root/'engine', self.root/'run', version=wanted)
         self.assertEqual([c for c in report['checks'] if not c['ok']], [])
         names = [c['check'] for c in report['checks']]
-        self.assertEqual((report['status'], len(names), len(set(names))), ('PASSED', PILOT_CHECKS, PILOT_CHECKS))
+        self.assertEqual((report['status'], len(names), len(set(names))), ('PASSED', count, count))
         # The model side binds the same collection. Nothing is fitted and no sealed game exists.
         with redirect_stdout(io.StringIO()) as text:
             code = value_cli.main(['handoff', str(self.root/'run'), '--output', str(self.root/'handoff')])
@@ -985,10 +1078,11 @@ class PilotTests(Case):
         self.assertEqual((code, [c for c in found['checks'] if not c['ok']]), (0, []))
         self.assertEqual(len(found['checks']), HANDOFF_CHECKS)
 
-    def test_both_pilot_plans_are_frozen_small_open_duel_studies(self):
-        for which, known, count in (('single', ['pressure'], 12), ('repeated', ['pressure', 'economy'], 24)):
+    def test_all_pilot_plans_are_frozen_small_open_duel_studies(self):
+        for which, known, count in (('single', ['pressure'], 12), ('repeated', ['pressure', 'economy'], 24),
+                                    ('joint', ['pressure'], 12)):
             p = pilot.plan(which)
-            rows = collection.Frozen(protocol(deepcopy(p))).planned()
+            rows = collection.Frozen((joined if which == 'joint' else protocol)(deepcopy(p))).planned()
             self.assertEqual((p['known'], len(rows), {j['split'] for _, j in rows}), (known, count, set(schema.SPLITS)))
             self.assertTrue(all(collection.outside(c) is None for c in p['cases']))
             self.assertGreater(len(rows), pilot.BATCH)

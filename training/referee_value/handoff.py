@@ -151,7 +151,8 @@ def collection(folder, output):
     """
     folder, output = Path(folder).resolve(), Path(output).absolute()
     require(not output.exists(), 'the output already exists')
-    whole, sources = folder/'collected', next((folder/'single').glob('*/protocol.json.gz')).parent
+    whole, sources = folder/'collected', next(
+        p for n in ('single', 'joint') for p in (folder/n).glob('*/protocol.json.gz')).parent
     checks = []
 
     def check(name, ok, detail=None):

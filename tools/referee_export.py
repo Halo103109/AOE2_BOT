@@ -1,4 +1,4 @@
-"""Export replay-checked referee data (aoe2.referee.v1). Never trains, never feeds a player.
+"""Export replay-checked referee data (aoe2.referee.v1 and v2). Never trains, never feeds a player.
 
     python tools/referee_export.py verify PACKAGE [PACKAGE ...]
     python tools/referee_export.py audit STUDY [--cache CACHE] [--fixture] [--output NEW_FILE]
@@ -10,8 +10,12 @@
                                    [--registry ROOT | --cache CACHE]
     python tools/referee_export.py sealed-request STUDY --sealed-schedule FILE --recordings MAP.json
                                    --registry ROOT --output NEW_FILE
-    python tools/referee_export.py accept --engine ENGINE --output NEW_DIRECTORY [--long]
-    python tools/referee_export.py pilot --engine ENGINE --output NEW_DIRECTORY
+    python tools/referee_export.py quality STUDY [--collection COLLECTION] [--output NEW_FILE]
+    python tools/referee_export.py accept --engine ENGINE --output NEW_DIRECTORY [--version v2] [--long]
+    python tools/referee_export.py pilot --engine ENGINE --output NEW_DIRECTORY [--version v2]
+
+v1 is AOE2_sim 85603a49, v2 is a4d23fc2 with the registered producer. A study belongs to the version of
+the engine its plan names, a request says it itself. The versions share no cache, package or model.
 
 STUDY is the folder with the frozen protocol.json.gz. It is only read. collect, export, accept and pilot
 replay or play real games on the pinned simulator. Run them on Dot. The others only read files.
@@ -28,7 +32,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from training.loop.protocol import encode, load, require, save  # noqa: E402
-from training.referee_data import batches, collection, package, registry, replay  # noqa: E402
+from training.referee_data import batches, collection, joint, package, registry, replay, schema  # noqa: E402
 
 CODES = dict(EXPORTED=0, VERIFIED=0, PASSED=0, COMPLETE=0, WRITTEN=0, FAILED=1, MISMATCH=1, INVALID=2, REFUSED=3,
              BLOCKED=3, INCOMPLETE=3)
@@ -67,10 +71,16 @@ def _new(path):
 def study_command(args):
     """Commands about one frozen study or its collection."""
     if args.command == 'audit':
-        ledger = collection.audit(args.study, cache=args.cache and batches.Cache(args.cache), fixture=args.fixture)
+        cache = args.cache and batches.Cache(args.cache, collection.Frozen.open(args.study).version)
+        ledger = collection.audit(args.study, cache=cache, fixture=args.fixture)
         if args.output is not None:
             save(_new(args.output), ledger)     # every planned game, usable or not
         return _brief(ledger)
+    if args.command == 'quality':
+        report = joint.report(args.study, args.collection)
+        if args.output is not None:
+            save(_new(args.output), report)
+        return report
     if args.command == 'confirm':
         return _brief(collection.confirm(args.study, args.recorded))
     if args.command == 'sealed-schedule':
@@ -97,7 +107,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest='command', required=True)
     check = commands.add_parser('verify')
     check.add_argument('packages', nargs='+', type=Path)
-    for name in ('audit', 'confirm', 'sealed-schedule', 'sealed-request', 'collect'):
+    for name in ('audit', 'quality', 'confirm', 'sealed-schedule', 'sealed-request', 'collect'):
         c = commands.add_parser(name)
         c.add_argument('study', type=Path, help='collection folder' if name == 'confirm' else 'frozen study folder')
         if name in ('audit', 'collect'):
@@ -107,6 +117,9 @@ def main(argv=None):
             c.add_argument('--sealed-schedule', type=Path, required=name == 'sealed-request')
         if name == 'audit':
             c.add_argument('--output', type=Path, help='new file for the full diagnosis with one row per planned game')
+        if name == 'quality':
+            c.add_argument('--collection', type=Path, help='collected G package of this study, partial or complete')
+            c.add_argument('--output', type=Path, help='new file for the whole report')
         if name == 'confirm':
             c.add_argument('--study', dest='recorded', type=Path,
                            help='recorded study folder or a complete copy, to read all its files again')
@@ -133,6 +146,9 @@ def main(argv=None):
         if name in ('export', 'collect'):
             c.add_argument('--batch', type=int, default=batches.BATCH, help='games per worker process')
             c.add_argument('--max-cache-mb', type=int, help='stop before the next batch once the cache is this large')
+        if name in ('accept', 'pilot'):
+            c.add_argument('--version', choices=sorted(schema.PROFILES), default='v1',
+                           help='registered profile, which fixes the engine')
         if name == 'accept':
             c.add_argument('--long', action='store_true', help='add one public game of up to 30 game minutes')
     args = parser.parse_args(argv)
@@ -148,12 +164,13 @@ def main(argv=None):
                                    registry=args.registry, **options)
         elif args.command == 'pilot':
             from training.referee_data import pilot
-            report = pilot.run(args.engine, args.output, timeout=args.timeout)
-        elif args.command in ('audit', 'confirm', 'sealed-schedule', 'sealed-request', 'collect'):
+            report = pilot.run(args.engine, args.output, timeout=args.timeout, version=args.version)
+        elif args.command in ('audit', 'quality', 'confirm', 'sealed-schedule', 'sealed-request', 'collect'):
             report = study_command(args)
         else:
             from training.referee_data import acceptance
-            report = acceptance.run(args.engine, args.output, long=args.long, timeout=args.timeout)
+            report = acceptance.run(args.engine, args.output, long=args.long, timeout=args.timeout,
+                                    version=args.version)
     except replay.Refused as exc:
         report = dict(status=exc.status, reason=exc.reason)
     except (OSError, EOFError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:

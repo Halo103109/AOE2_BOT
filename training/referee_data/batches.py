@@ -27,18 +27,19 @@ BATCH = 8
 DAMAGE = (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error)
 
 
-def sources():
+def sources(version='v1'):
     """Code and contracts that decide the rows of a game, the same for every game of one run."""
-    return dict(engine=schema.V1.engine, rule=schema.V1.rule, features=schema.FEATURE_SCHEMA,
+    profile = schema.PROFILES[version]
+    return dict(package=profile.package, engine=profile.engine, rule=profile.rule, features=profile.feature_schema,
                 inputs=schema.INPUT_SCHEMA, exporter=package.producer()['files'],
                 loop=pool._tree(Path(pool.__file__).resolve().parent))
 
 
 class Cache:
     """Finished games and refusals under one folder. Files are only ever added."""
-    def __init__(self, root):
-        self.root = Path(root).absolute()
-        self.sources = sources()
+    def __init__(self, root, version='v1'):
+        self.root, self.version = Path(root).absolute(), version
+        self.sources = sources(version)
 
     def identity(self, item, *, salt, fixture):
         require(partition(item['family'], salt) != schema.SEALED, 'sealed games are never cached')
@@ -108,7 +109,7 @@ def _peak():
 
 def replay_batch(job):
     """Replay and store each game on its own. A refused game does not stop the others."""
-    build, refused = replay.identities(), []
+    build, refused = replay.identities(job['version']), []
     for index, (item, identity) in enumerate(zip(job['items'], job['identities'], strict=True)):
         try:
             snapshot = replay.load(item['recording'], item['sha256'])
@@ -140,7 +141,7 @@ def measure(engine, items, cache, *, salt, fixture, batch=BATCH, timeout=7200, m
         part = todo[first:first+batch]
         done = replay.isolated(engine, dict(
             task='measure', folder=str(cache.root/'games'), items=[items[i] for i in part],
-            identities=[identities[i] for i in part]), timeout=timeout)
+            identities=[identities[i] for i in part]), timeout=timeout, version=cache.version)
         for index, reason, status in done['refused']:
             cache.refuse(identities[part[index]], reason, status)
             refused.append((part[index], reason, status))
@@ -149,7 +150,7 @@ def measure(engine, items, cache, *, salt, fixture, batch=BATCH, timeout=7200, m
             progress(dict(stage='replay', done=first+len(part), of=len(todo), reused=len(items)-len(todo),
                           refused=len(refused)))
     if not todo:
-        replay.bridge._engine(engine)   # nothing was replayed, the checkout must still be the pinned one
+        replay.checkout(engine, cache.version)  # nothing was replayed, the checkout must still be the pinned one
     return refused, dict(games=len(items), replayed=len(todo)-len(refused), reused=len(items)-len(todo),
                          batch=batch, worker_peak_bytes=peak)
 
@@ -166,7 +167,7 @@ def merge(items, cache, folder, *, salt, fixture):
     builds = {r['match']['engine'] for r in results}
     need(len(builds) == 1, 'games_from_different_builds', 'MISMATCH')
     summary = package.write(folder, results, purpose='fixture' if fixture else 'data', salt=salt,
-                            **replay.described(contexts, builds.pop()))
+                            **replay.described(contexts, builds.pop(), cache.version))
     return dict(summary=summary, events=dict(Counter(e['event'] for r in results for e in r['events'])))
 
 
