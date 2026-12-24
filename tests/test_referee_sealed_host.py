@@ -1,0 +1,497 @@
+"""The sealed recording host on hand-written recordings. No real game is stepped and no sealed game exists.
+
+The study, collection, registry, schedule and every file check are the real ones. Three things are stand-ins:
+the engine worker, the published selection (no model is fitted) and the registry, a throwaway folder.
+The real engine is covered by `tools/referee_sealed_host.py qa`, for Dot only.
+"""
+import ast
+from contextlib import redirect_stderr, redirect_stdout
+import io
+import json
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace as NS
+import unittest
+from unittest.mock import patch
+
+from tests import test_referee_collection as base
+from tests.loop_cases import SIM
+from tests.still_engine import still
+from tools import referee_sealed_host as cli
+from training.loop import archive
+from training.loop.protocol import digest, encode, load, save, sealed
+from training.referee_data import collection, joint, package, pilot, registry as studies, replay, schema, sealed_host, tasks
+from training.referee_data.sealed_host import qa
+from training.referee_value import store, study as referee
+
+ROOT = Path(__file__).resolve().parents[1]
+FAMILIES, GAMES = 2, 4
+HOUR = 3600
+
+
+class Engine:
+    """Stands in for the isolated worker. It writes the recording file as the real one does."""
+    def __init__(self, case):
+        self.case, self.played, self.fail, self.change = case, [], {}, {}
+
+    def __call__(self, engine, job, *, timeout, version):
+        job = json.loads(encode(job))       # what really crosses the process boundary
+        task = digest(job['job'])
+        self.played.append(task)
+        self.job = job
+        if task in self.fail:
+            raise self.fail[task]
+        settings = json.loads(job['settings'])
+        snap = base.snapshot(self.case.frozen, job['job'], job['source'], **{
+            'top': {k: v for k, v in settings.items() if v is not None}, **self.change.get(task, {})})
+        archive.write(job['recording'], snap['body'])
+        return tasks.declaration(snap)
+
+
+class HostCase(base.Case):
+    purpose = None
+
+    def study(self, *args, **options):
+        if self.purpose:
+            options['body'] = base.protocol(dict(base.plan(), purpose=self.purpose))
+        return super().study(*args, **options)
+
+    def setUp(self):
+        super().setUp()
+        self.engine = Engine(self)
+        self.enterContext(patch.object(sealed_host, 'isolated', self.engine))
+        self.plan = collection.plan_sealed(self.home, FAMILIES)
+        self.registry = studies.create(self.root/'registry')
+        self.host = sealed_host.create_root(self.root/'sealed'/'host')
+        self.places = dict(registry=self.registry.root, root=self.host.root)
+        self.tasks = [r['task'] for r in self.plan['jobs']]
+
+    def formal(self):
+        self.collect(sealed_schedule=self.plan)
+        self.run_ = self.opened()
+
+    def opened(self, seeds=(0, 1, 2), eligible=True, folder='out', out='fits'):
+        run = referee.Study(self.root/folder/'package', dict(referee.load_plan(), seeds=list(seeds)), self.root/out,
+                            registry=self.registry, collection=self.root/folder, sources=self.home)
+        # Stands in for a finished comparison of this very study. Nothing is fitted or written.
+        run._selection = lambda: dict(study=run.id, proof=run.proof, selected='linear-snapshot',
+                                      gate=dict(eligible=eligible, reasons=[]))
+        return run
+
+    def approve(self, run, **changes):
+        ask = {**self.places, 'approval': 'hand-written test', **changes}
+        shown = sealed_host.approve(self.home, self.plan, run=run, **ask)
+        return sealed_host.approve(self.home, self.plan, run=run, confirm=shown['permit'], **ask)
+
+    def record(self, limit=GAMES, run=None, **changes):
+        return sealed_host.record(self.home, self.plan, **{**self.places, **dict(
+            run=run or getattr(self, 'run_', None), engine=self.root/'engine', limit=limit, max_seconds=10*HOUR,
+            timeout=HOUR, min_free=1), **changes})
+
+    def refuse(self, reason, act):
+        with self.assertRaises(ValueError) as caught:
+            act()
+        self.assertIn(reason, str(caught.exception))
+
+    def file(self, task, name=sealed_host.RECORDING):
+        return self.host.folder(task)/name
+
+
+class FormalTests(HostCase):
+    def setUp(self):
+        super().setUp()
+        self.formal()
+
+    def test_the_whole_schedule_reaches_the_existing_authorization(self):
+        self.refuse('no_recording_permit', self.record)
+        permit = self.approve(self.run_)['permit']
+        first = self.record(1)
+        self.assertEqual((first['status'], first['counts']['recorded'], first['permit']), ('INCOMPLETE', 1, permit))
+        self.refuse('sealed_schedule_incomplete', lambda: sealed_host.mapping(self.home, self.plan, **self.places))
+        rest = self.record()
+        self.assertEqual((rest['status'], rest['reused'], len(rest['recorded'])), ('COMPLETE', 1, 3))
+        self.assertEqual(self.engine.played, self.tasks)        # schedule order, each once
+        before = self.tree(self.host.root)
+        idle = self.record()
+        self.assertEqual((idle['recorded'], idle['reused'], self.tree(self.host.root)), ([], GAMES, before))
+        self.assertEqual(len(self.engine.played), GAMES)
+        for report in (first, rest, idle):
+            self.assertTrue(qa.quiet(report), report)
+        # From here on only existing code, unchanged.
+        given = sealed_host.mapping(self.home, self.plan, **self.places)
+        raw = collection.sealed_request(self.home, self.plan, given, self.registry.id)
+        blocked = replay.export(self.root/'engine', raw, self.root/'x', registry=self.registry.root)
+        self.assertEqual(blocked['reason'], 'sealed_test_partition')     # a permit is no receipt
+        self.assertEqual(rest['receipts'], ['none'])
+        request = self.root/'request.json'
+        request.write_bytes(encode(raw))
+        receipt = self.run_.authorize(request)
+        self.assertEqual(sorted(t for _, t in receipt['tasks']), sorted(self.tasks))
+        self.assertEqual(sealed_host.status(self.home, self.plan, **self.places)['receipts'], ['this-selection'])
+        replay.authorized(replay.request(raw, self.root), self.registry.root)
+        exported = replay._export(replay.request(raw, self.root), package.staging(self.root/'sealed-package'))
+        self.assertEqual(exported['summary']['matches'], GAMES)
+        # The games now belong to this selection for good.
+        self.refuse('already spent', lambda: self.opened(seeds=(7,)).authorize(request))
+
+    def test_what_the_worker_is_asked_to_play(self):
+        self.approve(self.run_)
+        self.record(1)
+        job, row = self.engine.job, self.plan['jobs'][0]
+        self.assertEqual((job['job'], job['pool'], job['engine'], job['period'], job['source']), (
+            row['job'], self.frozen.pool, self.frozen.engine, 15, 'sim'))
+        self.assertFalse({'tasks', 'probes', 'alternatives'} & set(job))
+        done = load(self.file(row['task'], sealed_host.DONE))
+        self.assertEqual(done['identity'], digest(row['expected']))
+        self.assertEqual(done['sha256'], replay.load(self.file(row['task']), done['sha256'])['sha256'])
+
+    def test_only_the_published_selection_for_this_schedule_is_approved(self):
+        self.refuse('selection_failed_on_dev', lambda: self.approve(self.opened(eligible=False)))
+        real = self.opened()
+        del real._selection
+        self.refuse('no_frozen_selection', lambda: self.approve(real))
+        self.refuse('rehearsal_needs_a_pilot_plan', lambda: self.approve(None))
+        self.refuse('name_the_written_approval', lambda: self.approve(self.run_, approval=' '))
+        unread = referee.Study(self.root/'out'/'package', referee.load_plan(), self.root/'fits', registry=self.registry,
+                               collection=self.root/'out')
+        self.refuse('collection_held', lambda: self.approve(unread))
+        self.plan = collection.plan_sealed(self.home, FAMILIES, after=max(self.plan['seeds']))
+        self.refuse('selection_of_another_study_or_schedule', lambda: self.approve(self.run_))
+        self.assertEqual({p.name for p in self.registry.root.iterdir()}, {studies.HEAD})
+        self.assertFalse((self.host.root/'games').exists())
+
+    def test_showing_or_misquoting_a_permit_writes_nothing(self):
+        ask = dict(self.places, run=self.run_, approval='x')
+        shown = sealed_host.approve(self.home, self.plan, **ask)
+        self.assertEqual(shown['status'], 'APPROVAL_NEEDED')
+        self.refuse('approved_another_permit', lambda: sealed_host.approve(self.home, self.plan, confirm='0'*64, **ask))
+        # The digest covers the selection, the root and the approval text.
+        self.refuse('approved_another_permit', lambda: sealed_host.approve(
+            self.home, self.plan, confirm=shown['permit'], **dict(ask, approval='y')))
+        self.refuse('approved_another_permit', lambda: sealed_host.approve(
+            self.home, self.plan, confirm=shown['permit'], **dict(ask, run=self.opened(seeds=(7,)))))
+        self.assertEqual({p.name for p in self.registry.root.iterdir()}, {studies.HEAD})
+        self.refuse('no_recording_permit', self.record)
+
+    def test_another_selection_root_or_registry_cannot_use_the_permit(self):
+        self.approve(self.run_)
+        self.assertEqual(self.approve(self.run_)['status'], 'APPROVED')      # the same one again
+        other = self.opened(seeds=(7,))
+        self.refuse('already spent', lambda: self.approve(other))
+        self.refuse('permit_of_another_selection', lambda: self.record(run=other))
+        self.refuse('permit_of_another_plan', lambda: sealed_host.record(
+            self.home, self.plan, run=None, engine=self.root/'engine', limit=1, max_seconds=HOUR, timeout=HOUR, **self.places))
+        second = sealed_host.create_root(self.root/'second')
+        self.refuse('permit_for_another_host_root', lambda: self.record(root=second.root))
+        shutil.copytree(self.host.root, self.root/'copied')
+        self.refuse('copied_or_moved', lambda: self.record(root=self.root/'copied'))
+        empty = studies.create(self.root/'empty')
+        self.refuse('no_recording_permit', lambda: self.record(registry=empty.root))
+        shutil.copytree(self.registry.root, self.root/'registry-copy')
+        self.refuse('copied or moved', lambda: self.record(registry=self.root/'registry-copy'))
+        (self.root/'plain').mkdir()
+        self.refuse('no_sealed_host_root', lambda: self.record(root=self.root/'plain'))
+        self.assertEqual(self.engine.played, [])
+
+    def test_a_root_never_overlaps_ordinary_folders(self):
+        for place in (self.home/'x', self.home.parent/'x', self.registry.root/'x', self.root/'fits'/'x', self.root/'out'/'x'):
+            root = sealed_host.create_root(place).root
+            self.refuse('sealed_host_root_not_separate', lambda: self.approve(self.run_, root=root))
+            shutil.rmtree(root)
+        with self.assertRaises(FileExistsError):
+            sealed_host.create_root(self.host.root)
+        self.approve(self.run_)
+        self.refuse('sealed_host_root_not_separate', lambda: self.record(engine=self.host.root/'engine'))
+
+    def test_a_forged_or_older_statement_is_no_permit(self):
+        permit = self.approve(self.run_)['permit']
+        path = self.registry.root/'sealed-permits'/f'{permit}.json'
+        body = load(path)
+        path.unlink()
+        self.refuse('no_recording_permit', self.record)
+        for bad, reason in ((dict(schema='aoe2.referee.holdout.v1', games=[]), 'older_or_unknown_permit'),
+                            (dict(body, schema='aoe2.referee.sealed-permit.v0'), 'older_or_unknown_permit'),
+                            (dict(body, selection='0'*64), 'damaged_permit')):
+            path.write_bytes(encode(sealed(bad)))
+            self.refuse(reason, self.record)
+        path.write_bytes(b'{')
+        self.refuse('damaged_permit', self.record)
+        # A file of one's own beside the registry's claims proves nothing either.
+        path.unlink()
+        studies.publish(self.registry.root/'sealed-permits'/f'{digest(body)}.json', body)
+        for claim in (self.registry.root/'claims').iterdir():
+            claim.unlink()
+        self.refuse('no_recording_permit', self.record)
+        self.assertEqual(self.engine.played, [])
+
+    def test_games_that_an_older_receipt_holds_are_not_approved(self):
+        family = self.plan['families'][0]
+        studies.publish(self.registry._claim_path('family', self.plan['salt']+'\0'+family), dict(
+            kind='family', value=self.plan['salt']+'\0'+family, holder='0'*64))
+        self.refuse('sealed_games_already_authorized', lambda: self.approve(self.run_))
+
+    def test_an_older_receipt_for_a_recording_is_reported(self):
+        self.approve(self.run_)
+        sha = self.record(1)['recorded'][0]['sha256']
+        old = dict(schema='aoe2.referee.holdout.v2')
+        studies.publish(self.registry.root/'receipts'/f'{digest(old)}.json', old)
+        studies.publish(self.registry._claim_path('recording', sha), dict(kind='recording', value=sha, holder=digest(old)))
+        self.assertEqual(sealed_host.status(self.home, self.plan, **self.places)['receipts'], ['older'])
+
+    def test_a_changed_or_foreign_schedule_records_nothing(self):
+        self.approve(self.run_)
+        good, rows = self.plan, self.plan['jobs']
+        for change in (dict(jobs=rows[1:]), dict(jobs=[rows[1], *rows[1:]]), dict(jobs=[*rows, rows[0]]),
+                       dict(jobs=[dict(rows[0], expected=rows[1]['expected']), *rows[1:]]), dict(pool='0'*64),
+                       dict(engine='0'*64), dict(study='0'*64)):
+            self.plan = dict(good, **change)
+            with self.assertRaises(ValueError):
+                self.record()
+        self.plan = collection.plan_sealed(self.home, FAMILIES, after=max(good['seeds']))
+        self.refuse('no_recording_permit', self.record)
+        archive.write(self.home.parent/'openings'/f'{good["seeds"][0]}.json.gz', dict(seed=1))
+        self.plan = good
+        self.refuse('claimed_by_another_study', self.record)
+        self.assertEqual(self.engine.played, [])
+
+    def test_the_command_line_opens_the_real_model_study(self):
+        plan_file, model_plan = self.root/'sealed.json', self.root/'model.json'
+        save(plan_file, self.plan)
+        model_plan.write_text(json.dumps(referee.load_plan()), encoding='utf8')
+
+        def call(command, *more, study=True):
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                code = cli.main([command, *([str(self.home), '--sealed-schedule', str(plan_file)] if study else []),
+                                 *map(str, more)])
+            return code, json.loads(out.getvalue())
+        places = ('--registry', self.registry.root, '--root', self.host.root)
+        models = ('--collection', self.root/'out', '--out', self.root/'fits', '--plan', model_plan)
+        self.assertEqual(call('create-root', self.root/'new', study=False)[1]['status'], 'CREATED')
+        code, report = call('preview')
+        self.assertEqual((code, report['games'], len(report['jobs'])), (0, GAMES, GAMES))
+        ask = ('approve', *places, *models, '--approval', 'test')
+        # Without a published comparison there is nothing to approve.
+        self.assertEqual(call(*ask), (3, dict(status='BLOCKED', reason='no_frozen_selection')))
+        with patch.object(referee.Study, '_selection', lambda run: dict(study=run.id, selected='linear-snapshot',
+                                                                        gate=dict(eligible=True, reasons=[]))):
+            code, shown = call(*ask)
+            self.assertEqual((code, shown['status']), (3, 'APPROVAL_NEEDED'))
+            self.assertEqual(call(*ask, '--confirm', shown['permit'])[0], 0)
+            play = ('record', *places, *models, '--engine', self.root/'engine', '--min-free-mb', 1, '--timeout', 60)
+            code, report = call(*play, '--limit', 1, '--max-minutes', 5)
+            self.assertEqual((code, report['counts']['recorded']), (3, 1))
+            self.assertEqual(call('mapping', *places, '--output', self.root/'map.json')[1]['reason'],
+                             'sealed_schedule_incomplete')
+            self.assertEqual(call(*play, '--limit', 9, '--max-minutes', 5)[0], 0)
+        self.assertEqual(call('status', *places)[1]['status'], 'COMPLETE')
+        self.assertEqual(call('mapping', *places, '--output', self.root/'map.json')[0], 0)
+        self.assertEqual(call('mapping', *places, '--output', self.root/'map.json')[0], 2)      # never replaced
+        collection.sealed_request(self.home, self.plan, json.loads((self.root/'map.json').read_bytes()), self.registry.id)
+
+
+class RecordingTests(HostCase):
+    """States, budgets and damage, on the cheaper public rehearsal path."""
+    purpose = 'reference-pilot'
+
+    def setUp(self):
+        super().setUp()
+        self.permit = self.approve(None)['permit']
+
+    def states(self):
+        return {t: r['state'] for t, r in self.host.survey(
+            sealed_host.Schedule(self.home, self.plan), self.permit, True).items()}
+
+    def test_rehearsed_games_never_become_sealed_ones(self):
+        self.assertEqual(self.record()['status'], 'COMPLETE')
+        given = sealed_host.mapping(self.home, self.plan, **self.places)
+        self.refuse('sealed_identity_mismatch', lambda: collection.sealed_request(
+            self.home, self.plan, given, self.registry.id))
+        self.refuse('permit_of_another_plan', lambda: sealed_host.record(
+            self.home, self.plan, run=NS(out=self.root/'fits', package=self.root/'c'/'package'), engine=self.root/'engine',
+            limit=1, max_seconds=HOUR, timeout=HOUR, **self.places))
+
+    def test_a_kill_leaves_an_interrupted_game_that_is_played_again(self):
+        self.engine.fail = {self.tasks[1]: KeyboardInterrupt()}
+        with self.assertRaises(KeyboardInterrupt):
+            self.record()
+        self.assertEqual(list(self.states().values()), ['recorded', 'interrupted', 'pending', 'pending'])
+        self.engine.fail = {}
+        report = self.record()
+        self.assertEqual((report['status'], report['reused']), ('COMPLETE', 1))
+        self.assertEqual(self.engine.played.count(self.tasks[0]), 1)
+        self.assertEqual(len(list(self.host.folder(self.tasks[1]).glob('attempt-*.json'))), 2)
+
+    def test_a_stop_before_the_record_accepts_only_the_identical_game(self):
+        self.record(1)
+        task = self.tasks[0]
+        self.file(task, sealed_host.DONE).unlink()
+        before = self.file(task).read_bytes()
+        self.assertEqual(self.states()[task], 'interrupted')
+        self.engine.change = {task: dict(course='another course')}
+        report = self.record(1)
+        self.assertEqual((report['stopped'], self.states()[task], self.file(task).read_bytes()), (
+            'failed/error', 'failed', before))
+        self.engine.change = {}
+        self.assertEqual(self.record(1, retry=True)['recorded'][0]['task'], task)
+        self.assertEqual(self.file(task).read_bytes(), before)
+
+    def test_a_timeout_or_crash_is_a_failure_and_never_a_result(self):
+        for error, kind in ((subprocess.TimeoutExpired('worker', HOUR), 'host-timeout'),
+                            (replay.Refused('worker_failed: Traceback player 1 won', 'BLOCKED'), 'refused')):
+            task = next(t for t, s in self.states().items() if s == 'pending')
+            self.engine.fail = {task: error}
+            report = self.record()
+            self.assertEqual((report['stopped'], self.states()[task]), (f'failed/{kind}', 'failed'))
+            self.assertNotIn('won', json.dumps(report))
+            self.assertFalse(self.file(task, sealed_host.DONE).exists() or self.file(task).exists())
+            self.assertEqual(load(self.file(task, 'failed-0001.json'))['kind'], kind)
+        self.engine.fail = {}
+        report = self.record()       # the others go on, a failed task waits for an explicit decision
+        self.assertEqual((report['status'], report['counts']['failed'], report['counts']['recorded']), ('INCOMPLETE', 2, 2))
+        self.refuse('sealed_schedule_incomplete', lambda: sealed_host.mapping(self.home, self.plan, **self.places))
+        self.assertEqual(self.record(retry=True)['status'], 'COMPLETE')
+        self.assertTrue(self.file(task, 'failed-0001.json').exists())    # history stays
+
+    def test_a_game_of_another_task_or_setting_is_never_filed(self):
+        a = self.tasks[0]
+        other = next(r['job'] for r in self.plan['jobs'] if r['job']['reverse'] != self.plan['jobs'][0]['job']['reverse'])
+        for change, field in ((dict(top=dict(reverse=other['reverse'])), 'reverse'), (dict(engine='0'*64), 'engine'),
+                              (dict(game=dict(stock=[1, 1, 1, 1])), 'config.stock'), (dict(forced={'1': 1}), 'natural')):
+            with self.subTest(field):
+                shutil.rmtree(self.host.folder(a), ignore_errors=True)
+                self.engine.change = {a: change}
+                self.assertEqual(self.record(1)['stopped'], 'failed/error')
+                self.assertIn(field, load(self.file(a, 'failed-0001.json'))['reason'])
+                self.assertFalse(self.file(a, sealed_host.DONE).exists())
+
+    def test_damaged_exchanged_or_unplanned_files_stop_everything(self):
+        self.record()
+        a, b = self.tasks[:2]
+        whole = {t: self.file(t).read_bytes() for t in (a, b)}
+        for content in (whole[a][:200], whole[b], None):
+            self.file(a).unlink()
+            if content is not None:
+                self.file(a).write_bytes(content)
+            report = sealed_host.status(self.home, self.plan, **self.places)
+            self.assertEqual((report['counts']['damaged'], report['status']), (1, 'INCOMPLETE'))
+            self.refuse('sealed_recording_damaged', self.record)
+            self.refuse('sealed_schedule_incomplete', lambda: sealed_host.mapping(self.home, self.plan, **self.places))
+            self.file(a).write_bytes(whole[a])
+        done = self.file(a, sealed_host.DONE)
+        kept = done.read_bytes()
+        done.write_bytes(self.file(b, sealed_host.DONE).read_bytes())
+        self.assertEqual(self.states()[a], 'damaged')
+        done.write_bytes(kept)
+        self.assertEqual(set(self.states().values()), {'recorded'})
+        (self.host.root/'games'/('0'*64)).mkdir()
+        self.refuse('unplanned_games', self.record)
+        self.assertEqual(len(self.engine.played), GAMES)
+
+    def test_budgets_are_explicit_and_stop_before_a_game(self):
+        for bad in (dict(limit=0), dict(limit=True), dict(max_seconds=0), dict(min_free=0), dict(max_bytes=0)):
+            self.refuse('invalid_budget', lambda: self.record(**bad))
+        self.refuse('time_budget_below_one_game', lambda: self.record(max_seconds=HOUR-1))
+        with patch.object(sealed_host.time, 'monotonic', side_effect=[0, 0, 2]):
+            report = self.record(max_seconds=HOUR+1)
+        self.assertEqual((report['stopped'], report['counts']['recorded']), ('time-budget', 1))
+        self.assertEqual(self.record(min_free=2**62)['stopped'], 'disk-budget')
+        self.assertEqual(self.record(max_bytes=1)['stopped'], 'disk-budget')
+        self.assertEqual(len(self.engine.played), 1)
+
+    def test_one_process_at_a_time(self):
+        with self.host.alone():
+            self.refuse('another_recording_process', self.record)
+
+    def test_the_engine_starts_from_the_recorded_order_of_the_settings(self):
+        turned = dict(reversed(base.BOOK.items()))
+        first = {}
+        for p, j in self.frozen.planned():
+            if collection.outside(j['case']) is None:
+                first.setdefault(p['split'], (p, j))
+        for split, (p, j) in first.items():
+            shutil.rmtree(self.home/'reference'/split/'games'/p['key'])
+            base.record(self.home/'reference'/split, self.frozen, p, j, base.snapshot(self.frozen, j, top=dict(book=turned)))
+            s = sealed_host.Schedule(self.home, self.plan)
+            if split != list(first)[-1]:
+                self.refuse('open_games_started_from_different_settings', lambda: sealed_host.authored(s))
+        self.assertEqual(sealed_host.authored(s), json.dumps(dict(rules=None, book=turned)))
+        # Equal values in another order are another start, so the permit no longer covers them.
+        self.refuse('settings_changed_since_the_permit', self.record)
+
+    def test_ordinary_work_never_opens_or_lists_the_root(self):
+        self.record()
+        cache = self.cache
+        with qa.Untouched(self.host.root) as watch:
+            qa.ordinary(self.home)
+            self.collect(sealed_schedule=self.plan)
+            collection.audit(self.home, cache=base.batches.Cache(cache))
+            collection.confirm(self.root/'out', self.home)
+            joint.report(self.home, self.root/'out')
+            referee.Study(self.root/'out'/'package', referee.load_plan(), self.root/'fits', collection=self.root/'out',
+                          sources=self.home).describe()
+        self.assertEqual(watch.touched, [])
+        with qa.Untouched(self.host.root) as watch:
+            self.states()
+        self.assertTrue(watch.touched)      # the watch itself works
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_the_host_changes_no_package_or_model_identity(self):
+        self.assertFalse([n for n in package.producer()['files'] if 'host' in n])
+        folder = ROOT/'training/referee_data/sealed_host'
+        self.assertNotIn(folder, {p.parent for f in ('referee_data', 'referee_value')
+                                  for p in (ROOT/'training'/f).glob('*.py')})
+        self.assertEqual(len(store.code_id()), 64)
+
+    def test_the_host_neither_trains_nor_authorizes(self):
+        for path in (ROOT/'training/referee_data/sealed_host').glob('*.py'):
+            tree = ast.parse(path.read_text(encoding='utf8'))
+            names = {f'{n.module or ""}.{a.name}' if isinstance(n, ast.ImportFrom) else a.name
+                     for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+            self.assertFalse([n for n in names if n.split('.')[0] in ('torch', 'numpy') or 'learner' in n or 'rewards' in n])
+            called = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+            self.assertFalse(called & {'authorize', 'settle', 'export'})
+
+
+@SIM
+class ConstructionTests(unittest.TestCase):
+    """The real pool, games.play and archive on a world where only the clock runs. No match is simulated."""
+    def test_the_whole_rehearsal_with_a_still_clock(self):
+        from training.loop import engines
+        from training.loop.pool import build_id
+        real, orders = replay.extract, set()
+        version = 'v2' if engines.kernel() == schema.PIN_V2['kernel'] else 'v1'
+
+        def isolated(engine, job, *, timeout, version):
+            job = json.loads(encode(dict(job, version=version)))
+            if job['task'] == 'play':
+                orders.add(job['settings'])
+            with still(end=75):
+                return json.loads(encode(sealed_host._play(job) if job['task'] == 'play' else qa.work(job)))
+
+        def configs(engine, job, *, timeout, version):
+            return json.loads(encode(tasks.engine_forms(job['games'], job['book'])))
+        seen = []
+
+        def extract(snapshot, **options):
+            seen.append(options['family'])
+            return real(snapshot, **options)
+        with TemporaryDirectory() as folder, patch.object(sealed_host, 'isolated', isolated), \
+                patch.object(replay, 'isolated', configs), patch.object(replay, 'extract', extract), \
+                patch.object(engines, 'checkout', lambda directory, pin: directory), \
+                patch.object(replay, 'identities', lambda version: digest(build_id())):
+            report = qa.run(Path(folder).resolve()/'engine', Path(folder).resolve()/'qa', version=version)
+        for row in report['checks']:
+            with self.subTest(row['check']):
+                self.assertTrue(row['ok'], row.get('detail'))
+        self.assertEqual((report['status'], len(seen), len(orders)), ('PASSED', 4, 1))
+        if version == 'v2':     # the authored order, which the sorted protocol no longer has
+            settings = json.loads(orders.pop())
+            self.assertEqual(json.dumps(settings), json.dumps(pilot.written_out()))
+            self.assertNotEqual(json.dumps(settings), json.dumps(settings, sort_keys=True))
+
+
+if __name__ == '__main__':
+    unittest.main()

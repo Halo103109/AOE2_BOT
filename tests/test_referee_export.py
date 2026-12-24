@@ -945,7 +945,7 @@ class AcceptanceWiringTests(Folder):
 class SeparationTests(unittest.TestCase):
     def test_no_player_menu_or_trainer_can_reach_the_referee(self):
         """Only the offline referee imports it, so hidden facts have no path into a seat's input."""
-        own = {ROOT/'tools/referee_export.py', ROOT/'tools/referee_value.py',
+        own = {ROOT/'tools/referee_export.py', ROOT/'tools/referee_value.py', ROOT/'tools/referee_sealed_host.py',
                *(ROOT/'training/referee_value').glob('*.py')}
         found = []
         for folder in ('training', 'tools', 'candidates', 'experiments'):

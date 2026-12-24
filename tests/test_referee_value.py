@@ -867,7 +867,7 @@ class Files(Case):
             cli.main(['inspect', str(self.package()), '--out', str(self.tmp/'out')])
 
     def test_nothing_else_uses_the_referee(self):
-        own = {ROOT/'tools'/'referee_value.py', *(ROOT/'training'/'referee_value').glob('*'),
+        own = {ROOT/'tools'/'referee_value.py', ROOT/'tools'/'referee_sealed_host.py', *(ROOT/'training'/'referee_value').glob('*'),
                *(ROOT/'tests').glob('test_referee_*.py')}
         names = subprocess.run(['git', 'ls-files', '*.py', '*.per', '*.xs', '*.ipynb', '*.cjs'], cwd=ROOT,
                                capture_output=True, text=True, check=True).stdout.splitlines()
