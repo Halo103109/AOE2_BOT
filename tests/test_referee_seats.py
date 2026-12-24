@@ -4,17 +4,23 @@ Hand-written recordings, as in test_referee_collection. No world is stepped and 
 """
 from copy import deepcopy
 from contextlib import redirect_stdout
+from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
 from pathlib import Path
 import shutil
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+from tests.loop_cases import SIM, siege_profile
+from tests.still_engine import still
 from tests.test_referee_collection import Case, digest, finish, joined, plan, protocol, record, snapshot
 from tools import referee_export as cli
 from training.loop import archive, engines, pool, siege
-from training.loop.protocol import encode, load
-from training.referee_data import batches, collection, joint, package, pilot, replay, schema
+from training.loop.experiment import Experiment
+from training.loop.protocol import encode, load, sealed
+from training.referee_data import batches, collection, joint, package, pilot, replay, schema, tasks
 from training.referee_value import contract
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,8 +50,10 @@ class Forked(Case):
     def rewrite(self, folder, change):
         """Change the documents of one game and make every digest fit again. The old files come back later."""
         kept = {p.name: p.read_bytes() for p in folder.iterdir()}
-        summary, evidence, stored = (archive.read(folder/f'{n}.json.gz') for n in ('summary', 'evidence', 'recording'))
-        stored = change(summary, evidence, stored) or stored
+        names = ('summary', 'evidence', 'recording')
+        summary, evidence, stored = (archive.read(folder/f'{n}.json.gz') for n in names)
+        found = change(summary, evidence, stored)
+        stored = found if isinstance(found, dict) and 'value' in found else stored      # or changed in place
         for name in kept:
             (folder/name).unlink()
         summary.update(evidence=archive.write(folder/'evidence.json.gz', evidence),
@@ -118,7 +126,7 @@ class SeatTests(Forked):
         self.refused('decisions differ from the recorded tape', lambda s, e, r: e['decisions'].pop())
 
     def test_missing_added_or_changed_q_never_passes(self):
-        self.refused('other seat data than planned', lambda s, e, r: r.pop('q') and None)
+        self.refused('other seat data than planned', lambda s, e, r: r.pop('q'))
         self.refused('Q forks of another game', lambda s, e, r: r.update(q=[]))
 
         def silent(s, e, r):
@@ -151,7 +159,7 @@ class SeatTests(Forked):
                      self.inside('calibration')[0])
 
     def test_labels_need_the_recorded_cause(self):
-        self.refused('recorded before terminal causes were kept', lambda s, e, r: s.pop('ending') and None)
+        self.refused('recorded before terminal causes were kept', lambda s, e, r: s.pop('ending'))
         for cause in ('score', 'unheard'):      # points or an unknown cause decide nothing
             self.refused('label of the subject without its terminal cause', lambda s, e, r: s.update(ending=cause))
         self.refused('label of the opponent', lambda s, e, r: s['opponent'].update(target='win'))
@@ -183,9 +191,7 @@ class SeatTests(Forked):
         shutil.copytree(self.root/'out', folder)
         old = {k: v for k, v in load(folder/'ledger.json').items() if k != 'version'}
         old['rows'] = [dict({k: v for k, v in r.items() if k != 'seats'}, result=r['result'][:3]) for r in old['rows']]
-        pilot._replace(folder/'ledger.json', collection.digest and dict(
-            body=collection._seal(dict(old, schema=collection.OLDER)), sha256=digest(
-                collection._seal(dict(old, schema=collection.OLDER)))))
+        pilot._replace(folder/'ledger.json', sealed(collection._seal(dict(old, schema=collection.OLDER))))
         self.assertEqual(collection.confirm(folder)['holds'], sorted([collection.UNREAD, collection.UNBOUND]))
         with self.assertRaisesRegex(ValueError, 'seat recordings were never compared'):
             collection.confirm(folder, self.home)
@@ -249,8 +255,8 @@ class VersionTests(Forked):
 
     def test_a_sealed_schedule_carries_its_version(self):
         made = collection.plan_sealed(self.home, 2)
-        given = {r['task']: dict(recording=f'/absent/{r["task"]}', sha256=digest(r['task']), identity=digest(r['expected']))
-                 for r in made['jobs']}
+        given = {r['task']: dict(recording=f'/absent/{r["task"]}', sha256=digest(r['task']),
+                                 identity=digest(r['expected'])) for r in made['jobs']}
         raw = collection.sealed_request(self.home, made, given, '0'*64)
         self.assertEqual((raw['version'], made['engine']), ('v2', schema.V2.build))
         with self.assertRaisesRegex(replay.Refused, 'sealed_task_mismatch'):
@@ -269,14 +275,15 @@ class QualityTests(Forked):
         shutil.rmtree(self.inside()[3])
         before = self.tree(self.home.parent)
         alone = joint.report(self.home)
-        self.assertEqual((alone['partitions']['train']['referee']['verified'], 'no-collection' in str(alone['fits'])), (0, True))
+        self.assertEqual(alone['partitions']['train']['referee']['verified'], 0)
+        self.assertIn('collection/no-collection', alone['fits']['referee']['reasons'])
         self.collect('part', partial=True)
         got = joint.report(self.home, self.root/'part')
         train = got['partitions']['train']
         self.assertEqual((got['status'], got['version'], train['planned'], train['states']),
                          ('INCOMPLETE', 'v2', 4, dict(missing=1, recorded=3)))
-        self.assertEqual((train['parents']['natural'], train['parents']['natural_families'], train['parents']['causes']),
-                         (3, 2, {'win/conquest': 3}))
+        self.assertEqual([train['parents'][k] for k in ('natural', 'natural_families', 'causes')],
+                         [3, 2, {'win/conquest': 3}])
         self.assertEqual((train['q']['forks'], train['q']['comparable'], train['q']['families']), (6, 3, 2))
         self.assertEqual((train['referee'], train['shared_natural_families']),
                          (dict(verified=3, families=2, decided=3, draw=0, unresolved=0), 2))
@@ -311,10 +318,46 @@ class QualityTests(Forked):
         pilot_plan = deepcopy(frozen.body)
         pilot_plan['plan']['purpose'] = 'reference-pilot'
         home = self.study('pilot', body=pilot_plan)
-        self.collect('pilot', home=home, cache=self.root/'other')
-        fits = joint.report(home, self.root/'pilot')['fits']
+        self.collect('whole', home=home, cache=self.root/'other')
+        fits = joint.report(home, self.root/'whole')['fits']
         self.assertEqual({k: f['reasons'] for k, f in fits.items() if k != 'q'},
                          dict.fromkeys(('clone', 'value', 'referee'), ['pilot-plan-never-fits']))
+
+
+@SIM
+class StillTests(unittest.TestCase):
+    """The real runner, archive, forks, seat rows and measurement on a world where only the clock runs."""
+    def test_one_open_parent_serves_seats_forks_and_referee(self):
+        if engines.kernel() in engines.UNDECLARED:
+            self.skipTest('the joint study names AOE2_sim a4d23fc2')
+        spec = spec_from_file_location('loop_reference_pilot', ROOT/'tools/loop_reference_pilot.py')
+        tool = module_from_spec(spec)
+        spec.loader.exec_module(tool)
+
+        def isolated(engine, job, *, timeout, version):
+            job = json.loads(encode(dict(job, version=version)))
+            return json.loads(encode(tasks.engine_forms(job['games'], job['book']) if job['task'] == 'configs'
+                                     else batches.replay_batch(job)))
+        with TemporaryDirectory() as path, still(end=75), patch.object(engines, 'checkout'), \
+                patch.object(replay, 'isolated', isolated), patch.object(replay, 'checkout'), \
+                patch.object(replay, 'identities', lambda version: digest(pool.build_id())), \
+                redirect_stdout(io.StringIO()):
+            base = Path(path)
+            frozen = tool.reference.build(ROOT/'experiments/learning/reference-pilot-v2.json', siege_profile(base))
+            run = Experiment(frozen, base/'data')
+            tool.freeze(run)
+            tool.collect(run, 1)
+            proved = tool.replay(run, 1, branches=True)
+            report = collection.collect(run.home, base/'part', engine=base/'engine', cache=base/'cache', partial=True)
+            got = joint.report(run.home, base/'part')
+            row = next(r for r in collection.confirm(base/'part', run.home)['rows'] if r['state'] == 'verified')
+        self.assertEqual((proved['total']['forks_replayed'], report['summary']['matches'], report['complete']), (1, 1, False))
+        self.assertEqual((row['ending'], row['seats']['natural'], row['seats']['q']['forks']),
+                         (['decided', 'conquest'], True, 4))
+        # Every order was refused on this world, so four real forks still give no Q label.
+        self.assertEqual((got['partitions']['train']['q']['forks'], got['partitions']['train']['q']['comparable']), (4, 0))
+        self.assertIn('no-comparable-start/train', got['fits']['q']['reasons'])
+        self.assertTrue(all('pilot-plan-never-fits' in f['reasons'] for f in got['fits'].values()))
 
 
 if __name__ == '__main__':

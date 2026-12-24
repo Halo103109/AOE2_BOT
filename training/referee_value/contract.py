@@ -1,4 +1,4 @@
-"""Reader for one immutable aoe2.referee.v1 package.
+"""Reader for one immutable aoe2.referee package, v1 or v2.
 
 The data side owns the contract: manifest, labels and frames are checked by the code that wrote
 them. This module turns accepted frames into arrays. Model inputs are built from a whitelist:
@@ -26,6 +26,7 @@ from training.referee_data import package, schema
 from . import fixture
 
 SCHEMA, GRID, HORIZONS, SEALED = schema.SCHEMA, schema.GRID, schema.WINDOWS_S, schema.SEALED
+PROFILES = (*package.REGISTERED, fixture.PROFILE)
 NATURAL = ('win', 'draw', 'loss')
 OPEN = tuple(s for s in SPLITS if s != SEALED)
 # What a model must share with a package. Policies are context and are judged per frame.
@@ -88,7 +89,7 @@ UNIQUE = ('match_id', 'recording', 'session', 'world')
 
 def manifest(folder, *, synthetic=False):
     """Checked metadata of one package. It opens no frame or label file."""
-    m = package.manifest(folder, **(dict(purposes=('fixture',), profiles=(schema.V1, fixture.PROFILE))
+    m = package.manifest(folder, **(dict(purposes=('fixture',), profiles=PROFILES)
                                     if synthetic else dict(purposes=('data',))))
     return Manifest(m['package'], m, tuple(m['feature_names']), tuple(m['grid_channels']), m['split_salt'], m['seal'],
                     {r['match_id']: r for r in m['matches']},
@@ -265,7 +266,7 @@ def load(folder, splits=OPEN, *, fields=Fields(), synthetic=False, registry=None
     dropped = defaultdict(Counter)
     columns = {k: [] for k in ('values', 'mask', 'grid', 'grid_mask', 'shared', 'own')}
     target, meta = [], []
-    for raw in package.frames(folder, m.raw, labels, package.profile_of(m.raw, (schema.V1, fixture.PROFILE))):
+    for raw in package.frames(folder, m.raw, labels, package.profile_of(m.raw, PROFILES)):
         split = raw['split']
         if split not in wanted:
             continue

@@ -18,7 +18,7 @@
 | 课程和计划 | 引擎 | 提交 / tree |
 |---|---|---|
 | 课程 v1–v3，计划 `siege-hold-v1`、`siege-push-v1` | 旧 | `85603a49` / `167ab36c` |
-| 课程 v4，计划 `siege-hold-v2`、[`reference-pilot-v1`](rl-reference-pilot.md) | 新 | `a4d23fc2` / `6feb0a1a` |
+| 课程 v4，计划 `siege-hold-v2`、[`reference-pilot-v1`、`reference-pilot-v2`](rl-reference-pilot.md) | 新 | `a4d23fc2` / `6feb0a1a` |
 
 两个引擎的公开规则、默认开局和课程预设指纹完全相同，只有代码不同。只核对规则和开局时，v3 可以在新引擎上照常开跑，结果却不能和旧对局比较。现在由 [engines](../training/loop/engines.py) 核对引擎本身：
 

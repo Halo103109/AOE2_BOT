@@ -17,6 +17,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.loop_cases import SIM, executed
+from tests.still_engine import still
 from tests.test_referee_export import ENDINGS, Folder, game
 from tools import referee_export as cli, referee_value as value_cli
 from training.loop import archive, comparison, experiment, games, identity, study
@@ -980,10 +981,20 @@ class ConstructionTests(unittest.TestCase):
             run, _ = games.setup(real.pool(), job, period=15)
         snap = json.loads(encode(run.snapshot()))
         self.assertEqual(snap['body']['tape'], [])
-        with TemporaryDirectory() as folder:
-            record(Path(folder), frozen, identity, job, snap)
-            found = collection._recorded(Path(folder)/'games'/identity['key'], job, frozen, frozen.settings(identity['split']))
-        self.assertEqual((found['recording'], found['match']), (snap['sha256'], run.match))
+        # The documents that games.play itself writes, on a world where only the clock runs.
+        settings = frozen.settings('train')
+        identity, job = next((p, j) for p, j in frozen.planned() if p['split'] == 'train' and j['reverse']
+                             and collection.outside(j['case']) is None)
+        with still(end=75), TemporaryDirectory() as path:
+            result, folder = games.play(real.pool(), job, **settings), Path(path)/identity['key']
+            archive.write(folder/'summary.json.gz', dict(
+                result['summary'], artifact=folder.name, recording=archive.write(folder/'recording.json.gz', result['inputs'])))
+            archive.write(folder/'evidence.json.gz', result['evidence'])
+            found = collection._recorded(folder, job, frozen, settings)
+        self.assertEqual((found['recording'], found['match']), (result['evidence']['snapshot']['sha256'],
+                                                                result['summary']['match']))
+        self.assertEqual((found['seats']['q']['probes'], found['result'][3]), (1, 'conquest'))
+        identity, job = next((p, j) for p, j in frozen.planned() if j['reverse'] and collection.outside(j['case']) is None)
         # The same seed, controllers and clock with another legal stock, built by the real engine.
         for stock, same in (([740, 320, 200, 100], False), ([200, 200, 100, 150], True)):
             case = dict(job['case'], game=dict(job['case']['game'], stock=stock))

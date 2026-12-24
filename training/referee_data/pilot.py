@@ -282,8 +282,9 @@ def _check_joint(engine, output, home, made, ledger, report, timeout):
     row = rows.get(facts['match'])
     report.check('the official replay proves the parent and every Q fork', facts['branches'] and facts['forks'] > 0
                  and facts['probes'] > 0, facts)
-    report.check('the referee read that same recording', row is not None and row['seats']['q']['forks'] == facts['forks']
-                 and (row['recording'], row['summary'], row['state']) == (facts['snapshot'], facts['summary'], 'verified'), row)
+    same = row is not None and row['seats']['q']['forks'] == facts['forks'] and (
+        row['recording'], row['summary'], row['state']) == (facts['snapshot'], facts['summary'], 'verified')
+    report.check('the referee read that same recording', same, row)
     report.check('a clock ending stays unresolved for both sides', all(
         r['ending'][0] == 'unresolved' and not r['seats']['natural']
         for r in ledger['rows'] if r['state'] == 'verified'))

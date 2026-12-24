@@ -1,8 +1,19 @@
-# G 全局裁判数据导出 v1
+# G 全局裁判数据导出
 
 把公开陆图 1v1 的真实录制逐帧重放，导出双方的全局状态、过去 1/5/10 分钟的变化，以及单独存放的真实终局。只供离线训练、校准和只读推断。本模块不训练，不接奖励、Q 或实机。
 
-实现在 [`training/referee_data/`](../training/referee_data/)，入口是 [`tools/referee_export.py`](../tools/referee_export.py)。没有改动 Runner、训练管线、`sim` 子模块或任何固定版本。
+实现在 [`training/referee_data/`](../training/referee_data/)，入口是 [`tools/referee_export.py`](../tools/referee_export.py)。### 两个版本
+
+| | `v1` | `v2` |
+|---|---|---|
+| AOE2_sim | `85603a49` | `a4d23fc2` / tree `6feb0a1a` |
+| 包 schema | `aoe2.referee.v1` | `aoe2.referee.v2` |
+| 对局的 producer | 录制时的任意 build，重放时须与当前相同 | 只接受登记的 `sim`、`training/loop`、`siege` 摘要 |
+| 选用方式 | 默认。计划没有 `engine` 字段，或写明 `85603a49` | 计划写明 `a4d23fc2`。单独的请求写 `"version": "v2"` |
+
+- 985 项特征、输入 schema、趋势窗口、掩码、规则和默认开局表两版相同，**引擎内核不同，所以包、缓存、模型和授权互不通用**。
+- 登记值在 [`schema.py`](../training/referee_data/schema.py) 的 `V2`。改动 `training/loop` 后必须有意重新登记，否则测试失败，研究报 `study_of_an_unregistered_producer`。
+- `accept`、`pilot` 用 `--version v2` 选择新版。`v2` 尚未在真实对局上运行。
 
 **当前状态：** 逐局身份、重复诊断、可复核证明和封存绑定只通过了手写录制与真实引擎第 0 拍的测试，**尚未在真实对局上运行**，需要重跑下面的[试点](#整套采集的试点)。单次导出的初版（`8a913ab`）已在 Dot 上通过 35 项真实验收。之后加入的终局重算、严格清单和封存包只通过了纯逻辑测试，需要重跑[验收](#dot-验收)。
 
@@ -19,7 +30,7 @@ python tools/referee_export.py export --engine ../AOE2_sim-evidence --request re
 python tools/referee_export.py verify runs/referee-v1
 ```
 
-`--engine` 是 [sim-evidence](sim-evidence.md) 规定的独立干净普通 clone，提交固定为 `85603a49bb15dc2f064d8cf0ac08411e06da7a9e`。输出目录必须不存在，且在引擎检出之外。退出码：0 成功，1 不一致或验收失败，2 输入无效，3 前置条件不足。
+`--engine` 是 [sim-evidence](sim-evidence.md) 规定的独立干净普通 clone，提交须是[该版本](#两个版本)登记的那一个。输出目录必须不存在，且在引擎检出之外。退出码：0 成功，1 不一致或验收失败，2 输入无效，3 前置条件不足。
 
 正式数据用下面的[整套赛程采集](#整套赛程采集)生成请求和包。单独的请求由可信宿主填写，路径相对于请求文件：
 
@@ -59,7 +70,7 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 | `recorded` | 录制与计划一致，尚未严格重放 | 是 |
 | `refused` | 严格重放拒绝，附原因 | 是 |
 | `missing`、`failed` | 没有录制，或只有失败记录 | 是 |
-| `invalid` | 任一归档文件缺失或损坏，或[逐局身份](#逐局身份)与计划不符，或不是自然父局，或记录的终局与重放不同 | 是 |
+| `invalid` | 任一归档文件缺失或损坏，或[逐局身份](#逐局身份)与计划不符，或[席位数据](#席位数据属于同一父局)不属于这一局，或不是自然父局，或记录的终局与重放不同 | 是 |
 | `repeated` | 与另一计划局每一步的命令、收据和状态都相同，或是同一份录制 | 是 |
 | `conflict` | 过程不同却到达同一最终世界，或同一开局出现在两个族 | 是 |
 | `outside` | 冻结的场景本身不是公开陆图双人局，例如 2v2 | 否，单独计数 |
@@ -78,6 +89,18 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 - 省略默认值与明写同一默认值等价，例如 `stock` 不写和写成 `[200, 200, 100, 150]`。其他取值一律是另一个任务，原因会列出不同的字段，如 `config.stock`。
 - 默认值登记在 [`tasks.py`](../training/referee_data/tasks.py)。`collect` 在重放前让固定引擎自己展开全部计划配置，不一致就拒绝（`engine_defaults_differ`）。
 
+### 席位数据属于同一父局
+
+`recording.json.gz` 是给 π、V、Q 的数据行。摘要一致只说明文件没换，不说明里面是谁的数据。`audit`、`collect`（包括复用缓存时）和 `confirm --study` 都由 [`seats.py`](../training/referee_data/seats.py) 逐局核对：
+
+- 父局的决策逐步对上快照指令带里的摘要，再由这些决策重建 `value` 和 `clone` 的每一行。
+- 审计里的对局、席位、族、种子、分区、来源、终局、停止时刻、快照收据、续打摘要和控制器都必须是这一局的。
+- Q 分叉须与证据、探测记录、父局当时的观测、菜单和决策编号一致。每个计划探测点恰好交代一次。没有分叉可以接受，但不能把已到达的探测写成未到达。
+- 计划没有 Q 的分区不能出现 Q。缺少的数据不补。
+- 两席标签必须由录制的终局原因推出，并与 G 重放得到的引擎原因相同。计分、到时和未知原因一律未决。
+
+换成另一局、另一镜像或另一分区的录制，该局标为 `invalid`，原因列出不同的字段。没有 `ending` 的旧录制同样是 `invalid`，不从显示的胜负猜测原因，只能由原引擎和原代码重新核验。
+
 ### 证明能说明什么
 
 产出目录含 `protocol.json.gz`、`ledger.json`、`request.json`、`package/`，以及可选的 `sealed-schedule.json`。账本只是陈述，不是证据，`confirm` 每次重新核对：
@@ -87,7 +110,7 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 | 从协议重新推导赛程，逐行比对账本 | 是 | 是 |
 | 请求与 `verified` 各行一致 | 是 | 是 |
 | 包内四个文件的摘要和每一行，终局按标签证据重算 | 是 | 是 |
-| 每局的 `summary`、`recording`、`evidence` 完整可读，配置、轨迹、终局与账本一致 | **否** | 是 |
+| 每局的 `summary`、`recording`、`evidence` 完整可读，配置、轨迹、终局、席位数据与账本一致 | **否** | 是 |
 | 分区赛程、结果文件和各头计数与账本一致 | **否** | 是 |
 
 - 不给 `--study` 时结论带有 `sources-not-read`，不具备正式资格。
@@ -95,13 +118,13 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 - `confirm` 不重放，只核对录制与重放结果是否一致。重放由 `collect` 完成。
 - **协议、录制、账本和包被一起伪造时查不出来。**
 - 报告里的 `proof` 由协议、账本和封存日程的内容摘要组成，与路径无关。模型、选择、授权和最终报告都绑定它。
-- 旧版（v1）采集目录会被拒绝，需要重新采集。已有录制可以直接再用。
+- 采集账本现为 `collection.v3`。`collection.v2` 只能当诊断读，带有 `older-ledger-without-seat-check`，且不能加 `--study`。更早的拒绝。两者都要重新采集才有资格。
 
 ### 分批与恢复
 
 - 每个工作进程重放 `--batch` 局，默认 8。每局完成后立即原子写入 `--cache`，之后不再改动。
 - 进程被杀、超时或某局被拒，已完成的局都保留。重跑同一命令只重放剩下的局。被拒的局会记下原因，并在下次重试。
-- 缓存名由录制摘要、族、盐、固定引擎、规则、特征 schema、导出代码和 `training/loop` 源码共同决定。**`training/referee_data/` 或 `training/loop/` 任何源码改动都会使缓存失效，需要重新重放。**
+- 缓存名由录制摘要、族、盐、版本、固定引擎、规则、特征 schema、导出代码和 `training/loop` 源码共同决定。**`training/referee_data/` 或 `training/loop/` 任何源码改动都会使缓存失效，需要重新重放。**
 - 损坏的缓存文件会报 `cache_damaged/文件名`，不自动覆盖。查明原因后手动移走再重跑。
 - 合并时每次只读入一局的帧。标签、事件和清单全部留在内存，数量很小。
 - 报告中的 `budget` 给出重放与复用局数、缓存和包的大小、最大单局、剩余磁盘和工作进程的内存峰值。`--max-cache-mb` 在下一批开始前检查，超过即停，可继续。
@@ -118,7 +141,7 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 2. `sealed-request STUDY --sealed-schedule FILE --recordings MAP.json --registry ROOT --output REQUEST.json` 生成封存请求。缺局、多局、重复，或声明的身份不属于该任务，都拒绝。此步不接触录制文件，也不检查它是否存在。
 3. 之后按[封存包](#封存包)授权和导出。授权后，导出进程才打开录制，逐局核对真实配置是否就是所声明的任务，不符即拒绝（`sealed_identity_mismatch`）。
 
-**宿主交接：** 宿主在固定引擎和同一 build 上，用冻结研究的对手池、`period`、`book` 和 `rules`，对每个 `jobs[i].job` 执行 `training.loop.games.play(pool, job, period=…, book=…, rules=…)`，保存 `evidence.snapshot`，再写出：
+**宿主交接（未实现，等待授权）：** 仓库只有请求和授权的校验，没有录制封存局的入口，手写测试不是真实封存结果。需要用户先授权，再由可信宿主补上这一步。宿主在该版本的固定引擎和同一 build 上，用冻结研究的对手池、`period`、`book` 和 `rules`，对每个 `jobs[i].job` 执行 `training.loop.games.play(pool, job, period=…, book=…, rules=…)`，保存 `evidence.snapshot`，再写出：
 
 ```json
 {"<任务摘要>": {"recording": "<绝对路径>", "sha256": "<快照摘要>", "identity": "<身份摘要>"}}
@@ -260,7 +283,7 @@ python tools/referee_export.py pilot --engine ../AOE2_sim-evidence --output runs
 AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim python -B -m unittest -v tests.test_referee_collection_engine
 ```
 
-任选其一，共 39 项。它真实录制两个公开研究的四分钟对局，两者的计划都在录制前写定：
+任选其一，共 39 项。以下是 `v1`，`v2` 见[后文](#v2-联合试点)。它真实录制两个公开研究的四分钟对局，两者的计划都在录制前写定：
 
 | 研究 | 计划 | 应有结果 |
 |---|---|---|
@@ -284,8 +307,23 @@ python -m tools.referee_value handoff runs/referee-pilot --output runs/referee-p
 
 对局都会到时结束，**只证明流程，不提供训练标签**。
 
+### v2 联合试点
+
+```sh
+python tools/referee_export.py pilot --engine "$NEW" --version v2 --output runs/joint-pilot
+python -m tools.referee_value handoff runs/joint-pilot --output runs/joint-pilot-handoff
+```
+
+共 40 项。只有 `joint` 一个研究，12 局四分钟公开对局，`rules` 和 `book` 按引擎的原始顺序写明。除 `single` 的检查外还确认：
+
+- 首个训练局先由官方重放证明父局和全部 Q 分叉，G 读取的是同一份录制，分叉数相同。
+- 两个镜像互换席位数据，且所有摘要都改成一致时，仍被拒绝。
+- 同一批录制不能按 `v1` 导出。
+
+到时结束的局两边都是未决。长局见[参考试点](rl-reference-pilot.md#与-g-共用同一父局)。
+
 轻量检查不需要引擎：
 
 ```sh
-python -B -m unittest -v tests.test_referee_export tests.test_referee_collection
+python -B -m unittest -v tests.test_referee_export tests.test_referee_collection tests.test_referee_seats
 ```

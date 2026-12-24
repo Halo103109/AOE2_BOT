@@ -78,5 +78,5 @@ def report(home, folder=None):
         partitions=parts, fits={k: dict(refused=bool(v), reasons=sorted(set(v))) for k, v in sorted(fits.items())},
         problems=[{k: r[k] for k in ('split', 'family', 'opponent', 'reverse', 'state', 'reason')}
                   for r in fresh['rows'] if r['state'] not in ('outside', 'recorded', 'missing')],
-        # The G fit has more gates of its own, see training/referee_value/readiness.py. This report starts nothing.
+        # The G fit has more gates of its own, see docs/referee-value-v1.md. This report starts nothing.
         note='counts only, each fit is still decided by its own study', sources=digest(fresh['rows']))
