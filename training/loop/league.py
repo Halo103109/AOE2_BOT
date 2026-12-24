@@ -7,6 +7,7 @@ from itertools import combinations
 from math import isfinite
 from statistics import fmean
 
+from . import siege
 from .games import schedule
 from .metrics import paired, tournament
 from .protocol import digest, fingerprint, outcome, require
@@ -221,6 +222,8 @@ def review(pool, jobs, summaries, *, candidate, controls, qualification, limits)
     if not {'sim-proxy', 'visible-rule', 'checkpoint'} <= {pool.entries[n]['origin'] for n in controls}:
         reasons.add('missing-control-type')
     trial = pool.entries[candidate]['controller']
+    if siege.experimental(trial.get('siege')):
+        reasons.add('experimental-siege-plan')  # kept for comparison, whatever it wins
     for name in controls:
         baseline = pool.entries[name]['controller']
         if pool.entries[candidate]['strategy'] != pool.entries[name]['strategy'] or any(

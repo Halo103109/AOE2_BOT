@@ -2,10 +2,12 @@
 
     PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege_sim
 """
+from copy import deepcopy
 import unittest
 
 from loop_cases import SIM
-from siege_cases import ARCHER, EXTRA, FULL, RAM, STOCK, course_tool, second, start
+from siege_cases import ARCHER, EXTRA, FULL, RAM, STOCK, Yard, course_tool, second, start
+from training.loop import memory
 from training.loop.branches import intervene
 from training.loop.runner import Runner
 
@@ -173,8 +175,108 @@ class PaceGames(unittest.TestCase):
                     quota = r['siege']['pace']['quota']
                     self.assertTrue(quota is None or ordered <= quota, r['siege'])
                     self.assertFalse(r['siege']['replanned'])
+                used = course.permits(rows, run.ledger.jobs, lambda k: k == 'ram')
+                self.assertEqual((used['over_quota'], used['stale']), (0, 0), used)
                 self.assertTrue(all(j['cancelled'] is None for j in run.ledger.jobs if j['owner'] == 1))
                 self.replayed(run, bindings)
+
+
+@SIM
+class QueueGames(unittest.TestCase):
+    """The permit of 'threat' while real workshops are paid, cancelled, finished and torn down.
+
+    Each beat is Stack.propose, Menu, World.issue and 3 game seconds. The World's own payment
+    events are the oracle. The seat never sees them.
+    """
+    def opened(self, seat, reverse):
+        """The old workshop gets its ram first, outside the plan. The wait for the next one follows."""
+        from sim.model import Order
+        yard = Yard(seat, reverse)
+        row = yard.beat(extra=(Order(yard.old.id, 'train', item='ram'),))
+        self.assertEqual((row['gate'].status, row['paid']), ('closed', [yard.old.id]))
+        return yard
+
+    def due(self, yard):
+        gate = yard.beats[-1]['gate']
+        return len(yard.beats) > 1 and gate.until is not None and yard.world.tick >= gate.until
+
+    def until_due(self, yard):
+        for _ in range(20):
+            if self.due(yard):
+                return
+            row = yard.beat()
+            self.assertEqual((row['gate'].status, row['paid']), ('closed', []), row['tick'])
+        self.fail('the wait never ended')
+
+    def check(self, yard):
+        """Every payment ends the wait before it, nothing else does, and no quota is exceeded."""
+        for before, row in zip(yard.beats, yard.beats[1:]):
+            self.assertEqual(row['gate'].news, 'paid' if before['paid'] else '', row['tick'])
+            quota = row['gate'].quota
+            self.assertTrue(quota is None or len(row['paid']) <= quota, row['tick'])
+            self.assertFalse(row['refused'], row['tick'])
+        last = None
+        for row in yard.beats:
+            if row['paid']:
+                if row['gate'].status == 'expired' and last is not None:
+                    self.assertGreater(row['gate'].until, last)
+                last = row['tick']
+
+    def scenes(self):
+        for seat in (1, 2):
+            for reverse in (False, True):
+                with self.subTest(seat=seat, reverse=reverse):
+                    yield self.opened(seat, reverse)
+
+    def test_a_lost_queue_does_not_hide_the_new_payment(self):
+        """The reported fault. The control differs only in that the old workshop survives."""
+        for yard in self.scenes():
+            self.until_due(yard)
+            control = deepcopy(yard)
+            for game, orders, queued in ((yard, yard.raze(), 1), (control, (), 2)):
+                row = game.beat(enemy=orders)
+                self.assertEqual((row['gate'].status, len(row['paid'])), ('expired', 1))
+                self.assertNotEqual(row['paid'], [game.old.id])
+                self.assertEqual(game.old.id in game.world.units, queued == 2)
+                row = game.beat()
+                self.assertEqual((row['gate'].status, row['gate'].quota, row['gate'].queued, row['paid'], row['offered']),
+                                 ('closed', 0, queued, [], False))
+                self.assertGreater(row['gate'].until, row['tick'])
+                self.until_due(game)
+                row = game.beat()
+                self.assertEqual((row['gate'].status, len(row['paid'])), ('expired', 1))
+                for _ in range(10):  # both paid rams are finished in the meantime
+                    game.beat()
+                self.check(game)
+
+    def test_a_loss_or_a_refund_alone_leaves_the_wait(self):
+        from sim.model import Order
+        for how, event in (('raze', 'interrupted'), ('cancel', 'cancelled')):
+            for yard in self.scenes():
+                yard.beat()
+                until = yard.beats[-1]['gate'].until
+                if how == 'raze':
+                    row = yard.beat(enemy=yard.raze())
+                else:
+                    row = yard.beat(extra=(Order(yard.old.id, 'cancel'),))
+                self.assertIn((event, yard.old.id), [(e['event'], e['actor']) for e in row['events']])
+                self.until_due(yard)
+                self.assertEqual({r['gate'].until for r in yard.beats[1:]}, {until})
+                self.assertEqual(len(yard.beat()['paid']), 1)
+                self.assertEqual(yard.beat()['gate'].status, 'closed')
+                self.check(yard)
+
+    def test_a_copied_seat_continues_with_the_same_permit(self):
+        for yard in self.scenes():
+            self.until_due(yard)
+            yard.beat(enemy=yard.raze())
+            other = deepcopy(yard)
+            for game in (yard, other):
+                for _ in range(10):
+                    game.beat()
+            self.assertEqual(yard.beats, other.beats)
+            self.assertEqual(memory.controller(yard.base), memory.controller(other.base))
+            self.assertEqual(yard.world.checksum(), other.world.checksum())
 
 
 @SIM

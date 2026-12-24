@@ -1,6 +1,6 @@
 """The reported opening: a reserved ram the learner could spend. Public reference rules only.
 
-Building a Runner and calling preview() stays at tick 0. Only test_loop_siege_sim steps it.
+Building a Runner or a Yard and calling preview() stays at tick 0. Only test_loop_siege_sim steps them.
 """
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -92,3 +92,77 @@ def proposal(run, seat=1, view=None):
     orders, note = base.propose(view) if isinstance(base, siege.Stack) else (tuple(base(view)), None)
     cfg = run.players[seat]
     return Menu(view, run.rules, orders, scope='period', extras=cfg.get('extras'), **_escrow(cfg, note)), note, orders
+
+
+class Yard:
+    """Three real workshops of one seat, and enemy knights standing idle beside the first.
+
+    Yard(...) stays at tick 0. beat() then plays 3 game seconds: Stack.propose, Menu, World.issue.
+    The seat's own soldiers are fewer than its plan wants and fewer than the enemies in sight.
+    """
+    ENEMIES = 12
+
+    def __init__(self, seat=1, reverse=False, mode='threat'):
+        from copy import deepcopy
+        run, _ = second(mode, knights=2, seat=seat, reverse=reverse, game=dict(stock=[0, 2000, 1500, 0], cap=30))
+        self.seat, self.foe, self.rules, self.config = seat, 3-seat, run.rules, run.players[seat]
+        self.base, self.world = run.agents[seat][0], deepcopy(run.session._world)
+        units = [u for u in self.world.units.values() if u.owner == seat]
+        self.old = next(u for u in units if u.kind == 'workshop')
+        self.home = next(u.pos for u in units if u.kind == 'town_center')
+        self.enemies = self._place(self.foe, 'knight', self.ENEMIES)
+        self.idle = self._place(seat, 'workshop', 2)
+        self.beats = []
+
+    def _place(self, owner, kind, count):
+        """The free tiles nearest to the old workshop, on its far side from home."""
+        from math import dist
+        x, y = self.old.pos
+        def far(p):
+            return dist(p, self.home) >= dist(self.old.pos, self.home)
+        spots = sorted(((x+i, y+j) for i in range(-9, 10) for j in range(-9, 10) if far((x+i, y+j))),
+                       key=lambda p: (dist(p, self.old.pos), p))
+        out, used = [], [u.pos for u in self.world.units.values()]
+        gap = 4 if self.rules.types[kind].footprint else 1
+        for p in spots:
+            if len(out) == count:
+                break
+            if min(dist(p, q) for q in used) < gap:
+                continue
+            try:
+                out.append(self.world.spawn(owner, kind, p))
+            except ValueError:
+                continue
+            used.append(p)
+        assert len(out) == count, f'no room for {count} {kind}'
+        return out
+
+    def proposal(self):
+        """The real chain of one beat. It advances the seat's controller, not the World."""
+        from training.loop.actions import Menu
+        view = self.world.observe(self.seat)
+        orders, note = self.base.propose(view)
+        menu = Menu(view, self.rules, orders, scope='period', extras=self.config.get('extras'),
+                    **_escrow(self.config, note))
+        return menu, note
+
+    def raze(self):
+        """Orders for the enemy: tear down the old workshop, which is nearly gone."""
+        from sim.model import Order
+        self.old.hp = 1
+        handle = self.world.contact_id(self.foe, self.old.id)
+        return tuple(Order(k, 'attack', handle) for k in self.enemies if k in self.world.units)
+
+    def beat(self, action=0, *, extra=(), enemy=()):
+        """Play one beat and note its gate beside what the World really charged for rams."""
+        menu, note = self.proposal()
+        tick, mark = self.world.tick, len(self.world.events)
+        orders = menu.options[action].orders+tuple(extra)
+        receipts = self.world.advance({self.seat: orders, self.foe: tuple(enemy)}, until=self.world.time+3)
+        events = self.world.events[mark:]
+        paid = [e['actor'] for e in events if e['event'] == 'queued' and e['item'] == 'ram'
+                and e['actor'] >> 32 == self.seat]
+        row = dict(tick=tick, gate=note['gate'], deferred=len(note['deferred']), paid=paid, events=events,
+                   refused=[r for r in receipts if r[1] in (self.old.id, *self.idle) and r[2]], offered=EXTRA in menu.options)
+        self.beats.append(row)
+        return row

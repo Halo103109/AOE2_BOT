@@ -1,10 +1,21 @@
 # 攻城预留与攻城推进课程
 
-[预留与护卫](../training/loop/siege.py) · [冲车微操](sim-siege-orders.md) · [课程工具](../tools/loop_siege_course.py) · 冻结课程 [v1](../experiments/learning/siege-course-v1.json)、[v2](../experiments/learning/siege-course-v2.json) · 训练计划 [hold](../experiments/learning/siege-hold-v1.json)、[push](../experiments/learning/siege-push-v1.json) · [静态测试](../tests/test_loop_siege.py) · [待运行的模拟测试](../tests/test_loop_siege_sim.py)
+[预留与护卫](../training/loop/siege.py) · [冲车微操](sim-siege-orders.md) · [课程工具](../tools/loop_siege_course.py) · 冻结课程 [v1](../experiments/learning/siege-course-v1.json)、[v2](../experiments/learning/siege-course-v2.json)、[v3](../experiments/learning/siege-course-v3.json) · 训练计划 [hold](../experiments/learning/siege-hold-v1.json)、[push](../experiments/learning/siege-push-v1.json) · [静态测试](../tests/test_loop_siege.py) · [待运行的模拟测试](../tests/test_loop_siege_sim.py)
 
-**当前结论：优先用 `hold`。** 只保护资源的 `hold` 在已有 16 局里表现最好，固定护卫人数的 `push` 等待过多。新候选 `threat` 还没有任何对局结果，不能说它有改善。
+**当前结论：用 `hold`，不用 `push` 和 `threat`。**
+
+| 方案 | 状态 | 用途 |
+|---|---|---|
+| `hold`，`escorts: 0` | 建议验收。默认关闭，需主动开启 | 训练计划 `siege-hold-v1` |
+| `push`、`threat`，`escorts` 大于 0 | 未晋级实验 | 只作对照，不用于训练或发布 |
+
+现有对局只说明固定规则的护卫和等待没有变好，不能证明 `hold` 提高胜率。何时进攻、撤退和补兵，留给价值网络和后续任务层学习。
+
+隔离由代码执行：训练计划摘要里 `experimental` 为 `true`，联赛评审给出 `experimental-siege-plan` 并拒绝晋级。数据准入、奖励和原有门槛没有改。
 
 ## 已有对局
+
+### v1，16 局
 
 由 Dot 在云端运行，代码为 PR #53 的 `a3cbf813`。v1 课程的前 2 个开局、同一对手 `pressure`、双方换边，四组共 16 局。16 局都能重放，没有失败或拒单。同一赛程还有 48 局未玩。
 
@@ -16,6 +27,19 @@
 | push | 0 / 4 / 0 | 10 / 10 | 25146 | 14 |
 
 `push` 共有 410 拍在暂缓冲车，每拍 3 游戏秒，平均每局约 5 分钟。只有一个对手和两个开局，这些数字只用来决定下一步查什么。
+
+### v2，16 局
+
+同样由 Dot 运行，代码为 PR #60 的 `8de57cdc`。两个种子各对一个对手，双方换边。16 局全部自然终局并能重放，没有失败或拒单，还有 48 局未玩。
+
+| 组 | 对 `economy`，种子 2218100 | 建筑伤害 | 对 `rule`，种子 2218101 | 建筑伤害 |
+|---|---|---:|---|---:|
+| base | 2 胜 | 22800 | 2 负 | 0 |
+| hold | 2 胜 | 23900 | 2 负 | 10936 |
+| push | 2 负 | 17026 | 2 负 | 5400 |
+| threat | 2 负 | 17026 | 2 负 | 3508 |
+
+对 `economy` 时，`push` 和 `threat` 的终局完全相同，而且一次都没有等待。所以变差不只是等待造成的。`threat` 没有达到开跑前定下的条件，继续用 `hold`。
 
 ## 原来的问题
 
@@ -48,7 +72,7 @@
 - **输入一致。** 观察中原有的 `reserved_*` 列填入静态预留加当前预留，与菜单使用的数值相同。观察格式和模型格式没有变。
 - **不取消已付费队列。** 只过滤尚未发出的请求。
 
-执行记录的每一行多一个 `siege` 字段，含状态、金额、违约动作、暂缓的冲车、护卫和冲车决策原因。它只在裁判侧，不进入模型输入或训练行。
+执行记录的每一行多一个 `siege` 字段，含状态、金额、违约动作、当拍名额、重新计时的原因、暂缓的冲车、护卫和冲车决策原因。同一行的回执和生产记录给出实际接单与付款。它只在裁判侧，不进入模型输入或训练行。
 
 ### 冲车名额
 
@@ -76,13 +100,28 @@ PR #53 只从底座订单里去掉被暂缓的冲车。菜单不知道这件事�
 
 410 拍里各种原因各占多少，旧记录没有分开写，现在还不知道。新报告的 `pace` 字段给出等待次数、最长连续拍数、当时的士兵数，以及没有可见敌兵、敌兵更多、没有已知目标、已有冲车在生产的拍数。
 
-### 候选 `threat`
+### 实验方案 `threat`
 
 - **只在处于劣势时等。** 比较的是本席可见的敌方士兵数和己方士兵数。看不到敌人时继续生产。
-- **等待有上限。** 从买得起冲车的那一拍起算，上限是现有兵营、靶场和马厩补齐缺额所需的训练时间，取自规则表，没有按已看过的两个开局调整。到期放行一辆，付款后重新计算。敌兵短暂离开视野不会重新计时。
+- **等待有上限。** 从买得起冲车的那一拍起算，上限是现有兵营、靶场和马厩补齐缺额所需的训练时间，取自规则表。到期放行一辆，付款后重新计算。敌兵短暂离开视野不会重新计时。
 - **没有已知目标时不额外等待，只记录。** 冲车指令仍由原微操修饰器决定。
 
-已知限制：人数比较不看兵种和血量。护送和冲车微操与 `push` 相同，如果损失来自这一层，改等待规则没有用。
+人数比较不看兵种和血量，护送和冲车微操与 `push` 相同。这里只修正计时错误，不再调整人数或时长。
+
+#### 怎样判断许可已经用掉
+
+PR #60 用“出现过的冲车数加排队总数”判断有没有新付款。旧工坊连同队列被毁、另一座工坊同时付款时，总数不变，过期许可会再放行一辆。
+
+现在逐座工坊与上一拍比较，只用本席 View：
+
+| 本席看到的变化 | 结果 | 记录 `pace.news` |
+|---|---|---|
+| 任一工坊的冲车队列变长，包括新工坊 | 许可作废，重新计时 | `paid` |
+| 上一拍买得起冲车的空闲工坊消失 | 可能付过款，按已用处理 | `unknown` |
+| 出现一辆队列解释不了的冲车 | 同上 | `unknown` |
+| 队列只是被毁、取消或完工，或订单被拒 | 没有新付款，计时不变 | 空 |
+
+底座和菜单只向空闲工坊下单，所以只丢失已有队列不算新付款。名额为 0 且不允许超额时，空闲工坊消失也不会重新计时，敌人不能靠拆工坊延长等待。
 
 ### 护卫规则
 
@@ -101,14 +140,15 @@ PR #53 只从底座订单里去掉被暂缓的冲车。菜单不知道这件事�
 
 ## 对照课程
 
-两份课程的开局预设、规则、每局上限和 0.1 的未决上限相同。
+三份课程的开局预设、规则、每局上限和 0.1 的未决上限相同。
 
 | 课程 | 种子 | 对手 | 组 | 用途 |
 |---|---|---|---|---|
 | v1 | 2216100–2216103 | `pressure`、`range-pressure` | base、audit、hold、push | 前 16 局已看过，只作回归 |
-| v2 | 2218100–2218103 | `economy`、`rule` | base、hold、push、threat | 新开局和新对手，训练前比较 |
+| v2 | 2218100–2218103 | `economy`、`rule` | base、hold、push、threat | 前 16 局已看过，只作回归和诊断 |
+| v3 | 从 2221000 起 8 个 | `pressure`、`range-pressure` | base、hold | 训练前诊断，尚未运行 |
 
-v2 没有使用训练计划留作陌生对手的 `screen-pressure` 和 `stable-pressure`。
+v2 和 v3 都没有使用训练计划留作陌生对手的 `screen-pressure` 和 `stable-pressure`。
 
 ### v1
 
@@ -158,11 +198,42 @@ python -B -m tools.loop_siege_course report --course $V2 --out data/siege-course
 
 任何一条不满足就继续用 `hold`，`push` 和 `threat` 只留作对照。即使全部满足，也只说明这个预设局面，不代表总体胜率。
 
+已完成的 16 局不满足第 2 条，结论已定，不需要为此补跑其余 48 局。
+
+### v3：训练前诊断
+
+只比较 `base` 和 `hold`。两组的底座、对手、换边、种子和控制权限都相同，权限就是训练计划 `siege-hold-v1` 的权限：`scope: period`、`escrow: hold`、`escorts: 0`。唯一差别是 `base` 每次保留底座订单，`hold` 由可见规则从同一菜单选择。
+
+对手取训练计划的已知对手，因此未决率可以直接反映训练数据会遇到的情况。8 个开局与其他课程和训练计划都不重叠，共 32 组配对、64 局。
+
+```sh
+V3=experiments/learning/siege-course-v3.json
+python -B -m tools.loop_siege_course check --course $V3 --engine "$ENGINE"
+python -B -m tools.loop_siege_course run --course $V3 --engine "$ENGINE" --out data/siege-course-v3 --workers 4 --pairs 4 --verify
+python -B -m tools.loop_siege_course run --course $V3 --engine "$ENGINE" --out data/siege-course-v3 --workers 4 --verify
+python -B -m tools.loop_siege_course report --course $V3 --out data/siege-course-v3
+```
+
+第一条 `run` 是一个开局的 4 组配对，用来确认环境。它属于同一赛程，结果不能挑选或丢弃。
+
+**开跑前定下的判断。** 报告的 `precheck` 全部为真，才进入原训练流程：
+
+| 字段 | 条件 |
+|---|---|
+| `all_played` | 64 局全部完成 |
+| `all_replayed` | 64 局全部能重放 |
+| `no_failure` | 没有失败记录，重试成功也算失败过 |
+| `one_version` | 所有对局来自同一份代码和引擎 |
+| `natural_endings` | 每组未决率不超过 0.1 |
+| `plan_kept` | `hold` 权限下没有改计划、超额付款或重复使用许可 |
+
+`precheck` 不看胜负，也不发放训练资格。`hold` 与 `base` 的差值见 `matched`、`by_opponent` 和 `by_opening`。同一开局的换边和不同对手并不独立，按 8 个开局解读，不按 64 局计算显著性。如果 `hold` 对两个对手的胜局都少于 `base`，先查原因再开训。
+
 ### 报告规则
 
 `plan` 不需要引擎，`check` 只搭建开局、不推进时间。`run` 可中断后继续，`--verify` 从快照重放每一局。
 
-报告逐组列出冲车的请求、付款、完工、出场、损失和有护卫的拍数，护卫生产，对敌方建筑的实际伤害和拆毁，引擎拒单原因，以及自然终局和未决。每局的归档另存逐个目标的剩余 HP。规则如下：
+报告逐组列出冲车的请求、付款、完工、出场、损失和有护卫的拍数，付款时的名额状态 `pace.paid`，超额付款 `over_quota` 和重复使用许可 `stale` 的次数，护卫生产，对敌方建筑的实际伤害和拆毁，引擎拒单原因，以及自然终局和未决。每局的归档另存逐个目标的剩余 HP。规则如下：
 
 - 失败和未玩的对局都留在分母里，失败记录在重试成功后也不删除。
 - 未决就是未决，不折算奖励或胜负。任一组未决率超过 0.1，或赛程没有打完，`terminal_coverage` 为 `insufficient`。这个数与正式训练的 `max_censored` 相同，没有放宽。
@@ -170,14 +241,22 @@ python -B -m tools.loop_siege_course report --course $V2 --out data/siege-course
 
 ## 接入训练
 
-训练计划 `siege-hold-v1.json` 使用同一开局、`hold` 和 `escorts: 0`，其余参数与门槛和 `siege-push-v1.json` 相同。`siege-push-v1.json` 的固定护卫人数在已有对局中表现最差，暂不用于训练。先导出规则与开局表，再走原来的入口：
+训练计划 `siege-hold-v1.json` 使用同一开局、`hold` 和 `escorts: 0`。`siege-push-v1.json` 只留作对照，不用于训练。
+
+v3 的 `precheck` 通过后，在云电脑上走原来的入口。Q、V、PPO 各自的数据检查和门槛都在这些命令里，没有放宽，任何一步给出 `hold` 或报错就停下：
 
 ```sh
+TRAIN="python -B -m training.loop"
+PLAN="--engine $ENGINE --plan experiments/learning/siege-hold-v1.json --profile build/siege-profile"
 python -B -m tools.loop_siege_course profile --engine "$ENGINE" --out build/siege-profile
-python -B -m training.loop plan --engine "$ENGINE" --plan experiments/learning/siege-hold-v1.json --profile build/siege-profile
+$TRAIN plan $PLAN                   # 应显示 experimental 为 false
+$TRAIN freeze $PLAN                 # 冻结编号和种子
+$TRAIN reference $PLAN --workers 4  # 采样，正式数据只在这里产生
+$TRAIN fit $PLAN                    # π、V、Q，各按原门槛
+$TRAIN optimize $PLAN --workers 4   # PPO，只在前一步合格后运行
 ```
 
-两份计划都只通过了配置检查，没有冻结编号或采样。**建议先看 v2 的未决率再决定是否开训。** 如果 `hold` 大量未决，先查冲车停在哪里，不应延长时限或降低门槛。
+课程对局标为 `synthetic`，不能代替 `reference`。如果 `hold` 大量未决，先查冲车停在哪里，不应延长时限或降低门槛。
 
 ## 模拟回归
 
@@ -187,7 +266,7 @@ PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege
 
 固定引擎必须排在最前。否则已初始化的旧 `sim` 子模块会被先导入。
 
-`test_loop_siege` 只用第 0 拍的观察。`test_loop_siege_sim` 会真正推进对局，预期如下：
+`test_loop_siege` 只用第 0 拍的观察和手写 View。`test_loop_siege_sim` 会真正推进对局，预期如下：
 
 | 用例 | 预期 |
 |---|---|
@@ -200,4 +279,8 @@ PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege
 | 一辆冲车、没有护卫，两席两向，额外动作开或关 | 第二辆没有付款，记录为暂缓、未改计划。强制动作 40 报错 |
 | 正例：不启用、`escorts: 0`、4 名护卫、`threat` 无敌兵 | 底座自己的第二辆照常付 (0,160,75,0) |
 | `audit` 强制动作 40 | 付款，记录为改计划 |
-| 学习策略每次都要冲车，整局 | 每拍的冲车订单不超过当拍名额，没有取消，重放一致 |
+| 学习策略每次都要冲车，整局 | 每拍的冲车订单不超过当拍名额，没有取消，没有重复使用许可，重放一致 |
+| `threat`，旧工坊被敌军拆毁，同一拍另一座工坊付款，两席两向 | 下一拍为 `closed`、名额 0，重新计时。到新期限前没有付款 |
+| 同上，旧工坊没有被拆 | 下一拍排队数为 2，同样重新计时 |
+| 旧队列只是被毁或取消 | 期限不变，到期正常放行一辆 |
+| 拆毁后复制整个局面继续 | 名额、付款、控制器状态和局面校验都相同 |

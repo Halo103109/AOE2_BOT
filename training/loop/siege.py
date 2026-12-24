@@ -54,6 +54,11 @@ def plan(escrow='hold', escorts=0, pace='count'):
     return settings(dict(schema=PACED, escrow=escrow, escorts=escorts, pace=pace))
 
 
+def experimental(options):
+    """Escorts and both ram paces did worse than the reservation alone. They stay for comparison only."""
+    return bool(options and options['escorts'])
+
+
 @dataclass(frozen=True)
 class Hold:
     """What the bottom keeps back on this View. Only status 'held' withholds anything."""
@@ -68,6 +73,7 @@ class Gate:
     """How many more rams may be ordered on this beat, by whoever orders them.
 
     quota None sets no limit. Paid queues are counted, never touched. The other fields say why.
+    news tells why an earlier wait or its permit ended on this View, see Stack._news.
     """
     status: str = 'off'
     quota: int | None = None
@@ -78,6 +84,7 @@ class Gate:
     queued: int = 0
     goal: bool = False
     until: int | None = None
+    news: str = ''
 
 
 @lru_cache(maxsize=1)
@@ -133,8 +140,9 @@ class Stack:
         require(self.options is not None, 'missing siege plan')
         self.modifier = (micro().SiegeOrderModifier(governor.rules, governor.grid.rows)
                          if self.options['escorts'] else None)
-        # Pace 'threat' only: rams ever fielded, rams ever started, and when the present wait ends.
-        self.seen, self.started, self.until = set(), 0, None
+        # Pace 'threat' only. When the present wait ends, and what the last View showed: the rams
+        # ever fielded, the paid rams of each workshop, and the workshops that could take one more.
+        self.until, self.seen, self.queues, self.able = None, set(), None, frozenset()
 
     def __call__(self, view):
         return self.propose(view)[0]
@@ -155,7 +163,7 @@ class Stack:
     def loop_state(self):
         from .memory import controller
         return dict(governor=controller(self.governor), options=self.options,
-                    wait=[self.seen, self.started, self.until],
+                    wait=[self.until, self.seen, self.queues, self.able],
                     rams=None if self.modifier is None else
                     {f'{seat}/{ram}': asdict(s) for (seat, ram), s in self.modifier._states.items()},
                     reasons=None if self.modifier is None else self.modifier.last_reasons)
@@ -173,6 +181,21 @@ class Stack:
         sites = {p for s in public.values() for p in (s.producer, *s.producers) if p}
         return ([c for c in known if public[c.kind].footprint and c.kind in sites],
                 [c for c in foes if c.finished and micro()._is_land_escort(public[c.kind])])
+
+    def _news(self, view, queues, fielded):
+        """Was a ram paid since the last View? Compare each workshop, never the total.
+
+        One queue can be lost while another one is paid. 'paid': a workshop holds more rams than
+        before. 'unknown': a workshop that could have been given a ram is gone, or a ram appeared
+        that no queue explains. Only idle workshops get orders, so a lost queue alone is no news.
+        """
+        if self.queues is None:
+            return ''
+        if any(n > self.queues.get(k, 0) for k, n in queues.items()):
+            return 'paid'
+        gone = sum(max(0, n-queues.get(k, 0)) for k, n in self.queues.items())
+        lost = self.able-{u.id for u in view.own}
+        return 'unknown' if lost or len(fielded-self.seen) > gone else ''
 
     def _gate(self, view):
         """One ram quota for this beat. It never depends on who asks or on what was ordered."""
@@ -195,19 +218,21 @@ class Stack:
         # The fastest soldier of every building that can train one.
         sites = [min(t) for u in live if (t := [s.seconds for s in escorts if u.kind in producers(s, aliases)])]
         goals, threats = self._foes(view)
+        news, able = '', frozenset()
         if paced:
+            queues = {u.id: n for u in view.own if (n := sum(k in rams for k in u.queue))}
+            news = self._news(view, queues, fielded)
+            if news:
+                self.until = None  # the last permit is used, or may be
             self.seen |= fielded
-            started = len(self.seen)+queued
-            if started > self.started:
-                self.until = None  # the last wait ended with a ram
-            self.started = started
+            self.queues = queues
+            able = frozenset(u.id for s in ready(tools._is_melee_ram) for u in live
+                             if not u.queue and u.kind in producers(s, aliases)
+                             and all(a >= b for a, b in zip(view.stock, s.cost, strict=True)))
 
         def patience():
             """The wait starts once a ram could be paid. It lasts as long as the missing soldiers take."""
-            if self.until is None and any(
-                    not u.queue and u.kind in producers(s, aliases)
-                    and all(a >= b for a, b in zip(view.stock, s.cost, strict=True))
-                    for s in ready(tools._is_melee_ram) for u in live):
+            if self.until is None and able:
                 rounds = ceil((need-soldiers)/len(sites))
                 self.until = view.tick+ceil(rounds*max(sites)*view.hz)
             return self.until is None or view.tick < self.until
@@ -225,7 +250,9 @@ class Stack:
             status, quota = 'expired', 1
         if status == 'enough':
             self.until = None  # losing sight of an enemy is no reason to wait all over again
-        return Gate(status, quota, rams, soldiers, len(threats), len(fielded), queued, bool(goals), self.until)
+        # Where a ram may be paid before the next View. An enforced quota of 0 leaves none.
+        self.able = able if quota != 0 or self.options['escrow'] == 'audit' else frozenset()
+        return Gate(status, quota, rams, soldiers, len(threats), len(fielded), queued, bool(goals), self.until, news)
 
     @staticmethod
     def _pace(gate, orders):

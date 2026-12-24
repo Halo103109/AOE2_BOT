@@ -166,6 +166,19 @@ class OptionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'plain public Governor'):
                 Stack(bottom, good)
 
+    def test_only_the_reservation_can_be_promoted(self):
+        for escrow in siege.ESCROW:
+            self.assertFalse(siege.experimental(siege.plan(escrow)))
+            self.assertTrue(siege.experimental(siege.plan(escrow, 1)))
+            self.assertTrue(siege.experimental(siege.plan(escrow, 4, 'threat')))
+        self.assertFalse(siege.experimental(None))
+        from sim.rules import Rules
+        from training.loop.study import Study, load_plan
+        sources = dict(rules=Rules.load().export(), book=course.book(course.load()))
+        for name, expected in (('siege-hold-v1', False), ('siege-push-v1', True)):
+            study = Study(load_plan(Path(course.COURSE).parent/f'{name}.json'), **sources)
+            self.assertEqual(study.describe()['experimental'], expected)
+
     def test_default_controllers_are_untouched(self):
         from sim.settlement import Governor
         run, _ = start('old')
@@ -399,6 +412,183 @@ class PaceTests(unittest.TestCase):
         self.assertGreater(at(end+40).until, (end+40)*view.hz)
 
 
+def shops(view, queues, *, rams=0, gone=()):
+    """The same View with these workshops: id -> paid queue. Further rams get new ids."""
+    from sim.model import Order
+    shop, ram = own(view, 'workshop'), own(view, 'ram')
+    out = [u for u in view.own if u.kind != 'workshop' and u.id not in gone]
+    out += [replace(shop, id=k, queue=tuple(q), order=Order(k, 'guard')) for k, q in queues.items()]
+    out += [replace(ram, id=960+i, order=Order(960+i, 'idle')) for i in range(rams)]
+    return replace(view, own=tuple(out))
+
+
+@SIM
+class PermitTests(unittest.TestCase):
+    """One wait buys one ram. Consecutive Views of one seat, written by hand, no World."""
+    A, B, C = 940, 950, 951  # an old workshop with a paid ram, and two idle ones
+    OLD = {A: ['ram'], B: [], C: []}
+
+    def expired(self, before=OLD, *, mode='threat', seat=1, reverse=False, **changes):
+        """Wait with this production until the permit is there. Returns the seat's View clock."""
+        run, _ = second(mode, seat=seat, reverse=reverse)
+        base = run.agents[seat][0]
+        start_view = replace(run.session.observe(seat), stock=(0, 900, 600, 0))
+        foe = 3-seat
+        full = enemies(start_view, 5)
+        full = replace(full, visible=tuple(replace(c, owner=foe) if c.id >= 700 and c.id < 705 else c
+                                           for c in full.visible))
+
+        def at(tick, queues, *, stock=None, blind=False, **options):
+            view = shops(start_view if blind else full, queues, **options)
+            return replace(view, tick=tick, stock=stock or view.stock)
+        first = base._gate(at(0, before, **changes))
+        self.assertEqual(first.status, 'closed')
+        self.assertEqual(base._gate(at(first.until-1, before, **changes)).status, 'closed')
+        gate = base._gate(at(first.until, before, **changes))
+        self.assertEqual((gate.status, gate.quota, gate.until, gate.news), ('expired', 1, first.until, ''))
+        return run, base, at, first.until
+
+    def check_closed(self, base, view, news):
+        """The old permit is gone and a whole new wait has begun."""
+        gate = base._gate(view)
+        self.assertEqual((gate.status, gate.quota, gate.news), ('closed', 0, news))
+        self.assertGreater(gate.until, view.tick)
+        return gate
+
+    def test_reported_swap_of_two_queues_ends_the_permit(self):
+        """The old workshop falls in the interval in which the other one is paid. The total stays 1."""
+        for seat in (1, 2):
+            for reverse in (False, True):
+                with self.subTest(seat=seat, reverse=reverse):
+                    run, base, at, t = self.expired(seat=seat, reverse=reverse)
+                    orders, _ = base.propose(at(t+4, self.OLD))
+                    self.assertEqual(trains(orders), 1)  # the bottom really uses the permit
+                    view = at(t+10, {self.B: ['ram'], self.C: []})
+                    menu, note, orders = proposal(run, seat, view=view)
+                    self.assertEqual((trains(orders), menu.reasons[EXTRA], note['gate'].queued), (0, 'siege-pace', 1))
+                    lost = self.check_closed(base, view, 'paid')
+                    # The same payment with the old workshop alive starts exactly the same wait.
+                    run, base, at, t = self.expired(seat=seat, reverse=reverse)
+                    base._gate(at(t+4, self.OLD))
+                    both = self.check_closed(base, at(t+10, {**self.OLD, self.B: ['ram']}), 'paid')
+                    self.assertEqual((lost.until, lost.queued, both.queued), (both.until, 1, 2))
+
+    def test_a_new_permit_follows_the_new_wait(self):
+        _, base, at, t = self.expired()
+        base._gate(at(t+4, self.OLD))
+        swapped = {self.B: ['ram'], self.C: []}
+        gate = self.check_closed(base, at(t+10, swapped), 'paid')
+        self.assertEqual(base._gate(at(gate.until-1, swapped)).status, 'closed')
+        self.assertEqual(base._gate(at(gate.until, swapped)).status, 'expired')
+
+    def test_only_a_payment_uses_the_permit(self):
+        """A lost, cancelled or finished queue and a refused order leave the served wait as it is."""
+        idle = {self.B: [], self.C: []}
+        for name, queues, options in (
+                ('nothing paid', self.OLD, {}), ('queue lost', idle, {}), ('cancelled', {**self.OLD, self.A: []}, {}),
+                ('finished', {**self.OLD, self.A: []}, dict(rams=1)),
+                ('finished, then the workshop fell', idle, dict(rams=1)),
+                ('other goods', {**self.OLD, self.B: ['mangonel']}, {}),
+                ('new workshop', {**self.OLD, 952: []}, {})):
+            with self.subTest(name):
+                _, base, at, t = self.expired()
+                gate = base._gate(at(t+6, queues, **options))
+                self.assertEqual((gate.status, gate.quota, gate.until, gate.news), ('expired', 1, t, ''))
+
+    def test_every_repayment_is_seen(self):
+        lost, cancelled = {self.B: [], self.C: []}, {**self.OLD, self.A: []}
+        for name, between, after, options in (
+                ('lost, then replaced', lost, {self.B: ['ram'], self.C: []}, {}),
+                ('cancelled, then paid again', cancelled, self.OLD, {}),
+                ('finished, then paid again', cancelled, self.OLD, dict(rams=1)),
+                ('finished while another is paid', self.OLD, {**cancelled, self.C: ['ram']}, dict(rams=1)),
+                ('second place of one queue', self.OLD, {**self.OLD, self.A: ['ram', 'ram']}, {}),
+                ('new workshop', self.OLD, {**lost, 952: ['ram']}, {})):
+            with self.subTest(name):
+                _, base, at, t = self.expired()
+                self.assertEqual(base._gate(at(t+6, between, rams=options.get('rams', 0) if between != self.OLD else 0)
+                                            ).status, 'expired')
+                self.check_closed(base, at(t+12, after, **options), 'paid')
+
+    def test_what_the_seat_cannot_tell_ends_the_permit(self):
+        for name, queues, options in (('idle workshop fell', {self.A: ['ram'], self.C: []}, {}),
+                                      ('unexplained ram', self.OLD, dict(rams=1))):
+            with self.subTest(name):
+                _, base, at, t = self.expired()
+                self.check_closed(base, at(t+6, queues, **options), 'unknown')
+        # Nothing could be paid there: too little stock, or no permit yet.
+        _, base, at, t = self.expired()
+        base._gate(at(t+2, self.OLD, stock=(0, 159, 75, 0)))
+        self.assertEqual(base._gate(at(t+6, {self.A: ['ram'], self.C: []})).status, 'expired')
+        run, _ = second('threat')
+        base = run.agents[1][0]
+        first = base._gate(at(0, self.OLD))
+        gate = base._gate(at(6, {self.A: ['ram'], self.C: []}))
+        self.assertEqual((gate.status, gate.until, gate.news), ('closed', first.until, ''))
+        # With audit the learner may have paid one although the gate was closed.
+        audit = siege.Stack(base.governor, siege.plan('audit', 4, 'threat'))
+        audit._gate(at(0, self.OLD))
+        self.assertEqual(audit._gate(at(6, {self.A: ['ram'], self.C: []})).news, 'unknown')
+
+    def test_an_enemy_out_of_sight_does_not_hide_a_payment(self):
+        _, base, at, t = self.expired()
+        gate = base._gate(at(t+6, {self.B: ['ram'], self.C: []}, blind=True))
+        self.assertEqual((gate.status, gate.news, gate.until), ('clear', 'paid', None))
+        self.check_closed(base, at(t+12, {self.B: ['ram'], self.C: []}), '')
+        _, base, at, t = self.expired()
+        self.assertEqual(base._gate(at(t+6, self.OLD, blind=True)).status, 'clear')
+        self.assertEqual(base._gate(at(t+12, self.OLD)).status, 'expired')
+
+    def test_after_the_last_ram_dies_one_replacement_is_free(self):
+        _, base, at, t = self.expired()
+        idle = {self.B: [], self.C: []}
+        view = at(t+6, idle)
+        dead = tuple(u.id for u in view.own if u.kind == 'ram')
+        gate = base._gate(at(t+6, idle, gone=dead))
+        self.assertEqual((gate.status, gate.quota), ('first', 1))
+        self.check_closed(base, at(t+12, {self.B: ['ram'], self.C: []}, gone=dead), 'paid')
+
+    def test_the_evidence_is_part_of_the_verified_state(self):
+        _, base, at, t = self.expired()
+        base._gate(at(t+4, self.OLD))
+        other = deepcopy(base)
+        self.assertEqual(memory.controller(other), memory.controller(base))
+        view = at(t+10, {self.B: ['ram'], self.C: []})
+        self.assertEqual(other._gate(view), base._gate(view))
+        self.assertEqual(memory.controller(other), memory.controller(base))
+        again = deepcopy(base)
+        self.assertEqual((again._gate(view).news, memory.controller(again)), ('', memory.controller(base)))
+
+    def test_the_real_scene_is_ready_at_tick_0(self):
+        """Only the opening of test_loop_siege_sim.QueueGames. Its beats need a real run."""
+        for seat in (1, 2):
+            for reverse in (False, True):
+                with self.subTest(seat=seat, reverse=reverse):
+                    yard = cases.Yard(seat, reverse)
+                    lost = deepcopy(yard)
+                    lost.world.kill(lost.old, 0)
+                    for scene_, ready in ((yard, 3), (lost, 2)):
+                        menu, note = scene_.proposal()
+                        gate = note['gate']
+                        self.assertEqual((gate.status, gate.soldiers, gate.threats, gate.fielded),
+                                         ('closed', 2, yard.ENEMIES, 1))
+                        view = scene_.world.observe(seat)
+                        self.assertEqual(sum(u.kind == 'workshop' and not u.queue for u in view.own), ready)
+                        self.assertFalse([o for o in menu.options[0].orders if o.actor in (yard.old.id, *yard.idle)])
+                    self.assertEqual(len({o.target for o in yard.raze()}), 1)
+                    self.assertEqual(yard.world.tick, 0)
+
+    def test_hold_and_push_keep_no_permit(self):
+        for mode in ('hold', 'strict'):
+            run, _ = second(mode)
+            base = run.agents[1][0]
+            before = base.loop_state()['wait']
+            for tick, queues in ((0, self.OLD), (6, {self.B: ['ram'], self.C: []})):
+                _, note = base.propose(replace(shops(run.session.observe(1), queues), tick=tick))
+                self.assertEqual((note['gate'].until, note['gate'].news), (None, ''))
+            self.assertEqual(base.loop_state()['wait'], before)
+
+
 class CourseTests(unittest.TestCase):
     """The schedule and the arithmetic of the report. Rows are hand-written."""
     def setUp(self):
@@ -411,7 +601,8 @@ class CourseTests(unittest.TestCase):
         result = dict(target='win', status='win', natural=True, rams=rams, escorts=dict(paid=1, completed=1),
                       ram_damage=10, building_damage=20, destroyed=1, producers_destroyed=1, rejected={'ram/move/x': 1},
                       escrow=dict(statuses=dict(held=2), replanned=0, offered=1, deferred=0),
-                      pace=dict(statuses=dict(closed=2), soldiers={'1': 2}, longest=2, **dict.fromkeys(
+                      pace=dict(statuses=dict(closed=2), soldiers={'1': 2}, paid=dict(off=1), longest=2,
+                                over_quota=0, stale=0, **dict.fromkeys(
                           ('beats', 'waits', 'no_enemy_in_sight', 'outnumbered', 'no_known_site',
                            'ram_in_queue', 'offered'), 1)))
         return dict(job=job, engine='e', result=dict(result, **changes))
@@ -443,6 +634,71 @@ class CourseTests(unittest.TestCase):
         old = load_plan(folder/'siege-push-v1.json')
         self.assertEqual({k: plan[k] for k in ('gate', 'learner', 'policy', 'max_ece', 'families')},
                          {k: old[k] for k in ('gate', 'learner', 'policy', 'max_ece', 'families')})
+
+    def test_diagnosis_compares_hold_and_base_under_the_training_authority(self):
+        from training.loop.study import assignments, load_plan
+        folder = Path(course.COURSE).parent
+        new, plan = course.load(folder/'siege-course-v3.json'), load_plan(folder/'siege-hold-v1.json')
+        jobs, old = course.schedule(new), course.load(folder/'siege-course-v2.json')
+        self.assertEqual((len(jobs), {j['split'] for j in jobs}, set(new['arms'])), (64, {'train'}, {'base', 'hold'}))
+        self.assertEqual({k: new[k] for k in ('opening', 'case', 'rules', 'book', 'period', 'max_timeout')},
+                         {k: old[k] for k in ('opening', 'case', 'rules', 'book', 'period', 'max_timeout')})
+        # The games look like the training data, but share no opening with any course or plan.
+        self.assertEqual((new['case'], new['opponents'], new['period'], new['max_timeout']),
+                         (plan['cases'][0], plan['known'], plan['settings']['period'], plan['learner']['max_censored']))
+        self.assertGreaterEqual(new['openings'], plan['learner']['min_families'])
+        used = {j['seed'] for j in self.jobs+course.schedule(old)}
+        for name in ('siege-hold-v1', 'siege-push-v1', 'structured-v2', 'screen-pilot-v3'):
+            used |= {n for group in assignments(load_plan(folder/f'{name}.json')).values() for n in group}
+        self.assertFalse({j['seed'] for j in jobs} & used)
+        base, hold = (course.entries(new)['arm-'+n] for n in ('base', 'hold'))
+        self.assertEqual(dict(base['controller'], kind='fixed'), hold['controller'])
+        self.assertEqual(hold['controller'], dict(kind='fixed', scope=plan['settings']['scope'],
+                                                  siege=plan['settings']['siege']))
+        got = course.report(new, jobs, [], [])
+        self.assertEqual((got['authority']['base'], got['experimental']), (got['authority']['hold'], []))
+        with self.assertRaisesRegex(ValueError, 'course arm'), TemporaryDirectory() as tmp:
+            new['arms']['base']['scope'] = 'order'
+            (Path(tmp)/'c.json').write_text(json.dumps(new))
+            course.load(Path(tmp)/'c.json')
+
+    def test_precheck_needs_every_planned_game(self):
+        rows = [self.row(j) for j in self.jobs]
+        size = len(rows)
+        got = course.report(self.course, self.jobs, rows, [], size)
+        self.assertEqual((got['precheck']['passed'], got['training_eligible'], got['experimental']), (True, False, ['push']))
+        self.assertEqual({k: len(v) for k, v in got['by_opening'].items()},
+                         {str(j['seed']): len(got['matched']) for j in self.jobs})
+        self.assertEqual(sum(v['hold-base']['pairs'] for v in got['by_opening'].values()), got['complete_pairs'])
+        def changed(**pace):
+            return [dict(r, result=dict(r['result'], pace=dict(r['result']['pace'], **pace)))
+                    if r['job']['subject'] == 'hold' else r for r in rows]
+        late = [self.row(j, **(dict(target='unresolved', natural=False) if j['subject'] == 'hold' else {}))
+                for j in self.jobs]
+        for name, args in dict(
+                all_played=(rows[1:], [], size), one_version=([dict(rows[0], engine='f'), *rows[1:]], [], size),
+                no_failure=(rows, [dict(error='x')], size), all_replayed=(rows, [], size-1),
+                natural_endings=(late, [], size), plan_kept=(changed(stale=1), [], size)).items():
+            check = course.report(self.course, self.jobs, *args)['precheck']
+            self.assertEqual((check[name], check['passed']), (False, False), name)
+        self.assertFalse(course.report(self.course, self.jobs, changed(over_quota=1), [], size)['precheck']['passed'])
+        self.assertFalse(course.report(self.course, self.jobs, [], [])['precheck']['passed'])
+
+    def test_paid_rams_are_counted_by_their_gate(self):
+        """Hand-written ledger rows of the reported fault: a permit until tick 44 pays twice."""
+        def row(tick, status, quota, until, *jobs):
+            return dict(tick=tick, jobs=list(jobs), siege=dict(pace=dict(status=status, quota=quota, until=until)))
+        def job(item='ram', paid=0):
+            return dict(verb='train', item=item, paid=paid)
+        jobs = [job(), job(), job(), job('archer'), job(paid=None)]
+        def count(*rows):
+            return course.permits(rows, jobs, lambda k: k == 'ram')
+        self.assertEqual(count(row(0, 'off', None, None, 0), row(48, 'expired', 1, 44, 1), row(54, 'expired', 1, 44, 2)),
+                         dict(paid=dict(off=1, expired=2), over_quota=0, stale=1))
+        self.assertEqual(count(row(48, 'expired', 1, 44, 1), row(98, 'expired', 1, 98, 2)),
+                         dict(paid=dict(expired=2), over_quota=0, stale=0))
+        self.assertEqual(count(row(48, 'closed', 0, 98, 1, 3), row(54, 'closed', 0, 98, 3, 4)),
+                         dict(paid=dict(closed=1), over_quota=1, stale=0))
 
     def test_strata_and_physical_comparison(self):
         rows = [self.row(j, building_damage=(50 if j['opponent'] == 'pressure' else -20) if j['subject'] == 'hold'
@@ -519,9 +775,9 @@ class CourseTests(unittest.TestCase):
         def job(item, **state):
             return dict(dict(owner=1, verb='train', item=item, accepted=True, paid=0, cost=[0, 160, 75, 0],
                              completed=None, cancelled=None, lost=None), **state)
-        gate = dict(status='closed', threats=0, soldiers=1, goal=True, queued=0, breaches=[])
+        gate = dict(status='closed', quota=0, until=None, threats=0, soldiers=1, goal=True, queued=0, breaches=[])
         note = dict(status='held', replanned=False, breaches=[6], deferred=[{}], pace=gate)
-        row = dict(seat=1, siege=note, issued=[dict(actor=1, verb='move'), dict(actor=2, verb='guard')],
+        row = dict(seat=1, tick=0, jobs=[0, 4], siege=note, issued=[dict(actor=1, verb='move'), dict(actor=2, verb='guard')],
                    receipts=[dict(accepted=False, reason='blocked'), dict(accepted=True, reason='')])
         session = SimpleNamespace(referee_events=lambda: events, hz=2, done=True, time=30.,
                                   turn=SimpleNamespace(status='timeout', winners=()),
@@ -542,6 +798,8 @@ class CourseTests(unittest.TestCase):
         self.assertEqual((got['rejected'], got['natural']), ({'ram/move/blocked': 1}, False))
         self.assertEqual({k: got['pace'][k] for k in ('beats', 'waits', 'longest', 'no_enemy_in_sight', 'soldiers')},
                          dict(beats=1, waits=1, longest=1, no_enemy_in_sight=1, soldiers={'1': 1}))
+        self.assertEqual({k: got['pace'][k] for k in ('paid', 'over_quota', 'stale')},
+                         dict(paid=dict(closed=1), over_quota=1, stale=0))
 
     def test_empty_report_claims_nothing(self):
         got = course.report(self.course, self.jobs, [], [])

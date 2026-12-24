@@ -14,6 +14,8 @@ mirrors and the same opponents on one bottom.
   hold   the same rule cannot spend it
   push   hold, plus paced rams, escorts and the ram orders of tools/sim_siege_orders.py
   threat push, but a further ram waits only while outnumbered and for a bounded time
+push and threat lost their comparison and stay experimental. siege-course-v3.json compares base and
+hold only, under one authority, before any training.
 An unresolved game stays unresolved. A failed game stays in the denominator.
 """
 from __future__ import annotations
@@ -46,7 +48,8 @@ def load(path=COURSE):
         'arms', 'opening', 'rules', 'book'} and set(c['opening']) == {'economy', 'plan', 'start'},
         'unknown siege course')
     for arm in c['arms'].values():
-        require(set(arm)-{'pace'} == {'kind', 'escrow', 'escorts'} and arm['kind'] in ORIGIN, 'unknown course arm')
+        require(set(arm)-{'pace', 'scope'} == {'kind', 'escrow', 'escorts'} and arm['kind'] in ORIGIN
+                and arm.get('scope', 'period') == 'period', 'unknown course arm')
         authority(arm)
     return c
 
@@ -77,7 +80,7 @@ def book(course):
 def entries(course):
     out = builtin()
     for name, arm in course['arms'].items():
-        options = dict(scope='period') if arm['kind'] == 'fixed' else {}
+        options = dict(scope='period') if arm['kind'] == 'fixed' or 'scope' in arm else {}
         out['arm-'+name] = entry('siege-course-'+name, ORIGIN[arm['kind']], 'rush',
                                  siege=authority(arm), **options)
     return out
@@ -108,6 +111,20 @@ def _paid(run, seat, wanted):
                 cancelled=sum(j['cancelled'] is not None for j in done),
                 lost_in_queue=sum(j['lost'] is not None and j['completed'] is None for j in done),
                 open=sum(j['completed'] is None and j['cancelled'] is None and j['lost'] is None for j in done))
+
+
+def permits(rows, jobs, ram):
+    """Which gate let every paid ram through, from the ledger. A stale permit was used up before."""
+    paid, over, stale, last = Counter(), 0, 0, None
+    for r in rows:
+        gate = r['siege']['pace']
+        n = sum(jobs[k]['verb'] == 'train' and ram(jobs[k]['item']) and jobs[k]['paid'] is not None for k in r['jobs'])
+        if n:
+            paid[gate['status']] += n
+            over += gate['quota'] is not None and n > gate['quota']
+            stale += gate['status'] == 'expired' and last is not None and gate['until'] <= last
+            last = r['tick']
+    return dict(paid=dict(paid), over_quota=over, stale=stale)
 
 
 def waits(notes):
@@ -164,7 +181,8 @@ def measure(run, seat, beats):
                 if not receipt['accepted']:
                     who = 'ram' if order['actor'] in rams else 'other'
                     refused[f"{who}/{order['verb']}/{receipt['reason']}"] += 1
-    notes = [r['siege'] for r in run.ledger.rows if r['seat'] == seat]
+    rows = [r for r in run.ledger.rows if r['seat'] == seat]
+    notes = [r['siege'] for r in rows]
     picks = [d for d in run.decisions if d['seat'] == seat]
     done, turn = run.session.done, run.session.turn
     out = dict(
@@ -182,7 +200,7 @@ def measure(run, seat, beats):
         escrow=dict(statuses=dict(Counter(n['status'] for n in notes)),
                     replanned=sum(n['replanned'] for n in notes),
                     offered=sum(bool(n['breaches']) for n in notes), deferred=sum(len(n['deferred']) for n in notes)),
-        pace=waits(notes),
+        pace=dict(waits(notes), **permits(rows, run.ledger.jobs, ram)),
         actions=dict(sorted(Counter('/'.join(d['selected']) for d in picks).items())))
     require(out['rams']['paid'] == sum(out['rams'][k] for k in ('completed', 'cancelled', 'lost_in_queue', 'open')),
             'unbalanced ram production')
@@ -274,10 +292,11 @@ def report(course, jobs, rows, failed, verified=0):
             escrow={k: sum(b['escrow'][k] for b in batch) for k in ('replanned', 'offered', 'deferred')},
             statuses=dict(sum((Counter(b['escrow']['statuses']) for b in batch), Counter())),
             pace=dict({k: sum(b['pace'][k] for b in batch) for k in (
-                'beats', 'waits', 'no_enemy_in_sight', 'outnumbered', 'no_known_site', 'ram_in_queue', 'offered')},
+                'beats', 'waits', 'no_enemy_in_sight', 'outnumbered', 'no_known_site', 'ram_in_queue', 'offered',
+                'over_quota', 'stale')},
                 longest=max((b['pace']['longest'] for b in batch), default=0),
                 **{k: dict(sum((Counter(b['pace'][k]) for b in batch), Counter()))
-                   for k in ('statuses', 'soldiers')}),
+                   for k in ('statuses', 'soldiers', 'paid')}),
             rejected=dict(sum((Counter(b['rejected']) for b in batch), Counter())))
 
     def against(name, control, batch):
@@ -293,6 +312,15 @@ def report(course, jobs, rows, failed, verified=0):
             ('threat', 'base'), ('threat', 'hold'), ('threat', 'push')) if batch and {a, b} <= set(course['arms'])}
     arms = {name: total([c[name] for c in cells.values() if name in c]) for name in course['arms']}
     gaps = {name: round(a['unresolved']/a['games'], 4) if a['games'] else None for name, a in arms.items()}
+    coverage = len(rows) == len(jobs) and all(g is not None and g <= course['max_timeout'] for g in gaps.values())
+    engines = sorted({r['engine'] for r in rows})
+    kept = [a for n, a in arms.items() if course['arms'][n]['escrow'] == 'hold']
+    # Fixed before any game. They only allow the original data stages to start, which judge on their own.
+    checks = dict(all_played=len(rows) == len(jobs), one_version=len(engines) == 1, no_failure=not failed,
+                  all_replayed=verified == len(jobs), natural_endings=coverage,
+                  plan_kept=bool(rows) and not any(a['escrow']['replanned'] or a['pace']['over_quota']
+                                                   or a['pace']['stale'] for a in kept))
+    seed = {j['pair']: j['seed'] for j in jobs}
     return dict(
         schema='ab.loop.siege-report.v1', course=digest(course),
         scheduled=len(jobs), played=len(rows), failed=failed, missing=len(jobs)-len(rows), complete_pairs=size,
@@ -302,9 +330,14 @@ def report(course, jobs, rows, failed, verified=0):
         by_opponent={o: dict(
             arms={n: total([c[n] for k, c in cells.items() if n in c and foe[k] == o]) for n in course['arms']},
             matched=matched([c for k, c in whole.items() if foe[k] == o])) for o in course['opponents']},
-        terminal_coverage='sufficient' if len(rows) == len(jobs) and all(
-            g is not None and g <= course['max_timeout'] for g in gaps.values()) else 'insufficient',
-        engines=sorted({r['engine'] for r in rows}), training_eligible=False,
+        # Mirrors and opponents of one opening are not independent. Count openings, not games.
+        by_opening={str(n): matched([c for k, c in whole.items() if seed[k] == n]) for n in sorted(
+            {seed[k] for k in whole})},
+        authority={n: dict(authority(a), scope='period' if a['kind'] == 'fixed' or 'scope' in a else 'order')
+                   for n, a in course['arms'].items()},
+        experimental=sorted(n for n, a in course['arms'].items() if siege.experimental(authority(a))),
+        terminal_coverage='sufficient' if coverage else 'insufficient',
+        precheck=dict(checks, passed=all(checks.values())), engines=engines, training_eligible=False,
         interpretation='Matched public scenes with visible rules. Not a win rate, a policy gain or real-game evidence.')
 
 

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from loop_cases import SIM, REFERENCE, ENGINE, micro
-from training.loop import archive, games, league
+from training.loop import archive, games, league, siege
 from training.loop.pool import Pool, builtin, entry
 from training.loop.protocol import digest
 from training.loop.rewards import CASES
@@ -91,6 +91,15 @@ class ScheduleTest(unittest.TestCase):
         stats = league.review(pool, jobs, changed, **kw)['comparisons']['base']['effect']
         self.assertEqual(stats['accepted_changed'], stats['pairs'])
         self.assertEqual(stats['production_changed'], stats['pairs'])
+        # A siege plan with escorts lost its own comparison. It is held whatever it wins here.
+        for escorts, held in ((0, False), (4, True)):
+            own = deepcopy(actors)
+            for name in ('rule', 'base'):
+                own[name]['controller']['siege'] = siege.plan('hold', escorts)
+            trial = types.SimpleNamespace(**dict(vars(pool), entries=own))
+            reasons = league.review(trial, jobs, summaries, **kw)['reasons']
+            self.assertEqual('experimental-siege-plan' in reasons, held)
+            self.assertNotIn('control-authority/base', reasons)
         with self.assertRaisesRegex(ValueError, 'missing games'):
             league.review(pool, jobs, summaries[:-1], **kw)
         with self.assertRaisesRegex(ValueError, 'schedule'):
