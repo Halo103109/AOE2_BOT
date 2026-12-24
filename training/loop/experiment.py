@@ -34,6 +34,7 @@ class Experiment:
     def freeze(self):
         require(digest(self.study.frozen) == self.study.id and self.study.config == self.study.frozen['plan']
                 and self.study.pool().identity == self.study.frozen['pool'], 'changed study')
+        self._registered('freeze')
         write(self.home/'protocol.json.gz', self.study.frozen)
         # Shared across versions using this data directory. An old test seed
         # cannot be re-salted into training or silently reused for a new test.
@@ -43,9 +44,15 @@ class Experiment:
                 record = dict(seed=seed, split=split, test_owner=self.study.id if split == 'test' else None)
                 write(self.base/'openings'/f'{seed}.json.gz', record)
 
-    def _permit(self, stage):
+    def _registered(self, stage, heads=()):
+        """A preregistered formal study needs its registration here, whichever command or caller asks."""
+        from training.open_data import gate     # it reads finished studies with this package
+        gate.permit(self, stage, heads)
+
+    def _permit(self, stage, heads=()):
         require(self.p.get('purpose') is None or stage == 'reference',
                 'a reference pilot collects train, dev and calibration only. It cannot fit, qualify or test')
+        self._registered('fit' if stage == 'fit' else 'play', heads)
 
     def _record(self, root, pool, jobs, **kwargs):
         pilot = [self.home/'reference'/split for split in ('train', 'dev', 'calibration')]
@@ -149,7 +156,7 @@ class Experiment:
         return Fit(**cfg)
 
     def _fit(self, root, ds, *, step=0, initial=None, previous=None):
-        self._permit('fit')
+        self._permit('fit', (ds['task'],))
         from .learner import InsufficientSupport, fit
         cfg = self._settings(ds['task'], step)
         offsets = None
@@ -384,7 +391,7 @@ class Experiment:
 
     def fit_heads(self, *, tasks=('clone', 'value', 'q'), parallel=3):
         """Independent stages share a CUDA runtime. Insufficient evidence is local to a head."""
-        self._permit('fit')
+        self._permit('fit', tasks)
         self.freeze()
         require(tasks and set(tasks) <= {'clone', 'value', 'q'} and len(set(tasks)) == len(tasks)
                 and type(parallel) is int and 1 <= parallel <= 3, 'invalid model tasks')

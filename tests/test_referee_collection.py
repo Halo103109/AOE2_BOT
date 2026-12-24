@@ -121,11 +121,11 @@ def seat_data(summary, snap, rows, seat, planned, branches):
     return {k: out[k] for k in planned}
 
 
-def joined(p=None, **changes):
-    """The protocol of a study on the engine and producer that profile v2 registers."""
+def joined(p=None, profile=schema.V3, **changes):
+    """The protocol of a study on the engine of profiles v2 and v3 and the producer that one of them registers."""
     pin = schema.PIN_V2
     p = dict(p or plan(), engine=dict(pin), profile=dict(rules=pin['rules'], book=pin['openings']))
-    return protocol(p, **{'engine': schema.V2.build, **changes})
+    return protocol(p, **{'engine': profile.build, **changes})
 
 
 def record(root, frozen, identity, job, snap=None, source='sim', end='win', arms=('win', 'loss')):
@@ -1052,7 +1052,7 @@ class PilotTests(Case):
                 path.unlink()
                 archive.write(path, counts)
             out[which] = dict(home=str(home), first=4, played=24, resumed=4)
-            if version == 'v2':
+            if version != 'v1':
                 proofs = []
                 for split in ('train', 'dev'):
                     for s in archive.read(home/'reference'/split/'results.json.gz'):
@@ -1075,12 +1075,12 @@ class PilotTests(Case):
         self.check_pilot('v1', PILOT_CHECKS)
 
     def test_every_check_of_the_joint_pilot_and_its_handoff_is_reached(self):
-        self.check_pilot('v2', JOINT_CHECKS)
+        self.check_pilot('v3', JOINT_CHECKS)
 
     def test_the_control_fails_when_a_clock_ending_became_a_label(self):
         """Forks that end by a decree of the fixture are comparable, which six real seconds never are."""
         self.arms = ('win', 'loss')
-        report = self.pilot('v2')
+        report = self.pilot('v3')
         self.assertEqual((report['status'], [c['check'] for c in report['checks'] if not c['ok']]),
                          ('FAILED', ['forks: the clock gives no comparison and no label']))
 
@@ -1112,7 +1112,7 @@ class PilotTests(Case):
         for which, known, count in (('single', ['pressure'], 12), ('repeated', ['pressure', 'economy'], 24),
                                     ('joint', ['pressure'], 12), ('forks', ['pressure'], 24)):
             p = pilot.plan(which)
-            rows = collection.Frozen((joined if which in pilot.STUDIES['v2'] else protocol)(deepcopy(p))).planned()
+            rows = collection.Frozen((joined if which in pilot.STUDIES['v3'] else protocol)(deepcopy(p))).planned()
             self.assertEqual((p['known'], len(rows), {j['split'] for _, j in rows}), (known, count, set(schema.SPLITS)))
             self.assertTrue(all(collection.outside(c) is None for c in p['cases']))
             self.assertGreater(len(rows), pilot.BATCH)

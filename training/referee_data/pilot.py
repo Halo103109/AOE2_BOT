@@ -9,7 +9,7 @@ stage: recorded games, value, imitation and Q data. run() then collects the same
 referee and damages copies of the result. Four-minute games end on the clock, so this proves the path
 and supplies no supervision.
 
-`joint` is the same single study for profile v2, on AOE2_sim a4d23fc2 and with written-out rules and
+`joint` is the same single study for profiles v2 and v3, on AOE2_sim a4d23fc2 and with written-out rules and
 openings in their authored key order. Its first training game is also played again by the official
 replay with every Q fork, before the referee reads the very same recording. After a minute no seat of
 it has a second legal action, so it legally has no fork at all and must say so.
@@ -42,7 +42,8 @@ JOINT = dict(joint=dict(name='referee-pilot-joint', salt='referee-pilot-joint-v1
 PREPARED = [['range', 8.5, -0.5], ['house', -4, 5]]     # a producer and room for what it trains
 FORKS = dict(forks=dict(name='referee-pilot-forks', salt='referee-pilot-forks-v1', first_seed=10200, known=['pressure']))
 FORKS_BOOK = '88e481a2de75653e152ec599e8dcd48e41eb31e5337e91fda99f11b5dd081ed8'    # digest of the public opening book with PREPARED
-STUDIES = dict(v1=PLANS, v2={**JOINT, **FORKS})
+JOINED = {**JOINT, **FORKS}
+STUDIES = dict(v1=PLANS, v2=JOINED, v3=JOINED)       # the same games by the producer of each version
 # Real, legal games of another configuration, filed under a planned calibration game.
 OTHER_STOCK = [740, 320, 200, 100]
 
@@ -50,8 +51,8 @@ OTHER_STOCK = [740, 320, 200, 100]
 def plan(which='single'):
     from training.loop import study
     p = study.load_plan()
-    p.update({**PLANS, **STUDIES['v2']}[which])
-    if which in STUDIES['v2']:
+    p.update({**PLANS, **JOINED}[which])
+    if which in JOINED:
         pin = schema.PIN_V2
         p.update(engine=dict(pin), profile=dict(rules=pin['rules'],
                                                 book=FORKS_BOOK if which in FORKS else pin['openings']))
@@ -113,7 +114,7 @@ def record(folder, build, *, version='v1'):
     from training.loop.study import Study
     out = {}
     for which in STUDIES[version]:
-        frozen = Study(plan(which), **(written_out(which) if which in STUDIES['v2'] else {}))
+        frozen = Study(plan(which), **(written_out(which) if which in JOINED else {}))
         require(frozen.engine == build, 'the study runs on another build')
         seen = []
         run = Experiment(frozen, folder/which, progress=seen.append)

@@ -578,7 +578,7 @@ class ManifestTests(Folder):
         refuse('registered schema', lambda m: m['grid_channels'].reverse())
         refuse('registered schema', lambda m: m['feature_units'].update({'stock.food': 'hp'}))
         refuse('unregistered feature schema', lambda m: m.update(feature_schema='aoe2.referee.features.v1/'+'0'*64))
-        refuse('unknown package schema', lambda m: m.update(schema='aoe2.referee.v3'))
+        refuse('unknown package schema', lambda m: m.update(schema='aoe2.referee.v4'))
         refuse('another engine', lambda m: m.update(schema='aoe2.referee.v2'))      # v2 is another engine
         refuse('input schema', lambda m: m.update(input_schema='other'))
         refuse('input schema', lambda m: m.update(grid_layout=['channel', 'column_x', 'row_y']))

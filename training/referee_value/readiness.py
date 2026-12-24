@@ -23,7 +23,8 @@ def bind(folder, manifest, sources=None):
     ledger = collection.confirm(folder, sources)
     require(ledger['package'] == manifest.id, 'collection of another package')
     # confirm has compared this protocol with the ledger.
-    return dict(ledger, purpose=archive.read(Path(folder)/'protocol.json.gz')['plan'].get('purpose'))
+    plan = archive.read(Path(folder)/'protocol.json.gz')['plan']
+    return dict(ledger, plan=plan, purpose=plan.get('purpose'))
 
 
 def check_sealed(ledger, schedule):

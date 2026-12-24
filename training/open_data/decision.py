@@ -81,7 +81,8 @@ def verdict(rows, rules, probes):
     unproved = sum(not g['forks_replayed'] for g in played)
     done = len(played) == len(rows) and not unproved
     out = dict(planned=len(rows), played=len(played), failed=sum(g['state'] == 'failed' for g in rows),
-               unproved=unproved, families=len({g['family'] for g in played}))
+               unproved=unproved, rejected_proofs=[[g['position'], g['rejected_proofs']] for g in played
+                                                   if g.get('rejected_proofs')], families=len({g['family'] for g in played}))
     for name, (why, facts) in (('parents', _parents(rows, played, waiting, rules)),
                                ('q', _forks(rows, played, probed, probes, rules))):
         out[name] = dict(status=FAIL if why else PASS if done else OPEN, reasons=why, **facts)

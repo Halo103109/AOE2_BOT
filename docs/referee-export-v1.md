@@ -2,20 +2,21 @@
 
 把公开陆图 1v1 的真实录制逐帧重放，导出双方的全局状态、过去 1/5/10 分钟的变化，以及单独存放的真实终局。只供离线训练、校准和只读推断。本模块不训练，不接奖励、Q 或实机。
 
-实现在 [`training/referee_data/`](../training/referee_data/)，入口是 [`tools/referee_export.py`](../tools/referee_export.py)。### 两个版本
+实现在 [`training/referee_data/`](../training/referee_data/)，入口是 [`tools/referee_export.py`](../tools/referee_export.py)。### 三个版本
 
-| | `v1` | `v2` |
-|---|---|---|
-| AOE2_sim | `85603a49` | `a4d23fc2` / tree `6feb0a1a` |
-| 包 schema | `aoe2.referee.v1` | `aoe2.referee.v2` |
-| 对局的 producer | 录制时的任意 build，重放时须与当前相同 | 只接受登记的 `sim`、`training/loop`、`siege` 摘要 |
-| 选用方式 | 默认。计划没有 `engine` 字段，或写明 `85603a49` | 计划写明 `a4d23fc2`。单独的请求写 `"version": "v2"` |
+| | `v1` | `v2` | `v3` |
+|---|---|---|---|
+| AOE2_sim | `85603a49` | `a4d23fc2` / tree `6feb0a1a` | 同 `v2` |
+| 包 schema | `aoe2.referee.v1` | `aoe2.referee.v2` | `aoe2.referee.v3` |
+| 对局的 producer | 录制时的任意 build，重放时须与当前相同 | 只接受登记的 `sim`、`training/loop`、`siege` 摘要。`training/loop` 为 `fc0b8b75…`（PR79、PR83） | 同左，`training/loop` 为当前代码 `5db68221…` |
+| 选用方式 | 默认。计划没有 `engine` 字段，或写明 `85603a49` | 计划写明 `a4d23fc2`，且由上述代码录制。单独的请求写 `"version": "v2"` | 计划写明 `a4d23fc2`，由当前代码录制。单独的请求写 `"version": "v3"` |
 
-- 985 项特征、输入 schema、趋势窗口、掩码、规则和默认开局表两版相同，**引擎内核不同，所以包、缓存、模型和授权互不通用**。
-- 登记值在 [`schema.py`](../training/referee_data/schema.py) 的 `V2`。改动 `training/loop` 后必须有意重新登记，否则测试失败，研究报 `study_of_an_unregistered_producer`。
-- `accept`、`pilot` 用 `--version v2` 选择新版。Dot 已在真实对局上运行 `v2`：`accept` 37/37，`pilot` 当时为 39/40，见[下文](#v2-联合试点)。
+- 985 项特征、输入 schema、趋势窗口、掩码、规则和默认开局表三版相同。**引擎内核或 producer 不同，所以包、缓存、模型和授权互不通用。**
+- `v3` 与 `v2` 的对局规则相同，只多了[正式研究的准入检查](rl-open-study.md#执行入口的准入)。`v2` 的包仍可读取和核对，但重放 `v2` 录制要用 `52e5426e` 的代码，本版会报 `producer_not_registered`。
+- 登记值在 [`schema.py`](../training/referee_data/schema.py) 的 `V2`、`V3`。改动 `training/loop` 后必须有意新增一版，否则测试失败，研究报 `study_of_an_unregistered_producer`。
+- `accept`、`pilot` 用 `--version v3` 选择当前版。Dot 已在真实对局上运行 `v2`：`accept` 37/37，`pilot` 52/52，见 [PR83 验收](https://github.com/Halo103109/AOE2_BOT/pull/83#issuecomment-8048949937)。**`v3` 还没有在真实对局上运行。**
 
-**当前状态：** 逐局身份、重复诊断、可复核证明和封存绑定已由 Dot 在 PR79 的提交上用真实对局核对，两版 `accept` 各 37/37，见 [PR79 实证](https://github.com/Halo103109/AOE2_BOT/pull/79#issuecomment-8047772277)。之后新增的 [Q 正控](#v2-联合试点)只通过了手写录制和引擎第 0 拍的测试，**需要重跑 `pilot --version v2`**。
+**当前状态：** 逐局身份、重复诊断、可复核证明和封存绑定已由 Dot 在 PR79 的提交上用真实对局核对，两版 `accept` 各 37/37，见 [PR79 实证](https://github.com/Halo103109/AOE2_BOT/pull/79#issuecomment-8047772277)。之后新增的 [Q 正控](#v2-联合试点)也已在 `v2` 上通过。`v3` 需要重跑 `pilot --version v3`。
 
 清单比初版多了 `input_schema`、`seal` 和每局的 `end_tick`，**初版导出的包要重新导出**。录制本身和 985 项特征没有变，已有录制可以直接再用。
 
@@ -30,7 +31,7 @@ python tools/referee_export.py export --engine ../AOE2_sim-evidence --request re
 python tools/referee_export.py verify runs/referee-v1
 ```
 
-`--engine` 是 [sim-evidence](sim-evidence.md) 规定的独立干净普通 clone，提交须是[该版本](#两个版本)登记的那一个。输出目录必须不存在，且在引擎检出之外。退出码：0 成功，1 不一致或验收失败，2 输入无效，3 前置条件不足。
+`--engine` 是 [sim-evidence](sim-evidence.md) 规定的独立干净普通 clone，提交须是[该版本](#三个版本)登记的那一个。输出目录必须不存在，且在引擎检出之外。退出码：0 成功，1 不一致或验收失败，2 输入无效，3 前置条件不足。
 
 正式数据用下面的[整套赛程采集](#整套赛程采集)生成请求和包。单独的请求由可信宿主填写，路径相对于请求文件：
 
@@ -283,7 +284,7 @@ python tools/referee_export.py pilot --engine ../AOE2_sim-evidence --output runs
 AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim python -B -m unittest -v tests.test_referee_collection_engine
 ```
 
-任选其一，共 39 项。以下是 `v1`，`v2` 见[后文](#v2-联合试点)。它真实录制两个公开研究的四分钟对局，两者的计划都在录制前写定：
+任选其一，共 39 项。以下是 `v1`，`v2` 和 `v3` 见[后文](#v2-联合试点)。它真实录制两个公开研究的四分钟对局，两者的计划都在录制前写定：
 
 | 研究 | 计划 | 应有结果 |
 |---|---|---|
@@ -310,7 +311,7 @@ python -m tools.referee_value handoff runs/referee-pilot --output runs/referee-p
 ### v2 联合试点
 
 ```sh
-python tools/referee_export.py pilot --engine "$NEW" --version v2 --output runs/joint-pilot
+python tools/referee_export.py pilot --engine "$NEW" --version v3 --output runs/joint-pilot
 python -m tools.referee_value handoff runs/joint-pilot --output runs/joint-pilot-handoff
 ```
 

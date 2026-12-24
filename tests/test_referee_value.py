@@ -98,7 +98,7 @@ class Reader(Case):
         self.assertAlmostEqual(contract.weights(x.meta).sum(), 1.)
 
     def test_rejects_unknown_schema_and_subjects(self):
-        self.refused('unknown package schema', lambda h, f, l: h.update(schema='aoe2.referee.v3'))
+        self.refused('unknown package schema', lambda h, f, l: h.update(schema='aoe2.referee.v4'))
         self.refused('unregistered feature schema', lambda h, f, l: h.update(schema='aoe2.referee.v2'))   # not a scene
         self.refused('grid layout', lambda h, f, l: h.update(grid_size=16))
         self.refused('registered schema', lambda h, f, l: h['feature_names'].__setitem__(1, h['feature_names'][0]))

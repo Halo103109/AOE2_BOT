@@ -38,7 +38,7 @@ $TOOL replay  $PLAN --data-root "$DATA" --upto 4 --branches
 $TOOL report  "$STUDY"                           # 只读，不需要引擎
 ```
 
-先只打首 4 局，不自动扩到 64 局。`replay` 逐步核对命令、决策、快照、终局、双方账目和席位数据行，加 `--branches` 时整局核对每个 Q 分叉。
+先只打首 4 局，不自动扩到 64 局。`replay` 逐步核对命令、决策、快照、终局、双方账目和席位数据行，加 `--branches` 时整局核对每个 Q 分叉。证明文件必须与归档逐项一致，父局证明不能当分叉证明用，见[证明的条件](rl-open-study.md#什么算一份证明)。
 
 `study` 编号包含 `training/loop` 的代码摘要。冻结后改动这些代码会被拒绝，需要用原代码续跑，或者冻结新研究。
 
@@ -57,7 +57,7 @@ $TOOL report  "$STUDY"                           # 只读，不需要引擎
 | `unresolved` | 每个未决局的时长、原因、双方的兵力、损失、收入和生产 |
 | `heads` | 用原门槛预报 π、V、Q。分区不全时为 `incomplete` |
 | `games[].source` | 供其他模型（如 G）以后定位并重放同一局的身份：对局、终局、证据、录制和摘要的指纹。配合顶层的 `study`、`code`、`simulator`、`profile` 使用 |
-| `replayed`、`forks_replayed` | 已从自身指令带重放并核对的对局和分叉 |
+| `replayed`、`forks_replayed` | 已从自身指令带重放并核对的对局和分叉。不合格的证明列在该局的 `rejected_proofs` |
 
 镜像和两个对手共用一个开局，独立样本数看 `families`，不看局数。首 4 局只属于一个开局族，只能检查流程和耗时。
 
@@ -96,7 +96,7 @@ python -B -m tools.loop_source_replay "$OLD_STUDY" --producer ../aoe2-pr77 --eng
 ```sh
 unset GIT_EDITOR
 G="python tools/referee_export.py"
-$G pilot   --engine "$NEW" --version v2 --output runs/joint-pilot        # 公开短局 QA，52 项
+$G pilot   --engine "$NEW" --version v3 --output runs/joint-pilot        # 公开短局 QA，52 项
 $G collect "$STUDY" --engine "$NEW" --cache runs/g2-cache --output runs/g2-first --partial
 $G confirm runs/g2-first --study "$STUDY"
 $G quality "$STUDY" --collection runs/g2-first --output runs/g2-quality.json

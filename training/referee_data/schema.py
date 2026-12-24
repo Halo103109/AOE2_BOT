@@ -5,14 +5,14 @@ mask is 0 is a placeholder and carries no information, including the stored 0.0.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from math import isfinite
 
 from training.loop import engines, sim_evidence as bridge
 from training.loop.protocol import digest, require
 
-SCHEMA, SCHEMA_V2 = 'aoe2.referee.v1', 'aoe2.referee.v2'
+SCHEMA, SCHEMA_V2, SCHEMA_V3 = 'aoe2.referee.v1', 'aoe2.referee.v2', 'aoe2.referee.v3'
 GRID = 12
 MINUTE_S = 60
 WINDOWS_S = (60, 300, 600)
@@ -179,15 +179,21 @@ V2 = Profile(FEATURE_SCHEMA, FEATURE_NAMES, UNITS, GRID_CHANNELS,
              dict(fingerprint=PIN_V2['rules'], label=V1.rule['label']), V1.producer, SCHEMA_V2,
              dict(sim=PIN_V2['build'], loop='fc0b8b75755b340b6633433c789dffaeb5f1662f281000b81e04c7f0fe521f1d',
                   siege='4ba780ecc6c358bfa01471aad82fd559b7e78d0224f1e670f94ed9b4b0290399'))
-PROFILES = dict(v1=V1, v2=V2)
+# The same games. training/loop now asks training/open_data before it plays or fits a preregistered study.
+V3 = replace(V2, package=SCHEMA_V3, sources=dict(
+    V2.sources, loop='5db6822165e4f44b3362489809be9270040c97fd9d8b23b8dcd4897e8d737069'))
+PROFILES = dict(v1=V1, v2=V2, v3=V3)
 
 
-def version_for(pin):
-    """The profile version for the engine a frozen plan names. A plan without one is older than this field."""
+def version_for(pin, build=None):
+    """The profile version for the engine a frozen plan names and the build that recorded it.
+
+    A plan without an engine is older than this field. An unknown build gets the newest version, which refuses it.
+    """
     if pin is None or pin == engines.ORIGINAL:
         return 'v1'
     bridge.need(pin == PIN_V2, 'engine_not_registered', 'BLOCKED')
-    return 'v2'
+    return next((k for k, p in PROFILES.items() if p.build is not None and p.build == build), 'v3')
 
 
 def number(v):

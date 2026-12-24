@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ENGINE = os.environ.get('AOE2_SIM_EVIDENCE_ROOT')
-VERSION = os.environ.get('AOE2_REFEREE_VERSION', 'v1')      # v2 needs AOE2_sim a4d23fc2
+VERSION = os.environ.get('AOE2_REFEREE_VERSION', 'v1')      # v3 needs AOE2_sim a4d23fc2
 
 
 @unittest.skipUnless(ENGINE, 'needs the pinned public AOE2_sim checkout, runs real games')

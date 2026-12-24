@@ -201,12 +201,15 @@ class VersionTests(Forked):
     make = staticmethod(joined)
 
     def test_the_registered_producer_is_this_checkout(self):
-        """Fails after any change to training/loop. Then register the new build in schema.V2 on purpose."""
-        self.assertEqual(schema.V2.sources['loop'], pool._tree(ROOT/'training/loop'))
-        self.assertEqual(schema.V2.sources['siege'], siege.micro_id())
+        """Fails after any change to training/loop. Then register the new build as a new version on purpose."""
+        self.assertEqual(schema.V3.sources['loop'], pool._tree(ROOT/'training/loop'))
+        self.assertEqual(schema.V3.sources['siege'], siege.micro_id())
+        self.assertEqual({k for k in schema.V2.sources if schema.V2.sources[k] != schema.V3.sources[k]}, {'loop'})
         for name in ('reference-pilot-v2', 'reference-pilot-v1', 'siege-hold-v2'):
             p = json.loads((ROOT/f'experiments/learning/{name}.json').read_bytes())
-            self.assertEqual((p['engine'], schema.version_for(p['engine'])), (schema.PIN_V2, 'v2'))
+            self.assertEqual((p['engine'], schema.version_for(p['engine'])), (schema.PIN_V2, 'v3'))
+            self.assertEqual([schema.version_for(p['engine'], b) for b in (schema.V2.build, schema.V3.build, digest('x'))],
+                             ['v2', 'v3', 'v3'])
         self.assertEqual((schema.version_for(None), schema.version_for(engines.ORIGINAL)), ('v1', 'v1'))
         self.assertEqual(schema.V1.engine, {k: engines.ORIGINAL[k] for k in schema.V1.engine})
         with self.assertRaisesRegex(replay.Refused, 'engine_not_registered'):
@@ -216,10 +219,10 @@ class VersionTests(Forked):
         report = self.collect()
         self.assertTrue(report['complete'], report['holds'])
         m = package.manifest(self.root/'out'/'package')
-        self.assertEqual((m['schema'], m['engine']), ('aoe2.referee.v2', dict(schema.V2.engine, build=schema.V2.build)))
+        self.assertEqual((m['schema'], m['engine']), ('aoe2.referee.v3', dict(schema.V3.engine, build=schema.V3.build)))
         self.assertEqual(m['feature_schema'], schema.V1.feature_schema)
         raw = json.loads((self.root/'out'/'request.json').read_bytes())
-        self.assertEqual(raw['version'], 'v2')
+        self.assertEqual(raw['version'], 'v3')
         self.assertEqual(collection.confirm(self.root/'out', self.home)['holds'], [])
         # The model side reads it, and no identity equals one of v1.
         known = contract.manifest(self.root/'out'/'package').identity()
@@ -232,9 +235,22 @@ class VersionTests(Forked):
         self.assertEqual(len(list((self.cache/'games').iterdir())), 24)      # nothing was shared
         with self.assertRaisesRegex(ValueError, 'cache of another version'):
             collection.audit(self.home, cache=batches.Cache(self.cache))
-        for bad in ('v1', 'v3', None):
+        for bad in ('v1', 'v4', None):
             with self.assertRaisesRegex(replay.Refused, 'unknown_profile_version'):
                 replay.request(dict(raw, version=bad), self.root)
+
+    def test_games_of_the_earlier_producer_keep_their_own_version(self):
+        """Read under v2 as before. No package, cache or identity is shared with v3."""
+        old = self.study('old', body=joined(profile=schema.V2))
+        self.collect('v2', home=old, cache=self.root/'cache-v2')
+        m = package.manifest(self.root/'v2'/'package')
+        self.assertEqual((m['schema'], m['engine']['build']), ('aoe2.referee.v2', schema.V2.build))
+        self.assertEqual(collection.confirm(self.root/'v2', old)['holds'], [])
+        self.collect()
+        with self.assertRaisesRegex(ValueError, 'packages from different experiments'):
+            package.compatible([self.root/'out'/'package', self.root/'v2'/'package'])
+        with self.assertRaisesRegex(ValueError, 'cache of another version'):
+            collection.audit(old, cache=batches.Cache(self.cache, 'v3'))
 
     def test_another_producer_or_engine_is_refused_before_any_game(self):
         for changes, reason in ((dict(engine=digest('other loop')), 'study_of_an_unregistered_producer'),
@@ -258,7 +274,7 @@ class VersionTests(Forked):
         given = {r['task']: dict(recording=f'/absent/{r["task"]}', sha256=digest(r['task']),
                                  identity=digest(r['expected'])) for r in made['jobs']}
         raw = collection.sealed_request(self.home, made, given, '0'*64)
-        self.assertEqual((raw['version'], made['engine']), ('v2', schema.V2.build))
+        self.assertEqual((raw['version'], made['engine']), ('v3', schema.V3.build))
         with self.assertRaisesRegex(replay.Refused, 'sealed_task_mismatch'):
             replay.request(dict(raw, schedule=dict(made, engine='0'*64)), self.root)
 
@@ -281,7 +297,7 @@ class QualityTests(Forked):
         got = joint.report(self.home, self.root/'part')
         train = got['partitions']['train']
         self.assertEqual((got['status'], got['version'], train['planned'], train['states']),
-                         ('INCOMPLETE', 'v2', 4, dict(missing=1, recorded=3)))
+                         ('INCOMPLETE', 'v3', 4, dict(missing=1, recorded=3)))
         self.assertEqual([train['parents'][k] for k in ('natural', 'natural_families', 'causes')],
                          [3, 2, {'win/conquest': 3}])
         self.assertEqual((train['q']['forks'], train['q']['comparable'], train['q']['families']), (6, 3, 2))

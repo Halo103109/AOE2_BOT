@@ -19,7 +19,7 @@ from tests import still_engine
 from tests.loop_cases import SIM, siege_profile
 from training.loop import archive, engines, pool, study
 from training.loop.protocol import digest, encode, load
-from training.open_data import admission, decision, sheet as sheets
+from training.open_data import admission, decision, gate, sheet as sheets
 from training.referee_data import batches, collection, replay, schema, tasks
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +97,23 @@ class SheetTests(unittest.TestCase):
             change(s)
             with self.assertRaisesRegex(ValueError, reason):
                 sheets.check(s)
+
+    def test_only_the_exact_studies_of_a_sheet_may_use_its_openings(self):
+        """A copy under another name, limit or purpose does not become an ordinary study."""
+        plan, cell = sheets.formal(SHEET, CELLS[0], sheets.FULL), sheets.cell(SHEET, CELLS[0])
+        self.assertEqual(sheets.claim(plan)[1:], (CELLS[0], sheets.FULL))
+        self.assertIsNone(sheets.claim(cell))
+        renamed = dict(name='mine', salt='mine')
+        ordinary = {k: v for k, v in cell.items() if k != 'purpose'}
+        for p in (dict(plan, **renamed), dict(plan, name='mine'), dict(plan, max_ece=.5), dict(plan, first_seed=1),
+                  dict(plan, purpose=study.PILOT), dict(plan, first_seed=plan['first_seed']-5, **renamed),
+                  dict(cell, **renamed), ordinary, dict(ordinary, **renamed)):
+            with self.assertRaisesRegex(ValueError, 'is not one of its studies'):
+                sheets.claim(p)
+        committed = [json.loads(p.read_bytes()) for p in sorted(PLANS.glob('*.json'))]
+        committed = [p for p in committed if p['schema'] == study.SCHEMA]
+        self.assertGreater(len(committed), 5)
+        self.assertEqual({sheets.claim(p) for p in committed}, {None})
 
     def test_preview_lists_every_game_without_an_engine(self):
         with TemporaryDirectory() as path, redirect_stdout(io.StringIO()) as text:
@@ -316,9 +333,8 @@ def world(end=18, status='win'):
         yield
 
 
-@SIM
-class CommandTests(unittest.TestCase):
-    """The commands from the first freeze to the last report, on worlds that never move."""
+class World(unittest.TestCase):
+    """A small sheet, a data root and the commands, on worlds that never move."""
     def setUp(self):
         if engines.kernel() in engines.UNDECLARED:
             self.skipTest('the sheet names AOE2_sim a4d23fc2')
@@ -355,6 +371,10 @@ class CommandTests(unittest.TestCase):
         self.call('collect', '--part', part)
         return self.call('replay', '--part', part, '--branches')
 
+
+@SIM
+class CommandTests(World):
+    """The commands from the first freeze to the last report."""
     def test_cells_are_collected_in_order_until_the_rules_select_one(self):
         first, second = self.cells
         with self.assertRaisesRegex(ValueError, 'freeze this part first'):
@@ -465,6 +485,27 @@ class CommandTests(unittest.TestCase):
         (run.home/'heads').mkdir()
         with self.assertRaisesRegex(ValueError, 'a later stage touched'):
             self.call('status')
+
+
+class CacheTests(unittest.TestCase):
+    def test_a_judgement_is_read_again_after_any_change(self):
+        with TemporaryDirectory() as path:
+            root, calls = Path(path), []
+            (root/'a').write_text('1')
+
+            def ask():
+                return gate.once('unit', [root, root/'absent'], lambda: calls.append(1) or len(calls))
+            self.assertEqual((ask(), ask()), (1, 1))
+            for n, change in enumerate((lambda: (root/'heads').mkdir(), lambda: (root/'heads/b').write_text('x'),
+                                        lambda: (root/'a').write_text('22'), lambda: (root/'a').unlink()), 2):
+                change()
+                self.assertEqual((ask(), ask()), (n, n))
+
+            def fails():
+                raise ValueError('no')
+            for _ in range(2):      # a refusal is never remembered as a yes
+                with self.assertRaisesRegex(ValueError, 'no'):
+                    gate.once('refused', [root], fails)
 
 
 class BudgetTests(unittest.TestCase):

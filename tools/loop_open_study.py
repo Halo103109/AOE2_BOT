@@ -21,7 +21,13 @@ Games are real and slow. Run them on Dot. A stopped call resumes with the same c
 may collect the formal study at once only with different --split.
 
 quality judges every head by itself. fit repeats that judgement and starts only heads that pass. A
-diagnostic cell never fits. No command here opens a test, qualification or sealed game.
+diagnostic cell never fits. training.loop and every other command ask the same rules before they play or
+fit the formal study (training/open_data/gate.py), so none of them leads around this one.
+
+Cells that an earlier registered revision recorded are read and judged here, with the proofs it made. They
+are continued with that revision only. All cells of a sheet belong to one producer.
+
+No command here opens a test, qualification or sealed game.
 """
 from __future__ import annotations
 
@@ -36,7 +42,7 @@ from training.loop import archive
 from training.loop.__main__ import data_root, emit
 from training.loop.experiment import Experiment
 from training.loop.protocol import digest, load, require, save
-from training.open_data import admission, decision, sheet as sheets
+from training.open_data import admission, decision, gate, proofs, sheet as sheets
 from training.referee_data import tasks
 
 
@@ -51,7 +57,7 @@ def _sibling(name):
 pilot = _sibling('loop_reference_pilot')
 FORMAL = 'formal'
 SEALED = 'sealed-schedule.json'
-REGISTRATION = 'ab.loop.open-registration.v1'
+REGISTRATION = 'ab.loop.open-registration.v2'
 
 
 # --- what the sheet fixes ---
@@ -95,6 +101,34 @@ def _home(base, plan):
     return found[0] if found else None
 
 
+def _producer(home):
+    """(who recorded this study, its code). Every study read here has its frozen order beside it."""
+    frozen, order = archive.read(home/'protocol.json.gz'), pilot._frozen_order(home)
+    require({k: v for k, v in order.items() if k != 'code'} == pilot._order(frozen, pilot._jobs(frozen)),
+            'frozen for other games')
+    return proofs.producer(frozen, order), order['code']
+
+
+def _cells(sheet, base):
+    return {c['name']: _home(base, sheets.cell(sheet, c['name'])) for c in sheet['matrix']['cells']}
+
+
+def diagnosed(sheet, base):
+    """The code of all frozen cells of the sheet, or None. Cells of two producers are no one diagnosis."""
+    found = [(name, *_producer(home)) for name, home in _cells(sheet, base).items() if home]
+    for name, who, _ in found:
+        require(who, f'{name} was recorded by a producer that is not registered here')
+    require(len({digest(code) for *_, code in found}) < 2, 'the cells were frozen by two producers')
+    return found[0][2] if found else None
+
+
+def _own(sheet, base):
+    """Only the producer that froze the cells may freeze or play any of them."""
+    for name, home in _cells(sheet, base).items():
+        who = 'current' if home is None else _producer(home)[0]
+        require(who == 'current', f'{name} was frozen by revision {who}, continue the cells with that checkout')
+
+
 class Watch:
     """The rows of one cell, each finished game read once."""
     def __init__(self, sheet, name, home):
@@ -124,6 +158,7 @@ class Watch:
 
 def verdicts(sheet, base):
     out = {}
+    diagnosed(sheet, base)
     for c in sheet['matrix']['cells']:
         home = _home(base, sheets.cell(sheet, c['name']))
         played = home is not None and any((home/'reference').glob('*/games/*/summary.json.gz'))
@@ -146,8 +181,11 @@ def _formal(sheet, base, step):
     return plan, _home(base, plan)
 
 
-def _step(sheet, base):
-    return decision.decide(sheet, verdicts(sheet, base))
+def decided(sheet, base):
+    """The one next step by the rules, from the files of all cells."""
+    names = [c['name'] for c in sheet['matrix']['cells']]
+    return gate.once(('decided', digest(sheet), str(base)), [p for n in names for p in sorted(base.glob(n+'-*'))],
+                     lambda: decision.decide(sheet, verdicts(sheet, base)))
 
 
 # --- freeze, collect, replay ---
@@ -160,24 +198,31 @@ def _experiment(plan, args, base):
 def freeze_formal(sheet, run, step):
     """Fix the study, its order and the referee's sealed openings. Records and opens no game."""
     from training.referee_data import collection
+    # Written first: without it neither this nor any other command may freeze the study.
+    selected = gate.selection(sheet, run.study.id, step, diagnosed(sheet, run.base))
+    archive.write(run.home/'open'/gate.SELECTION, selected)
     out = pilot.freeze(run)
     path = run.home/'open'/SEALED
     if path.exists():
         collection.check_sealed_schedule(load(path), collection.Frozen.open(run.home))
     else:
         save(path, collection.plan_sealed(run.home, sheet['formal']['sealed_families']))
-    archive.write(run.home/'open'/'registration.json.gz', dict(
+    archive.write(run.home/'open'/gate.REGISTRATION, dict(
         schema=REGISTRATION, sheet=digest(sheet), study=run.study.id, cell=step['cell'], mode=step['mode'],
-        decision=step, sealed=digest(load(path))))
+        decision=step, selection=digest(selected), sealed=digest(load(path))))
     return dict(out, sealed_schedule=str(path))
 
 
 def freeze(sheet, args, base):
     if args.part == FORMAL:
-        step = _step(sheet, base)
-        return freeze_formal(sheet, _experiment(_formal(sheet, base, step)[0], args, base), step)
+        step = decided(sheet, base)
+        plan, home = _formal(sheet, base, step)
+        run = _experiment(plan, args, base)
+        require(home in (None, run.home), f'{home} holds this study from another producer, use another data root')
+        return freeze_formal(sheet, run, step)
     names = [c['name'] for c in sheet['matrix']['cells']]
     require(args.part is None or args.part in names, 'no such part of this sheet')
+    _own(sheet, base)
     # Reserves openings only. Which cell may play is decided later, by the rules.
     return dict(status='frozen', cells=[pilot.freeze(_experiment(sheets.cell(sheet, n), args, base))
                                         for n in names if args.part in (None, n)])
@@ -205,11 +250,12 @@ class Budget:
 def _run(sheet, args, base):
     """(experiment, watch or None) of a frozen part, rebuilt from its inputs and compared before any write."""
     if args.part == FORMAL:
-        plan, home = _formal(sheet, base, _step(sheet, base))
+        plan, home = _formal(sheet, base, decided(sheet, base))
         watch = None
     else:
         plan = sheets.cell(sheet, args.part)
         home = _home(base, plan)
+        _own(sheet, base)
         watch = home and Watch(sheet, args.part, home)
     require(home is not None, 'freeze this part first')
     if args.part == FORMAL:
@@ -225,7 +271,7 @@ def _scope(run, args):
 
 def collect(sheet, args, base):
     if args.part != FORMAL:
-        step = _step(sheet, base)
+        step = decided(sheet, base)
         require(step['next'] == args.part, f'the rules do not allow this cell now, next: {step["next"] or step["status"]}')
     run, watch = _run(sheet, args, base)
     budget = Budget(args.max_games, args.max_minutes, watch and (lambda: decision.finished(watch.verdict())))
@@ -246,11 +292,13 @@ def replay(sheet, args, base):
 
 def registered(sheet, home):
     """The registration written before the first formal game, still true for the files beside it."""
-    record = archive.read(home/'open'/'registration.json.gz')
+    record = archive.read(home/'open'/gate.REGISTRATION)
     frozen = archive.read(home/'protocol.json.gz')
     require(record['schema'] == REGISTRATION and record['sheet'] == digest(sheet) and record['study'] == digest(frozen)
             and frozen['plan'] == sheets.formal(sheet, record['cell'], record['mode'])
+            and record['selection'] == digest(archive.read(home/'open'/gate.SELECTION))
             and record['sealed'] == digest(load(home/'open'/SEALED)), 'the registration describes another study')
+    require(_producer(home)[0] == 'current', 'formal data of another producer, it is never joined with this one')
     return record
 
 
@@ -267,20 +315,30 @@ def _referee(home, folder):
     return why
 
 
+def _reports(home, folder):
+    """Everything a verdict needs, read from the study and the collection. A later stage changes none of it."""
+    from training.referee_data import joint
+    roots = [home/'protocol.json.gz', *(home/'reference'/s for s in pilot.SPLITS), home/'pilot',
+             home/'open'/gate.REGISTRATION, home/'open'/SEALED, *([folder] if folder else [])]
+    return gate.once(('reports', str(home), str(folder)), roots, lambda: (
+        pilot.report(home), joint.report(home, folder), pilot.support.report(home), _referee(home, folder)))
+
+
 def quality(sheet, base, folder=None):
     """The report before any formal fit: counts, reasons and one verdict per head. Starts nothing."""
-    from training.referee_data import joint
-    step = _step(sheet, base)
+    step = decided(sheet, base)
     plan, home = _formal(sheet, base, step)
     require(home is not None, 'the formal study is not frozen')
     folder = folder and Path(folder).resolve()
-    record, collected = registered(sheet, home), pilot.report(home)
-    shared, support = joint.report(home, folder), pilot.support.report(home)
+    record = registered(sheet, home)
+    collected, shared, support, referee = _reports(home, folder)
     verdict = admission.judge(sheet, plan=plan, registration=record, decision=step, collected=collected, joint=shared,
-                              support=support, referee=_referee(home, folder))
+                              support=support, referee=referee)
     return dict(status='COMPLETE' if len(verdict['admitted']) == len(admission.HEADS) else 'INCOMPLETE', home=str(home),
                 admission=verdict, partitions=shared['partitions'], seats=collected['splits'],
-                repeats=collected['repeats'], problems=shared['problems'], limits={
+                repeats=collected['repeats'], problems=shared['problems'], rejected_proofs=[
+                    dict(position=g['position'], split=g['split'], **g['rejected_proofs'])
+                    for g in collected['games'] if g.get('rejected_proofs')], limits={
                     k: h['limits'] for k, h in support['heads'].items()})
 
 
@@ -289,7 +347,8 @@ def fit(sheet, args, base):
     found = quality(sheet, base, args.collection)
     admission.allow(found['admission'], args.heads)
     run, _ = _run(sheet, argparse.Namespace(part=FORMAL, engine=args.engine, profile=args.profile), base)
-    archive.write(run.home/'open'/f'admission-{digest(found["admission"])[:16]}.json.gz', found['admission'])
+    record = gate.admitted(found['admission'], args.heads, args.collection and Path(args.collection).resolve())
+    archive.write(run.home/'open'/f'admission-{digest(record)[:16]}.json.gz', record)
     return dict(status='fitted', heads=run.fit_heads(tasks=tuple(args.heads), parallel=args.parallel_heads))
 
 

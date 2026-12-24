@@ -102,6 +102,33 @@ def owner(plan):
     return None
 
 
+def claim(plan):
+    """What `owner` says, or None for a study that no sheet touches. Any other use of a sheet's openings is an error.
+
+    A diagnostic cell is a pilot and keeps the rules of pilots. A copy of a sheet's study under another name,
+    limit or purpose is refused, so changing a detail does not lead around the registration.
+    """
+    if not {'name', 'salt', 'first_seed', 'families', 'policy'} <= set(plan):
+        return None         # not a study plan, `Study` never builds one like this
+    found = owner(plan)
+    if found:
+        return found
+    seeds = None
+    for path in sorted(FOLDER.glob('open-study-*.json')):
+        s = load(path)
+        cells = [cell(s, c['name']) for c in s['matrix']['cells']]
+        if any(digest(c) == digest(plan) for c in cells):
+            return None
+        # Every variant of the formal study has the same openings.
+        known = [*cells, formal(s, cells[0]['name'], FULL)]
+        if seeds is None:
+            seeds = {n for group in study.assignments(plan).values() for n in group}
+        require(all(plan['name'] != k['name'] and plan['salt'] != k['salt'] for k in known)
+                and seeds.isdisjoint(n for k in known for group in study.assignments(k).values() for n in group),
+                f'this plan uses a name, salt or opening of {s["name"]} but is not one of its studies')
+    return None
+
+
 def jobs(plan):
     """The whole frozen order of the open partitions. Needs no engine and plays nothing."""
     openings = study.assignments(plan)

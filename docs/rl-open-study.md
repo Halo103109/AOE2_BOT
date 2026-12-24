@@ -4,7 +4,7 @@
 
 先用小规模诊断找出能产生自然终局和可比 Q 分叉的设置，再用全新开局采集可训练的正式数据。**诊断数据永不训练。正式数据也要逐头通过门槛，才能开始拟合。**
 
-**当前状态：只有代码、冻结表和轻量测试。矩阵和正式研究都没有打过真实对局，没有训练，也没有模型指标。**
+**当前状态：** 第一个单元由 `52e5426e` 的代码打了前 4 局并全部重放通过，见[首 4 局实证](https://github.com/Halo103109/AOE2_BOT/pull/83#issuecomment-8049285843)。这 4 局只有 1 个独立开局族，单元仍未判定。正式研究没有冻结，没有训练，也没有模型指标。[续跑方法](#继续已冻结的第一个单元)见下文。
 
 ## 为什么需要诊断
 
@@ -48,7 +48,7 @@
 | Q | 未决组超过“未决加可比”的 10%，或有终局差异的开局族少于 2 个，或有无法核实的组 |
 
 - **提前停止不改变结论。** 只有剩余对局无论什么结果都救不回来时才停。例如第 7 局未决出现时，父局已经不可能通过。
-- **通过需要证明。** 全部 64 局及其分叉都由官方重放核对后才算通过。
+- **通过需要证明。** 全部 64 局及其分叉都由官方重放核对后才算通过，证明的条件见[下文](#什么算一份证明)。
 - 失败的对局保留位置，不算通过也不算未决，用 `--retry-failed` 重打。
 - 无备选、付款相同、重复、未决、未到时点、可比但终局相同，分别计数，不合并也不剔除。
 - 规则只检查有没有两种结果，不比较哪个 Bot 更强。
@@ -88,6 +88,39 @@
 
 PR79 在 Dot 上用 1082 秒打完 4 个父局和 48 个分叉，平均约 21 秒一局。按这个数粗算，单进程采集一个 3000 秒单元最多约 2 小时，正式 `full` 约 27 小时，`parents` 约 5 小时。5400 秒的最多再乘 1.8。官方重放另算，诊断单元的重放与采集耗时相近。**这个速度只来自一个开局族，以首个单元的实测为准。**
 
+## 执行入口的准入
+
+正式研究的检查在执行层，不只在本工具里。[`Experiment`](../training/loop/experiment.py) 在冻结、开局和拟合之前都会问 [`gate.py`](../training/open_data/gate.py)，G 的正式拟合在第一次更新前也问同一处。所以 `training.loop`、`loop_reference`、`loop_reference_pilot`、`loop_cached_fit` 和直接调用函数，结果都一样。
+
+| 动作 | 必须具备 |
+|---|---|
+| 冻结 | 本工具写下的选格记录 `open/selection.json.gz`，且磁盘上的诊断现在仍得出同一结论 |
+| 采集、重放、资格赛、测试、联赛 | 以上，加正式注册 `open/registration.json.gz`，由当前代码冻结 |
+| 拟合 π、V、Q | 以上，加本工具 `fit` 写下的准入记录。每次都**重新判定**所列的头，手写或过期的记录无效 |
+| 拟合 PPO | 同 π，它自己的门槛另算 |
+| 拟合 G | 注册和选格，加 G 自己的判定通过。席位的头通过不算数 |
+
+- 只认[冻结表](#冻结表)里逐字相同的计划。改名、换盐、改时限或改用途，但仍使用表中开局的计划一律拒绝。
+- 表外的计划不受影响，也不多读任何文件。诊断单元仍按试点规则，永不拟合。
+- 检查只回答可以或报错，不向模型或席位传递任何数值。
+- 直接调用 `archive.collect`、`learner.fit` 这类底层函数时没有计划可查，不在检查范围内。
+
+## 什么算一份证明
+
+读取端用归档里的摘要和证据**重建完整的预期证明**，再与文件逐项比较，见 [`proofs.py`](../training/open_data/proofs.py)。多一项、少一项或任何值不同都不算。
+
+| 内容 | 字段 |
+|---|---|
+| 哪一局 | `summary`、`match`、`snapshot`、`ending` |
+| 重放了多少 | `frames`、`decisions`、`probes`、`forks` |
+| 哪种证明 | `branches`，父局为 `false`，全分叉为 `true` |
+| 新代码另加 | `schema`、`role`、`study`、`job`、`code`，以及每组分叉的起点、时刻、分支数和结果摘要 `groups` |
+
+- 父局证明放进 `replayed-forks` 不算分叉证明，反过来也一样。别局的证明、截断文件和旧的三字段证明都不算。
+- 没有分叉的对局也要全分叉重放，证明写明 0 个探测、0 个分叉，这是合法结果。
+- 不合格的文件列在 `status` 的 `rejected_proofs` 和 `quality` 的同名项里，写明哪些字段不同。`replay` 遇到它会停下，请先查看并移走，再重放。
+- 要求的范围没有变：诊断单元全部 64 局，正式 train 前 12 族 48 局、dev 前 6 族 24 局。
+
 ## 每个头的门槛
 
 现有门槛一个都没有改，正式计划的 `learner`、`gate`、`max_ece` 与 `siege-hold-v2` 逐项相同。
@@ -109,9 +142,32 @@ PR79 在 Dot 上用 1082 秒打完 4 个父局和 48 个分叉，平均约 21 �
 
 各头独立判定，一个头通过不会放行另一个。PPO、资格赛和联赛沿用各自阶段的门槛，不在本工具范围内。
 
+## 继续已冻结的第一个单元
+
+已有的 4 局和 4 份证明属于 `52e5426e` 的 `training/loop`（摘要 `fc0b8b75…`）。本版改了 `training/loop`，不能以旧身份继续录制，也不需要重打：
+
+| 事项 | 用哪份代码 |
+|---|---|
+| 四个诊断单元的 `collect` 和 `replay` | **原 checkout `52e5426e`**，直到矩阵得出结论 |
+| `status`、核对证明、`freeze --part formal` 及之后的全部步骤 | 本版 |
+
+```sh
+git -C "$OLD" rev-parse HEAD                                         # 必须是 52e5426e4158b34be2e2a225127cae9f64ab4703
+cd "$OLD"                                                            # 参数与首次采集相同，数据根也相同
+python -B -m tools.loop_open_study collect --part $CELL $RUN --max-games 4
+python -B -m tools.loop_open_study replay  --part $CELL $RUN --branches
+cd "$BOT"                                                            # 本版，只读
+python -B -m tools.loop_open_study status --data-root "$DATA"        # 旧证明按上表重新核对
+```
+
+- 对现有数据，`status` 应给出 `played` 4、`unproved` 0、`rejected_proofs` 为空。
+- 本版对这些单元执行 `freeze`、`collect` 或 `replay` 会报出应使用的版本，不写任何文件。
+- 一张表的全部单元必须来自同一个 producer。**不要用本版另冻结一套单元到同一数据根。**
+- 诊断只用来选格。正式数据全部由本版重新采集，不与诊断或旧 producer 的数据合并。注册里的 `selection` 记下诊断的代码摘要。
+
 ## 在 Dot 上执行
 
-`$NEW` 是 `a4d23fc2` 的独立干净普通 clone，`$DATA` 是数据根。所有阶段必须用同一个数据根和同一份代码。
+`$NEW` 是 `a4d23fc2` 的独立干净普通 clone，`$DATA` 是数据根。所有阶段用同一个数据根。除[上一节](#继续已冻结的第一个单元)的诊断单元外，全部用本版代码。
 
 ```sh
 unset GIT_EDITOR
@@ -123,13 +179,15 @@ RUN="--engine $NEW --profile build/siege-profile --data-root $DATA"
 ### 1. QA 与预览
 
 ```sh
-$G pilot --engine "$NEW" --version v2 --output runs/joint-pilot      # 52 项，含真实 Q 分叉正控
+$G pilot --engine "$NEW" --version v3 --output runs/joint-pilot      # 52 项，含真实 Q 分叉正控
 $O preview --output runs/open-schedule.json                          # 不需要引擎，写出每个计划局
 python -B -m tools.loop_siege_course profile --course experiments/learning/siege-course-v4.json --engine "$NEW" --out build/siege-profile
-$O freeze $RUN                                                       # 冻结四个单元，不开局
+$O freeze $RUN                                                       # 冻结四个单元，不开局。已由旧代码冻结时跳过
 ```
 
 ### 2. 诊断矩阵
+
+以下用于全新的数据根。已有首 4 局的数据根按[上一节](#继续已冻结的第一个单元)执行。
 
 ```sh
 $O status --data-root "$DATA"                                        # next 给出当前单元
@@ -163,13 +221,13 @@ $O fit --heads clone value $RUN --collection runs/open-g             # 需要另
 ```
 
 - `quality` 只读，全部通过时退出码为 0，否则为 3。`admission.heads` 列出每个头的全部原因。
-- `fit` 会重新判定。所列的头只要有一个未通过，就一个都不开始。通过后把判定存入 `$STUDY/open/`。
-- G 的拟合用[原命令](referee-value-v1.md#在-dot-上执行)，另有自己的正式检查。
+- `fit` 会重新判定。所列的头只要有一个未通过，就一个都不开始。通过后把判定存入 `$STUDY/open/`，中断后也可以用 `training.loop fit` 继续同样的头。
+- G 的拟合用[原命令](referee-value-v1.md#在-dot-上执行)，另有自己的正式检查。`--sources` 必须是 `$DATA` 里的原研究目录，因为要核对旁边的诊断单元。`inspect` 只报告 G 自己的检查，是否放行以 `quality` 为准。
 
 | 步骤 | 输入 | 输出 |
 |---|---|---|
 | `preview` | 冻结表 | 上限、计划摘要，可选逐局清单 |
-| `freeze` | 冻结表、引擎、预设 | `protocol.json.gz`、`pilot/order.json.gz`、开局登记。正式研究另有 `open/registration.json.gz` 和 `open/sealed-schedule.json` |
+| `freeze` | 冻结表、引擎、预设 | `protocol.json.gz`、`pilot/order.json.gz`、开局登记。正式研究另有 `open/selection.json.gz`、`open/registration.json.gz` 和 `open/sealed-schedule.json` |
 | `collect` | 已冻结的研究 | `reference/<分区>/`，格式与 `training.loop reference` 相同 |
 | `replay` | 已录对局 | `pilot/replayed/` 或 `pilot/replayed-forks/` 下的证明 |
 | `referee_export collect` | 正式研究、封存日程 | G 包、账本和证明 |
@@ -188,11 +246,12 @@ $O fit --heads clone value $RUN --collection runs/open-g             # 需要另
 - 诊断通过不保证正式通过。16 族的样本小，未决率接近 10% 时，正式采集仍可能不达标。
 - 诊断只选时限和探测时刻，不说明强弱。场景只有 `castle-push`，结论不能外推到其他开局或地图。
 - 正式数据没有达到门槛时，保留全部记录并停止，不在同一研究里补开局。
-- `python -m training.loop fit` 不读冻结表。若有人从 `protocol.json.gz` 手工取出计划再执行，只受该命令自己的门槛约束。请只用本页的 `fit`。
-- 整套来源被一起伪造时查不出来。
+- 旧 checkout 里的旧命令仍没有准入检查。用它们冻结或录制的正式研究，本版一律不接受。
+- 整套来源被一起伪造时查不出来，包括同时改写归档和证明。
 - 本页的命令不代表批准拟合、封存评估或合并主线。
 
 ## 版本
 
-- `training/loop` 没有改动，v2 登记的摘要仍有效，v1 和 v2 的旧研究仍可按原方式复验。
-- `training/referee_data` 有改动，G 的重放缓存需要重建，录制不受影响。
+- `training/loop` 只改了 `experiment.py` 的准入检查，摘要变为 `5db68221…`，登记为 G 的 [`v3`](referee-export-v1.md#三个版本)。对局、奖励和门槛没有变。
+- `v1`、`v2` 的登记保持原样。旧研究和旧包仍可读取，重放旧录制要用它自己的代码。
+- `training/referee_data` 和 `training/referee_value` 也有改动，G 的缓存和模型编号都会变。旧缓存不会被误用。

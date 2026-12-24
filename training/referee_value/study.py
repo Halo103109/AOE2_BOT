@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from training.loop.protocol import digest, require
+from training.open_data import gate
 from training.referee_data import registry as studies
 
 from . import contract, evaluate, inputs, readiness, store
@@ -89,6 +90,7 @@ class Study:
         # What proves that the package is the whole planned schedule. A formal fit needs it.
         self.collection = None if collection is None else readiness.bind(collection, self.manifest, sources)
         self.proof = self.collection and self.collection['proof']
+        self._behind = collection, sources
         self.fields = contract.Fields(*(tuple(plan['context'][k]) for k in ('shared', 'own')))
         self.id = digest(dict(package=self.manifest.id, plan=plan, code=store.code_id(), proof=self.proof))
         self.root = self.out/self.id
@@ -187,6 +189,9 @@ class Study:
         if not self.manifest.synthetic:
             reasons = self.describe()['formal']['reasons']
         require(not reasons, 'fit held: '+', '.join(reasons))
+        if not self.manifest.synthetic:
+            # A preregistered study also needs its registration, its diagnosis and the admission of this head.
+            gate.permit_referee(self.collection['plan'], self.collection['study'], self._behind[1], self._behind[0])
         from .learner import fit
         store.write(self.root/'plan.json.gz', dict(plan=self.plan, package=self.manifest.id, code=store.code_id(),
                                                     proof=self.proof))

@@ -62,8 +62,8 @@ class Frozen:
                 'openings differ from the frozen plan')
         self.rules, self.book = (body['profile'][k] for k in ('rules', 'book'))
         need(self.rules == PUBLIC_RULES, 'public_reference_rules_required', 'BLOCKED')
-        # The engine named by the plan decides the version. A v2 study must come from the registered code.
-        self.version = schema.version_for(self.plan.get('engine'))
+        # The engine named by the plan and the code that recorded it decide the version. From v2 on that code is registered.
+        self.version = schema.version_for(self.plan.get('engine'), self.engine)
         need(schema.PROFILES[self.version].build in (None, self.engine), 'study_of_an_unregistered_producer', 'BLOCKED')
         self.stock = tasks.book_stock(body['book'], self.book)
         self.name = self.plan['name']+'-'+self.id[:16]

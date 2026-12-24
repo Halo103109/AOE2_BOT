@@ -16,6 +16,9 @@ A failed game keeps its record and its place in the denominator. It is tried aga
 ending, both accounts and the seat rows, with --branches also every Q fork. report needs no
 simulator and changes nothing.
 
+A proof counts only if it says exactly what the archive of its game says, for a parent game or for its
+forks. A parent proof in the folder of the fork proofs is no fork proof, and is named in the report.
+
 A plan with this purpose cannot fit, qualify or open a test, whatever the report says.
 
 tools/loop_open_study.py collects its diagnostic cells and its formal study through these same
@@ -25,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from functools import lru_cache
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
@@ -36,7 +40,7 @@ from training.loop.experiment import Experiment
 from training.loop.pool import build_id
 from training.loop.protocol import NATURAL, digest, recorded, require
 from training.loop.study import PILOT
-from training.open_data import sheet as sheets
+from training.open_data import proofs, sheet as sheets
 
 
 def _sibling(name):
@@ -102,6 +106,7 @@ def freeze(run):
 def _claim(run):
     """The exact frozen schedule on the exact frozen code, or an error."""
     frozen = _pilot(run.study.frozen)
+    run._permit('reference')        # before any game, also for a replay
     jobs = _jobs(frozen)
     path = run.home/'pilot'/'order.json.gz'
     require(path.is_file(), 'freeze this pilot first')
@@ -181,31 +186,40 @@ def collect(run, upto, *, retry=False, split=None, stop=None, brief=False):
 
 def progress(home, frozen):
     """How far each partition is. Opens summaries only."""
-    out = {}
+    out, order = {}, _frozen_order(home)
     for split in SPLITS:
         states = [_state(home, frozen, j) for j in _jobs(frozen) if j['split'] == split]
-        played = [j for s, j in ((s, digest(s['job'])) for s, _ in states if s)]
+        played = [s for s, _ in states if s]
         out[split] = dict(scheduled=len(states), played=len(played), failed=sum(not s and bool(f) for s, f in states),
                           unresolved=sum(s['ending'] not in NATURAL for s, _ in states if s),
                           finished=(home/'reference'/split/'counts.json.gz').is_file(),
-                          **{k: sum((home/'pilot'/k/f'{j}.json.gz').is_file() for j in played)
-                             for k in ('replayed', 'replayed-forks')})
+                          # Without the evidence, which `report` compares as well.
+                          **{folder: sum(proofs.problem(home, frozen, order, s['job'], s, role) is None for s in played)
+                             for role, folder in proofs.FOLDERS.items()})
     return dict(study=digest(frozen), home=str(home), splits=out)
 
 
 def replay(run, upto, *, branches=False, split=None, stop=None, brief=False):
-    """Prove recorded games by playing their tape again. A difference raises."""
+    """Prove recorded games by playing their tape again. A difference raises, and so does a file that is no proof."""
     jobs, frozen, pool = _claim(run), run.study.frozen, run.study.pool()
+    order, role = _frozen_order(run.home), proofs.FORKS if branches else proofs.PARENT
     for job in _part(jobs, upto, split):
         s, _ = _state(run.home, frozen, job)
-        path = run.home/'pilot'/('replayed-forks' if branches else 'replayed')/f'{digest(job)}.json.gz'
-        if s is None or path.exists():
+        if s is None:
+            continue
+        path = run.home/'pilot'/proofs.FOLDERS[role]/f'{digest(job)}.json.gz'
+        why = proofs.problem(run.home, frozen, order, job, s, role, lambda s=s: _evidence(run.home, s))
+        require(why in (None, 'missing'), f'{path} is no proof of this game: {why}. Look at it and move it away first')
+        if why is None:
             continue
         if stop is not None and stop():
             break
         found = proof.prove(run.home/'reference'/job['split'], pool, s, branches=branches,
                             options=proof.planned_options(run, job['split']))
-        archive.write(path, found)
+        wanted = proofs.expected(frozen, order, job, s, role, _evidence(run.home, s))
+        other = proofs.differs(wanted, found, whole=False)
+        require(not other, f'the replay and the archive disagree: {", ".join(other)}')
+        archive.write(path, wanted)
         emit(dict(stage='replayed', job=digest(job), **{k: found[k] for k in ('ending', 'probes', 'forks')}))
     return progress(run.home, frozen) if brief else report(run.home)
 
@@ -243,9 +257,24 @@ def _why_no_q(rows):
     return dict(sorted(out.items()))
 
 
-def _replayed(home, job, summary, folder):
-    path = home/'pilot'/folder/f'{digest(job)}.json.gz'
-    return path.is_file() and archive.read(path)['summary'] == digest(summary)
+def _frozen_order(home):
+    path = home/'pilot'/'order.json.gz'
+    require(path.is_file(), 'no frozen order beside this study')
+    return archive.read(path)
+
+
+def _evidence(home, summary):
+    return archive.read(home/'reference'/summary['job']['split']/'games'/summary['artifact']/'evidence.json.gz',
+                        summary['evidence'])
+
+
+def _replayed(home, frozen, job, summary):
+    """{role: None for a valid proof, 'missing', or why the file there proves nothing}."""
+    @lru_cache(maxsize=1)
+    def evidence():
+        return _evidence(home, summary)
+    order = _frozen_order(home)
+    return {role: proofs.problem(home, frozen, order, job, summary, role, evidence) for role in proofs.FOLDERS}
 
 
 def _game(home, frozen, position, job):
@@ -256,7 +285,7 @@ def _game(home, frozen, position, job):
         failures=[dict(error=f['error'], reason=f['reason']) for f in failed])
     if s is None:
         return row
-    root = home/'reference'/job['split']
+    root, proved = home/'reference'/job['split'], _replayed(home, frozen, job, s)
     sides = {role: {k: s[role][k] for k in ('target', 'military', 'losses', 'workers', 'income', 'issued', 'paid',
                                             'completed', 'refused')} for role in ('subject', 'opponent')}
     return dict(row, sides=sides, natural=s['ending'] in NATURAL, status=s['status'], ending=s['ending'], seconds=s['seconds'],
@@ -266,8 +295,8 @@ def _game(home, frozen, position, job):
                 # Enough to find, check and replay this very game later, for any other head.
                 source=dict({k: s[k] for k in ('match', 'hash', 'evidence', 'recording', 'artifact', 'source')},
                             summary=digest(s)),
-                replayed=_replayed(home, job, s, 'replayed'),
-                forks_replayed=_replayed(home, job, s, 'replayed-forks'))
+                replayed=proved[proofs.PARENT] is None, forks_replayed=proved[proofs.FORKS] is None,
+                rejected_proofs={k: v for k, v in proved.items() if v not in (None, 'missing')})
 
 
 def _repeats(played):
