@@ -135,7 +135,8 @@ class Audits(unittest.TestCase):
                 if task == 'q':
                     stats.update(families=64, comparable=4, refused=0, undecided=0, unverified=0,
                                  contrasts=64, contrast_families=64)
-                with patch.object(ex, '_dataset', return_value=ds), \
+                # These stand-ins have no archive. test_loop_q_integrity covers its checks.
+                with patch.object(ex, '_dataset', return_value=ds), patch.object(ex, '_separate'), \
                      patch('training.loop.data.validate', return_value=stats), \
                      patch('training.loop.data.compatible'), patch('training.loop.learner.prepare'):
                     self.assertEqual(ex._head_data(task), [ds, ds])
