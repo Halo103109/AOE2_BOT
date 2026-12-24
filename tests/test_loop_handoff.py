@@ -1,5 +1,6 @@
 """Hand-written archives for the head exchange. No fit, network or real study."""
 from contextlib import redirect_stdout
+from copy import deepcopy
 from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
@@ -10,8 +11,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from loop_cases import SIM, q_audits
-from training.loop import archive, comparison, transfer
+from loop_cases import SIM, fork, probe, q_index
+from training.loop import archive, comparison, games, transfer
 from training.loop.protocol import digest
 
 # AOE2_sim has its own tools package, which comes first on the documented test path.
@@ -22,8 +23,12 @@ _spec.loader.exec_module(handoff)
 TORCH = '2.8.0+cu126'
 VERSIONS = dict(bot='a'*40, sim='b'*40, torch=TORCH)
 LEARNER = dict(width=8, batch=4, seed=3, min_families=2, max_censored=.1, tasks={t: dict(epochs=2, lr=.1) for t in (*handoff.HEADS, 'ppo')})
-PROTOCOL = dict(plan=dict(name='tiny', learner=LEARNER), openings=dict(train=[5, 7], test=[11]),
-                engine=digest('engine'), reference=digest('population'), profile=dict(rules=digest('rules')))
+PLAN = dict(name='tiny', learner=LEARNER, salt='handoff', teach='rule', known=['base'], settings={},
+            cases=[dict(name='duel', lineup=['@', '?'], game=dict(teams=[1, 2], limit_s=60))])
+OPENINGS = games.allocate(20, dict(train=2, dev=1, calibration=1, test=1), PLAN['salt'])
+SEEDS = sorted(s for seeds in OPENINGS.values() for s in seeds)
+PROTOCOL = dict(plan=PLAN, openings=OPENINGS, engine=digest('engine'), reference=digest('population'),
+                pool=digest('pool'), profile=dict(rules=digest('rules')))
 STUDY = 'tiny-'+digest(PROTOCOL)[:16]
 GAME = 'c'*64
 
@@ -37,16 +42,27 @@ def replace(path, value):
     archive.write(path, value)
 
 
+def games_of(split):
+    """Every scheduled game of one partition with one recorded intervention, and its audits."""
+    jobs = games.schedule(PLAN['cases'], OPENINGS[split], ['rule'], PLAN['known'], salt=PLAN['salt'],
+                          split=split, stage='reference')
+    results = [dict(job=j, pool=PROTOCOL['pool'], engine=PROTOCOL['engine'], source='sim', status='win',
+                    winners=[j['seat']], match=digest(['match', j]), hash=digest(['whole game', j]),
+                    evidence=digest(['evidence', j]), probes=[], subject=dict(target='win'),
+                    opponent=dict(target='loss')) for j in jobs]
+    return results, [fork(s) for s in results]
+
+
 def data_sets(root):
     """The local side: complete references plus everything that has to stay there."""
     home = root/STUDY
     archive.write(home/'protocol.json.gz', PROTOCOL)
-    for seed in (5, 7, 11, 99):
+    for seed in (*SEEDS, 99):
         archive.write(root/'openings'/f'{seed}.json.gz', dict(seed=seed))
     archive.write(root/'champions'/'ledger'/'00000000.json.gz', dict(sequence=0))
     for split in ('train', 'dev', 'calibration', 'test'):
         parent = home/'reference'/split
-        results = [dict(split=split)]
+        results, audits = games_of(split)
         archive.write(parent/'results.json.gz', results)
         archive.write(parent/'counts.json.gz', dict(split=split))
         for name in ('summary', 'recording', 'evidence'):
@@ -54,12 +70,11 @@ def data_sets(root):
         for task in ('value',) if split == 'calibration' else handoff.HEADS:
             folder = parent/'datasets'/task
             keys = [archive.write(folder/f'{digest(s)}.json.gz', s) for s in (dict(task=task, split=split, part=i)
-                                                                             for i in range(2))]
-            archive.write(folder/'index.json.gz', dict(
+                                                                             for i in range(len(results)))]
+            archive.write(folder/'index.json.gz', q_index(PROTOCOL, split, results, audits, keys)
+                          if task == 'q' else dict(
                 task=task, split=split, reference=PROTOCOL['reference'], engine=PROTOCOL['engine'],
-                salt='handoff', results=digest(results),
-                chunks=[dict(key=k, audits=[a] if task == 'q' else []) for k, a in
-                        zip(keys, q_audits(split, 'handoff'), strict=True)]))
+                salt=PLAN['salt'], results=digest(results), chunks=[dict(key=k, audits=[]) for k in keys]))
             stray = dict(unlisted=task)
             archive.write(folder/f'{digest(stray)}.json.gz', stray)
     return home
@@ -141,13 +156,13 @@ class HandoffTest(unittest.TestCase):
         report = self.send(['q', 'clone'])
         self.assertEqual(report['versions'], dict(VERSIONS, kind='heads-in', heads='clone,q'))
         files = tree(self.remote)
-        expected = {f'{STUDY}/protocol.json.gz', *(f'openings/{s}.json.gz' for s in (5, 7, 11))}
+        expected = {f'{STUDY}/protocol.json.gz', *(f'openings/{s}.json.gz' for s in SEEDS)}
         for split in ('train', 'dev'):
             expected.add(f'{STUDY}/reference/{split}/results.json.gz')
             for task in ('clone', 'q'):
                 folder = f'{STUDY}/reference/{split}/datasets/{task}'
                 expected |= {f'{folder}/index.json.gz', *(f'{folder}/{digest(dict(task=task, split=split, part=i))}'
-                                                         '.json.gz' for i in range(2))}
+                                                         '.json.gz' for i in range(2*len(OPENINGS[split])))}
         self.assertEqual(set(files), expected)
         local = tree(self.root)
         self.assertEqual(files, {k: local[k] for k in files})
@@ -222,7 +237,8 @@ class HandoffTest(unittest.TestCase):
                  lambda: replace(folder/'index.json.gz', dict(index, engine=digest('new')))),
                 ('shard name', folder/'index.json.gz',
                  lambda: replace(folder/'index.json.gz', dict(index, chunks=[dict(key='../../x')]))),
-                (FileNotFoundError, self.root/'openings'/'11.json.gz', (self.root/'openings'/'11.json.gz').unlink)):
+                (FileNotFoundError, self.root/'openings'/f'{SEEDS[0]}.json.gz',
+                 (self.root/'openings'/f'{SEEDS[0]}.json.gz').unlink)):
             with self.subTest(message=message, path=path.name):
                 saved = path.read_bytes()
                 try:
@@ -240,32 +256,99 @@ class HandoffTest(unittest.TestCase):
 
     def test_a_q_head_travels_only_with_comparable_support(self):
         """Both machines apply the admission of the fit to the data the head names."""
-        path = self.home/'reference'/'train'/'datasets'/'q'/'index.json.gz'
-        original = archive.read(path)
+        path, games_path, original = self.train_q()
+        results = archive.read(games_path)
 
-        def index(edit):
-            chunks = [dict(c, audits=[edit(dict(a)) for a in c['audits']]) for c in original['chunks']]
-            return dict(original, chunks=chunks)
+        def recorded(edit):
+            """The same games, had every one of them recorded this kind of intervention."""
+            index = deepcopy(original)
+            played = deepcopy(results)
+            for chunk, game in zip(index['chunks'], played, strict=True):
+                a, = chunk['audits']
+                edit(a)
+                game['probes'] = [probe(a)]
+                counts = comparison.counts([a])
+                chunk['stats'].update(samples=2 if 'comparison' not in a else 0, **counts)
+                chunk['groups'] = int('comparison' not in a)
+            return dict(index, results=digest(played)), played
 
         def repeated(a):
             a['attempts'] = [dict(t, final=a['attempts'][0]['final'], target='win') for t in a['attempts']]
             a.update(bounds={k: [1., 1.] for k in a['bounds']}, comparison=comparison.compare(a['attempts']))
-            return a
 
         def legacy(a):
             a['attempts'] = [{k: v for k, v in t.items() if k != 'execution'} for t in a['attempts']]
             del a['comparison']
-            return a
         for reason, edit in (('no-labeled-rows/train', repeated), ('unverified-comparison/train', legacy)):
             with self.subTest(reason):
-                replace(path, index(edit))
+                index, played = recorded(edit)
+                replace(path, index)
+                replace(games_path, played)
                 fit(self.home, 'q')
                 self.refused(reason, handoff.export, self.home, self.back, kind='heads-out', heads=['q'],
                              versions=VERSIONS)
-                shutil.rmtree(self.home/'heads')
+            shutil.rmtree(self.home/'heads')
         replace(path, original)
+        replace(games_path, results)
         fit(self.home, 'q')
         handoff.export(self.home, self.back, kind='heads-out', heads=['q'], versions=VERSIONS)
+
+    def train_q(self):
+        root = self.home/'reference'/'train'
+        path = root/'datasets'/'q'/'index.json.gz'
+        return path, root/'results.json.gz', archive.read(path)
+
+    def test_a_q_index_that_hides_recorded_games_never_travels(self):
+        """The results stay as recorded. Only the index lies, and it is sealed like a real one."""
+        path, games_path, original = self.train_q()
+        first, *rest = original['chunks']
+        source = {k: first[k] for k in ('family', 'match', 'seed', 'split', 'source')}
+        flipped = deepcopy(first)
+        flipped['audits'][0]['attempts'][0]['target'] = 'draw'
+        flipped['audits'][0]['bounds']['0'] = [.5, .5]
+        flipped['audits'][0]['comparison'] = comparison.compare(flipped['audits'][0]['attempts'])
+        cases = {
+            'branched game listed as untriggered': dict(original, chunks=rest, untriggered=[source]),
+            'incomplete index': dict(original, chunks=rest),
+            'index disagrees with its games': dict(original, chunks=[dict(first, audits=[], groups=0), *rest]),
+            'attempts differ from their recorded probe': dict(original, chunks=[flipped, *rest])}
+        good = self.tmp/'good.tar'
+        fit(self.home, 'q', mark=1.)
+        key = handoff.export(self.home, good, kind='heads-out', heads=['q'], versions=VERSIONS)['manifest_sha256']
+        shutil.rmtree(self.home/'heads')
+        for message, index in cases.items():
+            with self.subTest(message):
+                replace(path, index)
+                self.refused(message, handoff.export, self.home, self.back, kind='heads-in', heads=['q'],
+                             versions=VERSIONS)
+                fit(self.home, 'q')
+                self.refused(message, handoff.export, self.home, self.back, kind='heads-out', heads=['q'],
+                             versions=VERSIONS)
+                shutil.rmtree(self.home/'heads')
+                # The other heads do not read this index.
+                handoff.export(self.home, self.tmp/f'{len(message)}.tar', kind='heads-in', heads=['clone', 'value'],
+                               versions=VERSIONS)
+        # A head whose bundle was fine is not imported beside a changed index, nor without the games.
+        self.refused('head from other data', handoff.import_heads, good, self.home, expected=key)
+        replace(path, original)
+        saved = games_path.read_bytes()
+        games_path.unlink()
+        self.refused(FileNotFoundError, handoff.import_heads, good, self.home, expected=key)
+        games_path.write_bytes(saved)
+        self.assertTrue(handoff.import_heads(good, self.home, expected=key)['added'])
+
+    def test_import_checks_the_local_q_data_behind_a_matching_head(self):
+        """Both machines hold the same misfiled index, so every digest agrees."""
+        path, _, original = self.train_q()
+        first, *rest = original['chunks']
+        replace(path, dict(original, chunks=rest, untriggered=[
+            {k: first[k] for k in ('family', 'match', 'seed', 'split', 'source')}]))
+        fit(self.home, 'q')
+        with patch.object(handoff, '_q_index', lambda *a: (dict(chunks=[], split='train', salt=''), [])):
+            key = handoff.export(self.home, self.back, kind='heads-out', heads=['q'],
+                                 versions=VERSIONS)['manifest_sha256']
+        shutil.rmtree(self.home/'heads')
+        self.refused('listed as untriggered', handoff.import_heads, self.back, self.home, expected=key)
 
     def test_unfinished_or_inconsistent_heads_are_not_exported(self):
         self.send()
@@ -329,9 +412,9 @@ class HandoffTest(unittest.TestCase):
         replace(index, dict(archive.read(index), chunks=[]))
         self.refused('other data', load)
         index.write_bytes(saved)
-        opening = self.root/'openings'/'11.json.gz'
+        opening = self.root/'openings'/f'{SEEDS[0]}.json.gz'
         saved = opening.read_bytes()
-        replace(opening, dict(seed=11, test_owner='another'))
+        replace(opening, dict(seed=SEEDS[0], test_owner='another'))
         self.refused('digest', load)
         opening.write_bytes(saved)
         load()

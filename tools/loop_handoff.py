@@ -17,7 +17,7 @@ import stat
 from tempfile import TemporaryDirectory
 import zlib
 
-from training.loop import comparison, data, policy_baseline, shards, transfer
+from training.loop import comparison, data, integrity, policy_baseline, shards, transfer
 from training.loop.archive import read
 from training.loop.branches import q_support
 from training.loop.protocol import digest, fingerprint, require
@@ -70,9 +70,23 @@ def _index(home, protocol, split, task):
     return index
 
 
+def _q_index(home, protocol, split):
+    """A Q index together with the games that prove it complete, as the fit demands them."""
+    index = _index(home, protocol, split, 'q')
+    results = _load(home, f'reference/{split}/results.json.gz', index['results'])
+    try:
+        integrity.check_results(protocol, split)(results)
+        integrity.check_index(protocol, split, 'q', results)(index)
+    except (KeyError, TypeError, AttributeError, IndexError) as exc:
+        raise ValueError(f'unreadable Q evidence in {split}') from exc
+    return index, results
+
+
 def _inputs(home, protocol, heads):
     """Exactly the shards named by each index and the results it was built from."""
     names = {}
+    if 'q' in heads:
+        integrity.separate(*(_q_index(home, protocol, s) for s in _splits('q')))
     for task in heads:
         for split in _splits(task):
             index = _index(home, protocol, split, task)
@@ -152,7 +166,9 @@ def _head(home, source, protocol, task, torch):
             and all(plan['settings'].get(k) == v for k, v in settings.items()),
             f'head from other data or settings: {task}')
     if task == 'q':
-        # The same admission as the fit, from the audits of the data this head names.
+        # The same admission as the fit, from the audits of the data this head names
+        # and the recorded games behind them.
+        integrity.separate(*(_q_index(source, protocol, s) for s in indexes))
         require({'min_families', 'max_censored'} <= set(plan['settings']), 'q head without support limits')
         reasons = [f'{r}/{s}' for s, index in indexes.items() for r in comparison.holds(
             q_support(index), s, **{k: plan['settings'][k] for k in ('min_families', 'max_censored')})]

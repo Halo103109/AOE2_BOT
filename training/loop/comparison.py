@@ -14,13 +14,9 @@ from __future__ import annotations
 from .protocol import digest, encode
 from .rewards import terminal
 
-SCHEMA = 'ab.loop.q-comparison.v1'
-EXECUTION = 'ab.loop.q-execution.v2'
-# Verbs and endings as the pinned engine classifies them. Anything else stays unknown.
-PRICED = frozenset(('train', 'research', 'build', 'renew'))
-FREE = frozenset(('attack', 'assault', 'board', 'cancel', 'cancel_build', 'cancel_job', 'drop',
-                  'finish', 'gather', 'guard', 'idle', 'move', 'patrol', 'rally', 'retire',
-                  'stance', 'unload'))
+SCHEMA = 'ab.loop.q-comparison.v2'
+EXECUTION = 'ab.loop.q-execution.v3'
+# Natural endings as the pinned engine classifies them. Anything else stays unknown.
 SETTLED = frozenset(('conquest', 'last_standing', 'resign', 'wonder', 'objective', 'wonder+objective'))
 NOTES = ('rejected-order', 'unpriced-order', 'refunded-payment')
 NOTHING = digest([])
@@ -45,27 +41,31 @@ def ending(session):
     return world.victory if status in ('win', 'draw') else 'timeout' if status == 'timeout' else None
 
 
-def turns(rows, jobs, start):
+def turns(rows, charges, start):
     """One seat's turns as [ticks since the choice, orders, payments, notes].
 
-    Payments are the multiset of attributed train and research debits. Buildings carry
-    no price here, so they can never create a difference.
+    Payments are the multiset of proven debits for training, research, buildings and
+    renewals, see trace.Payments. An order whose debit is not proven leaves a note, and
+    so does a debit that was refunded at any later time, even in part.
     """
     out = []
-    for row in rows:
+    for row, costs in zip(rows, charges, strict=True):
         notes, paid = set(), []
-        for order, receipt in zip(row['issued'], row['receipts'], strict=True):
+        for order, receipt, charge in zip(row['issued'], row['receipts'], costs, strict=True):
             if not receipt['accepted']:
                 notes.add('rejected-order')
-            elif order['verb'] not in PRICED | FREE:
+            if charge['status'] == 'unknown':
                 notes.add('unpriced-order')
-        for job in (jobs[k] for k in row['jobs']):
-            if job['paid'] is not None:
-                paid.append([job['item'], job['verb'], job['cost']])
-                if job['cancelled'] is not None:
+            elif charge['status'] == 'paid':
+                paid.append([order['item'], order['verb'], charge['cost']])
+                if charge['refund'] is not None:
                     notes.add('refunded-payment')
         out.append([row['tick']-start, digest(row['issued']), digest(sorted(paid, key=encode)), sorted(notes)])
     return out
+
+
+def charged(charges):
+    return sum(c['status'] == 'paid' for costs in charges for c in costs)
 
 
 def valid_turns(e, span):
@@ -80,7 +80,7 @@ def valid_turns(e, span):
     return (clocks[0] == 0 and clocks == sorted(set(clocks)) and clocks[-1] < span
             and (e['submitted'] == 0) == all(r[1] == NOTHING for r in rows)
             and (e['rejected'] == 0) == all('rejected-order' not in r[3] for r in rows)
-            and (e['paid'] == 0) == all(r[2] == NOTHING for r in rows)
+            and (e['charged'] == 0) == all(r[2] == NOTHING for r in rows)
             and (e['ending'] is None or isinstance(e['ending'], str)))
 
 

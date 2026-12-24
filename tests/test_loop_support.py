@@ -49,7 +49,7 @@ def summary(j, end, changes, probes):
         opponent=dict(target={'win': 'loss', 'loss': 'win'}.get(end, end)))
 
 
-def index(task, split, results, ends):
+def index(task, split, results, ends, trials=None):
     chunks, empty = [], []
     for s in results:
         j = s['job']
@@ -67,13 +67,16 @@ def index(task, split, results, ends):
                              final=digest([s['match'], 'branch', k, e]), order_digest=digest(['order', k]))
                         for k, e in enumerate(targets)]
             attempts = [dict(t, execution=executed(t)) for t in attempts]
+            if trials:
+                trials(split, s, attempts)
             audit = dict(base, censored=lost, attempts=attempts, start=probe['start'],
                          seat=j['seat'], tick=probe['tick'], split=split, seed=j['seed'],
                          source='sim-branch', continuation=digest([s['match'], 'continuation']),
                          legal=list(range(max(4, len(targets)))), count=len(attempts),
                          bounds={str(k): list(bounds(e)) for k, e in enumerate(targets)},
                          comparison=comparison.compare(attempts))
-            probe.update(execution=execution_group(attempts, probe['tick']), comparison=audit['comparison'])
+            probe.update(execution=execution_group(attempts, probe['tick']), comparison=audit['comparison'],
+                         attempts=digest(attempts))
         else:
             lost = s['subject']['target'] == 'unresolved'
             audit = dict(base, target=s['subject']['target'])
@@ -95,7 +98,7 @@ class SupportTests(unittest.TestCase):
         archive.write(self.home/'protocol.json.gz', FROZEN)
 
     def fill(self, *, end=mixed, ends=forks, changes=lambda j: 3, probe=lambda j: BRANCHED,
-             splits=loop_support.SPLITS, edit=None):
+             splits=loop_support.SPLITS, edit=None, trials=None):
         for split in splits:
             root = self.home/'reference'/split
             jobs = games.schedule([DUEL], OPENINGS[split], ['rule'], PLAN['known'], salt='study',
@@ -108,10 +111,10 @@ class SupportTests(unittest.TestCase):
                              choices=list(range(len(ends(j)))))
                 results.append(summary(j, end(j), changes(j), [p]))
             if split != 'calibration':
-                index('q', split, results, ends)  # also records each verdict in its probe
+                index('q', split, results, ends, trials)  # also records each verdict in its probe
             archive.write(root/'results.json.gz', results)
             for task in ('value',) if split == 'calibration' else ('clone', 'value', 'q'):
-                body = index(task, split, results, ends)
+                body = index(task, split, results, ends, trials)
                 if edit:
                     edit(task, split, body)
                 archive.write(root/'datasets'/task/'index.json.gz', body)

@@ -9,15 +9,17 @@ from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import loop_comparison
 from loop_cases import SIM, executed, micro, scenario
 import test_loop_q_coverage as cover
+import test_loop_q_integrity as integrity
 from training.loop import archive, comparison, data, evaluation, shards
 from training.loop import sim_evidence as bridge
 from training.loop.branches import LEGACY_EXECUTION, intervene, q_support
@@ -50,7 +52,7 @@ def window(row, *turns, **change):
     paid = [[r[0], b] for r, (_, b, _) in zip(rows, turns) if b]
     n, bad = len(rows), sum('rejected-order' in t[2] for t in turns)
     return dict(executed(row), submitted=n, accepted=n-bad, rejected=bad, turns=rows,
-                accepted_digest=digest(['accepted', n-bad] if n > bad else []), paid=len(paid),
+                accepted_digest=digest(['accepted', n-bad] if n > bad else []), paid=len(paid), charged=len(paid),
                 paid_digest=digest(paid), line_paid=len(paid), line_paid_digest=digest(paid), **change)
 
 
@@ -61,7 +63,7 @@ def legacy(ds):
     for a, rows in zip(out['audits'], ds['groups'], strict=True):
         a.pop('comparison')
         for t in a['attempts']:
-            t['execution'] = {k: v for k, v in t['execution'].items() if k not in ('turns', 'ending')}
+            t['execution'] = {k: v for k, v in t['execution'].items() if k not in ('charged', 'turns', 'ending')}
             t['execution']['schema'] = LEGACY_EXECUTION
         if a['censored']:
             continue
@@ -142,7 +144,7 @@ class RuleTests(unittest.TestCase):
     def test_missing_receipts_give_no_label(self):
         for change in (lambda r: r.pop('execution'),
                        lambda r: r.update(execution={k: v for k, v in dict(
-                           r['execution'], schema=LEGACY_EXECUTION).items() if k not in ('turns', 'ending')})):
+                           r['execution'], schema=LEGACY_EXECUTION).items() if k not in ('charged', 'turns', 'ending')})):
             rows = group(('win', 'loss'))
             change(rows[1])
             self.assertEqual(verdict(rows)['status'], 'unverified')
@@ -228,19 +230,10 @@ class RuleTests(unittest.TestCase):
 class HeadReuseTests(unittest.TestCase):
     """A Q head that is already on disk cannot skip the admission its data would fail today."""
     def experiment(self, tmp, sets):
-        ex = Experiment.__new__(Experiment)
-        ex.home, ex.p = Path(tmp), dict(learner=dict(device='cpu', epochs=1, batch=8, seed=1, tasks=dict(q={})),
-                                        policy=dict(updates=1))
-        ex.freeze = lambda: None
-        ex._dataset = lambda split, task: SimpleNamespace(
-            index=dict(split=split, salt=cover.SALT, chunks=[sets[split]]))
-        for task in ('clone', 'value', 'q'):
-            for name in ('model', 'assessment'):
-                archive.write(ex.home/'heads'/task/f'{name}.json.gz', dict(task=task))
-        return ex
+        return integrity.experiment(tmp, **sets)
 
     def sets(self, train):
-        return dict(train=dataset(*train, split='train'), dev=dataset(group(('win', 'loss'))))
+        return dict(train=[[g] for g in train], dev=[[group(('win', 'loss'))]])
 
     def merge(self, sets):
         from training.loop import learner
@@ -284,10 +277,10 @@ class ReceiptTests(unittest.TestCase):
 
     def test_a_later_refund_is_seen(self):
         issued = [dict(actor=1, verb='train', item='archer')]
-        rows = [dict(tick=9, issued=issued, receipts=[dict(accepted=True)], jobs=[0])]
-        job = dict(item='archer', verb='train', cost=[0, 25, 45, 0], paid=9, cancelled=None)
-        before = comparison.turns(rows, [job], 9)
-        after = comparison.turns(rows, [dict(job, cancelled=30)], 9)
+        rows = [dict(tick=9, issued=issued, receipts=[dict(accepted=True)])]
+        job = dict(status='paid', cost=[0, 25, 45, 0], refund=None)
+        before = comparison.turns(rows, [[job]], 9)
+        after = comparison.turns(rows, [[dict(job, refund=dict(tick=30, amount=[0, 24, 0, 0]))]], 9)
         self.assertEqual((before[0][3], after[0][3], before[0][:3] == after[0][:3]), ([], ['refunded-payment'], True))
 
 
@@ -315,15 +308,34 @@ class PinnedEngineTests(unittest.TestCase):
         formal = json.loads((bridge.PROJECT/'experiments'/'learning'/'structured-v2.json').read_bytes())['learner']
         cls.formal = {k: v for k, v in formal.items() if k != 'tasks'} | formal['tasks']['q'] | dict(device='cpu')
 
-    def admit(self, ds):
+    def games(self, names):
+        """The summaries of exactly these openings, whatever a data set says about them."""
+        families = {self.facts['ends']['families'][n] for n in names}
+        part = 'mixed' if names == loop_comparison.PARTS['mixed']['names'] else 'ends'
+        return [s for s in archive.read(self.parts[part]/'games'/'results.json.gz') if s['job']['family'] in families]
+
+    def archive_of(self, root, names):
+        """A complete archive in which only these openings were ever scheduled."""
+        source, folder = self.parts['ends']/'games', Path(root)/'reference'/'train'
+        games = self.games(names)
+        index = archive.read(source/'datasets'/'q'/'index.json.gz')
+        matches = {s['match'] for s in games}
+        index = dict(index, chunks=[c for c in index['chunks'] if c['match'] in matches], results=digest(games))
+        shutil.copytree(source/'datasets'/'q', folder/'datasets'/'q', ignore=shutil.ignore_patterns('index*'))
+        archive.write(folder/'datasets'/'q'/'index.json.gz', index)
+        archive.write(folder/'results.json.gz', games)
+        return integrity.over(root, dict(train=games), salt=index['salt'], reference=index['reference'],
+                              engine=index['engine'], learner=self.formal)
+
+    def admit(self, ds, names=None):
         from training.loop.learner import Fit, prepare
         with patch('torch.optim.AdamW', side_effect=AssertionError('optimizer')):
-            return prepare(ds, Fit(**self.formal))
+            return prepare(ds, Fit(**self.formal), games=names and self.games(names))
 
-    def refused(self, ds, message):
+    def refused(self, ds, message, names=None):
         from training.loop.learner import InsufficientSupport
         with self.assertRaisesRegex(InsufficientSupport, message):
-            self.admit(ds)
+            self.admit(ds, names)
 
     def recorded(self, part, ds):
         """Every recorded sibling row of this set, comparable or not."""
@@ -357,12 +369,51 @@ class PinnedEngineTests(unittest.TestCase):
 
     def test_enough_real_contrasts_are_admitted(self):
         """Eight independent openings where the first payment decides. Data is ready, nothing is fitted."""
-        stats = self.admit(self.sets['contrast'])
+        races = loop_comparison.SETS['ends']['contrast']
+        stats = self.admit(self.sets['contrast'], races)
         self.assertEqual((stats['source'], stats['families'], stats['contrast_families'], stats['undecided']),
                          ('sim-branch', 8, 8, 0))
         self.refused(self.sets['few'], 'too few independent openings')
         self.refused(self.sets['censored'], 'insufficient terminal coverage')
         self.assertEqual(data.validate(self.sets['censored'])['undecided'], 8)
+        with TemporaryDirectory() as tmp:
+            ex = self.archive_of(tmp, races)
+            self.assertEqual({k: v for k, v in self.admit(ex._dataset('train', 'q')).items() if k != 'untriggered'},
+                             stats)
+
+    def test_a_censored_game_cannot_be_filed_as_untriggered(self):
+        """Eight contrasts and four undecided openings. Only the index is changed, nothing recorded."""
+        names = loop_comparison.PARTS['ends']['names']
+        clocks = {self.facts['ends']['families'][n] for n in names if n.startswith('clock')}
+        # The in-memory selection of the eight contrasts is the same omission in another shape.
+        with self.assertRaisesRegex(ValueError, 'missing or repeated intervention audit'):
+            self.admit(self.sets['contrast'], names)
+        with self.assertRaisesRegex(ValueError, 'without its reference results'):
+            self.admit(self.sets['contrast'])
+        with TemporaryDirectory() as tmp:
+            ex = self.archive_of(tmp, names)
+            ds = ex._dataset('train', 'q')
+            stats = data.validate(ds)
+            self.assertEqual([stats[k] for k in ('episodes', 'comparable', 'refused', 'undecided', 'samples',
+                                                 'contrast_families')], [24, 8, 8, 8, 16, 8])
+            self.refused(ds, 'insufficient terminal coverage')
+            path = ds.root/'index.json.gz'
+            moved = [c for c in ds.index['chunks'] if c['family'] in clocks]
+            self.assertEqual(len(moved), 4)
+            path.unlink()
+            archive.write(path, dict(
+                ds.index, chunks=[c for c in ds.index['chunks'] if c['family'] not in clocks],
+                untriggered=[{k: c[k] for k in ('family', 'match', 'seed', 'split', 'source')} for c in moved]))
+            before = {p: p.read_bytes() for p in Path(tmp).rglob('*') if p.is_file()}
+            hidden = shards.open_index(path.parent)
+            # Shards and counts are untouched, so the numbers alone would pass.
+            self.assertEqual(data.validate(hidden)['undecided'], 0)
+            self.assertEqual(comparison.holds(q_support(hidden.index), 'train', min_families=8, max_censored=.1), [])
+            for load in (lambda: self.admit(hidden), lambda: ex._dataset('train', 'q'), lambda: ex._head_data('q'),
+                         ex._q_support, lambda: ex.fit_heads(tasks=('q',))):
+                with self.assertRaisesRegex(ValueError, 'branched game listed as untriggered'):
+                    load()
+            self.assertEqual({p: p.read_bytes() for p in Path(tmp).rglob('*') if p.is_file()}, before)
 
     def test_equal_endings_after_different_payments_stay(self):
         ds = self.sets['mixed']

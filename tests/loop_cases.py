@@ -1,13 +1,11 @@
 """Small deterministic protocol fixtures. Never use these as training examples."""
 from importlib.util import find_spec
-from itertools import count
 import unittest
 
-from training.loop import comparison
-from training.loop.branches import EXECUTION, _production
+from training.loop import comparison, shards
+from training.loop.branches import EXECUTION, _production, execution_group
 from training.loop.rewards import bounds
 from training.loop.runner import Runner
-from training.loop.splits import partition
 from training.loop.protocol import digest
 
 def simulator_available():
@@ -31,26 +29,65 @@ def executed(row, paid=None, *, orders=None):
     lines, n = digest(bought), len(bought)
     return dict(schema=EXECUTION, stop=row['stop'], complete=True, production=_production(action),
                 submitted=1, accepted=1, rejected=0, accepted_digest=issued, paid=n, paid_digest=lines,
-                line_paid=n, line_paid_digest=lines, turns=[[0, issued, lines, []]],
+                line_paid=n, line_paid_digest=lines, charged=n, turns=[[0, issued, lines, []]],
                 ending=None if row['target'] == 'unresolved' else 'conquest')
 
 
-def q_audits(split, salt, openings=2, targets=('win', 'loss')):
-    """Complete intervention audits of independent openings, one start each. No rows."""
-    names = (n for n in (f'audited-{i}' for i in count()) if partition(n, salt) == split)
-    out = []
-    for seed, family in zip(range(openings), names):
-        match, tick = digest([family, 'match']), 60
-        trials = [dict(action=k, target=e, stop=tick+30, match=digest([match, tick, [(1, k)]]),
-                       final=digest([match, k, e]), order_digest=digest(['order', k]))
-                  for k, e in enumerate(targets)]
-        trials = [dict(t, execution=executed(t)) for t in trials]
-        out.append(dict(source='sim-branch', family=family, split=split, seed=int(family.split('-')[1]),
-                        tick=tick, continuation=digest('rule'), match=match, legal=list(range(len(targets))),
-                        start=digest([family, 'start']), seat=1, censored='unresolved' in targets,
-                        bounds={str(k): list(bounds(e)) for k, e in enumerate(targets)},
-                        comparison=comparison.compare(trials), count=len(trials), attempts=trials))
+def probe(a):
+    """What the recording game noted about one complete intervention audit."""
+    out = dict(requested=None, status='branched', start=a['start'], tick=a['tick'],
+               choices=[t['action'] for t in a['attempts']], execution=execution_group(a['attempts'], a['tick']))
+    if 'comparison' in a:
+        out.update(comparison=a['comparison'], attempts=digest(a['attempts']))
     return out
+
+
+def played(ds):
+    """Summaries of the games behind hand-written Q data."""
+    games = {}
+    for a in ds['audits']:
+        games.setdefault(a['match'], []).append(a)
+    return [dict(match=match, engine=ds['engine'], pool=ENGINE, hash=digest([match, 'whole game']),
+                 evidence=digest([match, 'evidence']), status='win', winners=[batch[0]['seat']],
+                 source='sim' if batch[0]['source'] == 'sim-branch' else 'synthetic',
+                 job=dict({k: batch[0][k] for k in ('family', 'seed', 'split', 'seat')},
+                          salt=ds['salt'], against=3-batch[0]['seat']),
+                 subject=dict(target='win'), opponent=dict(target='loss'), probes=[probe(a) for a in batch])
+            for match, batch in games.items()]
+
+
+def q_audit(*, family, seed, split, match, seat=1, targets=('win', 'loss'), tick=60):
+    """One complete intervention audit."""
+    trials = [dict(action=k, target=e, stop=tick+30, match=digest([match, tick, [(seat, k)]]),
+                   final=digest([match, k, e]), order_digest=digest(['order', k]))
+              for k, e in enumerate(targets)]
+    trials = [dict(t, execution=executed(t)) for t in trials]
+    return dict(source='sim-branch', family=family, split=split, seed=seed, tick=tick,
+                continuation=digest('rule'), match=match, legal=list(range(len(targets))),
+                start=digest([match, 'start']), seat=seat, censored='unresolved' in targets,
+                bounds={str(k): list(bounds(e)) for k, e in enumerate(targets)},
+                comparison=comparison.compare(trials), count=len(trials), attempts=trials)
+
+
+def fork(summary, **options):
+    """Give one hand-written game a recorded intervention. Returns its audit."""
+    j = summary['job']
+    a = q_audit(family=j['family'], seed=j['seed'], split=j['split'], match=summary['match'], seat=j['seat'], **options)
+    summary['probes'] = [*summary['probes'], probe(a)]
+    return a
+
+
+def q_index(protocol, split, results, audits, keys):
+    """The index shards.build would write for one intervention per game."""
+    chunks = [dict({k: a[k] for k in ('family', 'match', 'seed', 'split')}, source='sim', key=key,
+                   groups=int(bool(comparison.labelled(a))), audits=[a],
+                   stats=dict(families=int(bool(comparison.labelled(a))), attempted_families=1, episodes=1,
+                              samples=len(comparison.labelled(a)), censored=int(a['censored']),
+                              source='sim-branch', **comparison.counts([a])))
+              for a, key in zip(audits, keys, strict=True)]
+    return dict(schema=shards.SCHEMA, task='q', split=split, behavior=None, results=digest(results),
+                salt=protocol['plan']['salt'], reference=protocol['reference'], engine=protocol['engine'],
+                chunks=chunks, untriggered=[])
 
 
 def scenario(limit=12, decisive=False):

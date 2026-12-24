@@ -7,7 +7,7 @@ from random import Random
 
 from . import comparison, response
 from .representation import TABLES
-from .branches import execution_group, intervene, production_effect
+from .branches import attempt_record, execution_group, intervene, production_effect
 from .data import dataset, episode
 from .observation import FIELDS, SCREENS
 from .pool import name_ok
@@ -222,6 +222,7 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
                             'continuation differs from the production payment precheck')
                 # Recorded either way. Only comparable arms can become Q labels.
                 item['comparison'] = comparison.compare(batch)
+                item['attempts'] = digest([attempt_record(r) for r in batch])
                 branch_groups.append(batch)
             status.append(item)
             while points and s.time >= points[0]:

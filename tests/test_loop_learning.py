@@ -2,7 +2,7 @@
 from importlib.util import find_spec
 import unittest
 
-from loop_cases import ENGINE, REFERENCE, SIM, complete, micro, scenario
+from loop_cases import played, ENGINE, REFERENCE, SIM, complete, micro, scenario
 from training.loop import data, evaluation, metrics
 from training.loop.branches import intervene
 from training.loop.predict import Frozen
@@ -139,6 +139,12 @@ class BoundaryTest(unittest.TestCase):
             _restore_optimizer(opt, params, empty, 1)
         self.assertEqual(self.net.export(REFERENCE)['phases'], [])
 
+    def q_report(self, spec):
+        ds = self.dataset('q', split='dev')
+        with self.assertRaisesRegex(ValueError, 'without its reference results'):
+            evaluation.q_report(spec, ds, draws=100)
+        return evaluation.q_report(spec, ds, draws=100, games=played(ds))
+
     def test_v_policy_and_q_heldout_reports(self):
         train = self.dataset('value')
         held = self.dataset('value', split='dev')
@@ -156,7 +162,7 @@ class BoundaryTest(unittest.TestCase):
         self.assertEqual(set(report['by_phase']), {'early'})
         policy = evaluation.policy_report(self.weights, self.dataset('clone', split='dev'))
         self.assertEqual(policy['nontrivial_fraction'], 1.)
-        q = evaluation.q_report(self.weights, self.dataset('q', split='dev'), draws=100)
+        q = self.q_report(self.weights)
         self.assertEqual(q['paired_starts'], 1)
         self.assertEqual(q['sampled_actions'], 2)
         self.assertGreater(q['legal_actions'], q['sampled_actions'])
@@ -169,7 +175,7 @@ class BoundaryTest(unittest.TestCase):
         spec = deepcopy(self.weights)
         # Only 12 and 13 have been played. Force Q to prefer action 0.
         spec['tensors']['intervention.2.bias'][0] = 20.
-        report = evaluation.q_report(spec, self.dataset('q', split='dev'), draws=100)
+        report = self.q_report(spec)
         self.assertEqual(report['top_covered']['q'], 0)
         self.assertEqual(report['informative_families'], 0)
         self.assertEqual(report['sample_regret']['delta'], 0.)

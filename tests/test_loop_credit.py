@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+import loop_cases
 from loop_cases import ENGINE, REFERENCE, executed
 from training.loop import data
 from training.loop.predict import N as ACTION_COUNT, STATE
@@ -124,7 +125,7 @@ class CoverageTests(unittest.TestCase):
                          ('synthetic', 10, unresolved))
         settings = learner.Fit(epochs=1, batch=8, seed=0, max_censored=.1, **options)
         with patch.object(learner, 'validate_data', return_value=counts):
-            return learner.prepare(ds, settings)
+            return learner.prepare(ds, settings, games=loop_cases.played(ds) if task == 'q' else None)
 
     def test_imitation_records_but_does_not_require_endings(self):
         for unresolved in (2, 10):

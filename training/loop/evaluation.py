@@ -427,9 +427,14 @@ def q_coverage(audits, split, *, salt=None):
                         for reason, final, batch in clashes]))
 
 
-def q_report(spec, held, *, draws=2000):
-    """The oracle sees the best *sampled* sibling, not its expected return."""
+def q_report(spec, held, *, draws=2000, games=None):
+    """The oracle sees the best *sampled* sibling, not its expected return.
+
+    games are the summaries behind an in-memory set. A sharded one reads its own.
+    """
+    from . import integrity
     counts = _check(held, 'q', ('dev', 'test'), spec)
+    integrity.admit(held, games)
     require(not counts['unverified'], 'interventions without proof of an executed difference')
     scorer = Frozen(spec)
     groups, comparisons = set(), defaultdict(list)

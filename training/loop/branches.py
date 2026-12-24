@@ -13,6 +13,7 @@ from .splits import PARTITIONS, RESERVED_SEEDS, partition
 ATTEMPT = ('action', 'target', 'match', 'final', 'order_digest', 'stop')
 EXECUTION = comparison.EXECUTION
 LEGACY_EXECUTION = 'ab.loop.q-execution.v1'  # totals only, cannot show where two arms diverged
+# v2 existed only on the unmerged branch of PR 45. It ignored refunded buildings, so it is not read.
 
 
 def _production(action):
@@ -24,8 +25,9 @@ def _production(action):
 def _execution(child, seat, start, rowmark, jobmark, action, complete):
     """Actual first-intervention-window receipts; only the referee sees them."""
     accepted, submitted = [], 0
-    own = [row for row in child.ledger.rows[rowmark:] if row['seat'] == seat]
-    for row in own:
+    for row in child.ledger.rows[rowmark:]:
+        if row['seat'] != seat:
+            continue
         for order, receipt in zip(row['issued'], row['receipts'], strict=True):
             submitted += 1
             if receipt['accepted']:
@@ -34,8 +36,8 @@ def _execution(child, seat, start, rowmark, jobmark, action, complete):
     for job in child.ledger.jobs[jobmark:]:
         if job['owner'] != seat or job['paid'] is None:
             continue
-        # Ledger only attributes train/research debit events. Do not claim
-        # prices for buildings, trade, repairs or other unsupported payments.
+        # These totals describe train/research only. charged and turns also
+        # cover buildings and renewals. Trade and repairs stay unsupported.
         entry = [job['tick']-start, job['paid']-start, job['actor'],
                  job['verb'], job['item'], job['cost']]
         paid.append(entry)
@@ -47,8 +49,16 @@ def _execution(child, seat, start, rowmark, jobmark, action, complete):
                  rejected=submitted-len(accepted), accepted_digest=digest(sorted(accepted, key=digest)),
                  paid=len(paid), paid_digest=digest(sorted(paid, key=digest)),
                  line_paid=len(lines), line_paid_digest=digest(sorted(lines, key=digest)),
-                 turns=comparison.turns(own, child.ledger.jobs, start), ending=None),
+                 ending=None, **_payments(child, seat, start, rowmark, len(child.ledger.rows))),
             sorted(trace, key=digest))
+
+
+def _payments(child, seat, start, first, last):
+    """The turns of the window as they stand now. A later refund changes them."""
+    own = [(row, costs) for row, costs in zip(child.ledger.rows[first:last], child.ledger.charges[first:last],
+                                              strict=True) if row['seat'] == seat]
+    rows, charges = [r for r, _ in own], [c for _, c in own]
+    return dict(charged=comparison.charged(charges), turns=comparison.turns(rows, charges, start))
 
 
 def valid_execution(row, tick):
@@ -61,7 +71,7 @@ def valid_execution(row, tick):
     if not isinstance(e, dict) or e.get('schema') not in (EXECUTION, LEGACY_EXECUTION):
         return False
     current = e['schema'] == EXECUTION
-    return (set(e) == fields | ({'turns', 'ending'} if current else set())
+    return (set(e) == fields | ({'charged', 'turns', 'ending'} if current else set())
             and type(e['stop']) is int and tick < e['stop'] <= row['stop']
             and type(e['complete']) is bool and type(e['production']) is bool
             and (e['complete'] or (e['stop'] == row['stop'] and row.get('target') == 'unresolved'))
@@ -72,7 +82,8 @@ def valid_execution(row, tick):
             and e['line_paid'] <= e['paid'] <= e['accepted']
             and all(fingerprint(e[k+'_digest']) and (e[k] == 0) == (e[k+'_digest'] == digest([]))
                     for k in ('accepted', 'paid', 'line_paid'))
-            and (not current or comparison.valid_turns(e, e['stop']-tick)))
+            and (not current or type(e['charged']) is int and 0 <= e['charged'] <= e['accepted']
+                 and comparison.valid_turns(e, e['stop']-tick)))
 
 
 def execution_group(attempts, tick):
@@ -154,9 +165,8 @@ def intervene(runner, seat, choices, *, until=None):
         label = child.label(seat) if child.session.done else 'unresolved'
         require(execution is not None, 'missing intervention receipt window')
         # A payment can still be refunded after the window. Read its final state.
-        own = [r for r in child.ledger.rows[rowmark:window] if r['seat'] == seat]
-        execution.update(turns=comparison.turns(own, child.ledger.jobs, now),
-                         ending=comparison.ending(child.session) if child.session.done else None)
+        execution.update(ending=comparison.ending(child.session) if child.session.done else None,
+                         **_payments(child, seat, now, rowmark, window))
         rows.append(dict(start=initial, tick=now, seat=seat, family=runner.family, seed=runner.seed,
                          parent=runner.branch, match=child.branch,
                          source='sim-branch' if runner.source == 'sim' else runner.source,

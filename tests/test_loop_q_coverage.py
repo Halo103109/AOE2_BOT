@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, REFERENCE, SIM, executed, micro, scenario
+from loop_cases import ENGINE, REFERENCE, SIM, executed, micro, played, scenario
 import test_loop_credit as credit
 import test_loop_support as support
 from tools import loop_support
-from training.loop import archive, comparison, data, evaluation, games, shards
+from training.loop import archive, comparison, data, evaluation, games, integrity, shards
 from training.loop.branches import conflicts, execution_group, intervene, paired_labels
 from training.loop.protocol import digest
 from training.loop.rewards import terminal
@@ -85,7 +85,7 @@ class Scripted:
 def q_report(ds):
     spec = dict(phases=['q'], reference=REFERENCE)
     with patch.object(evaluation, 'Frozen', Scripted):
-        return evaluation.q_report(spec, ds, draws=100)
+        return evaluation.q_report(spec, ds, draws=100, games=played(ds))
 
 
 def cover(*groups, split='dev'):
@@ -614,12 +614,12 @@ class RealExecutionTests(unittest.TestCase):
         chunk = dict({k: a[k] for k in ('match', 'family', 'seed')}, groups=0,
                      stats=data.validate(ds), audits=ds['audits'])
         summary = result['summary']
-        loop_support._check_endings([chunk], {summary['match']: summary}, run.partition,
+        integrity.check_endings([chunk], {summary['match']: summary}, run.partition,
                                     run.salt, max(a['legal'])+1)
         changed = deepcopy(summary)
         changed['probes'][0]['execution']['paid_variants'] = 2
         with self.assertRaisesRegex(ValueError, 'execution differs from its recorded probe'):
-            loop_support._check_endings([chunk], {summary['match']: changed}, run.partition,
+            integrity.check_endings([chunk], {summary['match']: changed}, run.partition,
                                         run.salt, max(a['legal'])+1)
 
 
@@ -685,13 +685,11 @@ class SupportCoverageTests(unittest.TestCase):
         self.assertIn('contradictory terminal evidence', self.broken(change))
 
     def test_valid_branch_equal_to_its_own_parent_does_not_block_q(self):
-        def change(split, body):
-            results = archive.read(self.home/'reference'/split/'results.json.gz')
-            parent, = [s for s in results if s['match'] == body['chunks'][0]['match']]
-            a = body['chunks'][0]['audits'][0]
-            trial, = [t for t in a['attempts'] if t['target'] == parent['subject']['target']]
-            trial['final'] = parent['hash']
-        self.fill(edit=self.detailed(change))
+        def same(split, parent, attempts):
+            if support.order(parent['job']) == 0:
+                trial, = [t for t in attempts if t['target'] == parent['subject']['target']]
+                trial['final'] = parent['hash']
+        self.fill(trials=same)
         report = loop_support.report(self.home)
         self.assertIn('q', report['fit_heads'])
         self.assertEqual(report['heads']['q']['coverage']['train']['consistency']['status'], 'consistent')
@@ -707,16 +705,13 @@ class SupportCoverageTests(unittest.TestCase):
                 self.home = Path(tmp)/'study'
                 archive.write(self.home/'protocol.json.gz', support.FROZEN)
                 seen = {}
-                def edit(task, split, body):
-                    if task != 'q':
-                        return
-                    a = body['chunks'][0]['audits'][0]
+                def alias(split, parent, attempts):
                     if split == 'train':
-                        seen['receipt'] = dict(a['attempts'][0])
-                    if split == 'dev':
-                        receipt = a['attempts'][0 if other == 'same' else 1]
-                        receipt.update(final=seen['receipt']['final'], stop=seen['receipt']['stop'])
-                self.fill(edit=edit)
+                        seen.setdefault('receipt', dict(attempts[0]))
+                    elif seen.setdefault('game', parent['match']) == parent['match']:
+                        attempts[0 if other == 'same' else 1].update(
+                            final=seen['receipt']['final'], stop=seen['receipt']['stop'])
+                self.fill(trials=alias)
                 result = loop_support.report(self.home)
                 self.assertNotIn('q', result['fit_heads'])
                 self.assertEqual(result['heads']['q']['status'], 'invalid')

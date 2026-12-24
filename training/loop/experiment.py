@@ -4,7 +4,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import archive, data, evaluation, games, guards, league, policy_baseline, shards, value_strata
+from . import archive, data, evaluation, games, guards, integrity, league, policy_baseline, shards, value_strata
 from .archive import read, write
 from .branches import q_support
 from .protocol import digest, fingerprint, require
@@ -60,6 +60,7 @@ class Experiment:
         require(len(parts) == len(expected) and (task == 'q' or not ds.index['untriggered'])
                 and {c['match']: (c['family'], c['seed'], c['source']) for c in parts} == expected,
                 'incomplete reference data')
+        integrity.check_games(ds.index, results, integrity.menu_size(self.p))
         return ds
 
     def _value_report(self, model, ds, prior):
@@ -182,14 +183,37 @@ class Experiment:
             if task != 'clone' and stats['censored'] > self._settings(task).max_censored*stats['episodes']:
                 raise InsufficientSupport('insufficient terminal coverage in '+ds['split'])
         data.compatible(*groups)
+        if task == 'q':
+            self._separate(train, dev)
         prepare(train, self._settings(task))
         return groups
+
+    @staticmethod
+    def _separate(*sets):
+        integrity.separate(*((ds.index, integrity.recorded_games(ds)) for ds in sets))
 
     def _q_support(self):
         """A published Q head is reused only while its recorded data still qualifies."""
         from .learner import support_q
-        for split in ('train', 'dev'):
-            support_q(q_support(self._dataset(split, 'q').index), split, self._settings('q'))
+        train, dev = (self._dataset(split, 'q') for split in ('train', 'dev'))
+        for ds in (train, dev):
+            support_q(q_support(ds.index), ds['split'], self._settings('q'))
+        self._separate(train, dev)
+        root = self.home/'heads'/'q'
+        final, model, report = (read(root/f'{n}.json.gz') for n in ('final', 'model', 'assessment'))
+        require(final['finished'] is True and final['plan']['data'] == shards.dataset_id(train)
+                and digest(final['model']) == digest(model) == report['model']
+                and report['dataset'] == shards.dataset_id(dev), 'Q head from other data')
+
+    def _held(self, model):
+        """The final assessment, while the Q data it describes is still complete."""
+        held = read(self.home/'validation'/'held.json.gz')
+        require(held['model'] == digest(model) and held['split'] == 'test', 'wrong assessment')
+        ds = self._dataset('test', 'q')
+        counts = q_support(ds.index)
+        require(held['q']['dataset'] == shards.dataset_id(ds)
+                and {k: held['q']['counts'].get(k) for k in counts} == counts, 'assessment of other Q data')
+        return held
 
     def _value_artifacts(self, root, raw, train, calibration):
         """Reuse the exact frozen CPU prior after a cross-machine resume."""
@@ -395,6 +419,7 @@ class Experiment:
         for ds in sets.values():
             require(ds['reference'] == self.study.reference and ds['engine'] == self.study.engine,
                     'unexpected data reference')
+        self._separate(self._dataset('train', 'q'), sets['q'])
         baseline = read(self.home/'heads'/'value'/'baselines.json.gz')
         require(baseline['train'] == shards.dataset_id(self._dataset('train', 'value')), 'wrong prior')
         controls = self._published_policy_controls(sets['clone'])
@@ -472,8 +497,7 @@ class Experiment:
         self.freeze()
         root = self.home/'validation'
         model = self._candidate()
-        held = read(root/'held.json.gz')
-        require(held['model'] == digest(model) and held['split'] == 'test', 'wrong assessment')
+        held = self._held(model)
         evidence = self._qualified()
         missing = [r for r in evidence['records'] if not r['strong']]
         if missing or not evidence['records']:
@@ -501,8 +525,8 @@ class Experiment:
                 'unqualified opponents cannot support promotion')
         review = read(root/'league'/'review.json.gz')
         gate = read(root/'gate.json.gz')
-        held = read(root/'held.json.gz')
         model = self._candidate()
+        held = self._held(model)
         require(gate['eligible'] and gate['league'] == digest(review)
                 and gate['assessment'] == digest(held) and gate['model'] == digest(model),
                 'held or changed release evidence')

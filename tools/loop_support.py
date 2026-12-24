@@ -19,14 +19,14 @@ from argparse import ArgumentParser
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
-from types import SimpleNamespace
 import zlib
 
-from training.loop import comparison, games, league, shards, strata
+from training.loop import comparison, strata
 from training.loop.archive import read
-from training.loop.actions import ACTIONS, extra_names
-from training.loop.branches import audit_claims, audit_gap, consistent, execution_group, q_support
+from training.loop.branches import audit_gap, q_support
 from training.loop.evaluation import q_coverage
+from training.loop.integrity import check_index as _check_index, check_results as _check_results
+from training.loop.integrity import separate, unresolved as _unresolved
 from training.loop.protocol import OUTCOMES, digest, require
 
 SCHEMA = 'ab.loop.support.v1'
@@ -58,106 +58,6 @@ def _stratum(job):
     return job['case']['name']+'/'+job['opponent']
 
 
-def _branched(summary):
-    return sum(p['status'] == 'branched' for p in summary['probes'])
-
-
-def _unresolved(task, audit):
-    return audit['censored'] if task == 'q' else audit['target'] == 'unresolved'
-
-
-def _ending_claims(chunks, known, split, salt):
-    """Partly audited groups contribute only individually valid receipts."""
-    out = []
-    for c in chunks:
-        out.extend(t for a in c['audits'] for t in audit_claims(a, split=split, salt=salt))
-    # A branch may also coincide with a parent game with no intervention.
-    for s in known.values():
-        parent = {k: s['job'][k] for k in ('family', 'seed', 'split')}
-        out.extend(dict(parent, final=s['hash'], seat=s['job'][seat], target=s[side]['target'],
-                        action='parent')
-                   for seat, side in (('seat', 'subject'), ('against', 'opponent')))
-    return out
-
-
-def _check_endings(chunks, known, split, salt, menu_size):
-    """Stored branch endings against each other and against their own parent game."""
-    consistent(_ending_claims(chunks, known, split, salt))
-    for c in chunks:
-        s = known[c['match']]
-        probes = [p for p in s['probes'] if p['status'] == 'branched']
-        for a in c['audits']:
-            origin = dict(seed=c['seed'], split=split, seat=s['job']['seat'],
-                          source='sim-branch' if s['source'] == 'sim' else 'synthetic')
-            require(all(k not in a or type(a[k]) is type(v) and a[k] == v for k, v in origin.items()),
-                    'intervention identity differs from its scheduled game')
-            if audit_gap(a, split=split, salt=salt) is None:
-                matching = [p for p in probes if p.get('start') == a['start']]
-                require(len(matching) == 1 and type(matching[0].get('tick')) is int
-                        and matching[0]['tick'] == a['tick']
-                        and isinstance(matching[0].get('choices'), list)
-                        and all(type(k) is int for k in matching[0]['choices'])
-                        and matching[0]['choices'] == [t['action'] for t in a['attempts']]
-                        and max(a['legal']) < menu_size, 'intervention differs from its recorded probe')
-                if 'execution' in matching[0] or any('execution' in t for t in a['attempts']):
-                    require(matching[0].get('execution') == execution_group(a['attempts'], a['tick']),
-                            'intervention execution differs from its recorded probe')
-                if 'comparison' in matching[0] or 'comparison' in a:
-                    require(matching[0].get('comparison') == a.get('comparison'),
-                            'intervention comparison differs from its recorded probe')
-        cover = q_coverage(c['audits'], split, salt=salt)
-        if cover['status'] == 'complete':
-            total = cover['total']
-            old = all('comparison' not in a for a in c['audits'])
-            recorded = {k: c['stats'][k] for k in comparison.COUNTS if k in c['stats']}
-            require(type(c['stats']['samples']) is int
-                    and total['labels']+total['legacy_labels'] == c['stats']['samples']
-                    and type(c['groups']) is int
-                    and c['groups'] == sum(bool(comparison.labelled(a)) or 'comparison' not in a
-                                           and not a['censored'] for a in c['audits'])
-                    and (recorded == comparison.counts(c['audits']) or old and not recorded)
-                    and c['stats']['source'] == ('sim-branch' if s['source'] == 'sim' else 'synthetic'),
-                    'index labels disagree with its attempts')
-    # Detect repeated intervention keys across chunks while still inside the
-    # index validation boundary, so damaged history is reported as invalid.
-    q_coverage([a for c in chunks for a in c['audits']], split, salt=salt)
-
-
-def _check_results(frozen, split):
-    plan = frozen['plan']
-    jobs = list(games.schedule(plan['cases'], frozen['openings'][split], [plan['teach']], plan['known'],
-                               salt=plan['salt'], split=split, stage='reference'))
-    pool = SimpleNamespace(identity=frozen['pool'], engine=frozen['engine'])
-    return lambda results: league.verify(pool, jobs, results)
-
-
-def _check_index(frozen, split, task, results):
-    """The index must describe exactly these games. Its shards stay closed."""
-    known = {s['match']: s for s in results}
-    expected = dict(schema=shards.SCHEMA, task=task, split=split, behavior=None, results=digest(results),
-                    salt=frozen['plan']['salt'], **{k: frozen[k] for k in ('reference', 'engine')})
-
-    def check(index):
-        require({k: index[k] for k in expected} == expected, 'index of another study or result file')
-        chunks, empty = index['chunks'], index['untriggered']
-        require(len(chunks)+len(empty) == len(results) and (task == 'q' or not empty)
-                and {c['match']: (c['family'], c['seed'], c['source']) for c in chunks+empty} ==
-                {m: (s['job']['family'], s['job']['seed'], s['source']) for m, s in known.items()},
-                'incomplete index')
-        require(not any(_branched(known[c['match']]) for c in empty), 'branched game listed as untriggered')
-        for c in chunks:
-            summary, audits = known[c['match']], c['audits']
-            require(all(a['match'] == c['match'] and a['family'] == c['family'] for a in audits)
-                    and len(audits) == c['stats']['episodes'] == (_branched(summary) if task == 'q' else 1)
-                    and sum(_unresolved(task, a) for a in audits) == c['stats']['censored']
-                    and (task == 'q' or audits[0]['target'] == summary['subject']['target']),
-                    'index disagrees with its games')
-        if task == 'q':
-            _check_endings(chunks, known, split, index['salt'],
-                           len(ACTIONS+extra_names(frozen['plan']['settings'].get('extras'))))
-    return check
-
-
 def _load(home, frozen):
     out = {}
     for split in SPLITS:
@@ -177,12 +77,7 @@ def _load(home, frozen):
     q_splits = HEADS['q']
     if all(out[s]['q'][0] == 'complete' for s in q_splits):
         try:
-            claims = []
-            for s in q_splits:
-                index = out[s]['q'][1]
-                results = {g['match']: g for g in out[s]['results'][1]}
-                claims.extend(_ending_claims(index['chunks'], results, s, index['salt']))
-            consistent(claims)
+            separate(*((out[s]['q'][1], out[s]['results'][1]) for s in q_splits))
         except DAMAGE as e:
             why = f'{type(e).__name__}: {e}'[:200]
             for s in q_splits:

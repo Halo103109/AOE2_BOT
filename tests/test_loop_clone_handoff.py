@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from loop_cases import q_audits
+from loop_cases import fork, q_index
 import test_loop_handoff as base
 import test_loop_policy_diagnosis as fixture
 from training.loop import archive, evaluation, policy_baseline, shards, transfer
@@ -76,21 +76,29 @@ class Machines(unittest.TestCase):
         archive.write(home/'protocol.json.gz', PROTOCOL)
         for seed in (s for group in PROTOCOL['openings'].values() for s in group):
             archive.write(root/'openings'/f'{seed}.json.gz', dict(seed=seed))
+        audits, plain = dict(train=[], dev=[]), fixture.played
+
+        def played(pool, job, *args):
+            game = plain(pool, job, *args)
+            audits[job['split']].append(fork(game['summary']))
+            return game
         for split in ('train', 'dev'):
-            fixture.DiagnosisTest.build(home/'reference'/split, split, cls.scripts[split])
+            with patch.object(fixture, 'played', played):
+                fixture.DiagnosisTest.build(home/'reference'/split, split, cls.scripts[split])
         for split in ('train', 'dev', 'calibration'):  # hand-written data of the two other heads
             results = home/'reference'/split/'results.json.gz'
             if not results.exists():
                 archive.write(results, [dict(split=split)])
             for task in ('value',) if split == 'calibration' else ('value', 'q'):
                 part = home/'reference'/split/'datasets'/task
-                key = digest(dict(task=task, split=split))
-                archive.write(part/f'{key}.json.gz', dict(task=task, split=split))
-                archive.write(part/'index.json.gz', dict(
+                recorded = archive.read(results)
+                keys = [archive.write(part/f'{digest(s)}.json.gz', s) for s in (
+                    dict(task=task, split=split, part=i) for i in range(len(recorded) if task == 'q' else 1))]
+                archive.write(part/'index.json.gz', q_index(PROTOCOL, split, recorded, audits[split], keys)
+                              if task == 'q' else dict(
                     task=task, split=split, reference=PROTOCOL['reference'], engine=PROTOCOL['engine'],
-                    salt=PROTOCOL['plan']['salt'], results=digest(archive.read(results)),
-                    chunks=[dict(key=key, audits=q_audits(split, PROTOCOL['plan']['salt'])
-                                 if task == 'q' else [])]))
+                    salt=PROTOCOL['plan']['salt'], results=digest(recorded),
+                    chunks=[dict(key=key, audits=[]) for key in keys]))
         import torch
         cls.versions = dict(base.VERSIONS, torch=torch.__version__)
         report = handoff.export(home, cls.first/'in.tar', kind='heads-in', heads=handoff.HEADS,
@@ -189,7 +197,7 @@ class Machines(unittest.TestCase):
             return _Index(archive.read(home/'reference'/split/'datasets'/task/'index.json.gz'))
 
         with patch.object(ex, '_dataset', side_effect=dataset), \
-                patch('training.loop.data.compatible'), \
+                patch('training.loop.data.compatible'), patch.object(ex, '_separate'), \
                 patch('training.loop.shards.dataset_id', side_effect=_dataset_id), \
                 patch.object(ex, '_value_report', return_value='value-fixture'), \
                 patch.object(evaluation, 'q_report', return_value='q-fixture'), \

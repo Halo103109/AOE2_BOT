@@ -98,7 +98,7 @@ class Runner:
         self.since = {k: 0 for k in players}
         self.previous = {}
         self.decisions = []
-        self.ledger = Ledger(self.session.observe(k) for k in players)
+        self.ledger = Ledger([self.session.observe(k) for k in players], self.session._world.events)
         self.tape = []
         self.intervened = False
         self.leases = {}

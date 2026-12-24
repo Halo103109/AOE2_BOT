@@ -125,7 +125,14 @@ AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -
 AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -m unittest -v test_loop_q_comparison
 ```
 
-它重现 8 个开局族、16 组、48 条旧标签的反例，确认旧的数值门槛会接纳而现在拒绝，并把抽样的保留组和剔除动作交给引擎的 `compare_forks` 核对。
+付款归因和索引完整性各有一组回归。前者在两个引擎版本上实际建房、取消、完工和续种，并逐笔对照引擎自己的付款记录。后者用手写归档逐一检查各入口，不需要外部引擎：
+
+```sh
+AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -m unittest -v test_loop_q_payments
+PYTHONPATH=tests:sim python -B -m unittest -v test_loop_q_integrity
+```
+
+`test_loop_q_comparison` 重现 8 个开局族、16 组、48 条旧标签的反例，确认旧的数值门槛会接纳而现在拒绝，并把抽样的保留组和剔除动作交给引擎的 `compare_forks` 核对。
 
 Windows PowerShell 将 `AOE2_SIM_EVIDENCE_ROOT` 设为同一精确版本外部检出目录，在 BOT 根目录运行 `py -3.11 -B -m unittest discover -s tests -p test_loop_sim_evidence.py`。未指定外部检出时这些真实回放测试跳过，不会尝试访问本机私有游戏文件或联网获取实际数据。
 

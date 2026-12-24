@@ -13,7 +13,7 @@ from random import Random
 
 import torch
 
-from . import comparison
+from . import comparison, integrity
 from .data import validate as validate_data
 from .networks import Networks
 from .rich import Structured, vocabulary, SCHEMA as RICH
@@ -169,8 +169,11 @@ def protocol(data, settings, initial):
                 initial=digest(initial) if initial is not None else None)
 
 
-def prepare(data, settings, initial=None):
-    """Validate the training boundary. Does not allocate an optimizer or fit."""
+def prepare(data, settings, initial=None, *, games=None):
+    """Validate the training boundary. Does not allocate an optimizer or fit.
+
+    games are the summaries behind an in-memory Q set. A sharded one reads its own.
+    """
     counts = validate_data(data, for_fit=True)
     task = data['task']
     if task == 'q':
@@ -180,6 +183,8 @@ def prepare(data, settings, initial=None):
     # ended. Its censoring stays in counts. Every outcome label needs coverage.
     _support(task == 'clone' or counts['censored'] <= settings.max_censored*counts['episodes'],
             'insufficient terminal coverage')
+    if task == 'q':
+        integrity.admit(data, games)
     if initial is not None:
         validate(initial)
         require(initial['width'] == settings.width and initial['reference'] == data['reference']
@@ -259,9 +264,10 @@ def verify_completed_clone(data, settings, final, resume, source):
             and resume.get('kl_stop') is False, 'published clone checkpoint not finished')
 
 
-def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=None, offsets=None):
+def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=None, offsets=None,
+        games=None):
     """Optimize a single phase, yielding a recoverable state after each epoch."""
-    counts = prepare(data, settings, initial)
+    counts = prepare(data, settings, initial, games=games)
     plan = protocol(data, settings, initial)
     task = data['task']
     offset = 0
