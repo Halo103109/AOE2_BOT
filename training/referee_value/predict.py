@@ -52,6 +52,8 @@ class Predictor:
                        status=status[i], reasons=reasons[i], probabilities=None, uncertainty=None,
                        calibrated=all(a['calibration'] is not None for a in self.artifacts),
                        draw_supported=draw_support(first['binding']),
+                       # False without a frozen collection, None for an older model that never recorded one.
+                       proof_bound=(first['binding']['proof'] is not None) if 'proof' in first['binding'] else None,
                        # How often training matches seen in this phase never reached a natural end.
                        unresolved=coverage['phases'][phase(meta)]['unresolved'],
                        synthetic=first['binding']['synthetic'])

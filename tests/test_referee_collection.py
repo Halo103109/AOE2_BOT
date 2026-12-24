@@ -17,18 +17,19 @@ import unittest
 from unittest.mock import patch
 
 from tests.loop_cases import SIM
-from tests.test_referee_export import Folder, game
-from tools import referee_export as cli
+from tests.test_referee_export import ENDINGS, Folder, game
+from tools import referee_export as cli, referee_value as value_cli
 from training.loop import archive, experiment, games, study
 from training.loop.pool import builtin
-from training.loop.protocol import digest, encode, load, sealed
+from training.loop.protocol import digest, encode, load, outcome, sealed
 from training.loop.runner import Runner
-from training.loop.sim_evidence import PUBLIC_RULES
 from training.loop.splits import partition
-from training.referee_data import batches, collection, package, pilot, registry, replay, schema
+from training.referee_data import batches, collection, package, pilot, registry, replay, schema, tasks
 from training.referee_value import handoff, study as referee
 
-BUILD, BOOK = digest('build'), dict(schema='hand-written')
+BUILD, BOOK = digest('build'), dict(schema='hand-written', stock=[200, 200, 100, 150])
+RULES = dict(schema='hand-written rules')
+PILOT_CHECKS, HANDOFF_CHECKS = 39, 14
 FILES = (package.MANIFEST, *package.FILES.values())
 
 
@@ -43,30 +44,37 @@ def plan():
 def protocol(p=None, **changes):
     p = p or plan()
     return dict(dict(plan=p, openings=study.assignments(p), engine=BUILD, pool=digest('pool'), entries=builtin(),
-                     rules=None, book=None, incumbent=None, profile=dict(rules=PUBLIC_RULES, book=digest(BOOK))),
+                     rules=None, book=BOOK, incumbent=None, profile=dict(rules=digest(RULES), book=digest(BOOK))),
                 **changes)
 
 
-def snapshot(frozen, job, source='sim', forced=(), **changes):
-    """The stored form of one parent game, without playing it."""
+def snapshot(frozen, job, source='sim', forced=(), game=(), course=None, top=(), **changes):
+    """The stored form of one parent game, without playing it.
+
+    game changes match settings and top the settings beside them. course names the physical course of the
+    game, which is otherwise its own.
+    """
     actors = [frozen.entries[n] for n in job['actors']]
-    spec = dict(mode='match', config=dict(job['case']['game'], strategies=[a['strategy'] for a in actors]),
-                seed=job['seed'], reverse=job['reverse'], interval=3, rules={}, book=BOOK)
+    config = {**tasks.MATCH, **job['case']['game'], 'strategies': [a['strategy'] for a in actors], **dict(game)}
+    spec = dict(mode='match', config=config, seed=job['seed'], reverse=job['reverse'], interval=3, rules=RULES, book=BOOK)
+    spec.update(top)
     header = dict(dict(version='v', action_schema='a', observation='o', structured='s', engine=frozen.engine,
                        specification=json.dumps(spec), family=job['family'], salt=frozen.salt, period=15, source=source,
                        players={str(k): a['controller'] for k, a in enumerate(actors, 1)}), **changes)
-    return sealed(dict(header, tape=[dict(ticks=6, forced=dict(forced), frame='', decisions='')], memory='',
+    return sealed(dict(header, memory='', tape=[
+        dict(ticks=6, forced=dict(forced), frame=digest([course or header, i]), decisions='') for i in range(41)],
                        session=digest([header, 's']), execution=digest([[], []]), branch=digest(header)))
 
 
-def record(root, frozen, identity, job, snap=None, source='sim'):
+def record(root, frozen, identity, job, snap=None, source='sim', end='win'):
     """Publish one game as archive._execute does. Returns its summary."""
+    status, winners = ENDINGS[end][:2]
     snap = snap or snapshot(frozen, job, source)
     evidence = dict(snapshot=snap, execution=[], jobs=[], decisions=[], branches=[], probes=[])
     folder = root/'games'/identity['key']
     summary = dict(job=job, pool=frozen.pool, engine=frozen.engine, source=source, match=snap['body']['branch'],
-                   hash=snap['body']['session'], seconds=123, status='win', winners=[job['seat']], probes=[],
-                   subject=dict(target='win'), opponent=dict(target='loss'),
+                   hash=snap['body']['session'], seconds=123.0, status=status, winners=winners, probes=[],
+                   **{k: dict(target=outcome(status, winners, job[s])) for k, s in (('subject', 'seat'), ('opponent', 'against'))},
                    evidence=archive.write(folder/'evidence.json.gz', evidence), artifact=identity['key'],
                    recording=archive.write(folder/'recording.json.gz', dict(value=[])))
     archive.write(folder/'summary.json.gz', summary)
@@ -90,7 +98,7 @@ def finish(home, frozen, split, summaries, fixture=False):
 def measured(raw, family, salt, source, end):
     """Rows a replay of this recording would give, from the hand-written World."""
     body = json.loads(raw)['body']
-    header = {k: v for k, v in body.items() if k not in collection.PLAYED}
+    header = {k: v for k, v in body.items() if k not in tasks.PLAYED}
     return encode(game(header, family, partition(family, salt), end=end, source=source,
                        recording=json.loads(raw)['sha256']))
 
@@ -99,6 +107,7 @@ class Worker:
     """Runs the real batch code in this process. Only the engine and its replay are replaced."""
     def __init__(self):
         self.replayed, self.jobs, self.refuse, self.die, self.ends = [], 0, {}, None, {}
+        self.worlds, self.defaults = {}, {}
 
     def extract(self, snap, *, family, salt, engine, fixture):
         if len(self.replayed) == self.die:
@@ -106,10 +115,17 @@ class Worker:
         if snap['sha256'] in self.refuse:
             raise replay.Refused(self.refuse[snap['sha256']], 'MISMATCH')
         self.replayed.append(snap['sha256'])
-        return json.loads(measured(encode(snap).decode(), family, salt, 'synthetic' if fixture else 'sim',
-                                   self.ends.get(snap['sha256'], 'win')))
+        found = json.loads(measured(encode(snap).decode(), family, salt, 'synthetic' if fixture else 'sim',
+                                    self.ends.get(snap['sha256'], 'win')))
+        if snap['sha256'] in self.worlds:
+            for row in (found['match'], *(r['evidence'] for r in found['labels'])):
+                row['world'] = self.worlds[snap['sha256']]
+        return found
 
     def isolated(self, engine, job, *, timeout):
+        if job['task'] == 'configs':    # as the engine fills in its own defaults
+            return json.loads(encode(dict(book=digest(BOOK), stock=BOOK['stock'],
+                                          games=[{**tasks.MATCH, **self.defaults, **g} for g in job['games']])))
         self.jobs += 1
         if job['task'] == 'measure':
             return json.loads(encode(batches.replay_batch(job)))
@@ -126,6 +142,7 @@ class Case(Folder):
                           ('identities', lambda: BUILD)):
             self.enterContext(patch.object(replay, name, new))
         self.enterContext(patch.object(replay.bridge, '_engine', lambda root: root))
+        self.enterContext(patch.object(collection, 'PUBLIC_RULES', digest(RULES)))
         self.home = self.study()
         self.frozen = collection.Frozen.open(self.home)
         self.cache = self.root/'cache'
@@ -161,7 +178,7 @@ class ScheduleTests(Case):
     def test_the_denominator_is_the_reference_stage_itself(self):
         """Same jobs, options and folder names as Experiment._reference would use."""
         body = self.frozen.body
-        stand_in = NS(config=body['plan'], id=self.frozen.id, book=None, rules=None, reference_jobs=self.frozen.jobs,
+        stand_in = NS(config=body['plan'], id=self.frozen.id, book=body['book'], rules=None, reference_jobs=self.frozen.jobs,
                       pool=lambda: NS(identity=self.frozen.pool))
         run = experiment.Experiment(stand_in, self.home.parent)
         self.assertEqual(run.home, self.home)
@@ -221,6 +238,13 @@ class BatchTests(Case):
             archive.read(f/'evidence.json.gz') for s in schema.SPLITS for f in self.inside(s))}
         self.assertEqual({r['recording']: (r['match_id'], r['session']) for r in m['matches']},
                          {k: (b['branch'], b['session']) for k, b in stored.items()})
+
+    def test_the_engine_itself_confirms_every_default(self):
+        for defaults in (dict(cap=200), dict(stock=[1]*4), dict(unheard=1)):
+            self.worker.defaults = defaults
+            with self.assertRaisesRegex(replay.Refused, 'engine_defaults_differ'):
+                self.collect()
+        self.assertEqual((self.worker.jobs, (self.root/'out').exists()), (0, False))
 
     def test_a_kill_keeps_finished_games_and_the_result_is_the_same(self):
         self.worker.die = 5
@@ -329,8 +353,9 @@ class DamageTests(Case):
         (a/'evidence.json.gz').unlink()
         (b/'summary.json.gz').unlink()
         (c/'evidence.json.gz').write_bytes((c/'evidence.json.gz').read_bytes()[:100])
+        (self.inside()[3]/'recording.json.gz').unlink()     # rows of the seats, which the referee never uses
         ledger = self.stopped('invalid-games/train', 'invalid')
-        self.assertEqual(ledger['counts']['train']['states']['invalid'], 3)
+        self.assertEqual(ledger['counts']['train']['states']['invalid'], 4)
         self.assertNotIn(str(self.root), json.dumps(ledger))
 
     def test_a_failed_game_and_a_later_success(self):
@@ -379,10 +404,25 @@ class DamageTests(Case):
                 ('other controllers', snapshot(self.frozen, dict(job, actors=['rule', 'economy']))),
                 ('another opening', snapshot(self.frozen, dict(job, seed=job['seed']+1))),
                 ('another opening', snapshot(self.frozen, dict(job, reverse=not job['reverse']))),
-                ('natural parent', snapshot(self.frozen, job, forced={'1': 2}))):
+                ('natural parent', snapshot(self.frozen, job, forced={'1': 2})),
+                ('another opening: config.stock$', snapshot(self.frozen, job, game=dict(stock=[740, 320, 200, 100]))),
+                ('another opening: config.cap$', snapshot(self.frozen, job, game=dict(cap=200))),
+                ('another opening: config.ages$', snapshot(self.frozen, job, game=dict(ages=[1, 2]))),
+                ('another opening: config.civs$', snapshot(self.frozen, job, game=dict(civs=['x', '']))),
+                ('another opening: config.spacing$', snapshot(self.frozen, job, game=dict(spacing=40))),
+                ('another opening: config.rotation$', snapshot(self.frozen, job, game=dict(rotation=1))),
+                ('another opening: interval$', snapshot(self.frozen, job, top=dict(interval=6))),
+                ('another opening: rules$', snapshot(self.frozen, job, top=dict(rules=dict(RULES, x=1)))),
+                ('another opening: book$', snapshot(self.frozen, job, top=dict(book=dict(BOOK, x=1)))),
+                ('another study, family or source: period$', snapshot(self.frozen, job, period=30))):
             self.replace(folder, snap)
             row = next(r for r in self.stopped('invalid-games/train', 'invalid', folder)['rows'] if r['key'] == folder.name)
-            self.assertIn(reason, row['reason'])
+            self.assertRegex(row['reason'], reason)
+        # Written out or left to the engine, a default is the same game.
+        for same in (dict(stock=BOOK['stock']), dict(ages=[1, 1]), dict(civs=['', '']), dict(limit_s=240.0, interval=3.0)):
+            self.replace(folder, snapshot(self.frozen, job, game=same))
+            row = next(r for r in collection.audit(self.home)['rows'] if r['key'] == folder.name)
+            self.assertEqual((row['state'], row['reason']), ('recorded', None))
         self.replace(folder, source='synthetic')
         row = next(r for r in collection.audit(self.home)['rows'] if r['key'] == folder.name)
         self.assertIn('wrong source', row['reason'])
@@ -415,12 +455,97 @@ class DamageTests(Case):
         self.stopped('unplanned-games/train', None)
 
 
+class RepeatTests(Case):
+    """Two planned opponents that played one identical game, as the first real pilot did."""
+    def study(self, base='rl-loop', skip=lambda identity: False, body=None, course=None):
+        if body is None:
+            p = plan()
+            p.update(known=['pressure', 'economy'], cases=p['cases'][:1])
+            body = protocol(p)
+        frozen = collection.Frozen(body)
+        home = super().study(base, lambda i: True, body)
+        for split in schema.SPLITS:
+            root = home/'reference'/split
+            (root/'results.json.gz').unlink()
+            archive.write(root/'results.json.gz', [record(root, frozen, p, j, snapshot(
+                frozen, j, course=[j['family'], j['reverse'], course and j['opponent']]))
+                for p, j in frozen.planned() if p['split'] == split])
+        return home
+
+    def test_the_whole_denominator_stays_and_nothing_is_published(self):
+        ledger = collection.audit(self.home)
+        seen = [sum(c[k] for c in ledger['counts'].values()) for k in ('planned', 'recorded', 'histories', 'families')]
+        self.assertEqual(seen, [24, 24, 12, 6])
+        self.assertEqual(ledger['holds'], sorted(f'repeated-games/{s}' for s in schema.SPLITS))
+        rows = {r['key']: r for r in ledger['rows']}
+        for key, row in rows.items():
+            (twin,) = row['twins']
+            other = rows[twin]
+            self.assertEqual((row['state'], other['twins']), ('repeated', [key]))
+            self.assertEqual([row[k] for k in ('family', 'reverse', 'split')], [other[k] for k in ('family', 'reverse', 'split')])
+            self.assertEqual({row['opponent'], other['opponent']}, {'pressure', 'economy'})
+            self.assertNotEqual(*(r['match'] for r in (row, other)))     # different records of one history
+        for options, reason in ((dict(), 'incomplete_schedule: repeated-games'), (dict(partial=True), 'no_usable_game')):
+            with self.assertRaisesRegex(replay.Refused, reason):
+                self.collect(**options)
+        self.assertEqual((self.worker.replayed, (self.root/'out').exists()), ([], False))
+        with redirect_stdout(io.StringIO()) as text:
+            self.assertEqual(cli.main(['audit', str(self.home), '--output', str(self.root/'diagnosis.json')]), 3)
+        report = json.loads(text.getvalue())
+        self.assertEqual((len(report['problems']), list(report['advice'])), (24, ['repeated']))
+        self.assertEqual(load(self.root/'diagnosis.json'), ledger)
+
+    def test_one_repeat_leaves_both_out_of_a_diagnosis(self):
+        home = self.study('other', course=True)
+        frozen = collection.Frozen.open(home)
+        a, b = [(p, j) for p, j in frozen.planned() if p['split'] == 'train'][:2]
+        root = home/'reference'/'train'
+        for p, j in (a, b):
+            shutil.rmtree(root/'games'/p['key'])
+            record(root, frozen, p, j, snapshot(frozen, j, course='one game'))
+        report = self.collect('part', home, partial=True)
+        self.assertEqual(report['summary']['matches'], 22)
+        self.assertIn('repeated-games/train', report['holds'])
+        self.assertEqual(report['counts']['train']['states']['repeated'], 2)
+        # Other games of the openings remain. Neither frames nor weights of the repeats do.
+        exported = {m['recording'] for m in package.manifest(self.root/'part'/'package')['matches']}
+        rows = collection.confirm(self.root/'part')['rows']
+        self.assertTrue(exported.isdisjoint(r['recording'] for r in rows if r['state'] == 'repeated'))
+
+    def test_one_final_world_after_two_histories_is_a_conflict(self):
+        home = self.study('other', course=True)
+        rows = [r for r in collection.audit(home)['rows'] if r['split'] == 'dev'][:2]
+        self.worker.worlds = {r['recording']: digest('same end') for r in rows}
+        with self.assertRaisesRegex(replay.Refused, 'incomplete_schedule: conflict-games/dev'):
+            self.collect('none', home)
+        ledger = collection.audit(home, cache=batches.Cache(self.cache))
+        found = [r for r in ledger['rows'] if r['state'] == 'conflict']
+        self.assertEqual({r['key'] for r in found}, {r['key'] for r in rows})
+        self.assertEqual([found[0]['twins'], found[1]['twins']], [[found[1]['key']], [found[0]['key']]])
+        self.assertNotEqual(found[0]['trajectory'], found[1]['trajectory'])
+        self.assertIn('another history', found[0]['reason'])
+        report = self.collect('part', home, partial=True)
+        self.assertEqual((report['summary']['matches'], report['holds']), (22, ['conflict-games/dev']))
+        self.assertEqual(collection.confirm(self.root/'part', home)['holds'], ['conflict-games/dev'])
+
+
 class ProofTests(Case):
     """A stored collection is judged from its protocol and package, not from what it says about itself."""
     def setUp(self):
         super().setUp()
         self.collect(sealed_schedule=collection.plan_sealed(self.home, 3))
         self.out = self.root/'out'
+
+    def end(self, folder, end):
+        """Record this game again with another ending, and publish its partition again."""
+        identity, job = next((p, j) for p, j in self.frozen.planned() if p['key'] == folder.name)
+        root = folder.parents[1]
+        shutil.rmtree(folder)
+        record(root, self.frozen, identity, job, end=end)
+        (root/'results.json.gz').unlink()
+        archive.write(root/'results.json.gz', [archive.read(root/'games'/p['key']/'summary.json.gz')
+                                               for p, _ in self.frozen.planned() if p['split'] == identity['split']])
+        self.worker.ends[archive.read(folder/'evidence.json.gz')['snapshot']['sha256']] = end
 
     def edit(self, change):
         folder = self.root/'edited'
@@ -432,12 +557,18 @@ class ProofTests(Case):
         return folder
 
     def test_the_untouched_collection_is_complete(self):
-        ledger = collection.confirm(self.out)
+        ledger = collection.confirm(self.out, self.home)
         self.assertEqual((ledger['holds'], len(ledger['sealed_schedule']['families'])), ([], 3))
         self.assertEqual(ledger['counts']['train']['endings'], dict(decided=4, draw=0, unresolved=0, invalid=0))
-        with redirect_stdout(io.StringIO()) as text:
-            self.assertEqual(cli.main(['confirm', str(self.out)]), 0)
-        self.assertEqual(json.loads(text.getvalue())['status'], 'COMPLETE')
+        self.assertEqual((ledger['counts']['train']['recorded'], ledger['counts']['train']['histories']), (4, 4))
+        # Without the recordings nothing is claimed about them.
+        unread = collection.confirm(self.out)
+        self.assertEqual((unread['holds'], unread['checked'], unread['proof']),
+                         ([collection.UNREAD], dict(package=True, sources=False), ledger['proof']))
+        for extra, code, status in (([], 3, 'INCOMPLETE'), (['--study', str(self.home)], 0, 'COMPLETE')):
+            with redirect_stdout(io.StringIO()) as text:
+                self.assertEqual(cli.main(['confirm', str(self.out), *extra]), code)
+            self.assertEqual(json.loads(text.getvalue())['status'], status)
 
     def test_hidden_repeated_or_relabelled_rows(self):
         def row(ledger, state='verified'):
@@ -457,7 +588,9 @@ class ProofTests(Case):
                 ('contradicts its own rows', lambda v: v['counts']['train'].update(families=100)),
                 ('another collection', lambda v: v.update(package='0'*64)),
                 ('another study', lambda v: v.update(study='0'*64)),
-                ('verified rows', lambda v: row(v).update(recording='0'*64))):
+                ('request differs from the verified rows', lambda v: row(v).update(recording='0'*64)),
+                ('package games differ', lambda v: row(v).update(world='0'*64)),
+                ('older collection', lambda v: v.update(schema='aoe2.referee.collection.v1'))):
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 collection.confirm(self.edit(change))
 
@@ -475,20 +608,84 @@ class ProofTests(Case):
         shutil.copytree(self.root/'part'/'package', folder/'package')
         with self.assertRaisesRegex(ValueError, 'another collection'):
             collection.confirm(folder)
-        self.assertEqual(collection.confirm(self.root/'part')['holds'], ['missing-games/train'])
+        self.assertEqual(collection.confirm(self.root/'part', self.home)['holds'], ['missing-games/train'])
 
     def test_endings_are_counted_by_opening_and_never_as_a_win_rate(self):
-        shas = [archive.read(f/'evidence.json.gz')['snapshot']['sha256'] for f in self.inside()]
-        self.worker.ends = {shas[0]: 'draw', shas[1]: 'timeout'}
+        self.end(self.inside()[0], 'draw'), self.end(self.inside()[1], 'timeout')
         report = self.collect('ends', cache=self.root/'other')
         c = report['counts']['train']
         self.assertEqual((c['endings'], c['families']), (dict(decided=2, draw=1, unresolved=1, invalid=0), 2))
         self.assertTrue(report['complete'])     # an unresolved game was still played as planned
         self.assertFalse([w for w in ('"win"', '"loss"', 'win_rate', 'score') if w in json.dumps(report['counts'])])
+        # An unresolved game cannot be called decided, with or without its recording at hand.
+        folder = self.root/'relabelled'
+        shutil.copytree(self.root/'ends', folder)
+        ledger = load(folder/'ledger.json')
+        found = next(r for r in ledger['rows'] if r['ending'] and r['ending'][0] == 'unresolved')
+        found['ending'] = ['decided', 'conquest']
+        for result in (found['result'], ['win', [1], 123.0]):
+            found['result'] = result
+            (folder/'ledger.json').write_bytes(encode(sealed(collection._seal(ledger))))
+            for study_folder in (None, self.home):
+                with self.assertRaisesRegex(ValueError, 'another ending than the (package|replay)'):
+                    collection.confirm(folder, study_folder)
+
+    def test_a_summary_that_contradicts_the_replay_is_invalid(self):
+        folder = self.inside()[0]
+        self.end(folder, 'timeout')
+        self.worker.ends = {}       # the replay still finds a win
+        with self.assertRaisesRegex(replay.Refused, 'incomplete_schedule: invalid-games/train'):
+            self.collect('contradiction', cache=self.root/'other')
+        ledger = collection.audit(self.home, cache=batches.Cache(self.root/'other'))
+        row = next(r for r in ledger['rows'] if r['key'] == folder.name)
+        self.assertEqual((row['state'], row['ending']), ('invalid', None))
+        self.assertIn('another ending than the replay', row['reason'])
+
+    def test_every_file_behind_the_proof_is_read_again(self):
+        """Changes to a request, a package file or a recording are found, whatever the ledger says."""
+        def cut(path):
+            path.chmod(0o644)
+            path.write_bytes(path.read_bytes()[:len(path.read_bytes())//2])
+        for change, reason in ((pilot.other_request, 'request differs'), (pilot.cut_frames, 'digest mismatch'),
+                               (lambda f: cut(f/'package'/'labels.jsonl.gz'), 'digest mismatch'),
+                               (lambda f: cut(f/'package'/'events.jsonl.gz'), 'digest mismatch')):
+            folder = self.edit(lambda ledger: None)
+            change(folder)
+            with self.assertRaisesRegex(ValueError, reason):
+                collection.confirm(folder)
+        copy = self.root/'copy'/self.home.name
+        shutil.copytree(self.home, copy)
+        self.assertEqual(collection.confirm(self.out, copy)['holds'], [])     # a complete copy is enough
+        ledger, planned = load(self.out/'ledger.json'), copy/self.inside('calibration')[0].relative_to(self.home)
+        for name in ('recording', 'evidence', 'summary'):
+            path = planned/f'{name}.json.gz'
+            good = path.read_bytes()
+            for damage in (Path.unlink, cut):
+                damage(path)
+                with self.assertRaisesRegex(ValueError, 'sources do not support the ledger: calibration/.* is invalid'):
+                    collection._check_sources(copy, ledger)
+                path.write_bytes(good)
+        collection._check_sources(copy, ledger)
+        shutil.rmtree(planned)
+        with self.assertRaisesRegex(ValueError, 'is missing'):
+            collection.confirm(self.out, copy)
+        with self.assertRaisesRegex(ValueError, 'sources of another study'):
+            p = plan()
+            p.update(first_seed=20000)
+            collection.confirm(self.out, self.study('other', body=protocol(p)))
+
+    def test_a_real_game_of_another_configuration_changes_the_sources(self):
+        folder = self.inside('calibration')[0]
+        identity, job = next((p, j) for p, j in self.frozen.planned() if p['key'] == folder.name)
+        shutil.rmtree(folder)
+        record(folder.parents[1], self.frozen, identity, job, snapshot(self.frozen, job, game=dict(stock=[740, 320, 200, 100])))
+        with self.assertRaisesRegex(ValueError, r'is invalid \(ValueError: snapshot of another opening: config.stock\)'):
+            collection.confirm(self.out, self.home)
 
     def test_the_referee_study_reads_the_proof_and_holds_a_thin_schedule(self):
-        def opened(folder, proof):
-            return referee.Study(folder/'package', referee.load_plan(), self.root/'fits', collection=proof)
+        def opened(folder, proof, sources=True):
+            return referee.Study(folder/'package', referee.load_plan(), self.root/'fits', collection=proof,
+                                 sources=self.home if proof and sources else None)
         run = opened(self.out, self.out)
         report = run.describe()['formal']
         self.assertEqual((report['schedule']['complete'], report['sealed']['families']), (True, 3))
@@ -503,7 +700,10 @@ class ProofTests(Case):
         self.assertIn('collection/missing-games/train',
                       opened(self.root/'part', self.root/'part').describe()['formal']['reasons'])
         with self.assertRaisesRegex(ValueError, 'collection of another package'):
-            opened(self.root/'part', self.out)
+            opened(self.root/'part', self.out, sources=False)
+        # What was never read again is held, and the reason is named.
+        self.assertIn('collection/'+collection.UNREAD,
+                      opened(self.out, self.out, sources=False).describe()['formal']['reasons'])
         self.assertFalse((self.root/'fits').exists())
 
     def test_other_heads_are_judged_by_their_own_counts(self):
@@ -563,8 +763,17 @@ class SealedTests(Case):
 
     def test_a_changed_schedule_is_refused(self):
         made = collection.plan_sealed(self.home, 3)
+        rows = made['jobs']
+        self.assertEqual(len({r['task'] for r in rows}), 6)
+        self.assertEqual({(r['job']['reverse'], r['job']['seat'], r['expected']['players']['2']['kind']) for r in rows},
+                         {(False, 1, 'base'), (True, 1, 'base')})
+        slot = dict(rows[0], job=rows[1]['job'], expected=rows[1]['expected'])
+        stock = dict(rows[0], expected=dict(rows[0]['expected'], config=dict(rows[0]['expected']['config'], stock=[1]*4)))
         for change in (dict(seeds=made['seeds'][:2]), dict(controllers=made['diagnostic']['controllers']),
-                       dict(seeds=self.frozen.openings['test']), dict(study='0'*64), dict(games=5)):
+                       dict(seeds=self.frozen.openings['test']), dict(study='0'*64), dict(games=5),
+                       dict(jobs=rows[::-1]), dict(jobs=[rows[1], *rows[1:]]), dict(jobs=[slot, *rows[1:]]),
+                       dict(jobs=[stock, *rows[1:]]), dict(jobs=rows[1:]), dict(jobs=rows[1:], games=5),
+                       dict(schema='aoe2.referee.sealed-schedule.v1', jobs=digest(rows))):
             with self.assertRaises(ValueError):
                 self.collect(sealed_schedule=dict(made, **change))
         self.assertFalse((self.root/'out').exists())
@@ -572,12 +781,32 @@ class SealedTests(Case):
     def test_a_sealed_request_names_exactly_the_planned_games(self):
         made, seal = collection.plan_sealed(self.home, 3), registry.create(self.root/'registry').id
         jobs = {digest(j): j for j in collection._sealed_jobs(self.frozen, made['seeds'])}
-        given = {k: dict(recording=f'/absent/{k}.json.gz', sha256=digest([k, 'r'])) for k in jobs}
-        with patch.object(replay, 'load', side_effect=AssertionError('opened')):
+        hidden = self.root/'hidden'
+        hidden.mkdir()
+        snaps = {k: snapshot(self.frozen, j) for k, j in jobs.items()}
+        for k, snap in snaps.items():
+            (hidden/f'{k}.json').write_bytes(encode(snap))
+        given = {k: dict(tasks.declaration(s), recording=str(hidden/f'{k}.json')) for k, s in snaps.items()}
+        with handoff.Watch(hidden) as watch, patch.object(replay, 'load', side_effect=AssertionError('opened')):
             raw = collection.sealed_request(self.home, made, given, seal)
+        self.assertEqual(watch.opened, [])
         self.assertEqual((set(raw), raw['seal'], len(raw['items'])), (
-            {'schema', 'salt', 'fixture', 'seal', 'items'}, seal, 6))
-        self.assertEqual({frozenset(i) for i in raw['items']}, {frozenset(replay.ITEM)})
+            {'schema', 'salt', 'fixture', 'seal', 'schedule', 'items'}, seal, 6))
+        self.assertEqual({frozenset(i) for i in raw['items']}, {frozenset(replay.ITEM | {'task'})})
+        a, b = list(given)[:2]      # the mirrored games of one opening
+        self.assertEqual(jobs[a]['family'], jobs[b]['family'])
+        with self.assertRaisesRegex(replay.Refused, 'sealed_identity_mismatch'):
+            collection.sealed_request(self.home, made, dict(given, **{a: given[b], b: given[a]}), seal)
+        items = raw['items']
+        for bad, reason in (([dict(items[0], task=items[1]['task']), *items[1:]], 'sealed_schedule_incomplete'),
+                            ([dict(items[0], task='0'*64), *items[1:]], 'sealed_schedule_incomplete'),
+                            ([dict(items[0], recording=items[1]['recording']), *items[1:]], 'sealed_schedule_incomplete'),
+                            (items[1:], 'sealed_schedule_incomplete'),
+                            ([dict(items[0], task=items[2]['task']), items[1], dict(items[2], task=items[0]['task']),
+                              *items[3:]], 'sealed_task_mismatch'),
+                            ([{k: v for k, v in items[0].items() if k != 'task'}, *items[1:]], 'invalid_host_item')):
+            with self.assertRaisesRegex(replay.Refused, reason):
+                replay.request(dict(raw, items=bad), self.root)
         self.assertEqual({i['family'] for i in raw['items']}, set(made['families']))
         short = dict(list(given.items())[1:])
         for bad in (short, dict(short, **{'0'*64: next(iter(given.values()))}), {}):
@@ -592,6 +821,21 @@ class SealedTests(Case):
         with patch.object(replay, 'authorized'):
             report = replay.export(self.root/'engine', raw, self.root/'x', cache=self.cache)
         self.assertEqual((report['reason'], self.worker.jobs), ('sealed_games_are_never_cached', 0))
+        # Only the authorized worker opens the recordings, and then each must be exactly its own task.
+        body = replay.request(raw, self.root)
+        exported = replay._export(body, package.staging(self.root/'sealed'))
+        self.assertEqual((set(exported), exported['summary']['matches']), ({'summary'}, 6))
+        other = snapshot(self.frozen, jobs[a], game=dict(stock=[740, 320, 200, 100]))
+        for name, sent, field in (('stock', {a: other}, 'config.stock'), ('swap', {a: snaps[b], b: snaps[a]}, 'reverse')):
+            changed = []
+            for item in body['items']:
+                snap = sent.get(item['task'], snaps[item['task']])
+                (hidden/f'{name}-{item["task"]}.json').write_bytes(encode(snap))
+                changed.append(dict(item, sha256=snap['sha256'], recording=str(hidden/f'{name}-{item["task"]}.json')))
+            stage = package.staging(self.root/name)
+            with self.assertRaisesRegex(replay.Refused, 'sealed_identity_mismatch: .*'+field):
+                replay._export(dict(body, items=changed), stage)
+            self.assertEqual(list(stage.iterdir()), [])
         with self.assertRaisesRegex(ValueError, 'never cached'):
             batches.Cache(self.cache).identity(raw['items'][0], salt=raw['salt'], fixture=False)
         archive.write(self.home.parent/'openings'/f'{made["seeds"][0]}.json.gz', dict(seed=1))
@@ -634,7 +878,8 @@ class CommandTests(Case):
         self.call('sealed-schedule', self.home, '--output', plan_file, '--families', 2)
         registry.create(self.root/'registry')
         jobs = collection._sealed_jobs(self.frozen, load(plan_file)['seeds'])
-        (self.root/'map.json').write_bytes(encode({digest(j): dict(recording='/absent', sha256=digest([j])) for j in jobs}))
+        (self.root/'map.json').write_bytes(encode({digest(j): dict(
+            tasks.declaration(snapshot(self.frozen, j)), recording=f'/absent/{digest(j)}') for j in jobs}))
         code, report, _ = self.call('sealed-request', self.home, '--sealed-schedule', plan_file, '--recordings',
                                     self.root/'map.json', '--registry', self.root/'registry', '--output', target)
         self.assertEqual((code, report), (0, dict(status='WRITTEN', games=4, families=2)))
@@ -661,34 +906,92 @@ class ConstructionTests(unittest.TestCase):
             record(Path(folder), frozen, identity, job, snap)
             found = collection._recorded(Path(folder)/'games'/identity['key'], job, frozen, frozen.settings(identity['split']))
         self.assertEqual((found['recording'], found['match']), (snap['sha256'], run.match))
+        # The same seed, controllers and clock with another legal stock, built by the real engine.
+        for stock, same in (([740, 320, 200, 100], False), ([200, 200, 100, 150], True)):
+            case = dict(job['case'], game=dict(job['case']['game'], stock=stock))
+            with patch.object(Runner, 'step', side_effect=AssertionError('stepped')):
+                other, _ = games.setup(real.pool(), dict(job, case=case), period=15)
+            body = json.loads(encode(other.snapshot()))['body']
+            self.assertNotEqual(body['branch'], run.match)
+            if same:
+                tasks.check(body, frozen.expected(job))
+            else:
+                with self.assertRaisesRegex(ValueError, 'another opening: config.stock$'):
+                    tasks.check(body, frozen.expected(job))
+
+    def test_the_pinned_defaults_are_those_of_the_real_match(self):
+        from sim.match import Match
+        from dataclasses import asdict
+        self.assertEqual(json.loads(encode(asdict(Match()))), tasks.MATCH)
+        (book, stock), = tasks.STOCKS.items()
+        asked = [dict(teams=[1, 2]), dict(teams=[1, 1, 2, 2], limit_s=240, stock=dict(food=5), strategies=['rush']*4),
+                 dict(teams=[1, 2], stock=stock, ages=[1, 1], civs=['', ''], interval=3.0)]
+        reply = json.loads(encode(tasks.engine_forms(asked, None)))
+        tasks.confirm_engine(reply, asked, book=book, stock=stock)
+        # Implicit and written-out defaults are one configuration, and no other value is.
+        self.assertEqual(digest(tasks.full(asked[0], stock)), digest(tasks.full(asked[2], stock)))
+        self.assertEqual(tasks.full(asked[1], stock)['stock'], [5, 0, 0, 0])
+        self.assertNotEqual(digest(tasks.full(asked[0], stock)), digest(tasks.full(dict(asked[0], cap=99), stock)))
+        with self.assertRaisesRegex(ValueError, 'unknown match setting'):
+            tasks.full(dict(teams=[1, 2], unheard=1), stock)
 
 
 class PilotTests(Case):
-    def test_every_check_of_the_dot_pilot_is_reached(self):
-        """pilot.run with hand-written recordings in place of its games. The real one runs on Dot."""
-        replayed = self.worker.isolated
-
-        def isolated(engine, job, *, timeout):
-            if job['task'] != 'pilot':
-                return replayed(engine, job, timeout=timeout)
-            home = self.study(Path(job['folder'])/'rl-loop', body=protocol(pilot.plan()))
+    def recorded(self, folder):
+        """What pilot.record leaves behind, with hand-written recordings that all reach the time limit."""
+        out = {}
+        for which in pilot.PLANS:
+            body = protocol(pilot.plan(which))
+            frozen = collection.Frozen(body)
+            home = self.study(folder/which, skip=lambda i: True, body=body)
+            for split in schema.SPLITS:
+                root, summaries = home/'reference'/split, []
+                for p, j in frozen.planned():
+                    if p['split'] == split:
+                        snap = snapshot(frozen, j, course=[j['family'], j['reverse']])
+                        self.worker.ends[snap['sha256']] = 'timeout'
+                        summaries.append(record(root, frozen, p, j, snap, end='timeout'))
+                (root/'results.json.gz').unlink()
+                archive.write(root/'results.json.gz', summaries)
             path = home/'reference'/'train'/'counts.json.gz'
             counts = dict(archive.read(path), q=dict(samples=0, reason='none'))
             path.unlink()
             archive.write(path, counts)
-            return dict(home=str(home), first=4, played=24, resumed=4)
+            out[which] = dict(home=str(home), first=4, played=24, resumed=4)
+            if which == 'single':
+                identity, job = next((p, j) for p, j in frozen.planned() if p['split'] == 'calibration')
+                for name, stock in (('other-stock', pilot.OTHER_STOCK), ('same-stock', BOOK['stock'])):
+                    record(folder/name, frozen, identity, job, snapshot(frozen, job, game=dict(stock=stock)), end='timeout')
+                    for path in (folder/name/'games'/identity['key']).iterdir():
+                        path.rename(folder/name/path.name)
+                    shutil.rmtree(folder/name/'games')
+        return out
+
+    def test_every_check_of_the_dot_pilot_and_its_handoff_is_reached(self):
+        """pilot.run with hand-written recordings in place of its games. The real one runs on Dot."""
+        replayed = self.worker.isolated
+
+        def isolated(engine, job, *, timeout):
+            return self.recorded(Path(job['folder'])) if job['task'] == 'pilot' else replayed(engine, job, timeout=timeout)
         with patch.object(replay, 'isolated', isolated):
             report = pilot.run(self.root/'engine', self.root/'run')
         self.assertEqual([c for c in report['checks'] if not c['ok']], [])
-        self.assertEqual((report['status'], len(report['checks'])), ('PASSED', 13))
+        names = [c['check'] for c in report['checks']]
+        self.assertEqual((report['status'], len(names), len(set(names))), ('PASSED', PILOT_CHECKS, PILOT_CHECKS))
+        # The model side binds the same collection. Nothing is fitted and no sealed game exists.
+        with redirect_stdout(io.StringIO()) as text:
+            code = value_cli.main(['handoff', str(self.root/'run'), '--output', str(self.root/'handoff')])
+        found = json.loads(text.getvalue())
+        self.assertEqual((code, [c for c in found['checks'] if not c['ok']]), (0, []))
+        self.assertEqual(len(found['checks']), HANDOFF_CHECKS)
 
-    def test_the_dot_pilot_plan_is_a_small_open_duel_study(self):
-        p = pilot.plan()
-        frozen = collection.Frozen(protocol(deepcopy(p)))
-        rows = frozen.planned()
-        self.assertEqual((len(rows), {j['split'] for _, j in rows}), (24, set(schema.SPLITS)))
-        self.assertTrue(all(collection.outside(c) is None for c in p['cases']))
-        self.assertGreater(len(rows), pilot.BATCH)
+    def test_both_pilot_plans_are_frozen_small_open_duel_studies(self):
+        for which, known, count in (('single', ['pressure'], 12), ('repeated', ['pressure', 'economy'], 24)):
+            p = pilot.plan(which)
+            rows = collection.Frozen(protocol(deepcopy(p))).planned()
+            self.assertEqual((p['known'], len(rows), {j['split'] for _, j in rows}), (known, count, set(schema.SPLITS)))
+            self.assertTrue(all(collection.outside(c) is None for c in p['cases']))
+            self.assertGreater(len(rows), pilot.BATCH)
 
 
 if __name__ == '__main__':

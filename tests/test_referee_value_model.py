@@ -199,15 +199,20 @@ class Artifacts(Case):
         other = contract.load(fixture.write(self.tmp/'older', head, frames, labels), ('dev',), synthetic=True)
         with self.assertRaisesRegex(ValueError, 'producer'):
             predict(other)
+        # Public data has no frozen collection, and an older model never said.
+        unsaid = [dict(a, binding={k: v for k, v in a['binding'].items() if k != 'proof'}) for a in artifacts]
+        proven = [dict(a, binding=dict(a['binding'], proof=dict(study='a'))) for a in artifacts]
+        for made, shown in ((artifacts, False), (unsaid, None), (proven, True)):
+            self.assertEqual({r['proof_bound'] for r in Predictor(made)(x)}, {shown})
         with self.assertRaisesRegex(ValueError, 'one variant'):
             Predictor([artifacts[0], artifacts[0]])
 
 
 class Flow(Case):
     """Fit bookkeeping, calibration, comparison and the one-time final, with no weight update."""
-    def staged(self, package, out, registry=None, **changes):
+    def staged(self, package, out, registry=None, collection=None, **changes):
         run = study.Study(package, study.fixture_plan(**dict(dict(epochs=1, seeds=[0], draws=100), **changes)), out,
-                          synthetic=True, registry=registry)
+                          synthetic=True, registry=registry, collection=collection)
         with patch.object(torch.optim, 'AdamW', Still):
             run.fit()
             run.fit()       # a restart reuses the published checkpoints
@@ -357,8 +362,12 @@ class Flow(Case):
                          digest([b['models'], b['selected'], b['contrasts']]))
 
     def test_formal_selection_must_pass_its_gate_before_it_may_spend(self):
-        run = self.staged(self.package, self.tmp/'formal')
-        run.compare()
+        # A finished collection stands behind the package from the start, and every artifact names its proof.
+        proof = dict(study='s', collection='c', schedule='p')
+        with patch.object(study.readiness, 'bind', return_value=dict(proof=proof, holds=[])):
+            run = self.staged(self.package, self.tmp/'formal', collection=self.tmp/'collection')
+        self.assertEqual(run.compare()['proof'], proof)
+        self.assertEqual({a['binding']['proof']['schedule'] for a in run._calibrated()['linear-snapshot']}, {'p'})
         object.__setattr__(run.manifest, 'synthetic', False)
         with patch.object(run, '_declared', side_effect=AssertionError('sealed games named')), \
                 self.assertRaisesRegex(ValueError, 'selection failed on dev'):

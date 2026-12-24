@@ -4,7 +4,7 @@
 
 实现在 [`training/referee_data/`](../training/referee_data/)，入口是 [`tools/referee_export.py`](../tools/referee_export.py)。没有改动 Runner、训练管线、`sim` 子模块或任何固定版本。
 
-**当前状态：** 整套赛程采集只通过了手写录制的测试，尚未在真实对局上运行。单次导出的初版（`8a913ab`）已在 Dot 上通过 35 项真实验收。之后加入的终局重算、严格清单和封存包只通过了纯逻辑测试，需要重跑[验收](#dot-验收)。
+**当前状态：** 逐局身份、重复诊断、可复核证明和封存绑定只通过了手写录制与真实引擎第 0 拍的测试，**尚未在真实对局上运行**，需要重跑下面的[试点](#整套采集的试点)。单次导出的初版（`8a913ab`）已在 Dot 上通过 35 项真实验收。之后加入的终局重算、严格清单和封存包只通过了纯逻辑测试，需要重跑[验收](#dot-验收)。
 
 清单比初版多了 `input_schema`、`seal` 和每局的 `end_tick`，**初版导出的包要重新导出**。录制本身和 985 项特征没有变，已有录制可以直接再用。
 
@@ -44,10 +44,10 @@ python tools/referee_export.py sealed-schedule $STUDY --families 40 --output run
 python tools/referee_export.py audit $STUDY --cache runs/g-cache
 python tools/referee_export.py collect $STUDY --engine ../AOE2_sim-evidence --cache runs/g-cache \
     --sealed-schedule runs/g-sealed.json --output runs/g-collection
-python tools/referee_export.py confirm runs/g-collection
+python tools/referee_export.py confirm runs/g-collection --study $STUDY
 ```
 
-`audit`、`confirm`、`sealed-schedule` 只读文件，不运行模拟器。`collect` 真实重放，只在 Dot 上执行。
+`audit`、`confirm`、`sealed-schedule` 只读文件，不运行模拟器。`collect` 真实重放，只在 Dot 上执行。`audit --output 文件` 写出完整诊断，每个计划局一行，含重复、失败和未决。
 
 ### 分母来自冻结协议
 
@@ -59,16 +59,43 @@ python tools/referee_export.py confirm runs/g-collection
 | `recorded` | 录制与计划一致，尚未严格重放 | 是 |
 | `refused` | 严格重放拒绝，附原因 | 是 |
 | `missing`、`failed` | 没有录制，或只有失败记录 | 是 |
-| `invalid` | 文件损坏，或种子、族、来源、控制器、build、开局与计划不符，或不是自然父局 | 是 |
-| `repeated` | 与另一计划局是同一场 | 是 |
+| `invalid` | 任一归档文件缺失或损坏，或[逐局身份](#逐局身份)与计划不符，或不是自然父局，或记录的终局与重放不同 | 是 |
+| `repeated` | 与另一计划局每一步的命令、收据和状态都相同，或是同一份录制 | 是 |
+| `conflict` | 过程不同却到达同一最终世界，或同一开局出现在两个族 | 是 |
 | `outside` | 冻结的场景本身不是公开陆图双人局，例如 2v2 | 否，单独计数 |
 
 - 赛程或结果文件与协议不符、分区未录完、出现计划外的对局目录，也阻止正式资格。
 - 未决局照常收录并计数，不因结果被剔除。镜像局不增加开局族，分叉局不收。
-- `--partial` 可用现有对局导出子集供诊断。账本会写明缺口，**永远不具备正式资格**。
+- **重复和冲突的对局全部留在分母里，双方都不进包**，不保留其中一局，也不增加族或权重。每行的 `twins` 指出与哪一局重复，`counts` 的 `recorded` 和 `histories` 分别是录制数和真正不同的历史数。
+- 出现重复时应另立计划，事先选定确实不同的控制器或时间窗口，也可以只固定一个已知对手。不要看过结果再挑种子或删对手。
+- `--partial` 可用现有对局导出子集供诊断。没有任何可用对局时拒绝（`no_usable_game`）。账本会写明缺口，**永远不具备正式资格**。
 - `--fixture` 只收合成研究，同样没有正式资格。
 
-产出目录含 `protocol.json.gz`、`ledger.json`、`request.json`、`package/`，以及可选的 `sealed-schedule.json`。`confirm` 和模型端不采信账本自己的结论，每次都从协议重新推导赛程，再与包清单逐局核对。它能查出删行、重复、改分区和换包；协议、账本和包被一起伪造时查不出来。
+### 逐局身份
+
+计划局与录制比较的是**引擎实际采用的完整配置**，不只是场景里写明的字段：默认资源、时代、人口上限、文明、出生距离、旋转、时限、决策间隔、规则、开局表、种子、镜像、双方控制器、周期、来源和 build。
+
+- 省略默认值与明写同一默认值等价，例如 `stock` 不写和写成 `[200, 200, 100, 150]`。其他取值一律是另一个任务，原因会列出不同的字段，如 `config.stock`。
+- 默认值登记在 [`tasks.py`](../training/referee_data/tasks.py)。`collect` 在重放前让固定引擎自己展开全部计划配置，不一致就拒绝（`engine_defaults_differ`）。
+
+### 证明能说明什么
+
+产出目录含 `protocol.json.gz`、`ledger.json`、`request.json`、`package/`，以及可选的 `sealed-schedule.json`。账本只是陈述，不是证据，`confirm` 每次重新核对：
+
+| 核对内容 | 只有采集目录 | 加上 `--study` |
+|---|---|---|
+| 从协议重新推导赛程，逐行比对账本 | 是 | 是 |
+| 请求与 `verified` 各行一致 | 是 | 是 |
+| 包内四个文件的摘要和每一行，终局按标签证据重算 | 是 | 是 |
+| 每局的 `summary`、`recording`、`evidence` 完整可读，配置、轨迹、终局与账本一致 | **否** | 是 |
+| 分区赛程、结果文件和各头计数与账本一致 | **否** | 是 |
+
+- 不给 `--study` 时结论带有 `sources-not-read`，不具备正式资格。
+- `--study` 可以是原目录，也可以是同名的完整副本，须含 `protocol.json.gz` 和 `reference/` 下的 `train`、`dev`、`calibration`。不需要也不应复制 `test`。
+- `confirm` 不重放，只核对录制与重放结果是否一致。重放由 `collect` 完成。
+- **协议、录制、账本和包被一起伪造时查不出来。**
+- 报告里的 `proof` 由协议、账本和封存日程的内容摘要组成，与路径无关。模型、选择、授权和最终报告都绑定它。
+- 旧版（v1）采集目录会被拒绝，需要重新采集。已有录制可以直接再用。
 
 ### 分批与恢复
 
@@ -83,13 +110,21 @@ python tools/referee_export.py confirm runs/g-collection
 
 原 π/V/Q 的 `test` 用的是未见对手，G 对没学过的控制器一律拒答，所以两者不能共用。
 
-`sealed-schedule` 在拟合前选定 G 的域内测试：**已见控制器，全新开局族**，与该数据根下所有已登记的开局不重叠。文件另列原 `test` 的控制器和开局族，只用于检查 G 是否拒答，不计入 G 的成绩。这一步不录制，也不打开任何对局。
+`sealed-schedule` 在拟合前选定 G 的域内测试：**已见控制器，全新开局族**，与该数据根下所有已登记的开局不重叠。`jobs` 为每局保存任务摘要、完整任务（镜像、席位、双方）和应有的[逐局身份](#逐局身份)。换日程就是另一个研究，旧模型、选择和授权都不能沿用。旧版（v1）日程没有逐局身份，会被拒绝，须重新生成。文件另列原 `test` 的控制器和开局族，只用于检查 G 是否拒答，不计入 G 的成绩。这一步不录制，也不打开任何对局。
 
 以后真正做封存评估时：
 
-1. 模型端 `compare` 冻结选择后，由可信宿主录制日程中的对局，并给出 `{任务摘要: {"recording": 路径, "sha256": 快照摘要}}`。本仓库还没有封存录制命令。
-2. `sealed-request STUDY --sealed-schedule FILE --recordings MAP.json --registry ROOT --output REQUEST.json` 生成封存请求。少一局、多一局或带其他字段都拒绝。请求只含路径、摘要和族。
-3. 之后按[封存包](#封存包)授权和导出。授权的对局必须与冻结日程完全一致。
+1. 模型端 `compare` 冻结选择后，由可信宿主录制日程中的对局。**本仓库没有封存录制命令**，与宿主的交接见下。
+2. `sealed-request STUDY --sealed-schedule FILE --recordings MAP.json --registry ROOT --output REQUEST.json` 生成封存请求。缺局、多局、重复，或声明的身份不属于该任务，都拒绝。此步不接触录制文件，也不检查它是否存在。
+3. 之后按[封存包](#封存包)授权和导出。授权后，导出进程才打开录制，逐局核对真实配置是否就是所声明的任务，不符即拒绝（`sealed_identity_mismatch`）。
+
+**宿主交接：** 宿主在固定引擎和同一 build 上，用冻结研究的对手池、`period`、`book` 和 `rules`，对每个 `jobs[i].job` 执行 `training.loop.games.play(pool, job, period=…, book=…, rules=…)`，保存 `evidence.snapshot`，再写出：
+
+```json
+{"<任务摘要>": {"recording": "<绝对路径>", "sha256": "<快照摘要>", "identity": "<身份摘要>"}}
+```
+
+`sha256` 和 `identity` 由 `tasks.declaration(snapshot)` 给出，须取自该局实际的快照，不能从日程抄写。宿主不得透露终局。
 
 封存局不进缓存，也不在 `audit`、`collect` 的读取范围内。
 
@@ -183,7 +218,7 @@ python tools/referee_export.py confirm runs/g-collection
 
 - 请求加上 `"seal": "<登记处 id>"` 即为封存请求，其中只能有 `test` 族。
 - `fixture: true` 的公开小场景可直接导出封存包，用于检验流程。
-- **真实封存局须先有授权。** 用 `--registry` 指定登记处，它必须已把这批录制授权给一个冻结的选择，且录制清单完全一致。否则在打开录制之前返回 `sealed_test_partition`。
+- **真实封存局须先有授权。** 请求须带冻结日程 `schedule`，每项注明 `task`。用 `--registry` 指定登记处，它必须已把这批录制授权给一个冻结的选择，且录制、任务和日程完全一致。没有日程的旧授权不能使用（`older_receipt_without_frozen_schedule`）。否则在打开录制之前返回 `sealed_test_partition`。
 - 封存包的导出报告不含终局和事件。发布后 `verify` 拒绝读取其内容。
 
 登记处（[`registry.py`](../training/referee_data/registry.py)）是独立于结果目录的持久文件夹，保存授权、占用和最终结果，只增不改：
@@ -225,7 +260,29 @@ python tools/referee_export.py pilot --engine ../AOE2_sim-evidence --output runs
 AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim python -B -m unittest -v tests.test_referee_collection_engine
 ```
 
-任选其一，共 13 项。它用真实的参考阶段录制 24 局四分钟公开对局，中途停一次再续录，然后分批采集并在第一批后停下、续跑。检查内容：分批与一次性导出逐字节相同，重复采集不再重放，研究目录逐文件不变，删掉一局后拒绝。对局都会到时结束，**只证明流程，不提供训练标签**。
+任选其一，共 39 项。它真实录制两个公开研究的四分钟对局，两者的计划都在录制前写定：
+
+| 研究 | 计划 | 应有结果 |
+|---|---|---|
+| `single` | 只固定一个已知对手 `pressure`，12 局 | 完整成包 |
+| `repeated` | 原试点原样保留，`pressure` 和 `economy` 各 12 局 | 24 局录制只有 12 种历史，全部标为重复，整套和 `--partial` 都拒绝。诊断写入 `repeated-diagnosis.json` |
+
+`single` 会中途停一次再续录，然后分批采集，在第一批后停下、续跑。检查内容：
+
+- 分批与一次性导出的四个文件逐字节相同，重复采集不再重放且证明相同，研究目录逐文件不变。
+- 同种子、同控制器但开局资源为 `[740, 320, 200, 100]` 的真实录制被拒绝，明写默认资源的真实录制被接受。
+- 改终局、改请求摘要、截断帧文件、删除任一归档文件，都不能通过 `confirm`。
+- 封存日程的重复、错任务、互换和缺局都被拒绝。只用公开元数据，不录制封存局。
+
+再用模型端核对绑定，共 14 项，不训练，也不需要 PyTorch：
+
+```sh
+python -m tools.referee_value handoff runs/referee-pilot --output runs/referee-pilot-handoff
+```
+
+它确认换一份合法日程就是另一个研究、授权前不能导出、拒绝不占用封存局。其中的选择是替身，登记处是临时的。
+
+对局都会到时结束，**只证明流程，不提供训练标签**。
 
 轻量检查不需要引擎：
 

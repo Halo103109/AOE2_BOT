@@ -10,26 +10,35 @@ from collections import Counter
 
 import numpy as np
 
-from training.loop.protocol import require
-from training.referee_data import collection
+from training.loop.protocol import digest, require
+from training.referee_data import collection, tasks
 
 from .contract import HORIZONS, OPEN, SEALED, window
 
 
-def bind(folder, manifest):
-    """The checked collection behind exactly this package."""
-    ledger = collection.confirm(folder)
+def bind(folder, manifest, sources=None):
+    """The checked collection behind exactly this package. `sources` is the recorded study folder or its copy."""
+    ledger = collection.confirm(folder, sources)
     require(ledger['package'] == manifest.id, 'collection of another package')
     return ledger
 
 
-def check_sealed(ledger, games):
-    """The declared sealed games are all of those frozen in advance, not a choice made afterwards."""
+def check_sealed(ledger, schedule):
+    """The schedule that a sealed request carries is the one frozen before the fit, game by game."""
     plan = ledger and ledger['sealed_schedule']
     require(plan, 'the frozen sealed schedule is needed, name the collection')
-    each = plan['games']//len(plan['families'])
-    require(Counter(f for f, _ in games) == dict.fromkeys(plan['families'], each),
-            'sealed games differ from the frozen schedule')
+    require(schedule is not None, 'the sealed request names no schedule')
+    require(digest(schedule) == digest(plan), 'sealed games differ from the frozen schedule')
+
+
+def check_exported(ledger, receipt, matches):
+    """A sealed package holds the authorized recording of every task. Reads its manifest records only."""
+    rows, task = tasks.scheduled(ledger['sealed_schedule']), dict(map(tuple, receipt['tasks']))
+    require(set(task.values()) == set(rows) and set(task) == {m['recording'] for m in matches}, 'sealed games differ '
+            'from the frozen schedule')
+    for m in matches:
+        job = rows[task[m['recording']]]['job']
+        require((m['family'], m['seed']) == (job['family'], job['seed']), 'sealed game of another task')
 
 
 def _windows(run):

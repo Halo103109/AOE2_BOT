@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from training.loop.protocol import digest, encode, sealed
 from training.loop.splits import partition
-from training.referee_data import acceptance, outcome, package, registry, replay, schema
+from training.referee_data import acceptance, outcome, package, registry, replay, schema, tasks
 from training.referee_data.measure import classes
 from training.referee_data.sampling import Tap
 
@@ -594,14 +594,63 @@ class ManifestTests(Folder):
         refuse('fixture and real', lambda m: m.update(purpose='fixture'))
 
 
+def schedule_of(*games):
+    """The frozen sealed schedule of these hand-written games, one task each."""
+    rows = []
+    for g in games:
+        m = g['match']
+        job = dict(seed=m['seed'], family=m['family'], salt=SALT, reverse=False)
+        rows.append(dict(task=digest(job), job=job, expected=dict(job)))
+    return dict(schema=tasks.SCHEDULE, salt=SALT, jobs=rows, games=len(rows))
+
+
 class SealTests(Folder):
     def pack_sealed(self, study, name='sealed', games=None, **meta):
         games = games or [game('t', family('test'), 'test')]
         return self.pack(games, name, seal=study.id, **meta)
 
     def request(self, m, **changes):
+        games = registry.games(m)
         return dict(dict(study=digest('study'), selection=digest('selection'), selected='linear-snapshot',
-                         package=digest('open'), synthetic=False, salt=SALT, games=registry.games(m)), **changes)
+                         package=digest('open'), synthetic=False, salt=SALT, games=games,
+                         tasks=sorted([r, digest(['task', r])] for _, r in games),
+                         proof={k: digest(k) for k in ('study', 'collection', 'schedule')}), **changes)
+
+    def test_a_real_receipt_names_the_frozen_proof_and_one_task_per_game(self):
+        study = registry.create(self.root/'registry')
+        m = dict(matches=[game('t', family('test'), 'test')['match'], game('u', family('test', 1), 'test')['match']])
+        good = self.request(m)
+        (a, x), (b, y) = good['tasks']
+        for change in (dict(proof=None), dict(tasks=None), dict(proof=dict(good['proof'], schedule=None)),
+                       dict(proof={k: v for k, v in good['proof'].items() if k != 'collection'}),
+                       dict(tasks=[[a, x]]), dict(tasks=[[a, x], [b, x]]), dict(tasks=[[a, x], ['0'*64, y]]),
+                       dict(synthetic=True)):
+            with self.assertRaisesRegex(ValueError, 'without its frozen schedule'):
+                study.authorize(**dict(good, **change))
+        self.assertFalse((study.root/'claims').exists())
+        receipt = study.authorize(**good)
+        for change in (dict(proof=dict(good['proof'], schedule=digest('another'))),
+                       dict(proof=dict(good['proof'], collection=digest('another'))), dict(tasks=[[a, y], [b, x]])):
+            with self.assertRaisesRegex(ValueError, 'already spent'):
+                study.authorize(**dict(good, **change))
+        self.assertEqual(study.issued(good['games']), receipt)
+
+    def test_an_older_receipt_opens_nothing_and_says_why(self):
+        study = registry.create(self.root/'registry')
+        one = game('t', family('test'), 'test')
+        old = {k: v for k, v in self.request(dict(matches=[one['match']])).items() if k not in ('proof', 'tasks')}
+        old.update(schema='aoe2.referee.holdout.v2', registry=study.id)
+        registry.publish(study._receipt_path(old), old)
+        study._claim({('recording', one['match']['recording'])}, digest(old))
+        before = {p: p.read_bytes() for p in study.root.rglob('*') if p.is_file()}
+        plan = schedule_of(one)
+        raw = dict(schema=replay.REQUEST, salt=SALT, fixture=False, seal=study.id, schedule=plan, items=[dict(
+            recording='absent.json', sha256=one['match']['recording'], family=one['match']['family'], task=plan['jobs'][0]['task'])])
+        report = replay.export('engine', raw, self.root/'out', base=self.root, registry=study.root)
+        self.assertEqual((report['status'], report['reason']), ('BLOCKED', 'older_receipt_without_frozen_schedule'))
+        with self.assertRaisesRegex(ValueError, 'already spent'):
+            study.authorize(**self.request(dict(matches=[one['match']])))
+        self.assertEqual({p: p.read_bytes() for p in study.root.rglob('*') if p.is_file()}, before)
 
     def test_open_and_sealed_games_never_share_a_package(self):
         study = registry.create(self.root/'registry')
@@ -690,9 +739,15 @@ class SealTests(Folder):
         one, two = game('t', family('test'), 'test'), game('u', family('test', 1), 'test')
 
         def raw(*games, **changes):
-            return dict(dict(schema=replay.REQUEST, salt=SALT, fixture=False, seal=study.id, items=[
-                dict(recording='absent.json', sha256=g['match']['recording'], family=g['match']['family'])
-                for g in games]), **changes)
+            plan = schedule_of(*games)
+            return dict(dict(schema=replay.REQUEST, salt=SALT, fixture=False, seal=study.id, schedule=plan, items=[
+                dict(recording=g['match']['recording']+'.json', sha256=g['match']['recording'],
+                     family=g['match']['family'], task=row['task']) for g, row in zip(games, plan['jobs'])]), **changes)
+
+        def planned(*games):
+            plan = schedule_of(*games)
+            return dict(proof=dict(study=digest('s'), collection=digest('c'), schedule=digest(plan)), tasks=sorted(
+                [g['match']['recording'], row['task']] for g, row in zip(games, plan['jobs'])))
 
         def worker(engine, job, *, timeout):
             return dict(summary=package.write(job['folder'], [one], **META, seal=job['request']['seal']))
@@ -704,7 +759,12 @@ class SealTests(Folder):
         closed = ('BLOCKED', 'sealed_test_partition', False)
         self.assertEqual(attempt(raw(one)), closed)
         self.assertEqual(attempt(raw(one), None), closed)
-        study.authorize(**self.request(dict(matches=[one['match']])))
+        study.authorize(**self.request(dict(matches=[one['match']]), **planned(one)))
+        # Without its schedule, or with another one for the same games, the request stays closed.
+        bare = raw(one)
+        bare.pop('schedule'), bare['items'][0].pop('task')
+        self.assertEqual(attempt(bare), closed)
+        self.assertEqual(attempt(raw(one, schedule=dict(schedule_of(one), seeds=[1]))), closed)
         self.assertEqual(attempt(raw(one, two)), closed)
         self.assertEqual(attempt(raw(two)), closed)
         self.assertEqual(attempt(raw(one, seal='0'*64)), closed)
@@ -712,7 +772,7 @@ class SealTests(Folder):
         self.assertEqual(attempt(raw(game('a', family('train'), 'train')))[1], 'open_family_in_sealed_request')
         self.assertEqual(attempt(raw(one)), ('EXPORTED', None, True))
         # A rehearsal receipt on invented data opens no real game.
-        study.authorize(**self.request(dict(matches=[two['match']]), synthetic=True))
+        study.authorize(**self.request(dict(matches=[two['match']]), synthetic=True, proof=None, tasks=None))
         shutil.rmtree(self.root/'out')
         self.assertEqual(attempt(raw(two)), closed)
 

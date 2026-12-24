@@ -1,19 +1,22 @@
 """Offline match referee: inspect a package, fit matched models, calibrate, judge, predict.
 
-    python -m tools.referee_value inspect PACKAGE --collection COLLECTION
-    python -m tools.referee_value fit PACKAGE --collection COLLECTION --plan PLAN --confirm-training
-    python -m tools.referee_value calibrate|compare PACKAGE --plan PLAN
+    python -m tools.referee_value inspect PACKAGE --collection COLLECTION --sources STUDY
+    python -m tools.referee_value fit PACKAGE --collection COLLECTION --sources STUDY --plan PLAN --confirm-training
+    python -m tools.referee_value calibrate|compare PACKAGE --collection COLLECTION --plan PLAN
     python -m tools.referee_value registry NEW_FOLDER
-    python -m tools.referee_value authorize PACKAGE --collection COLLECTION --plan PLAN --holdout SEALED_PACKAGE_OR_REQUEST
-    python -m tools.referee_value final PACKAGE --plan PLAN --holdout SEALED_PACKAGE
-    python -m tools.referee_value predict PACKAGE --plan PLAN [--input OTHER] --split dev --output FILE
-    python -m tools.referee_value handoff EXPORT_ACCEPTANCE_FOLDER --output NEW_FOLDER
+    python -m tools.referee_value authorize PACKAGE --collection COLLECTION --sources STUDY --plan PLAN
+                                          --holdout SEALED_REQUEST
+    python -m tools.referee_value final PACKAGE --collection COLLECTION --plan PLAN --holdout SEALED_PACKAGE
+    python -m tools.referee_value predict PACKAGE --collection COLLECTION --plan PLAN [--input OTHER] --split dev
+                                          --output FILE
+    python -m tools.referee_value handoff EXPORT_ACCEPTANCE_OR_PILOT_FOLDER --output NEW_FOLDER
     python -m tools.referee_value fixture FOLDER
     python -m tools.referee_value acceptance FOLDER --confirm-training
 
 inspect, registry, handoff and fixture need no PyTorch. fit and acceptance run an optimizer and
 refuse to start without --confirm-training. authorize spends the sealed games on the frozen
-selection for good and reads metadata only. Only final opens them. Public test packages need
+selection for good and reads metadata only. Only final opens them. Every formal stage names the
+collection, because models are bound to it and to its sealed schedule. Public test packages need
 --synthetic, which formal data refuses.
 """
 from __future__ import annotations
@@ -124,8 +127,10 @@ def main(argv=None):
     p.add_argument('--out', type=Path, help='result folder, default DATA_ROOT/training/referee-value')
     p.add_argument('--registry', type=Path, help='study registry, default DATA_ROOT/training/referee-registry')
     p.add_argument('--collection', type=Path, help='folder of referee_export.py collect that holds this package. '
-                   'A formal fit needs it')
-    p.add_argument('--holdout', type=Path, help='sealed package, or for authorize also its export request')
+                   'Every formal stage needs it')
+    p.add_argument('--sources', type=Path, help='recorded study folder behind the collection, or a complete copy. '
+                   'Its files are read again. inspect, fit and authorize need it')
+    p.add_argument('--holdout', type=Path, help='sealed package for final, sealed export request for authorize')
     p.add_argument('--synthetic', action='store_true', help='read a public test package, never formal data')
     p.add_argument('--input', type=Path, help='predict this package with the models fitted on the first one')
     p.add_argument('--split', choices=contract.OPEN, default='dev')
@@ -144,7 +149,8 @@ def main(argv=None):
         emit(dict(registry=made.id, root=str(made.root)))
         return 0
     if a.stage == 'handoff':
-        result = handoff.run(a.folder, a.output)
+        # A pilot leaves a whole collection, an export acceptance leaves single packages.
+        result = (handoff.collection if (a.folder/'collected').is_dir() else handoff.run)(a.folder, a.output)
         emit(result)
         return 0 if result['ok'] else 1
     if a.stage == 'fixture':
@@ -159,7 +165,8 @@ def main(argv=None):
         return 0 if result['ok'] else 1
     root = run_path(str(PROJECT/'tools'/'project_data.py'))['data_root']()/'training'
     run = study.Study(a.folder, study.load_plan(a.plan), a.out or root/'referee-value', synthetic=a.synthetic,
-                      registry=a.registry or root/'referee-registry', collection=a.collection)
+                      registry=a.registry or root/'referee-registry', collection=a.collection,
+                      sources=a.sources)
     if a.stage == 'inspect':
         report = run.describe()
         emit(report)

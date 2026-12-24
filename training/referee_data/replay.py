@@ -18,7 +18,7 @@ from training.loop.protocol import digest, encode, fingerprint, require, unseal
 from training.loop.sim_evidence import Refused, need
 from training.loop.splits import RESERVED_SEEDS, partition
 
-from . import package, registry as studies, schema
+from . import package, registry as studies, schema, tasks
 from .outcome import ending, outcomes
 from .sampling import Tap
 
@@ -37,14 +37,18 @@ def request(raw, base):
     """The trusted host names each recording, its digest and its family.
 
     A request is open or sealed as a whole. 'seal' is the id of the study registry that guards test games.
+    Real sealed games also carry their frozen 'schedule', and each item names its task in it.
     """
-    need(type(raw) is dict and set(raw)-{'seal'} == {'schema', 'salt', 'fixture', 'items'} and raw['schema'] == REQUEST
+    need(type(raw) is dict and set(raw)-{'seal', 'schedule'} == {'schema', 'salt', 'fixture', 'items'}
+         and raw['schema'] == REQUEST
          and fingerprint(raw.get('seal', '0'*64)) and bridge._nonempty(raw['salt'])
          and type(raw['fixture']) is bool, 'invalid_host_request')
     need(type(raw['items']) is list and 1 <= len(raw['items']) <= MAX_ITEMS, 'invalid_host_request')
-    items = []
+    plan = raw.get('schedule')
+    need('schedule' not in raw or ('seal' in raw and not raw['fixture'] and type(plan) is dict), 'invalid_host_request')
+    items, known = [], ITEM if plan is None else ITEM | {'task'}
     for item in raw['items']:
-        need(type(item) is dict and set(item) == ITEM and bridge._nonempty(item['family'])
+        need(type(item) is dict and set(item) == known and bridge._nonempty(item['family'])
              and bridge._nonempty(item['recording']) and fingerprint(item['sha256']), 'invalid_host_item')
         # Decided from the declaration alone. A sealed recording is never opened, hashed or listed.
         hidden = partition(item['family'], raw['salt']) == schema.SEALED
@@ -52,12 +56,23 @@ def request(raw, base):
         need(hidden or 'seal' not in raw, 'open_family_in_sealed_request')
         items.append(dict(item, recording=str((Path(base)/item['recording']).absolute())))
     need(len({i['sha256'] for i in items}) == len(items), 'duplicate_recording')
-    return dict(raw, items=items, seal=raw.get('seal'))
+    if plan is not None:
+        try:
+            tasks.assigned(items, plan)
+        except (KeyError, TypeError) as exc:
+            raise Refused('invalid_sealed_schedule') from exc
+        need(plan['salt'] == raw['salt'], 'sealed_task_mismatch', 'MISMATCH')
+    return dict(raw, items=items, seal=raw.get('seal'), schedule=plan)
 
 
 def declared(body):
     """Family and recording of each game, as in the manifest that the export would write."""
     return sorted([i['family'], i['sha256']] for i in body['items'])
+
+
+def assignments(body):
+    """[recording, task] of each sealed game, or None for a request without a schedule."""
+    return None if body['schedule'] is None else sorted([i['sha256'], i['task']] for i in body['items'])
 
 
 def authorized(body, registry):
@@ -67,7 +82,10 @@ def authorized(body, registry):
     need(registry is not None, 'sealed_test_partition', 'BLOCKED')
     try:
         study = studies.Registry(registry)
-        ok = study.id == body['seal'] and study.covers(body['salt'], declared(body))
+        ok = study.id == body['seal'] and study.covers(
+            body['salt'], declared(body), assignments(body), body['schedule'] and digest(body['schedule']))
+    except studies.Older as exc:
+        raise Refused('older_receipt_without_frozen_schedule', 'BLOCKED') from exc
     except (OSError, ValueError, KeyError) as exc:
         raise Refused('invalid_study_registry', 'BLOCKED') from exc
     need(ok, 'sealed_test_partition', 'BLOCKED')
@@ -247,12 +265,22 @@ def described(contexts, build):
         controller=dict(runner=VERSION, versions=[dict(version=v, type=t) for v, t in sorted(seen.items())]))
 
 
+def _is_planned(snapshot, wanted):
+    """After the authorization, the real recording must be exactly the task it was declared for."""
+    try:
+        tasks.check(snapshot['body'], wanted)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise Refused('sealed_identity_mismatch: '+str(exc)[:200], 'MISMATCH') from exc
+
+
 def _export(body, folder):
     build = identities()
-    results = []
+    results, planned = [], tasks.scheduled(body['schedule']) if body['schedule'] else {}
     for index, item in enumerate(body['items']):
         try:
             snapshot = load(item['recording'], item['sha256'])
+            if planned:
+                _is_planned(snapshot, planned[item['task']]['expected'])
             results.append(extract(snapshot, family=item['family'], salt=body['salt'], engine=build,
                                    fixture=body['fixture']))
         except Refused as exc:
@@ -273,6 +301,9 @@ def _worker():
         elif job['task'] == 'measure':
             from . import batches
             reply = dict(ok=batches.replay_batch(job))
+        elif job['task'] == 'configs':
+            identities()
+            reply = dict(ok=tasks.engine_forms(job['games'], job['book']))
         elif job['task'] == 'pilot':
             from . import pilot
             reply = dict(ok=pilot.record(Path(job['folder']), identities()))

@@ -62,8 +62,10 @@ G 同时看到双方状态，只用于离线评估。它不接奖励、Q、在�
 封存局在单独的包里，从训练到比较都不打开。流程见[封存包](referee-export-v1.md#封存包)：
 
 1. `compare` 冻结选择，记下全部校准后模型的摘要。此后模型文件有变动即拒绝。
-2. `authorize` 把指定的封存局永久绑定到这个选择。它只读清单或导出请求。正式数据须先通过开发集门槛。
+2. `authorize` 把指定的封存局永久绑定到这个选择。它只读导出请求。正式数据须先通过开发集门槛，请求中的日程须与拟合前冻结的那份逐局相同。
 3. `final` 核对授权后才打开封存包，并把结果写入登记处。
+
+**研究编号、模型、选择、授权和最终报告都含同一个 `proof`**，即[开放采集的证明](referee-export-v1.md#证明能说明什么)加上[封存日程](referee-export-v1.md#g-自己的封存日程)的摘要。同一个开放包换一份日程，编号就会改变，已有模型和选择不能沿用。因此正式数据的每个阶段都要给出 `--collection`。没有记录 `proof` 的旧模型、旧选择和旧授权会报 `older …`，须重新拟合，不会自动补上。
 
 重复执行 `final` 会直接返回登记处里的结果，不再读封存数据，换结果目录也一样。别的选择在任何目录下都会被拒绝。登记处不能放在结果目录内。
 
@@ -80,7 +82,7 @@ AOE2_REFEREE_TRAINING_TESTS=1 python -m unittest tests.test_referee_value_model
 
 第二条包含真实优化器运行，核对重复训练一致、中断恢复一致、损失下降、校准不变差、最终评估不改选择、复制结果目录不能换选择重评，未见策略全部拒答时不给分数，以及拒答开局族的极端数值不改变任何权重。也可单独运行 `python -m tools.referee_value acceptance 新目录 --confirm-training`，`"ok": true` 为通过，它不含最后一项。
 
-再核对真实导出能否交接。此步只读文件，不训练，也不需要 PyTorch：
+再核对真实导出能否交接。此步只读文件，不训练，也不需要 PyTorch。`handoff` 也接受[试点](referee-export-v1.md#整套采集的试点)的输出目录，用来核对日程绑定：
 
 ```bash
 python tools/referee_export.py accept --engine ../AOE2_sim-evidence --output runs/referee-accept --long
@@ -91,20 +93,20 @@ python -m tools.referee_value handoff runs/referee-accept --output runs/referee-
 
 拿到足量真实数据包后：
 
-1. 运行 `python -m tools.referee_value inspect PACKAGE --collection COLLECTION`。此步不训练，列出覆盖、趋势字段、`holds` 和[正式准备报告](#正式拟合前的准备报告)。`COLLECTION` 是[整套采集](referee-export-v1.md#整套赛程采集)的目录，`PACKAGE` 是其中的 `package/`。
+1. 运行 `python -m tools.referee_value inspect PACKAGE --collection COLLECTION --sources STUDY`。此步不训练，列出覆盖、趋势字段、`holds` 和[正式准备报告](#正式拟合前的准备报告)。`COLLECTION` 是[整套采集](referee-export-v1.md#整套赛程采集)的目录，`PACKAGE` 是其中的 `package/`，`STUDY` 是原研究目录或其完整副本。`inspect`、`fit`、`authorize` 会重读全部录制文件，不给 `--sources` 就不具备正式资格。
 2. 核对 [plan-v2.json](../training/referee_value/plan-v2.json)。`analysis` 指定分组用的增长和军势字段，默认为 300 秒资产变化和 60 秒军队存活价值变化。需要改动时另存一份，并在查看任何模型结果前冻结。
 3. 再次运行 `inspect --plan PLAN`，直到 `formal.ready` 为真。
 4. 依次执行：
 
 ```bash
-python -m tools.referee_value fit PACKAGE --collection COLLECTION --plan PLAN --confirm-training
-python -m tools.referee_value calibrate PACKAGE --plan PLAN
-python -m tools.referee_value compare PACKAGE --plan PLAN
+python -m tools.referee_value fit PACKAGE --collection COLLECTION --sources STUDY --plan PLAN --confirm-training
+python -m tools.referee_value calibrate PACKAGE --collection COLLECTION --plan PLAN
+python -m tools.referee_value compare PACKAGE --collection COLLECTION --plan PLAN
 python -m tools.referee_value registry REGISTRY    # 只建一次，长期保留
-python -m tools.referee_value authorize PACKAGE --collection COLLECTION --plan PLAN --registry REGISTRY --holdout REQUEST.json
+python -m tools.referee_value authorize PACKAGE --collection COLLECTION --sources STUDY --plan PLAN --registry REGISTRY --holdout REQUEST.json
 python tools/referee_export.py export --engine ENGINE --request REQUEST.json --output SEALED_PACKAGE --registry REGISTRY
-python -m tools.referee_value final PACKAGE --plan PLAN --registry REGISTRY --holdout SEALED_PACKAGE
-python -m tools.referee_value predict PACKAGE --plan PLAN --input OTHER --split dev --output 预测.json.gz
+python -m tools.referee_value final PACKAGE --collection COLLECTION --plan PLAN --registry REGISTRY --holdout SEALED_PACKAGE
+python -m tools.referee_value predict PACKAGE --collection COLLECTION --plan PLAN --input OTHER --split dev --output 预测.json.gz
 ```
 
 默认结果目录为数据根目录下的 `training/referee-value`，可用 `--out` 指定。登记处默认为同级的 `training/referee-registry`。中断后重跑 `fit` 会从最近检查点继续。计划、数据包、模块源码或 PyTorch 版本变化后，旧检查点不能续用。
@@ -115,7 +117,7 @@ python -m tools.referee_value predict PACKAGE --plan PLAN --input OTHER --split 
 
 | 原因 | 含义 |
 | --- | --- |
-| `no-collection-proof`、`collection/…` | 没有给出采集目录，或冻结赛程不完整 |
+| `no-collection-proof`、`collection/…` | 没有给出采集目录，或冻结赛程不完整。`collection/sources-not-read` 表示没有重读录制文件 |
 | `too-few-supported-openings/dev` 等 | 任一开放分区的有效开局族、作答比例或未决率不达标。dev 和 calibration 的缺口在这里不再只是警告 |
 | `no-frozen-sealed-schedule`、`too-few-planned-openings/test` | 没有预先冻结 G 的封存日程，或族数不够 |
 
@@ -139,6 +141,8 @@ python -m tools.referee_value predict PACKAGE --plan PLAN --input OTHER --split 
 - `true`：实际参与拟合的帧里有自然平局。
 - `false`：没有，平局概率不可作为依据。只出现在被拒答开局族里的平局不算。
 - `null`：旧模型没有记录这一项，按未知处理。
+
+`proof_bound` 说明模型是否绑定了冻结的采集证明：`true` 为已绑定，`false` 为公开测试数据等没有证明的模型，`null` 为没有记录这一项的旧模型。
 
 ## 已知限制
 

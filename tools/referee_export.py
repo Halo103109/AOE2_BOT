@@ -1,11 +1,11 @@
 """Export replay-checked referee data (aoe2.referee.v1). Never trains, never feeds a player.
 
     python tools/referee_export.py verify PACKAGE [PACKAGE ...]
-    python tools/referee_export.py audit STUDY [--cache CACHE] [--fixture]
+    python tools/referee_export.py audit STUDY [--cache CACHE] [--fixture] [--output NEW_FILE]
     python tools/referee_export.py sealed-schedule STUDY --output NEW_FILE [--families N]
     python tools/referee_export.py collect STUDY --engine ENGINE --cache CACHE --output NEW_DIRECTORY
                                    [--sealed-schedule FILE] [--partial]
-    python tools/referee_export.py confirm COLLECTION
+    python tools/referee_export.py confirm COLLECTION [--study STUDY]
     python tools/referee_export.py export --engine ENGINE --request REQUEST.json --output NEW_DIRECTORY
                                    [--registry ROOT | --cache CACHE]
     python tools/referee_export.py sealed-request STUDY --sealed-schedule FILE --recordings MAP.json
@@ -34,13 +34,24 @@ CODES = dict(EXPORTED=0, VERIFIED=0, PASSED=0, COMPLETE=0, WRITTEN=0, FAILED=1, 
              BLOCKED=3, INCOMPLETE=3)
 
 
+ADVICE = dict(
+    repeated='The planned opponents or seats played one identical game. Plan another study whose controllers or '
+             'window really differ, or name one known opponent in advance. No game of this plan may be dropped.',
+    conflict='Different histories met in one final world or opening. Keep both recordings and inspect them. '
+             'Neither may stand for the other.',
+    invalid='The stored files do not show the planned game. The reason names what differs.',
+    missing='Continue the reference stage of the study.', failed='Read the failure record, then continue the study.',
+    refused='The strict replay refused the recording. It is tried again by the next collect.')
+
+
 def _brief(ledger):
     """The ledger without its rows. Those of planned games that are not usable are listed."""
-    bad = [r for r in ledger['rows'] if r['state'] in ('missing', 'failed', 'invalid', 'repeated', 'refused')]
+    bad = [r for r in ledger['rows'] if r['state'] in ADVICE]
     return dict({k: v for k, v in ledger.items() if k not in ('rows', 'sealed_schedule')},
                 status='INCOMPLETE' if ledger['holds'] else 'COMPLETE',
-                problems=[{k: r[k] for k in ('split', 'family', 'opponent', 'reverse', 'key', 'state', 'reason')}
-                          for r in bad])
+                problems=[{k: r[k] for k in ('split', 'family', 'opponent', 'reverse', 'key', 'state', 'reason', 'twins')}
+                          for r in bad],
+                advice={s: ADVICE[s] for s in sorted({r['state'] for r in bad})})
 
 
 def _progress(row):
@@ -56,10 +67,12 @@ def _new(path):
 def study_command(args):
     """Commands about one frozen study or its collection."""
     if args.command == 'audit':
-        return _brief(collection.audit(args.study, cache=args.cache and batches.Cache(args.cache),
-                                       fixture=args.fixture))
+        ledger = collection.audit(args.study, cache=args.cache and batches.Cache(args.cache), fixture=args.fixture)
+        if args.output is not None:
+            save(_new(args.output), ledger)     # every planned game, usable or not
+        return _brief(ledger)
     if args.command == 'confirm':
-        return _brief(collection.confirm(args.study))
+        return _brief(collection.confirm(args.study, args.recorded))
     if args.command == 'sealed-schedule':
         plan = collection.plan_sealed(args.study, args.families)
         sha256 = save(_new(args.output), plan)
@@ -92,6 +105,11 @@ def main(argv=None):
             c.add_argument('--fixture', action='store_true', help='a synthetic study, never formal data')
         if name in ('sealed-request', 'collect'):
             c.add_argument('--sealed-schedule', type=Path, required=name == 'sealed-request')
+        if name == 'audit':
+            c.add_argument('--output', type=Path, help='new file for the full diagnosis with one row per planned game')
+        if name == 'confirm':
+            c.add_argument('--study', dest='recorded', type=Path,
+                           help='recorded study folder or a complete copy, to read all its files again')
         if name in ('sealed-schedule', 'sealed-request'):
             c.add_argument('--output', required=True, type=Path, help='new file, never replaced')
         if name == 'sealed-schedule':
@@ -99,7 +117,7 @@ def main(argv=None):
         if name == 'sealed-request':
             c.add_argument('--registry', required=True, type=Path)
             c.add_argument('--recordings', required=True, type=Path,
-                           help='{job digest: {recording, sha256}} from the host that recorded the sealed games')
+                           help='{task: {recording, sha256, identity}} from the host that recorded the sealed games')
         if name == 'collect':
             c.add_argument('--partial', action='store_true', help='diagnose what exists, never qualifies')
     for name in ('export', 'accept', 'pilot', 'collect'):

@@ -1,7 +1,9 @@
 """One frozen experiment: matched fits, calibration, development comparison, sealed final.
 
 Stages publish immutable files under OUT/<study id>. The study id covers the
-package, plan and source code. PyTorch is imported only by stages that need it.
+package, plan, source code and the frozen proof: the complete open collection and
+the sealed schedule chosen with it. Models, selection, receipt and final report name
+the same proof. PyTorch is imported only by stages that need it.
 
 The sealed games live in their own package. No stage before `final` opens it, and `final` needs a
 receipt that `authorize` wrote into the study registry, which is separate from OUT.
@@ -21,6 +23,7 @@ from . import contract, evaluate, inputs, readiness, store
 from .contract import OPEN, SEALED
 
 PLAN = 'aoe2.referee.plan.v2'
+COMPARE, FINAL = 'aoe2.referee.compare.v3', 'aoe2.referee.final.v3'
 DEFAULT = Path(__file__).with_name('plan-v2.json')
 VARIANTS = tuple(product(('linear', 'shared'), inputs.VIEWS))
 KEYS = {'schema', 'seeds', 'epochs', 'batch', 'width', 'lr', 'weight_decay', 'norm', 'every', 'device',
@@ -79,14 +82,15 @@ def unsupported(split, support, plan):
 
 class Study:
     """synthetic=True is the separate entry for public test packages. Its gate can never pass."""
-    def __init__(self, package, plan, out, *, synthetic=False, registry=None, collection=None):
+    def __init__(self, package, plan, out, *, synthetic=False, registry=None, collection=None, sources=None):
         self.package, self.plan, self.out = Path(package), check_plan(plan), Path(out)
         self.manifest = contract.manifest(package, synthetic=synthetic)
         require(self.manifest.seal is None, 'sealed package: name it with --holdout')
         # What proves that the package is the whole planned schedule. A formal fit needs it.
-        self.collection = None if collection is None else readiness.bind(collection, self.manifest)
+        self.collection = None if collection is None else readiness.bind(collection, self.manifest, sources)
+        self.proof = self.collection and self.collection['proof']
         self.fields = contract.Fields(*(tuple(plan['context'][k]) for k in ('shared', 'own')))
-        self.id = digest(dict(package=self.manifest.id, plan=plan, code=store.code_id()))
+        self.id = digest(dict(package=self.manifest.id, plan=plan, code=store.code_id(), proof=self.proof))
         self.root = self.out/self.id
         self._registry = registry
         self._data = self._train = self._bound = None
@@ -146,7 +150,7 @@ class Study:
 
     def _binding(self, train):
         return dict(package=self.manifest.id, data=contract.content_id(train), code=store.code_id(),
-                    study=self.id, identity=self.manifest.identity(), synthetic=self.manifest.synthetic,
+                    study=self.id, proof=self.proof, identity=self.manifest.identity(), synthetic=self.manifest.synthetic,
                     fields=dict(shared=list(self.fields.shared), own=list(self.fields.own)),
                     coverage=dict(self.coverage()['splits']['train'], fitted=evaluate.fitted(train)))
 
@@ -165,7 +169,7 @@ class Study:
         # Known before any fit, so an unanswerable dev or calibration split need not cost a training run.
         warnings += [r for s in ('dev', 'calibration') if s in support for r in unsupported(s, support[s], self.plan)]
         report = dict(holds=reasons, coverage=self.coverage(), support=support)
-        return dict(study=self.id, package=self.manifest.id, synthetic=self.manifest.synthetic,
+        return dict(study=self.id, proof=self.proof, package=self.manifest.id, synthetic=self.manifest.synthetic,
                     **report, warnings=warnings, formal=readiness.describe(self, report),
                     snapshot_features=[n for n in self.manifest.names if contract.window(n) is None],
                     trend_features=[n for n in self.manifest.names if contract.window(n) is not None],
@@ -184,7 +188,8 @@ class Study:
             reasons = self.describe()['formal']['reasons']
         require(not reasons, 'fit held: '+', '.join(reasons))
         from .learner import fit
-        store.write(self.root/'plan.json.gz', dict(plan=self.plan, package=self.manifest.id, code=store.code_id()))
+        store.write(self.root/'plan.json.gz', dict(plan=self.plan, package=self.manifest.id, code=store.code_id(),
+                                                    proof=self.proof))
         bound = self.binding(train)
         for (architecture, view), seed in product(VARIANTS, self.plan['seeds']):
             folder = self._folder(architecture, view, seed)
@@ -202,7 +207,10 @@ class Study:
             require(first.setdefault((architecture, seed), start) == start, 'views had unequal budgets or starts')
 
     def _artifacts(self, architecture, view, file):
+        # The study id depends on the proof, so without it no stage would find or judge the right models.
+        require(self.manifest.synthetic or self.proof, 'formal stages need the collection behind this package')
         out = [store.read(self._folder(architecture, view, s)/file) for s in self.plan['seeds']]
+        require(all('proof' in a['binding'] for a in out), 'older model without a frozen proof, fit it again')
         bound = self.binding(self.training()[0])
         require(all(a['binding'] == bound and (a['architecture'], a['view'], a['seed']) == (architecture, view, s)
                     and a['trained']['epochs'] == self.plan['epochs'] for a, s in zip(out, self.plan['seeds'])),
@@ -300,7 +308,7 @@ class Study:
             # The simpler model stays unless the network beats it on the same view.
             v = view['shared']
             chosen = name('shared', v) if wins(name('shared', v), name('linear', v)) else name('linear', view['linear'])
-        report = dict(schema='aoe2.referee.compare.v2', study=self.id, split='dev',
+        report = dict(schema=COMPARE, study=self.id, proof=self.proof, split='dev',
                       synthetic=self.manifest.synthetic, selected=chosen, cuts=cuts, scope=inputs.scope(spec),
                       artifacts=self._frozen(), gate=self._gate(chosen, scores, 'dev', self.coverage()), **scores)
         store.write(self.root/'compare.json.gz', report)
@@ -309,7 +317,8 @@ class Study:
     def _selection(self):
         """The published comparison, still describing exactly the models on disk."""
         chosen = store.read(self.root/'compare.json.gz')
-        require(chosen['study'] == self.id, 'comparison belongs to another study')
+        require(chosen['schema'] == COMPARE, 'older comparison without a frozen proof, fit and compare again')
+        require((chosen['study'], chosen['proof']) == (self.id, self.proof), 'comparison belongs to another study')
         require(chosen['selected'], 'nothing was selected: '+', '.join(chosen['gate']['reasons']))
         require(chosen['artifacts'] == self._frozen(), 'models changed after the selection')
         return chosen
@@ -334,9 +343,11 @@ class Study:
         return m
 
     def _declared(self, holdout):
-        """Games of a sealed package, or of the export request that will produce one."""
+        """(games, their tasks) of the sealed export request. Invented data may also name its sealed package."""
         if Path(holdout).is_dir():
-            return studies.games(self._sealed(holdout).raw)
+            m = self._sealed(holdout)
+            require(m.synthetic, 'name the sealed export request, a package does not say which task a game fills')
+            return studies.games(m.raw), None
         from training.referee_data import replay
         body = replay.request(contract.decode(Path(holdout).read_bytes()), Path(holdout).parent)
         require(body['seal'] == self.registry().id and body['salt'] == self.manifest.salt
@@ -344,34 +355,43 @@ class Study:
         found = replay.declared(body)
         require(self.manifest.identities.isdisjoint(v for row in found for v in row),
                 'sealed request repeats known openings')
-        return found
+        if not self.manifest.synthetic:
+            readiness.check_sealed(self.collection, body['schedule'])
+        return found, replay.assignments(body)
 
-    def _receipt(self, chosen, games):
+    def _receipt(self, chosen, games, tasks):
         return dict(study=self.id, selection=digest(chosen), selected=chosen['selected'], package=self.manifest.id,
-                    synthetic=self.manifest.synthetic, salt=self.manifest.salt, games=games)
+                    synthetic=self.manifest.synthetic, salt=self.manifest.salt, games=games, proof=self.proof,
+                    tasks=tasks)
 
     def authorize(self, holdout):
         """Spend the named sealed games on the frozen selection. Reads metadata only and cannot be undone."""
         chosen = self._selection()
         require(self.manifest.synthetic or chosen['gate']['eligible'],
                 'selection failed on dev: '+', '.join(chosen['gate']['reasons']))
-        games = self._declared(holdout)
         if not self.manifest.synthetic:
-            readiness.check_sealed(self.collection, games)
-        return self.registry().authorize(**self._receipt(chosen, games))
+            require(self.collection, 'the frozen sealed schedule is needed, name the collection')
+            require(not self.collection['holds'], 'collection held: '+', '.join(self.collection['holds']))
+        return self.registry().authorize(**self._receipt(chosen, *self._declared(holdout)))
 
     def final(self, holdout):
         """Score the authorized selection once. A repeat returns the recorded result and opens no sealed row."""
         chosen, m = self._selection(), self._sealed(holdout)
         registry = self.registry()
-        receipt = registry.receipt(**self._receipt(chosen, studies.games(m.raw)))
+        games = studies.games(m.raw)
+        issued = registry.issued(games)
+        require(issued, 'no holdout authorization for this selection')
+        # Only the pairing of recordings and tasks comes from the receipt. All else must be this study's own.
+        receipt = registry.receipt(**self._receipt(chosen, games, issued['tasks']))
         report = registry.result(receipt)
+        if not self.manifest.synthetic:
+            readiness.check_exported(self.collection, receipt, m.raw['matches'])
         if report is None:
             sealed = contract.load(holdout, (SEALED,), fields=self.fields, synthetic=self.manifest.synthetic,
                                    registry=registry, receipt=receipt)
             scores = self._scores(sealed, chosen['cuts'])
             report = registry.settle(receipt, dict(
-                schema='aoe2.referee.final.v2', study=self.id, split=SEALED, synthetic=self.manifest.synthetic,
+                schema=FINAL, study=self.id, proof=self.proof, split=SEALED, synthetic=self.manifest.synthetic,
                 selected=chosen['selected'], receipt=receipt, holdout=m.id, coverage=sealed.coverage,
                 gate=self._gate(chosen['selected'], scores, SEALED, sealed.coverage), **scores))
         store.write(self.root/'final.json.gz', report)
@@ -379,7 +399,7 @@ class Study:
 
     def predictor(self, chosen=None):
         from .predict import Predictor
-        chosen = chosen or store.read(self.root/'compare.json.gz')['selected']
+        chosen = chosen or self._selection()['selected']
         require(chosen in {name(*v) for v in VARIANTS}, 'unknown variant')
         return Predictor(self._artifacts(*chosen.split('-'), 'calibrated.json.gz'))
 

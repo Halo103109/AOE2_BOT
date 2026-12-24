@@ -17,10 +17,15 @@ from tempfile import NamedTemporaryFile
 from training.loop.protocol import digest, encode, fingerprint, load, require, sealed
 
 SCHEMA = 'aoe2.referee.registry.v1'
-RECEIPT = 'aoe2.referee.holdout.v2'
+RECEIPT = 'aoe2.referee.holdout.v3'
 RECEIPT_KEYS = frozenset(('schema', 'registry', 'study', 'selection', 'selected', 'package', 'synthetic', 'salt',
-                          'games'))
+                          'games', 'proof', 'tasks'))
+PROOF = frozenset(('study', 'collection', 'schedule'))
 HEAD = 'registry.json'
+
+
+class Older(ValueError):
+    """A receipt from before sealed games were bound to a frozen schedule. It is never upgraded."""
 
 
 def publish(path, body):
@@ -84,11 +89,18 @@ class Registry:
         return self.root/'receipts'/f'{digest(receipt)}.json'
 
     def receipt(self, **fields):
-        body = dict(fields, schema=RECEIPT, registry=self.id)
+        """Real games need the frozen proof of the fitted collection and one planned task per recording."""
+        body = dict(dict(proof=None, tasks=None), **fields, schema=RECEIPT, registry=self.id)
         require(set(body) == RECEIPT_KEYS and all(fingerprint(body[k]) for k in ('study', 'selection', 'package'))
                 and isinstance(body['selected'], str) and body['selected'] and type(body['synthetic']) is bool
                 and isinstance(body['salt'], str) and body['games'] and body['games'] == sorted(body['games'])
                 and len({r for _, r in body['games']}) == len(body['games']), 'incomplete holdout request')
+        proof, each = body['proof'], body['tasks']
+        require((proof is None and each is None) if body['synthetic'] else (
+            isinstance(proof, dict) and set(proof) == PROOF and all(map(fingerprint, proof.values())) and each
+            and [r for r, _ in each] == sorted(r for _, r in body['games'])
+            and len({t for _, t in each}) == len(each) and all(fingerprint(t) for _, t in each)),
+            'holdout request without its frozen schedule')
         return body
 
     def authorize(self, **fields):
@@ -108,14 +120,23 @@ class Registry:
             claim = self._claim_path('recording', recording)
             require(claim.is_file() and load(claim)['holder'] == digest(receipt), 'damaged registry')
 
-    def covers(self, salt, declared):
-        """Whether real sealed recordings may be exported: exactly the games of one issued receipt."""
+    def issued(self, declared):
+        """The receipt that holds the first of these games, or None."""
         path = self._claim_path('recording', declared[0][1])
         if not path.is_file():
-            return False
+            return None
         receipt = load(self.root/'receipts'/f'{load(path)["holder"]}.json')
+        if receipt['schema'] != RECEIPT:
+            raise Older('older receipt without a frozen schedule')
         self.confirm(receipt)
-        return receipt['games'] == declared and receipt['salt'] == salt and not receipt['synthetic']
+        return receipt
+
+    def covers(self, salt, declared, tasks, schedule):
+        """Whether real sealed recordings may be exported: exactly the games and tasks of one issued receipt."""
+        receipt = self.issued(declared)
+        return (receipt is not None and not receipt['synthetic'] and receipt['games'] == declared
+                and receipt['salt'] == salt and tasks is not None and receipt['tasks'] == tasks
+                and receipt['proof']['schedule'] == schedule)
 
     def open(self, m, receipt):
         """Allow one sealed package to be read. Called with its manifest, before any row is touched."""

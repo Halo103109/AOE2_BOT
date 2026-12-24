@@ -17,7 +17,7 @@ import numpy as np
 
 from tools import referee_value as cli
 from training.loop.protocol import digest, encode as dump
-from training.referee_data import registry, schema
+from training.referee_data import registry, schema, tasks
 from training.referee_value import contract, evaluate, fixture, handoff, inputs, readiness, store, study
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -776,15 +776,61 @@ class Formal(Case):
                          (dict(train=100, dev=40, calibration=40, test=40), .9, .1))
 
     def test_authorization_takes_exactly_the_frozen_sealed_games(self):
-        ledger = dict(sealed_schedule=dict(families=['a', 'b'], games=4))
-        games = [['a', '1'], ['a', '2'], ['b', '3'], ['b', '4']]
-        readiness.check_sealed(ledger, games)
-        for bad in (games[:3], games+[['c', '5']], [['a', str(i)] for i in range(4)]):
+        jobs = [dict(seed=n, family=f'opening-{n}', salt='s', reverse=r) for n in (1, 2) for r in (False, True)]
+        plan = dict(schema=tasks.SCHEDULE, games=4, jobs=[dict(task=digest(j), job=j, expected=j) for j in jobs])
+        ledger = dict(sealed_schedule=plan)
+        readiness.check_sealed(ledger, deepcopy(plan))
+        for bad in (dict(plan, jobs=plan['jobs'][:3]), dict(plan, jobs=plan['jobs'][::-1]), dict(plan, games=5)):
             with self.assertRaisesRegex(ValueError, 'differ from the frozen schedule'):
                 readiness.check_sealed(ledger, bad)
+        with self.assertRaisesRegex(ValueError, 'names no schedule'):
+            readiness.check_sealed(ledger, None)
         for none in (None, dict(sealed_schedule=None)):
             with self.assertRaisesRegex(ValueError, 'sealed schedule is needed'):
-                readiness.check_sealed(none, games)
+                readiness.check_sealed(none, plan)
+        # The exported package holds the authorized recording of every task.
+        receipt = dict(tasks=[[str(i), digest(j)] for i, j in enumerate(jobs)])
+        matches = [dict(recording=str(i), family=j['family'], seed=j['seed']) for i, j in enumerate(jobs)]
+        readiness.check_exported(ledger, receipt, matches)
+        for bad, message in ((matches[:3], 'frozen schedule'), ([dict(matches[0], seed=2), *matches[1:]], 'another task')):
+            with self.assertRaisesRegex(ValueError, message):
+                readiness.check_exported(ledger, receipt, bad)
+
+
+class Bound(Case):
+    """Models and selections carry the frozen proof. Those from before it are named as such and never upgraded."""
+    def test_an_older_model_or_comparison_is_refused_by_name(self):
+        run = study_of(self.package(), study.fixture_plan(seeds=[0]), self.tmp/'out')
+        train = run.training()[0]
+        bound = run.binding(train)
+        self.assertIsNone(bound['proof'])
+        made = dict(architecture='linear', view='snapshot', seed=0, trained=dict(epochs=run.plan['epochs']))
+        old = {k: v for k, v in bound.items() if k != 'proof'}
+        other = dict(bound, proof=dict(study='a', collection='b', schedule='c'))
+        for binding, message in ((old, 'older model without a frozen proof'), (other, 'model belongs to other data'),
+                                 (bound, None)):
+            path = run._folder('linear', 'snapshot', 0)/'model.json.gz'
+            path.unlink(missing_ok=True)
+            store.write(path, dict(made, binding=binding))
+            if message is None:
+                self.assertEqual(len(run._artifacts('linear', 'snapshot', 'model.json.gz')), 1)
+                continue
+            with self.assertRaisesRegex(ValueError, message):
+                run._artifacts('linear', 'snapshot', 'model.json.gz')
+        path = run.root/'compare.json.gz'
+        for schema_name, proof, message in (('aoe2.referee.compare.v2', None, 'older comparison without a frozen proof'),
+                                            (study.COMPARE, other['proof'], 'comparison belongs to another study')):
+            path.unlink(missing_ok=True)
+            store.write(path, dict(schema=schema_name, study=run.id, proof=proof, selected='linear-snapshot'))
+            with self.assertRaisesRegex(ValueError, message):
+                run._selection()
+
+    def test_a_formal_stage_without_its_collection_is_refused(self):
+        run = study_of(self.package(), study.fixture_plan(), self.tmp/'out')
+        run.data()
+        object.__setattr__(run.manifest, 'synthetic', False)
+        with self.assertRaisesRegex(ValueError, 'formal stages need the collection'):
+            run._artifacts('linear', 'snapshot', 'model.json.gz')
 
 
 class Files(Case):

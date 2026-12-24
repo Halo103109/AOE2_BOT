@@ -77,6 +77,7 @@ class Handoff(unittest.TestCase):
             return run._declared(path)
         sealed = package.manifest(self.export/'sealed')
         self.assertEqual(named(registry.games(sealed)), run._declared(self.export/'sealed'))
+        self.assertIsNone(run._declared(self.export/'sealed')[1])       # invented games fill no planned task
         for changes in (dict(seal='0'*64), dict(fixture=False)):
             with self.assertRaisesRegex(ValueError, 'another experiment'):
                 named(registry.games(sealed), **changes)

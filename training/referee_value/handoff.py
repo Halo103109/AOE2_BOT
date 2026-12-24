@@ -1,6 +1,7 @@
 """Check one real export end to end on the reader's side. Reads files only: no game, no fit, no PyTorch.
 
-The folder is what `tools/referee_export.py accept` wrote: `data`, `fixture`, `sealed` and `registry`.
+run() takes what `tools/referee_export.py accept` wrote: `data`, `fixture`, `sealed` and `registry`.
+collection() takes what `tools/referee_export.py pilot` wrote: `collected` and its recorded study.
 """
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import shutil
 import sys
 
 from training.loop.protocol import digest, encode, require
-from training.referee_data import package, registry as studies, schema
+from training.referee_data import collection as collections, package, registry as studies, replay, schema
 
 from . import contract, study
 
@@ -140,3 +141,77 @@ def run(folder, output):
     for path in output.glob('damaged-*'):
         shutil.rmtree(path)
     return dict(ok=all(c['ok'] for c in checks), checks=checks, holds=report['holds'])
+
+
+def collection(folder, output):
+    """{ok, checks, holds}. Whether models, selection and receipt are bound to one proof and one sealed schedule.
+
+    Uses public metadata. No model is fitted: the selection is a stand-in, and every sealed recording it
+    names is absent. The registry is a throwaway inside the output.
+    """
+    folder, output = Path(folder).resolve(), Path(output).absolute()
+    require(not output.exists(), 'the output already exists')
+    whole, sources = folder/'collected', next((folder/'single').glob('*/protocol.json.gz')).parent
+    checks = []
+
+    def check(name, ok, detail=None):
+        checks.append(dict(check=name, ok=bool(ok), **({} if detail is None else dict(detail=detail))))
+
+    def refused(name, message, act):
+        try:
+            act()
+        except ValueError as exc:
+            check(name, message in str(exc), str(exc)[:200])
+        else:
+            check(name, False, 'accepted')
+    first = collections.load(whole/collections.SEALED_PLAN)
+    second = collections.plan_sealed(sources, len(first['families']), after=max(first['seeds']))
+    other = output/'other-schedule'
+    shutil.copytree(whole, other)
+    (other/collections.SEALED_PLAN).unlink()
+    collections.save(other/collections.SEALED_PLAN, second)
+    registry = studies.create(output/'registry')
+
+    def opened(place, sources=sources):
+        run = study.Study(place/'package', study.load_plan(), output/'out', registry=registry, collection=place,
+                          sources=sources)
+        # Stands in for a finished comparison of this very study. Nothing is written.
+        run._selection = lambda: dict(study=run.id, proof=run.proof, selected='linear-snapshot',
+                                      gate=dict(eligible=True, reasons=[]))
+        return run
+
+    def requested(plan, name):
+        given = {r['task']: dict(recording=f'/absent/{r["task"]}', sha256=digest([name, r['task']]),
+                                 identity=digest(r['expected'])) for r in plan['jobs']}
+        raw = collections.sealed_request(sources, plan, given, registry.id)
+        (output/f'{name}.json').write_bytes(encode(raw))
+        return raw, output/f'{name}.json'
+    one, two = opened(whole), opened(other)
+    report = one.describe()
+    check('the open collection is complete', not one.collection['holds'], one.collection['holds'])
+    check('a thin pilot is not ready for a fit', not report['formal']['ready'], report['formal']['reasons'])
+    refused('a thin pilot is not fitted', 'fit held', one.fit)
+    check('both packages are the same games', one.manifest.id == two.manifest.id)
+    check('another sealed schedule is another study', one.id != two.id and one.proof != two.proof, [one.proof, two.proof])
+    check('the same collection elsewhere is the same study', study.Study(
+        whole/'package', study.load_plan(), output/'elsewhere', collection=whole, sources=sources).id == one.id)
+    raw, request = requested(first, 'planned')
+    _, foreign = requested(second, 'foreign')
+    refused('another sealed schedule is not authorized', 'differ from the frozen schedule', lambda: one.authorize(foreign))
+    refused('unread recordings authorize nothing', collections.UNREAD, lambda: opened(whole, None).authorize(request))
+    check('a refusal spends nothing', not (registry.root/'claims').exists())
+
+    def export(body):
+        # No engine is needed: the refusal comes before the worker or, once allowed, from the engine check.
+        return replay.export(output/'no-engine', body, output/'never', registry=registry.root)
+    check('no export before the authorization', export(raw).get('reason') == 'sealed_test_partition', export(raw))
+    receipt = one.authorize(request)
+    check('the receipt names proof, schedule and every task', receipt['proof'] == one.proof
+          and {t for _, t in receipt['tasks']} == {r['task'] for r in first['jobs']})
+    items = raw['items']
+    moved = dict(raw, items=[dict(items[0], task=items[1]['task']), dict(items[1], task=items[0]['task']), *items[2:]])
+    check('exchanged tasks are not covered by the receipt', export(moved)['reason'] in (
+        'sealed_test_partition', 'sealed_task_mismatch'), export(moved))
+    refused('the other study cannot use the games', 'differ from the frozen schedule', lambda: two.authorize(request))
+    check('nothing was fitted or published', not any((output/n).exists() for n in ('out', 'elsewhere', 'never')))
+    return dict(ok=all(c['ok'] for c in checks), checks=checks, holds=report['formal']['reasons'])
