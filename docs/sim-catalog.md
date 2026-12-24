@@ -1,6 +1,6 @@
 # 常规对局规则目录
 
-[数值核对](sim-numeric.md) · [本机构建工具](../tools/sim_catalog.py) · [效果转换](../tools/sim_catalog_effects.py) · [匿名覆盖摘要](../experiments/catalog/coverage-v1.json) · [测试](../tests/test_sim_catalog.py)
+[数值核对](sim-numeric.md) · [本机构建工具](../tools/sim_catalog.py) · [效果转换](../tools/sim_catalog_effects.py) · [匿名覆盖摘要](../experiments/catalog/coverage-v1.json) · [测试](../tests/test_sim_catalog.py) · [逐机制覆盖审计](sim-mechanism-audit.md)
 
 本工具从[已校验的本机缓存](sim-data.md)构建一份可以独立读取的 `sim.rules.v1`。对局只需 `sim/` 和生成的 `match.rules.json`。查表、提取、构建和训练脚本均不进入模拟器。旧版[竞技场和固定时代规则](sim-profile.md)仍可按原有方式生成。
 
@@ -43,7 +43,7 @@ assert aliases["archer"] == "crossbowman"
 | `units`、`research` | 以十进制游戏 ID 字符串分别查对象和研究。两者的数字 ID 会重叠。未激活的对象可查原始文本标签、生产地、年龄和条件。只有 `reserved_key` 时不能当作已支持的规则名 |
 | `lines`、`triggers`、`linked_upgrades` | 保留兵线顺序、触发链和核实后的转换边。兵线相邻不代表可直接升级。实际研究必须找到与目标匹配的转换命令 |
 | `civilizations`、`alternate_producers`、`passive_bonus_index` | 区分科技树上的可见节点、候选研究地点、已应用的常驻效果、未接通的特殊建筑，以及因缺少前置而禁用的项 |
-| `excluded_units`、`types`、`techs` | 查看候选对象排除原因、代理假设、建筑时代形态和未映射的科技效果。标记为规范形态的对象另有运行别名 |
+| `excluded_units`、`types`、`techs` | 查看候选对象排除原因（只记首个匹配，完整原因见[逐机制审计](sim-mechanism-audit.md)）、代理假设、建筑时代形态和未映射的科技效果。标记为规范形态的对象另有运行别名 |
 
 ## 本轮覆盖
 
