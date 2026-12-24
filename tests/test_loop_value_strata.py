@@ -550,7 +550,7 @@ class Stub(Experiment):
             side = teams[winner-1]
             winners = [winner] if side is None else [i+1 for i, k in enumerate(teams) if k == side]
             summary = dict(sample, job=job, pool=pool.identity, hash=digest([job, 'final']), seconds=30,
-                           status='win', winners=winners,
+                           status='win', winners=winners, ending='conquest',
                            probes=[], evidence=digest(evidence),
                            opponent=dict(target='loss' if target == 'win' else 'win'))
             return dict(summary=summary, inputs=dict(value=[by_match[match]]), evidence=evidence)

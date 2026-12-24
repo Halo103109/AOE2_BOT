@@ -43,7 +43,13 @@ class Experiment:
                 record = dict(seed=seed, split=split, test_owner=self.study.id if split == 'test' else None)
                 write(self.base/'openings'/f'{seed}.json.gz', record)
 
+    def _permit(self, stage):
+        require(self.p.get('purpose') is None or stage == 'reference',
+                'a reference pilot collects train, dev and calibration only. It cannot fit, qualify or test')
+
     def _record(self, root, pool, jobs, **kwargs):
+        pilot = [self.home/'reference'/split for split in ('train', 'dev', 'calibration')]
+        self._permit('reference' if Path(root) in pilot else 'other')
         return archive.collect(root, pool, jobs, workers=self.workers, progress=self.progress,
                                book=self.study.book, rules=self.study.rules, **self.clocks, **kwargs)
 
@@ -62,6 +68,10 @@ class Experiment:
                 'incomplete reference data')
         if task == 'q':
             integrity.check_games(ds.index, results, integrity.menu_size(self.p))
+        else:
+            ends = {r['match']: (r['subject']['target'], r.get('ending')) for r in results}
+            require(all((a['target'], a.get('ending')) == ends[a['match']] for a in ds['audits']),
+                    'trajectory label or terminal cause differs from its game')
         return ds
 
     def _value_report(self, model, ds, prior):
@@ -92,14 +102,18 @@ class Experiment:
                  response=s['subject']['screen_response'], probes=s['probes'], match=s['match'])
             for s in results])
 
+    def _reference_games(self, split, **scope):
+        """Play or resume reference games. preview and select cover a part of the schedule."""
+        opts = self.p['settings']
+        return self._record(self.home/'reference'/split, self.study.pool(), self.study.reference_jobs(split),
+                            tasks=('value',) if split == 'calibration' else ('value', 'clone', 'q'),
+                            probes=opts['probes'], alternatives=opts['alternatives'],
+                            screen_probe=opts.get('screen_probe', False), **scope)
+
     def _reference(self, split, *, preview=False):
         root = self.home/'reference'/split
         tasks = ('value',) if split == 'calibration' else ('value', 'clone', 'q')
-        opts = self.p['settings']
-        jobs = self.study.reference_jobs(split)
-        summaries = self._record(root, self.study.pool(), jobs, tasks=tasks, preview=preview,
-                                 probes=opts['probes'], alternatives=opts['alternatives'],
-                                 screen_probe=opts.get('screen_probe', False))
+        summaries = self._reference_games(split, preview=preview)
         if preview:
             return summaries
         reports = {}
@@ -135,6 +149,7 @@ class Experiment:
         return Fit(**cfg)
 
     def _fit(self, root, ds, *, step=0, initial=None, previous=None):
+        self._permit('fit')
         from .learner import InsufficientSupport, fit
         cfg = self._settings(ds['task'], step)
         offsets = None
@@ -369,6 +384,7 @@ class Experiment:
 
     def fit_heads(self, *, tasks=('clone', 'value', 'q'), parallel=3):
         """Independent stages share a CUDA runtime. Insufficient evidence is local to a head."""
+        self._permit('fit')
         self.freeze()
         require(tasks and set(tasks) <= {'clone', 'value', 'q'} and len(set(tasks)) == len(tasks)
                 and type(parallel) is int and 1 <= parallel <= 3, 'invalid model tasks')
@@ -547,6 +563,7 @@ class Experiment:
                                      min_families=self.study.limits.min_families)
 
     def cycle(self):
+        self._permit('cycle')
         counts = self.reference()
         if counts['train']['clone'].get('source') != 'sim':
             return dict(eligible=False, reasons=['no-simulation-data'], counts=counts)

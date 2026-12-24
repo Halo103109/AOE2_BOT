@@ -7,7 +7,7 @@ import json
 from math import isfinite
 from pathlib import Path
 
-from . import games, league
+from . import engines, games, league, siege
 from .pool import Pool, builtin, entry, name_ok
 from .protocol import digest, require
 from .representation import inventory
@@ -15,6 +15,8 @@ from .rewards import REWARD
 
 DEFAULT = Path(__file__).resolve().parents[2]/'experiments/learning/structured-v2.json'
 SCHEMA = 'ab.loop.study.v1'
+# Such a study only collects train, dev and calibration references. It never fits or opens a test.
+PILOT = 'reference-pilot'
 
 
 def load_plan(path=DEFAULT):
@@ -54,9 +56,12 @@ class Study:
                  trusted=(), incumbent=None, rules=None, book=None):
         self.config = p = deepcopy(plan)
         require(p['schema'] == SCHEMA and name_ok(p['name']) and isinstance(p['salt'], str)
-                and set(p)-{'opening'} == {'schema', 'name', 'salt', 'first_seed', 'settings', 'cases',
+                and set(p)-{'opening', 'engine', 'profile', 'purpose'} == {'schema', 'name', 'salt', 'first_seed', 'settings', 'cases',
                                'teach', 'known', 'unseen', 'anchors', 'families', 'learner',
-                               'policy', 'gate', 'max_ece'}, 'unknown study contract')
+                               'policy', 'gate', 'max_ece'} and ('engine' in p) == ('profile' in p)
+                and p.get('purpose', PILOT) == PILOT, 'unknown study contract')
+        # Before anything is built: equal rules and openings do not mean an equal engine.
+        engines.admit(p.get('engine'))
         self.seeds = assignments(p)
         self.limits = league.Limits(**p['gate'])
         self.incumbent = incumbent
@@ -66,6 +71,10 @@ class Study:
         from sim.rules import Rules
         from sim.match import openings
         profile = Rules.from_dict(self.rules) if self.rules is not None else Rules.load()
+        # A plan that names its engine also names its rules and book, so a forgotten profile is refused.
+        source = dict(rules=profile.fingerprint, book=digest(openings(self.book)))
+        require('profile' not in p or p['profile'] == source,
+                'the plan was frozen for other rules or another opening book, see --profile')
         if 'opening' in p:
             start = p['opening']
             require(self.book is not None and self.rules is not None and isinstance(start, dict)
@@ -93,8 +102,8 @@ class Study:
         self.entries = builtin() if entries is None else deepcopy(entries)
         opts = p['settings']
         switch = opts.get('screen_probe', False)
-        require(set(opts)-{'extras', 'screen_probe'} == {'period', 'scope', 'tactics', 'reserve', 'economy_s', 'probes',
-                              'alternatives', 'gamma', 'lam'} and type(opts['period']) is int
+        require(set(opts)-{'extras', 'screen_probe', 'siege'} == {'period', 'scope', 'tactics', 'reserve', 'economy_s',
+                              'probes', 'alternatives', 'gamma', 'lam'} and type(opts['period']) is int
                 and opts['period'] > 0 and type(opts['economy_s']) is int and opts['economy_s'] > 0
                 and opts['scope'] in ('order', 'period') and type(opts['tactics']) is bool
                 and len(opts['reserve']) == 4 and all(type(v) is int and v >= 0 for v in opts['reserve'])
@@ -114,6 +123,9 @@ class Study:
         if opts.get('extras'):
             require(learn['architecture'] == 'structured', 'extra menu needs variable-size output')
             self.authority['extras'] = opts['extras']
+        if 'siege' in opts:
+            self.authority['siege'] = siege.settings(opts['siege'])
+            require(self.authority['siege'] is not None, 'empty siege plan')
         require(p['teach'] != 'base' and self.entries[p['teach']]['origin'] in ('visible-rule', 'checkpoint'),
                 'need an identified menu demonstrator')
         base = self.entries['base']
@@ -246,11 +258,12 @@ class Study:
                       audit=sum(len(self.audit_jobs(i)) for i in rounds))
         cases = [dict(name=c['name'], terrain=c['game'].get('terrain', 'open'),
                       teams=c['game']['teams'], civs=c['game'].get('civs', [])) for c in p['cases']]
-        return dict(study=self.id, reference=self.reference, engine=self.engine, reward=REWARD,
+        return dict(study=self.id, reference=self.reference, engine=self.engine, simulator=p.get('engine'), reward=REWARD,
                     profile=self.profile, actors={k: v['origin'] for k, v in self.entries.items()},
                     families={k: len(v) for k, v in self.seeds.items()},
                     schedule=stages, max_full_games=sum(stages.values()), max_continuations=forks,
-                    cases=cases, authority=self.authority, controls=self.controls(),
+                    cases=cases, authority=self.authority,
+                    experimental=siege.experimental(self.authority.get('siege')), controls=self.controls(),
                     learning=p['learner'], limits=asdict(self.limits), representation=inventory(),
                     intervention_probes=settings['probes'], screen_probe=settings.get('screen_probe', False),
                     discount=dict(gamma=settings['gamma'], lam=settings['lam']),

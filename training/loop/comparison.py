@@ -11,13 +11,12 @@ prefer an outcome. The lowest action number stands for a set of equal arms.
 """
 from __future__ import annotations
 
-from .protocol import digest, encode
+from .protocol import NATURAL, digest, encode
 from .rewards import terminal
 
 SCHEMA = 'ab.loop.q-comparison.v2'
 EXECUTION = 'ab.loop.q-execution.v3'
-# Natural endings as the pinned engine classifies them. Anything else stays unknown.
-SETTLED = frozenset(('conquest', 'last_standing', 'resign', 'wonder', 'objective', 'wonder+objective'))
+SETTLED = NATURAL  # anything else stays unknown
 NOTES = ('rejected-order', 'unpriced-order', 'refunded-payment')
 NOTHING = digest([])
 COUNTS = ('comparable', 'refused', 'undecided', 'unverified', 'contrasts', 'contrast_families')

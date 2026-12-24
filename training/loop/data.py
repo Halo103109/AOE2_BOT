@@ -15,7 +15,7 @@ from . import comparison
 from .branches import attempt_record, audit_claims, audit_gap, consistent, intervention_audit, paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
-from .protocol import OUTCOMES, digest, fingerprint, require
+from .protocol import NATURAL, OUTCOMES, digest, fingerprint, require
 from .rewards import REWARD, gae, terminal
 from . import representation
 from .splits import PARTITIONS, check
@@ -56,7 +56,7 @@ def episode(run, seat, task, *, behavior=None, imitation='rule', lam=.95, gamma=
     require(rows and all(not r['forced'] and r['counter'] == i and r['match'] == run.match
                          for i, r in enumerate(rows)), 'missing decisions')
     audit = dict(match=run.match, seat=seat, family=run.family, seed=run.seed, split=run.partition,
-                 source=run.source, target=label, count=len(rows), continuation=digest(run._header()),
+                 source=run.source, target=label, ending=run.ending, count=len(rows), continuation=digest(run._header()),
                  stop=run.session.tick, receipt=run.snapshot()['sha256'], controller=digest(cfg))
     if task == 'clone':
         require(imitation in ('rule', 'executed'), 'unknown imitation source')
@@ -96,6 +96,17 @@ def episode(run, seat, task, *, behavior=None, imitation='rule', lam=.95, gamma=
                           elapsed=times[i], **{'return': target[i]})
         samples.append(sample)
     return samples, audit
+
+
+def _ended(audit, for_fit):
+    """The label of a whole trajectory has to follow from its recorded cause.
+
+    Data from before the cause was recorded stays readable. It cannot enter a fit, and a
+    study cannot load it either, because its results lack the cause as well.
+    """
+    if 'ending' not in audit:
+        return not for_fit
+    return (audit['target'] != 'unresolved') == (audit['ending'] in NATURAL)
 
 
 def _group(r, task):
@@ -241,6 +252,7 @@ def validate(data, *, for_fit=False):
         if task == 'q':
             _check_branches(a, batch)
         else:
+            require(_ended(a, for_fit), 'terminal cause missing or against the label')
             n = 0 if task == 'ppo' and a['target'] == 'unresolved' else a['count']
             require(a['target'] in OUTCOMES and len(batch) == len({r['tick'] for r in batch}) == n
                     and all(r['target'] == a['target'] and r['tick'] < a['stop'] for r in batch),

@@ -221,15 +221,16 @@ def _object_id(kind, data):
     return sha1(f'{kind} {len(data)}\0'.encode('ascii') + data).hexdigest()
 
 
-def _pinned_tree(git):
+def _pinned_tree(git, revision=None, tree=None):
+    revision, tree = revision or ENGINE_REVISION, tree or ENGINE_TREE
     # Verify the actual commit and each tree object's bytes, without a
     # replacement mapping, rather than relying on an object name alone.
-    commit = git.call('cat-file', 'commit', ENGINE_REVISION)
-    need(_object_id('commit', commit) == ENGINE_REVISION
-         and commit.split(b'\n', 1)[0] == b'tree ' + ENGINE_TREE.encode('ascii'),
+    commit = git.call('cat-file', 'commit', revision)
+    need(_object_id('commit', commit) == revision
+         and commit.split(b'\n', 1)[0] == b'tree ' + tree.encode('ascii'),
          'verifier_commit_object_mismatch', 'BLOCKED')
-    listing = git.call('ls-tree', '-r', '-t', '-z', '--full-tree', ENGINE_TREE)
-    trees, files = {'': ENGINE_TREE}, {}
+    listing = git.call('ls-tree', '-r', '-t', '-z', '--full-tree', tree)
+    trees, files = {'': tree}, {}
     for row in listing.split(b'\0'):
         if not row:
             continue
@@ -301,8 +302,12 @@ def _index(git, files):
          'verifier_index_override', 'BLOCKED')
 
 
-def _engine(root):
-    """Do not execute a verifier chosen by a file, a branch name, or PYTHONPATH."""
+def _engine(root, revision=None, tree=None):
+    """Do not execute a verifier chosen by a file, a branch name, or PYTHONPATH.
+
+    This review only ever uses the default pin. engines.py checks other named versions.
+    """
+    revision, tree = revision or ENGINE_REVISION, tree or ENGINE_TREE
     try:
         root = Path(os.path.abspath(root))
         need(_direct(root, directory=True), 'verifier_root_redirected', 'BLOCKED')
@@ -314,10 +319,10 @@ def _engine(root):
                                '--git-common-dir').decode().strip()).resolve() == git.gitdir,
              'engine_not_checkout_root', 'BLOCKED')
         _no_replacements(git)
-        need(git.call('rev-parse', 'HEAD').decode().strip() == ENGINE_REVISION
-             and git.call('rev-parse', 'HEAD^{tree}').decode().strip() == ENGINE_TREE,
+        need(git.call('rev-parse', 'HEAD').decode().strip() == revision
+             and git.call('rev-parse', 'HEAD^{tree}').decode().strip() == tree,
              'verifier_revision_mismatch', 'BLOCKED')
-        trees, files = _pinned_tree(git)
+        trees, files = _pinned_tree(git, revision, tree)
         _worktree(root, trees, files)
         _index(git, files)
         # Check usual Git dirtiness as well, after independently verifying all

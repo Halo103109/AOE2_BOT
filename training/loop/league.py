@@ -7,9 +7,10 @@ from itertools import combinations
 from math import isfinite
 from statistics import fmean
 
+from . import siege
 from .games import schedule
 from .metrics import paired, tournament
-from .protocol import digest, fingerprint, outcome, require
+from .protocol import digest, fingerprint, recorded, require
 from .rewards import audit, bounds, REWARD
 
 QUALIFICATION = 'ab.loop.qualify.v2'
@@ -59,7 +60,7 @@ def verify(pool, jobs, summaries):
                 and fingerprint(s['match']) and fingerprint(s['evidence']) and fingerprint(s['hash'])
                 and s['match'] not in matches, 'extra, duplicate or mismatched game')
         for seat, role in ((job['seat'], 'subject'), (job['against'], 'opponent')):
-            require(s[role]['target'] == outcome(s['status'], s['winners'], seat), 'inconsistent winner')
+            require(s[role]['target'] == recorded(s, seat), 'inconsistent winner')
         require(not (s['subject']['target'] == s['opponent']['target'] == 'win'), 'allied competitors')
         matches.add(s['match'])
         expected.remove(key)
@@ -99,7 +100,7 @@ def qualify(pool, jobs, summaries, limits):
             pairs[j['family'], j['seat']].add(j['reverse'])
         require(all(v == {False, True} for v in pairs.values()), 'missing mirror')
         metric = _rate(group, limits.draws)
-        unresolved = fmean(s['status'] == 'timeout' for s in group)
+        unresolved = fmean(s['subject']['target'] == 'unresolved' for s in group)
         active = fmean(s['subject']['military'] > 0 for s in group)
         record = dict(name=name, policy=pool.policy_id(name), origin=pool.entries[name]['origin'],
                       case=case, setting=digest(group[0]['job']['case']), source=group[0]['source'],
@@ -221,11 +222,14 @@ def review(pool, jobs, summaries, *, candidate, controls, qualification, limits)
     if not {'sim-proxy', 'visible-rule', 'checkpoint'} <= {pool.entries[n]['origin'] for n in controls}:
         reasons.add('missing-control-type')
     trial = pool.entries[candidate]['controller']
+    if siege.experimental(trial.get('siege')):
+        reasons.add('experimental-siege-plan')  # kept for comparison, whatever it wins
     for name in controls:
         baseline = pool.entries[name]['controller']
         if pool.entries[candidate]['strategy'] != pool.entries[name]['strategy'] or any(
                 trial.get(k, default) != baseline.get(k, default) for k, default in
-                (('bottom', None), ('extras', {}), ('reserve', [0]*4), ('tactics', False), ('scope', 'order'))):
+                (('bottom', None), ('siege', None), ('extras', {}), ('reserve', [0]*4),
+                 ('tactics', False), ('scope', 'order'))):
             reasons.add('control-authority/'+name)
         if pool.policy_id(candidate) == pool.policy_id(name):
             reasons.add('identical-policy/'+name)
@@ -266,7 +270,7 @@ def review(pool, jobs, summaries, *, candidate, controls, qualification, limits)
                all(t is not None and j['case']['game']['teams'].count(t) == 2
                    for t in j['case']['game']['teams']) for j in jobs):
         reasons.add('missing-team')
-    if any(fmean(s['status'] == 'timeout' for s in group.values()) > limits.max_timeout
+    if any(fmean(s['subject']['target'] == 'unresolved' for s in group.values()) > limits.max_timeout
            for group in _strata(summaries).values()):
         reasons.add('censored-outcomes')
     if not any(b['changes'] and b['opportunities'] for b in behavior):

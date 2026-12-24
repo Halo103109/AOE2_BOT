@@ -54,6 +54,14 @@ def _reservations(study, base):
         read(path, digest(record))
 
 
+def build(plan, profile):
+    """The study of a plan on the simulator that use_engine selected. Writes nothing."""
+    profile = Path(profile)
+    return Study(load_plan(plan), entries=builtin(), models={}, scripts={}, incumbent=None,
+                 rules=json.loads((profile/'match.rules.json').read_bytes()),
+                 book=json.loads((profile/'combined.json').read_bytes()))
+
+
 def prepare(home, split, *, plan, engine, profile, workers=1, progress=None):
     """Return the runnable experiment, or raise before anything is written."""
     require(split in SPLITS, 'only train, dev and calibration are reference partitions')
@@ -67,9 +75,7 @@ def prepare(home, split, *, plan, engine, profile, workers=1, progress=None):
         for e in frozen['entries'].values()),
         'the study uses models, scripts or hosts, run it with the main command')
     use_engine(engine)
-    study = Study(load_plan(plan), entries=builtin(), models={}, scripts={}, incumbent=None,
-                  rules=json.loads((profile/'match.rules.json').read_bytes()),
-                  book=json.loads((profile/'combined.json').read_bytes()))
+    study = build(plan, profile)
     if digest(frozen) != study.id:
         changed = sorted(k for k in {*frozen, *study.frozen}
                          if digest(frozen.get(k)) != digest(study.frozen.get(k)))

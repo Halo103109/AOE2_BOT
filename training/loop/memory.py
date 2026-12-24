@@ -37,8 +37,11 @@ def controller(agent):
                                   blocked=agent.blocked, last_view=agent.last_view,
                                   support=controller(agent.support), orders=agent._orders)))
     if isinstance(agent, Governor):
-        return digest(_fields(dict(placements=agent.placements, profile=agent._seat_key,
-                                  voyage=getattr(agent, 'voyage', None), trips=getattr(agent, 'trips', 0))))
+        state = dict(placements=agent.placements, profile=agent._seat_key,
+                     voyage=getattr(agent, 'voyage', None), trips=getattr(agent, 'trips', 0))
+        if hasattr(agent, 'carriers'):
+            state['carriers'] = agent.carriers  # later engines only, older fingerprints stay as they were
+        return digest(_fields(state))
     # Other deterministic in-memory controllers must expose state as primitive
     # fields, or implement loop_state() if they manage an RNG or external VM.
     require(hasattr(agent, '__dict__') and not getattr(agent, '__closure__', None)

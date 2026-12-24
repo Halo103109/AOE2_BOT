@@ -7,15 +7,19 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from loop_cases import SIM, REFERENCE
-from training.loop import archive, data, shards, study
+from loop_cases import SIM, REFERENCE, declared, siege_profile
+from training.loop import archive, data, engines, shards, study
 from training.loop.experiment import Experiment
 from training.loop.protocol import digest
 from training.loop.registry import Registry
 from training.loop.splits import RESERVED_SEEDS, partition
 
 
-def fixture_plan():
+# Studies that name AOE2_sim a4d23fc2 and the castle-push profile.
+LATER_PLANS = ('siege-hold-v2.json', 'reference-pilot-v1.json')
+
+
+def fixture_plan(book=None):
     p = study.load_plan()
     p.update(name='synthetic', known=['pressure'], unseen=['screen-pressure'], anchors=['base'])
     p['cases'] = [dict(name='tiny', lineup=['@', '?'], game=dict(teams=[None, None], limit_s=3))]
@@ -24,7 +28,7 @@ def fixture_plan():
     p['families'] = {k: 2 for k in p['families']}
     p['policy'].update(families_per_update=2, updates=2, dev_per_update=1)
     p['learner'].update(min_families=2, device='cpu', width=8)
-    return p
+    return declared(p, book)
 
 
 class FixturesOnly(Experiment):
@@ -35,7 +39,7 @@ class FixturesOnly(Experiment):
 @SIM
 class ProtocolTest(unittest.TestCase):
     def test_plan_is_pure_and_never_reuses_holdouts(self):
-        p = study.load_plan()
+        p = declared(study.load_plan())
         a = study.Study(p)
         b = study.Study(p)
         self.assertEqual(a.id, b.id)
@@ -132,9 +136,28 @@ class ProtocolTest(unittest.TestCase):
 
     def test_cli_plan_and_schema_no_side_effects(self):
         from training.loop.__main__ import main
-        with tempfile.TemporaryDirectory() as path, patch('training.loop.__main__.emit') as emit:
-            main(['plan', '--data-root', path])
-            self.assertEqual(emit.call_args.args[0]['status'], 'configuration-only')
+        folder = Path(__file__).resolve().parents[1]/'experiments/learning'
+        with tempfile.TemporaryDirectory() as path, tempfile.TemporaryDirectory() as other, \
+                patch('training.loop.__main__.emit') as emit:
+            old = ['plan', '--data-root', path]
+            new = [*old, '--profile', str(siege_profile(Path(other))), '--plan']
+            if engines.kernel() in engines.UNDECLARED:
+                # The default plan names no engine and belongs here. A plan for a later engine does not.
+                main(old)
+                self.assertEqual(emit.call_args.args[0]['status'], 'configuration-only')
+                self.assertIsNone(emit.call_args.args[0]['simulator'])
+                for name in LATER_PLANS:
+                    with self.assertRaisesRegex(ValueError, 'needs AOE2_sim a4d23fc2'):
+                        main([*new, str(folder/name)])
+            else:
+                with self.assertRaisesRegex(ValueError, 'belongs to an earlier simulator'):
+                    main(old)
+                for name in LATER_PLANS:
+                    main([*new, str(folder/name)])
+                    self.assertEqual(emit.call_args.args[0]['status'], 'configuration-only')
+                    self.assertEqual(emit.call_args.args[0]['simulator'], study.load_plan(folder/name)['engine'])
+                    with self.assertRaisesRegex(ValueError, 'see --profile'):
+                        main([*old, '--plan', str(folder/name)])
             main(['schema'])
             self.assertIn('matchups', emit.call_args.args[0]['tables'])
             self.assertFalse(list(Path(path).iterdir()))

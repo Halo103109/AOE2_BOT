@@ -45,6 +45,7 @@ class Audits(unittest.TestCase):
             label = j['subject']
             identity = digest(label)
             r.update(hash=identity, status='timeout' if unresolved else 'win',
+                     ending='timeout' if unresolved else 'conquest',
                      winners=[] if unresolved else [j['seat'] if label in wins else j['against']])
             r['subject'].update(accepted_trace=identity, paid_trace=identity if payment else digest(0),
                                 target='unresolved' if unresolved else 'win' if label in wins else 'loss')

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, SIM
+from loop_cases import ENGINE, SIM, declared
 from test_loop_mandate import bindings, scene, start
 from test_loop_study import fixture_plan, FixturesOnly
 from training.loop import archive, games, response, study
@@ -19,7 +19,7 @@ PLAN = Path(__file__).resolve().parents[1]/'experiments'/'learning'/'screen-pilo
 @SIM
 class Pilot(unittest.TestCase):
     def test_profile_and_openings(self):
-        p = study.load_plan(PLAN)
+        p = declared(study.load_plan(PLAN))  # the plan's own book, which this test does not pass
         self.assertEqual(p['settings']['lam'], 1)
         self.assertEqual(p['settings']['gamma'], 1)
         self.assertGreaterEqual(p['settings']['alternatives'], 5)
@@ -35,6 +35,7 @@ class Pilot(unittest.TestCase):
         saved = deepcopy(original)
         profile = Rules.load()
         p['opening'].update(book=digest(original), rules=profile.fingerprint)
+        declared(p, original)
         with patch.object(Rules, 'from_dict', return_value=profile):
             live = study.Study(p, rules={'mock': True}, book=original)
             self.assertEqual(original, saved)

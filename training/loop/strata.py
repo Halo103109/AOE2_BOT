@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from statistics import fmean
 
-from .protocol import digest, outcome, require
+from .protocol import digest, recorded, require
 from .rewards import terminal
 
 SCHEMA = 'ab.loop.strata.v1'
@@ -44,7 +44,7 @@ def _strata(summaries):
         _once(families, j['seed'], family, 'opening seed shared by two families')
         _once(cases, case, digest(j['case']), 'case name reused for another setup')
         for role, seat in (('subject', j['seat']), ('opponent', j['against'])):
-            require(s[role]['target'] == outcome(s['status'], s['winners'], seat), 'inconsistent winner')
+            require(s[role]['target'] == recorded(s, seat), 'inconsistent winner')
         label = s['subject']['target']
         require(not label == s['opponent']['target'] == 'win', 'allied competitors')
         value = None if label == 'unresolved' else 2*terminal(label)-1

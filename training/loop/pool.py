@@ -8,6 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
+from . import siege
 from .actions import PRODUCTION, extra_names
 from .predict import Frozen
 from .protocol import digest, fingerprint, require
@@ -36,7 +37,7 @@ def build_id():
     """Fingerprint the executing Python sources, including the session adapter."""
     import sim.session
     return dict(sim=_tree(Path(sim.session.__file__).resolve().parents[1]),
-                loop=_tree(Path(__file__).resolve().parent))
+                loop=_tree(Path(__file__).resolve().parent), siege=siege.micro_id())
 
 
 def entry(family, origin, strategy='balanced', **options):
@@ -94,12 +95,14 @@ class Pool:
                     and name_ok(info['family']) and name_ok(info['strategy'])
                     and info['origin'] in ORIGINS and KINDS[info['origin']] == c['kind'],
                     'invalid opponent identity')
-            require(set(c) <= {'kind', 'tactics', 'scope', 'reserve', 'priority', 'sha256', 'bottom', 'extras'},
-                    'unknown controller option')
+            require(set(c) <= {'kind', 'tactics', 'scope', 'reserve', 'priority', 'sha256', 'bottom', 'extras',
+                               'siege'}, 'unknown controller option')
             require(type(c.get('tactics', False)) is bool and c.get('scope', 'order') in ('order', 'period')
                     and (c['kind'] == 'fixed' or 'priority' not in c)
                     and all(p in PRODUCTION for p in c.get('priority', [])), 'invalid controller options')
             extra_names(c.get('extras'))
+            require('siege' not in c or siege.settings(c['siege']) and c['kind'] != 'external'
+                    and 'bottom' not in c, 'a siege plan needs the plain public Governor')
             if c['kind'] in ('network', 'external'):
                 key = c['sha256']
                 require(fingerprint(key), 'unversioned weights or program')

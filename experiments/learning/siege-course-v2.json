@@ -1,0 +1,49 @@
+{
+  "schema": "ab.loop.siege-course.v1",
+  "name": "siege-pace-v2",
+  "salt": "ab-loop-siege-course-002",
+  "first_seed": 2218100,
+  "openings": 4,
+  "period": 15,
+  "max_timeout": 0.1,
+  "case": {
+    "name": "castle-push",
+    "lineup": ["@", "?"],
+    "game": {
+      "teams": [1, 2],
+      "terrain": "open",
+      "ages": [3, 3],
+      "stock": [400, 400, 300, 0],
+      "spacing": 30,
+      "limit_s": 3000,
+      "hz": 2,
+      "interval": 3,
+      "cap": 60
+    }
+  },
+  "opponents": ["economy", "rule"],
+  "arms": {
+    "base": {"kind": "base", "escrow": "audit", "escorts": 0},
+    "hold": {"kind": "fixed", "escrow": "hold", "escorts": 0},
+    "push": {"kind": "fixed", "escrow": "hold", "escorts": 4},
+    "threat": {"kind": "fixed", "escrow": "hold", "escorts": 4, "pace": "threat"}
+  },
+  "opening": {
+    "economy": {"siege_reserve": true, "siege_site_extra": 6},
+    "plan": {
+      "workers": [14, 21, 18, 24],
+      "force": [0, 5, 18, 30],
+      "wave": 5,
+      "army": [[], ["archer", "spearman"], ["knight", "spearman", "ram"], ["knight", "spearman", "ram"]]
+    },
+    "start": [
+      ["villager", -1.5, 3.5], ["villager", -0.5, 3.5], ["villager", 0.5, 3.5],
+      ["villager", -2.5, -1.5], ["villager", -2.5, -0.5], ["villager", -2.5, 1.5],
+      ["villager", 2.5, 1.5], ["villager", 2.5, 2.5], ["villager", 2.5, -1.5],
+      ["barracks", 8.5, 3.5], ["range", 8.5, -0.5], ["stable", 2.5, 8.5], ["workshop", 7.5, 8.5],
+      ["house", -4, 5], ["house", -7, 5], ["house", -4, 8], ["house", -7, 8]
+    ]
+  },
+  "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "book": "8459d351dc99b35660a8fa9c3145a04551f3415a8a8b2fd47928433cd3fdd8a3"
+}

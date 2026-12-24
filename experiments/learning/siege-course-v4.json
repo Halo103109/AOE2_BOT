@@ -1,0 +1,66 @@
+{
+  "schema": "ab.loop.siege-course.v2",
+  "name": "siege-hold-diagnosis-v4",
+  "salt": "ab-loop-siege-course-004",
+  "engine": {
+    "revision": "a4d23fc2b0dedc8554fe3be6dbf282ea75a53897",
+    "tree": "6feb0a1a4ed24ff812f8fc3b3f99e8919cc83108",
+    "kernel": "4bd2dbd71eb9430a3c501b0579daf6962ea53a709383537038b7f7ad31e49ccb",
+    "build": "af70ecef7f5b7257a35d444ec163c973d30ef88f92ed890021bd50a584b31aee",
+    "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+    "openings": "4a198f43079fcc739ce845bba6fbdfda3980a386b6aa1d224290b5c7171bc317"
+  },
+  "known": [2221001],
+  "first_seed": 2224000,
+  "openings": 8,
+  "period": 15,
+  "max_timeout": 0.1,
+  "case": {
+    "name": "castle-push",
+    "lineup": ["@", "?"],
+    "game": {
+      "teams": [1, 2],
+      "terrain": "open",
+      "ages": [3, 3],
+      "stock": [400, 400, 300, 0],
+      "spacing": 30,
+      "limit_s": 3000,
+      "hz": 2,
+      "interval": 3,
+      "cap": 60
+    }
+  },
+  "opponents": ["pressure", "range-pressure"],
+  "arms": {
+    "base": {"kind": "base", "escrow": "hold", "escorts": 0, "scope": "period"},
+    "hold": {"kind": "fixed", "escrow": "hold", "escorts": 0, "scope": "period"}
+  },
+  "controllers": {
+    "arm-base": {"family": "siege-course-base", "origin": "sim-proxy", "strategy": "rush",
+                 "controller": {"kind": "base", "siege": {"schema": "ab.loop.siege.v1", "escrow": "hold", "escorts": 0}, "scope": "period"}},
+    "arm-hold": {"family": "siege-course-hold", "origin": "visible-rule", "strategy": "rush",
+                 "controller": {"kind": "fixed", "siege": {"schema": "ab.loop.siege.v1", "escrow": "hold", "escorts": 0}, "scope": "period"}},
+    "pressure": {"family": "governor-rush", "origin": "sim-proxy", "strategy": "rush",
+                 "controller": {"kind": "base"}},
+    "range-pressure": {"family": "counter-range", "origin": "visible-rule", "strategy": "rush",
+                       "controller": {"kind": "fixed", "priority": ["archer_full", "archer"], "scope": "period"}}
+  },
+  "opening": {
+    "economy": {"siege_reserve": true, "siege_site_extra": 6},
+    "plan": {
+      "workers": [14, 21, 18, 24],
+      "force": [0, 5, 18, 30],
+      "wave": 5,
+      "army": [[], ["archer", "spearman"], ["knight", "spearman", "ram"], ["knight", "spearman", "ram"]]
+    },
+    "start": [
+      ["villager", -1.5, 3.5], ["villager", -0.5, 3.5], ["villager", 0.5, 3.5],
+      ["villager", -2.5, -1.5], ["villager", -2.5, -0.5], ["villager", -2.5, 1.5],
+      ["villager", 2.5, 1.5], ["villager", 2.5, 2.5], ["villager", 2.5, -1.5],
+      ["barracks", 8.5, 3.5], ["range", 8.5, -0.5], ["stable", 2.5, 8.5], ["workshop", 7.5, 8.5],
+      ["house", -4, 5], ["house", -7, 5], ["house", -4, 8], ["house", -7, 8]
+    ]
+  },
+  "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+  "book": "8459d351dc99b35660a8fa9c3145a04551f3415a8a8b2fd47928433cd3fdd8a3"
+}

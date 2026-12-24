@@ -74,14 +74,16 @@ class Fake(Experiment):
                         probability=.5, outputs=dict(pi=[.5, .5]+[0.]*(N-2), critic=0.), behavior=actor,
                         permission='accepted', forced=False, match=s['match'], family=job['family'],
                         seed=job['seed'], split='train', source=self.source)
+            ending = 'timeout' if target == 'unresolved' else 'conquest'
             game = SimpleNamespace(
+                ending=ending,
                 session=SimpleNamespace(done=True, tick=60), error=None, intervened=False, match=s['match'],
                 players={seat: dict(kind='network', sha256=actor, sample=True)}, family=job['family'],
                 seed=job['seed'], partition='train', source=self.source, label=lambda _, t=target: t,
                 decisions=[dict(step, id=digest([s['match'], k]), tick=30*k, counter=k) for k in range(2)],
                 _header=lambda: {}, snapshot=lambda: dict(sha256=digest('end')))
             other = dict(win='loss', loss='win', unresolved='unresolved')[target]
-            s.update(source=self.source, status='timeout' if target == 'unresolved' else 'win',
+            s.update(source=self.source, status='timeout' if target == 'unresolved' else 'win', ending=ending,
                      winners=dict(win=[seat], loss=[job['against']], unresolved=[])[target], artifact=digest(job))
             s['subject']['target'], s['opponent']['target'] = target, other
             s['recording'] = archive.write(root/'games'/s['artifact']/'recording.json.gz', dict(

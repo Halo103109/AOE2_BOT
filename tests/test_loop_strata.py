@@ -22,6 +22,7 @@ def played(result, *, cases=(DUEL,), foes=('economy', 'pressure'), seeds=SEEDS):
         rows.append(dict(
             job=j, pool=REFERENCE, engine=ENGINE, source='synthetic', match=digest(['match', j]),
             status={'draw': 'draw', 'unresolved': 'timeout'}.get(end, 'win'),
+            ending='timeout' if end == 'unresolved' else 'conquest',
             winners={'win': [j['seat']], 'loss': [j['against']]}.get(end, []),
             subject=dict(target=end, income=50), evidence=REFERENCE, hash=ENGINE,
             opponent=dict(target={'win': 'loss', 'loss': 'win'}.get(end, end), income=50)))

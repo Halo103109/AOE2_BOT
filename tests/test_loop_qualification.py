@@ -30,7 +30,8 @@ def results(pool, jobs, lost=lambda job: False, source='sim'):
         won = not lost(j)
         rows.append(dict(
             job=j, pool=pool.identity, engine=pool.engine, source=source, match=digest(j),
-            evidence=REFERENCE, hash=ENGINE, status='win', winners=[j['seat'] if won else j['against']],
+            evidence=REFERENCE, hash=ENGINE, status='win', ending='conquest',
+            winners=[j['seat'] if won else j['against']],
             subject=dict(target='win' if won else 'loss', military=4, cases=list(CASES), changes=1,
                          opportunities=1, no_production=False, refused=0),
             opponent=dict(target='loss' if won else 'win'),
