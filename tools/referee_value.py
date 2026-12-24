@@ -1,10 +1,10 @@
 """Offline match referee: inspect a package, fit matched models, calibrate, judge, predict.
 
-    python -m tools.referee_value inspect PACKAGE
-    python -m tools.referee_value fit PACKAGE --plan PLAN --confirm-training
+    python -m tools.referee_value inspect PACKAGE --collection COLLECTION
+    python -m tools.referee_value fit PACKAGE --collection COLLECTION --plan PLAN --confirm-training
     python -m tools.referee_value calibrate|compare PACKAGE --plan PLAN
     python -m tools.referee_value registry NEW_FOLDER
-    python -m tools.referee_value authorize PACKAGE --plan PLAN --holdout SEALED_PACKAGE_OR_REQUEST
+    python -m tools.referee_value authorize PACKAGE --collection COLLECTION --plan PLAN --holdout SEALED_PACKAGE_OR_REQUEST
     python -m tools.referee_value final PACKAGE --plan PLAN --holdout SEALED_PACKAGE
     python -m tools.referee_value predict PACKAGE --plan PLAN [--input OTHER] --split dev --output FILE
     python -m tools.referee_value handoff EXPORT_ACCEPTANCE_FOLDER --output NEW_FOLDER
@@ -123,6 +123,8 @@ def main(argv=None):
     p.add_argument('--plan', type=Path, default=study.DEFAULT)
     p.add_argument('--out', type=Path, help='result folder, default DATA_ROOT/training/referee-value')
     p.add_argument('--registry', type=Path, help='study registry, default DATA_ROOT/training/referee-registry')
+    p.add_argument('--collection', type=Path, help='folder of referee_export.py collect that holds this package. '
+                   'A formal fit needs it')
     p.add_argument('--holdout', type=Path, help='sealed package, or for authorize also its export request')
     p.add_argument('--synthetic', action='store_true', help='read a public test package, never formal data')
     p.add_argument('--input', type=Path, help='predict this package with the models fitted on the first one')
@@ -157,11 +159,11 @@ def main(argv=None):
         return 0 if result['ok'] else 1
     root = run_path(str(PROJECT/'tools'/'project_data.py'))['data_root']()/'training'
     run = study.Study(a.folder, study.load_plan(a.plan), a.out or root/'referee-value', synthetic=a.synthetic,
-                      registry=a.registry or root/'referee-registry')
+                      registry=a.registry or root/'referee-registry', collection=a.collection)
     if a.stage == 'inspect':
         report = run.describe()
         emit(report)
-        return 1 if report['holds'] else 0
+        return 1 if report['holds'] or not (a.synthetic or report['formal']['ready']) else 0
     if a.stage == 'fit':
         run.fit(progress=emit)
     elif a.stage == 'calibrate':

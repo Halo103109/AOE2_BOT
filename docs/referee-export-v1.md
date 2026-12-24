@@ -4,7 +4,7 @@
 
 实现在 [`training/referee_data/`](../training/referee_data/)，入口是 [`tools/referee_export.py`](../tools/referee_export.py)。没有改动 Runner、训练管线、`sim` 子模块或任何固定版本。
 
-**当前状态：** 初版（`8a913ab`）已在 Dot 上通过 35 项真实验收。之后加入的终局重算、严格清单和封存包只通过了纯逻辑测试，需要重跑[验收](#dot-验收)。
+**当前状态：** 整套赛程采集只通过了手写录制的测试，尚未在真实对局上运行。单次导出的初版（`8a913ab`）已在 Dot 上通过 35 项真实验收。之后加入的终局重算、严格清单和封存包只通过了纯逻辑测试，需要重跑[验收](#dot-验收)。
 
 清单比初版多了 `input_schema`、`seal` 和每局的 `end_tick`，**初版导出的包要重新导出**。录制本身和 985 项特征没有变，已有录制可以直接再用。
 
@@ -21,7 +21,7 @@ python tools/referee_export.py verify runs/referee-v1
 
 `--engine` 是 [sim-evidence](sim-evidence.md) 规定的独立干净普通 clone，提交固定为 `85603a49bb15dc2f064d8cf0ac08411e06da7a9e`。输出目录必须不存在，且在引擎检出之外。退出码：0 成功，1 不一致或验收失败，2 输入无效，3 前置条件不足。
 
-请求由可信宿主填写，路径相对于请求文件：
+正式数据用下面的[整套赛程采集](#整套赛程采集)生成请求和包。单独的请求由可信宿主填写，路径相对于请求文件：
 
 ```json
 {"schema": "aoe2.referee.export-request.v1", "salt": "<实验盐>", "fixture": false,
@@ -30,7 +30,68 @@ python tools/referee_export.py verify runs/referee-v1
 
 `recording` 是 `Runner.snapshot()` 的封存 JSON，或归档里的 `evidence.json.gz`。`sha256` 始终是快照自身的摘要。
 
+对局较多时加 `--cache 目录`，改为[分批重放](#分批与恢复)，产出的包逐字节相同。
+
 一次导出要么整包成功，要么不留文件。`verify` 传入多个包时，还会检查它们能否一起使用。
+
+## 整套赛程采集
+
+`collect` 把一个冻结研究的 train、dev、calibration 参考局整套交给 G。它只读研究目录，不改录制、动作、账本或终局。**一场自然父局同时供 π/V 和 G 使用，G 只在离线裁判侧读取。**
+
+```sh
+STUDY=.../rl-loop/<研究名>-<编号>          # 含 protocol.json.gz 的目录
+python tools/referee_export.py sealed-schedule $STUDY --families 40 --output runs/g-sealed.json
+python tools/referee_export.py audit $STUDY --cache runs/g-cache
+python tools/referee_export.py collect $STUDY --engine ../AOE2_sim-evidence --cache runs/g-cache \
+    --sealed-schedule runs/g-sealed.json --output runs/g-collection
+python tools/referee_export.py confirm runs/g-collection
+```
+
+`audit`、`confirm`、`sealed-schedule` 只读文件，不运行模拟器。`collect` 真实重放，只在 Dot 上执行。
+
+### 分母来自冻结协议
+
+计划局由冻结协议用研究自己的赛程函数重新推导，与实际录了什么无关。每个计划局占一行：
+
+| 状态 | 含义 | 是否阻止正式资格 |
+|---|---|---|
+| `verified` | 录制与计划一致，且已在固定引擎上严格重放 | 否 |
+| `recorded` | 录制与计划一致，尚未严格重放 | 是 |
+| `refused` | 严格重放拒绝，附原因 | 是 |
+| `missing`、`failed` | 没有录制，或只有失败记录 | 是 |
+| `invalid` | 文件损坏，或种子、族、来源、控制器、build、开局与计划不符，或不是自然父局 | 是 |
+| `repeated` | 与另一计划局是同一场 | 是 |
+| `outside` | 冻结的场景本身不是公开陆图双人局，例如 2v2 | 否，单独计数 |
+
+- 赛程或结果文件与协议不符、分区未录完、出现计划外的对局目录，也阻止正式资格。
+- 未决局照常收录并计数，不因结果被剔除。镜像局不增加开局族，分叉局不收。
+- `--partial` 可用现有对局导出子集供诊断。账本会写明缺口，**永远不具备正式资格**。
+- `--fixture` 只收合成研究，同样没有正式资格。
+
+产出目录含 `protocol.json.gz`、`ledger.json`、`request.json`、`package/`，以及可选的 `sealed-schedule.json`。`confirm` 和模型端不采信账本自己的结论，每次都从协议重新推导赛程，再与包清单逐局核对。它能查出删行、重复、改分区和换包；协议、账本和包被一起伪造时查不出来。
+
+### 分批与恢复
+
+- 每个工作进程重放 `--batch` 局，默认 8。每局完成后立即原子写入 `--cache`，之后不再改动。
+- 进程被杀、超时或某局被拒，已完成的局都保留。重跑同一命令只重放剩下的局。被拒的局会记下原因，并在下次重试。
+- 缓存名由录制摘要、族、盐、固定引擎、规则、特征 schema、导出代码和 `training/loop` 源码共同决定。**`training/referee_data/` 或 `training/loop/` 任何源码改动都会使缓存失效，需要重新重放。**
+- 损坏的缓存文件会报 `cache_damaged/文件名`，不自动覆盖。查明原因后手动移走再重跑。
+- 合并时每次只读入一局的帧。标签、事件和清单全部留在内存，数量很小。
+- 报告中的 `budget` 给出重放与复用局数、缓存和包的大小、最大单局、剩余磁盘和工作进程的内存峰值。`--max-cache-mb` 在下一批开始前检查，超过即停，可继续。
+
+### G 自己的封存日程
+
+原 π/V/Q 的 `test` 用的是未见对手，G 对没学过的控制器一律拒答，所以两者不能共用。
+
+`sealed-schedule` 在拟合前选定 G 的域内测试：**已见控制器，全新开局族**，与该数据根下所有已登记的开局不重叠。文件另列原 `test` 的控制器和开局族，只用于检查 G 是否拒答，不计入 G 的成绩。这一步不录制，也不打开任何对局。
+
+以后真正做封存评估时：
+
+1. 模型端 `compare` 冻结选择后，由可信宿主录制日程中的对局，并给出 `{任务摘要: {"recording": 路径, "sha256": 快照摘要}}`。本仓库还没有封存录制命令。
+2. `sealed-request STUDY --sealed-schedule FILE --recordings MAP.json --registry ROOT --output REQUEST.json` 生成封存请求。少一局、多一局或带其他字段都拒绝。请求只含路径、摘要和族。
+3. 之后按[封存包](#封存包)授权和导出。授权的对局必须与冻结日程完全一致。
+
+封存局不进缓存，也不在 `audit`、`collect` 的读取范围内。
 
 ## 收哪些录制
 
@@ -157,8 +218,17 @@ AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim python -B -m unittest -v tests.t
 
 公开长局可能打到时限，因此不预设它的胜负。同归于尽的自然平局只有纯逻辑测试。
 
+### 整套采集的试点
+
+```sh
+python tools/referee_export.py pilot --engine ../AOE2_sim-evidence --output runs/referee-pilot
+AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim python -B -m unittest -v tests.test_referee_collection_engine
+```
+
+任选其一，共 13 项。它用真实的参考阶段录制 24 局四分钟公开对局，中途停一次再续录，然后分批采集并在第一批后停下、续跑。检查内容：分批与一次性导出逐字节相同，重复采集不再重放，研究目录逐文件不变，删掉一局后拒绝。对局都会到时结束，**只证明流程，不提供训练标签**。
+
 轻量检查不需要引擎：
 
 ```sh
-python -B -m unittest -v tests.test_referee_export
+python -B -m unittest -v tests.test_referee_export tests.test_referee_collection
 ```

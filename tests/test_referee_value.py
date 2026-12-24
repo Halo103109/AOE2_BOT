@@ -18,7 +18,7 @@ import numpy as np
 from tools import referee_value as cli
 from training.loop.protocol import digest, encode as dump
 from training.referee_data import registry, schema
-from training.referee_value import contract, evaluate, fixture, handoff, inputs, store, study
+from training.referee_value import contract, evaluate, fixture, handoff, inputs, readiness, store, study
 
 ROOT = Path(__file__).resolve().parents[1]
 SIZES = dict(train=8, dev=3, calibration=3)
@@ -676,6 +676,115 @@ class Support(Case):
         self.assertEqual({k: v['frames'] for k, v in c['strata']['sampling'].items()},
                          {'event_before': 1, 'event_after+event_before': 1, 'scheduled': len(x)-2})
         self.assertEqual(c['scorable']['frames'], c['natural']['frames']-int((x.target[:2] >= 0).sum()))
+
+
+class Draws(Case):
+    """A draw counts as learned only if its opening was really fitted."""
+    @staticmethod
+    def drawn(strange):
+        """The public fixture, whose one drawn training opening may play a policy nobody else uses."""
+        head, frames, labels = deepcopy(BASE)
+        ends = {r['match_id']: r['outcome'] for r in labels}
+        family = {m['family'] for m in head['matches'] if m['split'] == 'train' and ends[m['match_id']] == 'draw'}
+        assert len(family) == 1
+        if strange:
+            head['controller']['versions'].append(dict(version='gamma', type='fixed'))
+            for f in frames:
+                if f['family'] in family:
+                    f['context']['players'][0]['controller']['version'] = 'gamma'
+        return head, frames, labels
+
+    def test_only_a_fitted_draw_supports_the_draw_probability(self):
+        found = {}
+        for strange in (False, True):
+            run = study_of(fixture.write(self.tmp/str(strange), *self.drawn(strange)),
+                           study.fixture_plan(min_support=.6), self.tmp/'out')
+            train, spec, reasons = run.prepare()
+            self.assertEqual(reasons, [])
+            found[strange] = run.binding(train), run.describe(), inputs.prior(train)
+        for strange, (bound, report, prior) in found.items():
+            coverage = bound['coverage']
+            self.assertEqual(coverage['draw_families'], 1)      # recorded either way
+            self.assertEqual(coverage['fitted']['draw_families'], int(not strange))
+            self.assertIs(evaluate.draw_support(bound), not strange)
+            self.assertEqual(any('draw' in w for w in report['warnings']), strange)
+        self.assertEqual(found[True][0]['coverage']['fitted']['families'], 7)
+        # The prior always came from the fitted frames and is unchanged.
+        self.assertEqual(found[True][2], [(1-1/10)/2, 1/10, (1-1/10)/2])
+        old = deepcopy(found[False][0])
+        del old['coverage']['fitted']
+        self.assertIsNone(evaluate.draw_support(old))       # an older model proves neither
+
+
+class Formal(Case):
+    """What a planned fit needs beyond a fit that could run."""
+    def formal(self, package, folder='out', families=2, holds=(), **changes):
+        """The same study as the formal entry would see it, with a finished collection."""
+        run = study_of(package, study.fixture_plan(**changes), self.tmp/folder)
+        run.data()      # read as the public package it is
+        object.__setattr__(run.manifest, 'synthetic', False)
+        run.collection = dict(study='s', holds=list(holds), counts={}, heads=dict(q=dict(holds=['x'])), sealed_schedule=dict(
+            families=[f'opening-{i}' for i in range(families)], games=2*families, role='', controllers=[], diagnostic={}))
+        return run
+
+    def reasons(self, *args, **options):
+        report = self.formal(*args, **options).describe()['formal']
+        self.assertEqual(report['ready'], not report['reasons'])
+        return report['reasons']
+
+    def test_the_complete_case_is_ready_and_each_gap_is_named(self):
+        package = self.package()
+        self.assertEqual(self.reasons(package), [])
+        self.assertEqual(self.reasons(package, holds=['missing-games/dev']), ['collection/missing-games/dev'])
+        self.assertEqual(self.reasons(package, families=1), ['too-few-planned-openings/test'])
+        run = self.formal(package)
+        run.collection['sealed_schedule'] = None
+        self.assertEqual(run.describe()['formal']['reasons'], ['no-frozen-sealed-schedule'])
+        run.collection = None
+        self.assertEqual(run.describe()['formal']['reasons'], ['no-collection-proof'])
+        self.assertIn('synthetic-data', study_of(package, study.fixture_plan(), self.tmp/'out').describe()['formal']['reasons'])
+
+    def test_a_short_dev_or_calibration_split_stops_the_planned_fit(self):
+        for split in ('dev', 'calibration'):
+            folder = fixture.write(self.tmp/split, *stranger(SIZES, split))
+            need = dict(min_families=dict(dict.fromkeys(contract.SPLITS, 2), **{split: 3}), min_support=.6)
+            run = self.formal(folder, split+'-out', **need)
+            report = run.describe()
+            self.assertEqual((report['holds'], report['warnings']), ([], [f'too-few-supported-openings/{split}']))
+            self.assertEqual(report['formal']['reasons'], [f'too-few-supported-openings/{split}'])
+            with self.assertRaisesRegex(ValueError, f'^fit held: too-few-supported-openings/{split}$'):
+                run.fit()
+            self.assertFalse((self.tmp/(split+'-out')).exists())
+
+    def test_the_report_counts_openings_policies_and_windows(self):
+        run = self.formal(fixture.write(self.tmp/'p', *stranger(SIZES, 'dev')), min_support=.6)
+        report = run.describe()['formal']
+        self.assertEqual({s: (g['need'], g['families'], g['supported_families']) for s, g in report['gates'].items()},
+                         dict(train=(2, 8, 8), dev=(2, 3, 2), calibration=(2, 3, 3)))
+        self.assertEqual(report['policies']['dev'], dict(known=dict(alpha=3, beta=3), unknown=dict(gamma=1)))
+        self.assertEqual(report['policies']['train']['unknown'], {})
+        self.assertEqual(report['history_openings']['train'], {'60s': 8, '300s': 8, '600s': 8})
+        # Another head's verdict is shown and changes nothing here.
+        self.assertEqual((report['other_heads'], report['ready']), (dict(q=['x']), True))
+        text = json.dumps(report, allow_nan=False)
+        for word in ('"win"', '"loss"', 'win_rate', 'brier', 'log_loss'):
+            self.assertNotIn(word, text)
+
+    def test_default_minimums_are_unchanged(self):
+        p = study.load_plan()
+        self.assertEqual((p['min_families'], p['min_support'], p['max_unresolved']),
+                         (dict(train=100, dev=40, calibration=40, test=40), .9, .1))
+
+    def test_authorization_takes_exactly_the_frozen_sealed_games(self):
+        ledger = dict(sealed_schedule=dict(families=['a', 'b'], games=4))
+        games = [['a', '1'], ['a', '2'], ['b', '3'], ['b', '4']]
+        readiness.check_sealed(ledger, games)
+        for bad in (games[:3], games+[['c', '5']], [['a', str(i)] for i in range(4)]):
+            with self.assertRaisesRegex(ValueError, 'differ from the frozen schedule'):
+                readiness.check_sealed(ledger, bad)
+        for none in (None, dict(sealed_schedule=None)):
+            with self.assertRaisesRegex(ValueError, 'sealed schedule is needed'):
+                readiness.check_sealed(none, games)
 
 
 class Files(Case):

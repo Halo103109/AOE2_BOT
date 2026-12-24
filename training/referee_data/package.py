@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 import gzip
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import json
 import os
 from pathlib import Path
@@ -74,6 +74,11 @@ def check_seal(splits, seal):
             'sealed test partition without its registry' if seal is None else 'invalid seal')
 
 
+def file_sha256(path):
+    with path.open('rb') as f:
+        return file_digest(f, 'sha256').hexdigest()
+
+
 def store_rows(path, rows):
     count, plain = 0, sha256()
     with path.open('xb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0, compresslevel=6) as f:
@@ -82,7 +87,7 @@ def store_rows(path, rows):
             f.write(line)
             plain.update(line)
             count += 1
-    return dict(records=count, bytes=path.stat().st_size, sha256=sha256(path.read_bytes()).hexdigest(),
+    return dict(records=count, bytes=path.stat().st_size, sha256=file_sha256(path),
                 content_sha256=plain.hexdigest())
 
 
@@ -188,8 +193,8 @@ def profile_of(m, profiles=(schema.V1,)):
 def rows(folder, name, record):
     """Stream one file whose bytes were compared with the manifest first."""
     path = Path(folder)/FILES[name]
-    require(path.stat().st_size == record['bytes'] and
-            sha256(path.read_bytes()).hexdigest() == record['sha256'], f'{name} file digest mismatch')
+    require(path.stat().st_size == record['bytes'] and file_sha256(path) == record['sha256'],
+            f'{name} file digest mismatch')
     count, plain = 0, sha256()
     with gzip.open(path, 'rb') as f:
         for line in f:

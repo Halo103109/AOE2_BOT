@@ -186,6 +186,14 @@ class Artifacts(Case):
         self.assertFalse(out[1]['calibrated'])
         self.assertTrue(out[1]['synthetic'])
         self.assertIsNotNone(out[1]['unresolved'])
+        self.assertEqual({r['draw_supported'] for r in out}, {True})
+        # A binding without the fitted counts is an older model: unknown, not supported.
+        for fitted, shown in ((dict(draw_families=0), False), (dict(draw_families=1), True), (None, None)):
+            coverage = dict(self.binding()['coverage'], fitted=fitted)
+            if fitted is None:
+                del coverage['fitted']
+            changed = [dict(a, binding=dict(a['binding'], coverage=coverage)) for a in artifacts]
+            self.assertEqual({r['draw_supported'] for r in Predictor(changed)(x)}, {shown})
         head, frames, labels = deepcopy(fixture.build(dict(dev=2)))
         head['producer']['files']['fixture.py'] = digest('older exporter')
         other = contract.load(fixture.write(self.tmp/'older', head, frames, labels), ('dev',), synthetic=True)

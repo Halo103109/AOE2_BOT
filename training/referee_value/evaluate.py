@@ -171,6 +171,19 @@ def coverage(examples, status, reasons, cuts):
     return out
 
 
+def fitted(train):
+    """Openings and games the optimizer really sees. A refused opening supports nothing, whatever its result."""
+    ends = {r['match']: (r['family'], NATURAL[t]) for r, t in zip(train.meta, train.target)}
+    return dict(families=len({f for f, _ in ends.values()}), matches=len(ends), frames=len(train),
+                draw_families=len({f for f, end in ends.values() if end == 'draw'}))
+
+
+def draw_support(binding):
+    """Whether the fitted frames held a natural draw. None for a model that did not record it."""
+    known = binding['coverage'].get('fitted')
+    return None if known is None else known['draw_families'] > 0
+
+
 def on_schedule(examples):
     return np.array([scheduled(r) for r in examples.meta], bool)
 

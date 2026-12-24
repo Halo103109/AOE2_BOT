@@ -17,7 +17,7 @@ import numpy as np
 from training.loop.protocol import digest, require
 from training.referee_data import registry as studies
 
-from . import contract, evaluate, inputs, store
+from . import contract, evaluate, inputs, readiness, store
 from .contract import OPEN, SEALED
 
 PLAN = 'aoe2.referee.plan.v2'
@@ -79,10 +79,12 @@ def unsupported(split, support, plan):
 
 class Study:
     """synthetic=True is the separate entry for public test packages. Its gate can never pass."""
-    def __init__(self, package, plan, out, *, synthetic=False, registry=None):
+    def __init__(self, package, plan, out, *, synthetic=False, registry=None, collection=None):
         self.package, self.plan, self.out = Path(package), check_plan(plan), Path(out)
         self.manifest = contract.manifest(package, synthetic=synthetic)
         require(self.manifest.seal is None, 'sealed package: name it with --holdout')
+        # What proves that the package is the whole planned schedule. A formal fit needs it.
+        self.collection = None if collection is None else readiness.bind(collection, self.manifest)
         self.fields = contract.Fields(*(tuple(plan['context'][k]) for k in ('shared', 'own')))
         self.id = digest(dict(package=self.manifest.id, plan=plan, code=store.code_id()))
         self.root = self.out/self.id
@@ -146,7 +148,7 @@ class Study:
         return dict(package=self.manifest.id, data=contract.content_id(train), code=store.code_id(),
                     study=self.id, identity=self.manifest.identity(), synthetic=self.manifest.synthetic,
                     fields=dict(shared=list(self.fields.shared), own=list(self.fields.own)),
-                    coverage=self.coverage()['splits']['train'])
+                    coverage=dict(self.coverage()['splits']['train'], fitted=evaluate.fitted(train)))
 
     def settings(self, architecture, view, seed):
         from .learner import Fit
@@ -157,13 +159,14 @@ class Study:
         train, spec, reasons = self.prepare()
         per = (len(train)+self.plan['batch']-1)//self.plan['batch']
         warnings = []
-        if not self.coverage()['splits']['train']['draw_families']:
-            warnings.append('no natural draw in training, draw probability is only a prior')
+        if not evaluate.fitted(train)['draw_families']:
+            warnings.append('no natural draw among the fitted frames, draw probability is only a prior')
         support = {s: self._support(spec, self.data()[s]) for s in OPEN if len(self.data()[s])} if spec else {}
         # Known before any fit, so an unanswerable dev or calibration split need not cost a training run.
         warnings += [r for s in ('dev', 'calibration') if s in support for r in unsupported(s, support[s], self.plan)]
+        report = dict(holds=reasons, coverage=self.coverage(), support=support)
         return dict(study=self.id, package=self.manifest.id, synthetic=self.manifest.synthetic,
-                    holds=reasons, warnings=warnings, coverage=self.coverage(), support=support,
+                    **report, warnings=warnings, formal=readiness.describe(self, report),
                     snapshot_features=[n for n in self.manifest.names if contract.window(n) is None],
                     trend_features=[n for n in self.manifest.names if contract.window(n) is not None],
                     vocab=spec and spec['vocab'],
@@ -177,6 +180,8 @@ class Study:
     def fit(self, *, progress=None):
         """Fit every variant under the same budget, continuing from published checkpoints."""
         train, spec, reasons = self.prepare()
+        if not self.manifest.synthetic:
+            reasons = self.describe()['formal']['reasons']
         require(not reasons, 'fit held: '+', '.join(reasons))
         from .learner import fit
         store.write(self.root/'plan.json.gz', dict(plan=self.plan, package=self.manifest.id, code=store.code_id()))
@@ -350,7 +355,10 @@ class Study:
         chosen = self._selection()
         require(self.manifest.synthetic or chosen['gate']['eligible'],
                 'selection failed on dev: '+', '.join(chosen['gate']['reasons']))
-        return self.registry().authorize(**self._receipt(chosen, self._declared(holdout)))
+        games = self._declared(holdout)
+        if not self.manifest.synthetic:
+            readiness.check_sealed(self.collection, games)
+        return self.registry().authorize(**self._receipt(chosen, games))
 
     def final(self, holdout):
         """Score the authorized selection once. A repeat returns the recorded result and opens no sealed row."""

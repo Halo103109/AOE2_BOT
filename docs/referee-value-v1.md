@@ -91,23 +91,35 @@ python -m tools.referee_value handoff runs/referee-accept --output runs/referee-
 
 拿到足量真实数据包后：
 
-1. 运行 `python -m tools.referee_value inspect PACKAGE`。此步不训练，列出覆盖、趋势字段和 `holds`。
+1. 运行 `python -m tools.referee_value inspect PACKAGE --collection COLLECTION`。此步不训练，列出覆盖、趋势字段、`holds` 和[正式准备报告](#正式拟合前的准备报告)。`COLLECTION` 是[整套采集](referee-export-v1.md#整套赛程采集)的目录，`PACKAGE` 是其中的 `package/`。
 2. 核对 [plan-v2.json](../training/referee_value/plan-v2.json)。`analysis` 指定分组用的增长和军势字段，默认为 300 秒资产变化和 60 秒军队存活价值变化。需要改动时另存一份，并在查看任何模型结果前冻结。
-3. 再次运行 `inspect --plan PLAN`，直到 `holds` 为空。
+3. 再次运行 `inspect --plan PLAN`，直到 `formal.ready` 为真。
 4. 依次执行：
 
 ```bash
-python -m tools.referee_value fit PACKAGE --plan PLAN --confirm-training
+python -m tools.referee_value fit PACKAGE --collection COLLECTION --plan PLAN --confirm-training
 python -m tools.referee_value calibrate PACKAGE --plan PLAN
 python -m tools.referee_value compare PACKAGE --plan PLAN
 python -m tools.referee_value registry REGISTRY    # 只建一次，长期保留
-python -m tools.referee_value authorize PACKAGE --plan PLAN --registry REGISTRY --holdout REQUEST.json
+python -m tools.referee_value authorize PACKAGE --collection COLLECTION --plan PLAN --registry REGISTRY --holdout REQUEST.json
 python tools/referee_export.py export --engine ENGINE --request REQUEST.json --output SEALED_PACKAGE --registry REGISTRY
 python -m tools.referee_value final PACKAGE --plan PLAN --registry REGISTRY --holdout SEALED_PACKAGE
 python -m tools.referee_value predict PACKAGE --plan PLAN --input OTHER --split dev --output 预测.json.gz
 ```
 
 默认结果目录为数据根目录下的 `training/referee-value`，可用 `--out` 指定。登记处默认为同级的 `training/referee-registry`。中断后重跑 `fit` 会从最近检查点继续。计划、数据包、模块源码或 PyTorch 版本变化后，旧检查点不能续用。
+
+### 正式拟合前的准备报告
+
+`holds` 只说明拟合能否运行。正式拟合还要求 `inspect` 的 `formal.reasons` 为空，否则 `fit` 拒绝开始：
+
+| 原因 | 含义 |
+| --- | --- |
+| `no-collection-proof`、`collection/…` | 没有给出采集目录，或冻结赛程不完整 |
+| `too-few-supported-openings/dev` 等 | 任一开放分区的有效开局族、作答比例或未决率不达标。dev 和 calibration 的缺口在这里不再只是警告 |
+| `no-frozen-sealed-schedule`、`too-few-planned-openings/test` | 没有预先冻结 G 的封存日程，或族数不够 |
+
+报告还列出每个分区的门槛与实际值、已知和未知控制器各涉及多少开局族、各历史窗口被多少开局族观察到、赛程各状态的局数，以及 π/V/Q 各头按自己的门槛是否够数。**G 与 π/V/Q 的资格互不替代。** 报告不含评分或胜率。门槛数值没有改动，合成数据不受此限制，也永远不会是正式数据。
 
 ## 怎样判定
 
@@ -122,7 +134,11 @@ python -m tools.referee_value predict PACKAGE --plan PLAN --input OTHER --split 
 
 状态见[支持范围](#支持范围)。`unsupported` 不给概率。
 
-引擎、规则、数据端版本或特征清单与训练时不同，整个包会被拒绝。未见过的控制器版本按 `unsupported` 处理。每条预测另附归一化熵、不同种子间的胜率差、是否校准、该阶段训练对局的未决比例，以及训练集是否有过自然平局。没有自然平局时，平局概率不可作为依据。
+引擎、规则、数据端版本或特征清单与训练时不同，整个包会被拒绝。未见过的控制器版本按 `unsupported` 处理。每条预测另附归一化熵、不同种子间的胜率差、是否校准、该阶段训练对局的未决比例，以及 `draw_supported`：
+
+- `true`：实际参与拟合的帧里有自然平局。
+- `false`：没有，平局概率不可作为依据。只出现在被拒答开局族里的平局不算。
+- `null`：旧模型没有记录这一项，按未知处理。
 
 ## 已知限制
 

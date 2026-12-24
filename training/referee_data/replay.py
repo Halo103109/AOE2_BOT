@@ -238,14 +238,10 @@ def identities():
     return digest(pool.build_id())
 
 
-def described(results, build):
-    """Manifest identities shared by all games, and the controllers that appear in them."""
+def described(contexts, build):
+    """Manifest identities shared by all games, and the controllers in their fixed contexts."""
     from training.loop.runner import VERSION
-    seen = {}
-    for r in results:
-        for frame in r['frames'][:1]:
-            for p in frame['context']['players']:
-                seen[p['controller']['version']] = p['controller']['type']
+    seen = {p['controller']['version']: p['controller']['type'] for c in contexts for p in c['players']}
     return dict(
         engine=dict(schema.V1.engine, build=build), rule=schema.V1.rule,
         controller=dict(runner=VERSION, versions=[dict(version=v, type=t) for v, t in sorted(seen.items())]))
@@ -262,7 +258,8 @@ def _export(body, folder):
         except Refused as exc:
             raise Refused(f'item_{index}/{exc.reason}', exc.status) from exc
     summary = package.write(folder, results, purpose='fixture' if body['fixture'] else 'data', salt=body['salt'],
-                            seal=body['seal'], **described(results, build))
+                            seal=body['seal'],
+                            **described((f['context'] for r in results for f in r['frames'][:1]), build))
     if body['seal'] is not None:
         return dict(summary=summary)    # events and endings of a sealed game stay inside the package
     return dict(summary=summary, events=dict(Counter(e['event'] for r in results for e in r['events'])))
@@ -273,6 +270,12 @@ def _worker():
     try:
         if job['task'] == 'export':
             reply = dict(ok=_export(job['request'], Path(job['folder'])))
+        elif job['task'] == 'measure':
+            from . import batches
+            reply = dict(ok=batches.replay_batch(job))
+        elif job['task'] == 'pilot':
+            from . import pilot
+            reply = dict(ok=pilot.record(Path(job['folder']), identities()))
         else:
             from . import acceptance
             reply = dict(ok=acceptance.record(Path(job['folder']), identities(), long=job['long']))
@@ -301,16 +304,25 @@ def isolated(engine, job, *, timeout):
     return reply['ok']
 
 
-def export(engine, raw, output, *, base=None, timeout=7200, registry=None):
-    """Validate, replay, verify and publish one package. Returns a referee-side report."""
+def export(engine, raw, output, *, base=None, timeout=7200, registry=None, cache=None, **options):
+    """Validate, replay, verify and publish one package. Returns a referee-side report.
+
+    With a cache folder, open games are replayed a few at a time and a stopped export continues there.
+    The package has the same bytes either way.
+    """
     folder = None
     try:
         body = request(raw, Path.cwd() if base is None else base)
         authorized(body, registry)
+        need(cache is None or body['seal'] is None, 'sealed_games_are_never_cached')
         output = Path(output).absolute()
         need(not bridge._under(output, Path(engine).absolute()), 'output_inside_engine')
         folder = package.staging(output)
-        result = isolated(engine, dict(task='export', request=body, folder=str(folder)), timeout=timeout)
+        if cache is None:
+            result = isolated(engine, dict(task='export', request=body, folder=str(folder)), timeout=timeout)
+        else:
+            from . import batches
+            result = batches.export(engine, body, folder, batches.Cache(cache), timeout=timeout, **options)
         # The parent reads the files again itself instead of trusting the worker's summary.
         require(package.verify(folder, staged=True) == result['summary'], 'package changed after the export')
         package.publish(folder, output)

@@ -8,7 +8,7 @@ import numpy as np
 from training.loop.protocol import digest, require
 
 from .contract import NATURAL, phase
-from .evaluate import probabilities
+from .evaluate import draw_support, probabilities
 from .inputs import REFUSED, encode, support
 from .model import logits, restore
 
@@ -51,7 +51,7 @@ class Predictor:
             row = dict(match_id=meta['match'], tick=meta['tick'], hz=meta['hz'], perspective=meta['sides'][0],
                        status=status[i], reasons=reasons[i], probabilities=None, uncertainty=None,
                        calibrated=all(a['calibration'] is not None for a in self.artifacts),
-                       draw_supported=coverage['draw_families'] > 0,
+                       draw_supported=draw_support(first['binding']),
                        # How often training matches seen in this phase never reached a natural end.
                        unresolved=coverage['phases'][phase(meta)]['unresolved'],
                        synthetic=first['binding']['synthetic'])
