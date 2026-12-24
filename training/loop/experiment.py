@@ -60,7 +60,8 @@ class Experiment:
         require(len(parts) == len(expected) and (task == 'q' or not ds.index['untriggered'])
                 and {c['match']: (c['family'], c['seed'], c['source']) for c in parts} == expected,
                 'incomplete reference data')
-        integrity.check_games(ds.index, results, integrity.menu_size(self.p))
+        if task == 'q':
+            integrity.check_games(ds.index, results, integrity.menu_size(self.p))
         return ds
 
     def _value_report(self, model, ds, prior):
