@@ -17,6 +17,11 @@ ENGINE = os.environ.get('AOE2_SIM_EVIDENCE_ROOT')
 LEGACY = os.environ.get('AOE2_SIM_EVIDENCE_LEGACY_ROOT')
 LEGACY_REVISION = '1a6055459985c6581eb00af166b3e605643bf37d'
 LEGACY_TREE = '5499f54d327ea94b39e9a76aea0eed49ff579f32'
+# The previous pin. It wrote version 2 histories with another kernel fingerprint.
+R3 = os.environ.get('AOE2_SIM_EVIDENCE_R3_ROOT')
+R3_REVISION = '33e75e8084586e9cab37a382c17103dd99fb2ec3'
+R3_TREE = '11b46a57bd59dada1c5eb6f600d0ccaa9cc2fcce'
+R3_KERNEL = 'd72dec4411354015562bd4bd03af41db8c8c96f787bdf1b48d99b5937100f535'
 
 # This generator runs against the explicit external engine only. It does not
 # import the old BOT sim or invoke any learner.
@@ -94,8 +99,83 @@ for name, interval, first_ticks, last_ticks, final_control in (
     if final_control:
         game.control()
     save(name, game.dumps(), family, 1, 0)
+# Area damage and moving missiles: the damage events of this kernel name their source.
+for name, battlefield in (('missile', {}), ('area', {'archer': {'radius': 1.5, 'falloff': 'flat'}})):
+    game = Session.scenario({'schema': 'sim.scenario.v1', 'map': {'width': 24, 'height': 16}, 'seed': 61,
+        'hz': 10, 'limit_s': 12, 'victory': 'conquest', 'slots': [{'id': 1, 'age': 3}, {'id': 2, 'age': 3}],
+        'units': [{'label': 'a', 'owner': 1, 'kind': 'archer', 'pos': [5.5, 8.5]},
+                  {'label': 'r', 'owner': 2, 'kind': 'ram', 'pos': [8, 8.5]},
+                  {'label': 'k', 'owner': 2, 'kind': 'knight', 'pos': [8, 9.6]}],
+        'systems': {'projectiles': {'weapons': {'archer': {'mode': 'line'}}, 'default': None},
+                    'battlefield': {'weapons': battlefield}}}, manual=(1, 2), interval=1)
+    view = game.observe(1)
+    foe = next(u.id for u in view.visible if u.kind == 'ram')
+    calm = game.fork()
+    calm.step({1: [], 2: []}, ticks=30)
+    save(name + '-quiet', calm.dumps(), 'public-range-61', 1, 0)
+    game.step({1: [Order(view.own[0].id, 'attack', target=foe)], 2: []}, ticks=30)
+    save(name, game.dumps(), 'public-range-61', 1, 0)
+    host[name]['splash'] = [e.get('splash') for e in game.referee_events() if e['event'] == 'damage']
 (root / 'host.json').write_text(json.dumps(host), encoding='utf8')
 """
+
+# The same recorder on the previous engine, plus its own complete verification of each export.
+VERIFY = r"""
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from tools import rl_training_eligibility as rl
+out = {}
+for name, item in json.load(sys.stdin).items():
+    blob, options = Path(item['archive']).read_bytes(), dict(family=item['family'], origins=item['origins'])
+    try:
+        if len(sys.argv) > 2:
+            rl.write(rl.export(blob, **options), Path(sys.argv[2]) / name)
+            out[name] = 'EXPORTED'
+        else:
+            out[name] = 'MISMATCH' if rl.verify(rl.load(item['evidence']), blob, **options) else 'MATCH'
+    except rl.ReplayError as exc:
+        out[name] = str(exc)
+print(json.dumps(dict(engine=rl.engine_fingerprint(), results=out)))
+"""
+
+# An upgraded ram that starts in an automatic rank needs a host factory and its own rules.
+RANK = r"""
+import json, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from sim import Rules, armies
+from sim.session import Session
+from tools import rl_training_eligibility as rl
+path, record = Path(sys.argv[2]), sys.argv[3] == 'record'
+def rank(config, *, seed, rules, reverse):
+    return armies.setup(config, seed=seed, rules=rules, reverse=reverse, trace=True)[0], {}
+options = dict(family='public-rank-67', origins=rl.scene_origins(), factories={'public-rank': rank})
+if record:
+    raw = Rules.load().export()
+    raw['types']['battering_ram'] = dict(raw['types']['ram'], radius=.9)
+    raw['techs']['up'] = dict(producer='workshop', age=3, seconds=1, cost=[1, 0, 0, 0],
+                              convert=['ram', 'battering_ram'])
+    game = Session.create('public-rank', dict(seats=[
+        dict(id=1, age=3, techs=['up'], roster={'ram': 4}), dict(id=2, age=3, roster={'ram': 1})]),
+        seed=67, manual=(1, 2), interval=1, rules=raw, factories=options['factories'])
+    assert game.tick == 0
+    path.write_bytes(game.dumps())
+    rl.write(rl.export(path.read_bytes(), **options), path.with_suffix(''))
+try:
+    print('MISMATCH' if rl.verify(rl.load(path.with_suffix('')), path.read_bytes(), **options) else 'MATCH')
+except rl.ReplayError as exc:
+    print(exc)
+"""
+
+
+def isolated(code, engine, *args, data=None):
+    """Run public test code against one explicit engine, in its own process."""
+    proc = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', code, str(engine), *map(str, args)],
+                          cwd=engine, input=data, capture_output=True, text=True, timeout=300)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr)
+    return proc.stdout
 
 
 def seal(path, payload):
@@ -570,13 +650,13 @@ print(json.dumps(seen), file=sys.stderr)
                 result = self.review(items=[dict(item, evidence=str(dest))], expected='MISMATCH')
                 self.assertEqual(result.report['reason'], 'evidence_reexport_required')
                 self.assertFalse(result.report['replay_verified'])
-        # Original archive; the real R3 export (not a synthesized v2 marker)
+        # Original archive; the real current export (not a synthesized v2 marker)
         # passes complete verification with the independent host declaration.
         current = self.review('history-a')
         self.assertEqual(current.report['items'][0]['identity']['played_history_version'], 2)
 
     @unittest.skipUnless(LEGACY, 'exact old public simulator checkout not provided')
-    def test_actual_old_export_and_r3_reexport_same_original_archive(self):
+    def test_actual_unversioned_export_and_reexport_of_the_same_archive(self):
         # This is a separate trusted PUBLIC fixture checkout, not a fallback
         # verifier used by the adapter. The bridge must refuse to execute it.
         old = Path(LEGACY).resolve()
@@ -616,7 +696,7 @@ print(json.dumps(dict(links=rl.audit_set(rows), engine=rl.engine_fingerprint()))
         with TemporaryDirectory() as d:
             root = Path(d)
             exports, results = [], []
-            for name, engine in (('old', old), ('r3', self.engine)):
+            for name, engine in (('old', old), ('current', self.engine)):
                 dest = root/name
                 dest.mkdir()
                 proc = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', runner,
@@ -626,7 +706,7 @@ print(json.dumps(dict(links=rl.audit_set(rows), engine=rl.engine_fingerprint()))
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 results.append(json.loads(proc.stdout))
                 exports.append([dict(item, evidence=str(dest/str(i))) for i,item in enumerate(original)])
-            self.assertEqual([r['engine'] for r in results], [bridge.ENGINE_KERNEL]*2)
+            self.assertEqual([r['engine'] for r in results], [R3_KERNEL, bridge.ENGINE_KERNEL])
             self.assertEqual([link['refusals'] for link in results[0]['links']], [[], []])
             self.assertEqual([link['refusals'] for link in results[1]['links']],
                              [['match_duplicate'], ['match_duplicate']])
@@ -634,7 +714,7 @@ print(json.dumps(dict(links=rl.audit_set(rows), engine=rl.engine_fingerprint()))
                 a, b = (Path(i['evidence']) for i in (older, fresh))
                 old_ref, new_ref = (json.loads((p/'referee.json').read_text())['payload'] for p in (a,b))
                 self.assertEqual(old_ref['schema'], new_ref['schema'])
-                self.assertEqual(old_ref['engine'], new_ref['engine'])
+                self.assertNotEqual(old_ref['engine'], new_ref['engine'])
                 self.assertNotIn('played_history_version', old_ref)
                 self.assertEqual(new_ref['played_history_version'], 2)
                 for field in ('match', 'root', 'opening', 'final_state', 'inputs'):
@@ -657,6 +737,24 @@ print(json.dumps(dict(links=rl.audit_set(rows), engine=rl.engine_fingerprint()))
                                   expected='BLOCKED')
             self.assertFalse(missing.report['replay_verified'])
             self.assertEqual(missing.report['reason'], 'archive_or_evidence_missing')
+
+    def test_classified_damage_stays_on_the_referee_side(self):
+        """The new event field is real, replays exactly and never becomes an input."""
+        self.assertEqual(set(self.host['missile']['splash']), {False})
+        self.assertEqual(set(self.host['area']['splash']), {False, True})
+        for name in ('missile', 'area'):
+            item = {k: v for k, v in self.host[name].items() if k != 'splash'}
+            result = self.review(items=[item])
+            self.assertNotIn('splash', (Path(item['evidence'])/'inputs-seat1.json').read_text())
+            self.assertNotIn('splash', json.dumps(result.report))
+
+    def test_paid_unit_is_followed_to_its_completion(self):
+        report = self.review(*self.raid(29, False), fork=True).report
+        first, second, held = (b['payments'] for b in report['fork']['branches'])
+        self.assertEqual(held, [])
+        for payment, in (first, second):
+            self.assertGreater(payment['completed'], payment['tick'])
+            self.assertEqual((payment['refund'], payment['lost']), (None, None))
 
     def test_cli_returns_only_referee_status_no_feature_or_training_artifact(self):
         with TemporaryDirectory() as d:
@@ -684,6 +782,111 @@ print(json.dumps(dict(links=rl.audit_set(rows), engine=rl.engine_fingerprint()))
             self.assertTrue(report['replay_verified'])
             self.assertEqual(report['group_refusals'], ['match_duplicate'])
             self.assertNotIn('frames', report)
+
+
+@unittest.skipUnless(ENGINE and R3, 'the pinned and the previous public AOE2_sim checkout are both needed')
+class PreviousEngineTests(unittest.TestCase):
+    """Archives really recorded and exported by the previous pin, read by the current one."""
+    INCOMPATIBLE = {'missile', 'area'}
+
+    @classmethod
+    def setUpClass(cls):
+        temp = TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.root = Path(temp.name)
+        cls.engine, cls.previous = Path(ENGINE).resolve(), Path(R3).resolve()
+        bridge._engine(cls.engine)
+        with patch.multiple(bridge, ENGINE_REVISION=R3_REVISION, ENGINE_TREE=R3_TREE):
+            bridge._engine(cls.previous)
+        (cls.root/'old').mkdir()
+        isolated(GENERATE, cls.previous, cls.root/'old')
+        host = json.loads((cls.root/'old'/'host.json').read_text())
+        for item in host.values():
+            item.pop('splash', None)
+        cls.host = host
+        cls.bytes = cls.contents()
+
+    @classmethod
+    def contents(cls):
+        return {p.relative_to(cls.root).as_posix(): p.read_bytes()
+                for p in sorted((cls.root/'old').rglob('*')) if p.is_file()}
+
+    def tearDown(self):
+        self.assertEqual(self.contents(), self.bytes)  # no old record is ever rewritten
+
+    def review(self, items, *, fork=False):
+        return bridge.review(self.engine, dict(schema=bridge.REQUEST, salt='public-validation-salt',
+                                               fork=fork, items=deepcopy(items)))
+
+    def refused(self, items, status, reason, **options):
+        result = self.review(items, **options)
+        self.assertEqual((result.report['status'], result.report.get('reason')), (status, reason))
+        self.assertFalse(result.report['replay_verified'])
+        self.assertFalse(result.report['training_eligible'])
+        self.assertEqual(result.frames, ())
+
+    def test_each_engine_reads_its_own_export_and_compatible_archives_can_move(self):
+        old = json.loads(isolated(VERIFY, self.previous, data=json.dumps(self.host)))
+        self.assertEqual((old['engine'], set(old['results'].values())), (R3_KERNEL, {'MATCH'}))
+        with TemporaryDirectory() as d:
+            fresh = json.loads(isolated(VERIFY, self.engine, d, data=json.dumps(self.host)))
+            self.assertEqual(fresh['engine'], bridge.ENGINE_KERNEL)
+            refused = {k for k, v in fresh['results'].items() if v != 'EXPORTED'}
+            self.assertEqual(refused, self.INCOMPATIBLE)
+            self.assertEqual({p.name for p in Path(d).iterdir()}, set(self.host)-self.INCOMPATIBLE)
+            moved = {k: dict(v, evidence=str(Path(d)/k)) for k, v in self.host.items() if k not in refused}
+            for name, item in moved.items():
+                a, b = (Path(i['evidence']) for i in (self.host[name], item))
+                seats = sorted(p.name for p in a.glob('inputs-*'))
+                self.assertEqual(len(seats), 2)
+                for file in seats:  # both players saw the same game on both engines
+                    self.assertEqual((a/file).read_bytes(), (b/file).read_bytes())
+                before, after = (json.loads((p/'referee.json').read_text())['payload'] for p in (a, b))
+                self.assertEqual({k for k in before.keys() | after.keys() if before.get(k) != after.get(k)},
+                                 {'engine', 'played_history'})
+            self.assertEqual(self.review([moved['refund'], moved['missile-quiet']]).report['status'], 'MATCH')
+            raid = [f'raid29-1-{i}' for i in range(3)]
+            result = self.review([moved[n] for n in raid], fork=True)
+            self.assertEqual((result.report['status'], result.report['fork']['seat']), ('MATCH', 2))
+            # One old export is enough to stop a group. The old archive itself was fine.
+            self.refused([moved[raid[0]], self.host[raid[1]]], 'MISMATCH', 'evidence_reexport_required')
+        for name in ('refund', 'history-a', 'area-quiet'):
+            self.refused([self.host[name]], 'MISMATCH', 'evidence_reexport_required')
+        self.refused([self.host[n] for n in raid], 'MISMATCH', 'evidence_reexport_required', fork=True)
+        # The previous checkout is never accepted as a fallback verifier.
+        denied = bridge.review(self.previous, dict(schema=bridge.REQUEST, salt='s', fork=False,
+                                                   items=[self.host['refund']]))
+        self.assertEqual(denied.report['reason'], 'verifier_revision_mismatch')
+
+    def test_unclassified_damage_goes_back_to_its_original_engine(self):
+        for name in sorted(self.INCOMPATIBLE):
+            with self.subTest(name), TemporaryDirectory() as d:
+                item = self.host[name]
+                self.refused([item], 'MISMATCH', 'original_engine_required')
+                # Renaming the kernel in the export does not make the archive replay.
+                forged = Path(d)/'export'
+                shutil.copytree(item['evidence'], forged)
+                referee = json.loads((forged/'referee.json').read_text())['payload']
+                seal(forged/'referee.json', dict(referee, engine=bridge.ENGINE_KERNEL))
+                self.refused([dict(item, evidence=str(forged))], 'INVALID', 'invalid_archive_or_evidence')
+        with TemporaryDirectory() as d:
+            forged = Path(d)/'export'
+            shutil.copytree(self.host['refund']['evidence'], forged)
+            referee = json.loads((forged/'referee.json').read_text())['payload']
+            seal(forged/'referee.json', dict(referee, engine=bridge.ENGINE_KERNEL))
+            self.refused([dict(self.host['refund'], evidence=str(forged))], 'MISMATCH', 'evidence_replay_mismatch')
+
+    def test_upgraded_automatic_rank_stays_with_its_original_engine(self):
+        with TemporaryDirectory() as d:
+            path = Path(d).resolve()/'rank.json'
+            self.assertEqual(isolated(RANK, self.previous, path, 'record').strip(), 'MATCH')
+            blob = path.read_bytes()
+            self.assertIn('replay mismatch at initial', isolated(RANK, self.engine, path, 'verify'))
+            # The adapter never even replays it: neither its rules nor its factory are public ones.
+            item = dict(self.host['refund'], archive=str(path), evidence=str(path.with_suffix('')),
+                        family='public-rank-67')
+            self.refused([item], 'BLOCKED', 'public_reference_rules_required')
+            self.assertEqual(path.read_bytes(), blob)
 
 
 if __name__ == '__main__':

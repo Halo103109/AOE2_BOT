@@ -17,7 +17,7 @@ import stat
 from tempfile import TemporaryDirectory
 import zlib
 
-from training.loop import policy_baseline, shards, transfer
+from training.loop import data, policy_baseline, shards, transfer
 from training.loop.archive import read
 from training.loop.protocol import digest, fingerprint, require
 
@@ -99,10 +99,11 @@ def _control_proof(report, controls=None):
 
 
 def _controls(load, source, protocol, indexes, model, report):
-    """Whether this clone has a frozen control, after checking it against the fit's own manifests.
+    """Whether this clone has a frozen control, after checking it against the fit's own data.
 
-    The train and dev indexes, including their audits, define the control's identity.
-    No game, test data, network or repeated learning is needed.
+    The train and dev indexes, including their audits, define the control's identity. The
+    train shards define which actions each menu and option offered. Dev shards stay closed,
+    and no game, test data, network or repeated learning is needed.
     """
     proof = _control_proof(report)
     if proof is None:
@@ -115,12 +116,13 @@ def _controls(load, source, protocol, indexes, model, report):
                       for s in ('train', 'dev'))
         require(train['salt'] == dev['salt'] == protocol['plan']['salt'],
                 'wrong frozen policy control study')
+        for chunk in indexes['train']['chunks']:
+            require(fingerprint(chunk['key']), 'invalid shard name')
+            _plain(source, f'reference/train/datasets/clone/{chunk["key"]}.json.gz')
+        data.validate(train)
         policy_baseline.verify_source(artifact, train, model)
         # Check the held partition and the representation with the same
         # admission used by the evaluator, without scoring any observations.
-        require(isinstance(artifact.get('table'), dict)
-                and all(isinstance(artifact['table'].get(k), list)
-                        for k in ('prior', 'menus', 'options')), 'invalid frozen policy control table')
         policy_baseline.admitted(artifact, dev, model)
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError('invalid frozen policy control lineage') from exc

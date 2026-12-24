@@ -67,8 +67,72 @@ def learn(rows, weights=None):
                 menus=table(menus, 'menu'), options=table(options, 'key'))
 
 
+COUNTS = {'action', 'families', 'decisions', 'support'}
+
+
+def _natural(value):
+    return type(value) is int and value >= 0
+
+
+def check_table(table):
+    """Refuse a table that learn() cannot have written, before any row becomes a dict key.
+
+    An option row names no legal set. Only the train data can tell whether its
+    action was offered, see check_support.
+    """
+    require(isinstance(table, dict) and set(table) == {'prior', 'menus', 'options'}
+            and all(isinstance(rows, list) for rows in table.values()), 'invalid frozen policy control table')
+    prior = table['prior']
+    require(all(map(_natural, prior)) and len(set(prior)) == len(prior), 'invalid frozen control prior')
+    for name, field in (('menus', 'menu'), ('options', 'key')):
+        seen = set()
+        for r in table[name]:
+            require(isinstance(r, dict) and set(r) == COUNTS | {field}, 'invalid frozen control row')
+            key = r[field]
+            if field == 'menu':
+                require(isinstance(key, list) and all(map(_natural, key)) and len(key) > 1
+                        and key[0] == 0 and key == sorted(set(key)), 'invalid frozen control menu')
+                key = tuple(key)
+            else:
+                require(fingerprint(key), 'invalid frozen control option')
+            require(key not in seen, f'repeated frozen control {field}')
+            seen.add(key)
+            require(_natural(r['action']) and r['action'] in (key if field == 'menu' else prior),
+                    'illegal frozen control')
+            require(_natural(r['families']) and _natural(r['decisions'])
+                    and 0 < r['families'] <= r['decisions'] and r['support'] == support(r['families']),
+                    'invalid frozen control support')
+    require(set(prior) == {a for r in table['menus'] for a in r['menu']}, 'invalid frozen control prior')
+
+
+def check_support(table, train):
+    """Match every row of a checked table with the decisions of its own train data.
+
+    Counts and legal sets only. The learned action is not derived again, so a legal
+    but different action is not detected here.
+    """
+    menus, options = {}, {}
+    for row in train['rows']:
+        if sum(row['mask']) < 2:
+            continue
+        r = record(row)
+        for groups, key in ((menus, r['legal']), (options, r['option_key'])):
+            group = groups.setdefault(key, [r['legal'], set(), 0])
+            group[1].add(r['family'])
+            group[2] += 1
+    for name, groups, rows in (('menus', menus, {tuple(r['menu']): r for r in table['menus']}),
+                               ('options', options, {r['key']: r for r in table['options']})):
+        require(rows.keys() == groups.keys(), f'frozen control {name} are not those of the train data')
+        for key, (legal, families, decisions) in groups.items():
+            r = rows[key]
+            require(r['action'] in legal, 'illegal frozen control')
+            require((r['families'], r['decisions']) == (len(families), decisions),
+                    'frozen control support differs from the train data')
+
+
 class Controls:
     def __init__(self, table):
+        check_table(table)
         self.order = table['prior']
         self.menus = {tuple(r['menu']): r for r in table['menus']}
         self.options = {r['key']: r for r in table['options']}
@@ -105,9 +169,11 @@ def freeze(train, model):
 
 
 def verify_source(artifact, train, model):
-    """Check provenance of a published immutable artifact; do not refit its table."""
+    """Check provenance and legality of a published immutable artifact; do not refit its table."""
     require(all(artifact.get(k) == v for k, v in _identity(train, model).items()),
             'wrong frozen policy control provenance')
+    check_table(artifact.get('table'))
+    check_support(artifact['table'], train)
 
 
 def admitted(artifact, held, spec):

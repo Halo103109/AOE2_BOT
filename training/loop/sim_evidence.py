@@ -21,9 +21,9 @@ from .protocol import digest, fingerprint
 from .splits import check, partition
 
 PROJECT = Path(__file__).resolve().parents[2]
-ENGINE_REVISION = '33e75e8084586e9cab37a382c17103dd99fb2ec3'
-ENGINE_TREE = '11b46a57bd59dada1c5eb6f600d0ccaa9cc2fcce'
-ENGINE_KERNEL = 'd72dec4411354015562bd4bd03af41db8c8c96f787bdf1b48d99b5937100f535'
+ENGINE_REVISION = '85603a49bb15dc2f064d8cf0ac08411e06da7a9e'
+ENGINE_TREE = '167ab36cd9734c74075b1faeb9fd6916911877da'
+ENGINE_KERNEL = '4b02ecdb6e7f39f1cac0aac1f2b7c097bc9765d3279b22abbb3c270cba2841a9'
 PUBLIC_RULES = 'f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4'
 PLAYED_HISTORY_VERSION = 2
 REQUEST = 'ab.loop.sim-evidence-request.v1'
@@ -453,8 +453,18 @@ def _match(item, rl, public_rules):
     evidence = _load_evidence(item['evidence'], rl)
     # Exact sim replay verification of BOTH document types and every field,
     # using host declarations supplied independently of the export.
-    diffs = rl.verify(evidence, blob, family=item['family'], origins=item['origins'])
     referee = evidence['referee']
+    # An export names the kernel that made it. The claim is only used to explain a
+    # refusal, never to accept anything.
+    claimed = referee.get('engine')
+    other_kernel = fingerprint(claimed) and claimed != ENGINE_KERNEL
+    try:
+        diffs = rl.verify(evidence, blob, family=item['family'], origins=item['origins'])
+    except rl.ReplayError:
+        # Kernels may record different events or openings for one command tape.
+        # Such an archive stays valid for its own engine and is never converted.
+        need(not other_kernel, 'original_engine_required', 'MISMATCH')
+        raise
     version = referee.get('played_history_version')
     # No inference from an old raw root or a legacy digest. Re-export the
     # actual archive with the pinned verifier and verify EVERY field again.
@@ -462,6 +472,8 @@ def _match(item, rl, public_rules):
     # also covers the normalized history hash and the original facts.
     if type(version) is not int or version != PLAYED_HISTORY_VERSION:
         raise Refused('evidence_reexport_required', 'MISMATCH')
+    # This archive does replay here, but the facts were exported by another kernel.
+    need(not other_kernel, 'evidence_reexport_required', 'MISMATCH')
     need(not diffs, 'evidence_replay_mismatch', 'MISMATCH')
     need(referee['engine'] == ENGINE_KERNEL and referee['rules']['fingerprint'] == PUBLIC_RULES
          and referee['family'] == item['family'] and referee['training_eligible'] is False

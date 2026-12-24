@@ -1,5 +1,7 @@
 """A clone published by the real _fit_head travels heads-out -> import with its frozen control.
 
+Tables that no training could have produced are refused on both machines, even fully resealed.
+
 Public synthetic records and a hand-made completed checkpoint. No optimizer step, match or real study.
 """
 from copy import deepcopy
@@ -49,8 +51,18 @@ def rebind(home, *, report=None, controls=None, drop_proof=False):
     replace(home/GATE, dict(archive.read(home/GATE), assessment=digest(value)))
 
 
-@unittest.skipUnless(find_spec('torch'), 'CPU checkpoint fixture requires torch')
-class CloneHandoffTest(unittest.TestCase):
+def identity(root):
+    """Content and file identity. A rewritten file differs even when its bytes do not."""
+    return {p.name: (p.read_bytes(), p.stat().st_ino, p.stat().st_mtime_ns) for p in root.iterdir()}
+
+
+TORCH = unittest.skipUnless(find_spec('torch'), 'CPU checkpoint fixture requires torch')
+
+
+class Machines(unittest.TestCase):
+    """Two machines around one published clone. Subclasses choose the recorded decisions."""
+    scripts = dict(train=fixture.usual, dev=fixture.usual)
+
     @classmethod
     def setUpClass(cls):
         """Publish once. Tests edit copies, so the slow part is not repeated."""
@@ -63,7 +75,7 @@ class CloneHandoffTest(unittest.TestCase):
         for seed in (s for group in PROTOCOL['openings'].values() for s in group):
             archive.write(root/'openings'/f'{seed}.json.gz', dict(seed=seed))
         for split in ('train', 'dev'):
-            fixture.DiagnosisTest.build(home/'reference'/split, split, fixture.usual)
+            fixture.DiagnosisTest.build(home/'reference'/split, split, cls.scripts[split])
         for split in ('train', 'dev', 'calibration'):  # hand-written data of the two other heads
             results = home/'reference'/split/'results.json.gz'
             if not results.exists():
@@ -187,6 +199,9 @@ class CloneHandoffTest(unittest.TestCase):
         archive.write(home/'imitation.json.gz', merged)
         return merged, self.assess(home, merged, home/'heads'/'assessment.json.gz')
 
+
+@TORCH
+class CloneHandoffTest(Machines):
     def test_modern_clone_round_trip_and_read_only_use(self):
         before = tree(self.home)
         report = self.load(self.export())
@@ -353,6 +368,197 @@ class CloneHandoffTest(unittest.TestCase):
                 self.load(key)
                 self.assertEqual(tree(self.home/'heads'), tree(self.remote/'heads'))
                 shutil.rmtree(self.home/'heads')
+
+
+def scouting(job):
+    """The usual decisions, then one with a menu that the dev games never offer."""
+    return [*fixture.USUAL, fixture.step(fixture.SCOUTS, [0, fixture.SCOUTS])]
+
+
+@TORCH
+class FrozenTableTest(Machines):
+    scripts = dict(train=scouting, dev=fixture.usual)
+    RARE = [0, fixture.SCOUTS]
+    TYPICAL = (0, 6, 8, 10)  # of impossible(): both kinds of illegal action and repeated identity
+
+    def setUp(self):
+        super().setUp()
+        self.controls = archive.read(self.remote/CONTROLS)
+        train, dev = (shards.open_index(self.remote/'reference'/s/'datasets'/'clone') for s in ('train', 'dev'))
+        offered = {s: {policy_baseline.option_key(r['state']['choices'], r['state']['tables']['options'])
+                       for r in ds['rows'] if r['state']['choices'] == self.RARE}
+                   for s, ds in (('train', train), ('dev', dev))}
+        self.assertEqual(offered['dev'], set())
+        self.rare, = offered['train']
+
+    def row(self, table, name, key):
+        return next(r for r in table[name] if key in (r.get('menu'), r.get('key')))
+
+    def edited(self, change):
+        controls = deepcopy(self.controls)
+        change(controls['table'])
+        self.assertNotEqual(digest(controls), digest(self.controls))  # 6.0 == 6
+        return controls
+
+    def impossible(self):
+        """(message, edit) for tables that no training could have written."""
+        bows, scouts, both = fixture.BOWS, fixture.SCOUTS, [0, fixture.BOWS]
+
+        def put(name, key, /, **values):
+            return lambda t: self.row(t, name, key).update(values)
+
+        def repeat(name, key, action):
+            return lambda t: t[name].append(dict(self.row(t, name, key), action=action))
+
+        def drop(name, key):
+            return lambda t: t[name].remove(self.row(t, name, key))
+
+        def add(name, key, /, **values):
+            return lambda t: t[name].append(dict(self.row(t, name, key), **values))
+        illegal = 'illegal frozen control'
+        return [
+            (illegal, put('menus', both, action=999)),
+            (illegal, put('menus', both, action=scouts)),  # offered elsewhere, not by this menu
+            (illegal, put('menus', both, action=float(bows))),
+            (illegal, put('menus', both, action=str(bows))),
+            (illegal, put('menus', both, action=False)),
+            (illegal, put('options', self.rare, action=999)),
+            (illegal, put('options', self.rare, action=bows)),  # only the train data shows this one
+            (illegal, put('options', self.rare, action=None)),
+            # Both rows are legal alone. A dictionary would silently keep the last.
+            ('repeated frozen control menu', repeat('menus', both, 0)),
+            ('repeated frozen control menu', repeat('menus', both, bows)),
+            ('repeated frozen control key', repeat('options', self.rare, 0)),
+            ('repeated frozen control key', repeat('options', self.rare, scouts)),
+            ('control menu', put('menus', both, menu=[0, 0, bows])),
+            ('control menu', put('menus', both, menu=[bows, 0])),
+            ('control menu', put('menus', both, menu=[0])),
+            ('control menu', put('menus', both, menu=[False, bows])),
+            ('control menu', put('menus', both, menu=None)),
+            ('control option', put('options', self.rare, key='rare')),
+            ('control row', put('options', self.rare, menu=both)),
+            ('control row', lambda t: self.row(t, 'menus', both).pop('support')),
+            ('control row', lambda t: t['menus'].append(None)),
+            ('control prior', lambda t: t['prior'].append(0)),
+            ('control prior', lambda t: t['prior'].append(True)),
+            ('control prior', lambda t: t['prior'].append(99)),
+            ('control support', put('options', self.rare, support='sufficient_support')),
+            ('control support', put('options', self.rare, families=0)),
+            ('control support', put('options', self.rare, families=True)),
+            ('control support', put('menus', both, decisions=1)),
+            ('support differs', put('menus', both, decisions=10**6)),
+            ('support differs', put('options', self.rare, families=1)),
+            ('menus are not those', drop('menus', both)),
+            ('menus are not those', add('menus', both, menu=[0, bows, scouts])),
+            ('options are not those', drop('options', self.rare)),
+            ('options are not those', add('options', self.rare, key=digest('never offered'))),
+            ('control table', lambda t: t.update(extra=[])),
+            ('control table', lambda t: t.update(options={})),
+        ]
+
+    def test_option_seen_only_in_training_travels(self):
+        rare = self.row(self.controls['table'], 'options', self.rare)
+        self.assertEqual((rare['action'], rare['families'], rare['support']), (fixture.SCOUTS, 2, 'low_support'))
+        key = self.export()
+        # Admission rests on train alone, so unreadable dev decisions change nothing.
+        for path in (self.home/'reference'/'dev'/'datasets'/'clone').iterdir():
+            if path.name != 'index.json.gz':
+                path.write_bytes(b'closed')
+        with patch.object(policy_baseline, 'learn', side_effect=AssertionError('refit')), \
+                patch.object(evaluation, 'policy_report', side_effect=AssertionError('scored')):
+            self.assertEqual(self.load(key)['added'], MODERN)
+        self.assertEqual(archive.read(self.home/CONTROLS), self.controls)
+
+    def test_impossible_tables_are_refused_everywhere(self):
+        key = self.export()
+        saved = tree(self.remote/CLONE)
+        ex, _, _, train, dev = self.experiment(self.remote)
+        for i, (message, change) in enumerate(self.impossible()):
+            with self.subTest(i=i, message=message):
+                controls = self.edited(change)
+                self.refused(message, self.load, *self.forge(lambda h: rebind(h, controls=controls)))
+                self.assertFalse((self.home/'heads').exists())
+                rebind(self.remote, controls=controls)
+                self.refused(message, lambda: handoff.export(
+                    self.remote, self.tmp/'again.tar', kind='heads-out', heads=['clone'], versions=self.versions))
+                if i in self.TYPICAL:  # The same rules guard a table that already lies in a study.
+                    with patch.object(ex, '_dataset', return_value=train), \
+                            self.assertRaisesRegex(ValueError, message):
+                        ex._published_policy_controls(dev)
+            for name, content in saved.items():
+                (self.remote/CLONE/name).write_bytes(content)
+        self.assertEqual(self.load(key)['added'], MODERN)
+
+    def test_refused_bundle_leaves_an_installed_clone_alone(self):
+        self.load(self.export())
+        before = identity(self.home/CLONE)
+        for i in self.TYPICAL:
+            message, change = self.impossible()[i]
+            with self.subTest(message):
+                forged = self.forge(lambda h, c=self.edited(change): rebind(h, controls=c))
+                self.refused(message, self.load, *forged)
+                self.assertEqual(identity(self.home/CLONE), before)
+
+    def test_a_legal_but_different_action_is_not_authenticated(self):
+        """The documented limit. A complete reseal is not a signature and nothing is learned again."""
+        controls = self.edited(lambda t: self.row(t, 'options', self.rare).update(action=0))
+        self.export()
+        self.load(*self.forge(lambda h: rebind(h, controls=controls)))
+        self.assertEqual(archive.read(self.home/CONTROLS), controls)
+
+    def test_without_the_train_decisions_legality_is_never_assumed(self):
+        key = self.export()
+        folder = self.home/'reference'/'train'/'datasets'/'clone'
+        shard = next(p for p in sorted(folder.iterdir()) if p.name != 'index.json.gz')
+        saved, outside = shard.read_bytes(), self.tmp/'outside.json.gz'
+        shard.unlink()
+        self.refused(shard.name, self.load, key)
+        outside.write_bytes(saved)
+        shard.symlink_to(outside)
+        self.refused('ordinary', self.load, key)
+        shard.unlink()
+        archive.write(shard, dict(archive.read(outside), rows=[]))
+        self.refused('digest', self.load, key)
+        shard.unlink()
+        # A legacy clone has no table to check and never needed these files.
+        rebind(self.remote, drop_proof=True)
+        (self.remote/CONTROLS).unlink()
+        self.back = self.tmp/'legacy.tar'
+        self.assertEqual(self.load(self.export())['added'], [n for n in MODERN if n != CONTROLS])
+        shutil.rmtree(self.home/'heads')
+        shard.write_bytes(saved)
+        self.assertEqual(self.load(key, self.tmp/'out.tar')['added'], MODERN)
+
+    def test_gate_failure_is_unusable_until_the_same_bundle_adds_only_the_gate(self):
+        key, link = self.export(), os.link
+
+        def broken(source, target):
+            if Path(target) == self.home/GATE:
+                raise OSError('stopped')
+            link(source, target)
+        with patch('os.link', broken), self.assertRaisesRegex(OSError, 'stopped'):
+            self.load(key)
+        partial = identity(self.home/CLONE)
+        self.assertEqual(set(partial), {Path(n).name for n in MODERN if n != GATE})
+        ex, _, _, train, dev = self.experiment(self.home)
+        with patch.object(ex, '_dataset', return_value=train), \
+                self.assertRaisesRegex(ValueError, 'missing or non-ordinary clone gate'):
+            ex._published_policy_controls(dev)
+        with self.assertRaisesRegex(fixture.tool.Evidence, 'clone model: not finished'):
+            fixture.tool.diagnose(self.home, model=True)
+        self.refused('gate', lambda: handoff.export(
+            self.home, self.tmp/'partial.tar', kind='heads-out', heads=['clone'], versions=self.versions))
+        self.assertEqual(identity(self.home/CLONE), partial)
+        report = self.load(key)
+        self.assertEqual((report['added'], report['reused']), ([GATE], [n for n in MODERN if n != GATE]))
+        complete = identity(self.home/CLONE)
+        self.assertEqual({k: v for k, v in complete.items() if k in partial}, partial)
+        self.assertEqual(self.load(key)['added'], [])
+        self.assertEqual(identity(self.home/CLONE), complete)
+        with patch.object(ex, '_dataset', return_value=train):
+            self.assertEqual(ex._published_policy_controls(dev), self.controls)
+        self.assertEqual(fixture.tool.diagnose(self.home, model=True)['model']['sha256'],
+                         digest(archive.read(self.home/CLONE/'model.json.gz')))
 
 
 class _Index(dict):

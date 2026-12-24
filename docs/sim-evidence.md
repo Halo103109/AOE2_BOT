@@ -4,9 +4,9 @@ BOT 继续使用原有 `sim` 子模块 `472b7a850337d50a9792ee9022a5e96c60543010
 
 | 对象 | 固定身份 |
 |---|---|
-| AOE2_sim revision | `33e75e8084586e9cab37a382c17103dd99fb2ec3` |
-| Git tree | `11b46a57bd59dada1c5eb6f600d0ccaa9cc2fcce` |
-| kernel fingerprint | `d72dec4411354015562bd4bd03af41db8c8c96f787bdf1b48d99b5937100f535` |
+| AOE2_sim revision | `85603a49bb15dc2f064d8cf0ac08411e06da7a9e` |
+| Git tree | `167ab36cd9734c74075b1faeb9fd6916911877da` |
+| kernel fingerprint | `4b02ecdb6e7f39f1cac0aac1f2b7c097bc9765d3279b22abbb3c270cba2841a9` |
 | public reference rules | `f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4` |
 | 已执行历史摘要版本 | `played_history_version: 2` |
 
@@ -57,6 +57,17 @@ python -E -S -B -m tools.rl_training_eligibility verify --archive /path/to/origi
 
 以上两条在独立新版模拟器根目录运行，输入及新输出目录均保持在该检出之外，不能覆盖旧档案。
 
+### 从上一固定版本迁移
+
+上一固定版本是 `33e75e8084586e9cab37a382c17103dd99fb2ec3`（kernel `d72dec4411354015562bd4bd03af41db8c8c96f787bdf1b48d99b5937100f535`），历史摘要同为版本 2，但内核指纹不同。它导出的证据在原内核上仍然 MATCH，本入口不再接受：
+
+| 原会话 | 返回 | 处理 |
+|---|---|---|
+| 能在新内核完整重放 | `MISMATCH / evidence_reexport_required` | 用新版从原会话重新导出并 `verify`。双方席位输入文件逐字节不变，裁判文件只有 `engine` 和 `played_history` 不同 |
+| 不能在新内核重放 | `MISMATCH / original_engine_required` | 保留原档，用录制它的版本读取。不改写旧档，不补造伤害来源 |
+
+第二类包括配置了移动弹体或范围武器且已发生伤害的会话，新内核的 `damage` 事件多出 `splash` 字段。升级冲车的自动列阵在新内核开局位置不同，这类会话使用自定义规则和宿主工厂，本入口先以 `public_reference_rules_required` 拒绝。证据自称的内核只用来说明拒绝原因，不会因此放行；改写内核名并重新封存仍被拒绝。
+
 一次最多审查32份会话。对同一父局的兄弟分叉，把各会话作为独立 item 提供，`fork: true`；各项 seat、tick 必须指向真实分歧的同一席位、同一拍。换边/镜像的同族开局可在 `fork: false` 的检查中一起比较，不将不同镜像的根冒充同父分叉。BOT 的原 `splits.check` 检查族、种子、比赛身份与保留种子，使用宿主提供的盐计算分区；不宣称已创建冻结日程、已通过既有分区门禁或已解封测试集。不要把本入口指向未授权的封存数据。
 
 ## 身份、观察和真实执行证据
@@ -91,8 +102,23 @@ Linux 从 BOT 根目录执行：
 AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -m unittest -v test_loop_sim_evidence
 ```
 
-可同时指定另一份专用旧公开检出 `AOE2_SIM_EVIDENCE_LEGACY_ROOT=/path/to/old/AOE2_sim`（精确旧提交 `1a6055459985c6581eb00af166b3e605643bf37d`，旧 tree `5499f54d327ea94b39e9a76aea0eed49ff579f32`），运行真实旧导出迁移回归。测试用相同原会话分别运行两版官方导出与校验，确认外层 schema 和内核指纹相同不意味着旧证据可沿用；R3 单份重导真实 MATCH，等价组合仍拒绝。旧检出仅用于生成对照，生产入口按新版精确提交拒绝执行它。没有旧检出时只跳过这一真实迁移用例，其他旧字段缺失/错误版本回归仍执行。
+另有两份可选的旧公开检出，只用来生成对照，生产入口拒绝执行它们，未提供时跳过对应用例：
+
+| 环境变量 | 精确提交 | 用途 |
+|---|---|---|
+| `AOE2_SIM_EVIDENCE_R3_ROOT` | `33e75e8084586e9cab37a382c17103dd99fb2ec3` | 由上一固定版本真实录制、导出和核验，再检查上表的迁移与拒绝 |
+| `AOE2_SIM_EVIDENCE_LEGACY_ROOT` | `1a6055459985c6581eb00af166b3e605643bf37d` | 无历史版本号的更早导出，须从原会话重导 |
+
+联合验收另需 CPU 版 Torch：
+
+```sh
+AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim PYTHONPATH=tests:sim python -B -m unittest -v test_loop_sim_joint
+```
+
+它在固定引擎的独立进程里运行 BOT 原有的 Study、参考采集、合法菜单、分叉和分片流程，录制 32 局训练/开发小场景与 16 局校准小场景，再逐局核对引擎证据：终局、扣款、单席编码、分区和换边一致，未决分叉没有 Q 标签。随后用未经更新的合成检查点走完三网络 heads-in、发布、heads-out、导入、只读评估和策略诊断。开局是手工布置的，每个分区只有 4 个开局族，低于正式门槛 8 族，也没有合格教师，因此正式训练资格仍为 BLOCKED。这些结果不代表学习提升或实机表现。
+
+引擎分叉审查比 BOT 的 Q 标签更严格。时钟触发的探针在生产线都忙时，几个菜单动作可能发出相同订单，得到同一份录制。引擎按 `match_duplicate` 拒绝比较，BOT 按既有 Q 规则仍保留各动作的同值标签。本入口不改变该规则。
 
 Windows PowerShell 将 `AOE2_SIM_EVIDENCE_ROOT` 设为同一精确版本外部检出目录，在 BOT 根目录运行 `py -3.11 -B -m unittest discover -s tests -p test_loop_sim_evidence.py`。未指定外部检出时这些真实回放测试跳过，不会尝试访问本机私有游戏文件或联网获取实际数据。
 
-测试使用新版公开小场景真实执行、保存和回放，覆盖扣款退款、未完工工地清场损失、订单拒绝、自然终局与未决时钟、同父分叉及换边、实际编码特征相等、旧证据重新导出边界、不同原始录制但等价已执行历史查重、真实不同步幅、外部续打不一致、等实际扣款多重集、篡改后重新封存、错误版本/席位/拍号/来源和族冲突。另有对 Git 固定版本和配置/环境拒绝策略的非破坏性单元测试，替换 refs 等负例只用 mock，不创建或调用替换对象。该适配器回归不需要 Torch、不拟合、不打开封存测试集或真实私有素材。真实 live-v1 联合转换档、正式 PER+XS 教师来源与整局、合法菜单及训练闭环的证据仍未核准或未验证。
+适配器测试使用新版公开小场景真实执行、保存和回放，覆盖扣款退款、未完工工地清场损失、订单拒绝、自然终局与未决时钟、同父分叉及换边、实际编码特征相等、旧证据重新导出边界、不同原始录制但等价已执行历史查重、真实不同步幅、外部续打不一致、等实际扣款多重集、篡改后重新封存、错误版本/席位/拍号/来源和族冲突。另有对 Git 固定版本和配置/环境拒绝策略的非破坏性单元测试，替换 refs 等负例只用 mock，不创建或调用替换对象。该适配器回归不需要 Torch、不拟合、不打开封存测试集或真实私有素材。真实 live-v1 联合转换档、正式 PER+XS 教师来源与整局、合法菜单及训练闭环的证据仍未核准或未验证。

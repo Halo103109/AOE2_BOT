@@ -12,11 +12,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from loop_cases import SIM
+from loop_cases import SIM, complete, micro
 from test_loop_pool import synthetic_summaries
 from test_loop_stages import Fake, load_learner, replace, weights
 from test_loop_study import fixture_plan
-from training.loop import archive, policy_baseline, shards, stages, study, transfer
+from training.loop import archive, data, policy_baseline, shards, stages, study, transfer
 from training.loop.experiment import Experiment
 from training.loop.protocol import digest
 
@@ -69,19 +69,30 @@ class Exchange(Fake):
         with patch.object(self.learner, 'fit', fit):
             return Experiment._fit(self, *args, **kwargs)
 
-    def imitate(self):
+    def recorded(self, chunk):
+        """The same opening with real decisions of a tiny scene behind it, as shards.build stores them."""
+        ids = dict(reference=self.study.reference, engine=self.study.engine, salt=self.p['salt'])
+        run = complete(micro(seed=chunk['seed'], family=chunk['family'], salt=ids['salt'], engine=ids['engine']))
+        shard = data.dataset('clone', episodes=[data.episode(run, 1, 'clone')], split='train', **ids)
+        key = archive.write(self.home/'reference'/'train'/'datasets'/'clone'/f'{digest(shard)}.json.gz', shard)
+        return dict(chunk, split='train', match=run.match, key=key, audits=shard['audits'], stats=data.validate(shard))
+
+    def imitate(self, recorded=False):
         """A finished clone and the reference data it was fitted and judged on."""
         for split in ('train', 'dev'):
             root = self.home/'reference'/split
             rows = synthetic_summaries(self.study.pool(), self.study.reference_jobs(split))
             archive.write(root/'results.json.gz', rows)
             archive.write(root/'games'/digest(split)/'evidence.json.gz', dict(raw=split))
+            chunks = [dict(match=r['match'], family=r['job']['family'], seed=r['job']['seed'],
+                           source=r['source'], key=digest(['clone', r['match']]), groups=1, audits=[],
+                           stats=dict(samples=1)) for r in rows]
+            if recorded and split == 'train':
+                chunks = [self.recorded(c) for c in {c['seed']: c for c in chunks}.values()]
             archive.write(root/'datasets'/'clone'/'index.json.gz', dict(
                 schema=shards.SCHEMA, task='clone', split=split, reference=self.study.reference,
                 engine=self.study.engine, salt=self.p['salt'], behavior=None, untriggered=[], results=digest(rows),
-                chunks=[dict(match=r['match'], family=r['job']['family'], seed=r['job']['seed'],
-                             source=r['source'], key=digest(['clone', r['match']]), groups=1, audits=[],
-                             stats=dict(samples=1)) for r in rows]))
+                chunks=chunks))
         index = {s: digest(archive.read(self.home/'reference'/s/'datasets'/'clone'/'index.json.gz'))
                  for s in ('train', 'dev')}
         folder, learn = self.home/'heads'/'clone', self.p['learner']
@@ -119,10 +130,10 @@ class PolicyHandoffTests(unittest.TestCase):
     def machine(self, name, plan=None):
         return Exchange(plan or self.study, self.tmp/name/'rl-loop', learner=self.learner)
 
-    def sampled(self, *endings):
+    def sampled(self, *endings, **options):
         if endings:
             self.local.endings = endings
-        self.local.imitate()
+        self.local.imitate(**options)
         stages.sample(self.local, 1)
 
     def send(self):
@@ -271,10 +282,11 @@ class PolicyHandoffTests(unittest.TestCase):
         export()
 
     def test_a_clone_with_a_frozen_control_is_sent_like_any_other(self):
-        self.sampled()
+        self.sampled(recorded=True)
         folder, ref = self.local.home/'heads'/'clone', self.local.home/'reference'
         train = shards.open_index(ref/'train'/'datasets'/'clone')
-        control = dict(policy_baseline._identity(train, self.local.clone), table=policy_baseline.learn([]))
+        control = policy_baseline.freeze(train, self.local.clone)
+        self.assertTrue(control['table']['menus'])
         report = dict(archive.read(folder/'assessment.json.gz'), menu_comparison=dict(
             artifact=digest(control), **{k: control[k] for k in ('train', 'source_model', 'parameters')}))
         replace(folder/'assessment.json.gz', report)
@@ -287,6 +299,14 @@ class PolicyHandoffTests(unittest.TestCase):
         archive.write(folder/'menu-controls.json.gz', dict(control, train=digest(0)))
         self.refused('digest', export)
         replace(folder/'menu-controls.json.gz', control)
+        # Without the train decisions nobody can tell whether the control is legal.
+        shard = ref/'train'/'datasets'/'clone'/(train.index['chunks'][0]['key']+'.json.gz')
+        saved = shard.read_bytes()
+        shard.unlink()
+        with self.assertRaisesRegex(FileNotFoundError, shard.name):
+            export()
+        self.assertFalse(self.bundle.exists())
+        shard.write_bytes(saved)
         self.send()
         # The PPO side needs the gated model only, exactly as before.
         self.assertEqual({p.name for p in (self.remote.home/'heads'/'clone').iterdir()},
