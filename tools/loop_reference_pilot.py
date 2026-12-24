@@ -17,6 +17,9 @@ ending, both accounts and the seat rows, with --branches also every Q fork. repo
 simulator and changes nothing.
 
 A plan with this purpose cannot fit, qualify or open a test, whatever the report says.
+
+tools/loop_open_study.py collects its diagnostic cells and its formal study through these same
+functions. Besides pilots they accept only a formal plan that a committed open study sheet composes.
 """
 from __future__ import annotations
 
@@ -33,6 +36,7 @@ from training.loop.experiment import Experiment
 from training.loop.pool import build_id
 from training.loop.protocol import NATURAL, digest, recorded, require
 from training.loop.study import PILOT
+from training.open_data import sheet as sheets
 
 
 def _sibling(name):
@@ -63,7 +67,9 @@ def _order(frozen, jobs):
 
 
 def _pilot(frozen):
-    require(frozen['plan'].get('purpose') == PILOT, 'not a reference pilot plan')
+    """A pilot, or the formal study of a committed sheet, which has no purpose field."""
+    plan = frozen['plan']
+    require(plan.get('purpose') == PILOT or sheets.owner(plan), 'not a reference pilot plan')
     return frozen
 
 
@@ -133,14 +139,31 @@ def _state(home, frozen, job):
     return s, failed
 
 
-def collect(run, upto, *, retry=False):
-    """Play the missing games among the first upto. Finish every partition that became complete."""
-    jobs, frozen = _claim(run), run.study.frozen
+def _later(home):
+    return [name for name in LATER if (home/name).exists()]
+
+
+def _part(jobs, upto, split):
+    """The first games of the frozen order, or of one partition in that order."""
+    jobs = [j for j in jobs if split is None or j['split'] == split]
     require(type(upto) is int and 0 < upto <= len(jobs), f'--upto takes 1 to {len(jobs)}')
-    for job in jobs[:upto]:
+    return jobs[:upto]
+
+
+def collect(run, upto, *, retry=False, split=None, stop=None, brief=False):
+    """Play the missing games among the first upto. Finish every partition that became complete.
+
+    stop is asked before each new game and may end the call there. brief returns counts only and does
+    not read finished partitions again, which matters for hundreds of games.
+    """
+    jobs, frozen = _claim(run), run.study.frozen
+    require(not _later(run.home), 'a later stage already used this study')
+    for job in _part(jobs, upto, split):
         done, failed = _state(run.home, frozen, job)
         if done or failed and not retry:
             continue
+        if stop is not None and stop():
+            break
         try:
             run._reference_games(job['split'], select=[digest(job)])
         except Exception as e:
@@ -148,26 +171,43 @@ def collect(run, upto, *, retry=False):
             if len(_state(run.home, frozen, job)[1]) == 0:
                 raise
             emit(dict(stage='failed', job=digest(job), error=type(e).__name__, reason=str(e)[:512]))
+    for name in SPLITS if split is None else [split]:
+        if brief and (run.home/'reference'/name/'counts.json.gz').is_file():
+            continue
+        if all(_state(run.home, frozen, j)[0] for j in jobs if j['split'] == name):
+            run._reference(name)
+    return progress(run.home, frozen) if brief else report(run.home)
+
+
+def progress(home, frozen):
+    """How far each partition is. Opens summaries only."""
+    out = {}
     for split in SPLITS:
-        mine = [j for j in jobs if j['split'] == split]
-        if all(_state(run.home, frozen, j)[0] for j in mine):
-            run._reference(split)
-    return report(run.home)
+        states = [_state(home, frozen, j) for j in _jobs(frozen) if j['split'] == split]
+        played = [j for s, j in ((s, digest(s['job'])) for s, _ in states if s)]
+        out[split] = dict(scheduled=len(states), played=len(played), failed=sum(not s and bool(f) for s, f in states),
+                          unresolved=sum(s['ending'] not in NATURAL for s, _ in states if s),
+                          finished=(home/'reference'/split/'counts.json.gz').is_file(),
+                          **{k: sum((home/'pilot'/k/f'{j}.json.gz').is_file() for j in played)
+                             for k in ('replayed', 'replayed-forks')})
+    return dict(study=digest(frozen), home=str(home), splits=out)
 
 
-def replay(run, upto, *, branches=False):
+def replay(run, upto, *, branches=False, split=None, stop=None, brief=False):
     """Prove recorded games by playing their tape again. A difference raises."""
     jobs, frozen, pool = _claim(run), run.study.frozen, run.study.pool()
-    for job in jobs[:upto]:
+    for job in _part(jobs, upto, split):
         s, _ = _state(run.home, frozen, job)
         path = run.home/'pilot'/('replayed-forks' if branches else 'replayed')/f'{digest(job)}.json.gz'
         if s is None or path.exists():
             continue
+        if stop is not None and stop():
+            break
         found = proof.prove(run.home/'reference'/job['split'], pool, s, branches=branches,
                             options=proof.planned_options(run, job['split']))
         archive.write(path, found)
         emit(dict(stage='replayed', job=digest(job), **{k: found[k] for k in ('ending', 'probes', 'forks')}))
-    return report(run.home)
+    return progress(run.home, frozen) if brief else report(run.home)
 
 
 def _forks(folder, summary):
@@ -260,6 +300,7 @@ def _tally(rows):
                 replayed=sum(g['replayed'] for g in played), forks_replayed=sum(g['forks_replayed'] for g in played),
                 q=dict(probes=len(probes), comparable=sum(p['status'] == 'comparable' for p in probes),
                        contrasts=sum(p.get('contrast', False) for p in probes),
+                       contrast_families=len({g['family'] for g in played for p in g['probes'] if p.get('contrast')}),
                        families=len({g['family'] for g in played for p in g['probes'] if p['status'] == 'comparable'}),
                        other=_why_no_q([p for p in probes if p['status'] != 'comparable'])))
 
@@ -268,8 +309,8 @@ def report(home):
     """All scheduled games with their real endings and reasons. Reads only train, dev and calibration."""
     home = Path(home)
     frozen = _pilot(archive.read(home/'protocol.json.gz'))
-    opened = [name for name in LATER if (home/name).exists()]
-    require(not opened, f'a later stage touched this pilot: {", ".join(opened)}')
+    opened, pilot = _later(home), frozen['plan'].get('purpose') == PILOT
+    require(not opened or not pilot, f'a later stage touched this pilot: {", ".join(opened)}')
     jobs = _jobs(frozen)
     order = archive.read(home/'pilot'/'order.json.gz')
     require({k: v for k, v in order.items() if k != 'code'} == _order(frozen, jobs), 'frozen for other games')
@@ -279,7 +320,8 @@ def report(home):
     complete = [s for s in SPLITS if parts[s]['played'] == parts[s]['scheduled']]
     heads = support.report(home)
     return dict(schema=SCHEMA, status='complete' if len(complete) == len(SPLITS) else 'partial',
-                study=digest(frozen), order=digest(_order(frozen, jobs)), code=order['code'],
+                study=digest(frozen), purpose=frozen['plan'].get('purpose'), order=digest(_order(frozen, jobs)),
+                code=order['code'],
                 simulator=frozen['plan'].get('engine'), profile=frozen['profile'], reference=frozen['reference'],
                 engine=frozen['engine'], pool=frozen['pool'],
                 total=_tally(rows), splits=parts, complete=complete, repeats=_repeats(played), games=rows,
@@ -288,8 +330,9 @@ def report(home):
                 heads={k: {f: h[f] for f in ('status', 'blocked_by', 'not_advised', 'warnings', 'limits')}
                        for k, h in heads['heads'].items()}, evidence=heads['errors'],
                 sealed=dict(openings={k: len(v) for k, v in frozen['openings'].items() if k not in SPLITS},
-                            opened=False),
-                training_eligible=False, reason='a pilot measures data quality, it never starts a fit')
+                            opened='reference/test' in opened), later_stages=opened,
+                training_eligible=False, reason='a pilot measures data quality, it never starts a fit' if pilot else
+                'this report admits nothing, see the quality command of tools/loop_open_study.py')
 
 
 def main(argv=None):

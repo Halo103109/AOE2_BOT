@@ -739,6 +739,10 @@ class Formal(Case):
         self.assertEqual(self.reasons(package, holds=['missing-games/dev']), ['collection/missing-games/dev'])
         self.assertEqual(self.reasons(package, families=1), ['too-few-planned-openings/test'])
         run = self.formal(package)
+        run.collection['purpose'] = 'reference-pilot'       # a diagnosis never fits, however large it is
+        with self.assertRaisesRegex(ValueError, 'fit held: pilot-plan-never-fits$'):
+            run.fit()
+        run = self.formal(package)
         run.collection['sealed_schedule'] = None
         self.assertEqual(run.describe()['formal']['reasons'], ['no-frozen-sealed-schedule'])
         run.collection = None
@@ -868,7 +872,9 @@ class Files(Case):
 
     def test_nothing_else_uses_the_referee(self):
         own = {ROOT/'tools'/'referee_value.py', *(ROOT/'training'/'referee_value').glob('*'),
-               *(ROOT/'tests').glob('test_referee_*.py')}
+               *(ROOT/'tests').glob('test_referee_*.py'),
+               # Reports the referee's readiness as one of four heads. A seat fit gets only head names from it.
+               ROOT/'tools'/'loop_open_study.py', ROOT/'tests'/'test_open_study.py'}
         names = subprocess.run(['git', 'ls-files', '*.py', '*.per', '*.xs', '*.ipynb', '*.cjs'], cwd=ROOT,
                                capture_output=True, text=True, check=True).stdout.splitlines()
         self.assertGreater(len(names), 100)

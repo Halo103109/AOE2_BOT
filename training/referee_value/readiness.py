@@ -7,9 +7,11 @@ sealed openings chosen in advance. It changes no threshold, weight or selection.
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 
+from training.loop import archive, study as seats
 from training.loop.protocol import digest, require
 from training.referee_data import collection, tasks
 
@@ -20,7 +22,8 @@ def bind(folder, manifest, sources=None):
     """The checked collection behind exactly this package. `sources` is the recorded study folder or its copy."""
     ledger = collection.confirm(folder, sources)
     require(ledger['package'] == manifest.id, 'collection of another package')
-    return ledger
+    # confirm has compared this protocol with the ledger.
+    return dict(ledger, purpose=archive.read(Path(folder)/'protocol.json.gz')['plan'].get('purpose'))
 
 
 def check_sealed(ledger, schedule):
@@ -92,6 +95,8 @@ def reasons(run, report):
     if run.collection is None:
         return sorted(out | {'no-collection-proof'})
     out |= {f'collection/{h}' for h in run.collection['holds']}
+    if run.collection.get('purpose') == seats.PILOT:
+        out.add('pilot-plan-never-fits')        # whatever its size, as for the other three heads
     plan = run.collection['sealed_schedule']
     if plan is None:
         out.add('no-frozen-sealed-schedule')

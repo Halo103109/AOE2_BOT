@@ -11,7 +11,13 @@ and supplies no supervision.
 
 `joint` is the same single study for profile v2, on AOE2_sim a4d23fc2 and with written-out rules and
 openings in their authored key order. Its first training game is also played again by the official
-replay with every Q fork, before the referee reads the very same recording.
+replay with every Q fork, before the referee reads the very same recording. After a minute no seat of
+it has a second legal action, so it legally has no fork at all and must say so.
+
+`forks` is the positive control for Q. Both sides start with an archery range and the money to use it, so
+the ordinary menu of the measured seat has real alternatives at once, in either seat. Every parent and
+every fork is replayed and its payments are compared one by one. The games last six seconds and end on
+the clock: the forks are real, and they must still give no comparison and no label.
 """
 from __future__ import annotations
 
@@ -20,7 +26,7 @@ import json
 from pathlib import Path
 import shutil
 
-from training.loop import archive
+from training.loop import archive, comparison
 from training.loop.protocol import digest, encode, load, require, sealed
 
 from . import batches, collection, package, replay, schema, tasks
@@ -32,7 +38,11 @@ PLANS = dict(single=dict(name='referee-pilot-single', salt='referee-pilot-single
              repeated=dict(name='referee-pilot', salt='referee-pilot-v1', first_seed=9400))
 JOINT = dict(joint=dict(name='referee-pilot-joint', salt='referee-pilot-joint-v1', first_seed=9800,
                         known=['pressure']))
-STUDIES = dict(v1=PLANS, v2=JOINT)
+# Frozen before any recording as well. Two cases, because the measured seat is part of a case.
+PREPARED = [['range', 8.5, -0.5], ['house', -4, 5]]     # a producer and room for what it trains
+FORKS = dict(forks=dict(name='referee-pilot-forks', salt='referee-pilot-forks-v1', first_seed=10200, known=['pressure']))
+FORKS_BOOK = '88e481a2de75653e152ec599e8dcd48e41eb31e5337e91fda99f11b5dd081ed8'    # digest of the public opening book with PREPARED
+STUDIES = dict(v1=PLANS, v2={**JOINT, **FORKS})
 # Real, legal games of another configuration, filed under a planned calibration game.
 OTHER_STOCK = [740, 320, 200, 100]
 
@@ -40,13 +50,19 @@ OTHER_STOCK = [740, 320, 200, 100]
 def plan(which='single'):
     from training.loop import study
     p = study.load_plan()
-    p.update({**PLANS, **JOINT}[which])
-    if which in JOINT:
+    p.update({**PLANS, **STUDIES['v2']}[which])
+    if which in STUDIES['v2']:
         pin = schema.PIN_V2
-        p.update(engine=dict(pin), profile=dict(rules=pin['rules'], book=pin['openings']))
+        p.update(engine=dict(pin), profile=dict(rules=pin['rules'],
+                                                book=FORKS_BOOK if which in FORKS else pin['openings']))
     p['cases'] = [dict(name='open-duel', lineup=['@', '?'], game=dict(
         teams=[1, 2], terrain='open', interval=3, hz=2, limit_s=240))]
     p['settings'].update(economy_s=120, probes=[60], alternatives=3)
+    if which in FORKS:
+        game = dict(p['cases'][0]['game'], ages=[2, 2], stock=[1000, 1000, 1000, 500], limit_s=6)
+        p['cases'] = [dict(name=f'range-seat-{lineup.index("@")+1}', lineup=lineup, game=game)
+                      for lineup in (['@', '?'], ['?', '@'])]
+        p['settings'].update(economy_s=6, probes=[0])
     p['gate'].update(min_families=FAMILIES, draws=100)
     p['families'] = dict.fromkeys(p['families'], FAMILIES)
     p['policy'].update(updates=1, families_per_update=FAMILIES, dev_per_update=1)
@@ -69,21 +85,26 @@ def _variant(folder, home, pool, **changes):
     archive.write(folder/'summary.json.gz', summary)
 
 
-def written_out():
+def written_out(which='joint'):
     """The public rules and openings as the engine writes them, not in sorted order."""
     from sim.match import openings
     from sim.rules import Rules
     out = dict(rules=Rules.load().export(), book=json.loads(json.dumps(openings())))
+    if which in FORKS:
+        out['book']['start'].extend(list(row) for row in PREPARED)
     require(all(json.dumps(v) != json.dumps(v, sort_keys=True) for v in out.values()), 'the profile is sorted already')
     return out
 
 
-def _proved(run, frozen):
-    """The official replay of the first training game from disk, with every Q fork."""
+def _proved(run, frozen, splits=('train',), first=None):
+    """The official replay of recorded games from disk, with every Q fork."""
     from training.loop import proof
-    root = run.home/'reference'/'train'
-    summary = archive.read(root/'results.json.gz')[0]
-    return proof.prove(root, frozen.pool(), summary, branches=True, options=proof.planned_options(run, 'train'))
+    pool, out = frozen.pool(), []
+    for split in splits:
+        root, options = run.home/'reference'/split, proof.planned_options(run, split)
+        out += [proof.prove(root, pool, s, branches=True, options=options)
+                for s in archive.read(root/'results.json.gz')[:first]]
+    return out
 
 
 def record(folder, build, *, version='v1'):
@@ -92,7 +113,7 @@ def record(folder, build, *, version='v1'):
     from training.loop.study import Study
     out = {}
     for which in STUDIES[version]:
-        frozen = Study(plan(which), **(written_out() if which in JOINT else {}))
+        frozen = Study(plan(which), **(written_out(which) if which in STUDIES['v2'] else {}))
         require(frozen.engine == build, 'the study runs on another build')
         seen = []
         run = Experiment(frozen, folder/which, progress=seen.append)
@@ -101,8 +122,10 @@ def record(folder, build, *, version='v1'):
         out[which] = dict(home=str(run.home), first=first, played=sum(not r['cached'] for r in seen),
                           resumed=sum(r['cached'] for r in seen))
         if which in JOINT:
-            out[which]['proof'] = _proved(run, frozen)
-        if which != 'repeated':
+            out[which]['proof'], = _proved(run, frozen, first=1)
+        if which in FORKS:
+            out[which]['proofs'] = _proved(run, frozen, ('train', 'dev'))
+        if which in ('single', 'joint'):
             _variant(folder/'other-stock', run.home, frozen.pool(), stock=OTHER_STOCK)
             _variant(folder/'same-stock', run.home, frozen.pool(), stock=collection.Frozen.open(run.home).stock)
     return out
@@ -147,6 +170,17 @@ def exchange_seats(home):
         _replace(f/'summary.json.gz', changed[s['artifact']])
     _replace(root/'results.json.gz', [changed.get(s['artifact'], s) for s in results])
     return list(changed)
+
+
+def other_payment(home, key):
+    """Let one arm of one fork claim another payment, with every digest of the files made to fit."""
+    folder = next((home/'reference').glob(f'*/games/{key}'))
+    summary, evidence, stored = (archive.read(folder/f'{n}.json.gz') for n in ('summary', 'evidence', 'recording'))
+    for group in (evidence['branches'][0], stored['q'][0]):
+        group[0]['execution']['turns'][0][2] = digest('another payment')
+    _replace(folder/'evidence.json.gz', evidence)
+    _replace(folder/'recording.json.gz', stored)
+    _replace(folder/'summary.json.gz', dict(summary, evidence=digest(evidence), recording=digest(stored)))
 
 
 def relabel(folder):
@@ -280,8 +314,12 @@ def _check_joint(engine, output, home, made, ledger, report, timeout):
     """One recorded parent serves the seats, their real Q forks and the referee, and nothing else passes for it."""
     facts, rows = made['proof'], {r['match']: r for r in ledger['rows']}
     row = rows.get(facts['match'])
-    report.check('the official replay proves the parent and every Q fork', facts['branches'] and facts['forks'] > 0
-                 and facts['probes'] > 0, facts)
+    # Often there is none: a seat with one legal action cannot be forked. See _check_forks for the other case.
+    report.check('the official replay proves the parent and every Q fork it has', facts['branches'] and row is not None
+                 and (facts['probes'], facts['forks']) == tuple(row['seats']['q'][k] for k in ('starts', 'forks')), facts)
+    found = [r['seats']['q'] for r in ledger['rows'] if r['split'] != 'calibration']
+    report.check('a probe without a fork says why', all(sum(q['states'].values()) == q['probes'] == 1 and (
+        q['forks'] > 1 if q['starts'] else set(q['states']) == {'no-alternative'}) for q in found), found)
     same = row is not None and row['seats']['q']['forks'] == facts['forks'] and (
         row['recording'], row['summary'], row['state']) == (facts['snapshot'], facts['summary'], 'verified')
     report.check('the referee read that same recording', same, row)
@@ -300,6 +338,71 @@ def _check_joint(engine, output, home, made, ledger, report, timeout):
     old = replay.export(engine, raw, output/'as-v1', base=home, timeout=timeout)
     report.check('the older profile does not accept this engine', old['status'] == 'BLOCKED'
                  and old['reason'] == 'verifier_revision_mismatch', old)
+
+
+def _forked(home, rows):
+    """[(row, probe, its arms)] of every fork on disk."""
+    out = []
+    for row in rows:
+        evidence = archive.read(home/'reference'/row['split']/'games'/row['key']/'evidence.json.gz')
+        branched = [p for p in evidence['probes'] if p['status'] == 'branched']
+        out += [(row, p, group) for p, group in zip(branched, evidence['branches'], strict=True)]
+    return out
+
+
+def _paid_apart(group):
+    """Did two arms pay for different things in their very first turn, with nothing refused or refunded?"""
+    turns = [r['execution']['turns'][0] for r in group]
+    return len({t[2] for t in turns if not t[3]}) > 1
+
+
+def _check_forks(output, made, options, report):
+    """Real forks with real payments, in either seat, that the clock still turns into no comparison and no label."""
+    home, check = Path(made['home']), report.check
+    options = {k: v for k, v in options.items() if k != 'sealed_schedule'}
+    before = _tree(home)
+    result = collection.collect(home, output/'forks-collected', **options)
+    ledger = collection.confirm(output/'forks-collected', home)
+    check('forks: every planned game is there with its own history', result['complete'] and all(
+        c['histories'] == c['inside'] for c in result['counts'].values()), result['counts'])
+    parents = [r for r in ledger['rows'] if r['split'] != 'calibration']
+    forks, seen = _forked(home, parents), {p['match']: p for p in made['proofs']}
+    check('forks: every planned probe is a real fork, in both measured seats',
+          len(forks) == len(parents) > 0 and all(len(g) > 1 for *_, g in forks)
+          and {r['seat'] for r, *_ in forks} == {1, 2}, sum(len(g) for *_, g in forks))
+    check('forks: the official replay proves every parent and every fork', set(seen) == {r['match'] for r in parents}
+          and len(made['proofs']) == len(parents) and all(p['branches'] for p in seen.values())
+          and all(seen[r['match']]['forks'] == len(g) for r, _, g in forks), len(seen))
+    arms = [dict(seat=r['seat'], seed=r['seed'], reverse=r['reverse'], action=a['action'],
+                 **{k: a['execution'][k] for k in ('accepted', 'rejected', 'charged')}) for r, _, g in forks for a in g]
+    check('forks: every arm has accepted orders and real payments', all(
+        a['accepted'] > 0 and a['charged'] > 0 for a in arms), arms)
+    apart = {seat: [_paid_apart(g) for r, _, g in forks if r['seat'] == seat] for seat in (1, 2)}
+    check('forks: in either seat some arms paid for different things', all(map(any, apart.values())),
+          {str(k): [sum(v), len(v)] for k, v in apart.items()})
+    check('forks: the clock gives no comparison and no label', all(
+        a['target'] == 'unresolved' and a['score'] is None and a['execution']['ending'] not in comparison.SETTLED
+        for *_, g in forks for a in g) and all(p['comparison']['status'] == 'undecided' for _, p, _ in forks)
+        and all(c is not None and not c['samples'] for c in ledger['heads']['q']['counts'].values()),
+        ledger['heads']['q'])
+    same = [r['state'] == 'verified' and r['ending'][0] == 'unresolved' and (
+        r['recording'], r['summary'], r['seats']['q']['forks']) == tuple(
+            seen.get(r['match'], {}).get(k) for k in ('snapshot', 'summary', 'forks')) for r in parents]
+    names = {m['match_id'] for m in package.manifest(output/'forks-collected'/'package')['matches']}
+    check('forks: the referee read exactly these parents', all(same) and names == {r['match'] for r in ledger['rows']},
+          [sum(same), len(names)])
+    again = collection.collect(home, output/'forks-again', **options)
+    check('forks: a repeat replays nothing', again['budget']['replayed'] == 0 and again['proof'] == result['proof'])
+    for name, change, reason in (
+            ('exchanged mirrors', exchange_seats, 'of another'),
+            ('a changed payment', lambda copy: [other_payment(copy, parents[0]['key']), parents[0]['key']][1:],
+             'contradicts its probe')):
+        copy = output/('forks-'+name.split()[-1])/home.name
+        shutil.copytree(home, copy)
+        found = [_state(copy, k) for k in change(copy)]
+        check(f'forks: {name} is refused', all(r['state'] == 'invalid' and reason in r['reason'] for r in found),
+              [r['reason'] for r in found])
+    check('forks: the recorded study is unchanged', _tree(home) == before)
 
 
 def run(engine, output, *, timeout=7200, version='v1'):
@@ -360,4 +463,5 @@ def run(engine, output, *, timeout=7200, version='v1'):
         _check_repeated(output, both['repeated'], options, report)
     else:
         _check_joint(engine, output, home, made, ledger, report, timeout)
+        _check_forks(output, both['forks'], options, report)
     return dict(status='PASSED' if all(c['ok'] for c in report.checks) else 'FAILED', checks=report.checks, report=result)

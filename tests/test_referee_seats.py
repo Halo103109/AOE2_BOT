@@ -21,7 +21,7 @@ from training.loop import archive, engines, pool, siege
 from training.loop.experiment import Experiment
 from training.loop.protocol import encode, load, sealed
 from training.referee_data import batches, collection, joint, package, pilot, replay, schema, tasks
-from training.referee_value import contract
+from training.referee_value import contract, readiness
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -322,6 +322,10 @@ class QualityTests(Forked):
         fits = joint.report(home, self.root/'whole')['fits']
         self.assertEqual({k: f['reasons'] for k, f in fits.items() if k != 'q'},
                          dict.fromkeys(('clone', 'value', 'referee'), ['pilot-plan-never-fits']))
+        # The referee's own fit reads the purpose from the protocol inside the collection.
+        for folder, purpose in (('whole', 'reference-pilot'), ('out', None)):
+            manifest = contract.manifest(self.root/folder/'package')
+            self.assertEqual(readiness.bind(self.root/folder, manifest)['purpose'], purpose)
 
 
 @SIM

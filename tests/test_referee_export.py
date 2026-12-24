@@ -946,7 +946,10 @@ class SeparationTests(unittest.TestCase):
     def test_no_player_menu_or_trainer_can_reach_the_referee(self):
         """Only the offline referee imports it, so hidden facts have no path into a seat's input."""
         own = {ROOT/'tools/referee_export.py', ROOT/'tools/referee_value.py',
-               *(ROOT/'training/referee_value').glob('*.py')}
+               *(ROOT/'training/referee_value').glob('*.py'),
+               # Prints the referee's own readiness beside the seats' and plans its sealed openings.
+               # test_open_study checks that a seat fit gets nothing but the names of its heads.
+               ROOT/'tools/loop_open_study.py'}
         found = []
         for folder in ('training', 'tools', 'candidates', 'experiments'):
             for path in (ROOT/folder).rglob('*.py'):

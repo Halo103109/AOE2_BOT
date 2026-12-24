@@ -55,9 +55,9 @@ def _reservations(study, base):
 
 
 def build(plan, profile):
-    """The study of a plan on the simulator that use_engine selected. Writes nothing."""
+    """The study of a plan, given as a file or already read, on the simulator that use_engine selected."""
     profile = Path(profile)
-    return Study(load_plan(plan), entries=builtin(), models={}, scripts={}, incumbent=None,
+    return Study(plan if isinstance(plan, dict) else load_plan(plan), entries=builtin(), models={}, scripts={}, incumbent=None,
                  rules=json.loads((profile/'match.rules.json').read_bytes()),
                  book=json.loads((profile/'combined.json').read_bytes()))
 

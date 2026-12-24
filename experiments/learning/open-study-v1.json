@@ -1,0 +1,118 @@
+{
+  "schema": "ab.loop.open-study.v1",
+  "name": "open-study-v1",
+  "common": {
+    "engine": {
+      "revision": "a4d23fc2b0dedc8554fe3be6dbf282ea75a53897",
+      "tree": "6feb0a1a4ed24ff812f8fc3b3f99e8919cc83108",
+      "kernel": "4bd2dbd71eb9430a3c501b0579daf6962ea53a709383537038b7f7ad31e49ccb",
+      "build": "af70ecef7f5b7257a35d444ec163c973d30ef88f92ed890021bd50a584b31aee",
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "openings": "4a198f43079fcc739ce845bba6fbdfda3980a386b6aa1d224290b5c7171bc317"
+    },
+    "profile": {
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "book": "8459d351dc99b35660a8fa9c3145a04551f3415a8a8b2fd47928433cd3fdd8a3"
+    },
+    "settings": {
+      "period": 15,
+      "scope": "period",
+      "tactics": false,
+      "reserve": [0, 0, 0, 0],
+      "economy_s": 600,
+      "alternatives": 3,
+      "gamma": 1,
+      "lam": 0.95,
+      "siege": {"schema": "ab.loop.siege.v1", "escrow": "hold", "escorts": 0}
+    },
+    "case": {
+      "name": "castle-push",
+      "lineup": ["@", "?"],
+      "game": {
+        "teams": [1, 2],
+        "terrain": "open",
+        "ages": [3, 3],
+        "stock": [400, 400, 300, 0],
+        "spacing": 30,
+        "hz": 2,
+        "interval": 3,
+        "cap": 60
+      }
+    },
+    "teach": "rule",
+    "known": ["pressure", "range-pressure"],
+    "unseen": ["screen-pressure", "stable-pressure"],
+    "anchors": ["base", "pressure"],
+    "learner": {
+      "width": 64,
+      "batch": 256,
+      "device": "cuda",
+      "seed": 2311,
+      "architecture": "structured",
+      "max_censored": 0.1,
+      "min_families": 8,
+      "tasks": {
+        "clone": {"epochs": 6, "lr": 0.0005},
+        "value": {"epochs": 8, "lr": 0.0004},
+        "q": {"epochs": 8, "lr": 0.0004},
+        "ppo": {"epochs": 3, "lr": 0.0001, "clip": 0.2, "max_kl": 0.02, "entropy": 0.01, "critic": 0.5}
+      }
+    },
+    "gate": {
+      "min_families": 32,
+      "min_cases": 4,
+      "max_timeout": 0.1,
+      "max_regression": 0.05,
+      "min_gain": 0,
+      "min_income_ratio": 0.95,
+      "max_workers_lost": 2,
+      "qualification": 0.5,
+      "draws": 2000
+    },
+    "max_ece": 0.05
+  },
+  "matrix": {
+    "families": {"train": 8, "dev": 4, "calibration": 4, "qualify": 32, "assessment": 32, "league": 32},
+    "policy": {"updates": 1, "families_per_update": 8, "replay_period": 2, "dev_per_update": 1},
+    "cells": [
+      {
+        "name": "open-matrix-v1-3000-early",
+        "salt": "ab-loop-open-matrix-001-3000-early",
+        "first_seed": 2251000,
+        "limit_s": 3000,
+        "probes": [300, 900]
+      },
+      {
+        "name": "open-matrix-v1-3000-late",
+        "salt": "ab-loop-open-matrix-001-3000-late",
+        "first_seed": 2254000,
+        "limit_s": 3000,
+        "probes": [600, 1500]
+      },
+      {
+        "name": "open-matrix-v1-5400-early",
+        "salt": "ab-loop-open-matrix-001-5400-early",
+        "first_seed": 2257000,
+        "limit_s": 5400,
+        "probes": [300, 900]
+      },
+      {
+        "name": "open-matrix-v1-5400-late",
+        "salt": "ab-loop-open-matrix-001-5400-late",
+        "first_seed": 2260000,
+        "limit_s": 5400,
+        "probes": [600, 1500]
+      }
+    ],
+    "rules": {"max_unresolved": 0.1, "min_outcome_families": 2, "max_undecided": 0.1, "min_contrast_families": 2}
+  },
+  "formal": {
+    "name": "open-reference-v1",
+    "salt": "ab-loop-open-reference-001",
+    "first_seed": 2266000,
+    "families": {"train": 112, "dev": 48, "calibration": 48, "qualify": 32, "assessment": 32, "league": 32},
+    "policy": {"updates": 8, "families_per_update": 8, "replay_period": 2, "dev_per_update": 4},
+    "sealed_families": 40,
+    "fork_proof_families": {"train": 12, "dev": 6}
+  }
+}

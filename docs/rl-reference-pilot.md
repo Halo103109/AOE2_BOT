@@ -4,7 +4,7 @@
 
 试点只回答一个问题：在新引擎上录制的真实参考对局，能不能同时给 π、V、Q 和 G 提供可信数据。它不训练，也不说明强弱。
 
-**当前状态：** v1 只录过第 1 局（原 producer `5800d233`），用[旧来源核验](#旧试点-v1-的首局)复核。**v2 尚未运行任何真实对局。** 代码只通过了静态检查、第 0 拍检查和手写录制。
+**当前状态：** v1 只录过第 1 局（原 producer `5800d233`），用[旧来源核验](#旧试点-v1-的首局)复核。v2 已录首个开局族 4 局，官方重放和 G 同源核对都通过，2 局自然胜、2 局在 3000 秒未决，见 [PR79 实证](https://github.com/Halo103109/AOE2_BOT/pull/79#issuecomment-8047772277)。可训练的数据另见[正式开放研究](rl-open-study.md)。
 
 ## 冻结内容
 
@@ -96,7 +96,7 @@ python -B -m tools.loop_source_replay "$OLD_STUDY" --producer ../aoe2-pr77 --eng
 ```sh
 unset GIT_EDITOR
 G="python tools/referee_export.py"
-$G pilot   --engine "$NEW" --version v2 --output runs/joint-pilot        # 公开短局 QA，40 项
+$G pilot   --engine "$NEW" --version v2 --output runs/joint-pilot        # 公开短局 QA，52 项
 $G collect "$STUDY" --engine "$NEW" --cache runs/g2-cache --output runs/g2-first --partial
 $G confirm runs/g2-first --study "$STUDY"
 $G quality "$STUDY" --collection runs/g2-first --output runs/g2-quality.json
@@ -111,4 +111,4 @@ G 的全局特征不进入席位。两边只共用录制，互不授予资格。
 ## 之后的条件
 
 1. 首 4 局重放和 G 采集都通过，再决定是否打完 64 局。
-2. 数据规模和是否训练，由完整的质量报告决定，并另立计划。
+2. 数据规模和是否训练，由完整的质量报告决定，并另立计划。该计划见[正式开放研究](rl-open-study.md)，它使用全新的开局，不沿用本试点的数据。

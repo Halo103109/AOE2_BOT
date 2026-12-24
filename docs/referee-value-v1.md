@@ -120,6 +120,7 @@ python -m tools.referee_value predict PACKAGE --collection COLLECTION --plan PLA
 | `no-collection-proof`、`collection/…` | 没有给出采集目录，或冻结赛程不完整。`collection/sources-not-read` 表示没有重读录制文件 |
 | `too-few-supported-openings/dev` 等 | 任一开放分区的有效开局族、作答比例或未决率不达标。dev 和 calibration 的缺口在这里不再只是警告 |
 | `no-frozen-sealed-schedule`、`too-few-planned-openings/test` | 没有预先冻结 G 的封存日程，或族数不够 |
+| `pilot-plan-never-fits` | 采集自诊断计划（`purpose: reference-pilot`）。无论规模多大都不能拟合 |
 
 报告还列出每个分区的门槛与实际值、已知和未知控制器各涉及多少开局族、各历史窗口被多少开局族观察到、赛程各状态的局数，以及 π/V/Q 各头按自己的门槛是否够数。**G 与 π/V/Q 的资格互不替代。** 报告不含评分或胜率。门槛数值没有改动，合成数据不受此限制，也永远不会是正式数据。
 
