@@ -1,5 +1,8 @@
 """Scaling and context vocabularies, frozen from natural training matches only.
 
+The vocabulary comes first and decides which frames a model may answer. Numbers are then summarized
+over the answered training frames alone, so a refused frame cannot move an input, a range or a fit.
+
 Both views share one specification and one tensor shape. The snapshot view masks
 every trend column, so the two models differ in information and nothing else.
 """
@@ -15,7 +18,7 @@ from .contract import NATURAL, window, weights
 
 VIEWS = ('snapshot', 'history')
 MARGIN = .5         # tolerated beyond the training range, as a share of it; clipped and reported after that
-MIN_CATEGORY = 2    # a value seen in one opening family would identify that family
+MIN_CATEGORY = 2    # a value fitted on one opening family would identify that family
 
 
 def _scale(x, mask, w):
@@ -28,28 +31,57 @@ def _scale(x, mask, w):
     shape = [1, 1, -1]+[1]*(x.ndim-3)
     mean = (w*x).sum(axes)/safe
     std = np.sqrt((w*(x-mean.reshape(shape))**2).sum(axes)/safe)
-    low, high = (np.where(seen, f(np.where(mask > 0, x, fill), axes), 0.)
+    low, high = (np.where(seen, f(np.where(mask > 0, x, fill), axes, initial=fill), 0.)
                  for f, fill in ((np.min, np.inf), (np.max, -np.inf)))
     return dict(mean=mean.tolist(), std=std.tolist(), low=low.tolist(), high=high.tolist(), seen=seen.tolist())
 
 
-def fit_spec(train, exclude=(), min_category=MIN_CATEGORY):
-    require(len(train) and bool((train.target >= 0).all()) and {r['split'] for r in train.meta} == {'train'},
-            'scaling needs natural training frames only')
-    w = weights(train.meta)
-    names, channels = train.manifest.names, train.manifest.channels
-    require(set(exclude) <= set(names), 'excluded feature is not in the package')
+def _vocabulary(train, keep, min_category):
+    """Context values that at least min_category opening families of the kept frames share."""
     seen = dict(shared=defaultdict(set), own=defaultdict(set))
-    for r, shared, own in zip(train.meta, train.shared, train.own):
-        for group, entries in (('shared', (shared,)), ('own', own)):
+    for i in np.flatnonzero(keep):
+        for group, entries in (('shared', (train.shared[i],)), ('own', train.own[i])):
             for entry in entries:
                 for k, v in entry.items():
-                    seen[group][k, v].add(r['family'])
-    vocab = {}
-    for group, fields in (('shared', train.fields.shared), ('own', train.fields.own)):
-        vocab[group] = [[k, sorted((v for (f, v), fam in seen[group].items()
-                                    if f == k and len(fam) >= min_category))]
-                        for k in fields]
+                    seen[group][k, v].add(train.meta[i]['family'])
+    return {group: [[k, sorted(v for (f, v), fam in seen[group].items() if f == k and len(fam) >= min_category)]
+                    for k in fields]
+            for group, fields in (('shared', train.fields.shared), ('own', train.fields.own))}
+
+
+def _unknown(vocab, examples):
+    """Per frame, the context fields whose value is not in the vocabulary. Numbers play no part."""
+    known = {group: {k: set(values) for k, values in vocab[group]} for group in ('shared', 'own')}
+    # A field absent throughout training stays absent here too.
+    return [[f'{group}.{k}' for group, entries in (('shared', (shared,)), ('own', own)) for entry in entries
+             for k, values in known[group].items() if (k in entry or values) and entry.get(k) not in values]
+            for shared, own in zip(examples.shared, examples.own)]
+
+
+def _supported(train, min_category):
+    """(vocabulary, kept frames), narrowed until every value is backed by enough families that are themselves kept.
+
+    One pass is not enough: a value could owe its place to frames refused for another reason, and the
+    model would then answer for a value it was hardly or never fitted on.
+    """
+    keep = np.ones(len(train), bool)
+    while True:
+        vocab = _vocabulary(train, keep, min_category)
+        left = keep & np.array([not fields for fields in _unknown(vocab, train)], bool)
+        if (left == keep).all():
+            return vocab, keep
+        keep = left
+
+
+def fit_spec(train, exclude=(), min_category=MIN_CATEGORY):
+    """Freeze the vocabulary, then scale by the frames it supports. With none, no number counts as seen."""
+    require(len(train) and bool((train.target >= 0).all()) and {r['split'] for r in train.meta} == {'train'},
+            'scaling needs natural training frames only')
+    names, channels = train.manifest.names, train.manifest.channels
+    require(set(exclude) <= set(names), 'excluded feature is not in the package')
+    vocab, keep = _supported(train, min_category)
+    train = train.take(keep)
+    w = weights(train.meta)
     return dict(names=list(names), channels=list(channels),
                 trend=[window(n) is not None for n in names], excluded=[n in exclude for n in names],
                 grid_trend=[window(n) is not None for n in channels],
@@ -109,15 +141,7 @@ def encode(spec, examples, view):
 
 def novelty(spec, examples, view):
     """Per frame: context the model cannot read, and observed numbers outside its training range."""
-    out = [dict(unsupported=[], unusual=[]) for _ in range(len(examples))]
-    for group in ('shared', 'own'):
-        vocab = {k: set(values) for k, values in spec['vocab'][group]}
-        for i in range(len(examples)):
-            for entry in ((examples.shared[i],) if group == 'shared' else examples.own[i]):
-                for k in vocab:
-                    # A field absent throughout training stays absent here too.
-                    if (k in entry or vocab[k]) and entry.get(k) not in vocab[k]:
-                        out[i]['unsupported'].append(f'{group}.{k}')
+    out = [dict(unsupported=fields, unusual=[]) for fields in _unknown(spec['vocab'], examples)]
     for x, m, scale, hidden, names in (
             (examples.values, examples.mask, spec['values'], _hidden(spec, view)[0], spec['names']),
             (examples.grid, examples.grid_mask, spec['grid'], _hidden(spec, view)[1], spec['channels'])):

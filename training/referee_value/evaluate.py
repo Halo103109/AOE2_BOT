@@ -142,17 +142,24 @@ def _sampling(row):
 
 
 def coverage(examples, status, reasons, cuts):
-    """Who got an answer among all usable frames, unresolved games included. One opening has one vote."""
+    """Who got an answer among all usable frames, unresolved games included. One opening has one vote.
+
+    families counts every opening, supported_families only those with at least one answered frame.
+    In `scorable` that is the number of independent openings a temperature or score really rests on.
+    """
     status, known = np.array(status), examples.target >= 0
     answered = status != REFUSED
 
     def part(keep):
         i = np.flatnonzero(keep)
         if not len(i):
-            return dict(families=0, matches=0, frames=0, ok=0, out_of_range=0, refused=0, share=0., unresolved=None)
+            return dict(families=0, supported_families=0, matches=0, frames=0, ok=0, out_of_range=0, refused=0, share=0.,
+                        unresolved=None)
         meta = [examples.meta[n] for n in i]
         ends = {r['match']: (r['family'], 'decided' if known[n] else 'unresolved') for n, r in zip(i, meta)}
-        return dict(families=len({r['family'] for r in meta}), matches=len(ends), frames=len(i),
+        return dict(families=len({r['family'] for r in meta}),
+                    supported_families=len({r['family'] for r, a in zip(meta, answered[i]) if a}),
+                    matches=len(ends), frames=len(i),
                     ok=int((status[i] == 'ok').sum()), out_of_range=int((status[i] == 'out-of-range').sum()),
                     refused=int((~answered[i]).sum()), share=1. if answered[i].all() else float(weights(meta)[answered[i]].sum()),
                     unresolved=unresolved_rate(ends.values()))

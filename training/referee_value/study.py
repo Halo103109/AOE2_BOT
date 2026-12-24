@@ -62,10 +62,16 @@ def holds(split, coverage, plan):
 
 
 def unsupported(split, support, plan):
-    """Why the answered frames cannot stand for the whole split."""
+    """Why the answered frames cannot stand for the whole split. The same rule holds for every split.
+
+    Openings are counted over answered fixed-minute frames of games with a natural end. A seat-swapped
+    match, a refused frame or one picked because of a later event adds no opening.
+    """
     scorable, out = support['scorable'], []
-    if not scorable['frames']-scorable['refused']:
+    if not scorable['supported_families']:
         out.append(f'no-supported-prediction/{split}')
+    elif scorable['supported_families'] < plan['min_families'][split]:
+        out.append(f'too-few-supported-openings/{split}')
     if min(support['share'], scorable['share']) < plan['min_support']:
         out.append(f'support-coverage/{split}')
     return out
@@ -129,8 +135,6 @@ class Study:
             reasons.append('no-supported-prediction/train')
         else:
             reasons += unsupported('train', self._support(spec, data['train']), self.plan)
-            if len({r['family'] for r in train.meta}) < self.plan['min_families']['train']:
-                reasons.append('too-few-supported-openings/train')
         return train, spec, reasons
 
     def binding(self, train):
@@ -263,8 +267,6 @@ class Study:
         for support in [scores['support'][chosen]] if chosen else scores['support'].values():
             reasons += unsupported(split, support, self.plan)
         if chosen and scores['models']:
-            if scores['models'][chosen][0]['log_loss']['families'] < self.plan['min_families'][split]:
-                reasons.append(f'too-few-supported-openings/{split}')
             if scores['contrasts'][f'{chosen} - prior']['verdict'] != 'better':
                 reasons.append('no-gain-over-prior')
             for r in scores['models'][chosen]:

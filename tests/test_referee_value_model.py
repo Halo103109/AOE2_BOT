@@ -17,6 +17,7 @@ from unittest.mock import patch
 
 import numpy as np
 
+from tests.test_referee_value import outlier, stranger
 from training.loop.protocol import digest
 from training.referee_data import registry
 from training.referee_value import contract, evaluate, fixture, handoff, inputs, store, study
@@ -317,6 +318,18 @@ class Flow(Case):
         with self.assertRaisesRegex(ValueError, 'calibration held: no-supported-prediction/calibration'):
             self.staged(package, self.tmp/'uncalibrated-out')
 
+    def test_calibration_rests_on_enough_answered_openings(self):
+        package = fixture.write(self.tmp/'thin', *stranger(dict(train=8, dev=3, calibration=3), 'calibration'))
+        need = dict(train=2, dev=2, calibration=3, test=2)
+        with self.assertRaisesRegex(ValueError, 'calibration held: too-few-supported-openings/calibration'):
+            self.staged(package, self.tmp/'thin-out', min_families=need, min_support=.6)
+        self.assertEqual(list((self.tmp/'thin-out').rglob('calibrated.json.gz')), [])
+        run = self.staged(package, self.tmp/'thin-out', min_support=.6)
+        for t in run.calibrate().values():
+            self.assertEqual((t['families'], t['frames']), (2, 48))
+        run = self.staged(self.package, self.tmp/'thin-out', min_families=need)
+        self.assertEqual({t['families'] for t in run.calibrate().values()}, {3})
+
     def test_event_frames_are_reported_apart_and_decide_nothing(self):
         def built(outlier):
             head, frames, labels = fixture.build(dict(train=8, dev=3, calibration=3))
@@ -351,6 +364,28 @@ class Flow(Case):
         self.assertFalse((self.tmp/'held').exists())
 
 
+def fits(folder):
+    """{case: every variant fitted on the same budget and binding}. The cases differ in outlying numbers only."""
+    out, bound = {}, None
+    for name, change in (('plain', lambda f, s: None), ('refused', outlier('refused')), ('fitted', outlier('fitted'))):
+        package = fixture.write(folder/name, *stranger(dict(train=4, dev=3, calibration=3), 'train', change))
+        run = study.Study(package, study.fixture_plan(min_support=.6), folder/'out', synthetic=True)
+        train, spec, reasons = run.prepare()
+        assert not reasons, reasons
+        bound = bound or run.binding(train)
+        out[name] = {study.name(*v): learner.fit(train, spec, run.settings(*v, 0), bound) for v in study.VARIANTS}
+    return out
+
+
+class RefusedNumbers(Case):
+    def test_objective_and_state_ignore_them_without_updates(self):
+        with TemporaryDirectory() as tmp, patch.object(torch.optim, 'AdamW', Still):
+            out = fits(Path(tmp))
+        for key, state in out['plain'].items():
+            self.assertEqual(digest(state), digest(out['refused'][key]))
+            self.assertNotEqual(state['plan']['spec'], out['fitted'][key]['plan']['spec'])
+
+
 @unittest.skipUnless(HAS_TORCH and TRAINING, 'real optimizer acceptance runs on the training machine')
 class Training(unittest.TestCase):
     def test_acceptance(self):
@@ -358,6 +393,14 @@ class Training(unittest.TestCase):
         with TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()) as text:
             code = cli.main(['acceptance', str(Path(tmp)/'run'), '--confirm-training'])
         self.assertEqual(code, 0, text.getvalue())
+
+    def test_refused_numbers_leave_every_fitted_weight_alone(self):
+        with TemporaryDirectory() as tmp:
+            out = fits(Path(tmp))
+        for key, state in out['plain'].items():
+            self.assertNotEqual(digest(state['model']['tensors']), state['initial'])
+            self.assertEqual(digest(state), digest(out['refused'][key]))
+            self.assertNotEqual(digest(state['model']['tensors']), digest(out['fitted'][key]['model']['tensors']))
 
 
 if __name__ == '__main__':

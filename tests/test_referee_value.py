@@ -1,6 +1,7 @@
 """aoe2.referee.v1 reader, input whitelist and scores on invented data. No PyTorch, match or fit."""
 from copy import deepcopy
 import io
+import json
 import os
 from contextlib import redirect_stderr, redirect_stdout
 from math import log
@@ -10,6 +11,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -30,6 +32,29 @@ def load(folder, splits=contract.OPEN, **options):
 
 def study_of(package, plan, out, **options):
     return study.Study(package, plan, out, synthetic=True, **options)
+
+
+def stranger(sizes, split, change=lambda frame, strange: None):
+    """The public fixture with one opening of `split` played by a policy no other opening uses."""
+    head, frames, labels = fixture.build(sizes)
+    alone = next(m['family'] for m in head['matches'] if m['split'] == split)
+    head['controller']['versions'].append(dict(version='gamma', type='fixed'))
+    for f in frames:
+        strange = f['family'] == alone
+        if strange:
+            f['context']['players'][0]['controller']['version'] = 'gamma'
+        change(f, strange)
+    return head, frames, labels
+
+
+def outlier(where):
+    """Huge numbers in every free kind of input, for the strange opening or for one frame of a fitted one."""
+    def change(f, strange):
+        if f['split'] == 'train' and strange == (where == 'refused') and (strange or f['tick'] == 0):
+            for p in f['players']:
+                p['values'][fixture.NAMES.index('stock.food')] = 9.e6
+                p['grid'][0][0][0] = 5000
+    return change
 
 
 class Case(unittest.TestCase):
@@ -515,6 +540,131 @@ class Support(Case):
         train, _, reasons = run.prepare()
         self.assertNotIn(alone, {r['family'] for r in train.meta})
         self.assertEqual(reasons, ['support-coverage/train'])
+
+    def test_calibration_counts_answered_openings_before_any_weight_is_read(self):
+        folder = fixture.write(self.tmp/'thin', *stranger(SIZES, 'calibration'))
+        need = dict(min_families=dict(train=2, dev=2, calibration=3, test=2), min_support=.6)
+        run = study_of(folder, study.fixture_plan(**need), self.tmp/'out')
+        report = run.describe()
+        c = report['support']['calibration']
+        self.assertEqual((c['frames'], c['refused'], c['matches']), (72, 24, 6))
+        self.assertEqual([(p['families'], p['supported_families'], round(p['share'], 9)) for p in (c, c['scorable'])],
+                         [(3, 2, round(2/3, 9))]*2)
+        self.assertEqual((report['holds'], report['warnings']), ([], ['too-few-supported-openings/calibration']))
+        with patch.object(study.Study, '_artifacts', side_effect=AssertionError('weights read')), \
+                self.assertRaisesRegex(ValueError, '^calibration held: too-few-supported-openings/calibration$'):
+            run.calibrate()
+        # Two answered openings meet a minimum of two. Three complete ones meet three and miss four.
+        self.assertEqual(study.unsupported('calibration', c, study.fixture_plan(min_support=.6)), [])
+        whole = study_of(self.package(), study.fixture_plan(**need), self.tmp/'out').describe()
+        self.assertEqual((whole['holds'], whole['warnings']), ([], []))
+        four = study.fixture_plan(min_families=dict.fromkeys(contract.SPLITS, 4))
+        for split in ('dev', 'calibration'):
+            self.assertEqual(study.unsupported(split, whole['support'][split], four),
+                             [f'too-few-supported-openings/{split}'])
+
+    def test_only_answered_natural_fixed_minutes_add_an_opening(self):
+        x, plan = self.loaded().split('calibration'), study.fixture_plan(min_families=dict.fromkeys(contract.SPLITS, 3))
+        last = [r['family'] == x.meta[-1]['family'] for r in x.meta]
+
+        def counted(examples, refused=()):
+            status = ['unsupported' if i in refused else 'ok' for i in range(len(examples))]
+            c = evaluate.coverage(examples, status, [['own.civ'] if s == 'unsupported' else [] for s in status], {})
+            return c['supported_families'], c['scorable']['supported_families'], study.unsupported('calibration', c, plan)
+        few = ['too-few-supported-openings/calibration']
+        self.assertEqual(counted(x), (3, 3, []))
+        # Both seat orders of an opening are one opening, in either row order.
+        self.assertEqual(len({r['match'] for r in x.meta}), 6)
+        self.assertEqual(counted(x.swapped()), (3, 3, []))
+        self.assertEqual(counted(x.take(~np.array(last)))[:2], (2, 2))
+
+        events = x.take(np.ones(len(x), bool))
+        events.meta = [dict(r, reason='event_before:battle') if n else r for r, n in zip(x.meta, last)]
+        self.assertEqual(counted(events), (3, 2, few))
+        # The minute frames of the opening are refused and only its event frames are answered.
+        half = [i for i, n in enumerate(last) if n][::2]
+        mixed = x.take(np.ones(len(x), bool))
+        mixed.meta = [dict(r, reason='event_after:battle') if n and i not in half else r
+                      for i, (r, n) in enumerate(zip(x.meta, last))]
+        self.assertEqual(counted(mixed, half)[:2], (3, 2))
+        self.assertIn(*few, counted(mixed, half)[2])
+        # A single answered fixed minute is enough for the count. The share still sees the rest.
+        self.assertEqual(counted(x, [i for i, n in enumerate(last) if n][1:])[1:], (3, ['support-coverage/calibration']))
+
+        endless = x.take(np.ones(len(x), bool))
+        endless.target = np.where(last, -1, x.target)
+        self.assertEqual(counted(endless), (3, 2, few))
+        self.assertEqual(counted(x, range(len(x))),
+                         (0, 0, ['no-supported-prediction/calibration', 'support-coverage/calibration']))
+
+    def test_numbers_of_a_refused_opening_change_nothing(self):
+        sizes, runs = dict(train=4, dev=3, calibration=3), {}
+        for name, change in (('plain', lambda f, s: None), ('refused', outlier('refused')), ('fitted', outlier('fitted'))):
+            folder = fixture.write(self.tmp/name, *stranger(sizes, 'train', change))
+            runs[name] = study_of(folder, study.fixture_plan(min_support=.6), self.tmp/'out')
+        frozen, shown = {}, {}
+        for name, run in runs.items():
+            train, spec, reasons = run.prepare()
+            self.assertEqual((reasons, len(train), len({r['family'] for r in train.meta})), ([], 72, 3))
+            self.assertTrue(np.isin(9.e6, run.data()['train'].values) == (name != 'plain'))
+            parts = dict(train=train, **{s: run.data()[s] for s in ('dev', 'calibration')})
+            frozen[name] = dict(spec=spec, prior=inputs.prior(train), cuts=evaluate.bands(train, run.plan['analysis']))
+            shown[name] = {(s, v): (inputs.encode(spec, x, v), inputs.support(spec, x, v))
+                           for s, x in parts.items() for v in inputs.VIEWS}
+        self.assertEqual(digest(frozen['plain']), digest(frozen['refused']))
+        for key, (x, judged) in shown['plain'].items():
+            y, other = shown['refused'][key]
+            self.assertEqual(judged, other)
+            for k in x:
+                np.testing.assert_array_equal(x[k], y[k])
+        # The same numbers in one fitted frame do move the scale, the range and the inputs.
+        a, b = (frozen[n]['spec'] for n in ('plain', 'fitted'))
+        j = fixture.NAMES.index('stock.food')
+        for part, i in (('values', j), ('grid', 0)):
+            for k in ('mean', 'std', 'high'):
+                self.assertGreater(b[part][k][i], a[part][k][i])
+        self.assertEqual(a['vocab'], b['vocab'])
+        self.assertGreater(np.abs(shown['plain']['dev', 'history'][0]['values']
+                                  - shown['fitted']['dev', 'history'][0]['values'])[:, :, j].max(), .01)
+
+    def test_a_number_only_refused_openings_show_was_never_seen(self):
+        x = load(fixture.write(self.tmp/'p', *stranger(SIZES, 'train'))).split('train').natural()
+        strange = np.array([p[0]['controller.version'] == 'gamma' for p in x.own])
+        trend = [contract.window(n) == 600 for n in x.manifest.names]
+        x.mask[np.ix_(~strange, [0, 1], trend)] = False
+        self.assertTrue(x.mask[:, :, trend].any())
+        self.assertEqual(inputs.history_support(inputs.fit_spec(x)), [60, 300])
+
+    def test_the_vocabulary_rests_on_fitted_openings_only(self):
+        """A shares one value with B and another with nobody. Refusing A leaves B alone with the shared one."""
+        x = self.loaded().split('train').natural()
+        a, b = sorted({r['family'] for r in x.meta})[:2]
+        for i, r in enumerate(x.meta):
+            if r['family'] in (a, b):
+                x.own[i] = [dict(p, civ='shared', **({'controller.version': 'gamma'} if r['family'] == a else {}))
+                            for p in x.own[i]]
+        spec = inputs.fit_spec(x)
+        self.assertEqual(inputs.scope(spec)['own.civ'], ['generic'])
+        kept = [s != inputs.REFUSED for s in inputs.support(spec, x, 'history')[0]]
+        self.assertEqual(kept, [r['family'] not in (a, b) for r in x.meta])
+        self.assertEqual(digest(spec), digest(inputs.fit_spec(x.take(np.array(kept)))))
+
+    def test_training_without_one_answer_is_held(self):
+        widths = {}
+
+        def change(h, f, l):
+            for r in f:
+                if r['split'] == 'train':
+                    r['context']['map']['width'] = widths.setdefault(r['family'], 50+len(widths))
+        run = study_of(self.package(change), study.fixture_plan(), self.tmp/'out')
+        report = run.describe()
+        self.assertEqual(report['support']['train']['refused'], report['support']['train']['frames'])
+        self.assertLessEqual({'no-supported-prediction/train', 'support-coverage/train', 'no-observed-history/60s'},
+                             set(report['holds']))
+        json.dumps(report, allow_nan=False)
+        with self.assertRaisesRegex(ValueError, 'fit held'):
+            run.fit()
+        self.assertFalse((self.tmp/'out').exists())
 
     def test_fixed_minutes_and_event_frames_are_counted_apart(self):
         x = self.loaded().split('dev')
