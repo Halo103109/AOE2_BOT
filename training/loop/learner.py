@@ -13,6 +13,7 @@ from random import Random
 
 import torch
 
+from . import comparison
 from .data import validate as validate_data
 from .networks import Networks
 from .rich import Structured, vocabulary, SCHEMA as RICH
@@ -31,6 +32,13 @@ class InsufficientSupport(ValueError):
 def _support(ok, message):
     if not ok:
         raise InsufficientSupport(message)
+
+
+def support_q(counts, split, settings):
+    """The Q admission shared with the read-only forecast and the head exchange."""
+    reasons = comparison.holds(counts, split, min_families=settings.min_families,
+                               max_censored=settings.max_censored)
+    _support(not reasons, '; '.join(f'{comparison.MESSAGES[r]} in {split}' for r in reasons))
 
 
 @dataclass(frozen=True)
@@ -165,6 +173,8 @@ def prepare(data, settings, initial=None):
     """Validate the training boundary. Does not allocate an optimizer or fit."""
     counts = validate_data(data, for_fit=True)
     task = data['task']
+    if task == 'q':
+        support_q(counts, data['split'], settings)
     _support(counts['families'] >= settings.min_families, 'too few independent openings')
     # Imitation learns recorded orders, which exist whether or not the match
     # ended. Its censoring stays in counts. Every outcome label needs coverage.
@@ -181,11 +191,6 @@ def prepare(data, settings, initial=None):
         _support(any(sum(r['mask']) > 1 for r in data['rows']), 'no controllable action')
         _support(len({a['target'] for a in data['audits']} - {'unresolved'}) > 1,
                  'on-policy results do not separate outcomes')
-    if task == 'q':
-        points = {}
-        for r in data['rows']:
-            points.setdefault((r['start'], r['seat']), set()).add(r['score'])
-        _support(any(len(scores) > 1 for scores in points.values()), 'no branch outcome differences')
     if task == 'value':
         _support(len({a['target'] for a in data['audits']} - {'unresolved'}) > 1,
                 'value labels do not separate outcomes')

@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from loop_cases import SIM
-from training.loop import archive, transfer
+from loop_cases import SIM, q_audits
+from training.loop import archive, comparison, transfer
 from training.loop.protocol import digest
 
 # AOE2_sim has its own tools package, which comes first on the documented test path.
@@ -21,7 +21,7 @@ _spec.loader.exec_module(handoff)
 
 TORCH = '2.8.0+cu126'
 VERSIONS = dict(bot='a'*40, sim='b'*40, torch=TORCH)
-LEARNER = dict(width=8, batch=4, seed=3, tasks={t: dict(epochs=2, lr=.1) for t in (*handoff.HEADS, 'ppo')})
+LEARNER = dict(width=8, batch=4, seed=3, min_families=2, max_censored=.1, tasks={t: dict(epochs=2, lr=.1) for t in (*handoff.HEADS, 'ppo')})
 PROTOCOL = dict(plan=dict(name='tiny', learner=LEARNER), openings=dict(train=[5, 7], test=[11]),
                 engine=digest('engine'), reference=digest('population'), profile=dict(rules=digest('rules')))
 STUDY = 'tiny-'+digest(PROTOCOL)[:16]
@@ -57,7 +57,9 @@ def data_sets(root):
                                                                              for i in range(2))]
             archive.write(folder/'index.json.gz', dict(
                 task=task, split=split, reference=PROTOCOL['reference'], engine=PROTOCOL['engine'],
-                chunks=[dict(key=k) for k in keys], results=digest(results)))
+                salt='handoff', results=digest(results),
+                chunks=[dict(key=k, audits=[a] if task == 'q' else []) for k, a in
+                        zip(keys, q_audits(split, 'handoff'), strict=True)]))
             stray = dict(unlisted=task)
             archive.write(folder/f'{digest(stray)}.json.gz', stray)
     return home
@@ -235,6 +237,35 @@ class HandoffTest(unittest.TestCase):
             self.refused('invalid heads', handoff.export, self.home, self.back, kind='heads-in', heads=heads,
                          versions=VERSIONS)
         export()
+
+    def test_a_q_head_travels_only_with_comparable_support(self):
+        """Both machines apply the admission of the fit to the data the head names."""
+        path = self.home/'reference'/'train'/'datasets'/'q'/'index.json.gz'
+        original = archive.read(path)
+
+        def index(edit):
+            chunks = [dict(c, audits=[edit(dict(a)) for a in c['audits']]) for c in original['chunks']]
+            return dict(original, chunks=chunks)
+
+        def repeated(a):
+            a['attempts'] = [dict(t, final=a['attempts'][0]['final'], target='win') for t in a['attempts']]
+            a.update(bounds={k: [1., 1.] for k in a['bounds']}, comparison=comparison.compare(a['attempts']))
+            return a
+
+        def legacy(a):
+            a['attempts'] = [{k: v for k, v in t.items() if k != 'execution'} for t in a['attempts']]
+            del a['comparison']
+            return a
+        for reason, edit in (('no-labeled-rows/train', repeated), ('unverified-comparison/train', legacy)):
+            with self.subTest(reason):
+                replace(path, index(edit))
+                fit(self.home, 'q')
+                self.refused(reason, handoff.export, self.home, self.back, kind='heads-out', heads=['q'],
+                             versions=VERSIONS)
+                shutil.rmtree(self.home/'heads')
+        replace(path, original)
+        fit(self.home, 'q')
+        handoff.export(self.home, self.back, kind='heads-out', heads=['q'], versions=VERSIONS)
 
     def test_unfinished_or_inconsistent_heads_are_not_exported(self):
         self.send()

@@ -7,9 +7,10 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, REFERENCE
+from loop_cases import ENGINE, REFERENCE, executed
 from tools import loop_support
-from training.loop import archive, games, shards
+from training.loop import archive, comparison, games, shards
+from training.loop.branches import execution_group
 from training.loop.protocol import digest
 from training.loop.rewards import bounds
 
@@ -65,11 +66,14 @@ def index(task, split, results, ends):
                              match=digest([s['match'], probe['tick'], [(j['seat'], k)]]),
                              final=digest([s['match'], 'branch', k, e]), order_digest=digest(['order', k]))
                         for k, e in enumerate(targets)]
+            attempts = [dict(t, execution=executed(t)) for t in attempts]
             audit = dict(base, censored=lost, attempts=attempts, start=probe['start'],
                          seat=j['seat'], tick=probe['tick'], split=split, seed=j['seed'],
                          source='sim-branch', continuation=digest([s['match'], 'continuation']),
                          legal=list(range(max(4, len(targets)))), count=len(attempts),
-                         bounds={str(k): list(bounds(e)) for k, e in enumerate(targets)})
+                         bounds={str(k): list(bounds(e)) for k, e in enumerate(targets)},
+                         comparison=comparison.compare(attempts))
+            probe.update(execution=execution_group(attempts, probe['tick']), comparison=audit['comparison'])
         else:
             lost = s['subject']['target'] == 'unresolved'
             audit = dict(base, target=s['subject']['target'])
@@ -77,7 +81,8 @@ def index(task, split, results, ends):
         rows = (0 if lost else len(audit['attempts'])) if task == 'q' else 2
         chunks.append(dict(source, key=digest([task, j]), groups=int(rows > 0), audits=[audit],
                            stats=dict(families=1, episodes=1, samples=rows, censored=int(lost),
-                                      source='sim-branch' if task == 'q' else 'sim')))
+                                      source='sim-branch' if task == 'q' else 'sim',
+                                      **(comparison.counts([audit]) if task == 'q' else {}))))
     return dict(schema=shards.SCHEMA, task=task, reference=REFERENCE, engine=ENGINE, split=split,
                 salt='study', behavior=None, chunks=chunks, untriggered=empty, results=digest(results))
 
@@ -102,6 +107,8 @@ class SupportTests(unittest.TestCase):
                     p.update(start=digest([digest(['match', j]), 'start']),
                              choices=list(range(len(ends(j)))))
                 results.append(summary(j, end(j), changes(j), [p]))
+            if split != 'calibration':
+                index('q', split, results, ends)  # also records each verdict in its probe
             archive.write(root/'results.json.gz', results)
             for task in ('value',) if split == 'calibration' else ('clone', 'value', 'q'):
                 body = index(task, split, results, ends)
@@ -218,15 +225,16 @@ class SupportTests(unittest.TestCase):
     def test_same_endings_do_not_support_q(self):
         self.fill(ends=lambda j: ('win', 'win'))
         head = self.head('q')
-        self.assertEqual(head['blocked_by'], ['no-branch-difference/train'])
+        self.assertEqual(head['blocked_by'], ['no-branch-difference/train', 'no-branch-difference/dev'])
         self.assertEqual(head['splits']['train']['contrasts']['same'], 16)
 
-    def test_few_contrasting_openings_are_not_advised(self):
+    def test_few_contrasting_openings_block_q(self):
+        # The fit refuses this too. It used to be advice only.
         self.fill(ends=lambda j: ('win', 'loss') if order(j) == 0 and j['opponent'] == 'economy'
                   else ('win', 'win'))
         head = self.head('q')
-        self.assertEqual((head['status'], head['not_advised'], head['warnings']),
-                         ('not-advised', ['few-contrast-openings/train'],
+        self.assertEqual((head['status'], head['blocked_by'], head['warnings']),
+                         ('held', ['few-contrast-openings/train'],
                           ['contrast-from-one-opponent/duel/economy']))
         self.assertEqual(head['splits']['train']['contrasts']['informative_families'], 1)
 
@@ -235,7 +243,7 @@ class SupportTests(unittest.TestCase):
         head = self.head('q')
         q = head['splits']['train']['contrasts']
         self.assertEqual((q['different'], q['informative_families']), (4, 1))
-        self.assertEqual(head['not_advised'], ['few-contrast-openings/train'])
+        self.assertEqual(head['blocked_by'], ['few-contrast-openings/train'])
 
     def test_openings_without_fork_labels_do_not_count_for_q(self):
         self.refreeze('q', min_families=4)

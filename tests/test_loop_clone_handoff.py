@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from loop_cases import q_audits
 import test_loop_handoff as base
 import test_loop_policy_diagnosis as fixture
 from training.loop import archive, evaluation, policy_baseline, shards, transfer
@@ -28,7 +29,8 @@ MODERN = [f'{CLONE}/{n}.json.gz' for n in
 def study_plan():
     """The settings that completed_clone_fixture fits with, frozen as a study."""
     plan = deepcopy(fixture.PLAN)
-    plan['learner'].update(device='cpu', architecture='structured', seed=7)
+    plan['learner'].update(device='cpu', architecture='structured', seed=7,
+                           min_families=2, max_censored=.1)
     plan['learner']['tasks'] = dict(clone=dict(epochs=1), value={}, q={})
     return dict(fixture.FROZEN, plan=plan, profile=dict(rules=digest('rules')))
 
@@ -86,7 +88,9 @@ class Machines(unittest.TestCase):
                 archive.write(part/f'{key}.json.gz', dict(task=task, split=split))
                 archive.write(part/'index.json.gz', dict(
                     task=task, split=split, reference=PROTOCOL['reference'], engine=PROTOCOL['engine'],
-                    chunks=[dict(key=key)], results=digest(archive.read(results))))
+                    salt=PROTOCOL['plan']['salt'], results=digest(archive.read(results)),
+                    chunks=[dict(key=key, audits=q_audits(split, PROTOCOL['plan']['salt'])
+                                 if task == 'q' else [])]))
         import torch
         cls.versions = dict(base.VERSIONS, torch=torch.__version__)
         report = handoff.export(home, cls.first/'in.tar', kind='heads-in', heads=handoff.HEADS,

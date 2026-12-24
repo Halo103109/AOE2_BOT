@@ -1,6 +1,5 @@
 """Adversarial, wholly synthetic reports. These are not match observations."""
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +9,11 @@ from test_loop_study import fixture_plan
 from training.loop import archive, guards, study
 from training.loop.experiment import Experiment
 from training.loop.protocol import digest
+
+
+class Partition(dict):
+    """Only the metadata that head admission reads before the patched validation."""
+    index = {'chunks': [1]}
 
 
 class Imitation(unittest.TestCase):
@@ -126,8 +130,11 @@ class Audits(unittest.TestCase):
         with TemporaryDirectory() as path:
             ex = Experiment(self.study, path)
             for task, source, wrong in (('q', 'sim-branch', 'sim'), ('clone', 'sim', 'sim-branch')):
-                ds = SimpleNamespace(index={'chunks': [1]})
+                ds = Partition(split='train')
                 stats = dict(source=source, samples=8, censored=0, episodes=4)
+                if task == 'q':
+                    stats.update(families=64, comparable=4, refused=0, undecided=0, unverified=0,
+                                 contrasts=64, contrast_families=64)
                 with patch.object(ex, '_dataset', return_value=ds), \
                      patch('training.loop.data.validate', return_value=stats), \
                      patch('training.loop.data.compatible'), patch('training.loop.learner.prepare'):

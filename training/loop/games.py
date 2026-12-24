@@ -5,7 +5,7 @@ from collections import Counter
 from itertools import product
 from random import Random
 
-from . import response
+from . import comparison, response
 from .representation import TABLES
 from .branches import execution_group, intervene, production_effect
 from .data import dataset, episode
@@ -220,6 +220,8 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
                     require(item['execution']['status'] == 'complete'
                             and item['execution']['line_paid_variants'] == item['effect']['variants'],
                             'continuation differs from the production payment precheck')
+                # Recorded either way. Only comparable arms can become Q labels.
+                item['comparison'] = comparison.compare(batch)
                 branch_groups.append(batch)
             status.append(item)
             while points and s.time >= points[0]:

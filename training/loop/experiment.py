@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import archive, data, evaluation, games, guards, league, policy_baseline, shards, value_strata
 from .archive import read, write
+from .branches import q_support
 from .protocol import digest, fingerprint, require
 from .registry import Registry, readiness
 from .splits import partition
@@ -162,7 +163,7 @@ class Experiment:
 
     def _head_data(self, task):
         """Corruption or leakage is fatal. A correctly empty branch study holds only Q."""
-        from .learner import InsufficientSupport, prepare
+        from .learner import InsufficientSupport, prepare, support_q
         train, dev = (self._dataset(s, task) for s in ('train', 'dev'))
         groups = [train, dev]
         if task == 'value':
@@ -174,6 +175,8 @@ class Experiment:
             stats = data.validate(ds)
             expected = 'sim-branch' if task == 'q' else 'sim'
             require(stats['source'] == expected, 'need simulator observations')
+            if task == 'q':
+                support_q(stats, ds['split'], self._settings(task))
             if not stats['samples']:
                 raise InsufficientSupport('no labeled rows in '+ds['split'])
             if task != 'clone' and stats['censored'] > self._settings(task).max_censored*stats['episodes']:
@@ -181,6 +184,12 @@ class Experiment:
         data.compatible(*groups)
         prepare(train, self._settings(task))
         return groups
+
+    def _q_support(self):
+        """A published Q head is reused only while its recorded data still qualifies."""
+        from .learner import support_q
+        for split in ('train', 'dev'):
+            support_q(q_support(self._dataset(split, 'q').index), split, self._settings('q'))
 
     def _value_artifacts(self, root, raw, train, calibration):
         """Reuse the exact frozen CPU prior after a cross-machine resume."""
@@ -352,10 +361,16 @@ class Experiment:
             reasons = read(self.home/'heads'/'clone'/'gate.json.gz')['hold']
             if reasons:
                 holds['policy'] = reasons
+        files = [self.home/'heads'/k/'model.json.gz' for k in ('clone', 'value', 'q')]
+        complete = all(p.is_file() and (p.parent/'assessment.json.gz').is_file() for p in files)
+        if complete and 'q' not in keys and 'q' not in holds:
+            try:
+                self._q_support()
+            except InsufficientSupport as exc:
+                holds['q'] = str(exc)
         if holds:
             keys['held'] = holds
-        files = [self.home/'heads'/k/'model.json.gz' for k in ('clone', 'value', 'q')]
-        if all(p.is_file() and (p.parent/'assessment.json.gz').is_file() for p in files):
+        if complete and 'q' not in holds:
             merged = combine(*(read(path) for path in files))
             keys['imitation'] = write(self.home/'imitation.json.gz', merged)
             self._assess(merged, 'dev', self.home/'heads'/'assessment.json.gz')
@@ -436,6 +451,7 @@ class Experiment:
         require(result['finished'] and not review['hold'] and digest(result['model']) == review['candidate'],
                 'held or incomplete candidate')
         from .learner import combine
+        self._q_support()
         return combine(result['model'], *(read(self.home/'heads'/task/'model.json.gz')
                                          for task in ('value', 'q')))
 

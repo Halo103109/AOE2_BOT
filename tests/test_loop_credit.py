@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, REFERENCE
+from loop_cases import ENGINE, REFERENCE, executed
 from training.loop import data
 from training.loop.predict import N as ACTION_COUNT, STATE
 from training.loop.protocol import digest
@@ -60,6 +60,7 @@ def siblings(target, number):
                          mask=MASK, stop=tick+30, decision=digest([match, 0]), expert=1, suggested=1,
                          continuation=digest('rule'), order_digest=digest(['order', action]),
                          final=digest([match, result])))
+        rows[-1]['execution'] = executed(rows[-1])
     return rows
 
 

@@ -38,6 +38,12 @@ def readiness(model, league, evaluation, *, max_ece, min_families):
                 or counts['families'] < min_families or counts['episodes'] <= 0
                 or counts['censored'] > counts['episodes']*league['limits']['max_timeout']):
             reasons.append('insufficient-coverage/'+task)
+    # An assessment from before the comparison rule has none of these counts.
+    support = evaluation['q']['counts']
+    if support.get('unverified') != 0 or not support.get('comparable'):
+        reasons.append('unverified-comparison/q')
+    elif support['undecided'] > (support['comparable']+support['undecided'])*league['limits']['max_timeout']:
+        reasons.append('insufficient-coverage/q')
     if not evaluation['q']['choices_differ']:
         reasons.append('indistinguishable-outcomes')
     if evaluation['q'].get('informative_families', 0) < min_families:
