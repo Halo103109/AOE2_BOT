@@ -1,0 +1,23 @@
+{
+  "schema": "aoe2.referee.plan.v1",
+  "seeds": [0, 1, 2],
+  "epochs": 40,
+  "batch": 256,
+  "width": 32,
+  "lr": 0.001,
+  "weight_decay": 0.01,
+  "norm": 1.0,
+  "every": 5,
+  "device": "cpu",
+  "min_families": {"train": 100, "dev": 40, "calibration": 40, "test": 40},
+  "max_unresolved": 0.1,
+  "max_ece": 0.1,
+  "draws": 2000,
+  "context": {
+    "shared": ["map.width", "map.height", "rules.fingerprint", "rules.hz", "rules.limit_s", "rules.victory", "rules.at_time_limit"],
+    "own": ["civ", "age", "stock", "population_cap", "techs", "controller.type", "controller.version"]
+  },
+  "exclude": ["position.worker.x", "position.worker.y", "position.military.x", "position.military.y",
+              "position.base.x", "position.base.y"],
+  "analysis": {"growth": "per_s_300.asset.price", "collapse": "per_s_60.unit.military.surviving_value"}
+}
