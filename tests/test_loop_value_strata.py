@@ -1,17 +1,20 @@
 """Stratified V diagnostics on hand-written endings and a constant, unfitted V. No match or fit."""
 from copy import deepcopy
 from math import log
+from importlib.util import find_spec
 from pathlib import Path
+from random import Random
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, REFERENCE, SIM
+from loop_cases import ENGINE, REFERENCE, SIM, simulator_available
 from test_loop_credit import played
 from test_loop_stages import weights
 from training.loop import archive, data, evaluation, games as game_api, metrics, shards, value_strata
 from training.loop.experiment import Experiment
+from training.loop.observation import FIELDS
 from training.loop.predict import Frozen
 from training.loop.protocol import OUTCOMES, digest
 from training.loop.splits import partition
@@ -36,19 +39,26 @@ def model(**probs):
 HALF = model(win=.5, loss=.5)
 
 
-def batch(ending, *, split='dev', openings=8, foes=('A', 'B'), mirrors=(False,), cases=(CASE,), steps=2):
+def batch(ending, *, split='dev', openings=8, foes=('A', 'B'), mirrors=(False,), cases=(CASE,),
+          steps=2, seat_ending=None):
     """(dataset, summaries). ending(opening index, foe, reverse) names the subject's result."""
     episodes, games = [], []
     for i, seed in enumerate(SPLITS[split][:openings]):
         for case in cases:
-            for foe in foes:
-                for reverse in mirrors:
-                    end, family = ending(i, foe, reverse), f'opening-{seed}'
-                    run = played(end, [0.]*steps, number=len(games), family=family, seed=seed, split=split)
-                    episodes.append(data.episode(run, 1, 'value'))
-                    games.append(dict(match=run.match, engine=ENGINE, source='synthetic', subject=dict(target=end),
-                                      job=dict(case=case, opponent=foe, reverse=reverse, family=family, seed=seed,
-                                               split=split, salt=SALT, seat=1, against=2)))
+            for row in game_api.layouts(case):
+                seat, against = 1+row.index('@'), 1+row.index('?')
+                for foe in foes:
+                    for reverse in mirrors:
+                        end = ending(i, foe, reverse) if seat_ending is None else seat_ending(i, foe, reverse, seat)
+                        family = f'opening-{seed}'
+                        run = played(end, [0.]*steps, number=len(games), family=family, seed=seed, split=split)
+                        run.players = {seat: run.players[1]}
+                        for r in run.decisions:
+                            r['seat'] = seat
+                        episodes.append(data.episode(run, seat, 'value'))
+                        games.append(dict(match=run.match, engine=ENGINE, source='synthetic', subject=dict(target=end),
+                                          job=dict(case=case, opponent=foe, reverse=reverse, family=family, seed=seed,
+                                                   split=split, salt=SALT, seat=seat, against=against)))
     ds = data.dataset('value', episodes=episodes, reference=REFERENCE, engine=ENGINE, salt=SALT, split=split)
     return ds, games
 
@@ -68,6 +78,89 @@ def report(ds, games=None, spec=HALF, **options):
 
 
 class StrataTests(unittest.TestCase):
+    def test_variable_length_games_have_a_separate_equal_game_phase_view(self):
+        for long_target in ('loss', 'unresolved'):
+            with self.subTest(long_target=long_target):
+                episodes = []
+                for seed in SPLITS['dev'][:8]:
+                    for n, label in ((14, 'win'), (48, long_target)):
+                        run = played(label, [0.]*n, number=len(episodes), family=f'opening-{seed}',
+                                     seed=seed, split='dev')
+                        run.session.tick = n*300
+                        for i, row in enumerate(run.decisions):
+                            row['tick'] = i*300
+                            row['x'] = list(row['x'])
+                            row['x'][-len(FIELDS)+FIELDS.index('minutes')] = i*2.5/60
+                        episodes.append(data.episode(run, 1, 'value'))
+                ds = data.dataset('value', episodes=episodes, reference=REFERENCE, engine=ENGINE,
+                                  salt=SALT, split='dev')
+                before = digest(ds)
+                first = [row for row in ds['rows'] if row['tick'] == 0]
+                self.assertEqual(len({digest([r['x'], r['state']]) for r in first}), 1)
+                self.assertAlmostEqual(sum(r['weight'] for r in first if r['target'] == 'win')/
+                                       sum(r['weight'] for r in first), 48/62)
+                out = report(ds, spec=model(**{'win': .5, long_target: .5}))
+                self.assertAlmostEqual(out['scores']['v']['win_ece'], 0.)
+                self.assertGreater(out['by_phase']['early']['win_ece'], .2)
+                balanced = out['strata']['phase_equal']
+                self.assertEqual(balanced['role'], 'diagnostic-only')
+                self.assertEqual(balanced['population']['games'], 16)
+                begin = balanced['first_observed']['summary']
+                self.assertAlmostEqual(begin['win_bounds'][0], .5)
+                self.assertAlmostEqual(begin['reliability']['win']['ece'], 0.)
+                for phase in balanced['by_phase'].values():
+                    self.assertEqual(phase['coverage']['observed']['games'], 16)
+                    self.assertAlmostEqual(phase['summary']['win_bounds'][0], .5)
+                    self.assertAlmostEqual(phase['summary']['reliability']['win']['ece'], 0.)
+                self.assertEqual(digest(ds), before)
+
+    def test_unobserved_late_states_are_absent_not_invented(self):
+        episodes = []
+        for seed in SPLITS['dev'][:8]:
+            for n, label in ((2, 'win'), (14, 'loss')):
+                run = played(label, [0.]*n, number=len(episodes), family=f'opening-{seed}',
+                             seed=seed, split='dev')
+                run.session.tick = n*300
+                for i, row in enumerate(run.decisions):
+                    row['tick'] = i*300
+                    row['x'] = list(row['x'])
+                    row['x'][-len(FIELDS)+FIELDS.index('minutes')] = i*2.5/60
+                episodes.append(data.episode(run, 1, 'value'))
+        ds = data.dataset('value', episodes=episodes, reference=REFERENCE, engine=ENGINE,
+                          salt=SALT, split='dev')
+        late = report(ds)['strata']['phase_equal']['by_phase']['late']
+        self.assertEqual((late['coverage']['observed']['games'], late['coverage']['absent']['games']),
+                         (8, 8))
+        self.assertEqual(late['summary']['support']['win']['games'], 0)
+        self.assertEqual(late['summary']['win_bounds'], [0., 0.])
+        tiny = report(*batch(by_foe, openings=2))['strata']['phase_equal']['by_phase']['late']
+        self.assertIsNone(tiny['summary'])
+        self.assertEqual(tiny['coverage']['observed']['decisions'], 0)
+
+    def test_ece_interval_uses_independent_family_clusters_not_mirror_count(self):
+        ending = lambda i, foe, reverse: 'win' if i < 4 else 'loss'
+        ds, games = batch(ending, foes=('A',))
+        single = report(ds, games)['strata']['reliability']['win']
+        repeated = report(*batch(ending, foes=('A',), mirrors=(False, True)))['strata']['reliability']['win']
+        self.assertAlmostEqual(single['ece'], 0.)
+        self.assertEqual(single['support_status'], 'estimated')
+        self.assertEqual(single['interval']['families'], 8)
+        self.assertEqual(single['interval']['unit'], 'opening-family')
+        self.assertGreater(single['interval']['high'], 0.)
+        self.assertEqual((single['support_families'], single['observed_label_families']), (8, 4))
+        targets = {r['family']: int(r['target'] == 'win') for r in ds['rows']}
+        rng, ordered = Random(17), [targets[k] for k in sorted(targets)]
+        exact = sorted(abs(sum(rng.choices(ordered, k=8))/8-.5) for _ in range(100))
+        self.assertAlmostEqual(single['interval']['low'], exact[2])
+        self.assertAlmostEqual(single['interval']['high'], exact[97])
+        self.assertAlmostEqual(single['interval']['low'], repeated['interval']['low'])
+        self.assertAlmostEqual(single['interval']['high'], repeated['interval']['high'])
+        sparse = report(*batch(ending, openings=1, foes=('A',),
+                               mirrors=(False, True)))['strata']
+        for group in (sparse['reliability'], *[g['reliability'] for g in sparse['by_opening'].values()]):
+            self.assertEqual(group['win']['support_status'], 'insufficient-families')
+            self.assertIsNone(group['win']['interval'])
+
     def test_pooled_calibration_hides_an_opponent_gap(self):
         ds, games = batch(by_foe)
         out = report(ds, games, known=['A', 'B'])
@@ -261,6 +354,170 @@ class MappingTests(unittest.TestCase):
         self.assertTrue({'opponent', 'case', 'reverse', 'job'}.isdisjoint(ds['rows'][0]))
 
 
+class CalibrationTests(unittest.TestCase):
+    def dataset(self, targets):
+        seeds = [i for i in range(400) if partition(f'opening-{i}', SALT) == 'calibration']
+        episodes = [data.episode(played(target, [0.], number=i, seed=seed,
+                     family=f'opening-{seed}', split='calibration'), 1, 'value')
+                    for i, (target, seed) in enumerate(zip(targets, seeds))]
+        return data.dataset('value', episodes=episodes, reference=REFERENCE, engine=ENGINE,
+                            salt=SALT, split='calibration')
+
+    def check_calibration(self, spec, ds, temperature, boundary):
+        counts = data.validate(ds)
+        # These are intentionally synthetic. The real source gate rejects
+        # them; only test numerical calibration after the audited guard.
+        with self.assertRaisesRegex(ValueError, 'raw V'):
+            evaluation.calibrate(spec, ds)
+        with patch.object(evaluation, '_check', return_value=dict(counts, source='sim')):
+            new, record = evaluation.calibrate(spec, ds)
+            evaluation.check_cached_temperature(spec, ds, new['temperature'])
+            self.assertEqual((new['temperature'], record['boundary']), (temperature, boundary))
+            with self.assertRaisesRegex(ValueError, 'raw V'):
+                evaluation.calibrate(new, ds)
+        self.assertEqual(set(new), set(spec))
+        self.assertEqual({k:v for k,v in new.items() if k != 'temperature'},
+                         {k:v for k,v in spec.items() if k != 'temperature'})
+        scorer = Frozen(new)
+        expected = []
+        for row in ds['rows']:
+            p = scorer.infer(row['x'], row['mask'], state=row['state'])['v']
+            expected.append(row['weight']*evaluation._loss(p, row['target'])['log_loss'])
+        self.assertAlmostEqual(record['after'], sum(expected)/len(expected), places=7)
+        return new, scorer
+
+    def test_summary_extreme_logits_match_deployed_temperature_and_bounds(self):
+        ds = self.dataset(['win', 'loss'])
+        spec = deepcopy(HALF)
+        spec['tensors']['reference.2.bias'] = [200., -200., 0., -200.]
+        new, scorer = self.check_calibration(spec, ds, 8., 'upper')
+        row = ds['rows'][0]
+        probs = scorer.infer(row['x'], row['mask'], state=row['state'])['v']
+        self.assertAlmostEqual(probs[2], 1.3887943864771146e-11, places=19)
+        raw = Frozen(spec)
+        self.assertEqual(raw.value_probabilities(raw.value_logits([row]), 8.)[0], probs)
+        weak = deepcopy(spec)
+        weak['tensors']['reference.2.bias'] = [.01, 0., 0., 0.]
+        self.check_calibration(weak, self.dataset(['win','win']), .125, 'lower')
+        held, _ = batch(by_foe)
+        with self.assertRaisesRegex(ValueError, 'partition'):
+            evaluation.calibrate(spec, held)
+
+    @unittest.skipUnless(find_spec('torch'), 'install CPU torch for structured scoring')
+    def test_structured_extreme_logits_same_float_precision_as_deployment(self):
+        import torch
+        from training.loop.rich import Structured, vocabulary
+        ds = self.dataset(['win', 'loss'])
+        net = Structured(8, vocabulary(ds['rows']), seed=7)
+        with torch.no_grad():
+            net.reference.outcomes.weight.zero_()
+            net.reference.outcomes.bias.copy_(torch.tensor([200., -200., 0., -200.]))
+        spec = net.export(REFERENCE, phases=['value'])
+        _, scorer = self.check_calibration(spec, ds, 8., 'upper')
+        row = ds['rows'][0]
+        probs = scorer.infer(row['x'], row['mask'], state=row['state'])['v']
+        raw = Frozen(spec)
+        self.assertEqual(raw.value_probabilities(raw.value_logits([row]), 8.)[0], probs)
+        self.assertAlmostEqual(probs[2], 1.3887943864771146e-11, places=17)
+
+    @unittest.skipUnless(find_spec('torch'), 'install CPU torch for structured scoring')
+    def test_structured_temperature_overflow_never_wins_the_grid(self):
+        import torch
+        from training.loop.rich import Structured, vocabulary
+        ds = self.dataset(['loss', 'win'])
+        # Two legal public synthetic observations. One has a nonzero context
+        # coordinate. Make the reference head's finite logits differ by a
+        # large amount without fitting a model or fabricating predictions.
+        ds['rows'][0]['state']['tables']['context'][0][0][0] = 1.
+        counts = data.validate(ds)
+        net = Structured(8, vocabulary(ds['rows']), seed=7)
+        with torch.no_grad():
+            for p in net.reference.parameters():
+                p.zero_()
+            enc = net.reference.encode
+            enc.projections['context'][0].weight[0, 0] = 1.
+            enc.projections['context'][2].weight[0, 0] = 1.
+            enc.fuse[0].weight[0, 0] = 1.
+            enc.fuse[1].weight.fill_(1.)
+            enc.fuse[3].weight[0, 0] = 1.
+            enc.fuse[4].weight.fill_(1.)
+            net.reference.outcomes.weight[0, 0] = 5.e37
+            net.reference.outcomes.bias[0] = .1
+        spec = net.export(REFERENCE, phases=['value'])
+        scorer = Frozen(spec)
+        logits = scorer.value_logits(ds['rows'])
+        self.assertTrue(bool(torch.isfinite(logits).all()))
+        self.assertGreater(float(logits[0, 0]), 1.e38)
+        self.assertAlmostEqual(float(logits[1, 0]), .1)
+        self.assertFalse(evaluation.valid_probabilities(scorer.value_probabilities(logits, .125)[0], 4))
+        with self.assertRaisesRegex(ValueError, 'non-finite structured inference'):
+            Frozen(dict(spec, temperature=.125)).many(ds['rows'])
+        with patch.object(evaluation, '_check', return_value=dict(counts, source='sim')):
+            new, record = evaluation.calibrate(spec, ds)
+            evaluation.check_cached_temperature(spec, ds, new['temperature'])
+            with self.assertRaisesRegex(ValueError, 'cached V temperature'):
+                evaluation.check_cached_temperature(spec, ds, .125)
+        valid = [t for t in evaluation.TEMPERATURES if all(
+                 evaluation.valid_probabilities(p, 4) for p in scorer.value_probabilities(logits, t))]
+        self.assertEqual(record['selected_from'], list(evaluation.TEMPERATURES))
+        self.assertEqual(record['invalid_temperatures'], sorted(set(evaluation.TEMPERATURES)-set(valid)))
+        # On this fixture the best valid temperature is the smallest valid
+        # grid point; the former implementation selected the invalid .125.
+        self.assertEqual(new['temperature'], min(valid))
+        deployed = Frozen(new).many(ds['rows'])
+        expected = sum(r['weight']*evaluation._loss(z['v'], r['target'])['log_loss']
+                       for r, z in zip(ds['rows'], deployed, strict=True))/len(deployed)
+        self.assertAlmostEqual(record['after'], expected, places=7)
+        self.assertEqual(record['boundary'], None)
+
+        # The actual Experiment resume entry point must refuse a previously
+        # sealed invalid temperature; never replace it or reselect using dev.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_train, _ = batch(by_foe, split='train', openings=1)
+            ref = dict(PRIOR, train=shards.dataset_id(fake_train))
+            archive.write(root/'baselines.json.gz', ref)
+            archive.write(root/'calibration.json.gz', record)
+            ex = SimpleNamespace(study=SimpleNamespace(reference=REFERENCE))
+            with patch.object(evaluation, '_check', return_value=dict(counts, source='sim')), \
+                    patch.object(evaluation, 'calibrate', side_effect=AssertionError('fit again')):
+                restored, _ = Experiment._value_artifacts(ex, root, spec, fake_train, ds)
+                self.assertEqual(restored['temperature'], new['temperature'])
+                self.assertEqual(archive.read(root/'calibration.json.gz'), record)
+                (root/'calibration.json.gz').unlink()  # construct the old, invalid test artifact
+                archive.write(root/'calibration.json.gz', dict(record, temperature=.125))
+                with self.assertRaisesRegex(ValueError, 'cached V temperature'):
+                    Experiment._value_artifacts(ex, root, spec, fake_train, ds)
+            self.assertEqual(archive.read(root/'calibration.json.gz')['temperature'], .125)
+
+    def test_raw_temperature_invalid_distribution_fails_closed(self):
+        ds = self.dataset(['win', 'loss'])
+        counts = data.validate(ds)
+        original = Frozen(HALF).value_probabilities
+        for bad in ([float('nan')]*4, [0.]*4, [1.000001, 0., 0., 0.],
+                    [.5, .5, .5, 0.], [True, 0., 0., 0.]):
+            def predict(logits, temperature):
+                return [bad]*len(logits) if temperature == 1. else original(logits, temperature)
+            with self.subTest(bad=bad), patch.object(evaluation, '_check', return_value=dict(counts, source='sim')), \
+                    patch.object(Frozen, 'value_probabilities', staticmethod(predict)):
+                with self.assertRaisesRegex(ValueError, 'raw V temperature'):
+                    evaluation.calibrate(HALF, ds)
+
+    def test_sim_probe_missing_modules_only_and_does_not_hide_broken_import(self):
+        for missing in ('sim', 'sim.rules', 'sim.session'):
+            with self.subTest(missing=missing), patch('loop_cases.find_spec',
+                side_effect=lambda name: None if name == missing else object()):
+                self.assertFalse(simulator_available())
+        with patch('loop_cases.find_spec', return_value=object()):
+            self.assertTrue(simulator_available())
+        def broken(name):
+            if name == 'sim.rules':
+                raise ImportError('actual module initialization failed')
+            return object()
+        with patch('loop_cases.find_spec', side_effect=broken), self.assertRaisesRegex(ImportError, 'failed'):
+            simulator_available()
+
+
 class Stub(Experiment):
     """Real schedule, archive, sharding and V dataset checks; game play is hand-written synthetic."""
     def __init__(self, folder):
@@ -275,8 +532,8 @@ class Stub(Experiment):
                                 pool=lambda: self.fixture_pool, reference_jobs=lambda split: self.jobs[split])
         super().__init__(study, folder)
 
-    def publish(self, split, **options):
-        ds, fixtures = batch(by_foe, split=split, **options)
+    def publish(self, split, *, ending=by_foe, seat_ending=None, **options):
+        ds, fixtures = batch(ending, split=split, seat_ending=seat_ending, **options)
         root = self.home/'reference'/split
         jobs = self.jobs[split] = list(game_api.schedule(options.get('cases', (CASE,)),
             SPLITS[split][:options.get('openings', 8)], ['rule'], options.get('foes', ('A', 'B')),
@@ -288,8 +545,12 @@ class Stub(Experiment):
                 for k in ('case', 'seed', 'opponent', 'reverse', 'seat', 'split')))
             match, target = sample['match'], sample['subject']['target']
             evidence = dict(match=match)
+            winner = job['seat'] if target == 'win' else job['against']
+            teams = job['case']['game']['teams']
+            side = teams[winner-1]
+            winners = [winner] if side is None else [i+1 for i, k in enumerate(teams) if k == side]
             summary = dict(sample, job=job, pool=pool.identity, hash=digest([match, 'final']), seconds=30,
-                           status='win', winners=[job['seat'] if target == 'win' else job['against']],
+                           status='win', winners=winners,
                            probes=[], evidence=digest(evidence),
                            opponent=dict(target='loss' if target == 'win' else 'win'))
             return dict(summary=summary, inputs=dict(value=[by_match[match]]), evidence=evidence)
@@ -311,6 +572,44 @@ class ExperimentTests(unittest.TestCase):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.ex = Stub(Path(folder.name))
+
+    def test_verified_matchup_by_side_exposes_canceling_marginal_errors(self):
+        self.ex.publish('dev', mirrors=(False, True),
+                        ending=lambda i, foe, reverse: 'win' if (foe == 'A') != reverse else 'loss')
+        ds = self.ex._dataset('dev', 'value')
+        out = self.ex._value_report(HALF, ds, PRIOR)
+        s = out['strata']
+        self.assertEqual(s['mapping'], dict(trajectories=32, mapped=32, unmapped={}))
+        self.assertEqual(s['mapping_evidence'], 'verified-archive')
+        self.assertTrue(out['beats_both'])
+        self.assertAlmostEqual(out['scores']['v']['win_ece'], 0.)
+        for table in ('by_opponent', 'by_case', 'by_matchup', 'by_side', 'by_opening'):
+            for row in s[table].values():
+                self.assertAlmostEqual(row['reliability']['win']['ece'], 0.)
+        self.assertEqual(set(s['by_matchup_side']), {f'duel/{foe}/{side}' for foe in ('A','B')
+                                                    for side in ('original','mirrored')})
+        for row in s['by_matchup_side'].values():
+            self.assertEqual((row['families'], row['games']), (8, 8))
+            self.assertAlmostEqual(row['reliability']['win']['ece'], .5)
+            self.assertEqual(row['reliability']['win']['support_status'], 'estimated')
+        bare = evaluation.value_report(HALF, ds, PRIOR, draws=100)
+        self.assertEqual((bare['strata']['by_matchup_side'], bare['strata']['by_case_seat']), ({}, {}))
+        for key in ('scores', 'gain', 'beats_both', 'by_phase', 'counts'):
+            self.assertEqual(out[key], bare[key])
+
+    def test_verified_team_rotation_is_not_one_seat(self):
+        team = dict(name='open-team', game=dict(teams=[1, 1, 2], limit_s=3),
+                    lineup=['@', 'rule', '?'])
+        self.ex.publish('dev', cases=(team,), foes=('A',), seat_ending=lambda i, foe, rev, seat:
+                        'win' if seat == 1 else 'loss')
+        ds = self.ex._dataset('dev', 'value')
+        s = self.ex._value_report(HALF, ds, PRIOR)['strata']
+        self.assertEqual(s['mapping'], dict(trajectories=16, mapped=16, unmapped={}))
+        self.assertEqual(set(s['by_case_seat']), {'open-team/seat-1', 'open-team/seat-2'})
+        self.assertAlmostEqual(s['by_case']['open-team']['reliability']['win']['ece'], 0.)
+        for row in s['by_case_seat'].values():
+            self.assertEqual(row['families'], 8)
+            self.assertAlmostEqual(row['reliability']['win']['ece'], .5)
 
     def test_development_assessment_reads_its_own_results(self):
         self.ex.publish('dev')
@@ -514,6 +813,15 @@ class ExperimentTests(unittest.TestCase):
         self.ex.publish('test', foes=('A', 'C'))
         train = self.ex._dataset('train', 'value')
         archive.write(self.ex.home/'heads'/'value'/'baselines.json.gz', dict(PRIOR, train=shards.dataset_id(train)))
+        # This plumbing fixture represents a real legacy publication shape:
+        # an authenticated clone model/assessment, with no menu proof field.
+        # Missing the whole assessment is not evidence of a legacy study.
+        clone = self.ex.home/'heads'/'clone'
+        old_model = dict(phases=['clone'], reference=REFERENCE)
+        key = archive.write(clone/'model.json.gz', old_model)
+        old_assessment = dict(model=key, dataset=shards.dataset_id(self.ex._dataset('dev', 'value')))
+        assessed = archive.write(clone/'assessment.json.gz', old_assessment)
+        archive.write(clone/'gate.json.gz', dict(model=key, assessment=assessed, hold=[]))
         with patch.object(evaluation, 'policy_report', return_value='pi') as pi, \
                 patch.object(evaluation, 'q_report', return_value='q') as q:
             held = self.ex._assess(HALF, 'test', self.ex.home/'validation'/'held.json.gz')

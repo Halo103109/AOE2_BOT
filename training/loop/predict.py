@@ -49,6 +49,26 @@ def softmax(scores, valid):
     return [n/total for n in nums]
 
 
+def valid_probabilities(values, size):
+    """A normalized finite distribution, with no tolerance outside [0, 1]."""
+    return (isinstance(values, (list, tuple)) and len(values) == size
+            and all(type(p) in (int, float) and 0 <= p <= 1 and isfinite(p) for p in values)
+            and abs(sum(values)-1.) < 1.e-5)
+
+
+def policy_choice(outputs, mask):
+    """Reuse one strict distribution check in held-out policy diagnostics."""
+    require(isinstance(outputs, dict) and isinstance(outputs.get('pi'), (list, tuple)),
+            'no policy output')
+    p = outputs['pi']
+    require(len(p) == len(mask), 'policy and menu differ')
+    require(valid_probabilities(p, len(mask)), 'invalid policy probabilities')
+    top = max(range(len(p)), key=p.__getitem__)
+    require(mask[top] and not any(v for v, ok in zip(p, mask, strict=True) if not ok),
+            'illegal policy action')
+    return top
+
+
 class Frozen:
     def __new__(cls, spec):
         if spec['schema'] == 'ab.loop.structured.v2':
@@ -67,22 +87,30 @@ class Frozen:
         # Stateless, immutable evaluation. No recurrent state is stored here.
         return self
 
-    def infer(self, x, mask, *, state=None):
+    def _input(self, x, mask):
         vector(x, STATE)
         require(len(mask) == N and mask[0] and all(type(v) is bool for v in mask), 'invalid action mask')
-        data = [*x, *mask]
+        return [*x, *mask]
 
+    def _compute(self, name, data):
         def linear(name, inputs):
             return [b+sum(a*v for a, v in zip(row, inputs, strict=True)) for row, b in
                     zip(self._weights[name+'.weight'], self._weights[name+'.bias'], strict=True)]
+        return linear(name+'.2', [tanh(v) for v in linear(name+'.0', data)])
 
-        def compute(name):
-            z = [tanh(v) for v in linear(name+'.0', data)]
-            return linear(name+'.2', z)
+    def value_logits(self, rows):
+        """Raw reference logits for calibration only; infer() is unchanged."""
+        return [self._compute('reference', self._input(r['x'], r['mask'])) for r in rows]
 
-        action = compute('actor')
-        v = [n/self.temperature for n in compute('reference')]
+    @staticmethod
+    def value_probabilities(logits, temperature):
+        return [softmax([n/temperature for n in z], [True]*len(z)) for z in logits]
+
+    def infer(self, x, mask, *, state=None):
+        data = self._input(x, mask)
+        action = self._compute('actor', data)
+        v = self.value_probabilities([self._compute('reference', data)], self.temperature)[0]
         q = [1/(1+exp(-max(-80., min(80., n)))) if ok else None
-             for n, ok in zip(compute('intervention'), mask, strict=True)]
+             for n, ok in zip(self._compute('intervention', data), mask, strict=True)]
         return dict(pi=softmax(action[:-1], mask), critic=action[-1],
-                    v=softmax(v, [True]*len(v)), q=q)
+                    v=v, q=q)

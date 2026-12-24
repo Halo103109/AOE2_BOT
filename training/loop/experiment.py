@@ -4,9 +4,9 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import archive, data, evaluation, games, guards, league, shards, value_strata
+from . import archive, data, evaluation, games, guards, league, policy_baseline, shards, value_strata
 from .archive import read, write
-from .protocol import digest, require
+from .protocol import digest, fingerprint, require
 from .registry import Registry, readiness
 from .splits import partition
 
@@ -190,37 +190,143 @@ class Experiment:
         ref = read(prior)
         require(ref['train'] == shards.dataset_id(train) and ref['reference'] == self.study.reference,
                 'wrong prior')
-        if not scale.exists():
+        cached = scale.exists()
+        if not cached:
             _, record = evaluation.calibrate(raw, calibration)
             write(scale, record)
         record = read(scale)
         require(record['original'] == digest(raw) and record['set'] == shards.dataset_id(calibration)
                 and record['temperature'] in evaluation.TEMPERATURES, 'wrong temperature provenance')
+        if cached:
+            # Old frozen records may predate the distribution validity check.
+            # Verify just the raw and selected temperatures, never fit again.
+            evaluation.check_cached_temperature(raw, calibration, record['temperature'])
         return dict(raw, temperature=record['temperature']), ref
 
     def _fit_head(self, task, groups):
         root = self.home/'heads'/task
         train, dev, *extra = groups
+        gate_path = root/'gate.json.gz'
+        if task == 'clone' and (gate_path.exists() or gate_path.is_symlink()):
+            # The gate is the LAST publication marker. Its presence (even
+            # a broken link or corrupt record) means this is not a first
+            # fit. Audit every bound prerequisite before any fit or write.
+            gate, source, report, controls = self._clone_publication(dev)
+            require(train['task'] == dev['task'] == 'clone' and train['split'] == 'train'
+                    and dev['split'] == 'dev', 'wrong published clone partitions')
+            data.compatible(train, dev)
+            if controls is not None:
+                policy_baseline.verify_source(controls, train, source)
+            self._verify_published_clone_fit(root, train, source)
+            reasons = guards.imitation(report, screen=self.p['settings'].get('screen_probe', False))
+            require(gate == dict(model=digest(source), assessment=digest(report), hold=reasons),
+                    'mismatched published clone gate')
+            return gate['model']  # strictly read-only resume; restore missing original bytes first
         model = self._fit(root, train)['model']
         if task == 'value':
             model, prior = self._value_artifacts(root, model, train, extra[0])
         key = write(root/'model.json.gz', model)
         path = root/'assessment.json.gz'
         if not path.exists():
+            controls = self._policy_controls(train, model) if task == 'clone' else None
             if task == 'value':
                 report = self._value_report(model, dev, prior)
             elif task == 'q':
                 report = evaluation.q_report(model, dev, draws=self.study.limits.draws)
             else:
-                report = evaluation.policy_report(model, dev)
+                report = evaluation.policy_report(model, dev, controls=controls)
             write(path, dict(report, model=key, dataset=shards.dataset_id(dev)))
         report = read(path)
         require(report['model'] == key and report['dataset'] == shards.dataset_id(dev),
                 'mismatched development assessment')
         if task == 'clone':
+            # Once an assessment binds a control file, resuming may verify
+            # it but must never reconstruct a lost published artifact.
+            controls = self._bound_policy_controls(root, report)
+            if controls is not None:
+                policy_baseline.verify_source(controls, train, model)
             reasons = guards.imitation(report, screen=self.p['settings'].get('screen_probe', False))
             write(root/'gate.json.gz', dict(model=key, assessment=digest(report), hold=reasons))
         return key
+
+    def _policy_controls(self, train, model):
+        # Immutable, independently reproducible from the training rows and
+        # source clone only. Never use held observations to choose a control.
+        path = self.home/'heads'/'clone'/'menu-controls.json.gz'
+        expected = policy_baseline.freeze(train, model)
+        write(path, expected)
+        return read(path, digest(expected))
+
+    def _verify_published_clone_fit(self, root, train, source):
+        from .learner import verify_completed_clone
+        final = read(self._ordinary_policy_file(root, 'final.json.gz',
+                                                'missing or non-ordinary published final fit'))
+        # Use the same latest checkpoint selection as _fit. A published
+        # gate cannot authorize continuing an incomplete fit or rebuilding
+        # its absent final/checkpoint. The completed clone uses all epochs.
+        snapshots = sorted(root.glob('epoch-*.json.gz'))
+        require(snapshots, 'missing published clone checkpoint')
+        cfg = self._settings('clone')
+        latest = snapshots[-1].name
+        require(latest == f'epoch-{cfg.epochs:06}.json.gz', 'wrong published clone checkpoint epoch')
+        resume = read(self._ordinary_policy_file(root, latest,
+                                                'missing or non-ordinary published checkpoint'))
+        verify_completed_clone(train, cfg, final, resume, source)
+
+    @staticmethod
+    def _ordinary_policy_file(root, name, message):
+        path = root/name
+        require(not path.is_symlink() and path.is_file()
+                and path.resolve() == root.resolve()/name, message)
+        return path
+
+    @classmethod
+    def _bound_policy_controls(cls, root, assessment):
+        # Only an authenticated OLD assessment that lacks the entire proof
+        # field can say it never published a control. Missing bytes are not
+        # equivalent to an old assessment, and a malformed proof is fatal.
+        require(isinstance(assessment, dict), 'invalid clone assessment')
+        if 'menu_comparison' not in assessment:
+            return None
+        proof = assessment['menu_comparison']
+        require(isinstance(proof, dict) and fingerprint(proof.get('artifact')),
+                'missing policy control lineage')
+        path = cls._ordinary_policy_file(root, 'menu-controls.json.gz',
+                                         'missing or non-ordinary frozen policy controls')
+        return read(path, proof['artifact'])
+
+    def _clone_publication(self, held):
+        """Read a complete gate-bound clone publication, never repair it."""
+        root = self.home/'heads'/'clone'
+        require(root.resolve() == self.home.resolve()/'heads'/'clone', 'different clone directory')
+        def published(name, expected=None):
+            path = self._ordinary_policy_file(root, name, 'missing or non-ordinary clone '+name)
+            return read(path, expected)
+        gate = published('gate.json.gz')
+        require(isinstance(gate, dict) and fingerprint(gate.get('model'))
+                and fingerprint(gate.get('assessment')), 'invalid clone publication lineage')
+        source = published('model.json.gz', gate['model'])
+        assessment = published('assessment.json.gz', gate['assessment'])
+        require(isinstance(source, dict) and source.get('phases') == ['clone']
+                and source.get('reference') == held['reference']
+                and isinstance(assessment, dict) and assessment.get('model') == gate['model']
+                and fingerprint(assessment.get('dataset')), 'wrong clone assessment')
+        # A clone assessment fixes the development dataset, not a later
+        # replacement that happens to share the same reference/population.
+        if held['split'] == 'dev':
+            require(assessment['dataset'] == shards.dataset_id(held),
+                    'mismatched development assessment')
+        controls = self._bound_policy_controls(root, assessment)
+        return gate, source, assessment, controls
+
+    def _published_policy_controls(self, held):
+        _, source, _, controls = self._clone_publication(held)
+        if controls is None:
+            return None
+        train = self._dataset('train', 'clone')
+        data.compatible(train, held)
+        policy_baseline.verify_source(controls, train, source)
+        return controls
 
     def fit_heads(self, *, tasks=('clone', 'value', 'q'), parallel=3):
         """Independent stages share a CUDA runtime. Insufficient evidence is local to a head."""
@@ -276,11 +382,12 @@ class Experiment:
                     'unexpected data reference')
         baseline = read(self.home/'heads'/'value'/'baselines.json.gz')
         require(baseline['train'] == shards.dataset_id(self._dataset('train', 'value')), 'wrong prior')
+        controls = self._published_policy_controls(sets['clone'])
         report = dict(schema='ab.loop.assess.v1', model=digest(model), reference=self.study.reference,
                       population=self.study.population(split),
                       engine=self.study.engine, split=split,
                       openings=sorted(games.family(s) for s in self.study.seeds[split]),
-                      clone=evaluation.policy_report(model, sets['clone']),
+                      clone=evaluation.policy_report(model, sets['clone'], controls=controls),
                       q=evaluation.q_report(model, sets['q'], draws=self.study.limits.draws),
                       value=self._value_report(model, sets['value'], baseline))
         write(path, report)

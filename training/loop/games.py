@@ -7,7 +7,7 @@ from random import Random
 
 from . import response
 from .representation import TABLES
-from .branches import intervene, production_effect
+from .branches import execution_group, intervene, production_effect
 from .data import dataset, episode
 from .observation import FIELDS, SCREENS
 from .pool import name_ok
@@ -214,7 +214,12 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
                 require(other.preview(seat) == peek, 'inconsistent continuation')
                 del other
                 batch = intervene(run, seat, choices)
-                item.update(status='branched', start=start['sha256'], tape_frames=len(run.tape))
+                item.update(status='branched', start=start['sha256'], tape_frames=len(run.tape),
+                            execution=execution_group(batch, s.tick))
+                if switch:
+                    require(item['execution']['status'] == 'complete'
+                            and item['execution']['line_paid_variants'] == item['effect']['variants'],
+                            'continuation differs from the production payment precheck')
                 branch_groups.append(batch)
             status.append(item)
             while points and s.time >= points[0]:

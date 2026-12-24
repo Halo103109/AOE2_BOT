@@ -35,7 +35,7 @@ def build(root, task, summaries, *, reference, engine, split, salt, behavior=Non
         shard = games.assemble(task, archive.records(root, [s]), reference=reference, salt=salt,
                                engine=engine, split=split, behavior=behavior)
         stats = validate(shard)
-        require(stats['families'] == 1 and all(a['family'] == j['family'] and a['match'] == s['match']
+        require(stats['attempted_families'] == 1 and all(a['family'] == j['family'] and a['match'] == s['match']
                 and a['seat'] == j['seat'] for a in shard['audits']),
                 'unexpected family boundary')
         key = digest(shard)
@@ -115,7 +115,12 @@ class DiskData(dict):
                 require(key not in keys, 'duplicated trajectory or intervention')
                 keys.add(key)
             result = validate(ds, for_fit=for_fit and bool(ds['rows']))
-            require(chunk['stats'] == result, 'shard counts changed')
+            # Old v3 indexes stored attempted families under "families".
+            # Recompute both shapes from the actual shard; no stored value
+            # grants training support, and legacy indexes stay read-only.
+            legacy = dict(result, families=result['attempted_families'])
+            del legacy['attempted_families']
+            require(chunk['stats'] in (result, legacy), 'shard counts changed')
             stats.append(result)
             del ds
         require(stats and len({s['source'] for s in stats}) == 1, 'no consistent records, inspect triggers')

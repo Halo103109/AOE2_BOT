@@ -1,13 +1,14 @@
 """Synthetic PER+XS seat only. Real packages are never opened by the tests."""
 from importlib.util import find_spec
 import unittest
+from loop_cases import simulator_available
 
 from training.loop import games
 from training.loop.runner import Runner
 from training.loop.teachers import inspect
 
 
-@unittest.skipUnless(find_spec('sim') and find_spec('sim.per.host_controller'),
+@unittest.skipUnless(simulator_available() and find_spec('sim.per.host_controller'),
                      'requires AOE2_sim with expanded script host')
 class HostTest(unittest.TestCase):
     def test_xs_goal_to_per_order_and_memory_restore(self):

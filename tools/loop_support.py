@@ -25,7 +25,7 @@ import zlib
 from training.loop import games, league, shards, strata
 from training.loop.archive import read
 from training.loop.actions import ACTIONS, extra_names
-from training.loop.branches import audit_claims, audit_gap, consistent
+from training.loop.branches import audit_claims, audit_gap, consistent, execution_group
 from training.loop.evaluation import q_coverage
 from training.loop.protocol import OUTCOMES, digest, require
 from training.loop.rewards import terminal
@@ -100,6 +100,9 @@ def _check_endings(chunks, known, split, salt, menu_size):
                         and all(type(k) is int for k in matching[0]['choices'])
                         and matching[0]['choices'] == [t['action'] for t in a['attempts']]
                         and max(a['legal']) < menu_size, 'intervention differs from its recorded probe')
+                if 'execution' in matching[0] or any('execution' in t for t in a['attempts']):
+                    require(matching[0].get('execution') == execution_group(a['attempts'], a['tick']),
+                            'intervention execution differs from its recorded probe')
         cover = q_coverage(c['audits'], split, salt=salt)
         if cover['status'] == 'complete':
             total = cover['total']

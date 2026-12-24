@@ -204,12 +204,26 @@ class StructuredScorer:
         return self
 
     @torch.inference_mode()
+    def value_logits(self, rows):
+        """Use the same reference head and tensor precision as deployment."""
+        for r in rows:
+            check_seat(r['state'], r['mask'])
+        logits = self.net(rows, phase='value')['reference']
+        require(bool(torch.isfinite(logits).all()), 'non-finite reference logits')
+        return logits
+
+    @staticmethod
+    @torch.inference_mode()
+    def value_probabilities(logits, temperature):
+        return (logits/temperature).softmax(-1).cpu().tolist()
+
+    @torch.inference_mode()
     def many(self, rows):
         for r in rows:
             check_seat(r['state'], r['mask'])
         z = self.net(rows)
         probs = z['logits'].softmax(-1).cpu().tolist()
-        value = (z['reference']/self.temperature).softmax(-1).cpu().tolist()
+        value = self.value_probabilities(z['reference'], self.temperature)
         critic = z['critic'].cpu().tolist()
         q = z['q'].cpu().tolist()
         dist = z['q_logits'].softmax(-1).cpu().tolist()

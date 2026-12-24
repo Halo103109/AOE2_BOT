@@ -3,14 +3,15 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from copy import deepcopy
-from math import log, isfinite
+from math import fsum, log, isfinite
 from itertools import groupby
 from statistics import fmean
 
-from . import contrast, data, metrics, response, value_strata
-from .branches import audit_claims, audit_gap, audit_identity, conflicts
+from . import contrast, data, metrics, policy_baseline, response, value_strata
+from .branches import (audit_claims, audit_gap, audit_identity, conflicts,
+                       execution_group, intervention_conflicts)
 from .observation import FIELDS
-from .predict import Frozen, softmax
+from .predict import Frozen, policy_choice, softmax, valid_probabilities
 from .shards import batches, dataset_id
 from .protocol import OUTCOMES, digest, fingerprint, require
 from .splits import PARTITIONS, RESERVED_SEEDS, partition
@@ -85,27 +86,62 @@ def _loss(p, label):
                 log_loss=-log(max(1.e-15, p[y])))
 
 
-def _scale(probs, t):
-    return softmax([log(max(1.e-40, p))/t for p in probs], [True]*len(OUTCOMES))
-
-
 def calibrate(spec, calibration):
     """Choose a single V temperature. Never use development/test/league outcomes."""
     counts = _check(calibration, 'value', ('calibration',), spec)
     require(counts['source'] == 'sim' and spec['temperature'] == 1.,
             'calibrate only raw V once on simulation')
-    scores = [(r['weight'], r['target'], z['v']) for r, z in _predict(spec, calibration)]
-
-    def loss(t):
-        return fmean(w*_loss(_scale(probs, t), label)['log_loss'] for w, label, probs in scores)
-
-    values = [(loss(t), abs(t-1.), t) for t in TEMPERATURES]
+    # Score the original reference logits, not log(clamped probabilities).
+    # Both scorer architectures expose the same temperature operation used by
+    # their deployed infer/many path (including structured tensor precision).
+    scorer = Frozen(spec)
+    terms = {t: [] for t in TEMPERATURES}
+    invalid = set()
+    n = 0
+    for batch in batches(calibration['rows'], 128):
+        logits = scorer.value_logits(batch)
+        n += len(batch)
+        for t in TEMPERATURES:
+            if t in invalid:
+                continue
+            preds = scorer.value_probabilities(logits, t)
+            if (len(preds) != len(batch) or not all(
+                    valid_probabilities(p, len(OUTCOMES)) for p in preds)):
+                # In particular, finite float32 logits can overflow when
+                # divided by a small temperature. Never let the log-loss
+                # floor turn NaN into an apparently usable candidate.
+                require(t != 1., 'invalid probability distribution at raw V temperature')
+                invalid.add(t)
+                continue
+            terms[t].append(fsum(r['weight']*_loss(p, r['target'])['log_loss']
+                                 for r, p in zip(batch, preds, strict=True)))
+    require(n > 0, 'empty calibration data')
+    losses = {t: fsum(parts)/n for t, parts in terms.items() if t not in invalid}
+    require(1. in losses and all(isfinite(v) for v in losses.values()), 'invalid calibration loss')
+    values = [(losses[t], abs(t-1.), t) for t in losses]
     best, _, temperature = min(values)
     new = deepcopy(spec)
     new['temperature'] = temperature
     return new, dict(set=dataset_id(calibration), original=digest(spec), families=counts['families'],
-                     before=loss(1.), after=best, temperature=temperature,
-                     selected_from=list(TEMPERATURES))
+                     before=losses[1.], after=best, temperature=temperature,
+                     selected_from=list(TEMPERATURES), invalid_temperatures=sorted(invalid),
+                     boundary='lower' if temperature == TEMPERATURES[0] else
+                     'upper' if temperature == TEMPERATURES[-1] else None)
+
+
+def check_cached_temperature(spec, calibration, temperature):
+    """Validate an already frozen temperature, without selecting or fitting it again."""
+    counts = _check(calibration, 'value', ('calibration',), spec)
+    require(counts['source'] == 'sim' and spec['temperature'] == 1.
+            and temperature in TEMPERATURES, 'invalid cached raw V calibration')
+    scorer = Frozen(spec)
+    for batch in batches(calibration['rows'], 128):
+        logits = scorer.value_logits(batch)
+        for t in dict.fromkeys((1., temperature)):
+            preds = scorer.value_probabilities(logits, t)
+            require(len(preds) == len(batch) and all(
+                valid_probabilities(p, len(OUTCOMES)) for p in preds),
+                'invalid probability distribution at cached V temperature')
 
 
 def _summarize(pred):
@@ -135,11 +171,13 @@ def value_report(spec, held, ref, *, draws=2000, games=None, known=None):
                 for kind, score in losses[name].items():
                     pairs[name+'_'+kind].append(dict(family=r['family'], candidate=score,
                                                      baseline=losses['v'][kind], weight=r['weight']))
-        points.append(dict(series['v'][-1], match=r['match'], seat=r['seat'], gains={
+        minute = 60*r['x'][-len(FIELDS)+FIELDS.index('minutes')]
+        phase = 'early' if minute < 15 else 'mid' if minute < 30 else 'late'
+        points.append(dict(series['v'][-1], match=r['match'], seat=r['seat'],
+                           tick=r['tick'], phase=phase, gains={
             name+'_'+kind: score-losses['v'][kind] for name in ('prior', 'logistic')
             for kind, score in losses[name].items()}))
-        minute = 60*r['x'][-len(FIELDS)+FIELDS.index('minutes')]
-        strata['early' if minute < 15 else 'mid' if minute < 30 else 'late'].append(series['v'][-1])
+        strata[phase].append(series['v'][-1])
     gain = {k: metrics.paired(rows, draws=draws) for k, rows in pairs.items()}
     return dict(counts=counts, model=digest(spec), dataset=dataset_id(held), baseline=digest(ref),
                 scores={k: _summarize(v) for k, v in series.items()}, gain=gain,
@@ -148,18 +186,19 @@ def value_report(spec, held, ref, *, draws=2000, games=None, known=None):
                 strata=value_strata.report(points, held, games, known=known, draws=draws))
 
 
-def policy_report(spec, held):
+def policy_report(spec, held, *, controls=None):
     counts = _check(held, 'clone', ('dev', 'test'), spec)
     vectors = _predict(spec, held)
+    compare = policy_baseline.Comparison(controls, held, spec) if controls is not None else None
     mass = correct = loss = nontrivial = hits = delegated = sampled = 0.
     strata = defaultdict(Counter)
     families = defaultdict(set)
     for r, z in vectors:
         w, k = r['weight'], r['expert']
+        top = policy_choice(z, r['mask'])
         pi = z['pi']
-        top = max(range(len(pi)), key=pi.__getitem__)
-        require(r['mask'][top] and not any(p for p, ok in zip(pi, r['mask'], strict=True) if not ok),
-                'illegal policy action')
+        if compare is not None:
+            compare.add(r, top)
         mass += w
         loss -= w*log(max(1.e-15, pi[k]))
         correct += w*(top == k)
@@ -190,11 +229,21 @@ def policy_report(spec, held):
                 screen_immediate=rates('screen_immediate'),
                 sampled_disagreement=1.-sampled/nontrivial if nontrivial else None,
                 always_base_accuracy=delegated/nontrivial if nontrivial else None,
-                nontrivial_accuracy=hits/nontrivial if nontrivial else None)
+                nontrivial_accuracy=hits/nontrivial if nontrivial else None,
+                menu_comparison=compare.report() if compare is not None else
+                dict(status='unavailable', reason='no frozen training control', paid_production=None,
+                     terminal_return=None))
 
 
 COVERAGE = ('starts', 'legal', 'attempted', 'natural', 'unresolved', 'contradictory',
             'censored_groups', 'rejected_groups', 'labels')
+EXECUTION_COUNTS = ('observed_groups', 'unknown_groups', 'observed_attempts',
+                    'attempts_with_accepted_orders', 'attempts_with_payments', 'attempts_with_line_payments',
+                    'submitted_commands', 'accepted_commands', 'rejected_commands',
+                    'paid_train_research', 'paid_lines', 'accepted_difference_groups',
+                    'no_accepted_difference_groups', 'production_groups', 'nonproduction_groups',
+                    'production_payment_difference_groups', 'production_no_payment_difference_groups',
+                    'production_line_payment_difference_groups', 'production_no_line_payment_difference_groups')
 
 
 def _opening_disagreements(audits):
@@ -227,6 +276,8 @@ def q_coverage(audits, split, *, salt=None):
     known, gaps, seen = [], [], set()
     identities = [a for a in audits or () if audit_identity(a, split=split, salt=salt)]
     changed = _opening_disagreements(identities)
+    point_clashes = intervention_conflicts([dict(a, parent=a['match']) for a in identities])
+    point_aliases = {(t['start'], t['seat']) for _, _, batch in point_clashes for t in batch}
     trials, recorded = [], 0
     for a in audits or ():
         if not isinstance(a, dict):
@@ -244,6 +295,10 @@ def q_coverage(audits, split, *, salt=None):
         reason = audit_gap(a, split=split, salt=salt)
         if reason is None and (a['family'], a['seed'], a['split']) in changed:
             reason = 'conflicting-opening-identity'
+        if reason is None and (a['start'], a['seat']) in point_aliases:
+            # Keep the raw audit count but do not count two verified starts
+            # or two sets of attempts under different names for one choice.
+            reason = 'conflicting-intervention-identity'
         if reason:
             family = a.get('family')
             gaps.append((reason, family if isinstance(family, str) and family.strip()
@@ -254,15 +309,52 @@ def q_coverage(audits, split, *, salt=None):
             known.append(a)
     # A partial group may still have individually valid branch receipts.
     clashes = conflicts(trials)
+    present = {(reason, identity): batch for reason, identity, batch in clashes}
+    # Merge the identity-only aliases into any already reported receipt
+    # conflict; a third alias may have no attempts and still be a real
+    # conflicting start. Keep complete attempt details when available.
+    for reason, identity, batch in point_clashes:
+        key = reason, identity
+        if key not in present:
+            clashes.append((reason, identity, batch))
+            present[key] = batch
+        else:
+            seen = {(t['start'], t['seat']) for t in present[key]}
+            present[key].extend(t for t in batch if (t['start'], t['seat']) not in seen)
     rejected = {(t['start'], t['seat']) for _, _, batch in clashes for t in batch}
-    aliases = {t['family'] for reason, _, batch in clashes if reason == 'different-opening-for-one-recording'
+    aliases = {t['family'] for reason, _, batch in clashes if reason in
+               ('different-opening-for-one-recording', 'different-start-for-one-intervention')
                for t in batch}
 
     total, actions, families = Counter(), defaultdict(Counter), defaultdict(Counter)
+    execution = Counter(unknown_groups=len(gaps))
     openings = defaultdict(lambda: defaultdict(set))
     for a in known:
         family, tried = a['family'], {t['action']: t['target'] for t in a['attempts']}
         bad = (a['start'], a['seat']) in rejected
+        observed = execution_group(a['attempts'], a['tick']) if not bad else {'status': 'unknown'}
+        if observed['status'] == 'complete':
+            execution['observed_groups'] += 1
+            execution['accepted_difference_groups' if observed['accepted_variants'] > 1
+                      else 'no_accepted_difference_groups'] += 1
+            if observed['production']:
+                execution['production_groups'] += 1
+                execution['production_payment_difference_groups' if observed['paid_variants'] > 1
+                          else 'production_no_payment_difference_groups'] += 1
+                execution['production_line_payment_difference_groups' if observed['line_paid_variants'] > 1
+                          else 'production_no_line_payment_difference_groups'] += 1
+            else:
+                execution['nonproduction_groups'] += 1
+            for t in a['attempts']:
+                e = t['execution']
+                execution.update(observed_attempts=1, attempts_with_accepted_orders=int(e['accepted'] > 0),
+                                 attempts_with_payments=int(e['paid'] > 0),
+                                 attempts_with_line_payments=int(e['line_paid'] > 0),
+                                 submitted_commands=e['submitted'], accepted_commands=e['accepted'],
+                                 rejected_commands=e['rejected'], paid_train_research=e['paid'],
+                                 paid_lines=e['line_paid'])
+        else:
+            execution['unknown_groups'] += 1
         lost = a['censored'] and not bad
         group = dict(starts=1, censored_groups=int(lost), rejected_groups=int(bad))
         total.update(group)
@@ -310,6 +402,9 @@ def q_coverage(audits, split, *, salt=None):
                                                            for n in ('legal', 'attempted', 'labels')})
                          for k, c in sorted(actions.items())},
                 families=by_family,
+                execution=dict(status='missing' if audits is None else 'empty' if not audits else
+                               'partial' if execution['unknown_groups'] else 'complete',
+                               **{k: None if audits is None else execution[k] for k in EXECUTION_COUNTS}),
                 consistency=dict(
                     status=('conflict' if clashes else 'unknown' if gaps or not known else 'consistent'),
                     trials=len(trials), unverified_trials=recorded-len(trials),

@@ -9,12 +9,15 @@ heads/clone with --model. Only the clone portion of each recording is used.
 Test, league, unseen opponents, V/Q/PPO datasets and models, and referee evidence
 are never opened. Nothing is written, fitted or gated.
 
-Three baselines need no observation. "delegate" always picks action 0. "prior" picks
+Three original baselines need no observation. "delegate" always picks action 0. "prior" picks
 the legal action the teacher chose most often in training decisions with a choice,
 every opening weighing the same. "menu" does the same among training decisions with
 exactly the same set of legal actions, and falls back to "prior" for a set training
 never offered. Equal shares go to the lower action number. A policy that only matches
 "menu" has not shown that it reads the battle.
+The separate aligned controls optimize the whole controllable-population
+scoring weights on train. One uses only the legal set, the other only exact
+public option descriptions. Positive gain alone cannot prove battle reading.
 
 All scores predict the teacher's action in states the teacher itself reached. They
 say nothing about payments, states the policy would reach, or winning.
@@ -37,9 +40,10 @@ import sys
 from types import SimpleNamespace
 import zlib
 
-from training.loop import archive, data, games, league, metrics, response, shards, value_strata
+from training.loop import archive, data, games, league, metrics, policy_baseline, response, shards, value_strata
 from training.loop.actions import ACTIONS, COMBINED, extra_names
 from training.loop.protocol import digest, fingerprint, require
+from training.loop.predict import policy_choice
 from training.loop.representation import TABLES
 
 SCHEMA = 'ab.loop.policy-diagnosis.v1'
@@ -162,16 +166,7 @@ def menu_key(legal, size):
 
 def _choice(z, mask):
     """The favourite of one frozen policy output. The lowest number wins a tie."""
-    require(isinstance(z, dict) and isinstance(z.get('pi'), (list, tuple)), 'no policy output')
-    pi = z['pi']
-    require(len(pi) == len(mask), 'policy and menu differ')
-    require(all(type(p) in (int, float) and isfinite(p) and 0 <= p <= 1 for p in pi)
-            and abs(sum(pi)-1) < 1e-5,
-            'invalid policy probabilities')
-    top = max(range(len(pi)), key=pi.__getitem__)
-    require(mask[top] and not any(p for p, ok in zip(pi, mask, strict=True) if not ok),
-            'illegal policy action')
-    return top
+    return policy_choice(z, mask)
 
 
 def observe(ds, opponents, labels, scorer=None):
@@ -195,6 +190,7 @@ def observe(ds, opponents, labels, scorer=None):
             out.append(dict(
                 family=r['family'], match=r['match'], tick=r['tick'], opponent=opponents[r['match']],
                 split=r['split'], legal=key, teacher=r['expert'], model=top, weight=r['weight'],
+                option_key=policy_baseline.option_key(key, options),
                 carried=[name for name, i in CARRIED if options[0][0][i] > 0],
                 controllable=len(legal) > 1, switch=bool(response.intents(r)),
                 switch_now=bool(response.alternatives(r)), first_switch=False, first_switch_now=False))
@@ -353,7 +349,11 @@ def _paired(rows, a, b, draws):
         group = [p for p in pairs if p['family'] == family]
         each[family] = round(fmean([p['candidate']-p['baseline'] for p in group],
                                    [p['weight'] for p in group]), 6)
-    return dict({k: round(out[k], 6) for k in ('delta', 'low', 'high')}, openings=out['families'],
+    return dict(delta=round(out['delta'], 6),
+                low=round(out['low'], 6) if out['families'] > 1 else None,
+                high=round(out['high'], 6) if out['families'] > 1 else None,
+                openings=out['families'],
+                interval_support=policy_baseline.support(out['families']),
                 better=sum(v > 0 for v in each.values()), worse=sum(v < 0 for v in each.values()),
                 by_opening=each)
 
@@ -388,6 +388,17 @@ def compare(rows, opponents, labels, names, draws):
                                  paired=paired(seen) if seen else None)
         if 'model' in names:
             out.update(beyond_prior=_beyond(group, 'prior'), beyond_menu=_beyond(group, 'menu'))
+        # Keep the original conditionally weighted menu and its scores.
+        # These additional controls use the GLOBAL training controllable
+        # population's weights, then score exactly the same held rows.
+        aligned = ('weighted_menu', 'option_only')
+        new_pairs = [('weighted_menu', 'menu'), ('option_only', 'weighted_menu')]
+        if 'model' in names:
+            new_pairs += [('model', key) for key in aligned]
+        out['aligned'] = dict(hits={k: _score(group, k, labels) for k in aligned},
+                              paired={a+'-'+b: _paired(group, a, b, draws) for a,b in new_pairs},
+                              menu_support=_shares(group, lambda r: r['menu_support']),
+                              option_support=_shares(group, lambda r: r['option_support']))
         return out
     return _nested((name, other, one(group)) for name, other, group in _groups(rows, opponents))
 
@@ -411,6 +422,9 @@ def load_model(home, frozen, train, dev):
         require(report['model'] == key and report['dataset'] == shards.dataset_id(dev)
                 and gate['model'] == key and gate['assessment'] == digest(report),
                 'assessment of another model or data')
+        old = report['nontrivial_accuracy']
+        require(old is None or type(old) in (int, float) and 0 <= old <= 1 and isfinite(old),
+                'invalid published nontrivial accuracy')
     return spec, report, gate['hold']
 
 
@@ -428,6 +442,7 @@ def _reproduced(rows, report):
     mass = sum(r['weight'] for r in rows)
     mine = sum(r['weight']*(r['model'] == r['teacher']) for r in rows)/mass if mass else None
     old = report['nontrivial_accuracy']
+    require((mine is None) == (old is None), 'published accuracy has wrong decision support')
     same = mine is old if None in (mine, old) else abs(mine-old) <= 1e-9
     return dict(published=old, here=mine, equal=same)
 
@@ -459,15 +474,20 @@ def diagnose(home, *, model=False, device='cpu'):
         order, table = learn_prior(fitted)
         best, menus = learn_menus(fitted, len(labels))
         chosen = {row['action'] for row in table if row['chosen']}
+        population = [r for r in fitted if r['controllable']]
+        aligned = policy_baseline.learn(population, weigh(population, Fraction(1)))
+        control = policy_baseline.Controls(aligned)
     with _Step('dev decisions'):
         held = observe(*sets['dev'], labels, scorer)
     names = ('prior', 'delegate', 'menu')
     for r in held:
         action, source = guess_menu(best, order, chosen, r['legal'], len(labels))
         r.update(prior=guess(order, r['legal']), delegate=0, menu=action, menu_source=source)
+        r.update(control.choices(r))
     if model:
         names += ('model',)
-        info['nontrivial_accuracy'] = _reproduced(held, published)
+        with _Step('clone assessment'):
+            info['nontrivial_accuracy'] = _reproduced(held, published)
     attribution = {}
     for split, (_, proof) in sets.items():
         rows = fitted if split == 'train' else held
@@ -487,6 +507,9 @@ def diagnose(home, *, model=False, device='cpu'):
                         weighting='equal openings, then equal games, then equal decisions, within each set',
                         tie='lower action number', fallback='global train prior', menus=menus,
                         unseen_in_train=_unseen(held)),
+        aligned_controls=dict(train=shards.dataset_id(train), source_model=info['sha256'] if model else None,
+                              parameters=dict(policy_baseline.PARAMETERS, weighting='equal openings, then equal games, then equal decisions over all train choices'),
+                              table=aligned),
         data={k: describe(rows, known, labels) for k, rows in (('train', fitted), ('dev', held))},
         model=info, dev=compare(held, known, labels, names, draws))
 

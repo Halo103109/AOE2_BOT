@@ -5,7 +5,15 @@ import unittest
 from training.loop.runner import Runner
 from training.loop.protocol import digest
 
-SIM = unittest.skipUnless(find_spec('sim'), 'add AOE2_sim to PYTHONPATH')
+def simulator_available():
+    # An uninitialized gitlink can look like a Python namespace package.
+    # Probe the actual required modules. Do not catch import-time faults in
+    # an existing implementation: a broken simulator must fail its tests.
+    return find_spec('sim') is not None and all(
+        find_spec(name) is not None for name in ('sim.rules', 'sim.session'))
+
+
+SIM = unittest.skipUnless(simulator_available(), 'initialize AOE2_sim (sim.rules and sim.session)')
 ENGINE = digest('synthetic-engine')
 REFERENCE = digest('synthetic-pool')
 

@@ -2,7 +2,7 @@
 from contextlib import redirect_stdout
 from copy import deepcopy
 import gzip
-from importlib.util import module_from_spec, spec_from_file_location
+from importlib.util import find_spec, module_from_spec, spec_from_file_location
 import io
 import json
 import os
@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from training.loop import archive, games, shards
+from training.loop import archive, evaluation, games, guards, policy_baseline, shards
 from training.loop.actions import ACTIONS, COMBINED, extra_names
 from training.loop.observation import FIELDS
 from training.loop.predict import STATE
@@ -141,6 +141,46 @@ class DiagnosisTest(unittest.TestCase):
 
     def fill(self, train=usual, dev=usual):
         return self.sample('train', train), self.sample('dev', dev)
+
+    def completed_clone_fixture(self, train, name):
+        """Real checkpoint shape, public synthetic records, NO optimizer step.
+
+        The fixture uses the actual train admission and protocol plus a real
+        deterministic CPU model. Moments/counters emulate the completed
+        checkpoint only to test persistence, not to claim model performance.
+        """
+        import torch
+        from training.loop import learner
+        from training.loop.experiment import Experiment
+        from training.loop.rich import Structured, vocabulary
+        cfg = deepcopy(PLAN)
+        cfg['learner'].update(device='cpu', architecture='structured', seed=7)
+        cfg['learner']['tasks']['clone']['epochs'] = 1
+        study = SimpleNamespace(config=cfg, id=digest(name), reference=FROZEN['reference'],
+                                engine=FROZEN['engine'], limits=SimpleNamespace(draws=100),
+                                population=lambda split: dict(split=split), seeds=FROZEN['openings'])
+        ex = Experiment(study, self.home)
+        ex.home = self.home
+        settings = ex._settings('clone')
+        counts = learner.prepare(train, settings)
+        net = Structured(settings.width, vocabulary(train['rows']), seed=settings.seed)
+        with torch.no_grad():
+            net.actor.baseline.weight[-1].zero_()
+            net.actor.baseline.bias[-1].zero_()
+        model = net.export(train['reference'], phases=['clone'])
+        updates = -(-len(train['rows'])//settings.batch)
+        moments = [dict(step=float(updates), exp_avg=torch.zeros_like(p).tolist(),
+                        exp_avg_sq=torch.zeros_like(p).tolist()) for p in learner._parts(net, 'clone')]
+        final = dict(plan=learner.protocol(train, settings, None), counts=counts,
+                     epoch=1, updates=updates, curve=[dict(epoch=1, updates=updates, loss=0.,
+                                                         grad_norm_max=0., decision_kl=None)],
+                     model=model, optimizer=moments, finished=True, kl_stop=False)
+        def completed(root, ds):
+            self.assertEqual(shards.dataset_id(ds), final['plan']['data'])
+            archive.write(root/'epoch-000001.json.gz', final)
+            archive.write(root/'final.json.gz', final)
+            return final
+        return ex, model, final, completed
 
     def heads(self, train, dev, accuracy, **changes):
         spec = dict(schema='ab.loop.structured.v2', reference=FROZEN['reference'], phases=['clone'], width=8)
@@ -462,6 +502,529 @@ class DiagnosisTest(unittest.TestCase):
         self.assertEqual((group['hits']['menu']['action'], group['paired']['model-menu']['delta']), (.5, .5))
         self.assertEqual(group['beyond_menu'],
                          dict(same_as_menu=.5, menu_missed=8, openings=2, model_hits_there=1.))
+
+    def test_weight_aligned_menu_control_does_not_confuse_frequency_with_battle(self):
+        shared, wide, narrow = [0, BOWS, SCREENS], [0, BOWS, SCREENS, BOTH], [0, BOWS, BOTH]
+        def script(job):
+            if job['opponent'] == FOES[0] and not job['reverse']:
+                return [step(BOWS, shared, screens=4)]*10
+            return ([step(SCREENS, shared, screens=4)] +
+                    [step(BOTH, wide, screens=4)]*5 + [step(BOWS, narrow, screens=4)]*4)
+        train, dev = self.fill(script, script)
+        self.heads(train, dev, .925)
+        # Only the legal-set bits are read. The old within-menu objective
+        # prefers screens for the shared set; this rule optimizes its global
+        # evaluation mass instead, without reading any battle observation.
+        choose = lambda r: BOTH if r['mask'][BOTH] and r['mask'][SCREENS] else BOWS
+        out, _ = self.run_model(choose)
+        group = out['dev']['controllable']['all']
+        self.assertAlmostEqual(group['paired']['model-menu']['delta'], .175)
+        self.assertEqual(group['aligned']['paired']['model-weighted_menu']['delta'], 0.)
+        spec = dict(phases=['clone'], reference=FROZEN['reference'])
+        frozen = policy_baseline.freeze(train, spec)
+        with patch.object(evaluation, 'Frozen', return_value=Scorer(choose)):
+            scored = evaluation.policy_report(spec, dev, controls=frozen)
+        aligned = scored['menu_comparison']
+        self.assertEqual(aligned['accuracy']['model'], scored['nontrivial_accuracy'])
+        self.assertAlmostEqual(aligned['gain']['weighted_menu'], 0.)
+        self.assertEqual(aligned['decisions'], len(dev['rows']))
+        self.assertEqual(aligned['train'], shards.dataset_id(train))
+        self.assertEqual(aligned['source_model'], digest(spec))
+        self.assertIsNone(aligned['paid_production'])
+        self.assertIsNone(aligned['terminal_return'])
+
+    def test_option_only_control_explains_waiting_flag_gain(self):
+        menu = [0, BOWS, SCREENS]
+        script = lambda j: [step(BOWS, menu, waiting=True, screens=4),
+                            step(SCREENS, menu, screens=4)]
+        train, dev = self.fill(script, script)
+        self.heads(train, dev, 1.)
+        flag = COLUMNS.index('waiting_for_site')
+        choose = lambda r: BOWS if any(o[0][flag] for o in r['state']['tables']['options']) else SCREENS
+        rows = list(dev['rows'])
+        self.assertEqual(len({digest([r['x'], r['mask']]) for r in rows}), 1)
+        group = self.run_model(choose)[0]['dev']['controllable']['all']
+        self.assertEqual(group['paired']['model-menu']['delta'], .5)
+        self.assertEqual(group['aligned']['paired']['model-option_only']['delta'], 0.)
+        self.assertEqual(group['aligned']['hits']['option_only']['action'], 1.)
+
+    @unittest.skipUnless(find_spec('torch'), 'CPU checkpoint fixture requires torch')
+    def test_frozen_train_controls_are_part_of_official_clone_assessment_not_gate(self):
+        a, b = [0, BOWS, SCREENS], [0, BOWS, SCREENS, BOTH]
+        script = lambda j: [FORCED, step(BOWS, a, screens=4), step(BOTH, b, screens=4)]
+        train, dev = self.fill(script, script)
+        ex, spec, _, completed = self.completed_clone_fixture(train, 'test-study')
+        choose = lambda r: 0 if sum(r['mask']) == 1 else BOTH if r['mask'][BOTH] else BOWS
+        with patch.object(ex, '_fit', side_effect=completed), \
+                patch.object(evaluation, 'Frozen', return_value=Scorer(choose)):
+            original = evaluation.policy_report(spec, dev)
+            key = ex._fit_head('clone', [train, dev])
+            self.assertEqual(ex._fit_head('clone', [train, dev]), key)
+        root = self.home/'heads'/'clone'
+        controls = archive.read(root/'menu-controls.json.gz')
+        assessment = archive.read(root/'assessment.json.gz')
+        gate = archive.read(root/'gate.json.gz')
+        self.assertEqual(key, digest(spec))
+        self.assertEqual(assessment['menu_comparison']['artifact'], digest(controls))
+        self.assertEqual(assessment['menu_comparison']['accuracy']['model'], 1.)
+        self.assertEqual(assessment['menu_comparison']['gain']['weighted_menu'], 0.)
+        self.assertEqual(assessment['menu_comparison']['decisions'], 16)
+        self.assertEqual(assessment['menu_comparison']['weight'], sum(
+            r['weight'] for r in dev['rows'] if sum(r['mask']) > 1))
+        self.assertEqual({k:v for k,v in original.items() if k != 'menu_comparison'},
+                         {k:v for k,v in assessment.items() if k != 'menu_comparison'})
+        self.assertEqual(gate['hold'], guards.imitation(original, screen=True))
+        self.assertEqual(gate['hold'], [])  # unchanged historical gate, not evidence of strength
+        # The held stage only applies the exact artifact bound by the already
+        # published clone assessment. No regeneration of its table, and no
+        # independently opened test partition.
+        def training_only(split, task):
+            self.assertEqual((split, task), ('train', 'clone'))
+            return train
+        with patch.object(ex, '_dataset', side_effect=training_only), \
+                patch.object(policy_baseline, 'freeze', side_effect=AssertionError('refit controls')):
+            self.assertEqual(ex._published_policy_controls(dev), controls)
+        foreign = deepcopy(controls)
+        foreign['seeds'].append(dev['audits'][0]['seed'])
+        with self.assertRaisesRegex(ValueError, 'overlapping training families'):
+            evaluation.policy_report(spec, dev, controls=foreign)
+        with self.assertRaisesRegex(ValueError, 'only matching clone train'):
+            policy_baseline.freeze(dev, spec)
+        with self.assertRaisesRegex(ValueError, 'another clone'):
+            evaluation.policy_report(dict(spec, something='other'), dev, controls=controls)
+        # A newly sealed but different control table cannot replace the
+        # deterministic train artifact, nor change a published assessment.
+        file = root/'menu-controls.json.gz'
+        changed = deepcopy(controls)
+        changed['table']['menus'][0]['action'] = 0
+        file.unlink()
+        archive.write(file, changed)
+        with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+            ex._policy_controls(train, spec)
+        with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+            ex._published_policy_controls(dev)
+
+    @unittest.skipUnless(find_spec('torch'), 'CPU checkpoint fixture requires torch')
+    def test_published_control_loss_blocks_assessment_and_resume_until_restored(self):
+        train, dev = self.fill()
+        ex, spec, _, completed = self.completed_clone_fixture(train, 'publication-fixture')
+        # Real clone publication and scoring; only the other two heads are
+        # stubbed in this plumbing test. No training or test partition opens.
+        def datasets(split, task):
+            self.assertIn(split, ('train', 'dev'))
+            return train if split == 'train' else dev
+        def scorer(row):
+            return 0
+        with patch.object(ex, '_fit', side_effect=completed), \
+                patch.object(evaluation, 'Frozen', return_value=Scorer(scorer)):
+            ex._fit_head('clone', [train, dev])
+        root = self.home/'heads'/'clone'
+        path = root/'menu-controls.json.gz'
+        contents = path.read_bytes()
+        assessment_path, gate_path = root/'assessment.json.gz', root/'gate.json.gz'
+        original_assessment, original_gate = assessment_path.read_bytes(), gate_path.read_bytes()
+        proof = archive.read(assessment_path)['menu_comparison']['artifact']
+        self.assertEqual(proof, digest(archive.read(path)))
+        archive.write(self.home/'heads'/'value'/'baselines.json.gz', dict(train=shards.dataset_id(train)))
+        published = self.home/'validation'/'valid.json.gz'
+        restore = self.home/'validation'/'restored.json.gz'
+        with patch.object(ex, '_dataset', side_effect=datasets), \
+                patch.object(ex, '_value_report', return_value='value-fixture'), \
+                patch.object(evaluation, 'q_report', return_value='intervention-fixture'), \
+                patch.object(evaluation, 'Frozen', return_value=Scorer(scorer)), \
+                patch.object(policy_baseline, 'freeze', side_effect=AssertionError('refit controls')):
+            before = ex._assess(spec, 'dev', published)
+            original_publication = published.read_bytes()
+            self.assertEqual(before['clone']['menu_comparison']['artifact'], proof)
+            path.unlink()
+            # An already-bound artifact is not optional. In particular
+            # neither a new assessment nor an old immutable file may be
+            # published with a misleading "legacy unavailable" result.
+            missing = self.home/'missing-validation'/'held.json.gz'
+            with patch.object(evaluation, 'policy_report', side_effect=AssertionError('reported missing')):
+                for target in (missing, published):
+                    with self.assertRaisesRegex(ValueError, 'missing or non-ordinary frozen policy controls'):
+                        ex._assess(spec, 'dev', target)
+            self.assertFalse(missing.parent.exists())
+            self.assertEqual(published.read_bytes(), original_publication)
+            # Resuming an already published clone is not permission to
+            # reconstruct the missing artifact, even from identical train.
+            with patch.object(ex, '_fit', return_value=dict(model=spec)):
+                with self.assertRaisesRegex(ValueError, 'missing or non-ordinary frozen policy controls'):
+                    ex._fit_head('clone', [train, dev])
+            self.assertFalse(path.exists())
+            self.assertEqual(assessment_path.read_bytes(), original_assessment)
+            self.assertEqual(gate_path.read_bytes(), original_gate)
+
+            path.mkdir()  # directory at the expected filename
+            with self.assertRaisesRegex(ValueError, 'non-ordinary frozen policy controls'):
+                ex._assess(spec, 'dev', missing)
+            path.rmdir()
+            backup = self.home/'unrelated-controls.gz'
+            backup.write_bytes(contents)
+            try:
+                path.symlink_to(backup)
+            except OSError:
+                # Some Windows test hosts lack symlink privileges; the
+                # mandatory wrong-directory check above still runs.
+                pass
+            else:
+                with self.assertRaisesRegex(ValueError, 'non-ordinary frozen policy controls'):
+                    ex._assess(spec, 'dev', missing)
+                path.unlink()
+            path.write_bytes(b'not a gzip artifact')
+            with self.assertRaises(OSError):
+                ex._assess(spec, 'dev', missing)
+            path.unlink()
+            wrong = dict(archive.read(backup), train=digest('another-data'))
+            archive.write(path, wrong)
+            with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+                ex._assess(spec, 'dev', missing)
+            self.assertFalse(missing.exists())
+            path.unlink()
+            path.write_bytes(contents)
+            # Restoration requires the original content, not re-learning.
+            self.assertEqual(ex._assess(spec, 'dev', restore), before)
+            self.assertEqual(restore.read_bytes(), original_publication)
+            with patch.object(ex, '_fit', return_value=dict(model=spec)):
+                self.assertEqual(ex._fit_head('clone', [train, dev]), digest(spec))
+            self.assertEqual(path.read_bytes(), contents)
+
+            # Genuine older assessments published all original policy scores
+            # but no menu_comparison field. Remove only that field in this
+            # fixture and bind the exact older-shaped assessment to its gate.
+            old = archive.read(assessment_path)
+            old.pop('menu_comparison')
+            gate = archive.read(gate_path)
+
+            def install_proof(report):
+                assessment_path.unlink()
+                gate_path.unlink()
+                archive.write(assessment_path, report)
+                archive.write(gate_path, dict(gate, assessment=digest(report)))
+
+            path.unlink()
+            for malformed in (None, {}, dict(artifact='not-a-digest')):
+                install_proof(dict(old, menu_comparison=malformed))
+                with self.assertRaisesRegex(ValueError, 'missing policy control lineage'):
+                    ex._assess(spec, 'dev', missing)
+                self.assertFalse(missing.exists())
+            # Even a newly resealed, apparently bound artifact with wrong
+            # training identity must not be considered valid.
+            archive.write(path, wrong)
+            fake_proof = dict(before['clone']['menu_comparison'], artifact=digest(wrong))
+            install_proof(dict(old, menu_comparison=fake_proof))
+            with self.assertRaisesRegex(ValueError, 'wrong frozen policy control provenance'):
+                ex._assess(spec, 'dev', missing)
+            self.assertFalse(missing.exists())
+            path.unlink()
+            install_proof(old)
+            self.assertIsNone(ex._published_policy_controls(dev))
+            legacy = ex._assess(spec, 'dev', self.home/'validation'/'legacy.json.gz')
+            self.assertEqual(legacy['clone']['menu_comparison']['status'], 'unavailable')
+            self.assertFalse(path.exists())
+            with patch.object(ex, '_fit', side_effect=AssertionError('fit published legacy')):
+                self.assertEqual(ex._fit_head('clone', [train, dev]), digest(spec))
+            self.assertFalse(path.exists())
+            assessment_path.unlink()
+            with self.assertRaisesRegex(ValueError, 'missing or non-ordinary clone assessment'):
+                ex._assess(spec, 'dev', missing)
+            self.assertFalse(missing.exists())
+
+    @unittest.skipUnless(find_spec('torch'), 'CPU checkpoint fixture requires torch')
+    def test_gate_marker_prevents_any_write_or_fit_after_incomplete_publication(self):
+        from training.loop import experiment
+        train, dev = self.fill()
+        alternate = self.build(self.home/'alternate-dev', 'dev',
+                               lambda job: [step(SCREENS, [0, SCREENS])]*2)
+        self.assertNotEqual(shards.dataset_id(dev), shards.dataset_id(alternate))
+        ex, spec, _, completed = self.completed_clone_fixture(train, 'gate-state-fixture')
+        root = self.home/'heads'/'clone'
+        def datasets(split, task):
+            self.assertIn(split, ('train', 'dev'))
+            return train if split == 'train' else held[0]
+        held = [dev]
+        with patch.object(ex, '_fit', side_effect=completed) as fit, \
+                patch.object(evaluation, 'Frozen', return_value=Scorer(lambda r: 0)), \
+                patch.object(policy_baseline, 'freeze', wraps=policy_baseline.freeze) as freeze:
+            self.assertEqual(ex._fit_head('clone', [train, dev]), digest(spec))
+            self.assertEqual((fit.call_count, freeze.call_count), (1, 1))  # truly unpublished
+        files = {name: root/(name+'.json.gz') for name in
+                 ('gate', 'model', 'assessment', 'menu-controls', 'final', 'epoch-000001')}
+        original = {k: p.read_bytes() for k,p in files.items()}
+        def snapshot():
+            return {k: ('link', str(p.readlink())) if p.is_symlink() else
+                    ('file', p.read_bytes()) if p.is_file() else
+                    ('directory',) if p.is_dir() else ('missing',) for k,p in files.items()}
+        archive.write(self.home/'heads'/'value'/'baselines.json.gz', dict(train=shards.dataset_id(train)))
+        ready = self.home/'validation'/'first.json.gz'
+        blocked = self.home/'new-validation'/'held.json.gz'
+        restored = self.home/'validation'/'restored.json.gz'
+        with patch.object(ex, '_dataset', side_effect=datasets), \
+                patch.object(ex, '_value_report', return_value='value-fixture'), \
+                patch.object(evaluation, 'q_report', return_value='q-fixture'), \
+                patch.object(evaluation, 'Frozen', return_value=Scorer(lambda r: 0)):
+            before = ex._assess(spec, 'dev', ready)
+            publication = ready.read_bytes()
+
+            def refuse(fragment, target=dev, error=ValueError):
+                state = snapshot()
+                held[0] = target
+                # Instrument the actual stage to prove no late error after
+                # an immutable write, and no re-fit or chosen control.
+                with patch.object(ex, '_fit', side_effect=AssertionError('fit after gate')), \
+                        patch.object(policy_baseline, 'freeze', side_effect=AssertionError('refreeze after gate')), \
+                        patch.object(experiment, 'write', side_effect=AssertionError('write after gate')), \
+                        patch.object(evaluation, 'policy_report', side_effect=AssertionError('evaluate after invalid gate')):
+                    with self.assertRaisesRegex(error, fragment):
+                        ex._fit_head('clone', [train, target])
+                    with self.assertRaisesRegex(error, fragment):
+                        ex._assess(spec, 'dev', blocked)
+                self.assertEqual(snapshot(), state)
+                self.assertEqual(ready.read_bytes(), publication)
+                self.assertFalse(blocked.parent.exists())
+                held[0] = dev
+
+            # The original gate still exists; neither the missing pair nor
+            # a different valid held dataset permits a new publication.
+            files['assessment'].unlink()
+            files['menu-controls'].unlink()
+            refuse('missing or non-ordinary clone assessment', target=alternate)
+            refuse('missing or non-ordinary clone assessment')
+            files['assessment'].write_bytes(original['assessment'])
+            files['menu-controls'].write_bytes(original['menu-controls'])
+            refuse('mismatched development assessment', target=alternate)
+            for name, reason in (
+                    ('model', 'missing or non-ordinary clone model'),
+                    ('assessment', 'missing or non-ordinary clone assessment'),
+                    ('menu-controls', 'missing or non-ordinary frozen policy controls')):
+                with self.subTest(name=name):
+                    files[name].unlink()
+                    refuse(reason)
+                    files[name].write_bytes(original[name])
+            files['assessment'].unlink()
+            files['assessment'].mkdir()
+            refuse('non-ordinary clone assessment')
+            files['assessment'].rmdir()
+            backup = self.home/'outside-assessment.gz'
+            backup.write_bytes(original['assessment'])
+            try:
+                files['assessment'].symlink_to(backup)
+            except OSError:
+                pass  # mandatory directory case also covers non-regular path
+            else:
+                refuse('non-ordinary clone assessment')
+                files['assessment'].unlink()
+            files['assessment'].write_bytes(b'not a gzip file')
+            refuse('Not a gzipped file', error=OSError)
+            files['assessment'].unlink()
+            archive.write(files['assessment'], dict(model=digest(spec), dataset=shards.dataset_id(alternate)))
+            refuse('artifact digest mismatch')
+            files['assessment'].write_bytes(original['assessment'])
+            files['gate'].write_bytes(b'invalid gate')
+            refuse('Not a gzipped file', error=OSError)
+            files['gate'].unlink()
+            files['gate'].mkdir()
+            refuse('non-ordinary clone gate')
+            files['gate'].rmdir()
+            try:
+                files['gate'].symlink_to(self.home/'missing-gate-target')
+            except OSError:
+                pass
+            else:
+                # A dangling marker must not be interpreted as "unpublished".
+                refuse('non-ordinary clone gate')
+                files['gate'].unlink()
+            files['gate'].write_bytes(original['gate'])
+            # Exact restoration is a read-only resume, with byte-identical
+            # evaluation. The gate marker prevents even a benign redo.
+            with patch.object(ex, '_fit', side_effect=AssertionError('fit after restore')), \
+                    patch.object(policy_baseline, 'freeze', side_effect=AssertionError('refreeze after restore')):
+                self.assertEqual(ex._fit_head('clone', [train, dev]), digest(spec))
+                self.assertEqual(ex._assess(spec, 'dev', restored), before)
+            self.assertEqual(restored.read_bytes(), publication)
+            self.assertEqual({k:p.read_bytes() for k,p in files.items()}, original)
+            # Before the last marker is published, existing matching partial
+            # results can still be completed; no held-derived control.
+            files['gate'].unlink()
+            with patch.object(ex, '_fit', side_effect=completed), \
+                    patch.object(policy_baseline, 'freeze', side_effect=AssertionError('refreeze partial')):
+                self.assertEqual(ex._fit_head('clone', [train, dev]), digest(spec))
+            self.assertEqual({k:p.read_bytes() for k,p in files.items()}, original)
+
+    @unittest.skipUnless(find_spec('torch'), 'CPU checkpoint fixture requires torch')
+    def test_published_clone_resume_checks_complete_legacy_fit_identity(self):
+        import torch
+        from training.loop import experiment, learner
+        train, dev = self.fill()
+        # A genuinely different, valid train shard under the same protocol,
+        # families and sample counts. Only the teacher choices change.
+        alternate = self.build(self.home/'alternate-train', 'train', lambda j: [
+            FORCED, OPENING, WAITING, step(SCREENS, [0, BOWS, SCREENS, BOTH], screens=4)])
+        ex, spec, final, completed = self.completed_clone_fixture(train, 'legacy-fit-identity')
+        cfg = ex._settings('clone')
+        self.assertNotEqual(shards.dataset_id(train), shards.dataset_id(alternate))
+        self.assertEqual(learner.prepare(alternate, cfg), final['counts'])
+        self.assertEqual(learner.protocol(alternate, cfg, None)['settings'], final['plan']['settings'])
+        # Exercise the real ordinary completed-resume path as an independent
+        # control. It must return the finished checkpoint without optimizing,
+        # and reject the other training data despite identical counts.
+        with patch.object(torch.optim, 'AdamW', side_effect=AssertionError('optimizer in fixture')):
+            self.assertEqual(learner.fit(train, cfg, resume=final), final)
+            with self.assertRaisesRegex(ValueError, 'different fit protocol'):
+                learner.fit(alternate, cfg, resume=final)
+        with patch.object(ex, '_fit', side_effect=completed), \
+                patch.object(evaluation, 'Frozen', return_value=Scorer(lambda r: 0)):
+            ex._fit_head('clone', [train, dev])
+        root = self.home/'heads'/'clone'
+        path = {k: root/(k+'.json.gz') for k in ('gate','model','assessment','menu-controls','final','epoch-000001')}
+        original = {k:p.read_bytes() for k,p in path.items()}
+        def contents():
+            return {p.name:p.read_bytes() for p in root.iterdir() if p.is_file()}
+        def replace(p, value):
+            p.unlink(missing_ok=True)
+            archive.write(p, value)
+        def checked(target, message=None, error=ValueError):
+            before = contents()
+            # No writes, optimizer, existing fitting entry, or re-learning
+            # of the controls may be reached even on successful recovery.
+            with patch.object(ex, '_fit', side_effect=AssertionError('fit after publication')), \
+                    patch.object(learner, 'fit', side_effect=AssertionError('learner fit on resume')), \
+                    patch.object(torch.optim, 'AdamW', side_effect=AssertionError('optimizer on resume')), \
+                    patch.object(policy_baseline, 'freeze', side_effect=AssertionError('refreeze')), \
+                    patch.object(experiment, 'write', side_effect=AssertionError('published write')):
+                if message is None:
+                    self.assertEqual(ex._fit_head('clone', [target, dev]), digest(spec))
+                else:
+                    with self.assertRaisesRegex(error, message):
+                        ex._fit_head('clone', [target, dev])
+            self.assertEqual(contents(), before)
+
+        # A modern proof and a complete original fit state are both required.
+        checked(train)
+        checked(alternate, 'wrong frozen policy control provenance')
+        path['final'].unlink()
+        checked(train, 'missing or non-ordinary published final fit')
+        path['final'].write_bytes(original['final'])
+
+        # Older published assessments had no menu proof but retained the
+        # very same immutable final and checkpoint produced by the fit stage.
+        old_report = archive.read(path['assessment'])
+        old_report.pop('menu_comparison')
+        old_gate = archive.read(path['gate'])
+        replace(path['assessment'], old_report)
+        replace(path['gate'], dict(old_gate, assessment=digest(old_report)))
+        path['menu-controls'].unlink()
+        legacy = {k:p.read_bytes() for k,p in path.items() if p.is_file()}
+        checked(alternate, 'different fit protocol')
+        checked(train)
+        self.assertIsNone(ex._published_policy_controls(dev))
+        self.assertFalse(path['menu-controls'].exists())
+        seed = ex.p['learner']['seed']
+        ex.p['learner']['seed'] += 1
+        try:
+            checked(train, 'different fit protocol')
+        finally:
+            ex.p['learner']['seed'] = seed
+        # Missing, non-ordinary or inconsistent immutable records cannot
+        # be repaired by an old gate. Exact restoration is sufficient.
+        for key, message in (('final','missing or non-ordinary published final fit'),
+                             ('epoch-000001','missing published clone checkpoint')):
+            path[key].unlink()
+            checked(train, message)
+            path[key].mkdir()
+            checked(train, 'non-ordinary published')
+            path[key].rmdir()
+            path[key].write_bytes(b'invalid gzip')
+            checked(train, 'Not a gzipped file', OSError)
+            path[key].write_bytes(legacy[key])
+        unexpected = root/'epoch-000002.json.gz'
+        unexpected.write_bytes(legacy['epoch-000001'])
+        checked(train, 'wrong published clone checkpoint epoch')
+        unexpected.unlink()
+        replace(path['final'], dict(final, finished=False))
+        checked(train, 'mismatched immutable final checkpoint')
+        path['final'].write_bytes(legacy['final'])
+
+        def install_pair(state):
+            for key in ('final', 'epoch-000001'):
+                replace(path[key], state)
+        for field, value in (('torch','different-torch'), ('initial',digest('different start')),
+                             ('settings',dict(final['plan']['settings'], lr=.001))):
+            with self.subTest(protocol=field):
+                install_pair(dict(final, plan=dict(final['plan'], **{field:value})))
+                checked(train, 'different fit protocol')
+        install_pair(dict(final, counts=dict(final['counts'], samples=final['counts']['samples']+1)))
+        checked(train, 'different fit protocol')
+        for change in (dict(updates=final['updates']+1), dict(curve=[]), dict(epoch=0)):
+            install_pair(dict(final, **change))
+            checked(train, 'invalid continuation')
+        for change in (dict(finished=False), dict(kl_stop=True)):
+            install_pair(dict(final, **change))
+            checked(train, 'published clone checkpoint not finished')
+
+        # Both fit copies agree, but the model must still match the gate.
+        altered = deepcopy(spec)
+        altered['tensors']['reference.outcomes.bias'][0] += .25
+        changed_state = dict(final, model=altered)
+        install_pair(changed_state)
+        checked(train, 'mismatched published final model')
+        # Even mutually resealed, matching gate/model/assessment/final
+        # cannot bypass the original deterministic unrelated-weight guard.
+        for model, message in ((altered, 'unrelated weights changed'),
+                               (dict(spec, temperature=2.), 'invalid continuation'),
+                               (dict(spec, phases=['clone','value']), 'wrong clone assessment')):
+            install_pair(dict(final, model=model))
+            key = digest(model)
+            changed_report = dict(old_report, model=key)
+            replace(path['model'], model)
+            replace(path['assessment'], changed_report)
+            replace(path['gate'], dict(old_gate, model=key, assessment=digest(changed_report)))
+            checked(train, message)
+        for key, blob in legacy.items():
+            path[key].write_bytes(blob)
+        checked(train)
+        self.assertEqual({k:p.read_bytes() for k,p in path.items() if p.is_file()}, legacy)
+        self.assertFalse(path['menu-controls'].exists())
+
+    def test_policy_control_support_and_single_family_interval(self):
+        rows = [dict(self.row(f, BOWS, (0, BOWS)), option_key=digest('common'))
+                for f in 'abcdefgh']
+        rows.append(dict(self.row('a', SCREENS, (0, SCREENS)), option_key=digest('rare')))
+        controls = policy_baseline.Controls(policy_baseline.learn(rows, [1.]*len(rows)))
+        self.assertEqual(controls.choices(rows[0])['menu_support'], 'sufficient_support')
+        self.assertEqual(controls.choices(rows[-1])['menu_support'], 'low_support')
+        unseen = dict(self.row('z', BOTH, (0, BOTH), split='dev'), option_key=digest('unseen'))
+        self.assertEqual(controls.choices(unseen)['menu_support'], 'unseen')
+        paired = tool._paired([dict(family='one', match=f'm{i}', teacher=BOWS,
+                                   model=BOWS, menu=SCREENS) for i in range(3)], 'model', 'menu', 100)
+        self.assertEqual((paired['delta'], paired['openings'], paired['low'], paired['high']),
+                         (1., 1, None, None))
+        self.fill(dev=lambda j: [OPENING, step(SCOUTS, [0, SCOUTS])])
+        coverage = tool.diagnose(self.home)['dev']['controllable']['all']['aligned']['menu_support']
+        self.assertEqual({k:v['decisions'] for k,v in coverage.items()}, dict(low_support=8, unseen=8))
+
+    def test_published_accuracy_is_bounded_and_wrong_support_named(self):
+        train, dev = self.fill()
+        for bad in ('not numeric', True, -1., 1.01, None):
+            with self.subTest(bad=bad):
+                self.heads(train, dev, bad)
+                with patch.object(tool, 'open_scorer', return_value=Scorer(lambda r: 0)):
+                    self.refuse('^clone (model|assessment): .*published.*accuracy', model=True)
+
+    def test_production_policy_report_rejects_malformed_distributions(self):
+        _, dev = self.fill()
+        spec = dict(phases=['clone'], reference=FROZEN['reference'])
+        n = len(LABELS)
+        for probs in ([5.]+[0.]*(n-1), [float('nan')]*n, [0.]*n, [.1]+[0.]*(n-1),
+                      [1.000001]+[0.]*(n-1), [True]+[0.]*(n-1),
+                      [.9]+[0.]*(n-2)+[.1]):
+            with self.subTest(probs=probs), patch.object(evaluation, 'Frozen',
+                    return_value=SimpleNamespace(many=lambda batch: [dict(pi=probs)]*len(batch))):
+                with self.assertRaisesRegex(ValueError, 'invalid policy probabilities|illegal policy action'):
+                    evaluation.policy_report(spec, dev)
+        with patch.object(evaluation, 'Frozen', return_value=Scorer(lambda r: 0)):
+            self.assertGreaterEqual(evaluation.policy_report(spec, dev)['log_loss'], 0.)
 
     def test_unseen_menus_fall_back_to_train_and_stay_counted(self):
         # Development always wants scouts, which training never offered.

@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from random import Random
 from zlib import error as DeflateError
 
 from . import metrics
@@ -22,7 +23,7 @@ SCHEMA = 'ab.loop.value-strata.v1'
 # Independent openings needed before showing a paired interval. A reading aid,
 # unrelated to the study's fit, release and coverage thresholds.
 MIN_FAMILIES = 8
-GROUPS = ('opponent', 'case', 'matchup', 'side')
+GROUPS = ('opponent', 'case', 'matchup', 'side', 'matchup_side', 'case_seat')
 # Diagnostic archive damage must not erase the already valid pooled report.
 _DAMAGE = (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError,
            IndexError, OverflowError, RecursionError, DeflateError)
@@ -48,16 +49,20 @@ def _names(audit, summary, held):
     """Group names, or None unless the job describes exactly this trajectory."""
     try:
         j = summary['job']
-        opponent, case, reverse = j['opponent'], j['case']['name'], j['reverse']
+        opponent, case, reverse, seat = j['opponent'], j['case']['name'], j['reverse'], j['seat']
         same = (all(j[k] == audit[k] for k in ('family', 'seed', 'split', 'seat'))
                 and summary['source'] == audit['source'] and summary['engine'] == held['engine']
                 and j['salt'] == held['salt'] and summary['subject']['target'] == audit['target'])
     except (KeyError, TypeError):
         return None
-    if not same or type(reverse) is not bool or not all(isinstance(n, str) and n for n in (opponent, case)):
+    from .pool import name_ok
+    if (not same or type(reverse) is not bool or type(seat) is not int or seat <= 0
+            or not all(name_ok(n) for n in (opponent, case))):
         return None
+    side = 'mirrored' if reverse else 'original'
     return dict(opponent=opponent, case=case, matchup=case+'/'+opponent,
-                side='mirrored' if reverse else 'original')
+                side=side, matchup_side=case+'/'+opponent+'/'+side,
+                case_seat=case+'/seat-'+str(seat))
 
 
 def _claims(games):
@@ -211,6 +216,54 @@ def verify_archive(held, root, *, pool, jobs, expected_settings=None):
     return Attribution(dataset_id(held), where, dict(reasons), dict(invalid))
 
 
+def _reliability(points, draws):
+    """Existing descriptive ECE plus a diagnostic family-cluster interval.
+
+    The bootstrap uses signed probability-minus-outcome mass in each fixed
+    bin, normalizing within family exactly as metrics.reliability. Aggregate
+    once per family; do not resample individual decisions or mirrored seats.
+    """
+    result = metrics.reliability(points)
+    groups = defaultdict(list)
+    for p in points:
+        groups[p['family']].append(p)
+    n = len(groups)
+    for label, row in result.items():
+        row.update(support_families=n,
+                   observed_label_families=len({p['family'] for p in points if p['target'] == label}),
+                   support_status='estimated' if n >= MIN_FAMILIES else 'insufficient-families',
+                   interval=None)
+    if n < MIN_FAMILIES:
+        return result
+    require(type(draws) is int and draws >= 100, 'too few bootstrap draws')
+    profiles = []
+    for family in sorted(groups):
+        group = groups[family]
+        mass = sum(p['weight'] for p in group)
+        bins = defaultdict(float)
+        for p in group:
+            weight = p['weight']/mass
+            for y, label in enumerate(OUTCOMES):
+                probability = p['probs'][y]
+                key = y*10+min(9, int(probability*10))
+                bins[key] += weight*(probability-int(p['target'] == label))
+        profiles.append(tuple(bins.items()))
+    rng, samples = Random(17), [[] for _ in OUTCOMES]
+    for _ in range(draws):
+        chosen = Counter(rng.choices(range(n), k=n))
+        bins = [0.]*(10*len(OUTCOMES))
+        for i, copies in chosen.items():
+            for k, value in profiles[i]:
+                bins[k] += copies*value
+        for y in range(len(OUTCOMES)):
+            samples[y].append(min(1., sum(abs(v) for v in bins[10*y:10*(y+1)])/n))
+    for label, values in zip(OUTCOMES, samples, strict=True):
+        values.sort()
+        result[label]['interval'] = dict(low=values[int(.025*draws)], high=values[int(.975*draws)],
+                                        families=n, draws=draws, unit='opening-family')
+    return result
+
+
 def _summary(points, draws):
     scores = metrics.outcomes(points)
     support = {}
@@ -224,8 +277,47 @@ def _summary(points, draws):
                                           baseline=0.) for p in points], draws=draws)
     return dict(families=scores['families'], games=len({p['match'] for p in points}), decisions=len(points),
                 support=support, **{k: scores[k] for k in ('unresolved_rate', 'win_bounds', 'brier', 'log_loss')},
-                reliability=metrics.reliability(points),
+                reliability=_reliability(points, draws),
                 comparison=dict(status='compared' if enough else 'insufficient-families', gain=gain or None))
+
+
+def phase_equal(points, draws):
+    """Conditional observed-stage diagnostics; not the training objective.
+
+    Every represented opening gets equal mass in a scope, then every game,
+    then any evaluated seats of that game, then the observed decisions of the
+    selected trajectory in that scope. A missing phase is not an observation.
+    """
+    def coverage(rows):
+        return dict(families=len({p['family'] for p in rows}),
+                    games=len({p['match'] for p in rows}),
+                    trajectories=len({(p['match'], p['seat']) for p in rows}), decisions=len(rows))
+
+    population = coverage(points)
+
+    def summary(rows):
+        groups = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+        for p in rows:
+            groups[p['family']][p['match']][p['seat']].append(p)
+        balanced = [dict(p, weight=1/(len(games)*len(seats)*len(trajectory)))
+                    for games in groups.values() for seats in games.values()
+                    for trajectory in seats.values() for p in trajectory]
+        seen = coverage(rows)
+        return dict(coverage=dict(observed=seen,
+                                  absent={k: population[k]-seen[k] for k in ('families', 'games', 'trajectories')},
+                                  outside_decisions=population['decisions']-seen['decisions']),
+                    summary=_summary(balanced, draws) if balanced else None)
+
+    first = {}
+    phases = defaultdict(list)
+    for p in points:
+        key = p['match'], p['seat']
+        if key not in first or p['tick'] < first[key]['tick']:
+            first[key] = p
+        phases[p['phase']].append(p)
+    return dict(role='diagnostic-only', weighting='opening/game/seat/observed-decision',
+                population=population, first_observed=summary(list(first.values())),
+                by_phase={phase: summary(phases[phase]) for phase in ('early', 'mid', 'late')})
 
 
 def report(points, held, games=None, *, known=None, draws=2000):
@@ -269,5 +361,5 @@ def report(points, held, games=None, *, known=None, draws=2000):
         mapping['invalid_records'] = invalid
     return dict(schema=SCHEMA, role='diagnostic-only', split=held['split'], min_families=MIN_FAMILIES,
                 mapping=mapping, mapping_evidence=origin,
-                reliability=metrics.reliability(points), **tables,
+                reliability=_reliability(points, draws), phase_equal=phase_equal(points, draws), **tables,
                 unmapped=_summary(unmapped, draws) if unmapped else None)

@@ -11,7 +11,7 @@ from math import isclose, isfinite
 from statistics import fmean
 
 from .actions import ACTIONS_ID
-from .branches import ATTEMPT, audit_claims, audit_gap, consistent, intervention_audit, paired_labels
+from .branches import attempt_record, audit_claims, audit_gap, consistent, intervention_audit, paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
 from .protocol import OUTCOMES, digest, fingerprint, require
@@ -177,7 +177,7 @@ def _check_branches(a, batch):
         first = batch[0]
         require(first['parent'] == a['match'] and first['continuation'] == a['continuation']
                 and first['tick'] == a['tick'] and first['state']['choices'] == a['legal']
-                and trials == [{k: r[k] for k in ATTEMPT} for r in batch], 'branch outcome mismatch')
+                and trials == [attempt_record(r) for r in batch], 'branch outcome mismatch')
 
 
 def _one_ending(audits):
@@ -245,7 +245,12 @@ def validate(data, *, for_fit=False):
         _one_ending(audits)
     if task == 'ppo':
         require(len({(a['gamma'], a['lam']) for a in audits}) == 1, 'mixed discount settings')
-    return dict(families=stats['families'], episodes=len(audits), samples=len(rows), source=next(iter(sources)),
+    # Use the same training-support definition as DiskData: only openings
+    # with actual rows have weight. Q/PPO censored-only families remain in the
+    # attempted manifest, not in the independent labeled-family gate. Clone
+    # and V already retain their unresolved-game rows.
+    return dict(families=len({r['family'] for r in rows}), attempted_families=stats['families'],
+                episodes=len(audits), samples=len(rows), source=next(iter(sources)),
                 censored=sum(bool(a.get('censored', a.get('target') == 'unresolved')) for a in audits))
 
 

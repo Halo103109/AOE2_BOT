@@ -3,15 +3,16 @@ from copy import deepcopy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import ENGINE, REFERENCE
+from loop_cases import ENGINE, REFERENCE, SIM, micro, scenario
 import test_loop_credit as credit
 import test_loop_support as support
 from tools import loop_support
-from training.loop import archive, data, evaluation, shards
-from training.loop.branches import conflicts, paired_labels
+from training.loop import archive, data, evaluation, games, shards
+from training.loop.branches import conflicts, execution_group, intervene, paired_labels
 from training.loop.protocol import digest
 from training.loop.rewards import terminal
 from training.loop.splits import partition
@@ -40,6 +41,24 @@ def group(targets, *, opening=0, start=0, seat=1, legal=2, split='dev', final=No
 
 def dataset(*groups, split='dev'):
     return data.dataset('q', episodes=groups, reference=REFERENCE, engine=ENGINE, salt=SALT, split=split)
+
+
+def disk(root, parts, *, legacy=False):
+    chunks = []
+    for ds in parts:
+        a, key = ds['audits'][0], digest(ds)
+        archive.write(Path(root)/f'{key}.json.gz', ds)
+        stats = data.validate(ds)
+        if legacy:
+            stats = dict(stats, families=stats['attempted_families'])
+            del stats['attempted_families']
+        chunks.append(dict({k: a[k] for k in ('family', 'match', 'seed', 'split', 'source')},
+                           key=key, groups=len({(r['start'], r['seat']) for r in ds['rows']}),
+                           stats=stats, audits=ds['audits']))
+    index = dict(schema=shards.SCHEMA, task='q', reference=REFERENCE, engine=ENGINE,
+                 salt=SALT, split=parts[0]['split'], behavior=None, chunks=chunks,
+                 untriggered=[], results=digest([c['key'] for c in chunks]))
+    return shards.DiskData(root, index)
 
 
 class Scripted:
@@ -180,7 +199,134 @@ class EvidenceTests(unittest.TestCase):
             paired_labels(rows)
 
 
+    def test_deterministic_branch_id_cannot_change_recording_or_result_across_datasets(self):
+        original = group(('win', 'loss'), start=4)
+        base = dataset(original)
+        for changes, expected in (
+                (dict(target='loss', score=terminal('loss'), final=digest('another complete recording')),
+                 'different-result-for-one-branch'),
+                (dict(final=digest('another complete recording')), 'different-final-for-one-branch'),
+                (dict(stop=original[0]['stop']+1), 'different-stop')):
+            revised = deepcopy(original)
+            revised[0].update(changes)
+            other = dataset(revised)
+            with self.subTest(expected=expected), self.assertRaisesRegex(ValueError, expected):
+                data.compatible(base, other)
+        revised = deepcopy(original)
+        revised[0].update(final=digest('different bytes and clock'), stop=original[0]['stop']+1)
+        self.assertIn('different-stop-for-one-branch', {reason for reason, _, _ in
+                      conflicts(original+revised)})
+        # One index already refuses duplicate parent games. Separate indexes
+        # must also be comparable without merging their shard rows.
+        with TemporaryDirectory() as a, TemporaryDirectory() as b:
+            one, two = disk(a, [base]), disk(b, [dataset(revised)])
+            with self.assertRaisesRegex(ValueError, 'different-final-for-one-branch'):
+                data.compatible(one, two)
+            repeated = deepcopy(one.index)
+            repeated['chunks'] += repeated['chunks']
+            with self.assertRaisesRegex(ValueError, 'duplicate games'):
+                data.validate(shards.DiskData(a, repeated))
+
+    def test_disguised_start_cannot_recount_same_parent_clock_and_seat(self):
+        a = group(('win', 'unresolved'), start=5)
+        b = deepcopy(a)
+        for r in b:
+            r['start'] = digest('relabeled start')
+        with self.assertRaisesRegex(ValueError, 'different-start-for-one-intervention'):
+            dataset(a, b)
+        with self.assertRaisesRegex(ValueError, 'different-start-for-one-intervention'):
+            data.compatible(dataset(a), dataset(b))
+        audits = [dataset(a)['audits'][0], dataset(b)['audits'][0]]
+        for complete in (True, False):
+            with self.subTest(complete=complete):
+                observed = deepcopy(audits)
+                if not complete:
+                    observed[1].pop('attempts')
+                out = evaluation.q_coverage(observed, 'dev', salt=SALT)
+                self.assertEqual((out['recorded_starts'], out['unknown_starts'], out['total']['starts'],
+                                  out['total']['attempted'], out['total']['labels']), (2, 2, 0, 0, 0))
+                self.assertIsNone(out['total']['attempted_share'])
+                self.assertEqual(out['consistency']['status'], 'conflict')
+                self.assertIn('different-start-for-one-intervention',
+                              [v['reason'] for v in out['consistency']['conflicts']])
+        independent = dataset(a, group(('win', 'loss'), start=6), group(('loss', 'win'), start=5, seat=2))
+        self.assertEqual(evaluation.q_coverage(independent['audits'], 'dev')['total']['starts'], 3)
+
+    def test_third_alias_without_attempts_still_conflicts_with_two_complete_aliases(self):
+        first = dataset(group(('win', 'unresolved'), start=5))['audits'][0]
+        second = dict(deepcopy(first), start=digest('alias two'))
+        third = dict(deepcopy(first), start=digest('alias three'))
+        third.pop('attempts')
+        out = evaluation.q_coverage([first, second, third], 'dev', salt=SALT)
+        self.assertEqual((out['recorded_starts'], out['unknown_starts'], out['total']['starts'],
+                          out['total']['attempted'], out['total']['labels']), (3, 3, 0, 0, 0))
+        self.assertEqual((out['consistency']['status'], out['consistency']['contradictory_starts']),
+                         ('conflict', 3))
+        clashes = [v for v in out['consistency']['conflicts']
+                   if v['reason'] == 'different-start-for-one-intervention']
+        self.assertEqual(len(clashes), 1)
+        self.assertEqual({t['start'] for t in clashes[0]['trials']},
+                         {a['start'] for a in (first, second, third)})
+        missing, = (t for t in clashes[0]['trials'] if t['start'] == third['start'])
+        self.assertIsNone(missing['target'])
+        self.assertIsNone(missing['stop'])
+        self.assertEqual(out['unknown_reasons'],
+                         {'conflicting-intervention-identity': 2, 'no-attempts': 1})
+
+    def test_labeled_families_align_in_memory_disk_and_prepare(self):
+        groups = [group(('win', 'loss'), start=i, split='train') for i in range(9)]
+        censored = group(('win', 'unresolved'), opening=1, split='train')
+        ds = dataset(*groups, censored, split='train')
+        counts = data.validate(ds)
+        self.assertEqual((counts['families'], counts['attempted_families'], counts['censored']), (1, 2, 1))
+        parts = [dataset(*groups, split='train'), dataset(censored, split='train')]
+        with TemporaryDirectory() as root, TemporaryDirectory() as old:
+            current, legacy = disk(root, parts), disk(old, parts, legacy=True)
+            for source in (ds, current, legacy):
+                same = data.validate(source)
+                self.assertEqual((same['families'], same['attempted_families'],
+                                  same['samples'], same['censored']), (1, 2, 18, 1))
+                # Fixtures stay synthetic. Exercise only the gate after
+                # validation with the real recomputed counts.
+                from importlib.util import find_spec
+                if find_spec('torch'):
+                    from training.loop import learner
+                    with patch.object(learner, 'validate_data', return_value=same):
+                        with self.assertRaisesRegex(learner.InsufficientSupport, 'independent openings'):
+                            learner.prepare(source, learner.Fit(epochs=1, batch=8, seed=1))
+            corrupt = deepcopy(legacy.index)
+            corrupt['chunks'][1]['stats']['families'] = 2
+            with self.assertRaisesRegex(ValueError, 'shard counts changed'):
+                data.validate(shards.DiskData(old, corrupt))
+        # V and clone retain unresolved episodes as labeled rows; PPO does not.
+        for task, expected in (('value', 10), ('clone', 10), ('ppo', 8), ('q', 8)):
+            with self.subTest(task=task):
+                status = data.validate(credit.recorded(task, 2))
+                self.assertEqual((status['families'], status['attempted_families']), (expected, 10))
+
+
 class CoverageTests(unittest.TestCase):
+    def test_protect_opening_identity_even_with_distinct_starts(self):
+        a, b = dataset(group(('win', 'loss')), group(('win', 'loss'), opening=1, start=1))['audits']
+        for dimension in ('seed', 'match'):
+            changed = deepcopy(b)
+            changed[dimension] = a[dimension]
+            if dimension == 'match':
+                for t in changed['attempts']:
+                    t['match'] = digest([changed['match'], changed['tick'], [(changed['seat'], t['action'])]])
+            out = evaluation.q_coverage([a, changed], 'dev', salt=SALT)
+            self.assertEqual(out['unknown_reasons'], {'conflicting-opening-identity': 2})
+            self.assertEqual(out['total']['labels'], 0)
+            self.assertIsNone(out['total']['families'])
+
+    def test_report_second_label_count_protection(self):
+        ds = dataset(group(('win', 'loss')))
+        coverage = evaluation.q_coverage(ds['audits'], 'dev')
+        coverage['total']['labels'] -= 1
+        with patch.object(evaluation, 'q_coverage', return_value=coverage):
+            with self.assertRaisesRegex(ValueError, 'labels and intervention audits disagree'):
+                q_report(ds)
+
     def test_censored_trials_stay_in_the_denominator(self):
         ds = dataset(group(('win', 'loss')), group(('win', 'unresolved'), opening=1, legal=4))
         out = q_report(ds)
@@ -325,6 +471,135 @@ class CoverageTests(unittest.TestCase):
     def test_synthetic_forks_still_cannot_be_fitted(self):
         with self.assertRaisesRegex(ValueError, 'wrong source'):
             data.validate(dataset(group(('win', 'loss'), split='train'), split='train'), for_fit=True)
+
+
+@SIM
+class RealExecutionTests(unittest.TestCase):
+    """Public short old-pin runs, no fitting or production qualification."""
+    def runner(self, decisive=True):
+        return micro(scenario(decisive=decisive),
+                     subject=dict(kind='base', scope='period', tactics=True), period=3)
+
+    def build(self, run, rows):
+        return data.dataset('q', episodes=[rows], reference=REFERENCE, engine=ENGINE,
+                            salt=run.salt, split=run.partition)
+
+    def test_real_equal_receipts_and_no_payments_not_false_outcomes(self):
+        run = self.runner()
+        before = run.snapshot()
+        rows = intervene(run, 1, [10, 11])  # same attack, different production mandate
+        self.assertEqual(run.snapshot(), before)
+        self.assertEqual([r['target'] for r in rows], ['win', 'win'])
+        self.assertEqual(rows[0]['final'], rows[1]['final'])
+        self.assertEqual(len(paired_labels(rows)[0]), 2)
+        self.assertEqual(execution_group(rows, run.session.tick),
+                         dict(status='complete', production=True, accepted_variants=1,
+                              paid_variants=1, line_paid_variants=1))
+        for r in rows:
+            e = r['execution']
+            self.assertEqual((e['submitted'], e['accepted'], e['rejected'], e['paid'], e['line_paid']),
+                             (1, 1, 0, 0, 0))
+        ds = self.build(run, rows)
+        execution = evaluation.q_coverage(ds['audits'], run.partition)['execution']
+        self.assertEqual((execution['observed_attempts'], execution['attempts_with_accepted_orders'],
+                          execution['attempts_with_payments'], execution['no_accepted_difference_groups'],
+                          execution['production_no_payment_difference_groups']), (2, 2, 0, 1, 1))
+        self.assertEqual(data.validate(ds)['samples'], 2)
+        # A legacy history is still a terminal audit, but execution unknown.
+        old = deepcopy(rows)
+        for r in old:
+            r.pop('execution')
+        ds = self.build(run, old)
+        result = evaluation.q_coverage(ds['audits'], run.partition)
+        self.assertEqual(result['total']['labels'], 2)
+        self.assertEqual((result['execution']['status'], result['execution']['unknown_groups']),
+                         ('partial', 1))
+
+    def test_actual_paid_production_and_nonproduction_coverage(self):
+        run = self.runner()
+        active = intervene(run, 1, [12, 13])
+        self.assertEqual([r['execution']['line_paid'] for r in active], [1, 1])
+        self.assertEqual(execution_group(active, 0)['paid_variants'], 2)
+        ds = self.build(run, active)
+        effect = evaluation.q_coverage(ds['audits'], run.partition)['execution']
+        self.assertEqual((effect['paid_lines'], effect['production_payment_difference_groups']), (2, 1))
+        posture = intervene(run, 1, [10, 30])
+        self.assertEqual([r['execution']['production'] for r in posture], [False, False])
+        ds = self.build(run, posture)
+        effect = evaluation.q_coverage(ds['audits'], run.partition)['execution']
+        self.assertEqual((effect['nonproduction_groups'], effect['production_no_payment_difference_groups'],
+                          effect['no_accepted_difference_groups']), (1, 0, 0))
+        self.assertEqual(data.validate(ds)['samples'], 0)  # truly unresolved sibling, not payment gate
+
+    def test_actual_engine_rejection_is_not_an_accepted_order_or_payment(self):
+        from training.loop.runner import Binding
+        from sim.model import Order
+
+        class Locked:
+            def __call__(self, view):
+                producer = next(u.id for u in view.own if u.kind == 'range')
+                # A wrong facility's knight request receives an actual engine
+                # rejection; the independent legitimate attack can still win.
+                return (Order(producer, 'train', item='knight'),)
+
+        key = digest('public-locked-producer')
+        run = micro(scenario(decisive=True), period=3, bindings={key: Binding(key, Locked)},
+                    subject=dict(kind='base', scope='period', tactics=True, bottom=key))
+        rows = intervene(run, 1, [10, 11])
+        self.assertEqual([r['target'] for r in rows], ['win', 'win'])
+        self.assertEqual([(r['execution']['submitted'], r['execution']['accepted'],
+                           r['execution']['rejected'], r['execution']['paid']) for r in rows],
+                         [(2, 1, 1, 0), (2, 1, 1, 0)])
+        ds = self.build(run, rows)
+        effect = evaluation.q_coverage(ds['audits'], run.partition)['execution']
+        self.assertEqual((effect['submitted_commands'], effect['accepted_commands'],
+                          effect['rejected_commands'], effect['paid_train_research']), (4, 2, 2, 0))
+        self.assertEqual(data.validate(ds)['samples'], 2)
+
+    def test_partial_window_and_malformed_execution_not_claimed(self):
+        run = self.runner(decisive=False)
+        rows = intervene(run, 1, [0, 1], until=1)
+        self.assertTrue(all(not r['execution']['complete'] for r in rows))
+        ds = self.build(run, rows)
+        self.assertEqual(evaluation.q_coverage(ds['audits'], run.partition)['execution']['status'], 'partial')
+        for mutation in (dict(accepted=999), dict(paid=True), dict(paid_digest='unverified'),
+                         dict(line_paid=999), dict(stop=0), dict(production=True)):
+            altered = deepcopy(ds)
+            altered['audits'][0]['attempts'][0]['execution'].update(mutation)
+            out = evaluation.q_coverage(altered['audits'], run.partition)
+            self.assertEqual(out['unknown_reasons'], {'invalid-execution-evidence': 1})
+            self.assertEqual(out['execution']['observed_groups'], 0)
+            with self.assertRaisesRegex(ValueError, 'invalid-execution-evidence'):
+                data.validate(altered)
+
+    def test_clock_probe_reports_actual_window_instead_of_claiming_payment(self):
+        run = self.runner()
+        pool = SimpleNamespace(engine=ENGINE, identity=ENGINE)
+        # Fix the actual clock's legal alternative selection for this public
+        # micro test. Everything afterwards is the real runner and ledger.
+        with patch.object(games, 'setup', return_value=(run, {})), \
+                patch.object(games, '_alternatives', return_value=[10, 11]):
+            result = games.play(pool, dict(seat=1, against=2, family=run.family, seed=run.seed,
+                                           split=run.partition, salt=run.salt), tasks=['q'],
+                                probes=[0], alternatives=2, source='synthetic')
+        item = result['summary']['probes'][0]
+        self.assertEqual((item['trigger'], item['status'], item['execution']['paid_variants']),
+                         ('clock', 'branched', 1))
+        ds = self.build(run, result['inputs']['q'][0])
+        self.assertEqual(evaluation.q_coverage(ds['audits'], run.partition)['execution']
+                         ['production_no_payment_difference_groups'], 1)
+        self.assertEqual(data.validate(ds)['samples'], 2)
+        a = ds['audits'][0]
+        chunk = dict({k: a[k] for k in ('match', 'family', 'seed')}, groups=1,
+                     stats=data.validate(ds), audits=ds['audits'])
+        summary = result['summary']
+        loop_support._check_endings([chunk], {summary['match']: summary}, run.partition,
+                                    run.salt, max(a['legal'])+1)
+        changed = deepcopy(summary)
+        changed['probes'][0]['execution']['paid_variants'] = 2
+        with self.assertRaisesRegex(ValueError, 'execution differs from its recorded probe'):
+            loop_support._check_endings([chunk], {summary['match']: changed}, run.partition,
+                                        run.salt, max(a['legal'])+1)
 
 
 class SupportCoverageTests(unittest.TestCase):

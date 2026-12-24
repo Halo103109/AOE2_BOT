@@ -4,12 +4,87 @@ from __future__ import annotations
 from collections import defaultdict
 from statistics import fmean
 
-from .actions import LINES
+from .actions import ACTIONS, LINES
 from .protocol import OUTCOMES, digest, fingerprint, require
 from .rewards import bounds, terminal
 from .splits import PARTITIONS, RESERVED_SEEDS, partition
 
 ATTEMPT = ('action', 'target', 'match', 'final', 'order_digest', 'stop')
+EXECUTION = 'ab.loop.q-execution.v1'
+
+
+def _production(action):
+    # The stable action schema uses production × posture; opt-in extra
+    # positions are explicit train/research/combined production actions.
+    return action >= len(ACTIONS) or ACTIONS[action][0] != 'base'
+
+
+def _execution(child, seat, start, rowmark, jobmark, action, complete):
+    """Actual first-intervention-window receipts; only the referee sees them."""
+    accepted, submitted = [], 0
+    for row in child.ledger.rows[rowmark:]:
+        if row['seat'] != seat:
+            continue
+        for order, receipt in zip(row['issued'], row['receipts'], strict=True):
+            submitted += 1
+            if receipt['accepted']:
+                accepted.append([row['tick']-start, order])
+    paid, lines, trace = [], [], []
+    for job in child.ledger.jobs[jobmark:]:
+        if job['owner'] != seat or job['paid'] is None:
+            continue
+        # Ledger only attributes train/research debit events. Do not claim
+        # prices for buildings, trade, repairs or other unsupported payments.
+        entry = [job['tick']-start, job['paid']-start, job['actor'],
+                 job['verb'], job['item'], job['cost']]
+        paid.append(entry)
+        if job['verb'] == 'train' and job['item'] in LINES:
+            lines.append(entry)
+            trace.append([job['tick']-start, job['paid']-start, job['item'], job['actor']])
+    return (dict(schema=EXECUTION, stop=child.session.tick, complete=complete,
+                 production=_production(action), submitted=submitted, accepted=len(accepted),
+                 rejected=submitted-len(accepted), accepted_digest=digest(sorted(accepted, key=digest)),
+                 paid=len(paid), paid_digest=digest(sorted(paid, key=digest)),
+                 line_paid=len(lines), line_paid_digest=digest(sorted(lines, key=digest))),
+            sorted(trace, key=digest))
+
+
+def valid_execution(row, tick):
+    if not isinstance(row, dict) or type(tick) is not int or type(row.get('stop')) is not int:
+        return False
+    e = row.get('execution')
+    keys = ('submitted', 'accepted', 'rejected', 'paid', 'line_paid')
+    return (isinstance(e, dict) and set(e) == {'schema', 'stop', 'complete', 'production',
+                                             'accepted_digest', 'paid_digest', 'line_paid_digest', *keys}
+            and e['schema'] == EXECUTION and type(e['stop']) is int and tick < e['stop'] <= row['stop']
+            and type(e['complete']) is bool and type(e['production']) is bool
+            and (e['complete'] or (e['stop'] == row['stop'] and row.get('target') == 'unresolved'))
+            and type(row['action']) is int and row['action'] >= 0
+            and e['production'] == _production(row['action'])
+            and all(type(e[k]) is int and e[k] >= 0 for k in keys)
+            and e['accepted']+e['rejected'] == e['submitted']
+            and e['line_paid'] <= e['paid'] <= e['accepted']
+            and all(fingerprint(e[k+'_digest']) and (e[k] == 0) == (e[k+'_digest'] == digest([]))
+                    for k in ('accepted', 'paid', 'line_paid')))
+
+
+def execution_group(attempts, tick):
+    """Comparability of recorded receipts, never a terminal/label decision."""
+    if not attempts or not all(valid_execution(r, tick) and r['execution']['complete'] for r in attempts):
+        return dict(status='unknown')
+    rows = [r['execution'] for r in attempts]
+    return dict(status='complete', production=any(r['production'] for r in rows),
+                **{k+'_variants': len({r[k+'_digest'] for r in rows})
+                   for k in ('accepted', 'paid', 'line_paid')})
+
+
+def attempt_record(r):
+    # Legacy evidence lacks execution entirely. Its outcome claims remain
+    # independently checkable, but execution diagnostics are unknown.
+    out = {k: r[k] for k in ATTEMPT}
+    if 'execution' in r:
+        out['execution'] = r['execution']
+    return out
 
 
 def production_effect(runner, seat, choices):
@@ -19,20 +94,20 @@ def production_effect(runner, seat, choices):
     contact without any variation in paid production cannot supervise a
     production contrast. Keep its receipt even when no continuation is run.
     """
-    start, trace = runner.session.tick, []
+    start, trace, signatures = runner.session.tick, [], []
     for index in choices:
         child = runner.fork()
-        first = len(child.ledger.jobs)
+        rows, jobs = len(child.ledger.rows), len(child.ledger.jobs)
         child.step({seat: index})
         while (not child.session.done and seat in child.session.active
                and child.session.tick < child.next_tick[seat]):
             child.step()
-        paid = [[j['tick']-start, j['paid']-start, j['item'], j['actor']]
-                for j in child.ledger.jobs[first:] if j['owner'] == seat and j['tick'] >= start
-                and j['verb'] == 'train' and j['item'] in LINES and j['paid'] is not None]
-        trace.append(dict(action=index, paid=paid, stop=child.session.tick))
+        effect, paid = _execution(child, seat, start, rows, jobs, index, True)
+        signatures.append(effect['line_paid_digest'])
+        trace.append(dict(action=index, paid=paid, paid_digest=effect['line_paid_digest'],
+                          stop=child.session.tick))
         del child
-    variants = len({digest(x['paid']) for x in trace})
+    variants = len(set(signatures))
     return dict(variants=variants, choices=trace)
 
 
@@ -54,14 +129,22 @@ def intervene(runner, seat, choices, *, until=None):
     for k in choices:
         child = runner.fork()
         start = len(child.decisions)
+        rowmark, jobmark = len(child.ledger.rows), len(child.ledger.jobs)
+        execution = None
         while not child.session.done and (until is None or child.session.tick < until):
             ticks = None if until is None else min(child.session.interval_ticks, until-child.session.tick)
             child.step({seat: k} if child.session.tick == now else {}, ticks=ticks)
+            if execution is None:
+                complete = (child.session.done or seat not in child.session.active
+                            or child.session.tick >= child.next_tick[seat])
+                if complete or (until is not None and child.session.tick >= until):
+                    execution, _ = _execution(child, seat, now, rowmark, jobmark, k, complete)
         first = next(d for d in child.decisions[start:] if d['seat'] == seat)
         require(first['x'] == preview['x'] and first['state'] == preview['state']
                 and first['mask'] == mask and first['action'] == k
                 and first['forced'], 'intervention mismatch')
         label = child.label(seat) if child.session.done else 'unresolved'
+        require(execution is not None, 'missing intervention receipt window')
         rows.append(dict(start=initial, tick=now, seat=seat, family=runner.family, seed=runner.seed,
                          parent=runner.branch, match=child.branch,
                          source='sim-branch' if runner.source == 'sim' else runner.source,
@@ -69,7 +152,8 @@ def intervene(runner, seat, choices, *, until=None):
                          x=preview['x'], state=preview['state'], mask=mask, stop=child.session.tick,
                          decision=first['id'], expert=preview['expert'], suggested=preview['suggested'],
                          continuation=digest(runner._header()),
-                         order_digest=digest([first['issued'], first['mandate']]), final=child.session.checksum))
+                         order_digest=digest([first['issued'], first['mandate']]), final=child.session.checksum,
+                         execution=execution))
     require(initial == runner.snapshot()['sha256'], 'parent mutated')
     return rows
 
@@ -117,6 +201,8 @@ def audit_gap(a, *, split=None, salt=None):
         return 'no-terminal-evidence'
     if not all(valid_attempt(a, t) for t in trials):
         return 'invalid-attempt'
+    if any('execution' in t and not valid_execution(t, a['tick']) for t in trials):
+        return 'invalid-execution-evidence'
     if not (all(t['action'] in legal for t in trials)
             and len({t['action'] for t in trials}) == len({t['order_digest'] for t in trials}) == len(trials)
             and a.get('censored') is any(t['target'] == 'unresolved' for t in trials)):
@@ -139,7 +225,8 @@ def audit_claims(a, *, split=None, salt=None):
     """
     if not audit_identity(a, split=split, salt=salt) or not isinstance(a.get('attempts'), list):
         return []
-    return [dict(t, **{k: a[k] for k in ('start', 'seat', 'family', 'seed', 'split')})
+    return [dict(t, parent=a['match'], tick=a['tick'],
+                 **{k: a[k] for k in ('start', 'seat', 'family', 'seed', 'split')})
             for t in a['attempts'] if valid_attempt(a, t)]
 
 
@@ -147,11 +234,23 @@ def intervention_audit(batch, report):
     first = batch[0]
     audit = {k: first[k] for k in ('source', 'family', 'split', 'seed', 'tick', 'continuation')}
     audit.update(match=first['parent'], legal=[k for k, ok in enumerate(first['mask']) if ok])
-    return dict(audit, **report, count=len(batch), attempts=[{k: r[k] for k in ATTEMPT} for r in batch])
+    return dict(audit, **report, count=len(batch), attempts=[attempt_record(r) for r in batch])
+
+
+def intervention_conflicts(points):
+    """One deterministic parent/decision clock/seat cannot be two starts."""
+    groups = defaultdict(list)
+    for t in points:
+        if (isinstance(t, dict) and fingerprint(t.get('parent')) and fingerprint(t.get('start'))
+                and type(t.get('tick')) is int and t['tick'] >= 0
+                and type(t.get('seat')) is int and t['seat'] > 0):
+            groups[t['parent'], t['tick'], t['seat']].append(t)
+    return [('different-start-for-one-intervention', digest(key), batch)
+            for key, batch in groups.items() if len({t['start'] for t in batch}) > 1]
 
 
 def conflicts(trials):
-    """Contradictory endings of one recording, as (reason, checksum, members).
+    """Contradictory evidence as (reason, identity digest, members).
 
     Session.checksum covers the opening and every frame, so equal checksums are
     the same finished session. It has one stop, one ending per seat and one kind
@@ -160,12 +259,20 @@ def conflicts(trials):
     be two independent families/partitions. Order digests and outcome labels
     alone do NOT establish a recording alias. A None stop is not compared.
     """
-    sessions = defaultdict(list)
+    sessions, matches = defaultdict(list), defaultdict(list)
+    points = []
     for t in trials:
         if (isinstance(t, dict) and fingerprint(t.get('final')) and type(t.get('seat')) is int
                 and t['seat'] > 0 and t.get('target') in OUTCOMES
                 and (t.get('stop') is None or type(t['stop']) is int and t['stop'] > 0)):
             sessions[t['final']].append(t)
+            # The branch identity is bound to its real parent, clock, seat
+            # and action, not merely an arbitrary match-shaped digest.
+            if (fingerprint(t.get('parent')) and type(t.get('tick')) is int and t['tick'] >= 0
+                    and type(t.get('action')) is int and t['action'] >= 0
+                    and t.get('match') == digest([t['parent'], t['tick'], [(t['seat'], t['action'])]])):
+                matches[t['match'], t['seat']].append(t)
+                points.append(t)
     found = []
     for final, batch in sessions.items():
         seats = defaultdict(set)
@@ -183,6 +290,13 @@ def conflicts(trials):
                    and type(t.get('seed')) is int and t['seed'] >= 0 and t.get('split') in PARTITIONS}
         if len(origins) > 1:
             found.append(('different-opening-for-one-recording', final, batch))
+    for (match, seat), batch in matches.items():
+        for field, reason in (('target', 'different-result-for-one-branch'),
+                              ('final', 'different-final-for-one-branch'),
+                              ('stop', 'different-stop-for-one-branch')):
+            if len({t[field] for t in batch if t.get(field) is not None}) > 1:
+                found.append((reason, match, batch))
+    found.extend(intervention_conflicts(points))
     return found
 
 

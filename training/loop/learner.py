@@ -197,6 +197,63 @@ def prepare(data, settings, initial=None):
     return counts
 
 
+def _fresh_start(data, settings, rows, factory):
+    """Identical deterministic initialization for fitting and read-only verification."""
+    args = [vocabulary(rows)] if factory is Structured else []
+    fresh = factory(settings.width, *args, seed=settings.seed)
+    if data['task'] == 'clone':
+        # No artificial advantage variance from a randomly initialized
+        # critic. For the first full-return update the baseline is zero.
+        with torch.no_grad():
+            layer = fresh.actor.baseline if factory is Structured else fresh.actor[-1]
+            layer.weight[-1].zero_()
+            layer.bias[-1].zero_()
+    return fresh.export(data['reference'])
+
+
+def _resume_identity(data, settings, rows, plan, counts, start, phases, temperature, offset, resume):
+    """The ordinary fit resume checks, with no optimizer or update step."""
+    task = data['task']
+    require(resume['plan'] == plan and resume['counts'] == counts, 'different fit protocol')
+    begin = resume['epoch']
+    updates = resume['updates']
+    curve = deepcopy(resume['curve'])
+    require(type(begin) is int and 0 < begin <= settings.epochs and len(curve) == begin
+            and updates == offset+begin*((len(rows)+settings.batch-1)//settings.batch)
+            and resume['model']['reference'] == data['reference']
+            and resume['model']['width'] == settings.width and resume['model']['temperature'] == temperature
+            and resume['model']['phases'] == sorted(phases), 'invalid continuation')
+    validate(resume['model'])
+    for k, value in start['tensors'].items():
+        if not k.startswith(PART[task]+'.'):
+            require(value == resume['model']['tensors'][k], 'unrelated weights changed')
+    return begin, updates, curve
+
+
+def verify_completed_clone(data, settings, final, resume, source):
+    """Authenticate an existing completed clone without fitting or writing.
+
+    The normal fit would validate the latest resume against a deterministic
+    start and would publish that exact checkpoint as final and then model.
+    A published gate must satisfy the same identity checks, never invoke
+    fitting to fill in missing evidence. Clone cannot stop early on PPO KL.
+    """
+    require(data['task'] == 'clone' and isinstance(final, dict) and isinstance(resume, dict),
+            'invalid published clone fit record')
+    require(digest(final) == digest(resume), 'mismatched immutable final checkpoint')
+    require(digest(final['model']) == digest(source), 'mismatched published final model')
+    counts = prepare(data, settings)
+    plan = protocol(data, settings, None)
+    factory = Structured if settings.architecture == 'structured' else Networks
+    rows = data['rows']
+    start = _fresh_start(data, settings, rows, factory)
+    phases = set(start['phases']) | {'clone'}
+    begin, _, _ = _resume_identity(data, settings, rows, plan, counts, start, phases,
+                                   start['temperature'], 0, resume)
+    require(begin == settings.epochs and resume.get('finished') is True
+            and resume.get('kl_stop') is False, 'published clone checkpoint not finished')
+
+
 def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=None, offsets=None):
     """Optimize a single phase, yielding a recoverable state after each epoch."""
     counts = prepare(data, settings, initial)
@@ -219,16 +276,7 @@ def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=
     if initial is not None:
         start = initial
     else:
-        args = [vocabulary(rows)] if factory is Structured else []
-        fresh = factory(settings.width, *args, seed=settings.seed)
-        if task == 'clone':
-            # No artificial advantage variance from a randomly initialized
-            # critic. For the first full-return update the baseline is zero.
-            with torch.no_grad():
-                layer = fresh.actor.baseline if factory is Structured else fresh.actor[-1]
-                layer.weight[-1].zero_()
-                layer.bias[-1].zero_()
-        start = fresh.export(data['reference'])
+        start = _fresh_start(data, settings, rows, factory)
     phases = set(start['phases']) | {task}
     temperature = 1. if task == 'value' else start['temperature']
     curve, updates, begin = [], offset, 0
@@ -237,19 +285,8 @@ def fit(data, settings, *, initial=None, previous=None, resume=None, checkpoint=
         _ppo_check(behavior, rows, settings.device, settings.batch, origin=True)
         del behavior
     if resume is not None:
-        require(resume['plan'] == plan and resume['counts'] == counts, 'different fit protocol')
-        begin = resume['epoch']
-        updates = resume['updates']
-        curve = deepcopy(resume['curve'])
-        require(type(begin) is int and 0 < begin <= settings.epochs and len(curve) == begin
-                and updates == offset+begin*((len(rows)+settings.batch-1)//settings.batch)
-                and resume['model']['reference'] == data['reference']
-                and resume['model']['width'] == settings.width and resume['model']['temperature'] == temperature
-                and resume['model']['phases'] == sorted(phases), 'invalid continuation')
-        validate(resume['model'])
-        for k, value in start['tensors'].items():
-            if not k.startswith(PART[task]+'.'):
-                require(value == resume['model']['tensors'][k], 'unrelated weights changed')
+        begin, updates, curve = _resume_identity(data, settings, rows, plan, counts, start,
+                                                  phases, temperature, offset, resume)
         if resume['finished']:
             return resume
         require(begin < settings.epochs, 'resume past final epoch')
