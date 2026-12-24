@@ -7,7 +7,7 @@ import json
 from math import isfinite
 from random import Random
 
-from . import memory, observation
+from . import memory, observation, siege
 from .actions import ACTIONS, ACTIONS_ID, LINES, Menu, fixed, extra_names
 from .protocol import digest, fingerprint, outcome, require, sealed, unseal
 from .splits import RESERVED_SEEDS, partition
@@ -49,7 +49,22 @@ def _controller(seat, config, bindings, native):
         require(model.sha256 == config['sha256'], 'wrong network binding')
     require(native is None or callable(native), 'invalid base policy')
     require(config.get('scope', 'order') in ('order', 'period'), 'invalid production authority')
+    if config.get('siege') is not None:
+        require(kind in ('base', 'fixed', 'network'), 'a siege plan needs a menu controller')
+        native = siege.Stack(native, config['siege'])
     return native, model
+
+
+def _propose(base, view):
+    """The bottom's orders and, only with a siege plan, the facts they rest on."""
+    if isinstance(base, siege.Stack):
+        return base.propose(view)
+    return tuple(base(view)) if base is not None else (), None
+
+
+def _escrow(cfg, note):
+    """One live reservation for the menu of this beat, whether a decision or a refill."""
+    return {} if note is None else dict(hold=note['hold'], enforce=cfg['siege']['escrow'] == 'hold')
 
 
 def _choice(config, model, x, view, menu, counter, seed, state):
@@ -139,37 +154,42 @@ class Runner:
     def _proposal(self, seat, controllers):
         view = self.session.observe(seat)
         base, model = controllers
-        orders = tuple(base(view)) if base is not None else ()
+        orders, note = _propose(base, view)
         cfg = self.players[seat]
         if view.tick < self.next_tick[seat] or cfg['kind'] in ('external', 'hold'):
-            return orders, None
+            return orders, note, None
         menu = Menu(view, self.rules, orders, tactics=cfg.get('tactics', False),
                     reserve=cfg.get('reserve', (0, 0, 0, 0)), extras=cfg.get('extras'),
-                    scope=cfg.get('scope', 'order'))
+                    scope=cfg.get('scope', 'order'), **_escrow(cfg, note))
+        # The policy sees the same amount the menu is checked against.
+        reserve = tuple(cfg.get('reserve', (0,)*4))
+        if note is not None:
+            reserve = tuple(a+b for a, b in zip(reserve, note['hold'].cost, strict=True))
         last, action, counter = self.previous.get(seat, (None, -1, 0))
         feature = observation.frame(view, self.rules, action, last)
         x = observation.history(self.history[seat]+[feature])
         state, instant = sense(view, self.rules, self.session.terrain, menu, series=self.series[seat],
                                feature=feature, previous=action, last_view=self.views.get(seat),
-                               feedback=self._feedback(seat, view), reserve=cfg.get('reserve', (0,)*4),
+                               feedback=self._feedback(seat, view), reserve=reserve,
                                authority=cfg.get('scope', 'order'), period=self.period)
         a, prob, scores = _choice(cfg, model, x, view, menu, counter, self.seed, state)
-        return orders, (menu, feature, x, a, prob, scores, fixed(view, menu), counter, state, instant)
+        return orders, note, (menu, feature, x, a, prob, scores, fixed(view, menu), counter, state, instant)
 
-    def _between(self, k, view, orders):
+    def _between(self, k, view, orders, note=None):
         # With a period mandate, filter subsequent NEW line requests. Never
         # cancel paid production. A one-site mandate has spent its quota on
         # the initial order. A full mandate can reuse newly free sites. Each
         # beat rebuilds the menu from the current view, so payment, reserve,
         # population and prerequisites are never carried over from the decision.
         ident, i, destination = self.leases.get(k, (None, 0, None))
-        waiting = False
+        waiting, menu, index = False, None, None
         prod = (ACTIONS+extra_names(self.players[k].get('extras')))[i][0]
         if self.players[k].get('scope') == 'period' and prod != 'base' and ':' not in prod:
             safe = tuple(o for o in orders if not (o.verb == 'train' and o.item in LINES))
             if prod.endswith('_full'):
                 menu = Menu(view, self.rules, safe, reserve=self.players[k].get('reserve', (0,)*4),
-                            extras=self.players[k].get('extras'), scope='period')
+                            extras=self.players[k].get('extras'), scope='period',
+                            **_escrow(self.players[k], note))
                 index = menu.resolve((prod, 'base'))
                 plan = menu.options[index].orders if index is not None else safe
                 waiting = index is not None and menu.options[index].waiting
@@ -183,11 +203,14 @@ class Runner:
                      overridden=[asdict(o) for o in orders if o not in plan],
                      override_causes=['period-budget' for o in orders if o not in plan],
                      rally=destination if ident else None, issued=[asdict(o) for o in plan])
+        if note is not None:
+            trace['siege'] = siege.trace(self.players[k]['siege'], note, action=index,
+                                         breaches=menu.breaches if menu is not None else ())
         return plan, (ident, view, trace)
 
     def preview(self, seat):
         require(not self.error and seat in self.session.active, 'inactive or failed session')
-        _, decision = self._proposal(seat, deepcopy(self.agents[seat]))
+        *_, decision = self._proposal(seat, deepcopy(self.agents[seat]))
         require(decision is not None, 'not a controllable decision boundary')
         menu, _, x, a, prob, scores, expert, _, state, _ = decision
         return dict(tick=self.session.tick, seat=seat, x=x, state=state, mask=list(menu.mask), suggested=a,
@@ -212,10 +235,10 @@ class Runner:
         else:
             branch = self.branch
         for seat in s.active:
-            base, proposal = self._proposal(seat, controllers[seat])
+            base, note, proposal = self._proposal(seat, controllers[seat])
             if proposal is None:
                 require(seat not in forced, 'intervention outside decision boundary')
-                batch[seat], traces[seat] = self._between(seat, s.observe(seat), base)
+                batch[seat], traces[seat] = self._between(seat, s.observe(seat), base, note)
                 continue
             menu, feature, x, a, p, scores, teacher, counter, state, instant = proposal
             choice = forced.get(seat, a)
@@ -223,6 +246,9 @@ class Runner:
             batch[seat] = selected.orders
             ident = digest([branch, seat, start, counter])
             trace = menu.trace(a, selected, reason)
+            if note is not None:
+                trace['siege'] = siege.trace(self.players[seat]['siege'], note,
+                                             breaches=menu.breaches, action=selected.index)
             traces[seat] = (ident, s.observe(seat), trace)
             pending.append((instant, dict(
                 id=ident, tick=start, hz=s.hz, counter=counter, seat=seat, x=x, state=state, expert=teacher,

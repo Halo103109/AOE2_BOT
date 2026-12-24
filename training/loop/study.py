@@ -7,7 +7,7 @@ import json
 from math import isfinite
 from pathlib import Path
 
-from . import games, league
+from . import games, league, siege
 from .pool import Pool, builtin, entry, name_ok
 from .protocol import digest, require
 from .representation import inventory
@@ -93,8 +93,8 @@ class Study:
         self.entries = builtin() if entries is None else deepcopy(entries)
         opts = p['settings']
         switch = opts.get('screen_probe', False)
-        require(set(opts)-{'extras', 'screen_probe'} == {'period', 'scope', 'tactics', 'reserve', 'economy_s', 'probes',
-                              'alternatives', 'gamma', 'lam'} and type(opts['period']) is int
+        require(set(opts)-{'extras', 'screen_probe', 'siege'} == {'period', 'scope', 'tactics', 'reserve', 'economy_s',
+                              'probes', 'alternatives', 'gamma', 'lam'} and type(opts['period']) is int
                 and opts['period'] > 0 and type(opts['economy_s']) is int and opts['economy_s'] > 0
                 and opts['scope'] in ('order', 'period') and type(opts['tactics']) is bool
                 and len(opts['reserve']) == 4 and all(type(v) is int and v >= 0 for v in opts['reserve'])
@@ -114,6 +114,9 @@ class Study:
         if opts.get('extras'):
             require(learn['architecture'] == 'structured', 'extra menu needs variable-size output')
             self.authority['extras'] = opts['extras']
+        if 'siege' in opts:
+            self.authority['siege'] = siege.settings(opts['siege'])
+            require(self.authority['siege'] is not None, 'empty siege plan')
         require(p['teach'] != 'base' and self.entries[p['teach']]['origin'] in ('visible-rule', 'checkpoint'),
                 'need an identified menu demonstrator')
         base = self.entries['base']
