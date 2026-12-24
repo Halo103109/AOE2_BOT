@@ -26,7 +26,7 @@ from training.loop import archive
 from training.loop.protocol import digest, encode, load, save, sealed
 from training.referee_data import collection, joint, package, pilot, registry as studies, replay, schema, sealed_host, tasks
 from training.referee_data.sealed_host import qa
-from training.referee_value import store, study as referee
+from training.referee_value import contract, readiness, store, study as referee
 
 ROOT = Path(__file__).resolve().parents[1]
 FAMILIES, GAMES = 2, 4
@@ -310,18 +310,11 @@ class FormalTests(HostCase):
         collection.sealed_request(self.home, self.plan, json.loads((self.root/'map.json').read_bytes()), self.registry.id)
 
 
-class PublishedTests(HostCase):
-    """Two finished model studies over one collection and one schedule. Only the numbers in their files are invented."""
-    def setUp(self):
-        super().setUp()
-        self.formal()
-        self.a, self.b = self.published((0, 1, 2)), self.published((7,))
-        self.assertNotEqual(self.a.id, self.b.id)
-        self.assertEqual(self.a.proof, self.b.proof)
-
-    def published(self, seeds):
+class Published(HostCase):
+    """Finished model studies. Only the numbers in their files are invented."""
+    def published(self, seeds, folder='out'):
         """The files that calibrate and compare leave behind, read back by the real Study._selection."""
-        run = self.opened(seeds=seeds)
+        run = self.opened(seeds=seeds, folder=folder)
         del run._selection
         bound = run.binding(run.training()[0])
         for (architecture, view), seed in ((v, s) for v in referee.VARIANTS for s in seeds):
@@ -355,6 +348,16 @@ class PublishedTests(HostCase):
         for act in acts:
             self.refuse(reason, act)
             self.assertEqual(self.tree(self.registry.root), before)
+
+
+class PublishedTests(Published):
+    """Two finished model studies over one collection and one schedule."""
+    def setUp(self):
+        super().setUp()
+        self.formal()
+        self.a, self.b = self.published((0, 1, 2)), self.published((7,))
+        self.assertNotEqual(self.a.id, self.b.id)
+        self.assertEqual(self.a.proof, self.b.proof)
 
     def test_only_the_permitted_selection_may_spend_what_its_host_recorded(self):
         a, b, invented = self.a, self.b, self.request()
@@ -466,6 +469,95 @@ class PublishedTests(HostCase):
         self.refuse('sealed_games_already_authorized', lambda: self.approve(self.a))
         self.refuse('no_recording_permit', lambda: self.b.authorize(self.root/'request.json'))
         self.assertEqual(self.tree(self.registry.root), before)
+
+
+class VersionTests(Published):
+    """A package of an earlier exporter, its re-export by this code, and what each of them may start."""
+    REASON = 'open_package_of_another_version/producer: another version of the exporter wrote this package. Collect the same'
+
+    def setUp(self):
+        super().setUp()
+        now = package.producer()
+        self.maker = dict(now, files=dict(now['files'], **{'registry.py': '0'*64}))
+        with patch.object(package, 'producer', lambda: self.maker):
+            self.first = self.collect('old', sealed_schedule=self.plan)
+        self.before = self.tree(self.root/'old')
+        self.old = self.published((0, 1, 2), 'old')
+
+    def unchecked(self):
+        """The host as it was before it compared versions."""
+        return patch.object(referee.Study, 'outdated', lambda run, schedule=None: [])
+
+    def test_an_older_package_is_refused_before_it_reserves_anything(self):
+        self.assertEqual(self.old._selection()['selected'], 'linear-snapshot')     # the selection itself is in order
+        host = self.tree(self.host.root)
+        with self.unchecked():
+            shown = sealed_host.approve(self.home, self.plan, run=self.old, approval='x', **self.places)
+        self.assertEqual(shown['status'], 'APPROVAL_NEEDED')
+        self.refuse_all(self.REASON, *(lambda confirm=c: sealed_host.approve(
+            self.home, self.plan, run=self.old, approval='x', confirm=confirm, **self.places)
+            for c in (None, shown['permit'])))
+        self.assertEqual({p.name for p in self.registry.root.iterdir()}, {studies.HEAD})
+        with self.unchecked():      # what went wrong before: the permit was given and the schedule was gone
+            self.assertEqual(self.approve(self.old)['status'], 'APPROVED')
+        self.assertTrue(self.registry._claim_path('sealed-schedule', digest(self.plan)).is_file())
+        self.refuse_all(self.REASON, lambda: self.record(run=self.old))
+        self.assertEqual((self.engine.played, self.tree(self.host.root)), ([], host))
+
+    def test_an_older_package_is_not_fitted_and_stays_readable(self):
+        report = self.old.describe()['formal']
+        self.assertIn('outdated-package/producer', report['reasons'])
+        versions = report['versions']
+        self.assertEqual((versions['outdated'], versions['producer']['changed']), (['producer'], ['registry.py']))
+        fits = self.tree(self.root/'fits')
+        self.refuse('fit held: ', self.old.fit)
+        self.refuse('Collect the same recordings again', self.old.fit)
+        self.assertEqual(self.tree(self.root/'fits'), fits)
+        found = collection.confirm(self.root/'old', self.home)
+        self.assertEqual((found['holds'], found['proof']), ([], self.first['proof']))
+        self.assertEqual(package.verify(self.root/'old'/'package')['package'], self.first['summary']['package'])
+        self.assertEqual(len(contract.load(self.root/'old'/'package')), self.first['summary']['frames'])
+        self.assertEqual(self.tree(self.root/'old'), self.before)
+
+    def test_only_the_export_by_this_code_reaches_the_final_evaluation(self):
+        again = self.collect('new', sealed_schedule=self.plan)      # the same recordings, schedule and cache folder
+        self.assertEqual((again['budget']['reused'], again['budget']['replayed']), (0, self.first['budget']['replayed']))
+        old, new = (package.manifest(self.root/n/'package') for n in ('old', 'new'))
+        self.assertEqual((old['producer'], new['producer']), (self.maker, package.producer()))
+        self.assertEqual({k for k in new if old[k] != new[k]}, {'producer', 'package'})     # not one row differs
+        self.assertEqual({k for k in again['proof'] if again['proof'][k] != self.first['proof'][k]}, {'collection'})
+        self.assertEqual(self.tree(self.root/'old'), self.before)
+        self.assertEqual(self.collect('more', sealed_schedule=self.plan)['budget']['reused'], self.first['budget']['replayed'])
+        run = self.published((0, 1, 2), 'new')
+        self.assertEqual((run.outdated(), run.outdated(self.plan)), ([], []))
+        self.assertFalse([r for r in run.describe()['formal']['reasons'] if 'outdated' in r])
+        self.refuse_all(self.REASON, lambda: self.approve(self.old))
+        # The refusal reserved nothing, so the matching package takes the ordinary way to its end.
+        self.approve(run)
+        self.assertEqual(self.record(run=run)['status'], 'COMPLETE')
+        raw = collection.sealed_request(self.home, self.plan, sealed_host.mapping(self.home, self.plan, **self.places),
+                                        self.registry.id)
+        request = self.root/'request.json'
+        request.write_bytes(encode(raw))
+        self.refuse_all('permit_of_another_selection', lambda: self.old.authorize(request))
+        receipt = run.authorize(request)
+        body = replay.request(raw, self.root)
+        replay.authorized(body, self.registry.root)
+        stage = package.staging(self.root/'sealed-package')
+        replay._export(body, stage)
+        sealed_package = package.publish(stage, self.root/'sealed-package')
+        m = run._sealed(sealed_package)         # the unchanged check of the final evaluation, by manifest only
+        self.assertEqual(studies.games(m.raw), receipt['games'])
+        self.refuse('sealed package comes from another experiment', lambda: self.old._sealed(sealed_package))
+
+    def test_another_loop_build_is_refused_with_its_own_advice(self):
+        self.collect('new', sealed_schedule=self.plan)
+        run = self.published((0, 1, 2), 'new')
+        with patch.object(readiness, 'build', lambda profile: digest('changed loop')):
+            self.refuse_all('open_package_of_another_version/engine: the games were played by another build',
+                            lambda: self.approve(run))
+            self.refuse('plan a new study', run.fit)
+        self.assertEqual(self.approve(run)['status'], 'APPROVED')
 
 
 STAND_IN = '''
@@ -693,6 +785,12 @@ class BoundaryTests(unittest.TestCase):
         self.assertNotIn(folder, {p.parent for f in ('referee_data', 'referee_value')
                                   for p in (ROOT/'training'/f).glob('*.py')})
         self.assertEqual(len(store.code_id()), 64)
+
+    def test_the_build_of_this_checkout_is_known_without_the_simulator(self):
+        self.assertEqual(readiness.build(schema.V2), schema.V2.build)
+        self.assertNotEqual(readiness.build(schema.V1), schema.V2.build)
+        with patch.object(readiness.siege, 'micro_id', lambda: '0'*64):
+            self.assertNotEqual(readiness.build(schema.V2), schema.V2.build)
 
     def test_the_host_neither_trains_nor_authorizes(self):
         for path in (ROOT/'training/referee_data/sealed_host').glob('*.py'):

@@ -210,6 +210,10 @@ def _selected(s, run):
         return dict(study=mark, selection=mark, selected='rehearsal', package=mark,
                     proof=dict(study=s.frozen.id, collection=mark, schedule=s.id))
     need(not s.rehearsal and not run.manifest.synthetic, 'formal_selection_needs_a_formal_plan', 'BLOCKED')
+    # The final evaluation takes sealed games only under the identity of the open package. A permit cannot be
+    # taken back, so a package that this code could never match is refused before one is even shown.
+    old = run.outdated(s.plan)
+    need(not old, f'open_package_of_another_version/{",".join(old)}: {run.advice(old)}', 'MISMATCH')
     try:
         chosen = run._selection()
     except OSError as exc:

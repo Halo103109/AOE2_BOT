@@ -129,6 +129,24 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 - 合并时每次只读入一局的帧。标签、事件和清单全部留在内存，数量很小。
 - 报告中的 `budget` 给出重放与复用局数、缓存和包的大小、最大单局、剩余磁盘和工作进程的内存峰值。`--max-cache-mb` 在下一批开始前检查，超过即停，可继续。
 
+### 代码更新后重新导出
+
+包的 `producer` 是 `training/referee_data/*.py` 的内容摘要。这些文件改动后，旧包仍可读取、`verify` 和 `confirm`，编号和证明不变，但**不能再用于新的正式拟合或录制许可**，因为以后导出的封存包会带新的 `producer`，两者配不上。用当前代码从同一批原始录制再采集一次：
+
+```sh
+python tools/referee_export.py collect $STUDY --engine ../AOE2_sim-evidence --cache runs/g-cache \
+    --sealed-schedule runs/g-sealed.json --output runs/g-collection-new
+python tools/referee_export.py confirm runs/g-collection-new --study $STUDY
+python -m tools.referee_value inspect runs/g-collection-new/package --collection runs/g-collection-new --sources $STUDY
+```
+
+- **录制不用重打，日程文件不变。** 输出必须是新目录，旧采集原样保留。
+- 可以沿用同一个缓存目录。缓存名含导出代码的摘要，旧条目不会复用也不会改动，首次会全部重放一遍。
+- 数据行没有变化时，新旧包的三个数据文件相同，只有 `producer` 和包编号不同，`proof` 中的 `collection` 随之改变。
+- 模型须用新包重新拟合。不要手工改写旧包的 `producer`。
+- `training/loop` 改动后此法无效，严格重放会报 `original_engine_required`。
+- 日程若已被旧包的许可占用，工具不会收回，须由人决定后续处理。
+
 ### G 自己的封存日程
 
 原 π/V/Q 的 `test` 用的是未见对手，G 对没学过的控制器一律拒答，所以两者不能共用。

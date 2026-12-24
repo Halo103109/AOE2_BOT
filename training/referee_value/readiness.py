@@ -3,17 +3,24 @@
 `holds` of a study says whether a fit could run at all. This adds what a planned study needs before
 its first update: the complete frozen schedule, enough answered openings in every open split, and
 sealed openings chosen in advance. It changes no threshold, weight or selection.
+
+The sealed games will be exported by the code that runs then, and the final evaluation accepts them only
+under the very identity of the open package. `outdated` compares the two before anything is fitted or
+reserved. An older package stays readable and keeps its name, it only starts nothing new.
 """
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 
+from training.loop import engines, pool, siege
 from training.loop.protocol import digest, require
-from training.referee_data import collection, tasks
+from training.referee_data import collection, package, schema, tasks
 
-from .contract import HORIZONS, OPEN, SEALED, window
+from . import store
+from .contract import HORIZONS, OPEN, SEALED, SHARED_IDENTITY, window
 
 
 def bind(folder, manifest, sources=None):
@@ -39,6 +46,57 @@ def check_exported(ledger, receipt, matches):
     for m in matches:
         job = rows[task[m['recording']]]['job']
         require((m['family'], m['seed']) == (job['family'], job['seed']), 'sealed game of another task')
+
+
+def build(profile):
+    """The build with which this checkout records and replays on the pinned simulator, named without loading it."""
+    pin = next(p for p in (engines.ORIGINAL, schema.PIN_V2) if p['revision'] == profile.engine['revision'])
+    return digest(dict(sim=pin['build'], loop=pool._tree(Path(pool.__file__).resolve().parent), siege=siege.micro_id()))
+
+
+def current(manifest):
+    """The shared identity that this code would write into a package of the same registered profile."""
+    profile = package.profile_of(manifest.raw)
+    return dict(schema=profile.package, feature_schema=profile.feature_schema, input_schema=schema.INPUT_SCHEMA,
+                feature_names=list(profile.names), grid_channels=list(profile.channels),
+                engine=dict(profile.engine, build=build(profile)), rule=profile.rule, producer=package.producer())
+
+
+def outdated(manifest, schedule=None):
+    """What would keep sealed games of this schedule, made by this code, from matching the open package.
+
+    Names of shared identity fields, and 'schedule' for one of another engine build or salt. Empty means they
+    can match. Reads the manifest and this checkout only. The final evaluation still compares everything itself.
+    """
+    made, now = manifest.identity(), current(manifest)
+    out = [k for k in SHARED_IDENTITY if digest(made[k]) != digest(now[k])]
+    if schedule is not None and (schedule['engine'], schedule['salt']) != (made['engine']['build'], manifest.salt):
+        out.append('schedule')
+    return out
+
+
+def advice(fields):
+    """What a person can do about the fields that `outdated` names, or None."""
+    if not fields:
+        return None
+    if 'engine' in fields:      # another export would not help, the strict replay refuses these recordings
+        return ('the games were played by another build of training/loop, which this code can neither replay nor '
+                'record. Use the checkout of that build, or plan a new study')
+    if fields == ['schedule']:
+        return 'name the sealed schedule that was frozen for this very study'
+    return ('another version of the exporter wrote this package. Collect the same recordings again with this code '
+            '(referee_export.py collect, new output folder) and fit that package')
+
+
+def _versions(run):
+    """Which code made the package and which code runs now, by digest."""
+    made, now = run.manifest.identity(), current(run.manifest)
+    old, new = made['producer']['files'], now['producer']['files']
+    found = run.outdated()
+    return dict(outdated=found, advice=advice(found), model=store.code_id(),
+                producer=dict(package=digest(made['producer']), current=digest(now['producer']),
+                              changed=sorted(k for k in {*old, *new} if old.get(k) != new.get(k))),
+                build=dict(package=made['engine']['build'], current=now['engine']['build']))
 
 
 def _windows(run):
@@ -89,6 +147,8 @@ def reasons(run, report):
     out = {*report['holds'], *(r for g in _gates(run, report).values() for r in g['reasons'])}
     if run.manifest.synthetic:
         out.add('synthetic-data')
+    else:
+        out |= {f'outdated-package/{k}' for k in run.outdated()}
     if run.collection is None:
         return sorted(out | {'no-collection-proof'})
     out |= {f'collection/{h}' for h in run.collection['holds']}
@@ -105,7 +165,8 @@ def describe(run, report):
     why, ledger = reasons(run, report), run.collection
     plan = ledger and ledger['sealed_schedule']
     return dict(
-        ready=not why, reasons=why, gates=_gates(run, report), policies=_policies(run, run.training()[1]),
+        ready=not why, reasons=why, versions=None if run.manifest.synthetic else _versions(run),
+        gates=_gates(run, report), policies=_policies(run, run.training()[1]),
         history_openings=_windows(run),
         schedule=ledger and dict(study=ledger['study'], complete=not ledger['holds'], partitions=ledger['counts']),
         sealed=plan and {k: plan[k] for k in ('role', 'games', 'controllers', 'diagnostic')} | dict(

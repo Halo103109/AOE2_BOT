@@ -95,6 +95,12 @@ class Study:
         self._registry = registry
         self._data = self._train = self._bound = None
 
+    def outdated(self, schedule=None):
+        """Why sealed games made by this code could never match this package. See readiness.outdated."""
+        return readiness.outdated(self.manifest, schedule or (self.collection and self.collection['sealed_schedule']))
+
+    advice = staticmethod(readiness.advice)     # for the host, which imports no model code
+
     def data(self):
         """Usable frames of the three open splits, unresolved games included."""
         if self._data is None:
@@ -186,7 +192,8 @@ class Study:
         train, spec, reasons = self.prepare()
         if not self.manifest.synthetic:
             reasons = self.describe()['formal']['reasons']
-        require(not reasons, 'fit held: '+', '.join(reasons))
+        hint = None if self.manifest.synthetic else readiness.advice(self.outdated())
+        require(not reasons, 'fit held: '+', '.join(reasons)+(f'. {hint}' if hint else ''))
         from .learner import fit
         store.write(self.root/'plan.json.gz', dict(plan=self.plan, package=self.manifest.id, code=store.code_id(),
                                                     proof=self.proof))

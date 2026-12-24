@@ -119,7 +119,10 @@ python -m tools.referee_value predict PACKAGE --collection COLLECTION --plan PLA
 | --- | --- |
 | `no-collection-proof`、`collection/…` | 没有给出采集目录，或冻结赛程不完整。`collection/sources-not-read` 表示没有重读录制文件 |
 | `too-few-supported-openings/dev` 等 | 任一开放分区的有效开局族、作答比例或未决率不达标。dev 和 calibration 的缺口在这里不再只是警告 |
+| `outdated-package/producer`、`outdated-package/engine` 等 | 当前代码以后导出的封存包不可能与这个开放包配套。`fit` 的提示会说明该[重新导出](referee-export-v1.md#代码更新后重新导出)还是换用原代码，各字段见[宿主文档](referee-sealed-host.md#开放包须与当前代码配套) |
 | `no-frozen-sealed-schedule`、`too-few-planned-openings/test` | 没有预先冻结 G 的封存日程，或族数不够 |
+
+`formal.versions` 列出包与当前代码的 producer 摘要、改动过的文件、两边的 build，以及模型代码摘要。旧包仍可 `inspect`，只是不能开始新的正式拟合。
 
 报告还列出每个分区的门槛与实际值、已知和未知控制器各涉及多少开局族、各历史窗口被多少开局族观察到、赛程各状态的局数，以及 π/V/Q 各头按自己的门槛是否够数。**G 与 π/V/Q 的资格互不替代。** 报告不含评分或胜率。门槛数值没有改动，合成数据不受此限制，也永远不会是正式数据。
 
