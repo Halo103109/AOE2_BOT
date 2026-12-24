@@ -12,8 +12,9 @@ the ordinary reference archive under the ordinary keys. A partition gets its res
 datasets only when every one of its games exists.
 
 A failed game keeps its record and its place in the denominator. It is tried again only with
---retry-failed. replay plays recorded games again from their own tape and compares the ending,
-with --branches also every Q fork. report needs no simulator and changes nothing.
+--retry-failed. replay plays recorded games again from their own tape and compares every step, the
+ending, both accounts and the seat rows, with --branches also every Q fork. report needs no
+simulator and changes nothing.
 
 A plan with this purpose cannot fit, qualify or open a test, whatever the report says.
 """
@@ -25,9 +26,9 @@ from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
 
-from training.loop import archive, comparison, games
+from training.loop import archive, games, proof
 from training.loop.__main__ import data_root, emit
-from training.loop.branches import attempt_record, intervene
+from training.loop.branches import attempt_record
 from training.loop.experiment import Experiment
 from training.loop.pool import build_id
 from training.loop.protocol import NATURAL, digest, recorded, require
@@ -162,21 +163,10 @@ def replay(run, upto, *, branches=False):
         path = run.home/'pilot'/('replayed-forks' if branches else 'replayed')/f'{digest(job)}.json.gz'
         if s is None or path.exists():
             continue
-        root = run.home/'reference'/job['split']
-        again = archive.restore_at(root, pool, s)
-        turn = again.session.turn
-        require([turn.status, list(turn.winners), again.ending, again.session.time]
-                == [s['status'], s['winners'], s['ending'], s['seconds']], 'the replay ended differently')
-        forks = 0
-        for p in s['probes'] if branches else ():
-            if p['status'] == 'branched':
-                parent = archive.restore_at(root, pool, s, branch=p['start'])
-                batch = intervene(parent, job['seat'], p['choices'])
-                require(digest([attempt_record(r) for r in batch]) == p['attempts']
-                        and comparison.compare(batch) == p['comparison'], 'a replayed fork ended differently')
-                forks += 1
-        archive.write(path, dict(summary=digest(s), ending=s['ending'], forks=forks))
-        emit(dict(stage='replayed', job=digest(job), ending=s['ending'], forks=forks))
+        found = proof.prove(run.home/'reference'/job['split'], pool, s, branches=branches,
+                            options=proof.planned_options(run, job['split']))
+        archive.write(path, found)
+        emit(dict(stage='replayed', job=digest(job), **{k: found[k] for k in ('ending', 'probes', 'forks')}))
     return report(run.home)
 
 

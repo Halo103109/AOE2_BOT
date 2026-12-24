@@ -17,7 +17,8 @@ from training.loop.splits import partition
 
 PROJECT = Path(__file__).resolve().parents[1]
 PLANS = PROJECT/'experiments/learning'
-PLAN = PLANS/'reference-pilot-v1.json'
+# v1 belongs to its original producer (tools/loop_source_replay.py), v2 to the current code.
+PLAN, OLD = PLANS/'reference-pilot-v2.json', PLANS/'reference-pilot-v1.json'
 _spec = spec_from_file_location('loop_reference_pilot', PROJECT/'tools'/'loop_reference_pilot.py')
 tool = module_from_spec(_spec)
 _spec.loader.exec_module(tool)
@@ -33,7 +34,12 @@ def seeds_of(plan):
 
 class PlanTests(unittest.TestCase):
     def test_schedule_is_sixty_four_games_on_openings_of_their_own(self):
-        plan = json.loads(PLAN.read_bytes())
+        for path in (PLAN, OLD):
+            with self.subTest(path.name):
+                self.check(path)
+
+    def check(self, chosen):
+        plan = json.loads(chosen.read_bytes())
         openings = study.assignments(plan)
         jobs = tool._jobs(dict(plan=plan, openings=openings))
         self.assertEqual([sum(j['split'] == s for j in jobs) for s in tool.SPLITS], [32, 16, 16])
@@ -45,9 +51,9 @@ class PlanTests(unittest.TestCase):
         mine, others = seeds_of(plan), {}
         for path in sorted(PLANS.glob('*.json')):
             other = json.loads(path.read_bytes())
-            if path != PLAN and other['schema'].startswith(('ab.loop.study.', 'ab.loop.siege-course.')):
+            if path != chosen and other['schema'].startswith(('ab.loop.study.', 'ab.loop.siege-course.')):
                 others[path.name] = other
-        self.assertIn('siege-course-v4.json', others)
+        self.assertLessEqual({'siege-course-v4.json', *(p.name for p in (PLAN, OLD) if p != chosen)}, set(others))
         for name, other in others.items():
             with self.subTest(name):
                 self.assertTrue(mine.isdisjoint(seeds_of(other)))
@@ -58,6 +64,8 @@ class PlanTests(unittest.TestCase):
         self.assertEqual({k for k in plan if plan[k] != base.get(k)},
                          {'purpose', 'name', 'salt', 'first_seed', 'families', 'policy'})
         self.assertEqual(plan['purpose'], study.PILOT)
+        old = json.loads(OLD.read_bytes())
+        self.assertEqual({k for k in plan if plan[k] != old.get(k)}, {'name', 'salt', 'first_seed'})
 
 
 @SIM

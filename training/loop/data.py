@@ -11,7 +11,7 @@ from math import isclose, isfinite
 from statistics import fmean
 
 from .actions import ACTIONS_ID
-from . import comparison
+from . import comparison, identity
 from .branches import attempt_record, audit_claims, audit_gap, consistent, intervention_audit, paired_labels
 from .observation import FIELDS, HISTORY
 from .predict import N, STATE, vector
@@ -56,8 +56,9 @@ def episode(run, seat, task, *, behavior=None, imitation='rule', lam=.95, gamma=
     require(rows and all(not r['forced'] and r['counter'] == i and r['match'] == run.match
                          for i, r in enumerate(rows)), 'missing decisions')
     audit = dict(match=run.match, seat=seat, family=run.family, seed=run.seed, split=run.partition,
-                 source=run.source, target=label, ending=run.ending, count=len(rows), continuation=digest(run._header()),
-                 stop=run.session.tick, receipt=run.snapshot()['sha256'], controller=digest(cfg))
+                 source=run.source, target=label, ending=run.ending, count=len(rows),
+                 continuation=identity.match(run._header()), stop=run.session.tick,
+                 receipt=run.snapshot()['sha256'], controller=digest(cfg))
     if task == 'clone':
         require(imitation in ('rule', 'executed'), 'unknown imitation source')
         require(imitation != 'executed' or cfg['kind'] in ('fixed', 'network'),

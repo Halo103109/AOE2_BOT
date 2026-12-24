@@ -146,27 +146,19 @@ def records(directory, summaries):
 
 def restore_at(directory, pool, summary, *, branch=None):
     """Recover a parent at a sampled intervention or the full game from its tape."""
-    from .games import setup
+    from . import proof
     from .runner import Runner
-    d = Path(directory)
-    spec = read(d/'schedule.json.gz')
-    require(spec['pool'] == pool.identity and summary['job'] in spec['jobs'], 'pool or game mismatch')
-    p = spec['settings']
-    run, bindings = setup(pool, summary['job'], sample='ppo' in p.get('tasks', ()),
-                          period=p.get('period', 15), stream=p.get('stream', 0),
-                          rules=p.get('rules'), book=p.get('book'), source=p.get('source', 'sim'))
-    document = read(d/'games'/summary['artifact']/'evidence.json.gz', summary['evidence'])
+    options, document = proof.evidence(directory, pool, summary)
     snapshot = document['snapshot']
-    body = unseal(snapshot)
-    require(digest([document['execution'], document['jobs']]) == body['execution']
-            and body['session'] == summary['hash'] and run.match == summary['match'], 'evidence mismatch')
+    # Named after equal settings, then started from the recorded text of them.
+    run, bindings = proof.reopen(pool, summary['job'], options, snapshot, summary['match'])
     if branch is None:
         result = Runner.restore(snapshot, bindings, engine=pool.engine)
         require(digest(result.decisions) == digest(document['decisions']), 'decision mismatch')
         return result
     probe = next((row for row in document['probes'] if row.get('start') == branch), None)
     require(probe is not None, 'no such branch')
-    for frame in body['tape'][:probe['tape_frames']]:
+    for frame in snapshot['body']['tape'][:probe['tape_frames']]:
         require(not frame['forced'], 'non-natural source')
         run.step(ticks=frame['ticks'])
         require(run.tape[-1] == frame, 'divergent replay')

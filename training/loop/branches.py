@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 from statistics import fmean
 
-from . import comparison
+from . import comparison, identity
 from .actions import ACTIONS, LINES
 from .protocol import OUTCOMES, digest, fingerprint, require
 from .rewards import bounds, terminal
@@ -173,7 +173,7 @@ def intervene(runner, seat, choices, *, until=None):
                          split=runner.partition, action=k, target=label, score=terminal(label),
                          x=preview['x'], state=preview['state'], mask=mask, stop=child.session.tick,
                          decision=first['id'], expert=preview['expert'], suggested=preview['suggested'],
-                         continuation=digest(runner._header()),
+                         continuation=identity.match(runner._header()),
                          order_digest=digest([first['issued'], first['mandate']]), final=child.session.checksum,
                          execution=execution))
     require(initial == runner.snapshot()['sha256'], 'parent mutated')

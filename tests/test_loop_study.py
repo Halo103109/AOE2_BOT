@@ -16,7 +16,7 @@ from training.loop.splits import RESERVED_SEEDS, partition
 
 
 # Studies that name AOE2_sim a4d23fc2 and the castle-push profile.
-LATER_PLANS = ('siege-hold-v2.json', 'reference-pilot-v1.json')
+LATER_PLANS = ('siege-hold-v2.json', 'reference-pilot-v1.json', 'reference-pilot-v2.json')
 
 
 def fixture_plan(book=None):

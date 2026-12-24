@@ -42,7 +42,7 @@ import subprocess
 import sys
 import zlib
 
-from training.loop import archive, games, siege
+from training.loop import archive, games, identity, siege
 from training.loop.actions import ACTIONS
 from training.loop.pool import Pool, build_id, builtin, entry
 from training.loop.protocol import digest, outcome, require, unseal
@@ -324,11 +324,10 @@ def evidence(course, row):
 def recorded(course, row):
     """The sealed snapshot must describe this very job, end state and ledger. Needs no engine."""
     job, end, body = row['job'], row['result'], unseal(row['snapshot'])
-    header = {k: v for k, v in body.items() if k not in ('tape', 'session', 'memory', 'execution', 'branch')}
     spec, pool = json.loads(body['specification']), entries(course)
     names = ['arm-'+a if i == job['seat'] else a for i, a in enumerate(job['actors'], 1)]
     game = dict(job['case']['game'], strategies=[pool[n]['strategy'] for n in names])
-    require(digest(header) == row['match'] == body['branch'] and body['engine'] == row['engine']
+    require(identity.match(identity.header(body)) == row['match'] == body['branch'] and body['engine'] == row['engine']
             and body['session'] == row['hash'] and body['execution'] == digest([row['execution'], row['jobs']]),
             'the recorded game contradicts its own snapshot')
     require([spec['seed'], spec['reverse'], digest(spec['rules']), digest(spec['book']),

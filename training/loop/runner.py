@@ -7,7 +7,7 @@ import json
 from math import isfinite
 from random import Random
 
-from . import comparison, memory, observation, siege
+from . import comparison, identity, memory, observation, siege
 from .actions import ACTIONS, ACTIONS_ID, LINES, Menu, fixed, extra_names
 from .protocol import digest, fingerprint, label, require, sealed, unseal
 from .splits import RESERVED_SEEDS, partition
@@ -15,7 +15,7 @@ from .trace import Ledger
 from .representation import LAGS, SCHEMA_ID
 from .sensors import sense
 
-VERSION = 'ab.loop.runner.v3'
+VERSION = identity.VERSION
 
 
 @dataclass(frozen=True)
@@ -123,10 +123,11 @@ class Runner:
         self.seed = seed
         self.salt, self.family = salt, family
         self.source = source
-        # Preserve map construction order. The outer envelope is canonical JSON.
+        # The engine gives the order of depots and technologies a meaning, so the recording keeps
+        # this very text. The match is named after its values, see identity.
         self.spec = json.dumps(self.session._spec, ensure_ascii=True, allow_nan=False)
         self.engine = engine
-        self.match = digest(self._header())
+        self.match = identity.match(self._header())
         self.branch = self.match
 
     def _header(self):
