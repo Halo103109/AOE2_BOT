@@ -33,11 +33,12 @@ def _scale(x, mask, w):
     return dict(mean=mean.tolist(), std=std.tolist(), low=low.tolist(), high=high.tolist(), seen=seen.tolist())
 
 
-def fit_spec(train, min_category=MIN_CATEGORY):
+def fit_spec(train, exclude=(), min_category=MIN_CATEGORY):
     require(len(train) and bool((train.target >= 0).all()) and {r['split'] for r in train.meta} == {'train'},
             'scaling needs natural training frames only')
     w = weights(train.meta)
     names, channels = train.manifest.names, train.manifest.channels
+    require(set(exclude) <= set(names), 'excluded feature is not in the package')
     seen = dict(shared=defaultdict(set), own=defaultdict(set))
     for r, shared, own in zip(train.meta, train.shared, train.own):
         for group, entries in (('shared', (shared,)), ('own', own)):
@@ -47,10 +48,10 @@ def fit_spec(train, min_category=MIN_CATEGORY):
     vocab = {}
     for group, fields in (('shared', train.fields.shared), ('own', train.fields.own)):
         vocab[group] = [[k, sorted((v for (f, v), fam in seen[group].items()
-                                    if f == k and len(fam) >= min_category), key=lambda v: (str(type(v)), v))]
+                                    if f == k and len(fam) >= min_category))]
                         for k in fields]
     return dict(names=list(names), channels=list(channels),
-                trend=[window(n) is not None for n in names],
+                trend=[window(n) is not None for n in names], excluded=[n in exclude for n in names],
                 grid_trend=[window(n) is not None for n in channels],
                 values=_scale(train.values.astype(float), train.mask, w),
                 grid=_scale(train.grid.astype(float), train.grid_mask, w), vocab=vocab)
@@ -68,7 +69,7 @@ def history_support(spec):
 
 
 def _onehot(entry, vocab):
-    return [float(k in entry and type(entry[k]) is type(v) and entry[k] == v) for k, values in vocab for v in values]
+    return [float(entry.get(k) == v) for k, values in vocab for v in values]
 
 
 def _standard(x, mask, scale, hidden):
@@ -84,15 +85,20 @@ def _standard(x, mask, scale, hidden):
     return np.where(mask > 0, z, 0.).astype(np.float32), mask.astype(np.float32), far
 
 
+def _hidden(spec, view):
+    """Columns this view may not read: (scalars, channels). Excluded ones are hidden from both views."""
+    snapshot = view == 'snapshot'
+    return ([e or t and snapshot for e, t in zip(spec['excluded'], spec['trend'])],
+            [t and snapshot for t in spec['grid_trend']])
+
+
 def encode(spec, examples, view):
     require(view in VIEWS, 'unknown view')
     require(list(examples.manifest.names) == spec['names'] and list(examples.manifest.channels) == spec['channels'],
             'feature list differs from the model')
-    hide = view == 'snapshot'
-    values, mask, _ = _standard(examples.values, examples.mask, spec['values'],
-                                 [t and hide for t in spec['trend']])
-    grid, grid_mask, _ = _standard(examples.grid, examples.grid_mask, spec['grid'],
-                                    [t and hide for t in spec['grid_trend']])
+    hidden = _hidden(spec, view)
+    values, mask, _ = _standard(examples.values, examples.mask, spec['values'], hidden[0])
+    grid, grid_mask, _ = _standard(examples.grid, examples.grid_mask, spec['grid'], hidden[1])
     n = len(examples)
     _, _, s, p = sizes(spec)
     shared = np.array([_onehot(e, spec['vocab']['shared']) for e in examples.shared], np.float32).reshape(n, s)
@@ -105,20 +111,19 @@ def novelty(spec, examples, view):
     """Per frame: context the model cannot read, and observed numbers outside its training range."""
     out = [dict(unsupported=[], unusual=[]) for _ in range(len(examples))]
     for group in ('shared', 'own'):
-        vocab = {k: {(type(v), v) for v in values} for k, values in spec['vocab'][group]}
+        vocab = {k: set(values) for k, values in spec['vocab'][group]}
         for i in range(len(examples)):
             for entry in ((examples.shared[i],) if group == 'shared' else examples.own[i]):
                 for k in vocab:
                     # A field absent throughout training stays absent here too.
-                    if (k in entry or vocab[k]) and (type(entry.get(k)), entry.get(k)) not in vocab[k]:
+                    if (k in entry or vocab[k]) and entry.get(k) not in vocab[k]:
                         out[i]['unsupported'].append(f'{group}.{k}')
-    for x, m, scale, trend, names in (
-            (examples.values, examples.mask, spec['values'], spec['trend'], spec['names']),
-            (examples.grid, examples.grid_mask, spec['grid'], spec['grid_trend'], spec['channels'])):
-        hidden = np.array([t and view == 'snapshot' for t in trend])
+    for x, m, scale, hidden, names in (
+            (examples.values, examples.mask, spec['values'], _hidden(spec, view)[0], spec['names']),
+            (examples.grid, examples.grid_mask, spec['grid'], _hidden(spec, view)[1], spec['channels'])):
         far = _standard(x, m, scale, hidden)[2]
         shape = [1, 1, -1]+[1]*(x.ndim-3)
-        unseen = (m > 0) & ~(np.array(scale['seen']) | hidden).reshape(shape)
+        unseen = (m > 0) & ~(np.array(scale['seen']) | np.array(hidden)).reshape(shape)
         bad = (far | unseen).any(axis=tuple(i for i in range(x.ndim) if i not in (0, 2)))
         for i, j in zip(*np.nonzero(bad)):
             out[i]['unusual'].append(names[j])

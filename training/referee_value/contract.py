@@ -18,8 +18,8 @@ import re
 
 import numpy as np
 
-from training.loop.protocol import digest, fingerprint, require
-from training.loop.splits import PARTITIONS as SPLITS
+from training.loop.protocol import digest, encode, fingerprint, require
+from training.loop.splits import PARTITIONS as SPLITS, partition
 
 from .store import file_sha256
 
@@ -31,12 +31,14 @@ LABELS = NATURAL + ('unresolved', 'invalid')
 SEALED = 'test'
 OPEN = tuple(s for s in SPLITS if s != SEALED)
 VERSIONS = ('engine', 'rule', 'controller', 'producer')
-FILES = ('frames.jsonl.gz', 'labels.jsonl.gz')
+FILES = dict(frames='frames.jsonl.gz', labels='labels.jsonl.gz')
+LAYOUT = ['channel', 'row_y', 'column_x']
 
 # Context categories the model may use. A plan may choose others by name, but
 # identity words stay forbidden wherever they appear.
-SHARED = ('map', 'map_size', 'rules', 'start')
-OWN = ('civ', 'policy', 'policy_version')
+SHARED = ('map.width', 'map.height', 'rules.fingerprint', 'rules.hz', 'rules.limit_s', 'rules.victory',
+          'rules.at_time_limit')
+OWN = ('civ', 'age', 'stock', 'population_cap', 'techs', 'controller.type', 'controller.version')
 FORBIDDEN = frozenset((
     'match', 'family', 'split', 'seed', 'record', 'recording', 'hash', 'sha256', 'digest', 'outcome',
     'winner', 'result', 'reason', 'label', 'perspective', 'terminal', 'future', 'final', 'unresolved',
@@ -90,53 +92,64 @@ class Manifest:
     names: tuple
     channels: tuple
     versions: dict
-    matches: dict       # match_id -> (family, split)
-    recordings: frozenset
+    salt: str
+    matches: dict       # match_id -> its manifest record
+    identities: frozenset
     files: dict
     synthetic: bool
-    ignored: tuple      # undeclared manifest keys, never used
+    ignored: tuple      # manifest keys this reader does not know, never used
 
     def identity(self):
-        """What a model must share with a package before it may read it."""
+        """What a model must share with a package. Controllers are context, checked per frame."""
         return dict(schema=SCHEMA, feature_schema=self.feature_schema, feature_names=list(self.names),
-                    grid_channels=list(self.channels), **self.versions)
+                    grid_channels=list(self.channels),
+                    **{k: self.versions[k] for k in VERSIONS if k != 'controller'})
+
+    def splits(self):
+        return {r['split'] for r in self.matches.values()}
+
+
+UNIQUE = ('match_id', 'recording', 'session', 'world')
 
 
 def parse_manifest(raw):
     m = decode(raw)
     require(isinstance(m, dict) and m.get('schema') == SCHEMA, 'unknown package schema')
-    known = {'schema', 'feature_schema', 'feature_names', 'grid_size', 'grid_channels', *VERSIONS,
-             'records', 'files', 'families', 'synthetic'}
-    missing = known - {'synthetic'} - set(m)
+    known = {'schema', 'feature_schema', 'feature_names', 'windows_s', 'grid_size', 'grid_channels', 'grid_layout',
+             'purpose', 'split_salt', *VERSIONS, 'families', 'matches', 'files', 'package'}
+    missing = known - set(m)
     require(not missing, 'manifest lacks '+', '.join(sorted(missing)))
+    require(m['package'] == digest({k: v for k, v in m.items() if k != 'package'}), 'manifest digest mismatch')
     require(isinstance(m['feature_schema'], str) and m['feature_schema'].strip(), 'missing feature schema')
-    require(type(m['grid_size']) is int and m['grid_size'] == GRID, 'unsupported grid size')
-    require(type(m.get('synthetic', False)) is bool, 'invalid synthetic flag')
+    require(m['grid_size'] == GRID and m['grid_layout'] == LAYOUT, 'unsupported grid size or layout')
+    require(m['windows_s'] == list(HORIZONS), 'unsupported trend windows')
+    require(m['purpose'] in ('data', 'fixture'), 'unknown package purpose')
     for k in VERSIONS:
         require(isinstance(m[k], (str, dict)) and m[k], f'missing {k} version')
     names, channels = _names(m['feature_names'], 'feature_names'), _names(m['grid_channels'], 'grid_channels')
-    require(isinstance(m['files'], dict) and set(m['files']) >= set(FILES)
-            and all(fingerprint(v) for v in m['files'].values()), 'missing file digests')
-    families = m['families']
-    require(isinstance(families, dict) and families and all(f.strip() for f in families)
-            and set(families.values()) <= set(SPLITS), 'invalid family split')
-    matches, recordings = {}, set()
-    require(isinstance(m['records'], list) and m['records'], 'no recorded matches')
-    for r in m['records']:
-        require(isinstance(r, dict) and {'match_id', 'family', 'split', 'recording'} <= set(r),
-                'incomplete match record')
-        key, family, split, tape = r['match_id'], r['family'], r['split'], r['recording']
-        require(isinstance(key, str) and key.strip() and key not in matches, 'duplicate match')
-        require(isinstance(family, str) and families.get(family) == split,
-                f'opening family crosses splits: {key}')
-        require(fingerprint(tape) and tape not in recordings, f'invalid or reused recording: {key}')
-        matches[key] = family, split
-        recordings.add(tape)
-    require({f for f, _ in matches.values()} == set(families), 'family without a match')
-    return Manifest(sha256(raw).hexdigest(), m['feature_schema'], names, channels,
-                    {k: m[k] for k in VERSIONS}, matches, frozenset(recordings),
-                    {k: m['files'][k] for k in FILES}, m.get('synthetic', False),
-                    tuple(sorted(set(m)-known)))
+    for k, name in FILES.items():
+        f = m['files'].get(k)
+        require(isinstance(f, dict) and f.get('name') == name and fingerprint(f.get('sha256'))
+                and type(f.get('records')) is int, f'missing {k} digest')
+    require(isinstance(m['matches'], list) and m['matches'], 'no recorded matches')
+    matches, owners = {}, {}
+    for r in m['matches']:
+        require(isinstance(r, dict) and {*UNIQUE, 'family', 'split', 'opening', 'frames'} <= set(r)
+                and all(isinstance(r[k], str) and r[k].strip() for k in (*UNIQUE, 'family', 'opening'))
+                and type(r['frames']) is int and r['frames'] >= 0, 'incomplete match record')
+        require(r['split'] == partition(r['family'], m['split_salt']), f'opening family crosses splits: {r["family"]}')
+        # A renamed copy of an opening would otherwise count as independent evidence.
+        require(owners.setdefault(r['opening'], r['family']) == r['family'], 'one opening under two families')
+        matches[r['match_id']] = r
+    for k in UNIQUE:
+        require(len({r[k] for r in m['matches']}) == len(m['matches']), f'reused {k}')
+    require(m['families'] == [dict(family=f, split=s) for f, s in sorted(
+        {(r['family'], r['split']) for r in m['matches']})], 'family list differs from the matches')
+    return Manifest(m['package'], m['feature_schema'], names, channels, {k: m[k] for k in VERSIONS},
+                    m['split_salt'], matches,
+                    frozenset(r[k] for r in m['matches'] for k in (*UNIQUE, 'family', 'opening')),
+                    {k: m['files'][k] for k in FILES}, m['purpose'] == 'fixture',
+                    tuple(sorted(set(m)-known-{'feature_units'})))
 
 
 def manifest(folder):
@@ -156,17 +169,29 @@ class Fields:
                     'forbidden or repeated context category')
 
 
-def _context(raw, fields, identities):
-    require(isinstance(raw, dict) and set(raw) == {'shared', 'players'} and isinstance(raw['players'], list)
-            and len(raw['players']) == 2, 'context needs shared and two player entries')
-    for group, allowed in ((raw['shared'], fields.shared), *((p, fields.own) for p in raw['players'])):
-        require(isinstance(group, dict), 'invalid context entry')
+def _leaves(value, prefix=''):
+    """Nested settings as dotted categories. Lists and numbers are kept as exact text."""
+    out = {}
+    for k, v in value.items():
+        if isinstance(v, dict):
+            out.update(_leaves(v, prefix+k+'.'))
+        else:
+            out[prefix+k] = v if isinstance(v, str) else encode(v).decode()
+    return out
+
+
+def _context(raw, sides, fields, identities):
+    require(isinstance(raw, dict) and isinstance(raw.get('players'), list) and len(raw['players']) == 2
+            and all(isinstance(p, dict) for p in raw['players']), 'context needs two player entries')
+    require([p.get('side') for p in raw['players']] == sides, 'context order differs from the rows')
+    shared = _leaves({k: v for k, v in raw.items() if k != 'players'})
+    own = [_leaves({k: v for k, v in p.items() if k != 'side'}) for p in raw['players']]
+    for group, allowed in ((shared, fields.shared), *((p, fields.own) for p in own)):
         extra = set(group) - set(allowed)
         require(not extra, 'undeclared context category: '+', '.join(sorted(extra)))
         for k, v in group.items():
-            require(type(v) in (str, int) and len(str(v)) <= 128, f'context is not a category: {k}')
             require(v not in identities, f'context carries a match identity: {k}')
-    return raw['shared'], raw['players']
+    return shared, own
 
 
 def _array(value, shape, what):
@@ -185,7 +210,9 @@ def frame(m, raw, fields=Fields()):
     need = {'match_id', 'family', 'split', 'tick', 'hz', 'sample_reason', 'players', 'context'}
     require(isinstance(raw, dict) and need <= set(raw), 'incomplete frame')
     key, tick, hz = raw['match_id'], raw['tick'], raw['hz']
-    require(m.matches.get(key) == (raw['family'], raw['split']), f'frame does not match its record: {key}')
+    record = m.matches.get(key)
+    require(record and (record['family'], record['split']) == (raw['family'], raw['split']),
+            f'frame does not match its record: {key}')
     require(type(tick) is int and tick >= 0 and type(hz) is int and hz > 0, 'invalid frame time')
     why = raw['sample_reason']
     require(why and (isinstance(why, str) or isinstance(why, list) and all(isinstance(w, str) for w in why)),
@@ -204,13 +231,14 @@ def frame(m, raw, fields=Fields()):
             a = _array(r[k], shape, k)
             if k.endswith('mask'):
                 require(bool(((a == 0) | (a == 1)).all()), f'{k} must be 0 or 1')
+                a = a.astype(bool)
             out[k].append(a)
     require(sides[0] != sides[1], 'both rows name the same side')
     for i, name in enumerate(m.names):
         past = window(name)
         require(past is None or tick >= past*hz or not (out['mask'][0][i] or out['mask'][1][i]),
                 f'trend claims more past than the match has: {name}')
-    shared, own = _context(raw['context'], fields, {key, raw['family'], *m.recordings})
+    shared, own = _context(raw['context'], sides, fields, m.identities)
     inputs = {k: np.stack(v) for k, v in out.items()}
     inputs.update(shared=shared, own=own)
     meta = dict(match=key, family=raw['family'], split=raw['split'], tick=tick, hz=hz, reason=why,
@@ -228,23 +256,27 @@ def _scan(line, pattern, what):
     return found[0].decode('utf8')
 
 
-def _lines(folder, m, name, wanted, skipped):
-    path = Path(folder)/name
-    require(file_sha256(path) == m.files[name], f'{name} differs from the manifest')
+def _lines(folder, m, kind, wanted, skipped):
+    path, count = Path(folder)/FILES[kind], Counter()
+    require(file_sha256(path) == m.files[kind]['sha256'], f'{kind} file differs from the manifest')
     with gzip.open(path, 'rb') as f:
         for line in f:
             key = _scan(line, MATCH, 'match_id')
-            require(key in m.matches, f'unlisted match in {name}')
-            split = m.matches[key][1]
-            if name == FILES[0]:
+            count[key] += 1
+            require(key in m.matches, f'unlisted match in {kind}')
+            split = m.matches[key]['split']
+            if kind == 'frames':
                 require(_scan(line, SPLIT, 'split') == split, f'opening family crosses splits: {key}')
             if split not in wanted:
                 skipped[split] += 1
                 continue
             # NumPy would silently turn a stray boolean into a number.
-            require(name != FILES[0] or not re.search(rb'[:,\[]\s*(true|false)\b', line),
+            require(kind != 'frames' or not re.search(rb'[:,\[]\s*(true|false)\b', line),
                     'frames hold numbers and categories only')
             yield decode(line)
+    require(count.total() == m.files[kind]['records']
+            and all(count[k] == (r['frames'] if kind == 'frames' else 2) for k, r in m.matches.items()),
+            f'missing or extra {kind}')
 
 
 def _labels(rows, m, wanted):
@@ -259,7 +291,7 @@ def _labels(rows, m, wanted):
         require(r['outcome'] not in NATURAL or not CLOCK.intersection(words(r['reason'])),
                 f'clock or score result labelled as natural: {key}')
         out[key][side] = r
-    require(set(out) == {k for k, (_, s) in m.matches.items() if s in wanted}, 'match without a label')
+    require(set(out) == {k for k, r in m.matches.items() if r['split'] in wanted}, 'match without a label')
     for key, pair in out.items():
         require(len(pair) == 2 and len({r['end_tick'] for r in pair.values()}) == 1, f'unpaired label: {key}')
         require(sorted(r['outcome'] for r in pair.values()) in (
@@ -335,22 +367,37 @@ def _rate(rows):
 def _coverage(m, wanted, labels, meta, dropped):
     out = {}
     for split in wanted:
-        keys = [k for k, (_, s) in m.matches.items() if s == split]
+        keys = [k for k, r in m.matches.items() if r['split'] == split]
+        family = {k: m.matches[k]['family'] for k in keys}
         ends = {k: next(iter(labels[k].values()))['outcome'] for k in keys}
         ends = {k: 'decided' if v in ('win', 'loss') else v for k, v in ends.items()}
         rows = [r for r in meta if r['split'] == split]
         phases = {}
         for _, name in PHASES:
             seen = {r['match'] for r in rows if phase(r) == name}
-            phases[name] = dict(matches=len(seen), unresolved=_rate([(m.matches[k][0], ends[k]) for k in seen]))
+            phases[name] = dict(matches=len(seen), unresolved=_rate([(family[k], ends[k]) for k in seen]))
         out[split] = dict(
-            families=len({m.matches[k][0] for k in keys}), matches=len(keys), frames=len(rows),
-            natural_families=len({m.matches[k][0] for k in keys if ends[k] in ('decided', 'draw')}),
-            draw_families=len({m.matches[k][0] for k in keys if ends[k] == 'draw'}),
+            families=len({family[k] for k in keys}), matches=len(keys), frames=len(rows),
+            natural_families=len({family[k] for k in keys if ends[k] in ('decided', 'draw')}),
+            draw_families=len({family[k] for k in keys if ends[k] == 'draw'}),
             outcomes={k: sum(v == k for v in ends.values()) for k in ('decided', 'draw', 'unresolved', 'invalid')},
-            unresolved=_rate([(m.matches[k][0], v) for k, v in ends.items()]),
+            unresolved=_rate([(family[k], v) for k, v in ends.items()]),
             phases=phases, dropped=dict(dropped[split]))
     return out
+
+
+def _check_relative(names, values, mask):
+    """relative.X must be this row's X minus the other row's, so swapping rows is a true swap."""
+    where = {n: i for i, n in enumerate(names)}
+    for n, i in where.items():
+        j = where.get(n.replace('relative.', '', 1)) if 'relative.' in n else None
+        if j is None:
+            continue
+        own, other = values[:, :, j].astype(float), values[:, ::-1, j].astype(float)
+        both = mask[:, :, j] & mask[:, ::-1, j]
+        near = np.abs(own-other-values[:, :, i]) <= 1.e-3+1.e-5*np.maximum(np.abs(own), np.abs(other))
+        require(bool((mask[:, :, i] <= both).all()) and bool(near[mask[:, :, i]].all()),
+                f'relative feature disagrees with the two rows: {n}')
 
 
 def load(folder, splits=OPEN, *, fields=Fields(), receipt=None):
@@ -362,10 +409,10 @@ def load(folder, splits=OPEN, *, fields=Fields(), receipt=None):
         require(isinstance(receipt, dict) and receipt.get('package') == m.id and receipt.get('selection'),
                 'final holdout is sealed')
     skipped, dropped = Counter(), defaultdict(Counter)
-    labels = _labels(_lines(folder, m, FILES[1], wanted, Counter()), m, wanted)
+    labels = _labels(_lines(folder, m, 'labels', wanted, Counter()), m, wanted)
     columns = {k: [] for k in ('values', 'mask', 'grid', 'grid_mask', 'shared', 'own')}
     target, meta, times, rates = [], [], set(), {}
-    for raw in _lines(folder, m, FILES[0], wanted, skipped):
+    for raw in _lines(folder, m, 'frames', wanted, skipped):
         inputs, row = frame(m, raw, fields)
         key, split = row['match'], row['split']
         pair = labels[key]
@@ -384,13 +431,11 @@ def load(folder, splits=OPEN, *, fields=Fields(), receipt=None):
         target.append(NATURAL.index(first['outcome']) if first['outcome'] in NATURAL else -1)
         meta.append(row)
     require(meta, 'no usable frame in the requested splits')
-    seen = {r['match'] for r in meta}
-    require(all(k in seen or pair[next(iter(pair))]['outcome'] == 'invalid' for k, pair in labels.items()),
-            'labelled match without a frame before its end')
     coverage = dict(splits=_coverage(m, wanted, labels, meta, dropped), undecoded_frames=dict(skipped),
                     ignored=dict(manifest=list(m.ignored),
                                  frame=sorted({k for r in meta for k in r['extra']})))
     arrays = {k: np.stack(columns[k]) for k in ('values', 'mask', 'grid', 'grid_mask')}
+    _check_relative(m.names, arrays['values'], arrays['mask'])
     return Examples(m, fields, **arrays, shared=columns['shared'], own=columns['own'],
                     target=np.array(target, np.int64), meta=meta, coverage=coverage)
 

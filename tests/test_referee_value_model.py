@@ -172,12 +172,12 @@ class Artifacts(Case):
                                   trained={}) for s, n in enumerate(nets)]
         predict = Predictor(artifacts)
         x = self.examples.split('dev')
-        x.own[0] = [dict(x.own[0][0], policy='gamma'), x.own[0][1]]
-        x.values[1, 0, 0] = 1.e7
+        x.own[0] = [dict(x.own[0][0], **{'controller.version': 'gamma'}), x.own[0][1]]
+        x.values[1, 0, x.manifest.names.index('stock.food')] = 1.e7
         out = predict(x)
         self.assertEqual((out[0]['status'], out[0]['reasons'], out[0]['probabilities']),
-                         ('unsupported', ['own.policy'], None))
-        self.assertEqual((out[1]['status'], out[1]['reasons']), ('out-of-range', ['food']))
+                         ('unsupported', ['own.controller.version'], None))
+        self.assertEqual((out[1]['status'], out[1]['reasons']), ('out-of-range', ['stock.food']))
         self.assertAlmostEqual(sum(out[1]['probabilities'].values()), 1.)
         self.assertGreater(out[1]['uncertainty']['seed_spread'], 0)
         self.assertFalse(out[1]['calibrated'])
@@ -213,6 +213,14 @@ class Flow(Case):
         self.assertEqual({k for k in final['coverage']['splits']}, {'test'})
         self.assertEqual(run.final()['receipt'], final['receipt'])
         json.dumps(study.summary(final), allow_nan=False)
+        # A package without the sealed split, or one that repeats known openings, spends nothing.
+        spent = sorted(p.name for p in (out/'holdout').iterdir())
+        for name, sizes, seed, message in (('none', dict(dev=1), 0, 'no sealed split'),
+                                           ('repeat', dict(test=3), 9, 'repeats known openings')):
+            other = fixture.write(self.tmp/name, *fixture.build(sizes, minutes=1, seed=seed))
+            with self.assertRaisesRegex(ValueError, message):
+                run.final(other)
+        self.assertEqual(sorted(p.name for p in (out/'holdout').iterdir()), spent)
         other = study.Study(self.package, study.fixture_plan(epochs=1, seeds=[0], draws=100), out)
         with patch.object(torch.optim, 'AdamW', Still):
             other.fit()

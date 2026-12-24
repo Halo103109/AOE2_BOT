@@ -117,8 +117,9 @@ def bands(train, analysis):
 def strata(examples, cuts):
     """{dimension: one key per frame}. Keys describe a frame after the fact and never feed a model."""
     out = dict(phase=[phase(r) for r in examples.meta],
-               map=[str(s.get('map', 'undeclared')) for s in examples.shared])
-    pairs = [[str(p.get('policy', 'undeclared')) for p in own] for own in examples.own]
+               map=['x'.join(s.get(k, '?') for k in ('map.width', 'map.height')) for s in examples.shared])
+    pairs = [[p.get('controller.type', '?')+':'+p.get('controller.version', '?')[:12] for p in own]
+             for own in examples.own]
     out['opponent'] = [' vs '.join(sorted(p)) for p in pairs]
     out['seat'] = ['same-policy' if a == b else 'sorted-order' if a < b else 'swapped-order' for a, b in pairs]
     for kind, cut in cuts.items():
@@ -128,7 +129,7 @@ def strata(examples, cuts):
             out[kind] = ['no-window' if np.isnan(g) else 'high-gap' if g > cut['cut'] else 'low-gap' for g in gap]
         else:
             low = np.fmin(x[:, 0], x[:, 1])
-            out[kind] = ['no-window' if np.isnan(v) else 'collapse' if v <= cut['cut'] else 'stable' for v in low]
+            out[kind] = ['no-window' if np.isnan(v) else 'collapse' if v < 0 and v <= cut['cut'] else 'stable' for v in low]
     return out
 
 

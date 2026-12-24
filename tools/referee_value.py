@@ -2,7 +2,8 @@
 
     python -m tools.referee_value inspect PACKAGE
     python -m tools.referee_value fit PACKAGE --plan PLAN --confirm-training
-    python -m tools.referee_value calibrate|compare|final PACKAGE --plan PLAN
+    python -m tools.referee_value calibrate|compare PACKAGE --plan PLAN
+    python -m tools.referee_value final PACKAGE --plan PLAN [--holdout SEALED_PACKAGE]
     python -m tools.referee_value predict PACKAGE --plan PLAN [--input OTHER] --split dev --output FILE
     python -m tools.referee_value fixture FOLDER
     python -m tools.referee_value acceptance FOLDER --confirm-training
@@ -72,6 +73,7 @@ def main(argv=None):
     p.add_argument('folder', type=Path, help='package folder, or a new folder for fixture and acceptance')
     p.add_argument('--plan', type=Path, default=study.DEFAULT)
     p.add_argument('--out', type=Path, help='result folder, default DATA_ROOT/training/referee-value')
+    p.add_argument('--holdout', type=Path, help='separate package with the sealed split, for final')
     p.add_argument('--input', type=Path, help='predict this package with the models fitted on the first one')
     p.add_argument('--split', choices=contract.OPEN, default='dev')
     p.add_argument('--variant', help='predict with this variant instead of the selected one')
@@ -106,8 +108,10 @@ def main(argv=None):
         rows = run.predictor(a.variant)(examples)
         emit(dict(rows=len(rows), sha256=store.write(a.output, rows), synthetic=examples.manifest.synthetic,
                   status={s: sum(r['status'] == s for r in rows) for s in ('ok', 'out-of-range', 'unsupported')}))
+    elif a.stage == 'final':
+        emit(study.summary(run.final(a.holdout)))
     else:
-        emit(study.summary(getattr(run, a.stage)()))
+        emit(study.summary(run.compare()))
     return 0
 
 

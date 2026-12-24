@@ -14,8 +14,10 @@
   "max_ece": 0.1,
   "draws": 2000,
   "context": {
-    "shared": ["map", "map_size", "rules", "start"],
-    "own": ["civ", "policy", "policy_version"]
+    "shared": ["map.width", "map.height", "rules.fingerprint", "rules.hz", "rules.limit_s", "rules.victory", "rules.at_time_limit"],
+    "own": ["civ", "age", "stock", "population_cap", "techs", "controller.type", "controller.version"]
   },
-  "analysis": null
+  "exclude": ["position.worker.x", "position.worker.y", "position.military.x", "position.military.y",
+              "position.base.x", "position.base.y"],
+  "analysis": {"growth": "per_s_300.asset.price", "collapse": "per_s_60.unit.military.surviving_value"}
 }

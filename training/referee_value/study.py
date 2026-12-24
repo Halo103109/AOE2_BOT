@@ -20,7 +20,7 @@ PLAN = 'aoe2.referee.plan.v1'
 DEFAULT = Path(__file__).with_name('plan-v1.json')
 VARIANTS = tuple(product(('linear', 'shared'), inputs.VIEWS))
 KEYS = {'schema', 'seeds', 'epochs', 'batch', 'width', 'lr', 'weight_decay', 'norm', 'every', 'device',
-        'min_families', 'max_unresolved', 'max_ece', 'draws', 'context', 'analysis'}
+        'min_families', 'max_unresolved', 'max_ece', 'draws', 'context', 'exclude', 'analysis'}
 
 
 def load_plan(path=DEFAULT):
@@ -36,6 +36,7 @@ def check_plan(p):
     require(0 <= p['max_unresolved'] <= 1 and 0 < p['max_ece'] <= 1 and type(p['draws']) is int
             and p['draws'] >= 100, 'invalid gate')
     require(set(p['context']) == {'shared', 'own'}, 'invalid context fields')
+    require(isinstance(p['exclude'], list) and all(isinstance(n, str) for n in p['exclude']), 'invalid exclusions')
     require(p['analysis'] is None or set(p['analysis']) == {'growth', 'collapse'}, 'invalid analysis features')
     return p
 
@@ -81,10 +82,13 @@ class Study:
         """(training frames, specification, holds). Nothing is optimized."""
         data, coverage = self.data(), self.coverage()
         reasons = [r for s in OPEN for r in holds(s, coverage, self.plan)]
-        if self.plan['analysis'] is None:
-            reasons.append('analysis-features-not-frozen')
+        for k, feature in sorted((self.plan['analysis'] or dict(growth=None, collapse=None)).items()):
+            if feature not in self.manifest.names:
+                reasons.append(f'analysis-feature-missing/{k}')
         train = data['train']
-        spec = inputs.fit_spec(train) if len(train) else None
+        absent = sorted(set(self.plan['exclude'])-set(self.manifest.names))
+        reasons += [f'excluded-feature-missing/{n}' for n in absent]
+        spec = inputs.fit_spec(train, set(self.plan['exclude'])-set(absent)) if len(train) else None
         for h in contract.HORIZONS:
             if spec is None or h not in inputs.history_support(spec):
                 reasons.append(f'no-observed-history/{h}s')
@@ -223,23 +227,35 @@ class Study:
         store.write(self.root/'compare.json.gz', report)
         return report
 
-    def open_holdout(self):
+    def _sealed(self, folder):
+        """The package that holds the sealed split, checked against this study by manifest only."""
+        folder = Path(folder or self.package)
+        m = contract.manifest(folder)
+        require(SEALED in m.splits(), 'package has no sealed split, name one with --holdout')
+        if m.id != self.manifest.id:
+            require(m.identity() == self.manifest.identity() and m.salt == self.manifest.salt
+                    and m.synthetic == self.manifest.synthetic, 'sealed package comes from another experiment')
+            require(m.identities.isdisjoint(self.manifest.identities), 'sealed package repeats known openings')
+        return folder, m
+
+    def open_holdout(self, holdout=None):
         """Spend the sealed split on one frozen selection. Another study in OUT cannot reuse it."""
         chosen = store.read(self.root/'compare.json.gz')
         require(chosen['study'] == self.id, 'comparison belongs to another study')
-        receipt = dict(schema='aoe2.referee.holdout.v1', package=self.manifest.id, study=self.id,
+        _, m = self._sealed(holdout)
+        receipt = dict(schema='aoe2.referee.holdout.v1', package=m.id, study=self.id,
                        selected=chosen['selected'], selection=digest(chosen))
-        path = self.out/'holdout'/f'{self.manifest.id}.json.gz'
+        path = self.out/'holdout'/f'{m.id}.json.gz'
         if path.exists():
             require(store.read(path) == receipt, 'sealed split already spent on another selection')
         store.write(path, receipt)
         return receipt
 
-    def final(self):
+    def final(self, holdout=None):
         """Score the frozen selection once. It cannot change what was selected."""
         chosen = store.read(self.root/'compare.json.gz')
-        receipt = self.open_holdout()
-        sealed = contract.load(self.package, (SEALED,), fields=self.fields, receipt=receipt)
+        receipt = self.open_holdout(holdout)
+        sealed = contract.load(self._sealed(holdout)[0], (SEALED,), fields=self.fields, receipt=receipt)
         scores = self._scores(sealed.natural(), chosen['cuts'])
         report = dict(schema='aoe2.referee.final.v1', study=self.id, split=SEALED,
                       synthetic=self.manifest.synthetic, selected=chosen['selected'], receipt=receipt,
@@ -270,6 +286,6 @@ def fixture_plan(plan=None, **changes):
     from .fixture import ANALYSIS
     p = json.loads(json.dumps(plan or load_plan()))
     p.update(epochs=4, batch=32, width=8, lr=.003, every=2, seeds=[0, 1], draws=200, max_unresolved=.5,
-             min_families=dict.fromkeys(contract.SPLITS, 2), analysis=dict(ANALYSIS))
+             min_families=dict.fromkeys(contract.SPLITS, 2), exclude=[], analysis=dict(ANALYSIS))
     p.update(changes)
     return check_plan(p)

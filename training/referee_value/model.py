@@ -2,8 +2,8 @@
 
 Each scores the ordered pair in both directions. Swapping the players swaps win
 and loss and keeps the draw. The grid branch averages the eight reflections and
-rotations of the square, so a mirrored map gives the same answer. Position
-features among the scalars are outside that guarantee.
+rotations of the square, so a mirrored map gives the same answer. Absolute
+positions among the scalars would break that, so the default plan excludes them.
 """
 from __future__ import annotations
 

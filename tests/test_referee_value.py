@@ -65,29 +65,39 @@ class Reader(Case):
     def test_rejects_unknown_schema_and_subjects(self):
         self.refused('unknown package schema', lambda h, f, l: h.update(schema='aoe2.referee.v2'))
         self.refused('grid size', lambda h, f, l: h.update(grid_size=16))
-        self.refused('unique names', lambda h, f, l: h['feature_names'].__setitem__(1, 'food'))
+        self.refused('unique names', lambda h, f, l: h['feature_names'].__setitem__(1, h['feature_names'][0]))
         self.refused('undeclared context category',
-                     lambda h, f, l: f[0]['context']['shared'].update(weather='rain'))
+                     lambda h, f, l: f[0]['context']['map'].update(name='secret'))
         self.refused('whitelist', lambda h, f, l: f[0]['players'][0].update(hidden=1))
         self.refused('only 1v1', lambda h, f, l: f[0]['players'].append(f[0]['players'][0]))
         self.refused('manifest lacks engine', lambda h, f, l: h.pop('engine'))
+        self.refused('trend windows', lambda h, f, l: h.update(windows_s=[60, 300]))
+        self.refused('context order', lambda h, f, l: f[0]['context']['players'].reverse())
+
+    def test_swapped_rows_must_be_a_true_swap(self):
+        i = fixture.NAMES.index('relative.asset.price')
+        self.refused('disagrees with the two rows', lambda h, f, l: f[1]['players'][0]['values'].__setitem__(i, 7.))
+        x = self.loaded()
+        y = x.swapped()
+        np.testing.assert_array_equal(x.values, y.values[:, ::-1])
+        self.assertEqual([p[::-1] for p in x.own], y.own)
 
     def test_identity_and_outcome_names_are_never_inputs(self):
         for name in ('match_id', 'family', 'split', 'seed', 'recording_hash', 'end_reason', 'final_food', 'outcome'):
             self.refused('identity or outcome', lambda h, f, l: h['feature_names'].__setitem__(0, name))
         with self.assertRaisesRegex(ValueError, 'forbidden'):
-            contract.Fields(shared=('map', 'seed'))
-        self.refused('match identity', lambda h, f, l: f[0]['context']['shared'].update(map=f[0]['family']))
+            contract.Fields(shared=('map.width', 'game.seed'))
+        self.refused('match identity', lambda h, f, l: f[0]['context']['rules'].update(victory=f[0]['family']))
 
     def test_trend_windows(self):
-        self.assertEqual([contract.window(n) for n in ('food', 'food_rate_60s', 'rel.gold.300', 'x_600_sec')],
+        self.assertEqual([contract.window(n) for n in ('stock.food', 'per_s_60.stock.food', 'per_s_300.relative.x', 'x_600_sec')],
                          [None, 60, 300, 600])
         for name in ('food_growth', 'food_rate_60s_300s', 'food_rate_120s'):
             with self.assertRaises(ValueError):
                 contract.window(name)
 
         def early(h, f, l):
-            f[0]['players'][0]['mask'][fixture.NAMES.index('delivered_rate_60s')] = 1
+            f[0]['players'][0]['mask'][fixture.NAMES.index('per_s_60.asset.price')] = 1
         self.refused('more past than', early)
 
     def test_rejects_bad_numbers(self):
@@ -105,14 +115,19 @@ class Reader(Case):
 
     def test_partition_and_evidence(self):
         def cross(h, f, l):
-            h['records'][0]['split'] = 'dev'
+            h['matches'][0]['split'] = 'dev' if h['matches'][0]['split'] != 'dev' else 'train'
         self.refused('crosses splits', cross)
-        self.refused('crosses splits', lambda h, f, l: f[0].update(split='dev'))
-        self.refused('crosses splits', lambda h, f, l: f[0].update(split='test'))
-        self.refused('reused recording',
-                     lambda h, f, l: h['records'][1].update(recording=h['records'][0]['recording']))
-        self.refused('duplicate match', lambda h, f, l: h['records'].append(h['records'][0]))
+        self.refused('crosses splits', lambda h, f, l: next(r for r in f if r['split'] == 'train').update(split='dev'))
+        self.refused('crosses splits', lambda h, f, l: next(r for r in f if r['split'] == 'train').update(split='test'))
+        for k in ('recording', 'session', 'world', 'match_id'):
+            self.refused('reused '+k, lambda h, f, l: h['matches'][1].update({k: h['matches'][0][k]}))
+        self.refused('one opening under two', lambda h, f, l: [m.update(opening='same') for m in h['matches']])
+        self.refused('family list', lambda h, f, l: h.update(families=[]))
+        self.refused('missing or extra frames', lambda h, f, l: f.pop())
         self.refused('duplicate frame', lambda h, f, l: f.insert(1, f[0]))
+        raw = (self.package(base=SMALL)/'manifest.json').read_bytes()
+        with self.assertRaisesRegex(ValueError, 'manifest digest'):
+            contract.parse_manifest(raw.replace(b'"purpose":"fixture"', b'"purpose":"data"'))
         folder = self.package(base=SMALL)
         with open(folder/'frames.jsonl.gz', 'ab') as f:
             f.write(b'\0')
@@ -122,13 +137,15 @@ class Reader(Case):
     def test_labels(self):
         self.refused('contradictory', lambda h, f, l: l[0].update(outcome='win') or l[1].update(outcome='win'))
         self.refused('clock or score', lambda h, f, l: l[0].update(reason='score at time limit'))
-        self.refused('without a label', lambda h, f, l: (l.pop(0), l.pop(0)))
-        self.refused('unpaired', lambda h, f, l: l.pop(0))
+        self.refused('missing or extra labels', lambda h, f, l: l.pop(0))
+        self.refused('duplicate label', lambda h, f, l: l[1].update(perspective=l[0]['perspective']))
         self.refused('after the end', lambda h, f, l: [r.update(end_tick=20) for r in l[:2]])
 
     def test_final_state_and_invalid_matches_are_dropped(self):
         def change(h, f, l):
             last = max(r['tick'] for r in f)
+            train = {m['match_id'] for m in h['matches'] if m['split'] == 'train'}
+            l = [r for r in l if r['match_id'] in train]
             for r in l[:2]:
                 r['end_tick'] = last
             for r in l[2:4]:
@@ -152,9 +169,10 @@ class Reader(Case):
 
     def test_sealed_split_is_not_decoded_by_default(self):
         def poison(h, f, l):
+            sealed = {m['match_id'] for m in h['matches'] if m['split'] == 'test'}
             for rows, extra in ((f, b'"split":"test",'), (l, b'')):
                 for i, r in enumerate(rows):
-                    if '-test-' in r['match_id']:
+                    if r['match_id'] in sealed:
                         rows[i] = b'{"match_id":"'+r['match_id'].encode()+b'",'+extra+b' NOT JSON'
         folder = self.package(poison, SMALL)
         x = contract.load(folder)
@@ -172,14 +190,13 @@ class Inputs(Case):
     def test_identity_labels_and_time_do_not_reach_tensors(self):
         """Rewrite every identity and label. The tensors must not move by a bit."""
         def rename(h, f, l):
-            for r in h['records']:
-                r.update(match_id='m-'+r['match_id'], family='f-'+r['family'], recording=digest(r['recording']))
-            h['families'] = {'f-'+k: v for k, v in h['families'].items()}
+            for r in h['matches']:
+                r.update({k: 'm-'+r[k] for k in ('match_id', 'recording', 'session', 'world', 'opening')}, seed=5)
             for r in f:
-                r.update(match_id='m-'+r['match_id'], family='f-'+r['family'], sample_reason='event',
-                         tick=r['tick']+3, event='town-center-lost')
+                r.update(match_id='m-'+r['match_id'], sample_reason='event_before:battle', tick=r['tick']+3,
+                         event='town-center-lost')
             for r in l:
-                r.update(match_id='m-'+r['match_id'], end_tick=r['end_tick']+99, evidence='x')
+                r.update(match_id='m-'+r['match_id'], end_tick=r['end_tick']+99, evidence=dict(winners=[1]))
                 if r['outcome'] in ('win', 'loss'):
                     r['outcome'] = dict(win='loss', loss='win')[r['outcome']]
         a, b = self.loaded(), contract.load(self.package(rename))
@@ -224,30 +241,43 @@ class Inputs(Case):
         self.assertFalse(b['mask'][[r['tick'] == 0 for r in x.meta]][:, :, t].any())
         self.assertEqual(inputs.history_support(spec), [60, 300, 600])
 
+    def test_excluded_features_reach_neither_view(self):
+        x = self.loaded()
+        train, j = x.split('train').natural(), x.manifest.names.index('stock.food')
+        spec = inputs.fit_spec(train, ['stock.food'])
+        x.values[:, :, j] = 1.e7
+        for view in inputs.VIEWS:
+            self.assertFalse(inputs.encode(spec, x, view)['mask'][:, :, j].any())
+            self.assertFalse(any('stock.food' in r['unusual'] for r in inputs.novelty(spec, x, view)))
+        with self.assertRaisesRegex(ValueError, 'not in the package'):
+            inputs.fit_spec(train, ['absent'])
+
     def test_rare_context_is_not_a_family_fingerprint(self):
+        alone = next(m['family'] for m in BASE[0]['matches'] if m['split'] == 'train')
+
         def change(h, f, l):
             for r in f:
-                if r['family'] == 'synthetic-train-0':
-                    r['context']['shared']['map'] = 'only-here'
+                if r['family'] == alone:
+                    r['context']['map']['width'] = 49
         x = contract.load(self.package(change))
         spec = inputs.fit_spec(x.split('train').natural())
-        self.assertEqual(dict(spec['vocab']['shared'])['map'], ['open-land'])
+        self.assertEqual(dict(spec['vocab']['shared'])['map.width'], ['48'])
         new = inputs.novelty(spec, x, 'history')
         self.assertEqual([bool(r['unsupported']) for r in new],
-                         [r['family'] == 'synthetic-train-0' for r in x.meta])
+                         [r['family'] == alone for r in x.meta])
 
     def test_out_of_range_numbers_are_named(self):
         x = self.loaded()
         spec = inputs.fit_spec(x.split('train').natural())
         self.assertFalse(any(r['unsupported'] for r in inputs.novelty(spec, x, 'history')))
-        j = x.manifest.names.index('delivered_rate_300s')
+        j = x.manifest.names.index('per_s_300.asset.price')
         i = next(i for i in range(len(x)) if x.mask[i, 0, j])
         x.values[i, 0, j] = 1.e6
-        x.values[0, 0, x.manifest.names.index('stone')] = 101.   # constant 100 in training
-        self.assertIn('delivered_rate_300s', inputs.novelty(spec, x, 'history')[i]['unusual'])
-        self.assertNotIn('delivered_rate_300s', inputs.novelty(spec, x, 'snapshot')[i]['unusual'])
+        x.values[0, 0, x.manifest.names.index('stock.stone')] = 101.   # constant 100 in training
+        self.assertIn('per_s_300.asset.price', inputs.novelty(spec, x, 'history')[i]['unusual'])
+        self.assertNotIn('per_s_300.asset.price', inputs.novelty(spec, x, 'snapshot')[i]['unusual'])
         new = inputs.novelty(spec, x, 'snapshot')
-        self.assertIn('stone', new[0]['unusual'])
+        self.assertIn('stock.stone', new[0]['unusual'])
         # Sparse grids are normal: untouched training frames are never flagged.
         self.assertFalse(any(r['unusual'] for r, m in zip(new[1:], x.meta[1:]) if m['split'] == 'train'))
 
@@ -304,6 +334,7 @@ class Scores(Case):
         self.assertEqual(set(report['strata']), {'phase', 'map', 'opponent', 'seat', 'growth', 'collapse'})
         self.assertEqual(set(report['strata']['seat']), {'sorted-order', 'swapped-order'})
         self.assertIn('no-window', report['strata']['growth'])
+        self.assertEqual(set(report['strata']['map']), {'48x48'})
         for groups in report['strata'].values():
             self.assertEqual(sum(g['frames'] for g in groups.values()), len(dev))
         flipped = evaluate.score(np.tile([1/3]*3, (len(dev), 1)), dev.swapped(), cuts, draws=100)
@@ -326,11 +357,16 @@ class Files(Case):
             store.write(path, dict(a=2))
         self.assertEqual(store.read(path), dict(a=1))
 
-    def test_default_plan_holds_until_data_and_analysis_exist(self):
+    def test_plan_holds_until_data_and_analysis_exist(self):
         run = study.Study(self.package(), study.load_plan(), self.tmp/'out')
         reasons = run.describe()['holds']
-        self.assertIn('analysis-features-not-frozen', reasons)
+        self.assertFalse(any('analysis' in r for r in reasons))
         self.assertIn('too-few-openings/train', reasons)
+        self.assertIn('excluded-feature-missing/position.base.x', reasons)
+        for analysis in (None, dict(growth='per_s_300.asset.price', collapse='per_s_60.absent')):
+            plan = dict(study.load_plan(), analysis=analysis)
+            self.assertIn('analysis-feature-missing/collapse',
+                          study.Study(self.package(), plan, self.tmp/'out').describe()['holds'])
         self.assertEqual(study.Study(self.package(), study.fixture_plan(), self.tmp/'out').describe()['holds'], [])
         self.assertFalse((self.tmp/'out').exists())
 
