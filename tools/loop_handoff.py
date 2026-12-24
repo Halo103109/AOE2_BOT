@@ -17,7 +17,7 @@ import stat
 from tempfile import TemporaryDirectory
 import zlib
 
-from training.loop import transfer
+from training.loop import policy_baseline, shards, transfer
 from training.loop.archive import read
 from training.loop.protocol import digest, fingerprint, require
 
@@ -84,6 +84,50 @@ def _inputs(home, protocol, heads):
     return list(names)
 
 
+def _control_proof(report, controls=None):
+    """Only an absent proof on an authenticated legacy clone is legacy."""
+    if 'menu_comparison' not in report:
+        return None
+    proof = report['menu_comparison']
+    require(isinstance(proof, dict) and fingerprint(proof.get('artifact')),
+            'missing frozen policy control lineage')
+    if controls is not None:
+        require(isinstance(controls, dict) and proof['artifact'] == digest(controls)
+                and all(proof.get(k) == controls[k] for k in ('train', 'source_model', 'parameters')),
+                'wrong frozen policy control proof')
+    return proof
+
+
+def _controls(load, source, protocol, indexes, model, report):
+    """Validate the immutable control against the same manifests as the fit.
+
+    Heads-in has the train/dev indexes and shards, not raw games. The frozen
+    control's identity is defined by those exact indexes, including their
+    audit populations, so no game, test data, network or re-learning is needed.
+    """
+    proof = _control_proof(report)
+    if proof is None:
+        return False
+    artifact = load('menu-controls', proof['artifact'])
+    try:
+        _control_proof(report, artifact)
+        require(model['phases'] == ['clone'], 'wrong frozen policy control source clone')
+        train, dev = (shards.DiskData(source/f'reference/{s}/datasets/clone', indexes[s])
+                      for s in ('train', 'dev'))
+        require(train['salt'] == dev['salt'] == protocol['plan']['salt'],
+                'wrong frozen policy control study')
+        policy_baseline.verify_source(artifact, train, model)
+        # Check the held partition and the representation with the same
+        # admission used by the evaluator, without scoring any observations.
+        require(isinstance(artifact.get('table'), dict)
+                and all(isinstance(artifact['table'].get(k), list)
+                        for k in ('prior', 'menus', 'options')), 'invalid frozen policy control table')
+        policy_baseline.admitted(artifact, dev, model)
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError('invalid frozen policy control lineage') from exc
+    return True
+
+
 def _head(home, source, protocol, task, torch):
     """One finished or held head, in publication order. source holds the data it was fitted on."""
     folder = f'heads/{task}'
@@ -98,7 +142,8 @@ def _head(home, source, protocol, task, torch):
         return [f'{folder}/support.json.gz']
     require({'final.json.gz', 'model.json.gz', 'assessment.json.gz'} <= present, f'unfinished head: {task}')
     final, model, report = load('final'), load('model'), load('assessment')
-    train, dev = (digest(_index(source, protocol, s, task)) for s in ('train', 'dev'))
+    indexes = {s: _index(source, protocol, s, task) for s in ('train', 'dev')}
+    train, dev = (digest(indexes[s]) for s in ('train', 'dev'))
     plan, learner = final['plan'], protocol['plan']['learner']
     settings = {k: v for k, v in learner.items() if k != 'tasks'} | learner['tasks'][task]
     require(final['finished'] is True and plan['phase'] == task and plan['data'] == train
@@ -120,6 +165,8 @@ def _head(home, source, protocol, task, torch):
     if task == 'clone':
         gate = load('gate')
         require(gate['model'] == digest(model) and gate['assessment'] == digest(report), 'gate of another clone')
+        if _controls(load, source, protocol, indexes, model, report):
+            names.append('menu-controls')
         names.append('gate')
     names = [n+'.json.gz' for n in names]
     require(present == set(names), f'missing or unexpected files in {folder}: {sorted(present ^ set(names))[:3]}')
@@ -136,6 +183,20 @@ def _outputs(home, source, protocol, heads, torch):
         report = _load(home, 'heads/assessment.json.gz')
         require(all(v == parts[k.split('.')[0]].get(k) for k, v in merged['tensors'].items())
                 and report['model'] == digest(merged) and report['split'] == 'dev', 'merged model of other heads')
+        if 'heads/clone/menu-controls.json.gz' in names:
+            controls = _load(home, 'heads/clone/menu-controls.json.gz')
+            clone = report.get('clone')
+            require(isinstance(clone, dict) and clone.get('model') == digest(merged)
+                    and clone.get('dataset') == digest(_index(source, protocol, 'dev', 'clone'))
+                    and _control_proof(clone, controls) is not None,
+                    'merged assessment missing its frozen policy control proof')
+        elif isinstance(report.get('clone'), dict):
+            # A legacy aggregate may have no menu field, or explicitly state
+            # that historical controls are unavailable. It cannot name a
+            # control which the clone publication did not provide.
+            proof = report['clone'].get('menu_comparison')
+            require(proof is None or isinstance(proof, dict) and 'artifact' not in proof,
+                    'merged assessment names an unpublished policy control')
         names += ['heads/assessment.json.gz', 'imitation.json.gz']
     return names
 
