@@ -28,7 +28,7 @@ def synthetic_summaries(pool, jobs):
                        subject=dict(target='win' if won else 'loss', military=4, cases=list(CASES),
                                     changes=1, opportunities=1, no_production=False, refused=0),
                        opponent=dict(target='loss' if won else 'win'),
-                       status='win', winners=[j['seat'] if won else j['against']],
+                       status='win', winners=[j['seat'] if won else j['against']], ending='conquest',
                        economy=dict(second=1, workers=3, military=4, income=50, losses=0))
         result.append(summary)
     return result

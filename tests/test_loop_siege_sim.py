@@ -311,8 +311,13 @@ class ProofGames(unittest.TestCase):
             self.assertEqual((got['verified'], got['proofs'], got['failed']),
                              (2, dict(legacy=0, rejected=[], unproven=0), []))
             self.assertEqual((got['precheck']['all_replayed'], got['precheck']['natural_endings']), (True, False))
-            self.assertEqual([g['subject'] for g in got['undecided']['games']], [j['subject'] for j in jobs])
-            for g in got['undecided']['games']:
+            # The report lists games in file order, which is a digest order. Find each one by its task.
+            task = ('seed', 'opponent', 'reverse', 'seat', 'subject')
+            found = {tuple(g[k] for k in task): g for g in got['undecided']['games']}
+            self.assertEqual((len(got['undecided']['games']), set(found)),
+                             (len(jobs), {tuple(j[k] for k in task) for j in jobs}))
+            for j in jobs:
+                g = found[tuple(j[k] for k in task)]
                 # Too short for either window. The facts are there, a cause is not claimed.
                 self.assertEqual((g['cause'], g['missing']),
                                  ('insufficient-evidence', ['history-under-300s', 'history-under-600s']))

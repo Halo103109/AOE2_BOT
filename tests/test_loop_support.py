@@ -44,6 +44,7 @@ def summary(j, end, changes, probes):
         job=j, pool=FROZEN['pool'], engine=ENGINE, source='sim', match=digest(['match', j]),
         evidence=REFERENCE, hash=digest(['full-session', j, end]),
         status={'draw': 'draw', 'unresolved': 'timeout'}.get(end, 'win'),
+        ending='timeout' if end == 'unresolved' else 'conquest',
         winners={'win': [j['seat']], 'loss': [j['against']]}.get(end, []), probes=probes,
         subject=dict(target=end, decisions=10, changes=changes, screen_response=seen),
         opponent=dict(target={'win': 'loss', 'loss': 'win'}.get(end, end)))
@@ -79,7 +80,7 @@ def index(task, split, results, ends, trials=None):
                          attempts=digest(attempts))
         else:
             lost = s['subject']['target'] == 'unresolved'
-            audit = dict(base, target=s['subject']['target'])
+            audit = dict(base, target=s['subject']['target'], ending=s['ending'])
         # Unresolved trajectories stay in the value rows. Only a censored fork has none.
         rows = (0 if lost else len(audit['attempts'])) if task == 'q' else 2
         chunks.append(dict(source, key=digest([task, j]), groups=int(rows > 0), audits=[audit],

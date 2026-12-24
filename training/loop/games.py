@@ -247,6 +247,7 @@ def play(pool, job, *, tasks=(), probes=(), alternatives=4, period=15, stream=0,
     summary = dict(job=job, pool=pool.identity, engine=run.engine, source=source, match=run.match,
                    hash=run.session.checksum, seconds=run.session.time,
                    status=run.session.turn.status, winners=list(run.session.turn.winners),
+                   ending=run.ending,
                    subject=_outcomes(run, seat), opponent=_outcomes(run, job['against']),
                    evidence=digest(evidence), probes=status, economy=economy,
                    diagnostics={str(k): a.report() for k, (a, _) in run.agents.items()

@@ -46,6 +46,7 @@ def played(target, critics, *, number=0, family=None, seed=None, split='train'):
         session=SimpleNamespace(done=True, tick=len(critics)*PERIOD*HZ), error=None, intervened=False,
         players={1: config}, decisions=decisions, match=match, family=family, seed=seed,
         partition=split, source='synthetic', label=lambda seat: target,
+        ending='timeout' if target == 'unresolved' else 'conquest',
         _header=lambda: dict(match=match), snapshot=lambda: dict(sha256=digest([match, target])))
 
 

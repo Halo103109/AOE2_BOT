@@ -7,9 +7,9 @@ import json
 from math import isfinite
 from random import Random
 
-from . import memory, observation, siege
+from . import comparison, memory, observation, siege
 from .actions import ACTIONS, ACTIONS_ID, LINES, Menu, fixed, extra_names
-from .protocol import digest, fingerprint, outcome, require, sealed, unseal
+from .protocol import digest, fingerprint, label, require, sealed, unseal
 from .splits import RESERVED_SEEDS, partition
 from .trace import Ledger
 from .representation import LAGS, SCHEMA_ID
@@ -293,7 +293,12 @@ class Runner:
 
     def label(self, seat):
         require(seat in self.session.seats, 'unknown seat')
-        return outcome(self.session.turn.status, self.session.turn.winners, seat)
+        return label(self.session.turn.status, self.session.turn.winners, seat, self.ending)
+
+    @property
+    def ending(self):
+        """The engine's own cause, None while the game runs."""
+        return comparison.ending(self.session) if self.session.done else None
 
     def snapshot(self):
         require(not self.error, 'incomplete session')

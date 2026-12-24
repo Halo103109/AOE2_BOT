@@ -15,6 +15,8 @@ from .rewards import REWARD
 
 DEFAULT = Path(__file__).resolve().parents[2]/'experiments/learning/structured-v2.json'
 SCHEMA = 'ab.loop.study.v1'
+# Such a study only collects train, dev and calibration references. It never fits or opens a test.
+PILOT = 'reference-pilot'
 
 
 def load_plan(path=DEFAULT):
@@ -54,10 +56,10 @@ class Study:
                  trusted=(), incumbent=None, rules=None, book=None):
         self.config = p = deepcopy(plan)
         require(p['schema'] == SCHEMA and name_ok(p['name']) and isinstance(p['salt'], str)
-                and set(p)-{'opening', 'engine', 'profile'} == {'schema', 'name', 'salt', 'first_seed', 'settings', 'cases',
+                and set(p)-{'opening', 'engine', 'profile', 'purpose'} == {'schema', 'name', 'salt', 'first_seed', 'settings', 'cases',
                                'teach', 'known', 'unseen', 'anchors', 'families', 'learner',
-                               'policy', 'gate', 'max_ece'} and ('engine' in p) == ('profile' in p),
-                'unknown study contract')
+                               'policy', 'gate', 'max_ece'} and ('engine' in p) == ('profile' in p)
+                and p.get('purpose', PILOT) == PILOT, 'unknown study contract')
         # Before anything is built: equal rules and openings do not mean an equal engine.
         engines.admit(p.get('engine'))
         self.seeds = assignments(p)

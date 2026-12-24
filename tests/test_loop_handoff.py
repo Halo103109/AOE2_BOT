@@ -47,6 +47,7 @@ def games_of(split):
     jobs = games.schedule(PLAN['cases'], OPENINGS[split], ['rule'], PLAN['known'], salt=PLAN['salt'],
                           split=split, stage='reference')
     results = [dict(job=j, pool=PROTOCOL['pool'], engine=PROTOCOL['engine'], source='sim', status='win',
+                    ending='conquest',
                     winners=[j['seat']], match=digest(['match', j]), hash=digest(['whole game', j]),
                     evidence=digest(['evidence', j]), probes=[], subject=dict(target='win'),
                     opponent=dict(target='loss')) for j in jobs]

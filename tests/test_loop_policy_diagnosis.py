@@ -82,12 +82,12 @@ def played(pool, job, script, labels=LABELS):
         x[FIELDS.index('visible_screens')-len(FIELDS)] = s['screens']/20
         rows.append(dict(ids, tick=30*i, id=digest([match, i]), x=x, state=state(s, labels),
                          mask=[k in s['legal'] for k in range(len(LABELS))], expert=s['teacher']))
-    audit = dict(ids, count=len(rows), continuation=digest('c'), stop=stop, receipt=digest('r'),
+    audit = dict(ids, ending='conquest', count=len(rows), continuation=digest('c'), stop=stop, receipt=digest('r'),
                  controller=digest('rule'))
     evidence = dict(match=match)
     return dict(inputs=dict(clone=[(rows, audit)]), evidence=evidence, summary=dict(
         job=job, pool=pool.identity, engine=pool.engine, source='sim', match=match, hash=digest(['h', match]),
-        seconds=stop/2, status='win', winners=[job['seat']], probes=[], evidence=digest(evidence),
+        seconds=stop/2, status='win', winners=[job['seat']], ending='conquest', probes=[], evidence=digest(evidence),
         subject=dict(target='win', decisions=len(rows)), opponent=dict(target='loss')))
 
 

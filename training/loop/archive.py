@@ -94,8 +94,12 @@ def _dispatch(args):
     return _execute(*args)
 
 
-def collect(directory, pool, jobs, *, workers=1, progress=None, preview=False, **settings):
-    """Each successful game is independently resumable. Stage order is explicit."""
+def collect(directory, pool, jobs, *, workers=1, progress=None, preview=False, select=None, **settings):
+    """Each successful game is independently resumable. Stage order is explicit.
+
+    select names some scheduled jobs by digest. They are played into the same archive, but
+    results are published only by a call for the whole schedule.
+    """
     jobs = list(jobs)
     require(type(workers) is int and workers > 0 and jobs and
             len({digest(j) for j in jobs}) == len(jobs), 'invalid worker or job count')
@@ -107,6 +111,10 @@ def collect(directory, pool, jobs, *, workers=1, progress=None, preview=False, *
         require(all(j['stage'] == 'reference' and j['split'] == 'train' for j in jobs),
                 'only training demonstrations may be previewed')
         jobs = [j for j in jobs if j['family'] == jobs[0]['family']]
+    if select is not None:
+        wanted = set(select)
+        require(not preview and wanted and wanted <= {digest(j) for j in jobs}, 'selection outside the schedule')
+        jobs = [j for j in jobs if digest(j) in wanted]
     results = []
     # Finish common opponents before mutual matches and challenges.
     from itertools import groupby
@@ -125,7 +133,7 @@ def collect(directory, pool, jobs, *, workers=1, progress=None, preview=False, *
         else:
             with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker) as ex:
                 gather(ex.map(_dispatch, args))
-    if not preview:
+    if not preview and select is None:
         write(root/'results.json.gz', results)
     return results
 

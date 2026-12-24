@@ -17,7 +17,7 @@ from random import Random
 from zlib import error as DeflateError
 
 from . import metrics
-from .protocol import OUTCOMES, digest, fingerprint, outcome, require
+from .protocol import OUTCOMES, digest, fingerprint, recorded, require
 
 SCHEMA = 'ab.loop.value-strata.v1'
 # Independent openings needed before showing a paired interval. A reading aid,
@@ -184,7 +184,7 @@ def verify_archive(held, root, *, pool, jobs, expected_settings=None):
                     and isinstance(stored['winners'], list)
                     and all(type(k) is int and k > 0 for k in stored['winners'])
                     and len(set(stored['winners'])) == len(stored['winners'])
-                    and outcome(stored['status'], stored['winners'], a['seat']) == a['target'],
+                    and recorded(stored, a['seat']) == a['target'],
                     'unreliable archived outcome')
         except FileNotFoundError:
             return None, 'missing-summary'

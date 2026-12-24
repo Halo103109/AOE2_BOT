@@ -29,6 +29,18 @@ def declared(plan, book=None):
     return plan
 
 
+def siege_profile(folder):
+    """The castle-push rules and book, as 'loop_siege_course profile' writes them."""
+    import json
+    from siege_cases import course_tool
+    from sim.rules import Rules
+    course = course_tool()
+    plan = course.load(course.COURSE.with_name('siege-course-v4.json'))
+    for name, value in (('match.rules.json', Rules.load().export()), ('combined.json', course.book(plan))):
+        (folder/name).write_text(json.dumps(value), encoding='utf8')
+    return folder
+
+
 SIM = unittest.skipUnless(simulator_available(), 'initialize AOE2_sim (sim.rules and sim.session)')
 ENGINE = digest('synthetic-engine')
 REFERENCE = digest('synthetic-pool')
@@ -62,6 +74,7 @@ def played(ds):
         games.setdefault(a['match'], []).append(a)
     return [dict(match=match, engine=ds['engine'], pool=ENGINE, hash=digest([match, 'whole game']),
                  evidence=digest([match, 'evidence']), status='win', winners=[batch[0]['seat']],
+                 ending='conquest',
                  source='sim' if batch[0]['source'] == 'sim-branch' else 'synthetic',
                  job=dict({k: batch[0][k] for k in ('family', 'seed', 'split', 'seat')},
                           salt=ds['salt'], against=3-batch[0]['seat']),

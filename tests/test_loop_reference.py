@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from loop_cases import SIM
 from test_loop_study import FixturesOnly, fixture_plan
-from training.loop import archive
+from training.loop import archive, engines
 from training.loop.__main__ import main as command
 from training.loop.pool import builtin, entry
 from training.loop.study import Study
@@ -52,16 +52,17 @@ class ReferenceTest(unittest.TestCase):
         cls.addClassCleanup(cls.temp.cleanup)
         cls.top = Path(cls.temp.name).resolve()
         sim = Path(origin).resolve().parent
+        cls.earlier = engines.kernel() in engines.UNDECLARED
         cls.engine = sim.parent
         cls.profile = cls.top/'profile'
         cls.profile.mkdir()
         shutil.copyfile(sim/'reference.json', cls.profile/'match.rules.json')
         shutil.copyfile(sim/'combined.json', cls.profile/'combined.json')
-        cls.plan = cls.top/'plan.json'
-        cls.plan.write_text(json.dumps(fixture_plan()), encoding='utf8')
         cls.rules = json.loads((cls.profile/'match.rules.json').read_bytes())
         cls.book = json.loads((cls.profile/'combined.json').read_bytes())
-        cls.study = Study(fixture_plan(), rules=cls.rules, book=cls.book)
+        cls.plan = cls.top/'plan.json'
+        cls.plan.write_text(json.dumps(fixture_plan(cls.book)), encoding='utf8')
+        cls.study = Study(fixture_plan(cls.book), rules=cls.rules, book=cls.book)
         # The uninterrupted main command is the yardstick for every partition.
         main = FixturesOnly(cls.study, cls.top/'main'/'rl-loop')
         cls.expected = main.reference()
@@ -122,10 +123,14 @@ class ReferenceTest(unittest.TestCase):
         self.assertEqual(tree(self.base), self.golden)
 
     def test_three_spawning_processes_beside_the_simulators_own_tools_package(self):
-        engine = self.base.parent/'AOE2_sim'
-        shutil.copytree(self.engine/'sim', engine/'sim', ignore=shutil.ignore_patterns('__pycache__'))
-        (engine/'tools').mkdir()
-        (engine/'tools'/'__init__.py').write_text('', encoding='utf8')
+        engine = self.engine
+        if self.earlier:
+            engine = self.base.parent/'AOE2_sim'
+            shutil.copytree(self.engine/'sim', engine/'sim', ignore=shutil.ignore_patterns('__pycache__'))
+            (engine/'tools').mkdir()
+            (engine/'tools'/'__init__.py').write_text('', encoding='utf8')
+        # A named engine has to stay its exact clone, which brings the real package.
+        self.assertTrue((engine/'tools'/'__init__.py').is_file())
         env = dict(os.environ, PYTHONPATH='', PYTHONDONTWRITEBYTECODE='1', OMP_NUM_THREADS='1')
         running = [subprocess.Popen(
             [sys.executable, '-X', 'utf8', '-c', LAUNCH, *self.arguments(split, engine=engine, workers=2)],
@@ -150,7 +155,7 @@ class ReferenceTest(unittest.TestCase):
         self.assertFalse((self.home/'reference').exists())
 
     def test_plan_and_profile_must_be_the_frozen_ones(self):
-        other = fixture_plan()
+        other = fixture_plan(self.book)
         other['max_ece'] /= 2
         plan = self.base.parent/'plan.json'
         plan.write_text(json.dumps(other), encoding='utf8')
@@ -159,7 +164,8 @@ class ReferenceTest(unittest.TestCase):
         shutil.copytree(self.profile, profile)
         rules = dict(self.rules, label='edited')
         (profile/'match.rules.json').write_text(json.dumps(rules), encoding='utf8')
-        self.refuse('different: .*rules', profile=profile)
+        # A plan that names its engine names its profile too, and is refused before the comparison.
+        self.refuse('different: .*rules' if self.earlier else 'frozen for other rules', profile=profile)
         (profile/'combined.json').unlink()
         self.refuse('combined.json', profile=profile)
 
@@ -176,7 +182,9 @@ class ReferenceTest(unittest.TestCase):
                                *self.arguments(engine=copy)], cwd=PROJECT, env=dict(os.environ, PYTHONPATH=''),
                               capture_output=True, text=True, encoding='utf8', timeout=120)
         self.assertEqual((done.returncode, done.stdout), (1, ''))
-        self.assertRegex(done.stderr, 'different: engine')
+        self.assertRegex(done.stderr, 'reference refused, nothing written: ValueError: '+(
+            'a plan without an engine belongs to an earlier simulator' if self.earlier else
+            'needs AOE2_sim a4d23fc2, the loaded simulator differs in kernel, build'))
         self.assertEqual(tree(self.base), before)
 
     def test_engine_is_first_on_the_path(self):
@@ -221,7 +229,7 @@ class ReferenceTest(unittest.TestCase):
             self.refuse('main command')
         # An additional built-in style opponent is not the command line's pool either.
         entries = dict(builtin(), extra=entry('extra', 'visible-rule', scope='period'))
-        custom = FixturesOnly(Study(fixture_plan(), entries=entries, rules=self.rules, book=self.book),
+        custom = FixturesOnly(Study(fixture_plan(self.book), entries=entries, rules=self.rules, book=self.book),
                               self.base.parent/'custom'/'rl-loop')
         custom.freeze()
         self.refuse('different: entries, pool$', home=custom.home)

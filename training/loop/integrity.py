@@ -125,7 +125,8 @@ def check_games(index, results, menu=None):
         require(all(a['match'] == c['match'] and a['family'] == c['family'] for a in audits)
                 and len(audits) == c['stats']['episodes'] == (len(branched(summary)) if task == 'q' else 1)
                 and sum(unresolved(task, a) for a in audits) == c['stats']['censored']
-                and (task == 'q' or audits[0]['target'] == summary['subject']['target']),
+                and (task == 'q' or audits[0]['target'] == summary['subject']['target']
+                     and audits[0].get('ending') == summary.get('ending')),
                 'index disagrees with its games')
     if task == 'q':
         check_endings(chunks, known, split, index['salt'], menu)
