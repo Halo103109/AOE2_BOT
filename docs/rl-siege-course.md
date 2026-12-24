@@ -1,8 +1,21 @@
 # 攻城预留与攻城推进课程
 
-[预留与护卫](../training/loop/siege.py) · [冲车微操](sim-siege-orders.md) · [课程工具](../tools/loop_siege_course.py) · [冻结课程](../experiments/learning/siege-course-v1.json) · [训练计划](../experiments/learning/siege-push-v1.json) · [静态测试](../tests/test_loop_siege.py) · [待运行的模拟测试](../tests/test_loop_siege_sim.py)
+[预留与护卫](../training/loop/siege.py) · [冲车微操](sim-siege-orders.md) · [课程工具](../tools/loop_siege_course.py) · 冻结课程 [v1](../experiments/learning/siege-course-v1.json)、[v2](../experiments/learning/siege-course-v2.json) · 训练计划 [hold](../experiments/learning/siege-hold-v1.json)、[push](../experiments/learning/siege-push-v1.json) · [静态测试](../tests/test_loop_siege.py) · [待运行的模拟测试](../tests/test_loop_siege_sim.py)
 
-**当前只有实现和静态检查，没有任何对局结果。** 下文的整局命令尚未运行，不能据此说攻城推进或胜率有改善。
+**当前结论：优先用 `hold`。** 只保护资源的 `hold` 在已有 16 局里表现最好，固定护卫人数的 `push` 等待过多。新候选 `threat` 还没有任何对局结果，不能说它有改善。
+
+## 已有对局
+
+由 Dot 在云端运行，代码为 PR #53 的 `a3cbf813`。v1 课程的前 2 个开局、同一对手 `pressure`、双方换边，四组共 16 局。16 局都能重放，没有失败或拒单。同一赛程还有 48 局未玩。
+
+| 组 | 胜 / 负 / 未决 | 冲车付款 / 完工 | 对建筑伤害 | 拆毁 |
+|---|---|---|---:|---:|
+| base | 2 / 2 / 0 | 24 / 24 | 37678 | 24 |
+| audit | 2 / 0 / 2 | 10 / 10 | 26906 | 20 |
+| hold | 4 / 0 / 0 | 22 / 22 | 41648 | 32 |
+| push | 0 / 4 / 0 | 10 / 10 | 25146 | 14 |
+
+`push` 共有 410 拍在暂缓冲车，每拍 3 游戏秒，平均每局约 5 分钟。只有一个对手和两个开局，这些数字只用来决定下一步查什么。
 
 ## 原来的问题
 
@@ -16,14 +29,18 @@
 
 ```json
 {"schema": "ab.loop.siege.v1", "escrow": "hold", "escorts": 4}
+{"schema": "ab.loop.siege.v2", "escrow": "hold", "escorts": 4, "pace": "threat"}
 ```
+
+`v2` 只多一个 `pace` 字段。`v1` 的写法和含义不变。
 
 | 字段 | 含义 |
 |---|---|
-| `escrow: hold` | 决策当拍、额外动作和窗口内续单都不能动用预留。被预留的单位本身仍可购买 |
-| `escrow: audit` | 菜单与旧版相同，学习策略可以改计划，但每个会动用预留的动作都列在 `breaches`，选中时记 `replanned: true` |
+| `escrow: hold` | 决策当拍、额外动作和窗口内续单都不能动用预留，也不能超出冲车名额。被预留的单位本身仍可购买 |
+| `escrow: audit` | 菜单与旧版相同，学习策略可以改计划，但每个会动用预留或超出名额的动作都列在 `breaches`，选中时记 `replanned: true` |
 | `escorts: 0` | 不改底座的部队指令 |
 | `escorts: N` | 已有冲车而士兵不足 N 时暂缓后续冲车。集齐 N 名后由最近的 N 名护送，冲车指令交给原微操修饰器 |
+| `pace: threat` | 同上，但只在可见敌兵多于己方士兵时才暂缓，并且等待有上限 |
 
 - **预留从哪里来。** `siege.held` 用同一份 View 重放 Governor 自己的 `Decisions`，要求订单与刚才发出的完全一致，再读取攻城计划、选址是否失败和工坊是否缺失。没有写死兵种、价格或席位。订单对不上就报错。
 - **每一拍重新计算。** 冲车已下单、已排队、没有接触或选址失败时，底座不再预留，菜单随即恢复。
@@ -33,6 +50,40 @@
 
 执行记录的每一行多一个 `siege` 字段，含状态、金额、违约动作、暂缓的冲车、护卫和冲车决策原因。它只在裁判侧，不进入模型输入或训练行。
 
+### 冲车名额
+
+PR #53 只从底座订单里去掉被暂缓的冲车。菜单不知道这件事，`extras.train: ["ram"]` 仍可在同一拍、同一座工坊买下它，记录还写着 `replanned: false`。
+
+现在每一拍只算一个名额 `siege.Gate`，底座订单、额外动作和窗口内续单都按它检查。底座自己的订单先占名额，已付款的队列计入数量但不会被取消。`hold` 下超出名额的动作不合法，原因是 `siege-pace`。只有 `audit` 可以超出，并且记为改计划。
+
+| 状态 | 名额 | 条件 |
+|---|---|---|
+| `off` | 不限 | `escorts: 0` |
+| `enough` | 不限 | 士兵达到 N，含已付款队列 |
+| `no-source` | 不限 | 没有建筑能生产护卫，等待没有意义 |
+| `clear` | 不限 | 仅 `threat`：可见敌兵不多于己方士兵 |
+| `first` | 1 | 还没有冲车 |
+| `closed` | 0 | 暂缓中 |
+| `expired` | 1 | 仅 `threat`：等待到期 |
+
+### 为什么固定人数会一直等
+
+静态检查能确认三点：
+
+- **底座把当拍的陆军订单用在了冲车上。** Governor 每拍最多下一个常规陆军订单。缺食物时骑士和长矛兵都买不起，它就选只花木材和黄金的冲车。冲车被去掉后，这一拍底座没有下任何士兵订单，护卫只能靠学习策略补。
+- **判断不看局势。** `v1` 没有敌人在场也照样等，也不管等了多久。
+- **伤亡会让人数重新不足。** 底座把士兵派去接敌，存活人数低于 N 就再次暂缓。
+
+410 拍里各种原因各占多少，旧记录没有分开写，现在还不知道。新报告的 `pace` 字段给出等待次数、最长连续拍数、当时的士兵数，以及没有可见敌兵、敌兵更多、没有已知目标、已有冲车在生产的拍数。
+
+### 候选 `threat`
+
+- **只在处于劣势时等。** 比较的是本席可见的敌方士兵数和己方士兵数。看不到敌人时继续生产。
+- **等待有上限。** 从买得起冲车的那一拍起算，上限是现有兵营、靶场和马厩补齐缺额所需的训练时间，取自规则表，没有按已看过的两个开局调整。到期放行一辆，付款后重新计算。敌兵短暂离开视野不会重新计时。
+- **没有已知目标时不额外等待，只记录。** 冲车指令仍由原微操修饰器决定。
+
+已知限制：人数比较不看兵种和血量。护送和冲车微操与 `push` 相同，如果损失来自这一层，改等待规则没有用。
+
 ### 护卫规则
 
 只使用本席 View。没有已知的敌方生产建筑、士兵不足 N、或基地 14 格内有敌军时，部队全部交还底座。否则最近的 N 名士兵：
@@ -40,8 +91,6 @@
 1. 冲车 7.5 格内有敌军，先攻击离领头冲车最近的一个。
 2. 离领头冲车 5 格以内，向目标建筑推进。
 3. 走在前面就原地等，落在后面就回到冲车旁。
-
-首辆冲车从不暂缓。没有任何建筑能生产护卫时也不暂缓，避免一直等下去。
 
 ## 兼容性
 
@@ -51,6 +100,17 @@
 - 只保护攻城预留。底座为升时代、农田留的资源仍可被学习策略使用，与以前一样。
 
 ## 对照课程
+
+两份课程的开局预设、规则、每局上限和 0.1 的未决上限相同。
+
+| 课程 | 种子 | 对手 | 组 | 用途 |
+|---|---|---|---|---|
+| v1 | 2216100–2216103 | `pressure`、`range-pressure` | base、audit、hold、push | 前 16 局已看过，只作回归 |
+| v2 | 2218100–2218103 | `economy`、`rule` | base、hold、push、threat | 新开局和新对手，训练前比较 |
+
+v2 没有使用训练计划留作陌生对手的 `screen-pressure` 和 `stable-pressure`。
+
+### v1
 
 四组使用相同的底座、种子、对手和换边，共 16 组配对、64 局，每局上限 3000 游戏秒。
 
@@ -72,6 +132,34 @@ python -B -m tools.loop_siege_course run --engine "$ENGINE" --out data/siege-cou
 python -B -m tools.loop_siege_course report --out data/siege-course-v1
 ```
 
+本次改动不应改变 v1 任何一局的物理过程。`same` 逐局比较两个目录的终局校验，`different` 应为空。下面的筛选正好是上文那 16 局。新旧代码的输出不能放在同一目录：
+
+```sh
+python -B -m tools.loop_siege_course run --engine "$ENGINE" --out data/siege-course-v1-new --workers 4 --opponent pressure --pairs 4
+python -B -m tools.loop_siege_course same --out data/siege-course-v1-new --other data/siege-course-v1
+```
+
+### v2
+
+预算固定为 16 组配对、64 局，按开局排序。先跑一个开局的 4 组配对，确认能重放、无拒单，再跑完其余部分。中途结果不改变规则或预算。
+
+```sh
+V2=experiments/learning/siege-course-v2.json
+python -B -m tools.loop_siege_course run --course $V2 --engine "$ENGINE" --out data/siege-course-v2 --workers 4 --pairs 4 --verify
+python -B -m tools.loop_siege_course run --course $V2 --engine "$ENGINE" --out data/siege-course-v2 --workers 4 --verify
+python -B -m tools.loop_siege_course report --course $V2 --out data/siege-course-v2
+```
+
+**开跑前定下的取舍。** 默认保留 `hold`。只有同时满足以下各条，`threat` 才能替换它：
+
+1. 64 局全部完成并能重放，没有失败，`terminal_coverage` 为 `sufficient`。
+2. `by_opponent` 中两个对手的 `threat-hold` 都不为负：`wins`、`natural` 和 `building_damage`。
+3. 两个对手的 `rams_lost` 都不高于 `hold`。
+
+任何一条不满足就继续用 `hold`，`push` 和 `threat` 只留作对照。即使全部满足，也只说明这个预设局面，不代表总体胜率。
+
+### 报告规则
+
 `plan` 不需要引擎，`check` 只搭建开局、不推进时间。`run` 可中断后继续，`--verify` 从快照重放每一局。
 
 报告逐组列出冲车的请求、付款、完工、出场、损失和有护卫的拍数，护卫生产，对敌方建筑的实际伤害和拆毁，引擎拒单原因，以及自然终局和未决。每局的归档另存逐个目标的剩余 HP。规则如下：
@@ -82,14 +170,14 @@ python -B -m tools.loop_siege_course report --out data/siege-course-v1
 
 ## 接入训练
 
-训练计划使用同一开局和 `escorts: 4`。先导出规则与开局表，再走原来的入口：
+训练计划 `siege-hold-v1.json` 使用同一开局、`hold` 和 `escorts: 0`，其余参数与门槛和 `siege-push-v1.json` 相同。`siege-push-v1.json` 的固定护卫人数在已有对局中表现最差，暂不用于训练。先导出规则与开局表，再走原来的入口：
 
 ```sh
 python -B -m tools.loop_siege_course profile --engine "$ENGINE" --out build/siege-profile
-python -B -m training.loop plan --engine "$ENGINE" --plan experiments/learning/siege-push-v1.json --profile build/siege-profile
+python -B -m training.loop plan --engine "$ENGINE" --plan experiments/learning/siege-hold-v1.json --profile build/siege-profile
 ```
 
-该计划只通过了配置检查，没有冻结编号或采样。**建议先看课程的未决率再决定是否开训。** 如果 `push` 仍大量未决，下一步应先查护卫是否到场、冲车停在哪里，不应延长时限或降低门槛。
+两份计划都只通过了配置检查，没有冻结编号或采样。**建议先看 v2 的未决率再决定是否开训。** 如果 `hold` 大量未决，先查冲车停在哪里，不应延长时限或降低门槛。
 
 ## 模拟回归
 
@@ -109,3 +197,7 @@ PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege
 | 冲车付款之后 | 弓兵恢复购买，已付费的冲车和弓兵都能完工 |
 | 分叉与快照恢复 | 三种模式继续运行后快照相同。`hold` 下强制买弓兵报错 |
 | `push` 小场景 | 出现护卫，冲车对敌方建筑有实际伤害，冲车指令没有被拒 |
+| 一辆冲车、没有护卫，两席两向，额外动作开或关 | 第二辆没有付款，记录为暂缓、未改计划。强制动作 40 报错 |
+| 正例：不启用、`escorts: 0`、4 名护卫、`threat` 无敌兵 | 底座自己的第二辆照常付 (0,160,75,0) |
+| `audit` 强制动作 40 | 付款，记录为改计划 |
+| 学习策略每次都要冲车，整局 | 每拍的冲车订单不超过当拍名额，没有取消，重放一致 |

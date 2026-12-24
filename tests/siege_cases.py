@@ -9,7 +9,7 @@ import sys
 from training.loop import siege
 from training.loop.actions import ACTIONS
 from training.loop.pool import Pool, entry
-from training.loop.runner import Runner
+from training.loop.runner import Runner, _escrow
 
 SEED = 2216100
 STOCK = (120, 120, 75, 0)
@@ -18,7 +18,15 @@ FULL = ACTIONS.index(('archer_full', 'base'))
 SCOUTS = ACTIONS.index(('scout_full', 'base'))
 GAME = dict(teams=[1, 2], ages=[3, 3], stock=list(STOCK), spacing=26, limit_s=120, hz=2, interval=3, cap=5)
 # None is the behaviour before the option existed.
-MODES = dict(old=None, audit=siege.plan('audit'), hold=siege.plan('hold'), push=siege.plan('hold', 2))
+MODES = dict(old=None, audit=siege.plan('audit'), hold=siege.plan('hold'), push=siege.plan('hold', 2),
+             strict=siege.plan('hold', 4), free=siege.plan('audit', 4), threat=siege.plan('hold', 4, 'threat'))
+# One ram stands, there is no food for a soldier, and the bottom asks for the next ram at tick 0.
+# It builds a mill for 100 wood first.
+SECOND = dict(ages=[4, 4], stock=[0, 260, 75, 0], cap=12)
+EXTRA = len(ACTIONS)  # the first authorized extra action, train:ram below
+HOUSES = [['house', -4, 5], ['house', -7, 5]]
+CREW = [*HOUSES, ['ram', 4.5, -3.5]]
+KNIGHTS = [['knight', 4.5-i, -5.5] for i in range(4)]
 
 
 def course_tool():
@@ -50,21 +58,29 @@ def book(*, reserve=True, stable=False, workshop=True, units=()):
     return out
 
 
-def pool():
+def pool(extras=None):
     def rule(mode):
         return entry('siege-'+mode, 'visible-rule', 'rush', scope='period',
+                     **({} if extras is None else dict(extras=extras)),
                      **({} if MODES[mode] is None else dict(siege=MODES[mode])))
     return Pool({'pressure': entry('governor-rush', 'sim-proxy', 'rush'), **{m: rule(m) for m in MODES}})
 
 
-def start(mode='old', *, seat=1, reverse=False, game=None, source='synthetic', **options):
+def start(mode='old', *, seat=1, reverse=False, game=None, source='synthetic', extras=None, **options):
     """The ordinary production path: Pool.bind, then Runner."""
-    actors, preset = pool(), book(**options)
+    actors, preset = pool(extras), book(**options)
     names = {seat: mode, 3-seat: 'pressure'}
     config, players, bindings = actors.bind(names, dict(GAME, **(game or {})), seed=SEED, reverse=reverse, book=preset)
     run = Runner(config, players, seed=SEED, family='siege-reservation', salt='test', reverse=reverse,
                  bindings=bindings, book=preset, source=source, engine=actors.engine)
     return run, bindings
+
+
+def second(mode, *, knights=0, extras=('ram',), **options):
+    """The reported second ram, with a learner that may order one as an extra action."""
+    game = dict(SECOND, **options.pop('game', {}))
+    return start(mode, game=game, extras=dict(train=list(extras)) if extras else None,
+                 units=CREW+KNIGHTS[:knights], **options)
 
 
 def proposal(run, seat=1, view=None):
@@ -74,6 +90,5 @@ def proposal(run, seat=1, view=None):
     base, _ = deepcopy(run.agents[seat])
     view = run.session.observe(seat) if view is None else view
     orders, note = base.propose(view) if isinstance(base, siege.Stack) else (tuple(base(view)), None)
-    options = {} if note is None else dict(
-        hold=note['hold'], enforce=run.players[seat]['siege']['escrow'] == 'hold')
-    return Menu(view, run.rules, orders, scope='period', **options), note, orders
+    cfg = run.players[seat]
+    return Menu(view, run.rules, orders, scope='period', extras=cfg.get('extras'), **_escrow(cfg, note)), note, orders

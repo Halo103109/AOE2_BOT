@@ -1,0 +1,132 @@
+{
+  "schema": "ab.loop.study.v1",
+  "name": "siege-hold-v1",
+  "salt": "ab-loop-siege-hold-001",
+  "first_seed": 2219000,
+  "settings": {
+    "period": 15,
+    "scope": "period",
+    "tactics": false,
+    "reserve": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "economy_s": 600,
+    "probes": [
+      60,
+      300,
+      900
+    ],
+    "alternatives": 4,
+    "gamma": 1,
+    "lam": 0.95,
+    "siege": {
+      "schema": "ab.loop.siege.v1",
+      "escrow": "hold",
+      "escorts": 0
+    }
+  },
+  "cases": [
+    {
+      "name": "castle-push",
+      "lineup": [
+        "@",
+        "?"
+      ],
+      "game": {
+        "teams": [
+          1,
+          2
+        ],
+        "terrain": "open",
+        "ages": [
+          3,
+          3
+        ],
+        "stock": [
+          400,
+          400,
+          300,
+          0
+        ],
+        "spacing": 30,
+        "limit_s": 3000,
+        "hz": 2,
+        "interval": 3,
+        "cap": 60
+      }
+    }
+  ],
+  "teach": "rule",
+  "known": [
+    "pressure",
+    "range-pressure"
+  ],
+  "unseen": [
+    "screen-pressure",
+    "stable-pressure"
+  ],
+  "anchors": [
+    "base",
+    "pressure"
+  ],
+  "families": {
+    "train": 16,
+    "dev": 6,
+    "calibration": 8,
+    "qualify": 32,
+    "assessment": 32,
+    "league": 32
+  },
+  "learner": {
+    "width": 64,
+    "batch": 256,
+    "device": "cuda",
+    "seed": 2311,
+    "architecture": "structured",
+    "max_censored": 0.1,
+    "min_families": 8,
+    "tasks": {
+      "clone": {
+        "epochs": 6,
+        "lr": 0.0005
+      },
+      "value": {
+        "epochs": 8,
+        "lr": 0.0004
+      },
+      "q": {
+        "epochs": 8,
+        "lr": 0.0004
+      },
+      "ppo": {
+        "epochs": 3,
+        "lr": 0.0001,
+        "clip": 0.2,
+        "max_kl": 0.02,
+        "entropy": 0.01,
+        "critic": 0.5
+      }
+    }
+  },
+  "policy": {
+    "updates": 8,
+    "families_per_update": 8,
+    "replay_period": 2,
+    "dev_per_update": 4
+  },
+  "gate": {
+    "min_families": 32,
+    "min_cases": 4,
+    "max_timeout": 0.1,
+    "max_regression": 0.05,
+    "min_gain": 0,
+    "min_income_ratio": 0.95,
+    "max_workers_lost": 2,
+    "qualification": 0.5,
+    "draws": 2000
+  },
+  "max_ece": 0.05
+}

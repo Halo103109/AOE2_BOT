@@ -3,14 +3,17 @@
 python -m tools.loop_siege_course plan                      schedule and digests, no engine needed
 python -m tools.loop_siege_course check --engine DIR        build every opening at tick 0, no step
 python -m tools.loop_siege_course profile --engine DIR --out DIR   rules and book for training.loop
-python -m tools.loop_siege_course run --engine DIR --out DIR --workers N [--pairs N] [--verify]
+python -m tools.loop_siege_course run --engine DIR --out DIR --workers N [--opponent NAME] [--pairs N] [--verify]
 python -m tools.loop_siege_course report --out DIR
+python -m tools.loop_siege_course same --out DIR --other DIR   same games, same physical end state?
 
-Every arm plays the same frozen openings, both mirrors and the same opponents on one bottom.
+--course selects another frozen course. Every arm of a course plays the same openings, both
+mirrors and the same opponents on one bottom.
   base   the public Governor alone (reservation recorded)
   audit  the visible rule may spend the reservation, as before this course, now recorded
   hold   the same rule cannot spend it
   push   hold, plus paced rams, escorts and the ram orders of tools/sim_siege_orders.py
+  threat push, but a further ram waits only while outnumbered and for a bounded time
 An unresolved game stays unresolved. A failed game stays in the denominator.
 """
 from __future__ import annotations
@@ -43,9 +46,13 @@ def load(path=COURSE):
         'arms', 'opening', 'rules', 'book'} and set(c['opening']) == {'economy', 'plan', 'start'},
         'unknown siege course')
     for arm in c['arms'].values():
-        require(set(arm) == {'kind', 'escrow', 'escorts'} and arm['kind'] in ORIGIN, 'unknown course arm')
-        siege.plan(arm['escrow'], arm['escorts'])
+        require(set(arm)-{'pace'} == {'kind', 'escrow', 'escorts'} and arm['kind'] in ORIGIN, 'unknown course arm')
+        authority(arm)
     return c
+
+
+def authority(arm):
+    return siege.plan(arm['escrow'], arm['escorts'], arm.get('pace', 'count'))
 
 
 def schedule(course):
@@ -72,7 +79,7 @@ def entries(course):
     for name, arm in course['arms'].items():
         options = dict(scope='period') if arm['kind'] == 'fixed' else {}
         out['arm-'+name] = entry('siege-course-'+name, ORIGIN[arm['kind']], 'rush',
-                                 siege=siege.plan(arm['escrow'], arm['escorts']), **options)
+                                 siege=authority(arm), **options)
     return out
 
 
@@ -101,6 +108,24 @@ def _paid(run, seat, wanted):
                 cancelled=sum(j['cancelled'] is not None for j in done),
                 lost_in_queue=sum(j['lost'] is not None and j['completed'] is None for j in done),
                 open=sum(j['completed'] is None and j['cancelled'] is None and j['lost'] is None for j in done))
+
+
+def waits(notes):
+    """Why and for how long the bottom's further rams were left unordered. Counts are decision beats."""
+    runs, last = [], False
+    for n in notes:
+        if n['deferred']:
+            runs = [*runs[:-1], runs[-1]+1] if last else [*runs, 1]
+        last = bool(n['deferred'])
+    held = [n['pace'] for n in notes if n['deferred']]
+    return dict(statuses=dict(Counter(n['pace']['status'] for n in notes)),
+                beats=len(held), waits=len(runs), longest=max(runs, default=0),
+                no_enemy_in_sight=sum(not p['threats'] for p in held),
+                outnumbered=sum(p['threats'] > p['soldiers'] for p in held),
+                no_known_site=sum(not p['goal'] for p in held),
+                ram_in_queue=sum(p['queued'] > 0 for p in held),
+                soldiers=dict(Counter(str(p['soldiers']) for p in held)),
+                offered=sum(bool(n['pace']['breaches']) for n in notes))
 
 
 def measure(run, seat, beats):
@@ -157,6 +182,7 @@ def measure(run, seat, beats):
         escrow=dict(statuses=dict(Counter(n['status'] for n in notes)),
                     replanned=sum(n['replanned'] for n in notes),
                     offered=sum(bool(n['breaches']) for n in notes), deferred=sum(len(n['deferred']) for n in notes)),
+        pace=waits(notes),
         actions=dict(sorted(Counter('/'.join(d['selected']) for d in picks).items())))
     require(out['rams']['paid'] == sum(out['rams'][k] for k in ('completed', 'cancelled', 'lost_in_queue', 'open')),
             'unbalanced ram production')
@@ -229,8 +255,9 @@ def report(course, jobs, rows, failed, verified=0):
     cells = {}
     for r in rows:
         cells.setdefault(r['job']['pair'], {})[r['job']['subject']] = r['result']
-    whole = [c for c in cells.values() if set(c) == set(course['arms'])]
+    whole = {k: c for k, c in cells.items() if set(c) == set(course['arms'])}
     size = len(whole)
+    foe = {j['pair']: j['opponent'] for j in jobs}
 
     def total(batch):
         pick = [b['rams'] for b in batch]
@@ -246,22 +273,35 @@ def report(course, jobs, rows, failed, verified=0):
                                                     'producers_destroyed')},
             escrow={k: sum(b['escrow'][k] for b in batch) for k in ('replanned', 'offered', 'deferred')},
             statuses=dict(sum((Counter(b['escrow']['statuses']) for b in batch), Counter())),
+            pace=dict({k: sum(b['pace'][k] for b in batch) for k in (
+                'beats', 'waits', 'no_enemy_in_sight', 'outnumbered', 'no_known_site', 'ram_in_queue', 'offered')},
+                longest=max((b['pace']['longest'] for b in batch), default=0),
+                **{k: dict(sum((Counter(b['pace'][k]) for b in batch), Counter()))
+                   for k in ('statuses', 'soldiers')}),
             rejected=dict(sum((Counter(b['rejected']) for b in batch), Counter())))
 
-    def against(name, control):
+    def against(name, control, batch):
         def mean(f):
-            return fmean(f(c[name])-f(c[control]) for c in whole)
-        return dict(pairs=size, **{k: mean(lambda r, k=k: r[k]) for k in (
+            return fmean(f(c[name])-f(c[control]) for c in batch)
+        return dict(pairs=len(batch), **{k: mean(lambda r, k=k: r[k]) for k in (
             'ram_damage', 'building_damage', 'producers_destroyed', 'natural')},
-            rams_paid=mean(lambda r: r['rams']['paid']), rams_lost=mean(lambda r: r['rams']['lost']))
+            wins=mean(lambda r: r['target'] == 'win'), rams_paid=mean(lambda r: r['rams']['paid']), rams_lost=mean(lambda r: r['rams']['lost']))
+
+    def matched(batch):
+        return {f'{a}-{b}': against(a, b, batch) for a, b in (
+            ('hold', 'audit'), ('push', 'audit'), ('push', 'hold'), ('audit', 'base'), ('hold', 'base'),
+            ('threat', 'base'), ('threat', 'hold'), ('threat', 'push')) if batch and {a, b} <= set(course['arms'])}
     arms = {name: total([c[name] for c in cells.values() if name in c]) for name in course['arms']}
     gaps = {name: round(a['unresolved']/a['games'], 4) if a['games'] else None for name, a in arms.items()}
     return dict(
         schema='ab.loop.siege-report.v1', course=digest(course),
         scheduled=len(jobs), played=len(rows), failed=failed, missing=len(jobs)-len(rows), complete_pairs=size,
         verified=verified, arms=arms, unresolved=gaps,
-        matched={f'{a}-{b}': against(a, b) for a, b in (('hold', 'audit'), ('push', 'audit'), ('push', 'hold'),
-                                                        ('audit', 'base')) if size and {a, b} <= set(course['arms'])},
+        matched=matched(list(whole.values())),
+        # A gain against one opponent family must not hide a loss against the other.
+        by_opponent={o: dict(
+            arms={n: total([c[n] for k, c in cells.items() if n in c and foe[k] == o]) for n in course['arms']},
+            matched=matched([c for k, c in whole.items() if foe[k] == o])) for o in course['opponents']},
         terminal_coverage='sufficient' if len(rows) == len(jobs) and all(
             g is not None and g <= course['max_timeout'] for g in gaps.values()) else 'insufficient',
         engines=sorted({r['engine'] for r in rows}), training_eligible=False,
@@ -282,6 +322,15 @@ def collect(course, jobs, out):
     return report(course, jobs, rows, failed, len(receipts))
 
 
+def same(out, other):
+    """Compare the physical end state of games two versions of this code played from one schedule."""
+    new, old = ({digest(r['job']): r for r in map(archive.read, sorted((Path(d)/'games').glob('*.json.gz')))}
+                for d in (out, other))
+    both = sorted(new.keys() & old.keys())
+    return dict(compared=len(both), only_new=len(new.keys()-old.keys()), only_old=len(old.keys()-new.keys()),
+                different=[new[k]['job'] for k in both if new[k]['hash'] != old[k]['hash']])
+
+
 def _show(value):
     print(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=1), flush=True)
 
@@ -289,20 +338,27 @@ def _show(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='python -m tools.loop_siege_course', description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('stage', choices=('plan', 'check', 'profile', 'run', 'report'))
+    parser.add_argument('stage', choices=('plan', 'check', 'profile', 'run', 'report', 'same'))
     parser.add_argument('--course', type=Path, default=COURSE)
     parser.add_argument('--engine', type=Path)
     parser.add_argument('--out', type=Path)
+    parser.add_argument('--other', type=Path, help='an earlier output folder of the same course, for same')
     parser.add_argument('--workers', type=int, default=1)
+    parser.add_argument('--opponent', help='only the matched openings against this opponent, the report stays partial')
     parser.add_argument('--pairs', type=int, help='only the first N matched openings, the report stays partial')
     parser.add_argument('--verify', action='store_true', help='replay every game from its snapshot as well')
     args = parser.parse_args(argv)
     course = load(args.course)
     jobs = schedule(course)
-    pairs = list(dict.fromkeys(j['pair'] for j in jobs))
-    require(args.engine or args.stage in ('plan', 'report'), 'this stage needs --engine')
+    require(args.opponent is None or args.opponent in course['opponents'], 'no such opponent in this course')
+    pairs = list(dict.fromkeys(j['pair'] for j in jobs if args.opponent in (None, j['opponent'])))
+    require(args.engine or args.stage in ('plan', 'report', 'same'), 'this stage needs --engine')
     require(args.out or args.stage in ('plan', 'check'), 'this stage needs --out')
     require(args.workers > 0 and (args.pairs is None or 0 < args.pairs <= len(pairs)), 'invalid budget')
+    if args.stage == 'same':
+        require(args.other, 'this stage needs --other')
+        _show(same(args.out, args.other))
+        return
     if args.stage == 'plan':
         _show(dict(course=digest(course), games=len(jobs), pairs=len(pairs), arms=course['arms'],
                    seeds=sorted({j['seed'] for j in jobs}), opponents=course['opponents'],
@@ -329,7 +385,7 @@ def main(argv=None):
             require(run.session.tick == 0, 'a check must not play')
         _show(dict(openings=len(jobs), ticks=0, engine=pool.engine))
         return
-    chosen = [j for j in jobs if args.pairs is None or j['pair'] in pairs[:args.pairs]]
+    chosen = [j for j in jobs if j['pair'] in pairs[:args.pairs]]
     tasks = [(str(args.engine), course, str(args.out), j, args.verify) for j in chosen]
     archive.write(args.out/'schedule.json.gz', dict(course=course, jobs=jobs, pool=pool.identity, engine=pool.engine))
 

@@ -63,8 +63,9 @@ def _propose(base, view):
 
 
 def _escrow(cfg, note):
-    """One live reservation for the menu of this beat, whether a decision or a refill."""
-    return {} if note is None else dict(hold=note['hold'], enforce=cfg['siege']['escrow'] == 'hold')
+    """One live reservation and ram quota for the menu of this beat, whether a decision or a refill."""
+    return {} if note is None else dict(hold=note['hold'], gate=note['gate'],
+                                        enforce=cfg['siege']['escrow'] == 'hold')
 
 
 def _choice(config, model, x, view, menu, counter, seed, state):
@@ -205,7 +206,8 @@ class Runner:
                      rally=destination if ident else None, issued=[asdict(o) for o in plan])
         if note is not None:
             trace['siege'] = siege.trace(self.players[k]['siege'], note, action=index,
-                                         breaches=menu.breaches if menu is not None else ())
+                                         breaches=menu.breaches if menu is not None else (),
+                                         hurried=menu.hurried if menu is not None else ())
         return plan, (ident, view, trace)
 
     def preview(self, seat):
@@ -248,7 +250,8 @@ class Runner:
             trace = menu.trace(a, selected, reason)
             if note is not None:
                 trace['siege'] = siege.trace(self.players[seat]['siege'], note,
-                                             breaches=menu.breaches, action=selected.index)
+                                             breaches=menu.breaches, hurried=menu.hurried,
+                                             action=selected.index)
             traces[seat] = (ident, s.observe(seat), trace)
             pending.append((instant, dict(
                 id=ident, tick=start, hz=s.hz, counter=counter, seat=seat, x=x, state=state, expert=teacher,

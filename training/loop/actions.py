@@ -59,10 +59,12 @@ def extra_names(extras):
 
 class Menu:
     def __init__(self, view, rules, base, *, tactics=False, reserve=(0, 0, 0, 0), extras=None,
-                 scope='order', hold=None, enforce=True):
+                 scope='order', hold=None, gate=None, enforce=True):
         """hold is the bottom's live reservation on this View, see siege.held.
 
-        Enforced, no option can spend it. Otherwise breaches names every option that would.
+        gate is the ram quota of this beat, see siege.Gate. The base orders count first.
+        Enforced, no option can spend the one or exceed the other. Otherwise breaches names
+        every option that would, and hurried those that exceed the quota.
         """
         from sim.model import Order
         from sim.rules import producers, prerequisites
@@ -112,6 +114,10 @@ class Menu:
         spendable, keep = available, hold is not None and enforce
         if not keep:
             available = unheld
+        late = frozenset()  # units that no option may add on this beat
+        if gate is not None and gate.quota is not None and gate.quota <= sum(
+                o.verb == 'train' and o.item in gate.rams for o in protected):
+            late = gate.rams
         engaged = {o.actor for o in protected}
         sites = sorted((u for u in live if not u.queue and u.id not in engaged),
                        key=lambda u: u.id)
@@ -247,6 +253,8 @@ class Menu:
                     or any(name in u.queue for u in view.own)
                     or any(o.verb == verb and o.item == name for o in protected)):
                 return (), 'duplicate-or-outdated-tech'
+            if keep and verb == 'train' and name in late:
+                return (), 'siege-pace'
             # Buying the reserved unit itself is what the reservation is for.
             budget = unheld if keep and verb == 'train' and name == hold.item else available
             if not known_costs or any(a < b for a, b in zip(budget, spec.cost, strict=True)):
@@ -265,6 +273,10 @@ class Menu:
                     price = (techs if o.verb == 'research' else types)[o.item].cost
                     cost = [a+b for a, b in zip(cost, price, strict=True)]
             return any(b and b > a for a, b in zip(spendable, cost, strict=True))
+
+        def hurries(option):
+            """Does this option add a ram that the pace leaves for later?"""
+            return any(o.verb == 'train' and o.item in late and o not in protected for o in option.orders)
 
         producer_kinds = {p for name in LINES if name in types and name not in blocked
                           for p in producers(types[name], aliases)}
@@ -296,9 +308,10 @@ class Menu:
                                      enemy.pos if enemy else None,
                                      prod in builds and prod.endswith('_full')
                                      and builds[prod][0] == protected)
-        self.breaches = frozenset() if hold is None else frozenset(
-            i for i, opt in self.options.items() if i and breaks(opt))
-        require(not (keep and self.breaches), 'an option spends the live reservation')
+        self.hurried = frozenset(i for i, opt in self.options.items() if i and hurries(opt))
+        self.breaches = self.hurried if hold is None else self.hurried | {
+            i for i, opt in self.options.items() if i and breaks(opt)}
+        require(not (keep and self.breaches), 'an option breaks the enforced siege plan')
         self.mask = tuple(i in self.options for i in range(len(self.labels)))
         require(self.mask[0], 'base orders must survive')
 

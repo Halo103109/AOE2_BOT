@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from loop_cases import SIM
 import siege_cases as cases
-from siege_cases import ARCHER, FULL, RAM, SCOUTS, STOCK, proposal, start
+from siege_cases import ARCHER, EXTRA, FULL, RAM, SCOUTS, SECOND, STOCK, proposal, second, start
 from training.loop import memory, siege
 from training.loop.actions import ACTIONS, Menu
 from training.loop.pool import Pool, entry
@@ -150,7 +150,10 @@ class OptionTests(unittest.TestCase):
     def test_versions_and_unsupported_bottoms(self):
         self.assertIsNone(siege.settings(None))
         good = siege.plan('hold', 4)
-        for bad in ({}, dict(good, schema='ab.loop.siege.v2'), dict(good, escrow='free'), dict(good, escorts=True),
+        paced = siege.plan('hold', 4, 'threat')
+        self.assertEqual((set(paced)-set(good), siege.settings(paced)), ({'pace'}, paced))
+        for bad in ({}, dict(good, schema='ab.loop.siege.v2'), dict(good, pace='threat'), dict(paced, escorts=0),
+                    dict(paced, pace='count'), dict(good, escrow='free'), dict(good, escorts=True),
                     dict(good, escorts=-1), dict(good, extra=1), 'hold'):
             with self.assertRaises(ValueError):
                 siege.settings(bad)
@@ -253,14 +256,147 @@ class EscortTests(unittest.TestCase):
         view = run.session.observe(1)
         shop = own(view, 'workshop')
         order = (Order(shop.id, 'train', item='ram'), Order(own(view, 'town_center').id, 'train', item='villager'))
-        self.assertEqual(base._pace(view, order), (order, ()))
+        def pace(view):
+            return base._pace(base._gate(view), order)
+        self.assertEqual(pace(view), (order, ()))
         for soldiers, kept in ((1, order[1:]), (2, order)):
             more, _ = scene(run, soldiers)
-            self.assertEqual(base._pace(more, order), (kept, order[:len(order)-len(kept)]))
+            self.assertEqual(pace(more), (kept, order[:len(order)-len(kept)]))
         # Without any building that could train an escort, waiting would never end.
         alone = replace(scene(run, 0)[0], own=tuple(u for u in scene(run, 0)[0].own
                                                     if u.kind not in ('barracks', 'range')))
-        self.assertEqual(base._pace(alone, order), (order, ()))
+        self.assertEqual(pace(alone), (order, ()))
+
+
+def trains(orders, item='ram'):
+    return sum(o.verb == 'train' and o.item == item for o in orders)
+
+
+def enemies(view, count, first=700):
+    from sim.model import Contact
+    spot = own(view, 'town_center').pos
+    return replace(view, visible=view.visible+tuple(
+        Contact(first+i, 2, 'knight', (spot[0]+20, spot[1]+i), 100., view.tick, True) for i in range(count)))
+
+
+@SIM
+class PaceTests(unittest.TestCase):
+    """One ram quota for the bottom, the extra actions, the refills and the trace."""
+    def test_reported_second_ram_is_refused_on_every_seat_and_mirror(self):
+        for seat in (1, 2):
+            for reverse in (False, True):
+                with self.subTest(seat=seat, reverse=reverse):
+                    run, _ = second('strict', seat=seat, reverse=reverse)
+                    menu, note, orders = proposal(run, seat)
+                    self.assertEqual((trains(note['deferred']), trains(orders)), (1, 0))
+                    self.assertEqual((note['gate'].status, note['gate'].quota, note['gate'].fielded), ('closed', 0, 1))
+                    self.assertEqual((menu.mask[EXTRA], menu.reasons[EXTRA]), (False, 'siege-pace'))
+                    self.assertFalse(any(trains(opt.orders) for opt in menu.options.values()))
+                    self.assertNotIn(EXTRA, run.preview(seat)['orders'])
+                    with self.assertRaisesRegex(ValueError, 'illegal intervention'):
+                        run.step({seat: EXTRA})
+                    self.assertEqual(run.session.tick, 0)
+
+    def test_the_bottom_orders_no_soldier_instead(self):
+        """Why the count can wait for ever: the Governor spent its one army order on the dropped ram."""
+        run, _ = second('strict')
+        _, note, orders = proposal(run)
+        self.assertEqual((len(note['deferred']), [o for o in orders if o.verb == 'train']), (1, []))
+
+    def test_legitimate_rams_stay_available(self):
+        for name, mode, options in (('no plan', 'old', {}), ('no escorts asked', 'hold', {}),
+                                    ('escorts there', 'strict', dict(knights=4)), ('explicit audit', 'free', {})):
+            with self.subTest(name):
+                menu, _, orders = proposal(second(mode, **options)[0])
+                # The bottom may order that ram itself. Then its only workshop is taken.
+                self.assertTrue(menu.mask[EXTRA] or trains(orders), menu.reasons)
+        # The first ram, and a purchase that has nothing to do with rams.
+        run, _ = start('strict', game=SECOND, extras=dict(train=['ram']))
+        menu, note, orders = proposal(run)
+        self.assertEqual((note['gate'].status, note['deferred']), ('first', ()))
+        self.assertTrue(menu.mask[EXTRA] or trains(orders))
+        run, _ = second('strict', extras=('ram', 'archer', 'spearman'), )
+        menu, _, _ = proposal(run)
+        self.assertEqual([menu.reasons.get(EXTRA+i) for i in range(3)], ['siege-pace', None, ESCROW])
+
+    def test_escorts_there_but_stock_missing(self):
+        run, _ = second('strict', knights=4)
+        view = run.session.observe(1)
+        menu, _, _ = proposal(run, view=replace(view, stock=(0, 259, 75, 0)))
+        self.assertEqual(menu.reasons[EXTRA], ESCROW)
+        menu, _, orders = proposal(run, view=view)
+        self.assertTrue(menu.mask[EXTRA] or trains(orders))
+
+    def test_audit_admits_the_changed_plan(self):
+        run, _ = second('free')
+        menu, note, _ = proposal(run)
+        self.assertEqual((trains(note['deferred']), menu.hurried), (1, {EXTRA}))
+        self.assertIn(EXTRA, menu.breaches)
+        plan = run.players[1]['siege']
+        def row(action):
+            return siege.trace(plan, note, breaches=menu.breaches, hurried=menu.hurried, action=action)
+        self.assertEqual((row(EXTRA)['replanned'], row(0)['replanned']), (True, False))
+        self.assertEqual((row(EXTRA)['pace']['breaches'], row(EXTRA)['pace']['status']), ([EXTRA], 'closed'))
+        self.assertEqual(json.loads(json.dumps(row(EXTRA))), row(EXTRA))
+
+    def test_two_workshops_cannot_split_the_quota(self):
+        """The bottom's first ram counts before the menu offers another one."""
+        run, _ = start('strict', game=SECOND, extras=dict(train=['ram']))
+        view = run.session.observe(1)
+        shop = own(view, 'workshop')
+        view = replace(view, stock=(0, 420, 150, 0), own=view.own+(replace(shop, id=950, pos=(shop.pos[0], 30.5)),))
+        menu, note, orders = proposal(run, view=view)
+        self.assertEqual((trains(orders), note['gate'].quota, menu.reasons[EXTRA]), (1, 1, 'siege-pace'))
+        # A paid ram counts as well, and nothing touches its queue.
+        paid = replace(view, own=tuple(replace(u, queue=('ram',)) if u.id == shop.id else u for u in view.own))
+        menu, note, orders = proposal(run, view=paid)
+        self.assertEqual((note['gate'].queued, menu.reasons[EXTRA], trains(orders)), (1, 'siege-pace', 0))
+        self.assertFalse([o for o in orders if o.verb.startswith('cancel')])
+
+    def test_refill_beats_follow_the_same_quota(self):
+        for lease in (0, FULL, EXTRA):
+            run, _ = second('strict')
+            view = run.session.observe(1)
+            run.leases[1] = ('earlier', lease, None)
+            _, note, orders = proposal(run)
+            plan, (_, _, trace) = run._between(1, view, orders, note)
+            self.assertEqual((trains(plan), len(trace['siege']['deferred'])), (0, 1))
+            self.assertEqual((trace['siege']['pace']['status'], trace['siege']['replanned']), ('closed', False))
+
+    def test_threat_waits_only_while_outnumbered(self):
+        run, _ = second('threat')
+        view = run.session.observe(1)
+        menu, note, orders = proposal(run, view=view)
+        self.assertEqual((note['gate'].status, note['deferred'], trains(orders)), ('clear', (), 1))
+        menu, note, orders = proposal(run, view=enemies(view, 1))
+        self.assertEqual((note['gate'].status, trains(orders), menu.reasons[EXTRA]), ('closed', 0, 'siege-pace'))
+        matched, _ = second('threat', knights=2)
+        for count, status in ((2, 'clear'), (3, 'closed')):
+            _, note, _ = proposal(matched, view=enemies(matched.session.observe(1), count))
+            self.assertEqual((note['gate'].status, note['gate'].soldiers), (status, 2))
+
+    def test_the_wait_is_bounded_and_buys_one_ram(self):
+        run, _ = second('threat')
+        base, view = run.agents[1][0], enemies(run.session.observe(1), 5)
+        def at(seconds, **changes):
+            return base._gate(replace(view, tick=round(seconds*view.hz), **changes))
+        poor = at(0, stock=(0, 0, 0, 0))
+        self.assertEqual((poor.status, poor.until), ('closed', None))
+        end = at(1).until/view.hz-1
+        # Four soldiers from a range and a barracks: two rounds of the slower building.
+        types = run.rules.types
+        self.assertEqual(end, 2*max(types['spearman'].seconds, min(types[k].seconds for k in ('archer', 'skirmisher'))))
+        self.assertEqual(at(end).quota, 0)
+        # Losing sight of the enemy opens the gate, and does not start the wait again.
+        self.assertEqual(at(end, visible=()).status, 'clear')
+        self.assertEqual((at(end).until/view.hz, at(end+1).status, at(end+1).quota), (end+1, 'expired', 1))
+        before = memory.controller(base)
+        self.assertEqual(memory.controller(deepcopy(base)), before)
+        # The ram is paid: the next one waits for its own time.
+        busy = tuple(replace(u, queue=('ram',)) if u.kind == 'workshop' else u for u in view.own)
+        self.assertEqual((at(end+4, own=busy).status, at(end+4, own=busy).until), ('closed', None))
+        self.assertNotEqual(memory.controller(base), before)
+        self.assertGreater(at(end+40).until, (end+40)*view.hz)
 
 
 class CourseTests(unittest.TestCase):
@@ -274,7 +410,10 @@ class CourseTests(unittest.TestCase):
                               'fielded', 'lost', 'alive', 'beats', 'escorted', 'idle'), 1)
         result = dict(target='win', status='win', natural=True, rams=rams, escorts=dict(paid=1, completed=1),
                       ram_damage=10, building_damage=20, destroyed=1, producers_destroyed=1, rejected={'ram/move/x': 1},
-                      escrow=dict(statuses=dict(held=2), replanned=0, offered=1, deferred=0))
+                      escrow=dict(statuses=dict(held=2), replanned=0, offered=1, deferred=0),
+                      pace=dict(statuses=dict(closed=2), soldiers={'1': 2}, longest=2, **dict.fromkeys(
+                          ('beats', 'waits', 'no_enemy_in_sight', 'outnumbered', 'no_known_site',
+                           'ram_in_queue', 'offered'), 1)))
         return dict(job=job, engine='e', result=dict(result, **changes))
 
     def test_schedule_is_frozen_and_paired(self):
@@ -287,6 +426,38 @@ class CourseTests(unittest.TestCase):
         self.assertTrue(all(sorted(v) == sorted(arms) for v in pairs.values()))
         self.assertEqual(len(pairs), self.course['openings']*2*len(self.course['opponents']))
         self.assertEqual({j['reverse'] for j in self.jobs}, {False, True})
+
+    def test_second_course_is_new_and_leaves_the_holdout_alone(self):
+        from training.loop.study import load_plan
+        folder = Path(course.COURSE).parent
+        new = course.load(folder/'siege-course-v2.json')
+        jobs = course.schedule(new)
+        self.assertEqual({j['split'] for j in jobs}, {'train'})
+        self.assertFalse({j['seed'] for j in jobs} & {j['seed'] for j in self.jobs})
+        self.assertFalse(set(new['opponents']) & set(self.course['opponents']))
+        self.assertEqual((new['opening'], new['case'], new['max_timeout']),
+                         (self.course['opening'], self.course['case'], self.course['max_timeout']))
+        plan = load_plan(folder/'siege-hold-v1.json')
+        self.assertFalse(set(new['opponents']) & set(plan['unseen']))
+        self.assertEqual(plan['settings']['siege'], course.authority(new['arms']['hold']))
+        old = load_plan(folder/'siege-push-v1.json')
+        self.assertEqual({k: plan[k] for k in ('gate', 'learner', 'policy', 'max_ece', 'families')},
+                         {k: old[k] for k in ('gate', 'learner', 'policy', 'max_ece', 'families')})
+
+    def test_strata_and_physical_comparison(self):
+        rows = [self.row(j, building_damage=(50 if j['opponent'] == 'pressure' else -20) if j['subject'] == 'hold'
+                         else 0) for j in self.jobs]
+        got = course.report(self.course, self.jobs, rows, [])
+        self.assertEqual({o: v['matched']['hold-base']['building_damage'] for o, v in got['by_opponent'].items()},
+                         {'pressure': 50, 'range-pressure': -20})
+        self.assertEqual(got['matched']['hold-base']['building_damage'], 15)
+        with TemporaryDirectory() as a, TemporaryDirectory() as b:
+            for out, tail in ((a, 'x'), (b, 'y')):
+                for i, r in enumerate(rows[:3]):
+                    end = f'{i}{tail}' if i == 2 else str(i)
+                    course.archive.write(Path(out)/'games'/f'{i}{tail}.json.gz', dict(r, hash=end))
+            got = course.same(a, b)
+        self.assertEqual(got, dict(compared=3, only_new=0, only_old=0, different=[rows[2]['job']]))
 
     def test_unresolved_and_failed_games_stay_in_the_count(self):
         late = dict(target='unresolved', status='timeout', natural=False)
@@ -348,7 +519,8 @@ class CourseTests(unittest.TestCase):
         def job(item, **state):
             return dict(dict(owner=1, verb='train', item=item, accepted=True, paid=0, cost=[0, 160, 75, 0],
                              completed=None, cancelled=None, lost=None), **state)
-        note = dict(status='held', replanned=False, breaches=[6], deferred=[])
+        gate = dict(status='closed', threats=0, soldiers=1, goal=True, queued=0, breaches=[])
+        note = dict(status='held', replanned=False, breaches=[6], deferred=[{}], pace=gate)
         row = dict(seat=1, siege=note, issued=[dict(actor=1, verb='move'), dict(actor=2, verb='guard')],
                    receipts=[dict(accepted=False, reason='blocked'), dict(accepted=True, reason='')])
         session = SimpleNamespace(referee_events=lambda: events, hz=2, done=True, time=30.,
@@ -368,6 +540,8 @@ class CourseTests(unittest.TestCase):
                          (327, 332, 1, 0))
         self.assertEqual([(t['id'], t['hp'], t['by_ram']) for t in got['targets']], [(6, 0, True), (7, 1068, False)])
         self.assertEqual((got['rejected'], got['natural']), ({'ram/move/blocked': 1}, False))
+        self.assertEqual({k: got['pace'][k] for k in ('beats', 'waits', 'longest', 'no_enemy_in_sight', 'soldiers')},
+                         dict(beats=1, waits=1, longest=1, no_enemy_in_sight=1, soldiers={'1': 1}))
 
     def test_empty_report_claims_nothing(self):
         got = course.report(self.course, self.jobs, [], [])

@@ -1,11 +1,11 @@
-"""Real short games of the reported opening. Needs a simulator, plays about 200 game seconds each.
+"""Real short games of the reported openings. Needs a simulator, plays up to 240 game seconds each.
 
     PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege_sim
 """
 import unittest
 
 from loop_cases import SIM
-from siege_cases import ARCHER, FULL, RAM, STOCK, course_tool, start
+from siege_cases import ARCHER, EXTRA, FULL, RAM, STOCK, course_tool, second, start
 from training.loop.branches import intervene
 from training.loop.runner import Runner
 
@@ -92,7 +92,7 @@ class ReservationGames(unittest.TestCase):
         self.assert_clean(run)
 
     def test_forks_and_replays_agree(self):
-        for mode in ('hold', 'audit', 'push'):
+        for mode in ('hold', 'audit', 'push', 'threat'):
             with self.subTest(mode):
                 run, bindings = start(mode, game=LONG)
                 play(run, 40)
@@ -113,6 +113,68 @@ class ReservationGames(unittest.TestCase):
             intervene(held, 1, [0, FULL], until=60)
         with self.assertRaisesRegex(ValueError, 'illegal intervention'):
             held.step({1: FULL})
+
+
+@SIM
+class PaceGames(unittest.TestCase):
+    """The second ram of PR 53's review: one ram, no escort, and a learner that may order rams."""
+    def rams(self, run, seat):
+        return [row for row in bought(run, seat) if row[1] == 'ram']
+
+    def replayed(self, run, bindings):
+        other = Runner.restore(run.snapshot(), bindings)
+        self.assertEqual((other.ledger.rows, other.ledger.jobs), (run.ledger.rows, run.ledger.jobs))
+        self.assertEqual(other.session.checksum, run.session.checksum)
+
+    def test_no_seat_or_mirror_pays_a_deferred_ram(self):
+        for seat in (1, 2):
+            for reverse in (False, True):
+                for extras in (('ram',), None):
+                    with self.subTest(seat=seat, reverse=reverse, extras=extras):
+                        run, bindings = second('strict', seat=seat, reverse=reverse, extras=extras)
+                        if extras:
+                            with self.assertRaisesRegex(ValueError, 'illegal intervention'):
+                                run.fork().step({seat: EXTRA})
+                        run.step({seat: 0})
+                        note = notes(run, seat)[0]
+                        self.assertEqual((len(note['deferred']), note['replanned'], note['pace']['status']),
+                                         (1, False, 'closed'))
+                        self.assertEqual(self.rams(run, seat), [])
+                        self.replayed(run, bindings)
+
+    def test_legitimate_second_rams_are_paid(self):
+        """No plan, no escorts asked and escorts present: the bottom's own ram. Audit: an admitted change."""
+        for mode, knights, action in (('old', 0, 0), ('hold', 0, 0), ('strict', 4, 0), ('threat', 0, 0),
+                                      ('free', 0, EXTRA)):
+            for seat in (1, 2):
+                for reverse in (False, True):
+                    with self.subTest(mode=mode, seat=seat, reverse=reverse):
+                        run, bindings = second(mode, knights=knights, seat=seat, reverse=reverse)
+                        run.step({seat: action})
+                        self.assertEqual(self.rams(run, seat), [(0, 'ram', RAM)])
+                        if mode != 'old':
+                            note = notes(run, seat)[0]
+                            self.assertEqual((note['replanned'], len(note['deferred'])), (action != 0,)*2)
+                        self.replayed(run, bindings)
+
+    def test_a_learner_that_always_wants_rams_never_exceeds_the_quota(self):
+        """Decision beats, refills and extra orders of a whole game, against the recorded quota."""
+        for mode in ('strict', 'threat'):
+            with self.subTest(mode):
+                run, bindings = second(mode, game=dict(limit_s=240, stock=[200, 800, 600, 0]))
+                while not run.session.done:
+                    due = 1 in run.session.active and run.session.tick >= run.next_tick[1]
+                    run.step({1: EXTRA} if due and EXTRA in run.preview(1)['orders'] else None)
+                rows = [r for r in run.ledger.rows if r['seat'] == 1]
+                if mode == 'strict':  # the other pace may never see a reason to wait
+                    self.assertIn('closed', {r['siege']['pace']['status'] for r in rows})
+                for r in rows:
+                    ordered = sum(o['verb'] == 'train' and o['item'] == 'ram' for o in r['issued'])
+                    quota = r['siege']['pace']['quota']
+                    self.assertTrue(quota is None or ordered <= quota, r['siege'])
+                    self.assertFalse(r['siege']['replanned'])
+                self.assertTrue(all(j['cancelled'] is None for j in run.ledger.jobs if j['owner'] == 1))
+                self.replayed(run, bindings)
 
 
 @SIM

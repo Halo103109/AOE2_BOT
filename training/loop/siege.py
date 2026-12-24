@@ -5,7 +5,8 @@ Governor still decides everything. This wrapper only
   1. reads the reservation that Governor holds right now, by replaying its own Decisions
      on the same View and requiring the same orders. No price, stock or seat is assumed;
   2. optionally paces further rams, keeps a few soldiers with the rams and hands ram orders
-     to tools/sim_siege_orders.py.
+     to tools/sim_siege_orders.py. The pace is one quota per beat, see Gate. It binds the
+     bottom's own orders and the learner's menu alike.
 Nothing here sees the World, receipts or another seat, and nothing cancels a paid queue.
 """
 from __future__ import annotations
@@ -14,14 +15,17 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
-from math import dist
+from math import ceil, dist
 from pathlib import Path
 import sys
 
 from .protocol import require
 
 SCHEMA = 'ab.loop.siege.v1'
-# hold: the learner cannot spend the reservation. audit: it may, and every such option is named.
+# v2 only adds 'pace'. A v1 plan keeps its meaning: the number of soldiers alone decides.
+PACED = 'ab.loop.siege.v2'
+# hold: the learner can neither spend the reservation nor exceed the pace.
+# audit: it may do both, and every such option is named.
 ESCROW = ('hold', 'audit')
 FREE = (0, 0, 0, 0)
 MICRO = Path(__file__).resolve().parents[2]/'tools'/'sim_siege_orders.py'
@@ -34,14 +38,20 @@ def settings(raw):
     """The exact, versioned option of one controller. None keeps the earlier behaviour."""
     if raw is None:
         return None
-    require(isinstance(raw, dict) and raw.get('schema') == SCHEMA, 'unsupported siege plan version')
-    require(set(raw) == {'schema', 'escrow', 'escorts'} and raw['escrow'] in ESCROW
-            and type(raw['escorts']) is int and raw['escorts'] >= 0, 'invalid siege plan')
+    require(isinstance(raw, dict) and raw.get('schema') in (SCHEMA, PACED), 'unsupported siege plan version')
+    paced = raw['schema'] == PACED
+    require(set(raw) == {'schema', 'escrow', 'escorts'} | ({'pace'} if paced else set())
+            and raw['escrow'] in ESCROW and type(raw['escorts']) is int and raw['escorts'] >= 0,
+            'invalid siege plan')
+    require(not paced or raw['pace'] == 'threat' and raw['escorts'], 'invalid siege pace')
     return dict(raw)
 
 
-def plan(escrow='hold', escorts=0):
-    return settings(dict(schema=SCHEMA, escrow=escrow, escorts=escorts))
+def plan(escrow='hold', escorts=0, pace='count'):
+    """pace 'count' waits for the escorts. 'threat' waits only while outnumbered, and not for long."""
+    if pace == 'count':
+        return settings(dict(schema=SCHEMA, escrow=escrow, escorts=escorts))
+    return settings(dict(schema=PACED, escrow=escrow, escorts=escorts, pace=pace))
 
 
 @dataclass(frozen=True)
@@ -51,6 +61,23 @@ class Hold:
     item: str = ''
     site: str = ''
     cost: tuple = FREE
+
+
+@dataclass(frozen=True)
+class Gate:
+    """How many more rams may be ordered on this beat, by whoever orders them.
+
+    quota None sets no limit. Paid queues are counted, never touched. The other fields say why.
+    """
+    status: str = 'off'
+    quota: int | None = None
+    rams: frozenset = frozenset()
+    soldiers: int = 0
+    threats: int = 0
+    fielded: int = 0
+    queued: int = 0
+    goal: bool = False
+    until: int | None = None
 
 
 @lru_cache(maxsize=1)
@@ -106,6 +133,8 @@ class Stack:
         require(self.options is not None, 'missing siege plan')
         self.modifier = (micro().SiegeOrderModifier(governor.rules, governor.grid.rows)
                          if self.options['escorts'] else None)
+        # Pace 'threat' only: rams ever fielded, rams ever started, and when the present wait ends.
+        self.seen, self.started, self.until = set(), 0, None
 
     def __call__(self, view):
         return self.propose(view)[0]
@@ -113,9 +142,10 @@ class Stack:
     def propose(self, view):
         """Orders for this beat and what they rest on. The note is for the menu and the trace."""
         orders = tuple(self.governor(view))
-        note = dict(hold=held(self.governor, view, orders), deferred=(), escorts=(), rams={})
+        note = dict(hold=held(self.governor, view, orders), gate=Gate(), deferred=(), escorts=(), rams={})
         if self.modifier is not None:
-            orders, note['deferred'] = self._pace(view, orders)
+            note['gate'] = self._gate(view)
+            orders, note['deferred'] = self._pace(note['gate'], orders)
             orders, note['escorts'] = self._escort(view, orders)
             orders = self.modifier.apply(view, orders)
             alive = {u.id for u in view.own}
@@ -125,6 +155,7 @@ class Stack:
     def loop_state(self):
         from .memory import controller
         return dict(governor=controller(self.governor), options=self.options,
+                    wait=[self.seen, self.started, self.until],
                     rams=None if self.modifier is None else
                     {f'{seat}/{ram}': asdict(s) for (seat, ram), s in self.modifier._states.items()},
                     reasons=None if self.modifier is None else self.modifier.last_reasons)
@@ -132,52 +163,95 @@ class Stack:
     def _types(self, view):
         return self.governor.rules.profile(view.civ, view.techs)
 
-    def _pace(self, view, orders):
-        """Leave further rams unordered until soldiers exist to walk with those already paid."""
+    def _foes(self, view):
+        """Known enemy production sites, and the enemy soldiers in sight right now."""
+        public = self.governor.rules.types  # another seat's upgrades are unknown
+        foes = [c for c in view.visible if c.owner not in view.allies and c.owner != view.owner]
+        seen = {c.id for c in foes}
+        known = foes+[c for c in view.memory if c.owner not in view.allies
+                      and c.owner != view.owner and c.id not in seen]
+        sites = {p for s in public.values() for p in (s.producer, *s.producers) if p}
+        return ([c for c in known if public[c.kind].footprint and c.kind in sites],
+                [c for c in foes if c.finished and micro()._is_land_escort(public[c.kind])])
+
+    def _gate(self, view):
+        """One ram quota for this beat. It never depends on who asks or on what was ordered."""
         from sim.rules import prerequisites, producers
-        tools = micro()
+        tools, need, paced = micro(), self.options['escorts'], self.options['schema'] == PACED
         types, _, _, _, aliases, disabled = self._types(view)
-        rams = [o for o in orders if o.verb == 'train' and o.item in types
-                and tools._is_melee_ram(types[o.item])]
-        if not rams:
-            return orders, ()
-        roster = [u.kind for u in view.own if u.finished]+[k for u in view.own for k in u.queue if k in types]
-        if not any(tools._is_melee_ram(types[k]) for k in roster):
-            return orders, ()  # the reserved first ram
-        if sum(tools._is_land_escort(types[k]) for k in roster) >= self.options['escorts']:
-            return orders, ()
-        done = set(view.techs) | {u.kind for u in view.own if u.finished}
+        rams = frozenset(k for k, s in types.items() if tools._is_melee_ram(s))
+        live = [u for u in view.own if u.finished]
+        queue = [k for u in view.own for k in u.queue if k in types]
+        fielded = {u.id for u in live if u.kind in rams}
+        queued = sum(k in rams for k in queue)
+        soldiers = sum(tools._is_land_escort(types[k]) for k in [*(u.kind for u in live), *queue])
+        done = set(view.techs) | {u.kind for u in live}
         blocked = set(view.disabled) | set(disabled) | set(aliases)
-        if not any(tools._is_land_escort(s) and s.name not in blocked and s.age <= view.age
-                   and prerequisites(s, done, aliases) and done.intersection(producers(s, aliases))
-                   for s in types.values()):
-            return orders, ()  # waiting could never produce an escort
-        return tuple(o for o in orders if o not in rams), tuple(rams)
+
+        def ready(wanted):
+            return [s for s in types.values() if wanted(s) and s.name not in blocked and s.age <= view.age
+                    and prerequisites(s, done, aliases)]
+        escorts = ready(tools._is_land_escort)
+        # The fastest soldier of every building that can train one.
+        sites = [min(t) for u in live if (t := [s.seconds for s in escorts if u.kind in producers(s, aliases)])]
+        goals, threats = self._foes(view)
+        if paced:
+            self.seen |= fielded
+            started = len(self.seen)+queued
+            if started > self.started:
+                self.until = None  # the last wait ended with a ram
+            self.started = started
+
+        def patience():
+            """The wait starts once a ram could be paid. It lasts as long as the missing soldiers take."""
+            if self.until is None and any(
+                    not u.queue and u.kind in producers(s, aliases)
+                    and all(a >= b for a, b in zip(view.stock, s.cost, strict=True))
+                    for s in ready(tools._is_melee_ram) for u in live):
+                rounds = ceil((need-soldiers)/len(sites))
+                self.until = view.tick+ceil(rounds*max(sites)*view.hz)
+            return self.until is None or view.tick < self.until
+        if soldiers >= need:
+            status, quota = 'enough', None
+        elif not sites:
+            status, quota = 'no-source', None  # waiting could never produce an escort
+        elif paced and len(threats) <= soldiers:
+            status, quota = 'clear', None
+        elif not fielded and not queued:
+            status, quota = 'first', 1
+        elif not paced or patience():
+            status, quota = 'closed', 0
+        else:
+            status, quota = 'expired', 1
+        if status == 'enough':
+            self.until = None  # losing sight of an enemy is no reason to wait all over again
+        return Gate(status, quota, rams, soldiers, len(threats), len(fielded), queued, bool(goals), self.until)
+
+    @staticmethod
+    def _pace(gate, orders):
+        """Leave the bottom's rams beyond the quota unordered."""
+        if gate.quota is None:
+            return orders, ()
+        late = [o for o in orders if o.verb == 'train' and o.item in gate.rams][gate.quota:]
+        return tuple(o for o in orders if o not in late), tuple(late)
 
     def _escort(self, view, orders):
         """Keep the nearest soldiers around the leading ram on its way to a known building."""
         from sim.model import Order
         tools = micro()
         types = self._types(view)[0]
-        public = self.governor.rules.types  # another seat's upgrades are unknown
         given = {o.actor: o for o in orders}
 
         def free(u):
             verb = given[u.id].verb if u.id in given else u.order.verb
             return u.finished and not u.inside and verb in tools.MANAGED_VERBS
         rams = [u for u in view.own if free(u) and tools._is_melee_ram(types[u.kind])]
-        foes = [c for c in view.visible if c.owner not in view.allies and c.owner != view.owner]
-        seen = {c.id for c in foes}
-        known = foes+[c for c in view.memory if c.owner not in view.allies
-                      and c.owner != view.owner and c.id not in seen]
-        sites = {p for s in public.values() for p in (s.producer, *s.producers) if p}
-        goals = [c for c in known if public[c.kind].footprint and c.kind in sites]
+        goals, mobile = self._foes(view)
         if not rams or not goals:
             return orders, ()
         soldiers = [u for u in view.own if free(u) and tools._is_land_escort(types[u.kind])]
         if len(soldiers) < self.options['escorts']:
             return orders, ()
-        mobile = [c for c in foes if c.finished and tools._is_land_escort(public[c.kind])]
         homes = [u.pos for u in view.own if u.kind == self.governor.book['base'] and u.finished]
         if any(dist(c.pos, p) <= HOME for c in mobile for p in homes):
             return orders, ()  # the bottom defends its base first
@@ -207,10 +281,15 @@ class Stack:
         return tuple(out)+tuple(o for k in sorted(wanted) for o in news(wanted[k])), tuple(sorted(wanted))
 
 
-def trace(options, note, *, breaches=(), action=None):
-    """Host-side record of one beat. It has no path into the policy input."""
+def trace(options, note, *, breaches=(), hurried=(), action=None):
+    """Host-side record of one beat. It has no path into the policy input.
+
+    breaches names every option against the plan, hurried those among them that exceed the pace.
+    """
     hold = note['hold']
-    return dict(schema=SCHEMA, escrow=options['escrow'], status=hold.status, item=hold.item,
+    pace = {k: v for k, v in asdict(note['gate']).items() if k != 'rams'}
+    return dict(schema=options['schema'], escrow=options['escrow'], status=hold.status, item=hold.item,
                 site=hold.site, cost=list(hold.cost), breaches=sorted(breaches),
-                replanned=action in breaches, deferred=[asdict(o) for o in note['deferred']],
+                replanned=action in breaches, pace=dict(pace, breaches=sorted(hurried)),
+                deferred=[asdict(o) for o in note['deferred']],
                 escorts=list(note['escorts']), rams={str(k): v for k, v in sorted(note['rams'].items())})
