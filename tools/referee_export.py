@@ -1,7 +1,7 @@
 """Export replay-checked referee data (aoe2.referee.v1). Never trains, never feeds a player.
 
     python tools/referee_export.py verify PACKAGE [PACKAGE ...]
-    python tools/referee_export.py export --engine ENGINE --request REQUEST.json --output NEW_DIRECTORY
+    python tools/referee_export.py export --engine ENGINE --request REQUEST.json --output NEW_DIRECTORY [--registry ROOT]
     python tools/referee_export.py accept --engine ENGINE --output NEW_DIRECTORY [--long]
 
 export and accept replay real games on the pinned simulator. Run them on Dot. See docs/referee-export-v1.md.
@@ -32,6 +32,7 @@ def main(argv=None):
         c.add_argument('--timeout', type=int, default=7200, help='seconds for one worker process')
         if name == 'export':
             c.add_argument('--request', required=True, type=Path)
+            c.add_argument('--registry', type=Path, help='study registry holding the receipt for sealed test games')
         else:
             c.add_argument('--long', action='store_true', help='add one public game of up to 30 game minutes')
     args = parser.parse_args(argv)
@@ -42,7 +43,8 @@ def main(argv=None):
                 report['together'] = package.compatible(args.packages)
         elif args.command == 'export':
             report = replay.export(args.engine, json.loads(args.request.read_bytes()), args.output,
-                                   base=args.request.resolve().parent, timeout=args.timeout)
+                                   base=args.request.resolve().parent, timeout=args.timeout,
+                                   registry=args.registry)
         else:
             from training.referee_data import acceptance
             report = acceptance.run(args.engine, args.output, long=args.long, timeout=args.timeout)

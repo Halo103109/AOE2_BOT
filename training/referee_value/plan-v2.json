@@ -1,5 +1,5 @@
 {
-  "schema": "aoe2.referee.plan.v1",
+  "schema": "aoe2.referee.plan.v2",
   "seeds": [0, 1, 2],
   "epochs": 40,
   "batch": 256,
@@ -10,6 +10,7 @@
   "every": 5,
   "device": "cpu",
   "min_families": {"train": 100, "dev": 40, "calibration": 40, "test": 40},
+  "min_support": 0.9,
   "max_unresolved": 0.1,
   "max_ece": 0.1,
   "draws": 2000,

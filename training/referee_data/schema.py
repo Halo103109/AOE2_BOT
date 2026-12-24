@@ -5,8 +5,11 @@ mask is 0 is a placeholder and carries no information, including the stored 0.0.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+from functools import cached_property
 from math import isfinite
 
+from training.loop import sim_evidence as bridge
 from training.loop.protocol import digest, require
 
 SCHEMA = 'aoe2.referee.v1'
@@ -18,7 +21,8 @@ WINDOWS_S = (60, 300, 600)
 WINDOW_SLACK_S = 30
 RESOURCES = ('food', 'wood', 'gold', 'stone')
 OUTCOMES = ('win', 'draw', 'loss', 'unresolved', 'invalid')
-SPLITS = ('train', 'dev', 'calibration')  # the sealed test partition is never exported
+SPLITS = ('train', 'dev', 'calibration')
+SEALED = 'test'  # only ever alone in its own package, see registry.py
 
 UNIT_CLASSES = ('worker', 'military', 'siege')
 STRUCTURES = ('town_center', 'production', 'defense')
@@ -115,6 +119,7 @@ FEATURE_SCHEMA = 'aoe2.referee.features.v1/'+digest(dict(
     fields=FIELDS, features=FEATURE_NAMES, windows=WINDOWS_S, slack=WINDOW_SLACK_S,
     grid=[GRID, GRID_CHANNELS]))
 
+GRID_LAYOUT = ('channel', 'row_y', 'column_x')
 FRAME_KEYS = frozenset(('match_id', 'family', 'split', 'tick', 'hz', 'sample_reason', 'players', 'context'))
 ROW_KEYS = frozenset(('side', 'values', 'mask', 'grid', 'grid_mask'))
 LABEL_KEYS = frozenset(('match_id', 'perspective', 'outcome', 'reason', 'end_tick', 'evidence'))
@@ -125,6 +130,35 @@ CONTEXT_PLAYER = frozenset(('side', 'civ', 'age', 'stock', 'population_cap', 'te
 CONTEXT_CONTROLLER = frozenset(('type', 'version'))
 CONTROLLERS = ('base', 'fixed', 'network', 'external', 'hold')
 EVENTS = ('age_up', 'town_center_lost', 'production_lost', 'battle')
+# What a reader may treat as input and what a masked number means. Everything else is bookkeeping.
+INPUT_SCHEMA = 'aoe2.referee.inputs.v1/'+digest(dict(
+    row=sorted(ROW_KEYS-{'side'}), context=dict(map=sorted(CONTEXT_MAP), rules=sorted(CONTEXT_RULES),
+                                                player=sorted(CONTEXT_PLAYER-{'side'}),
+                                                controller=sorted(CONTEXT_CONTROLLER)),
+    grid_layout=GRID_LAYOUT, mask='0 is unknown and stores 0', order='players and context.players share one order'))
+
+
+@dataclass(frozen=True)
+class Profile:
+    """One registered input contract. A package must match every field exactly."""
+    feature_schema: str
+    names: tuple
+    units: dict
+    channels: tuple
+    engine: dict        # without the build, which only the pinned worker can compute
+    rule: dict
+    producer: str
+
+    @cached_property
+    def windows(self):
+        """(column, seconds) of every trend."""
+        return tuple((i, int(n.split('.', 1)[0][6:])) for i, n in enumerate(self.names) if n.startswith('per_s_'))
+
+
+V1 = Profile(FEATURE_SCHEMA, FEATURE_NAMES, UNITS, GRID_CHANNELS,
+             dict(revision=bridge.ENGINE_REVISION, tree=bridge.ENGINE_TREE, kernel=bridge.ENGINE_KERNEL),
+             dict(fingerprint=bridge.PUBLIC_RULES, label='public reference rules, uncalibrated'),
+             'training.referee_data')
 
 
 def number(v):
@@ -146,32 +180,38 @@ def _reason(text):
 
 
 def check_context(context, sides):
-    require(set(context) == CONTEXT_KEYS and set(context['map']) == CONTEXT_MAP
+    require(isinstance(context, dict) and set(context) == CONTEXT_KEYS and set(context['map']) == CONTEXT_MAP
             and set(context['rules']) == CONTEXT_RULES, 'unknown context field')
+    limit = context['rules']['limit_s']
+    require(number(limit) and limit > 0, 'invalid time limit')
     require([p['side'] for p in context['players']] == sides, 'context order differs from the rows')
     for p in context['players']:
         require(set(p) == CONTEXT_PLAYER and set(p['controller']) == CONTEXT_CONTROLLER
                 and p['controller']['type'] in CONTROLLERS, 'unknown context field')
 
 
-def check_frame(frame):
+def check_frame(frame, profile=V1):
     require(isinstance(frame, dict) and set(frame) == FRAME_KEYS, 'unknown frame field')
-    require(type(frame['tick']) is int and frame['tick'] >= 0 and type(frame['hz']) is int and frame['hz'] > 0,
-            'invalid frame clock')
-    require(frame['split'] in SPLITS, 'sealed or unknown partition')
+    tick, hz = frame['tick'], frame['hz']
+    require(type(tick) is int and tick >= 0 and type(hz) is int and hz > 0, 'invalid frame clock')
+    require(frame['split'] in (*SPLITS, SEALED), 'unknown partition')
     require(_reason(frame['sample_reason']), 'unknown sample reason')
     rows = frame['players']
-    require(len(rows) == 2 and all(set(r) == ROW_KEYS for r in rows)
+    require(isinstance(rows, list) and len(rows) == 2 and all(isinstance(r, dict) and set(r) == ROW_KEYS for r in rows)
             and all(type(r['side']) is int for r in rows) and rows[0]['side'] != rows[1]['side'],
             'need one row for each of two players')
     for r in rows:
-        _masked(r['values'], r['mask'], len(FEATURE_NAMES), 'feature row')
-        require(len(r['grid']) == len(r['grid_mask']) == len(GRID_CHANNELS), 'grid channels')
+        _masked(r['values'], r['mask'], len(profile.names), 'feature row')
+        for i, seconds in profile.windows:
+            require(not r['mask'][i] or tick >= seconds*hz,
+                    f'trend claims more past than the match has: {profile.names[i]}')
+        require(len(r['grid']) == len(r['grid_mask']) == len(profile.channels), 'grid channels')
         for plane, seen in zip(r['grid'], r['grid_mask']):
             require(len(plane) == len(seen) == GRID, 'grid rows')
             for line, known in zip(plane, seen):
                 _masked(line, known, GRID, 'grid')
     check_context(frame['context'], [r['side'] for r in rows])
+    require(frame['context']['rules']['hz'] == hz, 'frame and rules disagree about the clock')
 
 
 def swapped(frame):

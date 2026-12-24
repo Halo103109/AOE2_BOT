@@ -1,14 +1,15 @@
 """Calibration, proper scores and matched comparisons. One opening family has one vote."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from math import exp, log
 
 import numpy as np
 
 from training.loop.protocol import require
 
-from .contract import NATURAL, phase, weights
+from .contract import NATURAL, phase, scheduled, unresolved_rate, weights
+from .inputs import REFUSED
 
 FLOOR = 1.e-12
 
@@ -131,6 +132,40 @@ def strata(examples, cuts):
             low = np.fmin(x[:, 0], x[:, 1])
             out[kind] = ['no-window' if np.isnan(v) else 'collapse' if v < 0 and v <= cut['cut'] else 'stable' for v in low]
     return out
+
+
+def _sampling(row):
+    """Fixed minutes, or on which side of a later chosen event the frame lies."""
+    if scheduled(row):
+        return 'scheduled'
+    return '+'.join(sorted({part.split(':')[0] for part in row['reason'].split('+')}))
+
+
+def coverage(examples, status, reasons, cuts):
+    """Who got an answer among all usable frames, unresolved games included. One opening has one vote."""
+    status, known = np.array(status), examples.target >= 0
+    answered = status != REFUSED
+
+    def part(keep):
+        i = np.flatnonzero(keep)
+        if not len(i):
+            return dict(families=0, matches=0, frames=0, ok=0, out_of_range=0, refused=0, share=0., unresolved=None)
+        meta = [examples.meta[n] for n in i]
+        ends = {r['match']: (r['family'], 'decided' if known[n] else 'unresolved') for n, r in zip(i, meta)}
+        return dict(families=len({r['family'] for r in meta}), matches=len(ends), frames=len(i),
+                    ok=int((status[i] == 'ok').sum()), out_of_range=int((status[i] == 'out-of-range').sum()),
+                    refused=int((~answered[i]).sum()), share=1. if answered[i].all() else float(weights(meta)[answered[i]].sum()),
+                    unresolved=unresolved_rate(ends.values()))
+    out = dict(part(np.ones(len(status), bool)), natural=part(known), scorable=part(known & on_schedule(examples)),
+               refused_by=dict(sorted(Counter(
+                   k for s, r in zip(status, reasons) if s == REFUSED for k in r).items())))
+    groups = dict(strata(examples, cuts), sampling=[_sampling(r) for r in examples.meta])
+    out['strata'] = {d: {k: part(np.array(keys) == k) for k in sorted(set(keys))} for d, keys in groups.items()}
+    return out
+
+
+def on_schedule(examples):
+    return np.array([scheduled(r) for r in examples.meta], bool)
 
 
 def score(probs, examples, cuts, *, draws=2000):

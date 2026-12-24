@@ -130,6 +130,26 @@ def novelty(spec, examples, view):
     return [{k: sorted(set(v)) for k, v in r.items()} for r in out]
 
 
+REFUSED = 'unsupported'
+
+
+def support(spec, examples, view):
+    """(status, reasons) per frame. The only place that decides whether a model may answer.
+
+    ok            context and numbers were seen in training
+    out-of-range  answered, but some number lies outside the training range
+    unsupported   refused, some context value (policy, map, rule, ...) was not learned
+    """
+    rows = novelty(spec, examples, view)
+    return ([REFUSED if r['unsupported'] else 'out-of-range' if r['unusual'] else 'ok' for r in rows],
+            [r['unsupported'] or r['unusual'] for r in rows])
+
+
+def scope(spec):
+    """Context values a model may be asked about. Anything else is refused."""
+    return {f'{g}.{k}': list(values) for g in ('shared', 'own') for k, values in spec['vocab'][g]}
+
+
 def prior(train):
     """Class shares with one vote per opening. Neither seat is favoured."""
     w = weights(train.meta)

@@ -43,17 +43,10 @@ def write(path, value):
     return record['sha256']
 
 
-def file_sha256(path):
-    h = sha256()
-    with open(path, 'rb') as f:
-        while block := f.read(1 << 20):
-            h.update(block)
-    return h.hexdigest()
-
-
 def code_id():
-    """Identity of this module's own sources, bound into every plan and artifact."""
-    h = sha256()
-    for path in sorted(Path(__file__).parent.glob('*.py')):
-        h.update(path.name.encode()+b'\0'+path.read_bytes()+b'\0')
+    """Identity of the reader, model and data contract sources, bound into every plan and artifact."""
+    h, training = sha256(), Path(__file__).resolve().parents[1]
+    for folder in ('referee_data', 'referee_value'):
+        for path in sorted((training/folder).glob('*.py')):
+            h.update(f'{folder}/{path.name}'.encode()+b'\0'+path.read_bytes().replace(b'\r\n', b'\n')+b'\0')
     return h.hexdigest()

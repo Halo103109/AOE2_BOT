@@ -18,7 +18,7 @@ from training.loop.protocol import digest, encode, fingerprint, require, unseal
 from training.loop.sim_evidence import Refused, need
 from training.loop.splits import RESERVED_SEEDS, partition
 
-from . import package, schema
+from . import package, registry as studies, schema
 from .outcome import ending, outcomes
 from .sampling import Tap
 
@@ -34,19 +34,43 @@ UNSUPPORTED_SYSTEMS = frozenset(('relations', 'aid', 'objectives'))
 # --- request ---
 
 def request(raw, base):
-    """The trusted host names each recording, its digest and its family. Test families stop here."""
-    need(type(raw) is dict and set(raw) == {'schema', 'salt', 'fixture', 'items'} and raw['schema'] == REQUEST
-         and bridge._nonempty(raw['salt']) and type(raw['fixture']) is bool, 'invalid_host_request')
+    """The trusted host names each recording, its digest and its family.
+
+    A request is open or sealed as a whole. 'seal' is the id of the study registry that guards test games.
+    """
+    need(type(raw) is dict and set(raw)-{'seal'} == {'schema', 'salt', 'fixture', 'items'} and raw['schema'] == REQUEST
+         and fingerprint(raw.get('seal', '0'*64)) and bridge._nonempty(raw['salt'])
+         and type(raw['fixture']) is bool, 'invalid_host_request')
     need(type(raw['items']) is list and 1 <= len(raw['items']) <= MAX_ITEMS, 'invalid_host_request')
     items = []
     for item in raw['items']:
         need(type(item) is dict and set(item) == ITEM and bridge._nonempty(item['family'])
              and bridge._nonempty(item['recording']) and fingerprint(item['sha256']), 'invalid_host_item')
         # Decided from the declaration alone. A sealed recording is never opened, hashed or listed.
-        need(partition(item['family'], raw['salt']) in schema.SPLITS, 'sealed_test_partition', 'BLOCKED')
+        hidden = partition(item['family'], raw['salt']) == schema.SEALED
+        need('seal' in raw or not hidden, 'sealed_test_partition', 'BLOCKED')
+        need(hidden or 'seal' not in raw, 'open_family_in_sealed_request')
         items.append(dict(item, recording=str((Path(base)/item['recording']).absolute())))
     need(len({i['sha256'] for i in items}) == len(items), 'duplicate_recording')
-    return dict(raw, items=items)
+    return dict(raw, items=items, seal=raw.get('seal'))
+
+
+def declared(body):
+    """Family and recording of each game, as in the manifest that the export would write."""
+    return sorted([i['family'], i['sha256']] for i in body['items'])
+
+
+def authorized(body, registry):
+    """Real test games stay closed until a frozen selection holds a receipt for exactly these games."""
+    if body['seal'] is None or body['fixture']:
+        return
+    need(registry is not None, 'sealed_test_partition', 'BLOCKED')
+    try:
+        study = studies.Registry(registry)
+        ok = study.id == body['seal'] and study.covers(body['salt'], declared(body))
+    except (OSError, ValueError, KeyError) as exc:
+        raise Refused('invalid_study_registry', 'BLOCKED') from exc
+    need(ok, 'sealed_test_partition', 'BLOCKED')
 
 
 def load(path, sha256):
@@ -140,7 +164,8 @@ def context(world, body, spec):
                             version=controller_version(config, strategies[i] if strategies else None))))
     return dict(map=dict(width=world.grid.width, height=world.grid.height), players=players,
                 rules=dict(fingerprint=world.rules.fingerprint, hz=world.hz, limit_s=world.limit/world.hz,
-                           victory=world.victory,
+                           # The endgame module may override the world's mode, and it names the natural ending.
+                           victory=endgame.mode(world) if endgame else world.victory,
                            at_time_limit=endgame.config['time']['tiebreak'] if endgame else 'timeout'))
 
 
@@ -178,7 +203,7 @@ def collect(run, tap, snapshot):
                    evidence=evidence) for k, (result, reason) in sorted(outcomes(end, sides).items())]
     match = dict(key, seed=run.seed, source=run.source, recording=snapshot['sha256'], session=run.session.checksum,
                  world=world.checksum(), opening=tap.opening, engine=run.engine, intervened=run.intervened,
-                 missed_minutes=missed)
+                 missed_minutes=missed, end_tick=world.tick)
     return dict(match=match, labels=labels, events=[dict(match_id=run.branch, **e) for e in events],
                 frames=[dict(key, hz=world.hz, context=fixed, **f) for f in frames])
 
@@ -222,9 +247,7 @@ def described(results, build):
             for p in frame['context']['players']:
                 seen[p['controller']['version']] = p['controller']['type']
     return dict(
-        engine=dict(revision=bridge.ENGINE_REVISION, tree=bridge.ENGINE_TREE, kernel=bridge.ENGINE_KERNEL,
-                    build=build),
-        rule=dict(fingerprint=bridge.PUBLIC_RULES, label='public reference rules, uncalibrated'),
+        engine=dict(schema.V1.engine, build=build), rule=schema.V1.rule,
         controller=dict(runner=VERSION, versions=[dict(version=v, type=t) for v, t in sorted(seen.items())]))
 
 
@@ -239,7 +262,9 @@ def _export(body, folder):
         except Refused as exc:
             raise Refused(f'item_{index}/{exc.reason}', exc.status) from exc
     summary = package.write(folder, results, purpose='fixture' if body['fixture'] else 'data', salt=body['salt'],
-                            **described(results, build))
+                            seal=body['seal'], **described(results, build))
+    if body['seal'] is not None:
+        return dict(summary=summary)    # events and endings of a sealed game stay inside the package
     return dict(summary=summary, events=dict(Counter(e['event'] for r in results for e in r['events'])))
 
 
@@ -276,17 +301,18 @@ def isolated(engine, job, *, timeout):
     return reply['ok']
 
 
-def export(engine, raw, output, *, base=None, timeout=7200):
+def export(engine, raw, output, *, base=None, timeout=7200, registry=None):
     """Validate, replay, verify and publish one package. Returns a referee-side report."""
     folder = None
     try:
         body = request(raw, Path.cwd() if base is None else base)
+        authorized(body, registry)
         output = Path(output).absolute()
         need(not bridge._under(output, Path(engine).absolute()), 'output_inside_engine')
         folder = package.staging(output)
         result = isolated(engine, dict(task='export', request=body, folder=str(folder)), timeout=timeout)
         # The parent reads the files again itself instead of trusting the worker's summary.
-        require(package.verify(folder) == result['summary'], 'package changed after the export')
+        require(package.verify(folder, staged=True) == result['summary'], 'package changed after the export')
         package.publish(folder, output)
         folder = None
         return dict(schema=REPORT, status='EXPORTED', output=str(output), **result)

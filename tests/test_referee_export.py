@@ -6,6 +6,7 @@ import ast
 import gzip
 import json
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 import unittest
@@ -13,8 +14,8 @@ from unittest.mock import patch
 
 from training.loop.protocol import digest, encode, sealed
 from training.loop.splits import partition
-from training.referee_data import acceptance, outcome, package, replay, schema
-from training.referee_data.measure import Meter, classes
+from training.referee_data import acceptance, outcome, package, registry, replay, schema
+from training.referee_data.measure import classes
 from training.referee_data.sampling import Tap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,33 +131,48 @@ def value(frame, name, side=1):
 
 
 CONTEXT = dict(map=dict(width=48, height=24),
-               rules=dict(fingerprint=RULES.fingerprint, hz=HZ, limit_s=2000., victory='conquest',
+               rules=dict(fingerprint=schema.V1.rule['fingerprint'], hz=HZ, limit_s=2000., victory='conquest',
                           at_time_limit='timeout'),
                players=[dict(side=k, civ='', age=2, stock=list(STOCK), population_cap=200, techs=[],
                              controller=dict(type='hold', version=digest('hold'))) for k in (1, 2)])
 
 
-def game(name, fam, split, *, outcomes=('win', 'loss'), opening=None, seed=None, **match):
+ENDINGS = dict(     # status, winners, engine reason, public outcome per seat, reason, rule at the limit
+    win=('win', [1], 'conquest', ('win', 'loss'), 'conquest', 'timeout'),
+    loss=('win', [2], 'conquest', ('loss', 'win'), 'conquest', 'timeout'),
+    resign=('win', [1], 'resign', ('win', 'loss'), 'resign', 'timeout'),
+    draw=('draw', [], 'conquest', ('draw', 'draw'), 'conquest', 'timeout'),
+    timeout=('timeout', [], 'timeout', ('unresolved',)*2, 'time_limit', 'timeout'),
+    score=('win', [2], 'score', ('unresolved',)*2, 'time_limit_score', 'score'),
+    time=('draw', [], 'time', ('unresolved',)*2, 'time_limit_draw', 'draw'),
+    running=('running', [], None, ('unresolved',)*2, 'recording_truncated', 'timeout'))
+CLOCKED = ('timeout', 'score', 'time')
+
+
+def game(name, fam, split, *, end='win', opening=None, seed=None, **match):
     """Package rows of one short hand-written game."""
     w = World()
     town(w), town(w, 2, 36)
     run = Run(w)
     for t in range(3, 121, 3):
         run.to(t)
-    run.to(123, done=True)
+    run.to(123, done=end != 'running')
     frames, events, missed = run.tap.finish()
+    status, winners, engine_reason, results, reason, rule = ENDINGS[end]
     key = dict(match_id=digest(name), family=fam, split=split)
-    evidence = dict(status='win', winners=[1], engine_reason='conquest', session=digest([name, 's']), world=digest(name))
     row = dict(key, seed=int(fam.split('-')[1]) if seed is None else seed, source='sim', recording=digest([name, 'r']),
                session=digest([name, 's']), world=digest([name, 'w']), opening=opening or digest([fam, 'opening']),
-               engine=digest('build'), intervened=False, missed_minutes=missed)
+               engine=digest('build'), intervened=False, missed_minutes=missed, end_tick=246)
+    evidence = dict(status=status, winners=winners, engine_reason=engine_reason, session=row['session'], world=row['world'])
+    rules = dict(CONTEXT['rules'], at_time_limit=rule, limit_s=123. if end in CLOCKED else 2000.)
     return dict(match=dict(row, **match), events=[dict(match_id=key['match_id'], **e) for e in events],
-                labels=[dict(match_id=key['match_id'], perspective=k, outcome=o, reason='conquest', end_tick=246,
-                             evidence=evidence) for k, o in zip((1, 2), outcomes)],
-                frames=[dict(key, hz=HZ, context=CONTEXT, **f) for f in frames])
+                labels=[dict(match_id=key['match_id'], perspective=k, outcome=o, reason=reason, end_tick=246,
+                             evidence=evidence) for k, o in zip((1, 2), results)],
+                frames=[dict(key, hz=HZ, context=dict(CONTEXT, rules=rules), **f) for f in frames])
 
 
-META = dict(purpose='data', salt=SALT, engine=dict(kernel='k'), rule=dict(fingerprint='r'), controller=dict(versions=[]))
+META = dict(purpose='data', salt=SALT, engine=dict(schema.V1.engine, build=digest('build')), rule=schema.V1.rule,
+            controller=dict(runner='hand-written', versions=[dict(version=digest('hold'), type='hold')]))
 
 
 class Folder(unittest.TestCase):
@@ -442,18 +458,29 @@ class PackageTests(Folder):
         broken(lambda g: g['frames'][-1].update(tick=246), 'after the result')
         broken(lambda g: g['labels'][1].update(outcome='win'), 'contradictory')
         broken(lambda g: g['labels'].pop(), 'label for each player')
+        trend = schema.FEATURE_NAMES.index('per_s_60.stock.food')
+        broken(lambda g: row(g)['mask'].__setitem__(trend, 1), 'more past than')
+        broken(lambda g: g['frames'][-1]['context']['players'][0].update(age=3), 'context changes')
+        for frame in ('rules', 'policy'):
+            def foreign(g):
+                for f in g['frames']:
+                    if frame == 'rules':
+                        f['context']['rules']['fingerprint'] = '0'*64
+                    else:
+                        f['context']['players'][0]['controller']['version'] = '0'*64
+            broken(foreign, dict(rules='other rules', policy='missing from the manifest')[frame])
 
     def test_one_opening_never_crosses_partitions(self):
         train, dev, test = (family(s) for s in ('train', 'dev', 'test'))
         first = game('a', train, 'train')
         # The mirror, the exchanged seats and a branch stay in the family. That is one opening.
-        mirror = game('b', train, 'train', outcomes=('loss', 'win'), intervened=True)
+        mirror = game('b', train, 'train', end='loss', intervened=True)
         self.assertEqual(package.verify(self.pack([first, mirror]))['families'], 1)
         other = first['match']['opening']
         cases = [(game('c', dev, 'dev', opening=other), 'one opening under two families'),
                  (game('c', train, 'dev'), 'partition mismatch'),
                  (game('c', dev, 'dev', seed=first['match']['seed']), 'leaks across families'),
-                 (game('c', test, 'test'), 'sealed'),
+                 (game('c', test, 'test'), 'mixed package'),
                  (game('c', dev, 'dev', source='diagnostic'), 'not simulator data'),
                  (game('c', dev, 'dev', source='synthetic'), 'fixture and real'),
                  (game('c', dev, 'dev', world=first['match']['world']), 'same played game twice'),
@@ -474,6 +501,220 @@ class PackageTests(Folder):
             mass.setdefault(r['family'], []).append(r['frame_weight']*r['frames'])
         self.assertEqual({k: sorted(v) for k, v in mass.items()},
                          {family('train'): [.5, .5], family('dev'): [1.]})
+
+
+class TruthTests(Folder):
+    """Labels are derived again from the ending the engine recorded."""
+    def test_every_real_ending_is_kept(self):
+        train = [family('train', i) for i in range(len(ENDINGS))]
+        report = package.verify(self.pack([game(end, f, 'train', end=end) for end, f in zip(ENDINGS, train)]))
+        self.assertEqual(report['outcomes'], {
+            'win/conquest': 2, 'loss/conquest': 2, 'win/resign': 1, 'loss/resign': 1, 'draw/conquest': 2,
+            'unresolved/time_limit': 2, 'unresolved/time_limit_score': 2, 'unresolved/time_limit_draw': 2,
+            'unresolved/recording_truncated': 2})
+
+    def refuse(self, end, change, message):
+        g = json.loads(encode(game('a', family('train'), 'train', end=end)))
+        change(g)
+        with self.assertRaisesRegex(ValueError, message):
+            self.pack([g])
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_no_clock_ending_becomes_natural(self):
+        def label(results, reason):
+            def change(g):
+                for row, result in zip(g['labels'], results):
+                    row.update(outcome=result, reason=reason)
+            return change
+        for end in (*CLOCKED, 'running'):
+            for results in (('win', 'loss'), ('loss', 'win'), ('draw', 'draw')):
+                with self.subTest(end, results=results):
+                    self.refuse(end, label(results, 'conquest'), 'contradictory label')
+        for end, results in (('win', ('loss', 'win')), ('win', ('draw', 'draw')), ('draw', ('win', 'loss'))):
+            self.refuse(end, label(results, 'conquest'), 'contradictory label')
+        self.refuse('win', label(('unresolved',)*2, 'time_limit'), 'contradictory label')
+        self.refuse('win', label(('win', 'loss'), 'resign'), 'contradictory label')
+        self.refuse('win', label(('invalid',)*2, 'terminal_unverified'), 'contradictory label')
+
+    def test_evidence_belongs_to_the_recorded_match(self):
+        def evidence(**values):
+            return lambda g: [row['evidence'].update(values) for row in g['labels']]
+        for key in ('session', 'world'):
+            self.refuse('timeout', evidence(**{key: '0'*64}), 'another recording')
+            self.refuse('timeout', lambda g: g['match'].update({key: '0'*64}), 'another recording')
+        self.refuse('win', lambda g: g['labels'][0]['evidence'].update(winners=[2]), 'contradictory label evidence')
+        self.refuse('win', evidence(winners=[3]), 'invalid engine ending')
+        self.refuse('win', evidence(note='x'), 'contradictory label evidence')
+        self.refuse('win', lambda g: [row.update(end_tick=250) for row in g['labels']], 'another tick')
+        self.refuse('win', lambda g: g['match'].update(end_tick=250), 'another tick')
+        self.refuse('win', lambda g: g['match'].update(engine='0'*64), 'another engine build')
+
+    def test_the_clock_agrees_with_the_rules(self):
+        def rules(**values):
+            return lambda g: [f['context']['rules'].update(values) for f in g['frames']]
+        self.refuse('timeout', rules(limit_s=2000.), 'contradicts the match rules')
+        self.refuse('timeout', rules(at_time_limit='score'), 'contradicts the match rules')
+        self.refuse('win', rules(limit_s=100.), 'outlives')
+        self.refuse('win', rules(victory='last_standing'), 'contradicts the match rules')
+        self.refuse('running', rules(limit_s=123.), 'has an ending')
+
+
+class ManifestTests(Folder):
+    def test_only_the_registered_contract_is_accepted(self):
+        folder = self.pack([game('a', family('train'), 'train')])
+        original = json.loads((folder/package.MANIFEST).read_bytes())
+
+        def refuse(message, change):
+            m = json.loads(encode(original))
+            change(m)
+            body = {k: v for k, v in m.items() if k != 'package'}
+            (folder/package.MANIFEST).chmod(0o644)
+            (folder/package.MANIFEST).write_bytes(encode(dict(body, package=digest(body))))
+            with self.assertRaisesRegex(ValueError, message):
+                package.manifest(folder)
+        refuse('registered schema', lambda m: m['feature_names'].__setitem__(5, 'collector.status_code'))
+        refuse('registered schema', lambda m: m['feature_names'].append('collector.status_code'))
+        refuse('registered schema', lambda m: m['feature_names'].reverse())
+        refuse('registered schema', lambda m: m['grid_channels'].reverse())
+        refuse('registered schema', lambda m: m['feature_units'].update({'stock.food': 'hp'}))
+        refuse('unregistered feature schema', lambda m: m.update(feature_schema='aoe2.referee.features.v1/'+'0'*64))
+        refuse('unknown package schema', lambda m: m.update(schema='aoe2.referee.v2'))
+        refuse('input schema', lambda m: m.update(input_schema='other'))
+        refuse('input schema', lambda m: m.update(grid_layout=['channel', 'column_x', 'row_y']))
+        refuse('unknown manifest field', lambda m: m.update(collector=1))
+        for key in ('revision', 'tree', 'kernel'):
+            refuse('another engine', lambda m: m['engine'].update({key: '0'*40}))
+        refuse('another engine', lambda m: m['engine'].update(note='x'))
+        refuse('another engine', lambda m: m['engine'].pop('build'))
+        refuse('engine build', lambda m: m['engine'].update(build='0'*64))
+        refuse('other rules', lambda m: m['rule'].update(fingerprint='0'*64))
+        refuse('unknown producer', lambda m: m['producer'].update(module='collector'))
+        refuse('invalid controller', lambda m: m['controller']['versions'][0].update(type='unknown'))
+        refuse('invalid match record', lambda m: m['matches'][0].update(status_code=1))
+        refuse('fixture and real', lambda m: m.update(purpose='fixture'))
+
+
+class SealTests(Folder):
+    def pack_sealed(self, study, name='sealed', games=None, **meta):
+        games = games or [game('t', family('test'), 'test')]
+        return self.pack(games, name, seal=study.id, **meta)
+
+    def request(self, m, **changes):
+        return dict(dict(study=digest('study'), selection=digest('selection'), selected='linear-snapshot',
+                         package=digest('open'), synthetic=False, salt=SALT, games=registry.games(m)), **changes)
+
+    def test_open_and_sealed_games_never_share_a_package(self):
+        study = registry.create(self.root/'registry')
+        train, test = game('a', family('train'), 'train'), game('t', family('test'), 'test')
+        for games, seal, message in (([train, test], study.id, 'mixed'), ([train, test], None, 'mixed'),
+                                     ([test], None, 'without its registry'), ([train], study.id, 'invalid seal'),
+                                     ([test], 'x', 'invalid seal')):
+            with self.assertRaisesRegex(ValueError, message):
+                self.pack(games, 'bad', seal=seal)
+        sealed_folder, opened = self.pack_sealed(study), self.pack([train], 'open')
+        with patch.object(gzip, 'open', side_effect=AssertionError('rows opened')):
+            self.assertEqual(package.compatible([opened, sealed_folder])['matches'], 2)
+            with self.assertRaisesRegex(ValueError, 'stay closed'):
+                package.verify(sealed_folder)
+            with self.assertRaisesRegex(ValueError, 'staging'):
+                package.verify(sealed_folder, staged=True)
+
+    def test_a_sealed_summary_names_no_result(self):
+        study = registry.create(self.root/'registry')
+        stage = package.staging(self.root/'x')
+        summary = package.write(stage, [game('t', family('test'), 'test')], **META, seal=study.id)
+        self.assertNotIn('outcomes', summary)
+        self.assertEqual(summary['seal'], study.id)
+
+    def test_one_selection_spends_the_games_for_good(self):
+        study = registry.create(self.root/'registry')
+        m = package.manifest(self.pack_sealed(study))
+        with self.assertRaisesRegex(ValueError, 'no holdout authorization'):
+            study.open(m, study.receipt(**self.request(m)))
+        receipt = study.authorize(**self.request(m))
+        again = registry.Registry(self.root/'registry')
+        self.assertEqual(again.authorize(**self.request(m)), receipt)
+        again.open(m, receipt), again.open(m, receipt)
+        for change in (dict(selection=digest('other')), dict(study=digest('other')), dict(package=digest('other'))):
+            with self.assertRaisesRegex(ValueError, 'already spent'):
+                again.authorize(**self.request(m, **change))
+        self.assertIsNone(again.result(receipt))
+        self.assertEqual(again.settle(receipt, dict(score=1)), dict(score=1))
+        self.assertEqual(registry.Registry(self.root/'registry').result(receipt), dict(score=1))
+        with self.assertRaisesRegex(ValueError, 'another result'):
+            again.settle(receipt, dict(score=2))
+
+    def test_repacked_or_renamed_games_stay_spent(self):
+        study = registry.create(self.root/'registry')
+        one, two = game('t', family('test'), 'test'), game('u', family('test', 1), 'test')
+        m = package.manifest(self.pack_sealed(study, games=[one, two]))
+        receipt = study.authorize(**self.request(m))
+        study.open(m, receipt)
+        part = package.manifest(self.pack_sealed(study, 'part', games=[one]))
+        with self.assertRaisesRegex(ValueError, 'already spent'):
+            study.authorize(**self.request(part))
+        with self.assertRaisesRegex(ValueError, 'other sealed games'):
+            study.open(part, receipt)
+        # The same played world under a new recording digest and family.
+        renamed = json.loads(encode(game('v', family('test', 2), 'test')))
+        renamed['match']['world'] = one['match']['world']
+        for row in renamed['labels']:
+            row['evidence']['world'] = one['match']['world']
+        other = package.manifest(self.pack_sealed(study, 'renamed', games=[renamed]))
+        fresh = study.authorize(**self.request(other, selection=digest('other')))
+        with self.assertRaisesRegex(ValueError, 'already spent.*world'):
+            study.open(other, fresh)
+        # A second export with other frames is another package.
+        two['frames'] = two['frames'][:1]
+        changed = package.manifest(self.pack_sealed(study, 'changed', games=[one, two]))
+        with self.assertRaisesRegex(ValueError, 'already spent'):
+            study.open(changed, receipt)
+
+    def test_a_new_moved_or_copied_registry_opens_nothing(self):
+        study = registry.create(self.root/'registry')
+        m = package.manifest(self.pack_sealed(study))
+        study.authorize(**self.request(m))
+        other = registry.create(self.root/'other')
+        with self.assertRaisesRegex(ValueError, 'another study registry'):
+            other.open(m, other.authorize(**self.request(m)))
+        shutil.copytree(study.root, self.root/'copy')
+        with self.assertRaisesRegex(ValueError, 'copied or moved'):
+            registry.Registry(self.root/'copy')
+        with self.assertRaisesRegex(ValueError, 'create one first'):
+            registry.Registry(self.root/'none')
+        with self.assertRaises(FileExistsError):
+            registry.create(study.root)
+
+    def test_real_test_games_are_exported_only_for_a_receipt(self):
+        study = registry.create(self.root/'registry')
+        one, two = game('t', family('test'), 'test'), game('u', family('test', 1), 'test')
+
+        def raw(*games, **changes):
+            return dict(dict(schema=replay.REQUEST, salt=SALT, fixture=False, seal=study.id, items=[
+                dict(recording='absent.json', sha256=g['match']['recording'], family=g['match']['family'])
+                for g in games]), **changes)
+
+        def worker(engine, job, *, timeout):
+            return dict(summary=package.write(job['folder'], [one], **META, seal=job['request']['seal']))
+
+        def attempt(request, root=study.root):
+            with patch.object(replay, 'isolated', side_effect=worker) as started:
+                report = replay.export('engine', request, self.root/'out', base=self.root, registry=root)
+            return report['status'], report.get('reason'), started.called
+        closed = ('BLOCKED', 'sealed_test_partition', False)
+        self.assertEqual(attempt(raw(one)), closed)
+        self.assertEqual(attempt(raw(one), None), closed)
+        study.authorize(**self.request(dict(matches=[one['match']])))
+        self.assertEqual(attempt(raw(one, two)), closed)
+        self.assertEqual(attempt(raw(two)), closed)
+        self.assertEqual(attempt(raw(one, seal='0'*64)), closed)
+        self.assertEqual(attempt(raw(one), self.root/'none')[:2], ('BLOCKED', 'invalid_study_registry'))
+        self.assertEqual(attempt(raw(game('a', family('train'), 'train')))[1], 'open_family_in_sealed_request')
+        self.assertEqual(attempt(raw(one)), ('EXPORTED', None, True))
+        # A rehearsal receipt on invented data opens no real game.
+        study.authorize(**self.request(dict(matches=[two['match']]), synthetic=True))
+        shutil.rmtree(self.root/'out')
+        self.assertEqual(attempt(raw(two)), closed)
 
 
 class RequestTests(Folder):
@@ -588,10 +829,63 @@ class RequestTests(Folder):
         self.assertNotEqual(replay.controller_version(a, 'rush'), replay.controller_version(dict(a, sha256='b'), 'rush'))
 
 
+class AcceptanceWiringTests(Folder):
+    """acceptance.run with invented games in place of the engine. The real one runs on Dot."""
+    def worker(self, engine, job, *, timeout):
+        folder = Path(job['folder'])
+        if job['task'] == 'record':
+            facts = []
+            for name, fixture, seed, _, _, expected in acceptance.plan(long=job['long']):
+                fam = f'opening-{seed}'
+                snapshot = sealed(dict(name=name, family=fam, source='synthetic' if fixture else 'sim', tape=[dict(frame='')]))
+                (folder/f'{name}.json').write_bytes(encode(snapshot))
+                facts.append(dict(name=name, fixture=fixture, family=fam, sha256=snapshot['sha256'], expected=expected,
+                                  match_id=digest(name), end_tick=246,
+                                  live={k: digest(self.rows(snapshot)[k]) for k in package.FILES}))
+            return json.loads(encode(facts))     # as the real worker's reply
+        body, results = job['request'], []
+        for item in body['items']:
+            snapshot = replay.load(item['recording'], item['sha256'])
+            found = snapshot['body']
+            for ok, reason in ((found['family'] == item['family'], 'family_or_salt_mismatch'),
+                               (found['source'] == ('synthetic' if body['fixture'] else 'sim'), 'wrong_source'),
+                               (found['tape'][0]['frame'] == '', 'replay_diverged')):
+                if not ok:
+                    raise replay.Refused(reason, 'MISMATCH')
+            results.append(self.rows(snapshot))
+        meta = dict(META, purpose='fixture' if body['fixture'] else 'data', salt=body['salt'], seal=body['seal'])
+        summary = package.write(folder, results, **meta)
+        return dict(summary=summary) if body['seal'] else dict(summary=summary, events={})
+
+    def rows(self, snapshot):
+        body = snapshot['body']
+        name, fam = body['name'], body['family']
+        end = {'raid': 'win', 'raid-mirror': 'loss', 'score': 'score', 'clock-draw': 'time',
+               'sealed-raid': 'win'}.get(name, 'timeout')
+        scene = name.removesuffix('-mirror') if 'raid' in name or 'short' in name else fam
+        return game(name, fam, partition(fam, acceptance.SALT), end=end, source=body['source'], opening=digest(scene),
+                    recording=snapshot['sha256'])
+
+    def test_every_check_is_reached_and_the_sealed_scene_stays_closed(self):
+        with patch.object(replay, 'isolated', side_effect=self.worker), \
+                patch.object(acceptance, 'check_scenes'):
+            report = acceptance.run(self.root/'engine', self.root/'run', long=True)
+        self.assertEqual([c for c in report['checks'] if not c['ok']], [])
+        self.assertEqual(report['status'], 'PASSED')
+        names = [c['check'] for c in report['checks']]
+        for name in ('sealed scene exported alone', 'sealed export repeats exactly', 'sealed rows stay closed',
+                     'real test games need a receipt', 'sealed partition stays closed'):
+            self.assertIn(name, names)
+        self.assertNotIn('sealed-raid', json.dumps(report['games']))
+        self.assertEqual({p.name for p in (self.root/'run').iterdir()} & {'data', 'fixture', 'sealed', 'registry'},
+                         {'data', 'fixture', 'sealed', 'registry'})
+
+
 class SeparationTests(unittest.TestCase):
     def test_no_player_menu_or_trainer_can_reach_the_referee(self):
-        """Nothing outside this export imports it, so hidden facts have no path into a seat's input."""
-        own = {ROOT/'tools/referee_export.py'}
+        """Only the offline referee imports it, so hidden facts have no path into a seat's input."""
+        own = {ROOT/'tools/referee_export.py', ROOT/'tools/referee_value.py',
+               *(ROOT/'training/referee_value').glob('*.py')}
         found = []
         for folder in ('training', 'tools', 'candidates', 'experiments'):
             for path in (ROOT/folder).rglob('*.py'):
@@ -617,7 +911,7 @@ class SeparationTests(unittest.TestCase):
         rows = acceptance.plan(long=True)
         self.assertEqual({r[0] for r in rows if not r[1]}, {'short', 'short-mirror', 'long'})
         for name, fixture, seed, options, players, expected in rows:
-            self.assertIn(partition(f'opening-{seed}', acceptance.SALT), schema.SPLITS)
+            self.assertEqual(partition(f'opening-{seed}', acceptance.SALT) == schema.SEALED, name == 'sealed-raid')
             self.assertEqual((options['mode'] == 'scenario', len(players)), (fixture, 2))
 
 

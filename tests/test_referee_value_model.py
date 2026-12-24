@@ -10,6 +10,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -17,7 +18,8 @@ from unittest.mock import patch
 import numpy as np
 
 from training.loop.protocol import digest
-from training.referee_value import contract, evaluate, fixture, inputs, store, study
+from training.referee_data import registry
+from training.referee_value import contract, evaluate, fixture, handoff, inputs, store, study
 
 HAS_TORCH = find_spec('torch') is not None
 TRAINING = os.environ.get('AOE2_REFEREE_TRAINING_TESTS') == '1'
@@ -44,8 +46,8 @@ class Case(unittest.TestCase):
         tmp = TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         cls.tmp = Path(tmp.name)
-        cls.package = fixture.write(cls.tmp/'package', *fixture.build(dict(train=8, dev=3, calibration=3, test=3)))
-        cls.examples = contract.load(cls.package)
+        cls.package = fixture.write(cls.tmp/'package', *fixture.build(dict(train=8, dev=3, calibration=3)))
+        cls.examples = contract.load(cls.package, synthetic=True)
         cls.train = cls.examples.split('train').natural()
         cls.spec = inputs.fit_spec(cls.train)
 
@@ -107,7 +109,7 @@ class Artifacts(Case):
                                        width=8, every=1), **changes))
 
     def binding(self):
-        return study.Study(self.package, study.fixture_plan(), self.tmp/'unused').binding(self.train)
+        return study.Study(self.package, study.fixture_plan(), self.tmp/'unused', synthetic=True).binding(self.train)
 
     def test_initialization_is_fixed_and_shared_by_both_views(self):
         torch.manual_seed(99)
@@ -184,67 +186,165 @@ class Artifacts(Case):
         self.assertTrue(out[1]['synthetic'])
         self.assertIsNotNone(out[1]['unresolved'])
         head, frames, labels = deepcopy(fixture.build(dict(dev=2)))
-        head['engine'] = 'newer'
-        other = contract.load(fixture.write(self.tmp/'engine', head, frames, labels), ('dev',))
-        with self.assertRaisesRegex(ValueError, 'engine'):
+        head['producer']['files']['fixture.py'] = digest('older exporter')
+        other = contract.load(fixture.write(self.tmp/'older', head, frames, labels), ('dev',), synthetic=True)
+        with self.assertRaisesRegex(ValueError, 'producer'):
             predict(other)
         with self.assertRaisesRegex(ValueError, 'one variant'):
             Predictor([artifacts[0], artifacts[0]])
 
 
 class Flow(Case):
-    def test_stages_with_unmoved_weights(self):
-        """Fit bookkeeping, calibration, comparison and the one-time final, with no weight update."""
-        out = self.tmp/'flow'
-        run = study.Study(self.package, study.fixture_plan(epochs=1, seeds=[0, 1], draws=100), out)
+    """Fit bookkeeping, calibration, comparison and the one-time final, with no weight update."""
+    def staged(self, package, out, registry=None, **changes):
+        run = study.Study(package, study.fixture_plan(**dict(dict(epochs=1, seeds=[0], draws=100), **changes)), out,
+                          synthetic=True, registry=registry)
         with patch.object(torch.optim, 'AdamW', Still):
             run.fit()
             run.fit()       # a restart reuses the published checkpoints
         run.calibrate()
-        with patch.object(contract, 'load', side_effect=AssertionError('sealed split read')):
+        return run
+
+    def test_stages_with_unmoved_weights(self):
+        out, book = self.tmp/'flow', registry.create(self.tmp/'registry')
+        sealed = fixture.write(self.tmp/'sealed', *fixture.build(dict(test=3), seal=book.id))
+        with handoff.Watch(sealed) as watch:
+            run = self.staged(self.package, out, book, seeds=[0, 1])
             chosen = run.compare()
+            with self.assertRaisesRegex(ValueError, 'no holdout authorization'):
+                run.final(sealed)
+            # A package without sealed games, one that repeats known openings, or one of another registry spends nothing.
+            repeated = fixture.build(dict(test=3), minutes=1, seed=9, seal=book.id)
+            repeated[0]['matches'][0]['opening'] = repeated[0]['matches'][1]['opening'] = \
+                run.manifest.raw['matches'][0]['opening']
+            for name, content, message in (
+                    ('none', fixture.build(dict(dev=1), minutes=1), 'no sealed split'),
+                    ('repeat', repeated, 'repeats known openings'),
+                    ('foreign', fixture.build(dict(test=3), minutes=1, seal='0'*64), 'another study registry')):
+                with self.assertRaisesRegex(ValueError, message):
+                    run.authorize(fixture.write(self.tmp/name, *content))
+            self.assertFalse((book.root/'claims').exists())
+            run.authorize(sealed)
+        self.assertEqual(watch.opened, [])
         # Equal, unmoved linear models cannot beat each other.
         self.assertEqual(chosen['contrasts']['linear-history - linear-snapshot']['verdict'], 'undetermined')
-        self.assertFalse(chosen['gate']['eligible'])
+        self.assertEqual(chosen['gate']['eligible'], False)
         self.assertIn('synthetic-data', chosen['gate']['reasons'])
-        self.assertFalse((out/'holdout').exists())
-        final = run.final()
-        self.assertEqual(final['selected'], chosen['selected'])
-        self.assertEqual({k for k in final['coverage']['splits']}, {'test'})
-        self.assertEqual(run.final()['receipt'], final['receipt'])
+        self.assertFalse(any('support' in r for r in chosen['gate']['reasons']))
+        self.assertEqual({s['share'] for s in chosen['support'].values()}, {1.})
+        final = run.final(sealed)
+        self.assertEqual((final['selected'], set(final['coverage']['splits'])), (chosen['selected'], {'test'}))
         json.dumps(study.summary(final), allow_nan=False)
-        # A package without the sealed split, or one that repeats known openings, spends nothing.
-        spent = sorted(p.name for p in (out/'holdout').iterdir())
-        for name, sizes, seed, message in (('none', dict(dev=1), 0, 'no sealed split'),
-                                           ('repeat', dict(test=3), 9, 'repeats known openings')):
-            other = fixture.write(self.tmp/name, *fixture.build(sizes, minutes=1, seed=seed))
-            with self.assertRaisesRegex(ValueError, message):
-                run.final(other)
-        self.assertEqual(sorted(p.name for p in (out/'holdout').iterdir()), spent)
-        other = study.Study(self.package, study.fixture_plan(epochs=1, seeds=[0], draws=100), out)
-        with patch.object(torch.optim, 'AdamW', Still):
-            other.fit()
-        other.calibrate()
-        other.compare()
-        with self.assertRaisesRegex(ValueError, 'already spent'):
-            other.final()
-        rows = run.predictor()(self.examples.split('dev'))
-        self.assertTrue(all(r['calibrated'] for r in rows))
+
+        # The same selection may be read back from anywhere, without opening a sealed row again.
+        shutil.copytree(out, self.tmp/'copied')
+        (self.tmp/'copied'/run.id/'final.json.gz').unlink()
+        with handoff.Watch(sealed) as watch:
+            again = study.Study(self.package, run.plan, self.tmp/'copied', synthetic=True, registry=book.root)
+            self.assertEqual(digest(again.final(sealed)), digest(final))
+            # Another selection is refused in the same folder and in a new one.
+            for folder in (out, self.tmp/'elsewhere'):
+                other = self.staged(self.package, folder, book, seeds=[1])
+                other.compare()
+                with self.assertRaisesRegex(ValueError, 'already spent'):
+                    other.authorize(sealed)
+                with self.assertRaisesRegex(ValueError, 'no holdout authorization'):
+                    other.final(sealed)
+        self.assertEqual(watch.opened, [])
+        for place in (None, out/'registry'):
+            with self.assertRaisesRegex(ValueError, 'registry'):
+                study.Study(self.package, run.plan, out, synthetic=True, registry=place).final(sealed)
+        inside = registry.create(out/'registry')
+        with self.assertRaisesRegex(ValueError, 'apart from the results'):
+            study.Study(self.package, run.plan, out, synthetic=True, registry=inside).final(sealed)
 
         # The command line reaches the same immutable files.
         from tools import referee_value as cli
+        rows = run.predictor()(self.examples.split('dev'))
+        self.assertTrue(all(r['calibrated'] for r in rows))
         plan, target = self.tmp/'plan.json', self.tmp/'predictions.json.gz'
         plan.write_text(json.dumps(run.plan))
-        common = [str(self.package), '--plan', str(plan), '--out', str(out)]
-        for stage, extra in (('inspect', []), ('calibrate', []), ('compare', []), ('final', []),
+        common = [str(self.package), '--synthetic', '--plan', str(plan), '--out', str(out), '--registry', str(book.root)]
+        for stage, extra in (('inspect', []), ('calibrate', []), ('compare', []),
+                             ('authorize', ['--holdout', str(sealed)]), ('final', ['--holdout', str(sealed)]),
                              ('predict', ['--input', str(self.package), '--output', str(target)])):
             with redirect_stdout(io.StringIO()) as text:
                 self.assertEqual(cli.main([stage, *common, *extra]), 0)
             json.loads(text.getvalue())
         self.assertEqual(digest(store.read(target)), digest(rows))
 
+        # A model exchanged after the comparison is not what was selected.
+        path = next((out/run.id).glob('fits/linear-snapshot-s0/calibrated.json.gz'))
+        changed = dict(store.read(path), temperature=2.)
+        path.unlink()
+        store.write(path, changed)
+        with self.assertRaisesRegex(ValueError, 'models changed after the selection'):
+            run.final(sealed)
+
+    def test_comparison_scores_exactly_what_the_predictor_answers(self):
+        strange = fixture.write(self.tmp/'strange', *fixture.build(dict(train=8, dev=3, calibration=3),
+                                                                  policies=dict(dev=('gamma', 'delta'))))
+        run = self.staged(strange, self.tmp/'strange-out')
+        report = run.compare()
+        rows = run.predictor('shared-history')(run.data()['dev'])
+        self.assertEqual({(r['status'], r['probabilities']) for r in rows}, {('unsupported', None)})
+        self.assertEqual((report['selected'], report['models'], report['contrasts']), (None, {}, {}))
+        self.assertEqual({s['refused'] for s in report['support'].values()}, {len(rows)})
+        self.assertLessEqual({'no-supported-prediction/dev', 'support-coverage/dev'}, set(report['gate']['reasons']))
+        json.dumps(study.summary(report), allow_nan=False)
+        with self.assertRaisesRegex(ValueError, 'nothing was selected'):
+            run.authorize(self.tmp/'nowhere')
+        # One opening of three is unknown: the others are scored, and the gate says so.
+        head, frames, labels = fixture.build(dict(train=8, dev=3, calibration=3))
+        lost = next(m['family'] for m in head['matches'] if m['split'] == 'dev')
+        head['controller']['versions'].append(dict(version='gamma', type='fixed'))
+        for f in frames:
+            if f['family'] == lost:
+                f['context']['players'][0]['controller']['version'] = 'gamma'
+        run = self.staged(fixture.write(self.tmp/'partly', head, frames, labels), self.tmp/'partly-out')
+        report = run.compare()
+        support = report['support'][report['selected']]
+        self.assertAlmostEqual(support['share'], 2/3)
+        answered = [r for r in run.predictor()(run.data()['dev']) if r['probabilities']]
+        self.assertEqual(support['ok']+support['out_of_range'], len(answered))
+        self.assertEqual(report['models'][report['selected']][0]['log_loss']['families'], 2)
+        self.assertIn('support-coverage/dev', report['gate']['reasons'])
+        self.assertNotIn('no-supported-prediction/dev', report['gate']['reasons'])
+
+    def test_calibration_needs_support_too(self):
+        package = fixture.write(self.tmp/'uncalibrated', *fixture.build(
+            dict(train=8, dev=3, calibration=3), policies=dict(calibration=('gamma', 'delta'))))
+        with self.assertRaisesRegex(ValueError, 'calibration held: no-supported-prediction/calibration'):
+            self.staged(package, self.tmp/'uncalibrated-out')
+
+    def test_event_frames_are_reported_apart_and_decide_nothing(self):
+        def built(outlier):
+            head, frames, labels = fixture.build(dict(train=8, dev=3, calibration=3))
+            for f in (f for f in frames if f['split'] == 'dev' and f['tick'] == 5*60*fixture.HZ):
+                f['sample_reason'] = 'event_before:battle'
+                f['players'][0]['values'][fixture.NAMES.index('stock.stone')] += outlier
+            return head, frames, labels
+        reports = []
+        for i, outlier in enumerate((0, 30)):
+            run = self.staged(fixture.write(self.tmp/f'events-{i}', *built(outlier)), self.tmp/f'events-out-{i}')
+            reports.append(run.compare())
+        a, b = reports
+        natural = a['support']['linear-snapshot']['natural']['frames']
+        self.assertEqual(a['models']['prior'][0]['frames']+a['events']['prior'][0]['frames'], natural)
+        self.assertEqual(set(a['events']), {'prior', *(study.name(*v) for v in study.VARIANTS)})
+        self.assertEqual(digest([a['models'], a['selected'], a['contrasts']]),
+                         digest([b['models'], b['selected'], b['contrasts']]))
+
+    def test_formal_selection_must_pass_its_gate_before_it_may_spend(self):
+        run = self.staged(self.package, self.tmp/'formal')
+        run.compare()
+        object.__setattr__(run.manifest, 'synthetic', False)
+        with patch.object(run, '_declared', side_effect=AssertionError('sealed games named')), \
+                self.assertRaisesRegex(ValueError, 'selection failed on dev'):
+            run.authorize(self.tmp/'any')
+
     def test_held_data_never_reaches_the_optimizer(self):
-        run = study.Study(self.package, study.load_plan(), self.tmp/'held')
+        run = study.Study(self.package, study.load_plan(), self.tmp/'held', synthetic=True)
         with patch.object(learner, 'fit', side_effect=AssertionError('optimizer reached')):
             with self.assertRaisesRegex(ValueError, 'fit held: .*too-few-openings/train'):
                 run.fit()

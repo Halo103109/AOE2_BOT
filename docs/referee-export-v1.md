@@ -4,7 +4,9 @@
 
 实现在 [`training/referee_data/`](../training/referee_data/)，入口是 [`tools/referee_export.py`](../tools/referee_export.py)。没有改动 Runner、训练管线、`sim` 子模块或任何固定版本。
 
-**当前状态：只通过了纯逻辑测试。真实录制还没有跑过，需要在 Dot 上执行[验收](#dot-验收)。**
+**当前状态：** 初版（`8a913ab`）已在 Dot 上通过 35 项真实验收。之后加入的终局重算、严格清单和封存包只通过了纯逻辑测试，需要重跑[验收](#dot-验收)。
+
+清单比初版多了 `input_schema`、`seal` 和每局的 `end_tick`，**初版导出的包要重新导出**。录制本身和 985 项特征没有变，已有录制可以直接再用。
 
 ## 使用
 
@@ -39,10 +41,10 @@ python tools/referee_export.py verify runs/referee-v1
 | `source=sim`，没有诊断控制器 | `wrong_source`、`diagnostic_controller` |
 | 公开开阔陆图、两名对立玩家、公开参考规则 | `land_map_required`、`two_players_required`、`public_reference_rules_required` 等 |
 | 没有外交、援助、目标点或奇观胜利 | `unsupported_match_system` |
-| 分区不是 `test` | `sealed_test_partition` |
+| 普通请求里没有 `test` 分区的族 | `sealed_test_partition` |
 
 - 用旧 `sim` 子模块（`472b7a85`）录的对局会被拒绝，要在固定引擎上重新录制。旧录制缺少的全局历史不会从终局反推。
-- `test` 分区只凭请求里的族名和盐就能判定，拒绝发生在打开、读取录制之前。v1 没有放行开关。
+- `test` 分区只凭请求里的族名和盐就能判定，拒绝发生在打开、读取录制之前。封存数据要另走[封存包](#封存包)。
 - 命令行只支持 `base`、`fixed`、`hold` 控制器。网络和外部脚本要由已加载可信策略的宿主调用 `replay.extract(..., bindings=...)`，否则返回 `controller_binding_required`。
 - `fixture: true` 用于验收小场景，只收 `source=synthetic`。这种包标为 `purpose=fixture`，不能与真实数据混用，也不应拿去拟合。
 
@@ -56,6 +58,16 @@ python tools/referee_export.py verify runs/referee-v1
 | `events.jsonl.gz` | 事件的真实 tick、前后帧和覆盖窗口，仅供审计 |
 
 模型输入只有 `values`、`mask`、`grid`、`grid_mask` 和 `context`。`match_id`、`family`、`split`、`tick`、`sample_reason`、`side` 是身份或审计信息。尤其是 `event_before:*` 说明随后会发生什么，不能作为特征。
+
+### 清单只接受已登记的内容
+
+写包、`verify` 和模型读取用同一套检查（`package.manifest`、`labels`、`frames`）。以下各项必须与登记值完全相同，不靠敏感词名单：
+
+- 特征名及顺序、单位、网格通道与布局、窗口、`feature_schema`、`input_schema`（输入字段、context 字段和掩码含义）
+- 引擎提交、tree、内核，规则指纹，生产模块。各局的引擎 build 必须与清单一致
+- 清单、对局、帧、标签、context 的字段集合。多一个或少一个都拒绝
+
+每帧还要核对：规则与控制器在清单中有登记，context 在同一局内不变，趋势的掩码不超过已进行的时长。
 
 ## 特征
 
@@ -90,11 +102,39 @@ python tools/referee_export.py verify runs/referee-v1
 | `unresolved` | `time_limit`、`time_limit_score`、`time_limit_draw` 或 `recording_truncated` |
 | `invalid` | 引擎没有给出可核实的原因 |
 
+标签不直接采信。每次写入和读取都用证据里的引擎状态、胜方、原因重算两席结果，并核对：
+
+- 证据的 `session`、`world` 和 `end_tick` 与清单中该局的记录相同
+- 到时类结局的结束 tick 正好等于时限，且与规则的到时处理一致；自然结局的原因符合胜利模式
+- 两席证据相同，胜方确实是这两席之一
+
+**这能查出互相矛盾的改动，例如把超时改标为征服。若标签、证据、清单和各项摘要被一起编造，则查不出来。** 恰好发生在时限 tick 的结局也无法仅凭 tick 区分。
+
 到时计分的胜方和到时判和都不算胜负，原始状态留在 `evidence`。训练终局时只用前三种。
 
 ## 分区
 
 沿用 `training/loop/splits.py`：族和种子一一对应，同族只在一个分区。另外用开局位置生成 `opening` 摘要，镜像和换边得到同一个值。同一开局出现在两个族、同一录制或同一终局重复出现，整包拒绝。
+
+## 封存包
+
+`test` 分区只能单独成包。同一个包里混有封存局和开放局时，只读清单就会拒绝，不打开数据文件。
+
+- 请求加上 `"seal": "<登记处 id>"` 即为封存请求，其中只能有 `test` 族。
+- `fixture: true` 的公开小场景可直接导出封存包，用于检验流程。
+- **真实封存局须先有授权。** 用 `--registry` 指定登记处，它必须已把这批录制授权给一个冻结的选择，且录制清单完全一致。否则在打开录制之前返回 `sealed_test_partition`。
+- 封存包的导出报告不含终局和事件。发布后 `verify` 拒绝读取其内容。
+
+登记处（[`registry.py`](../training/referee_data/registry.py)）是独立于结果目录的持久文件夹，保存授权、占用和最终结果，只增不改：
+
+| 情况 | 结果 |
+|---|---|
+| 同一选择再次授权或恢复 | 允许，内容必须相同 |
+| 另一个选择使用同一录制、族、会话、世界或开局 | 拒绝，与结果目录无关 |
+| 同一批局重新打包、拆分或改名 | 拒绝 |
+| 登记处被移动或复制到别处，或另建一个新的 | 拒绝，封存包只认原登记处 |
+
+**它防误用，不防作弊。** 复制整台机器、改写登记处文件或重造封存包都能绕过，本地文件做不到更多。正式评估应只保留一个登记处，由可信宿主保管。
 
 ## Dot 验收
 
@@ -106,11 +146,14 @@ AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim python -B -m unittest -v tests.t
 
 两条命令做同样的检查，任选其一。状态为 `PASSED` 才算通过：
 
-1. 录制公开短局及镜像、一局最长 30 分钟的公开长局，和五个小场景。
+1. 录制公开短局及镜像、一局最长 30 分钟的公开长局、五个小场景，和一个充当封存局的公开小场景。
 2. 短局和小场景分别在有、无测量时各跑一遍，快照必须相同。这证明测量没有影响双方的输入、菜单、决策或世界。
 3. 录制时直接测得的帧、标签和事件，与导出时重放得到的逐项相同。两次导出的文件逐字节相同。
 4. 检查真实征服胜负、到时、到时计分、到时判和，以及毁城、交战、升时代事件和 10 分钟增长。
-5. 摘要错误、换族、来源错误、篡改后重新封存、封存分区都必须被拒绝。
+5. 摘要错误、换族、来源错误、篡改后重新封存、封存分区、没有授权的真实封存请求都必须被拒绝。
+6. 封存小场景单独成包，两次导出相同，报告不含终局，发布后不能再读。
+
+带 `--long` 共 39 项。输出目录随后交给模型端的 `handoff` 检查，见 [G 裁判模型](referee-value-v1.md#在-dot-上执行)。
 
 公开长局可能打到时限，因此不预设它的胜负。同归于尽的自然平局只有纯逻辑测试。
 

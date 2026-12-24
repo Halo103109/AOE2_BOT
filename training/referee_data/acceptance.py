@@ -14,7 +14,7 @@ from pathlib import Path
 from training.loop.protocol import digest, encode, require, sealed
 from training.loop.splits import partition
 
-from . import package, replay, schema
+from . import package, registry, replay, schema
 
 SALT = 'referee-export-acceptance-v1'
 WIDTH = 48
@@ -22,7 +22,7 @@ GROWTH_S = 690
 BASE, RULE, HOLD = dict(kind='base', scope='period'), dict(kind='fixed', scope='period'), dict(kind='hold')
 
 
-def raid(home):
+def raid(home, guards=4):
     """Knights raze one nearly ruined town. home=1 is the mirrored game with the seats exchanged."""
     away = 3-home
 
@@ -30,7 +30,7 @@ def raid(home):
         return [WIDTH-x if home == 1 else x, y]
     units = [dict(label=k, owner=home, kind=k, pos=at(*xy), hp=10)
              for k, xy in (('town_center', (8, 12)), ('stable', (11.5, 15.5)), ('range', (11.5, 8.5)))]
-    units += [dict(label=f'guard{i}', owner=home, kind='knight', pos=at(15.5, 10.5+i), hp=1) for i in range(4)]
+    units += [dict(label=f'guard{i}', owner=home, kind='knight', pos=at(15.5, 10.5+i), hp=1) for i in range(guards)]
     units += [dict(label=f'raid{i}', owner=away, kind='knight', pos=at(35.5, 10.5+i)) for i in range(4)]
     return dict(schema='sim.scenario.v1', hz=2, limit_s=120, victory='conquest', map=['.'*WIDTH for _ in range(24)],
                 units=units, slots=[dict(id=k, age=3) for k in (1, 2)],
@@ -59,7 +59,7 @@ def growth(limit_s=GROWTH_S, tiebreak=None):
 def plan(*, long):
     """(name, fixture, seed, options, players, expected label of seat 1 or None)."""
     from training.loop import games
-    seeds = games.allocate(9100, dict(train=3, dev=1), SALT)
+    seeds = games.allocate(9100, dict(train=3, dev=1, test=1), SALT)
     first, raids, economy = seeds['train']
 
     def match(limit_s, strategies, reverse=False):
@@ -75,7 +75,9 @@ def plan(*, long):
            ('raid-mirror', True, raids, scene(raid(1)), (HOLD, HOLD), ('loss', 'conquest')),
            ('growth', True, economy, scene(growth()), (HOLD, HOLD), clock),
            ('score', True, economy, scene(growth(90, 'score')), (HOLD, HOLD), ('unresolved', 'time_limit_score')),
-           ('clock-draw', True, economy, scene(growth(90, 'draw')), (HOLD, HOLD), ('unresolved', 'time_limit_draw'))]
+           ('clock-draw', True, economy, scene(growth(90, 'draw')), (HOLD, HOLD), ('unresolved', 'time_limit_draw')),
+           # A public scene that stands in for sealed games. Its ending is never reported.
+           ('sealed-raid', True, seeds['test'][0], scene(raid(2, guards=3)), (HOLD, HOLD), None)]
     if long:
         out.append(('long', False, seeds['dev'][0], match(1800, ['rush', 'boom']), (BASE, BASE), None))
     return out
@@ -109,9 +111,10 @@ def record(folder, build, *, long):
     return facts
 
 
-def _request(games, *, fixture, **changes):
+def _request(games, *, fixture, seal=None):
     return dict(schema=replay.REQUEST, salt=SALT, fixture=fixture, items=[
-        dict(recording=f'{g["name"]}.json', sha256=g['sha256'], family=g['family'], **changes) for g in games])
+        dict(recording=f'{g["name"]}.json', sha256=g['sha256'], family=g['family']) for g in games],
+        **({} if seal is None else dict(seal=seal)))
 
 
 def _read(folder):
@@ -168,7 +171,9 @@ def run(engine, output, *, long=False, timeout=7200):
 
     def export(name, raw):
         return replay.export(engine, raw, output/name, base=recordings, timeout=timeout)
-    games = replay.isolated(engine, dict(task='record', folder=str(recordings), long=long), timeout=timeout)
+    recorded = replay.isolated(engine, dict(task='record', folder=str(recordings), long=long), timeout=timeout)
+    hidden = [g for g in recorded if partition(g['family'], SALT) == schema.SEALED]
+    games = [g for g in recorded if g not in hidden]
     by_name = {g['name']: g for g in games}
     reports, found = {}, {}
     for name, fixture in (('data', False), ('fixture', True)):
@@ -195,14 +200,30 @@ def run(engine, output, *, long=False, timeout=7200):
     for a, b in (('short', 'short-mirror'), ('raid', 'raid-mirror')):
         check(f'{a}: mirror has the same opening', openings[by_name[a]['match_id']] == openings[by_name[b]['match_id']])
     check_scenes(found, by_name, check)
+    study = registry.create(output/'registry')
+    request = _request(hidden, fixture=True, seal=study.id)
+    reports['sealed'], again = export('sealed', request), export('sealed-again', request)
+    ok = reports['sealed']['status'] == again['status'] == 'EXPORTED'
+    check('sealed scene exported alone', ok and package.manifest(output/'sealed')['seal'] == study.id
+          and 'outcomes' not in reports['sealed']['summary'] and 'events' not in reports['sealed'], reports['sealed'])
+    if not ok:
+        return dict(status='FAILED', checks=checks, reports=reports)
+    check('sealed export repeats exactly', package.manifest(output/'sealed') == package.manifest(output/'sealed-again'))
+    try:
+        package.verify(output/'sealed')
+        check('sealed rows stay closed', False)
+    except ValueError as exc:
+        check('sealed rows stay closed', 'stay closed' in str(exc), str(exc))
 
     def refused(name, raw, reason):
-        report = export('refused', raw)
+        report = replay.export(engine, raw, output/'refused', base=recordings, timeout=timeout, registry=study.root)
         check(name, report['status'] != 'EXPORTED' and reason in report['reason'], report)
     one = [by_name['raid']]
     sealed_family = next(f'opening-{n}' for n in range(9100, 9999) if partition(f'opening-{n}', SALT) == 'test')
     # The sealed request names a file that does not exist. The refusal must come before any access.
     refused('sealed partition stays closed', dict(_request(one, fixture=True), items=[
+        dict(recording='absent.json', sha256='0'*64, family=sealed_family)]), 'sealed_test_partition')
+    refused('real test games need a receipt', dict(_request(one, fixture=False, seal=study.id), items=[
         dict(recording='absent.json', sha256='0'*64, family=sealed_family)]), 'sealed_test_partition')
     refused('wrong digest', dict(_request(one, fixture=True), items=[
         dict(_request(one, fixture=True)['items'][0], sha256='0'*64)]), 'recording_digest_mismatch')

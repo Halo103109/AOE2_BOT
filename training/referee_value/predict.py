@@ -9,7 +9,7 @@ from training.loop.protocol import digest, require
 
 from .contract import NATURAL, phase
 from .evaluate import probabilities
-from .inputs import encode, novelty
+from .inputs import REFUSED, encode, support
 from .model import logits, restore
 
 
@@ -28,29 +28,35 @@ class Predictor:
         differing = sorted(k for k in want if want[k] != have.get(k))
         require(not differing, 'package differs from the training data: '+', '.join(differing))
 
-    def probs(self, examples):
-        first = self.artifacts[0]
-        x = encode(first['spec'], examples, first['view'])
-        return np.stack([probabilities(logits(n, x), a['temperature']) for n, a in zip(self.nets, self.artifacts)])
+    def judge(self, examples):
+        """(status, reasons, probabilities by seed). A refused frame has NaN instead of numbers.
 
-    def __call__(self, examples):
+        Comparison and final evaluation score exactly what this returns.
+        """
         self.compatible(examples.manifest)
         first = self.artifacts[0]
-        coverage = first['binding']['coverage']
         require(tuple(first['binding']['fields']['shared']) == examples.fields.shared
                 and tuple(first['binding']['fields']['own']) == examples.fields.own, 'different context fields')
-        every, rows = self.probs(examples), []
-        for i, (meta, new) in enumerate(zip(examples.meta, novelty(first['spec'], examples, first['view']))):
-            p = every[:, i].mean(0)
+        x = encode(first['spec'], examples, first['view'])
+        status, reasons = support(first['spec'], examples, first['view'])
+        every = np.stack([probabilities(logits(n, x), a['temperature']) for n, a in zip(self.nets, self.artifacts)])
+        every[:, np.array(status) == REFUSED] = np.nan
+        return status, reasons, every
+
+    def __call__(self, examples):
+        status, reasons, every = self.judge(examples)
+        first = self.artifacts[0]
+        coverage, rows = first['binding']['coverage'], []
+        for i, meta in enumerate(examples.meta):
             row = dict(match_id=meta['match'], tick=meta['tick'], hz=meta['hz'], perspective=meta['sides'][0],
-                       status='unsupported' if new['unsupported'] else 'out-of-range' if new['unusual'] else 'ok',
-                       reasons=new['unsupported'] or new['unusual'], probabilities=None, uncertainty=None,
+                       status=status[i], reasons=reasons[i], probabilities=None, uncertainty=None,
                        calibrated=all(a['calibration'] is not None for a in self.artifacts),
                        draw_supported=coverage['draw_families'] > 0,
                        # How often training matches seen in this phase never reached a natural end.
                        unresolved=coverage['phases'][phase(meta)]['unresolved'],
                        synthetic=first['binding']['synthetic'])
-            if not new['unsupported']:
+            if status[i] != REFUSED:
+                p = every[:, i].mean(0)
                 row.update(probabilities=dict(zip(NATURAL, map(float, p))), uncertainty=dict(
                     entropy=float(-(p*np.log(np.maximum(p, 1.e-12))).sum()/log(len(NATURAL))),
                     seed_spread=float(np.ptp(every[:, i, 0])) if len(every) > 1 else None))

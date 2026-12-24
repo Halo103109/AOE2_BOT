@@ -1,15 +1,18 @@
-"""A public, deterministic package with invented numbers. It says nothing about real matches."""
+"""A public, deterministic package with invented numbers. It says nothing about real matches.
+
+It has its own registered profile and purpose=fixture, so the formal entry never accepts it.
+"""
 from __future__ import annotations
 
-import gzip
 from hashlib import sha256
 from pathlib import Path
 from random import Random
 
 from training.loop.protocol import digest, encode
 from training.loop.splits import RESERVED_SEEDS, partition
+from training.referee_data import package, schema
 
-from .contract import FILES, GRID, HORIZONS, LAYOUT, SCHEMA
+GRID, HORIZONS = schema.GRID, schema.WINDOWS_S
 
 HZ = 20
 SALT = 'referee-value-fixture'
@@ -23,6 +26,11 @@ MOVING = ('asset.price', 'ledger.delivered.food', 'unit.military.surviving_value
 NAMES = (*STOCK, *(f'relative.{k}' for k in MOVING),
          *(f'per_s_{h}.{kind}{k}' for h in HORIZONS for kind in ('', 'relative.') for k in MOVING))
 CHANNELS = ('military.count', 'structure.count', 'worker.count')
+LIMIT_S = 1800
+PROFILE = schema.Profile('synthetic.fixture.v1', NAMES, dict.fromkeys(NAMES, 'invented'), CHANNELS,
+                         dict.fromkeys(('revision', 'tree', 'kernel'), 'invented'),
+                         dict(fingerprint='invented', label='invented'), 'training.referee_value.fixture')
+BUILD = digest('invented build')
 ANALYSIS = dict(growth='per_s_300.asset.price', collapse='per_s_60.unit.military.surviving_value')
 
 
@@ -51,7 +59,7 @@ def _grid(rng, corner):
 
 def _context(controllers):
     return dict(map=dict(width=48, height=48),
-                rules=dict(fingerprint='invented', hz=HZ, limit_s=1800., victory='conquest', at_time_limit='timeout'),
+                rules=dict(fingerprint='invented', hz=HZ, limit_s=float(LIMIT_S), victory='conquest', at_time_limit='timeout'),
                 players=[dict(side=i, civ='generic', age=1, stock=[200, 200, 100, 100], population_cap=200, techs=[],
                               controller=dict(type='fixed', version=v)) for i, v in enumerate(controllers, 1)])
 
@@ -86,47 +94,58 @@ def openings(sizes):
         seed += 1
 
 
-def build(sizes, *, minutes=11, seed=0):
-    """(manifest without file digests, frames, labels). Two seat-swapped matches per family."""
-    rng = Random(seed)
+def build(sizes, *, minutes=11, seed=0, policies=None, seal=None):
+    """(manifest without file digests, frames, labels). Two seat-swapped matches per family.
+
+    policies names other controllers for a split, and seal the study registry of a test-only package.
+    """
+    rng, policies = Random(seed), {s: ('alpha', 'beta') for s in sizes} | (policies or {})
     matches, rows, labels = [], [], []
     for split, n, family in openings(sizes):
         for reverse in (0, 1):
             name = f'{family}-{"ba" if reverse else "ab"}'
             match = digest(['match', name])
             strengths = [rng.uniform(.4, 1.6), rng.uniform(.4, 1.6)]
-            part = list(frames(match, family, split, rng, strengths, minutes, ['alpha', 'beta'][::1-2*reverse]))
+            part = list(frames(match, family, split, rng, strengths, minutes, policies[split][::1-2*reverse]))
             gap = strengths[0]-strengths[1]+rng.gauss(0, .3)
-            ends, reason = (('win', 'loss') if gap > 0 else ('loss', 'win')), 'conquest'
+            ends, reason, end_tick = (('win', 'loss') if gap > 0 else ('loss', 'win')), 'conquest', (minutes+2)*60*HZ
+            status, winners = 'win', [1 if gap > 0 else 2]
             if n % 9 == 5:
-                ends, reason = ('draw', 'draw'), 'conquest'
+                ends, status, winners = ('draw', 'draw'), 'draw', []
             elif n % 11 == 7 and reverse:
-                ends, reason = ('unresolved', 'unresolved'), 'time_limit'
-            labels.extend(dict(match_id=match, perspective=side, outcome=outcome, reason=reason,
-                               end_tick=(minutes+2)*60*HZ, evidence=dict(world=digest(['world', name])))
-                          for side, outcome in zip((1, 2), ends))
-            matches.append(dict(match_id=match, family=family, split=split, opening=digest(['opening', family]),
-                                frames=len(part), **{k: digest([k, name]) for k in ('recording', 'session', 'world')}))
+                ends, reason, end_tick = ('unresolved', 'unresolved'), 'time_limit', LIMIT_S*HZ
+                status, winners = 'timeout', []
+            ids = {k: digest([k, name]) for k in ('recording', 'session', 'world')}
+            evidence = dict(status=status, winners=winners, session=ids['session'], world=ids['world'],
+                            engine_reason='timeout' if status == 'timeout' else reason)
+            labels.extend(dict(match_id=match, perspective=side, outcome=outcome, reason=reason, end_tick=end_tick,
+                               evidence=dict(evidence)) for side, outcome in zip((1, 2), ends))
+            matches.append(dict(match_id=match, family=family, split=split, seed=int(family.split('-')[1]),
+                                source='synthetic', opening=digest(['opening', family]), engine=BUILD,
+                                intervened=False, frames=len(part), missed_minutes=[], end_tick=end_tick, **ids))
             rows.extend(part)
-    head = dict(schema=SCHEMA, feature_schema='synthetic.fixture.v1', feature_names=list(NAMES),
-                windows_s=list(HORIZONS), grid_size=GRID, grid_channels=list(CHANNELS), grid_layout=LAYOUT,
-                purpose='fixture', split_salt=SALT, engine='synthetic', rule='synthetic', controller='synthetic',
-                producer='referee_value.fixture', matches=matches)
+    seen = sorted({v for s in sizes for v in policies[s]})
+    head = dict(schema=schema.SCHEMA, feature_schema=PROFILE.feature_schema, input_schema=schema.INPUT_SCHEMA,
+                feature_names=list(NAMES), feature_units=PROFILE.units, windows_s=list(HORIZONS), grid_size=GRID,
+                grid_channels=list(CHANNELS), grid_layout=list(schema.GRID_LAYOUT), purpose='fixture', seal=seal,
+                split_salt=SALT, engine=dict(PROFILE.engine, build=BUILD), rule=PROFILE.rule,
+                controller=dict(runner='invented', versions=[dict(version=v, type='fixed') for v in seen]),
+                producer=dict(module=PROFILE.producer, files={'fixture.py': sha256(
+                    Path(__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest()}), matches=matches)
     return head, rows, labels
 
 
-def write(folder, head, rows, labels):
-    """Publish into a new folder. Rows may already be encoded bytes."""
+def write(folder, head, rows, labels, events=()):
+    """Publish into a new folder without judging it, so tests can also write damaged packages.
+
+    Rows may already be encoded bytes. Missing bookkeeping is filled in, given values are kept.
+    """
     folder = Path(folder)
     folder.mkdir(parents=True)
-    files = {}
-    for (kind, name), items in zip(FILES.items(), (rows, labels)):
-        with open(folder/name, 'xb') as raw, gzip.GzipFile(filename='', fileobj=raw, mode='wb', mtime=0,
-                                                           compresslevel=3) as f:
-            for r in items:
-                f.write((r if isinstance(r, bytes) else encode(r))+b'\n')
-        files[kind] = dict(name=name, records=len(items), sha256=sha256((folder/name).read_bytes()).hexdigest())
-    families = [dict(family=f, split=s) for f, s in sorted({(m['family'], m['split']) for m in head['matches']})]
-    body = dict(dict(families=families), **head, files=files)
-    (folder/'manifest.json').write_bytes(encode(dict(body, package=digest(body))))
+    files = {k: dict(name=package.FILES[k], **package.store_rows(folder/package.FILES[k], items))
+             for k, items in (('frames', rows), ('labels', labels), ('events', events))}
+    matches = [dict(dict(frame_weight=w), **m) for m, w in zip(head['matches'], package.weights(head['matches']))]
+    families = [dict(family=f, split=s) for f, s in sorted({(m['family'], m['split']) for m in matches})]
+    body = dict(dict(families=families), **dict(head, matches=matches, files=files))
+    (folder/package.MANIFEST).write_bytes(encode(dict(body, package=digest(body))))
     return folder
