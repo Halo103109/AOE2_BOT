@@ -359,20 +359,29 @@ class Study:
             readiness.check_sealed(self.collection, body['schedule'])
         return found, replay.assignments(body)
 
-    def _receipt(self, chosen, games, tasks):
+    def _receipt(self, chosen, games, tasks, permit):
         return dict(study=self.id, selection=digest(chosen), selected=chosen['selected'], package=self.manifest.id,
                     synthetic=self.manifest.synthetic, salt=self.manifest.salt, games=games, proof=self.proof,
-                    tasks=tasks)
+                    tasks=tasks, permit=permit)
 
     def authorize(self, holdout):
-        """Spend the named sealed games on the frozen selection. Reads metadata only and cannot be undone."""
+        """Spend the named sealed games on the frozen selection. Cannot be undone.
+
+        Real games need the recording permit of this very selection, and their host must have finished all of
+        them. The host reads its own recordings again for that. Nothing about a result is read or told.
+        """
         chosen = self._selection()
         require(self.manifest.synthetic or chosen['gate']['eligible'],
                 'selection failed on dev: '+', '.join(chosen['gate']['reasons']))
         if not self.manifest.synthetic:
             require(self.collection, 'the frozen sealed schedule is needed, name the collection')
             require(not self.collection['holds'], 'collection held: '+', '.join(self.collection['holds']))
-        return self.registry().authorize(**self._receipt(chosen, *self._declared(holdout)))
+        games, tasks = self._declared(holdout)
+        if self.manifest.synthetic:
+            return self.registry().authorize(**self._receipt(chosen, games, tasks, None))
+        permit, _ = self.registry().permit(self.proof['schedule'])
+        return self.registry().authorize(plan=self.collection['sealed_schedule'],
+                                         **self._receipt(chosen, games, tasks, permit))
 
     def final(self, holdout):
         """Score the authorized selection once. A repeat returns the recorded result and opens no sealed row."""
@@ -381,8 +390,8 @@ class Study:
         games = studies.games(m.raw)
         issued = registry.issued(games)
         require(issued, 'no holdout authorization for this selection')
-        # Only the pairing of recordings and tasks comes from the receipt. All else must be this study's own.
-        receipt = registry.receipt(**self._receipt(chosen, games, issued['tasks']))
+        # Only the permit and the pairing of recordings and tasks come from the receipt. All else must be this study's own.
+        receipt = registry.receipt(**self._receipt(chosen, games, issued['tasks'], issued['permit']))
         report = registry.result(receipt)
         if not self.manifest.synthetic:
             readiness.check_exported(self.collection, receipt, m.raw['matches'])

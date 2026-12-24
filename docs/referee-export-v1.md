@@ -137,11 +137,11 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 
 以后真正做封存评估时：
 
-1. 模型端 `compare` 冻结选择后，由可信宿主录制日程中的对局。**本仓库没有封存录制命令**，与宿主的交接见下。
+1. 模型端 `compare` 冻结选择后，由可信宿主[按录制许可录制](referee-sealed-host.md)日程中的对局。
 2. `sealed-request STUDY --sealed-schedule FILE --recordings MAP.json --registry ROOT --output REQUEST.json` 生成封存请求。缺局、多局、重复，或声明的身份不属于该任务，都拒绝。此步不接触录制文件，也不检查它是否存在。
 3. 之后按[封存包](#封存包)授权和导出。授权后，导出进程才打开录制，逐局核对真实配置是否就是所声明的任务，不符即拒绝（`sealed_identity_mismatch`）。
 
-**宿主交接（未实现，等待授权）：** 仓库只有请求和授权的校验，没有录制封存局的入口，手写测试不是真实封存结果。需要用户先授权，再由可信宿主补上这一步。宿主在该版本的固定引擎和同一 build 上，用冻结研究的对手池、`period`、`book` 和 `rules`，对每个 `jobs[i].job` 执行 `training.loop.games.play(pool, job, period=…, book=…, rules=…)`，保存 `evidence.snapshot`，再写出：
+**宿主交接：** 入口是 `tools/referee_sealed_host.py`，每份日程都须由用户先批准。至今没有录制过真实封存局，手写测试不是真实封存结果。宿主在该版本的固定引擎和同一 build 上，用冻结研究的对手池、`period`、`book` 和 `rules`，对每个 `jobs[i].job` 执行 `training.loop.games.play(pool, job, period=…, book=…, rules=…)`，保存 `evidence.snapshot`，再写出：
 
 ```json
 {"<任务摘要>": {"recording": "<绝对路径>", "sha256": "<快照摘要>", "identity": "<身份摘要>"}}
@@ -241,7 +241,7 @@ python tools/referee_export.py confirm runs/g-collection --study $STUDY
 
 - 请求加上 `"seal": "<登记处 id>"` 即为封存请求，其中只能有 `test` 族。
 - `fixture: true` 的公开小场景可直接导出封存包，用于检验流程。
-- **真实封存局须先有授权。** 请求须带冻结日程 `schedule`，每项注明 `task`。用 `--registry` 指定登记处，它必须已把这批录制授权给一个冻结的选择，且录制、任务和日程完全一致。没有日程的旧授权不能使用（`older_receipt_without_frozen_schedule`）。否则在打开录制之前返回 `sealed_test_partition`。
+- **真实封存局须先有授权。** 请求须带冻结日程 `schedule`，每项注明 `task`。用 `--registry` 指定登记处，它必须已把这批录制授权给一个冻结的选择，且录制、任务和日程完全一致。这个选择须持有同一日程的录制许可，录制须由许可写明的宿主[真实完成](referee-sealed-host.md#正式授权前的核对)。没有日程或没有许可的旧授权不能使用（`older_receipt_without_frozen_schedule`、`older_receipt_without_recording_permit`）。否则在打开录制之前返回 `sealed_test_partition`。
 - 封存包的导出报告不含终局和事件。发布后 `verify` 拒绝读取其内容。
 
 登记处（[`registry.py`](../training/referee_data/registry.py)）是独立于结果目录的持久文件夹，保存授权、占用和最终结果，只增不改：
@@ -303,7 +303,7 @@ AOE2_SIM_EVIDENCE_ROOT=/path/to/pinned/AOE2_sim python -B -m unittest -v tests.t
 python -m tools.referee_value handoff runs/referee-pilot --output runs/referee-pilot-handoff
 ```
 
-它确认换一份合法日程就是另一个研究、授权前不能导出、拒绝不占用封存局。其中的选择是替身，登记处是临时的。
+它确认换一份合法日程就是另一个研究、授权前不能导出、没有许可的虚构录制不能授权、拒绝不占用封存局。其中的选择是替身，登记处是临时的。
 
 对局都会到时结束，**只证明流程，不提供训练标签**。
 

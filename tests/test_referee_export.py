@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from training.loop.protocol import digest, encode, sealed
 from training.loop.splits import partition
-from training.referee_data import acceptance, outcome, package, registry, replay, schema, tasks
+from training.referee_data import acceptance, outcome, package, registry, replay, schema, sealed_host, tasks
 from training.referee_data.measure import classes
 from training.referee_data.sampling import Tap
 
@@ -606,6 +606,29 @@ def schedule_of(*games):
 
 
 class SealTests(Folder):
+    """The registry's own rules. The permit is written as the host does, only the host's answer is a stand-in.
+
+    test_referee_sealed_host covers the real permit, host root, recordings and selection together.
+    """
+    def setUp(self):
+        super().setUp()
+        self.finished = {}
+        self.enterContext(patch.object(sealed_host, 'finished', lambda permit, body, plan: self.finished[permit]))
+
+    def permit(self, study, fields):
+        """The request with the permit of its selection, whose host has finished exactly these games."""
+        body = {k: fields[k] for k in registry.SELECTED}
+        each, owner = dict(map(tuple, fields['tasks'])), {r: f for f, r in fields['games']}
+        body.update(schema=registry.PERMIT, registry=study.id, schedule=fields['proof']['schedule'],
+                    tasks=sorted(each.values()), host=digest(['host', fields['proof']]), root='/absent',
+                    **{k: 'unit' for k in ('version', 'engine', 'pool', 'settings', 'approval')})
+        holder = digest(body)
+        study._claim({('sealed-schedule', body['schedule']), ('sealed-host', body['host']),
+                      *(('sealed-opening', f) for f in owner.values())}, holder)
+        registry.publish(study.permit_path(holder), body)
+        self.finished[holder] = {t: (owner[r], r) for r, t in each.items()}
+        return dict(fields, permit=holder)
+
     def pack_sealed(self, study, name='sealed', games=None, **meta):
         games = games or [game('t', family('test'), 'test')]
         return self.pack(games, name, seal=study.id, **meta)
@@ -622,18 +645,39 @@ class SealTests(Folder):
         m = dict(matches=[game('t', family('test'), 'test')['match'], game('u', family('test', 1), 'test')['match']])
         good = self.request(m)
         (a, x), (b, y) = good['tasks']
+        with self.assertRaisesRegex(ValueError, 'without its recording permit'):
+            study.authorize(**good)
         for change in (dict(proof=None), dict(tasks=None), dict(proof=dict(good['proof'], schedule=None)),
                        dict(proof={k: v for k, v in good['proof'].items() if k != 'collection'}),
                        dict(tasks=[[a, x]]), dict(tasks=[[a, x], [b, x]]), dict(tasks=[[a, x], ['0'*64, y]]),
                        dict(synthetic=True)):
             with self.assertRaisesRegex(ValueError, 'without its frozen schedule'):
                 study.authorize(**dict(good, **change))
+        with self.assertRaisesRegex(ValueError, 'no_recording_permit'):
+            study.authorize(**dict(good, permit='0'*64))
         self.assertFalse((study.root/'claims').exists())
+        good = self.permit(study, good)
+        before = {p: p.read_bytes() for p in study.root.rglob('*') if p.is_file()}
+        changes = [(dict(proof=dict(good['proof'], schedule=digest('another'))), 'no_recording_permit'),
+                   (dict(permit='0'*64), 'permit_of_another_selection'),
+                   (dict(tasks=[[a, y], [b, x]]), 'not_the_recordings_of_the_host'),
+                   (dict(tasks=[[a, x], [b, digest('unplanned')]]), 'permit_of_other_games'),
+                   (dict(games=[g for g in good['games'] if g[1] == a], tasks=[[a, x]]), 'permit_of_other_games'),
+                   *((dict({k: digest('another')}), 'permit_of_another_selection')
+                     for k in ('study', 'selection', 'selected', 'package', 'salt')),
+                   (dict(proof=dict(good['proof'], collection=digest('another'))), 'permit_of_another_selection')]
+
+        def refused():
+            for change, reason in changes:
+                with self.assertRaisesRegex(ValueError, reason):
+                    study.authorize(**dict(good, **change))
+        refused()
+        # Invented games cannot take an opening that a permit reserves either.
+        with self.assertRaisesRegex(ValueError, 'reserved_by_a_recording_permit'):
+            study.authorize(**dict(good, synthetic=True, proof=None, tasks=None, permit=None))
+        self.assertEqual({p: p.read_bytes() for p in study.root.rglob('*') if p.is_file()}, before)
         receipt = study.authorize(**good)
-        for change in (dict(proof=dict(good['proof'], schedule=digest('another'))),
-                       dict(proof=dict(good['proof'], collection=digest('another'))), dict(tasks=[[a, y], [b, x]])):
-            with self.assertRaisesRegex(ValueError, 'already spent'):
-                study.authorize(**dict(good, **change))
+        refused()
         self.assertEqual(study.issued(good['games']), receipt)
 
     def test_an_older_receipt_opens_nothing_and_says_why(self):
@@ -643,6 +687,7 @@ class SealTests(Folder):
         old.update(schema='aoe2.referee.holdout.v2', registry=study.id)
         registry.publish(study._receipt_path(old), old)
         study._claim({('recording', one['match']['recording'])}, digest(old))
+        new = self.permit(study, self.request(dict(matches=[one['match']])))
         before = {p: p.read_bytes() for p in study.root.rglob('*') if p.is_file()}
         plan = schedule_of(one)
         raw = dict(schema=replay.REQUEST, salt=SALT, fixture=False, seal=study.id, schedule=plan, items=[dict(
@@ -650,7 +695,7 @@ class SealTests(Folder):
         report = replay.export('engine', raw, self.root/'out', base=self.root, registry=study.root)
         self.assertEqual((report['status'], report['reason']), ('BLOCKED', 'older_receipt_without_frozen_schedule'))
         with self.assertRaisesRegex(ValueError, 'already spent'):
-            study.authorize(**self.request(dict(matches=[one['match']])))
+            study.authorize(**new)
         self.assertEqual({p: p.read_bytes() for p in study.root.rglob('*') if p.is_file()}, before)
 
     def test_open_and_sealed_games_never_share_a_package(self):
@@ -680,14 +725,15 @@ class SealTests(Folder):
         study = registry.create(self.root/'registry')
         m = package.manifest(self.pack_sealed(study))
         with self.assertRaisesRegex(ValueError, 'no holdout authorization'):
-            study.open(m, study.receipt(**self.request(m)))
-        receipt = study.authorize(**self.request(m))
+            study.open(m, study.receipt(**self.request(m, permit='0'*64)))
+        good = self.permit(study, self.request(m))
+        receipt = study.authorize(**good)
         again = registry.Registry(self.root/'registry')
-        self.assertEqual(again.authorize(**self.request(m)), receipt)
+        self.assertEqual(again.authorize(**good), receipt)
         again.open(m, receipt), again.open(m, receipt)
         for change in (dict(selection=digest('other')), dict(study=digest('other')), dict(package=digest('other'))):
-            with self.assertRaisesRegex(ValueError, 'already spent'):
-                again.authorize(**self.request(m, **change))
+            with self.assertRaisesRegex(ValueError, 'permit_of_another_selection'):
+                again.authorize(**dict(good, **change))
         self.assertIsNone(again.result(receipt))
         self.assertEqual(again.settle(receipt, dict(score=1)), dict(score=1))
         self.assertEqual(registry.Registry(self.root/'registry').result(receipt), dict(score=1))
@@ -698,11 +744,14 @@ class SealTests(Folder):
         study = registry.create(self.root/'registry')
         one, two = game('t', family('test'), 'test'), game('u', family('test', 1), 'test')
         m = package.manifest(self.pack_sealed(study, games=[one, two]))
-        receipt = study.authorize(**self.request(m))
+        good = self.permit(study, self.request(m))
+        receipt = study.authorize(**good)
         study.open(m, receipt)
         part = package.manifest(self.pack_sealed(study, 'part', games=[one]))
-        with self.assertRaisesRegex(ValueError, 'already spent'):
-            study.authorize(**self.request(part))
+        with self.assertRaisesRegex(ValueError, 'permit_of_other_games'):
+            study.authorize(**self.request(part, permit=good['permit']))
+        with self.assertRaisesRegex(ValueError, 'already spent.*sealed-opening'):      # nor under another schedule
+            self.permit(study, self.request(part, proof={k: digest(['part', k]) for k in good['proof']}))
         with self.assertRaisesRegex(ValueError, 'other sealed games'):
             study.open(part, receipt)
         # The same played world under a new recording digest and family.
@@ -711,7 +760,8 @@ class SealTests(Folder):
         for row in renamed['labels']:
             row['evidence']['world'] = one['match']['world']
         other = package.manifest(self.pack_sealed(study, 'renamed', games=[renamed]))
-        fresh = study.authorize(**self.request(other, selection=digest('other')))
+        fresh = study.authorize(**self.permit(study, self.request(other, selection=digest('other'), proof={
+            k: digest(['other', k]) for k in ('study', 'collection', 'schedule')})))
         with self.assertRaisesRegex(ValueError, 'already spent.*world'):
             study.open(other, fresh)
         # A second export with other frames is another package.
@@ -723,10 +773,10 @@ class SealTests(Folder):
     def test_a_new_moved_or_copied_registry_opens_nothing(self):
         study = registry.create(self.root/'registry')
         m = package.manifest(self.pack_sealed(study))
-        study.authorize(**self.request(m))
+        study.authorize(**self.permit(study, self.request(m)))
         other = registry.create(self.root/'other')
         with self.assertRaisesRegex(ValueError, 'another study registry'):
-            other.open(m, other.authorize(**self.request(m)))
+            other.open(m, other.authorize(**self.permit(other, self.request(m))))
         shutil.copytree(study.root, self.root/'copy')
         with self.assertRaisesRegex(ValueError, 'copied or moved'):
             registry.Registry(self.root/'copy')
@@ -760,7 +810,9 @@ class SealTests(Folder):
         closed = ('BLOCKED', 'sealed_test_partition', False)
         self.assertEqual(attempt(raw(one)), closed)
         self.assertEqual(attempt(raw(one), None), closed)
-        study.authorize(**self.request(dict(matches=[one['match']]), **planned(one)))
+        good = self.permit(study, self.request(dict(matches=[one['match']]), **planned(one)))
+        self.assertEqual(attempt(raw(one)), closed)     # a permit alone opens nothing
+        study.authorize(**good)
         # Without its schedule, or with another one for the same games, the request stays closed.
         bare = raw(one)
         bare.pop('schedule'), bare['items'][0].pop('task')

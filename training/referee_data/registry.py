@@ -4,6 +4,10 @@ It lives apart from every result folder, so copying or renaming results changes 
 Nothing is ever replaced. A sealed package names its registry, and a registry remembers its own
 location, so an empty new one or a copy of it elsewhere opens nothing.
 
+Real sealed games pass two decisions of a person. A permit, written by the sealed host, allows their
+recording. A receipt, written here, spends the finished recordings. A real receipt is only issued to the
+selection that holds the permit, and only for what the permitted host really finished.
+
 This is bookkeeping for honest hosts. Someone who copies a whole machine, rewrites registry files
 or invents a sealed package can still cheat. No local file can prevent that.
 """
@@ -15,17 +19,23 @@ from secrets import token_hex
 from tempfile import NamedTemporaryFile
 
 from training.loop.protocol import digest, encode, fingerprint, load, require, sealed
+from training.loop.sim_evidence import Refused, need
 
 SCHEMA = 'aoe2.referee.registry.v1'
-RECEIPT = 'aoe2.referee.holdout.v3'
+RECEIPT, UNPERMITTED = 'aoe2.referee.holdout.v4', 'aoe2.referee.holdout.v3'
 RECEIPT_KEYS = frozenset(('schema', 'registry', 'study', 'selection', 'selected', 'package', 'synthetic', 'salt',
-                          'games', 'proof', 'tasks'))
+                          'games', 'proof', 'tasks', 'permit'))
+PERMIT = 'aoe2.referee.sealed-permit.v1'
+PERMIT_KEYS = frozenset((
+    'schema', 'registry', 'synthetic', 'study', 'selection', 'selected', 'package', 'proof', 'salt', 'schedule',
+    'version', 'engine', 'pool', 'settings', 'tasks', 'host', 'root', 'approval'))
+SELECTED = ('study', 'selection', 'selected', 'package', 'proof', 'salt', 'synthetic')   # equal in permit and receipt
 PROOF = frozenset(('study', 'collection', 'schedule'))
 HEAD = 'registry.json'
 
 
 class Older(ValueError):
-    """A receipt from before sealed games were bound to a frozen schedule. It is never upgraded."""
+    """A receipt from before sealed games were bound to a frozen schedule or to a permit. It is never upgraded."""
 
 
 def publish(path, body):
@@ -85,12 +95,48 @@ class Registry:
             require(publish(self._claim_path(kind, value), dict(kind=kind, value=value, holder=holder)),
                     f'sealed games already spent on another selection: {kind}')
 
+    def permit_path(self, holder):
+        return self.root/'sealed-permits'/f'{holder}.json'
+
+    def held(self, holder, claims):
+        """Whether this holder has every one of these (kind, value)."""
+        paths = [self._claim_path(kind, value) for kind, value in claims]
+        return all(p.is_file() and load(p)['holder'] == holder for p in paths)
+
+    def permit(self, schedule):
+        """(digest, body) of the recording permit that holds this frozen schedule. Reads the registry only."""
+        try:
+            path = self._claim_path('sealed-schedule', schedule)
+            need(path.is_file(), 'no_recording_permit', 'BLOCKED')
+            holder = load(path)['holder']
+            need(fingerprint(holder) and self.permit_path(holder).is_file(), 'no_recording_permit', 'BLOCKED')
+            body = load(self.permit_path(holder))
+            need(type(body) is dict and body.get('schema') == PERMIT and set(body) == PERMIT_KEYS,
+                 'older_or_unknown_permit', 'BLOCKED')
+            need(digest(body) == holder and (body['registry'], body['schedule']) == (self.id, schedule)
+                 and self.held(holder, [('sealed-schedule', schedule), ('sealed-host', body['host'])]),
+                 'damaged_permit', 'BLOCKED')
+        except Refused:
+            raise
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise Refused('damaged_permit', 'BLOCKED') from exc
+        return holder, body
+
+    def _permitted(self, receipt):
+        """The permit behind a real receipt. It was given to this very selection, for these tasks and openings."""
+        holder, body = self.permit(receipt['proof']['schedule'])
+        need(receipt['permit'] == holder and all(digest(receipt[k]) == digest(body[k]) for k in SELECTED),
+             'permit_of_another_selection', 'MISMATCH')
+        need(sorted(t for _, t in receipt['tasks']) == body['tasks']
+             and self.held(holder, {('sealed-opening', f) for f, _ in receipt['games']}), 'permit_of_other_games', 'MISMATCH')
+        return body
+
     def _receipt_path(self, receipt):
         return self.root/'receipts'/f'{digest(receipt)}.json'
 
     def receipt(self, **fields):
-        """Real games need the frozen proof of the fitted collection and one planned task per recording."""
-        body = dict(dict(proof=None, tasks=None), **fields, schema=RECEIPT, registry=self.id)
+        """Real games need the proof of the fitted collection, one planned task per recording and the permit."""
+        body = dict(dict(proof=None, tasks=None, permit=None), **fields, schema=RECEIPT, registry=self.id)
         require(set(body) == RECEIPT_KEYS and all(fingerprint(body[k]) for k in ('study', 'selection', 'package'))
                 and isinstance(body['selected'], str) and body['selected'] and type(body['synthetic']) is bool
                 and isinstance(body['salt'], str) and body['games'] and body['games'] == sorted(body['games'])
@@ -101,11 +147,26 @@ class Registry:
             and [r for r, _ in each] == sorted(r for _, r in body['games'])
             and len({t for _, t in each}) == len(each) and all(fingerprint(t) for _, t in each)),
             'holdout request without its frozen schedule')
+        require(body['permit'] is None if body['synthetic'] else fingerprint(body['permit']),
+                'holdout request without its recording permit')
         return body
 
-    def authorize(self, **fields):
-        """Bind the named sealed games to one frozen selection, for good. Reads no game."""
+    def authorize(self, *, plan=None, **fields):
+        """Bind the named sealed games to one frozen selection, for good. A refusal writes nothing.
+
+        plan is the frozen schedule of real games. Their permitted host checks its own finished recordings
+        against it once more, and the receipt must name exactly those. No result is read here.
+        """
         receipt = self.receipt(**fields)
+        if receipt['synthetic']:
+            need(not any(self._claim_path('sealed-opening', f).exists() for f, _ in receipt['games']),
+                 'opening_reserved_by_a_recording_permit', 'BLOCKED')
+        else:
+            from . import sealed_host
+            body = self._permitted(receipt)
+            finished = sealed_host.finished(receipt['permit'], body, plan)
+            need(receipt['tasks'] == sorted([sha, t] for t, (_, sha) in finished.items())
+                 and receipt['games'] == sorted(map(list, finished.values())), 'not_the_recordings_of_the_host', 'MISMATCH')
         claims = {('recording', r) for _, r in receipt['games']}
         claims |= {('family', receipt['salt']+'\0'+f) for f, _ in receipt['games']}
         self._claim(claims, digest(receipt))
@@ -119,6 +180,8 @@ class Registry:
         for _, recording in receipt['games']:
             claim = self._claim_path('recording', recording)
             require(claim.is_file() and load(claim)['holder'] == digest(receipt), 'damaged registry')
+        if not receipt['synthetic']:
+            self._permitted(receipt)
 
     def issued(self, declared):
         """The receipt that holds the first of these games, or None."""
@@ -127,7 +190,8 @@ class Registry:
             return None
         receipt = load(self.root/'receipts'/f'{load(path)["holder"]}.json')
         if receipt['schema'] != RECEIPT:
-            raise Older('older receipt without a frozen schedule')
+            raise Older('older_receipt_without_recording_permit' if receipt['schema'] == UNPERMITTED
+                        else 'older_receipt_without_frozen_schedule')
         self.confirm(receipt)
         return receipt
 

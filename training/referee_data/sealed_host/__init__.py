@@ -3,8 +3,12 @@
 The study registry can only authorize recordings that exist, because its receipt names their digests.
 Recording therefore needs an earlier, separate statement: a permit. It binds one published selection,
 one frozen sealed schedule and one host root, and it opens nothing. After the last game the ordinary
-path continues unchanged: mapping, sealed-request, authorize, export, final. A permit never replaces
-the receipt, and no code here writes a receipt or approves its own permit.
+path continues: mapping, sealed-request, authorize, export, final. A permit never replaces the receipt,
+and no code here writes a receipt or approves its own permit. The registry in turn issues a real receipt
+only to the selection that holds the permit, and asks `finished` here what was really recorded.
+
+A worker belongs to its host. It shares the lock of the root, so the root stays locked while any worker
+of a killed host still lives, and it ends itself as soon as that host is gone.
 
 The host reports tasks, places, digests and states. Never a result, a length, a size or a duration.
 
@@ -15,12 +19,15 @@ recordings together is not stopped by it.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import partial
 import json
+import os
 from pathlib import Path
 from secrets import token_hex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 from training.loop import archive, study
@@ -29,34 +36,37 @@ from training.loop.sim_evidence import PROJECT, Refused, _under, need
 
 from .. import batches, collection, registry as studies, replay, schema, tasks
 
-ROOT, PERMIT, GAME = 'aoe2.referee.sealed-host.v1', 'aoe2.referee.sealed-permit.v1', 'aoe2.referee.sealed-game.v1'
+ROOT, PERMIT, GAME = 'aoe2.referee.sealed-host.v1', studies.PERMIT, 'aoe2.referee.sealed-game.v1'
 HEAD, RECORDING, DONE = 'host.json', 'recording.json.gz', 'game.json'
-PERMIT_KEYS = frozenset((
-    'schema', 'registry', 'synthetic', 'study', 'selection', 'selected', 'package', 'proof', 'salt', 'schedule',
-    'version', 'engine', 'pool', 'settings', 'tasks', 'host', 'root', 'approval'))
 STATES = ('recorded', 'pending', 'interrupted', 'failed', 'damaged')
 MB = 1024*1024
 
 
 # --- the frozen schedule, from metadata only ---
 
-class Schedule:
+class Planned:
+    """The tasks of a frozen sealed schedule and what each recording must be. Opens nothing."""
+    def __init__(self, plan):
+        self.plan, self.id, self.rows = plan, digest(plan), tasks.scheduled(plan)
+
+    def wanted(self, task, synthetic):
+        expected = self.rows[task]['expected']
+        return dict(expected, source='synthetic') if synthetic else expected
+
+
+class Schedule(Planned):
     """One frozen study and its sealed schedule. Opens the protocol and lists claimed openings, nothing else."""
     def __init__(self, home, plan):
-        self.home, self.plan = Path(home).resolve(), plan
+        self.home = Path(home).resolve()
         self.frozen = collection.Frozen.open(self.home)
         collection.check_sealed_schedule(plan, self.frozen)
         need(collection._reserved(self.home).isdisjoint(plan['seeds']), 'sealed_opening_claimed_by_another_study', 'BLOCKED')
-        self.id, self.rows = digest(plan), tasks.scheduled(plan)
+        super().__init__(plan)
         # The whole pool is built again to compare its identity, so every entry must need no outside program.
         need(all(e['controller']['kind'] in replay.BUILTIN and 'bottom' not in e['controller']
                  for e in self.frozen.entries.values()), 'controller_binding_required', 'BLOCKED')
         # A plan that can never be fitted has no selection to judge. Only such a plan may be used for a rehearsal.
         self.rehearsal = self.frozen.plan.get('purpose') == study.PILOT
-
-    def wanted(self, task, synthetic):
-        expected = self.rows[task]['expected']
-        return dict(expected, source='synthetic') if synthetic else expected
 
 
 def preview(home, plan):
@@ -130,14 +140,18 @@ class Host:
 
     @contextmanager
     def alone(self):
-        """One recording process per root. The system frees the lock when a process dies."""
+        """One recording host per root, together with its worker, which gets the yielded file as well.
+
+        The system frees the lock once the last process that has this file open is gone. The file itself says
+        nothing: neither its age nor its presence is ever taken for a running or a finished host.
+        """
         import fcntl
         with (self.root/'.lock').open('a') as f:
             try:
                 fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
                 raise Refused('another_recording_process_is_running', 'BLOCKED') from None
-            yield
+            yield f
 
     def bytes(self):
         return sum(p.stat().st_size for p in (self.root/'games').rglob('*') if p.is_file())
@@ -211,10 +225,6 @@ def _claims(s, host):
     return {('sealed-schedule', s.id), ('sealed-host', host.id), *(('sealed-opening', f) for f in s.plan['families'])}
 
 
-def _permit_path(registry, holder):
-    return registry.root/'sealed-permits'/f'{holder}.json'
-
-
 def _body(s, registry, host, run, approval, settings):
     frozen = s.frozen
     return dict(_selected(s, run), schema=PERMIT, registry=registry.id, synthetic=run is None, salt=frozen.salt, schedule=s.id,
@@ -244,32 +254,21 @@ def approve(home, plan, *, registry, root, run, approval, confirm=None):
     if confirm is None:
         return dict(status='APPROVAL_NEEDED', **shown)
     need(confirm == holder, 'approved_another_permit', 'MISMATCH')
-    if not _permit_path(registry, holder).exists():
+    if not registry.permit_path(holder).exists():
         need(not (host.root/'games').exists(), 'sealed_host_root_already_used', 'BLOCKED')
         need(not any(registry._claim_path('family', s.frozen.salt+'\0'+f).exists() for f in plan['families']),
              'sealed_games_already_authorized', 'BLOCKED')
     registry._claim(_claims(s, host), holder)
-    require(studies.publish(_permit_path(registry, holder), body), 'damaged permit')
+    require(studies.publish(registry.permit_path(holder), body), 'damaged permit')
     return dict(status='APPROVED', **shown)
 
 
 def permitted(s, registry, host):
     """(digest, body) of the permit that the registry really holds for this schedule and this root."""
+    holder, body = registry.permit(s.id)
+    need((body['host'], body['root']) == (host.id, str(host.root)), 'permit_for_another_host_root', 'BLOCKED')
     try:
-        path = registry._claim_path('sealed-schedule', s.id)
-        need(path.is_file(), 'no_recording_permit', 'BLOCKED')
-        holder = load(path)['holder']
-        need(fingerprint(holder) and _permit_path(registry, holder).is_file(), 'no_recording_permit', 'BLOCKED')
-        body = load(_permit_path(registry, holder))
-        need(type(body) is dict and body.get('schema') == PERMIT and set(body) == PERMIT_KEYS,
-             'older_or_unknown_permit', 'BLOCKED')
-        need(digest(body) == holder and body['registry'] == registry.id, 'damaged_permit', 'BLOCKED')
-        need((body['host'], body['root']) == (host.id, str(host.root)), 'permit_for_another_host_root', 'BLOCKED')
-        for kind, value in _claims(s, host):
-            claim = registry._claim_path(kind, value)
-            need(claim.is_file() and load(claim)['holder'] == holder, 'damaged_permit', 'BLOCKED')
-    except Refused:
-        raise
+        need(registry.held(holder, _claims(s, host)), 'damaged_permit', 'BLOCKED')
     except batches.DAMAGE as exc:
         raise Refused('damaged_permit', 'BLOCKED') from exc
     found = dict(schedule=s.id, salt=s.frozen.salt, version=s.frozen.version, engine=s.frozen.engine, pool=s.frozen.pool,
@@ -280,8 +279,8 @@ def permitted(s, registry, host):
 
 # --- recording ---
 
-BOOT = ('import sys; engine, bot = sys.argv[1:3]; sys.path[:0] = [engine, bot]; '
-        'from training.referee_data import sealed_host; sealed_host._worker()')
+BOOT = ('import sys; engine, bot, life = sys.argv[1:4]; sys.path[:0] = [engine, bot]; '
+        'from training.referee_data import sealed_host; sealed_host._worker(int(life))')
 
 
 def _play(job):
@@ -300,11 +299,23 @@ def _play(job):
     return tasks.declaration(snapshot)
 
 
-def _worker():
+def _tie(life):
+    """End this process once its host is gone. Only the host has the other end of this pipe, and never writes."""
+    def watch():
+        os.read(life, 1)
+        os._exit(1)         # as a kill: files are published whole, so nothing half written gets a name
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def _worker(life):
+    _tie(life)
     job = json.load(sys.stdin)
     try:
         if job['task'] == 'play':
             reply = dict(ok=_play(job))
+        elif job['task'] == 'configs':
+            replay.identities(job['version'])
+            reply = dict(ok=tasks.engine_forms(job['games'], job['book']))
         else:
             from . import qa
             reply = dict(ok=qa.work(job))
@@ -313,11 +324,21 @@ def _worker():
     sys.stdout.write(json.dumps(reply, ensure_ascii=True, allow_nan=False))
 
 
-def isolated(engine, job, *, timeout, version):
-    """As replay.isolated, whose worker knows only its own jobs."""
+def isolated(engine, job, *, timeout, version, lock=None):
+    """As replay.isolated, but the worker never outlives this process unnoticed.
+
+    lock is the open file of Host.alone. The worker inherits it, so the root stays locked until the worker is
+    really gone, even if this process was killed, the worker is stopped or its end is delayed.
+    """
     root = replay.checkout(engine, version)
-    done = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', BOOT, str(root), str(PROJECT)], cwd=root,
-                          input=encode(dict(job, version=version)), capture_output=True, timeout=timeout, check=False)
+    life, ours = os.pipe()
+    try:
+        done = subprocess.run([sys.executable, '-I', '-S', '-B', '-c', BOOT, str(root), str(PROJECT), str(life)], cwd=root,
+                              input=encode(dict(job, version=version)), capture_output=True, timeout=timeout, check=False,
+                              pass_fds=(life,) if lock is None else (life, lock.fileno()))
+    finally:
+        os.close(life)
+        os.close(ours)
     if done.returncode:
         raise Refused('worker_failed: '+done.stderr.decode('utf8', 'replace')[-1500:], 'BLOCKED')
     reply = json.loads(done.stdout)
@@ -327,7 +348,7 @@ def isolated(engine, job, *, timeout, version):
     return reply['ok']
 
 
-def _record(s, host, task, *, engine, settings, permit, synthetic, timeout):
+def _record(s, host, task, *, engine, settings, permit, synthetic, timeout, lock):
     """One attempt at one task. Returns None, or the kind of failure. Its details stay in the root."""
     folder, wanted = host.folder(task), s.wanted(task, synthetic)
     n = 1+len(list(folder.glob('attempt-*.json')))
@@ -337,7 +358,7 @@ def _record(s, host, task, *, engine, settings, permit, synthetic, timeout):
         reply = isolated(engine, dict(
             task='play', job=s.rows[task]['job'], entries=frozen.entries, pool=frozen.pool, engine=frozen.engine,
             period=frozen.plan['settings']['period'], settings=settings, source=wanted['source'],
-            recording=str(folder/RECORDING)), timeout=timeout, version=frozen.version)
+            recording=str(folder/RECORDING)), timeout=timeout, version=frozen.version, lock=lock)
         # Read again here: the digests come from the stored file and not from the schedule or the worker.
         found = _declared(folder/RECORDING, reply['sha256'], wanted, reply['identity'])
         require(studies.publish(folder/DONE, dict(schema=GAME, permit=permit, task=task, **found)), 'another record exists')
@@ -401,7 +422,7 @@ def record(home, plan, *, registry, root, run, engine, limit, max_seconds, timeo
     need(body['synthetic'] is (run is None), 'permit_of_another_plan', 'MISMATCH')
     need(all(body[k] == v for k, v in _selected(s, run).items()), 'permit_of_another_selection', 'MISMATCH')
     new, stopped = [], None
-    with host.alone():
+    with host.alone() as lock:
         rows = host.survey(s, permit, body['synthetic'])
         need(not any(r['state'] == 'damaged' for r in rows.values()), 'sealed_recording_damaged', 'MISMATCH')
         reused = sum(r['state'] == 'recorded' for r in rows.values())
@@ -409,7 +430,8 @@ def record(home, plan, *, registry, root, run, engine, limit, max_seconds, timeo
         if todo:
             settings = authored(s)
             need(digest(settings) == body['settings'], 'settings_changed_since_the_permit', 'MISMATCH')
-            collection._check_engine(engine, s.frozen, [r['job'] for r in s.rows.values()], timeout)
+            collection._check_engine(engine, s.frozen, [r['job'] for r in s.rows.values()], timeout,
+                                     partial(isolated, lock=lock))
         for task in todo[:limit]:
             if time.monotonic()-began+timeout > max_seconds:
                 stopped = 'time-budget'
@@ -417,7 +439,7 @@ def record(home, plan, *, registry, root, run, engine, limit, max_seconds, timeo
                 stopped = 'disk-budget'
             else:
                 failure = _record(s, host, task, engine=engine, settings=settings, permit=permit, synthetic=body['synthetic'],
-                                  timeout=timeout)
+                                  timeout=timeout, lock=lock)
                 stopped = failure and f'failed/{failure}'
             if stopped:
                 break
@@ -435,3 +457,20 @@ def mapping(home, plan, *, registry, root):
     rows = host.survey(s, permit, body['synthetic'])
     need(all(r['state'] == 'recorded' for r in rows.values()), 'sealed_schedule_incomplete', 'BLOCKED')
     return {t: r['item'] for t, r in rows.items()}
+
+
+def finished(permit, body, plan):
+    """{task: (family, sha256)} of the whole schedule, for the registry before it issues a real receipt.
+
+    The permitted root itself is asked, never a request, a mapping or the schedule alone. Every recording is
+    read again and must be exactly its task. Only states and digests leave this function.
+    """
+    need(plan is not None and digest(plan) == body['schedule'], 'permit_of_another_plan', 'MISMATCH')
+    s, host = Planned(plan), Host(body['root'])
+    need(host.id == body['host'], 'permit_for_another_host_root', 'BLOCKED')
+    with host.alone():
+        rows = host.survey(s, permit, body['synthetic'])
+    states = {r['state'] for r in rows.values()}
+    need('damaged' not in states, 'sealed_recording_damaged', 'MISMATCH')
+    need(states == {'recorded'}, 'sealed_schedule_incomplete', 'BLOCKED')
+    return {t: (s.rows[t]['job']['family'], r['item']['sha256']) for t, r in rows.items()}

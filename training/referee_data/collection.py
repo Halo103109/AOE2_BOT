@@ -366,12 +366,15 @@ def request(home, ledger, states=('recorded', 'refused', 'verified')):
     return dict(schema=replay.REQUEST, salt=ledger['salt'], fixture=ledger['fixture'], items=items, **_version(ledger))
 
 
-def _check_engine(engine, frozen, jobs, timeout):
-    """Let the pinned engine fill in every planned configuration before any of them is trusted."""
+def _check_engine(engine, frozen, jobs, timeout, isolated=None):
+    """Let the pinned engine fill in every planned configuration before any of them is trusted.
+
+    A caller whose workers must stay tied to it brings its own `isolated`.
+    """
     each = [dict(j['case']['game'], strategies=[frozen.entries[n]['strategy'] for n in j['actors']]) for j in jobs]
     distinct = list({digest(g): g for g in each}.values())
-    reply = replay.isolated(engine, dict(task='configs', games=distinct, book=frozen.body['book']), timeout=timeout,
-                            version=frozen.version)
+    reply = (isolated or replay.isolated)(engine, dict(task='configs', games=distinct, book=frozen.body['book']),
+                                          timeout=timeout, version=frozen.version)
     tasks.confirm_engine(reply, distinct, book=frozen.book, stock=frozen.stock)
 
 

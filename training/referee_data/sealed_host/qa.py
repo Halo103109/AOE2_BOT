@@ -4,12 +4,18 @@ A tiny public study is frozen and its first training opening is played by the or
 Its sealed schedule is then recorded as source 'synthetic' under a throwaway registry and a stand-in
 selection. Neither the plan, the source nor the selection can pass for a formal one, so nothing made
 here can enter a sealed request. Four-minute games end on the clock and supervise nothing.
+
+One host is really killed while its worker lives. Only processes started here are ever signalled.
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import select
+import signal
 import sys
+import time
 
 from training.loop import study
 from training.loop.protocol import digest, encode, require
@@ -51,6 +57,71 @@ def _study(folder, build, version):
 
 
 # --- parent ---
+
+def _worker_of(host):
+    """A handle of the worker that this host process, our own child, runs right now, or None. Needs Linux."""
+    for stat in Path('/proc').glob('[0-9]*/stat'):
+        try:
+            pid = int(stat.parent.name)
+            handle = os.pidfd_open(pid)
+        except OSError:
+            continue
+        try:        # with the handle open, what is read here belongs to the very process that is signalled
+            mine = int(stat.read_text().rpartition(')')[2].split()[1]) == host
+            if mine and b'sealed_host._worker(' in (stat.parent/'cmdline').read_bytes():
+                return handle
+        except (OSError, ValueError, IndexError):
+            pass
+        os.close(handle)
+    return None
+
+
+def _gone(handle, seconds):
+    return bool(select.select([handle], [], [], seconds)[0])
+
+
+def crash(folder, play, *, wait=120):
+    """Kill the host of the next game, and only it, while its worker lives.
+
+    folder is where that game goes and play records one game. The worker is held still for a moment, so that
+    a second host surely meets it. Returns what was seen: the exit of the host, whether its worker was alive
+    after it, what the second host was told, how many attempts there were then, and whether the worker ended.
+    """
+    host = os.fork()
+    if not host:
+        try:
+            play()
+        finally:
+            os._exit(0)
+    worker, end, code = None, time.monotonic()+wait, None
+    try:
+        # The attempt is written just before the worker of the game starts, and after every other worker.
+        while worker is None:
+            done, state = os.waitpid(host, os.WNOHANG)
+            code = os.waitstatus_to_exitcode(state) if done else None
+            require(code is None and time.monotonic() < end, 'no worker of the game was found')
+            worker = _worker_of(host) if (folder/'attempt-0001.json').exists() else None
+            time.sleep(.005)
+        signal.pidfd_send_signal(worker, signal.SIGSTOP)
+        os.kill(host, signal.SIGKILL)
+        code = os.waitstatus_to_exitcode(os.waitpid(host, 0)[1])
+        alive, told = not _gone(worker, 0), None
+        try:
+            play()
+        except ValueError as exc:
+            told = str(exc)
+        tried = len(list(folder.glob('attempt-*.json')))
+        signal.pidfd_send_signal(worker, signal.SIGCONT)
+        return dict(exit=code, alive=alive, told=told, attempts=tried, ended=_gone(worker, 30))
+    finally:        # whatever went wrong above, neither of our own two processes stays behind
+        if code is None:
+            os.kill(host, signal.SIGKILL)
+            os.waitpid(host, 0)
+        if worker is not None:
+            if not _gone(worker, 0):
+                signal.pidfd_send_signal(worker, signal.SIGKILL)
+            os.close(worker)
+
 
 def _hook(event, args):
     if _watched and event in ('open', 'os.listdir', 'os.scandir') and isinstance(args[0], (str, bytes, Path)):
@@ -132,9 +203,20 @@ def run(engine, output, *, version='v1', timeout=7200, progress=None):
     (host.folder(task)/'game.json').rename(output/'record-before.json')
     again = play(1)
     check('the engine repeats an interrupted game exactly', again['recorded'] == first['recorded'], again['problems'])
+    kept, second = pilot._tree(host.folder(task)), next(t for t in tasks.scheduled(sealed) if t != task)
+    seen = crash(host.folder(second), lambda: play(1))
+    check('a killed host leaves its worker, and no second host starts beside it', (
+        seen['exit'], seen['alive'], seen['told'], seen['attempts'])
+        == (-9, True, 'another_recording_process_is_running', 1), seen)
+    check('the worker of a killed host ends itself', seen['ended'], seen)
+    lost = status(home, sealed, **places)
+    check('a killed host loses only the game it was at', {k: n for k, n in lost['counts'].items() if n}
+          == dict(recorded=1, interrupted=1, pending=2) and pilot._tree(host.folder(task)) == kept, lost['problems'])
     rest = play(len(sealed['jobs']))
     check('the rest of the schedule is recorded, finished games are kept', (
         rest['status'], rest['reused'], len(rest['recorded'])) == ('COMPLETE', 1, 3), rest['problems'])
+    check('every game was tried as often as it was started', [
+        len(list(host.folder(t).glob('attempt-*.json'))) for t in tasks.scheduled(sealed)] == [2, 2, 1, 1])
     before = pilot._tree(host.root/'games')
     idle = play(1)
     check('a finished schedule plays nothing', (idle['status'], idle['recorded'], idle['reused']) == ('COMPLETE', [], 4)

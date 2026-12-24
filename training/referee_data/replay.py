@@ -88,7 +88,7 @@ def authorized(body, registry):
         ok = study.id == body['seal'] and study.covers(
             body['salt'], declared(body), assignments(body), body['schedule'] and digest(body['schedule']))
     except studies.Older as exc:
-        raise Refused('older_receipt_without_frozen_schedule', 'BLOCKED') from exc
+        raise Refused(str(exc), 'BLOCKED') from exc
     except (OSError, ValueError, KeyError) as exc:
         raise Refused('invalid_study_registry', 'BLOCKED') from exc
     need(ok, 'sealed_test_partition', 'BLOCKED')
