@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from loop_cases import SIM
-from siege_cases import ARCHER, EXTRA, FULL, RAM, STOCK, Yard, course_tool, second, start
+from siege_cases import ARCHER, EXTRA, FULL, RAM, STOCK, Yard, course_tool, running_course, second, start
 from training.loop import memory
 from training.loop.branches import intervene
 from training.loop.runner import Runner
@@ -300,8 +300,8 @@ class PushGames(unittest.TestCase):
 @SIM
 class ProofGames(unittest.TestCase):
     def test_a_real_pair_is_proved_and_explained(self):
-        """The first v3 pair cut to 60 seconds: played, archived, replayed, explained and reported."""
-        plan = course.load(Path(course.COURSE).parent/'siege-course-v3.json')
+        """The first pair of this engine's course cut to 60 seconds: played, archived, replayed, explained, reported."""
+        plan = running_course(course)
         plan['case']['game']['limit_s'] = 60
         jobs = course.schedule(plan)[:2]
         with TemporaryDirectory() as out, patch.object(course, 'use_engine'):
@@ -329,6 +329,46 @@ class ProofGames(unittest.TestCase):
             got = course.collect(plan, jobs, out)
             self.assertEqual((got['precheck']['all_replayed'], got['verified'], len(got['proofs']['rejected'])),
                              (False, 1, 1))
+
+    def test_real_old_receipts_are_upgraded_and_wrong_endings_are_not(self):
+        """The reported fault on two real timeouts, then the upgrade from the same recordings."""
+        plan = running_course(course)
+        plan['case']['game']['limit_s'] = 60
+        jobs = course.schedule(plan)[:2]
+        with TemporaryDirectory() as tmp, patch.object(course, 'use_engine'):
+            good, bad = Path(tmp)/'good', Path(tmp)/'bad'
+            def run(out, verify):
+                return [course._task(('x', plan, str(out), j, verify)) for j in jobs]
+            names = run(good, False)
+            self.assertNotIn(None, names)
+            with patch.object(course, 'play') as again:
+                self.assertEqual(run(good, False), names)  # resumed, not played again
+                self.assertFalse(again.called)
+            for n in names:
+                row = course.archive.read(good/'games'/n)
+                self.assertEqual((row['result']['target'], row['result']['natural']), ('unresolved', False))
+                win = dict(row['result'], target='win', status='win', natural=True, winners=[row['job']['seat']])
+                course.archive.write(bad/'games'/n, dict(row, result=win))
+                for out in (good, bad):
+                    course.archive.write(out/'verified'/n, dict(game=row['hash'], job=row['job']))
+            before = {p: p.read_bytes() for p in Path(tmp).rglob('*.gz')}
+            for out in (good, bad):
+                got = course.collect(plan, jobs, out)
+                self.assertEqual((got['verified'], got['proofs']), (0, dict(legacy=2, rejected=[], unproven=2)))
+                self.assertFalse(any(got['precheck'][k] for k in ('all_replayed', 'natural_endings', 'passed')))
+            with patch.object(course, 'play') as again:
+                self.assertEqual((run(good, True), run(bad, True)), (names, [None, None]))
+                self.assertFalse(again.called)
+            self.assertEqual({p: p.read_bytes() for p in before}, before)
+            got = course.collect(plan, jobs, good)
+            self.assertEqual((got['verified'], got['proofs'], got['failed']),
+                             (2, dict(legacy=2, rejected=[], unproven=0), []))
+            self.assertEqual([got['precheck'][k] for k in ('all_replayed', 'natural_endings', 'passed')],
+                             [True, False, False])
+            self.assertEqual((len(got['undecided']['games']), got['training_eligible']), (2, False))
+            got = course.collect(plan, jobs, bad)
+            self.assertEqual((got['verified'], got['proofs']['legacy'], len(got['failed'])), (0, 2, 2))
+            self.assertTrue(all('recorded result' in f['reason'] for f in got['failed']))
 
 
 if __name__ == '__main__':

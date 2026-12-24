@@ -4,6 +4,7 @@ python -m tools.loop_siege_course plan                      schedule and digests
 python -m tools.loop_siege_course check --engine DIR        build every opening at tick 0, no step
 python -m tools.loop_siege_course profile --engine DIR --out DIR   rules and book for training.loop
 python -m tools.loop_siege_course run --engine DIR --out DIR --workers N [--opponent NAME] [--pairs N] [--verify]
+python -m tools.loop_siege_course verify --engine DIR --out DIR --workers N [--code DIR]   replay only, play nothing
 python -m tools.loop_siege_course report --out DIR
 python -m tools.loop_siege_course same --out DIR --other DIR   same games, same physical end state?
 
@@ -15,10 +16,14 @@ mirrors and the same opponents on one bottom.
   push   hold, plus paced rams, escorts and the ram orders of tools/sim_siege_orders.py
   threat push, but a further ram waits only while outnumbered and for a bounded time
 push and threat lost their comparison and stay experimental. siege-course-v3.json compares base and
-hold only, under one authority, before any training.
+hold only, under one authority, before any training. siege-course-v4.json does the same on the
+simulator it names. Courses without an engine were played on AOE2_sim 85603a49 and need it still.
 An unresolved game stays unresolved. A failed game stays in the denominator.
 --verify also explains every unresolved game from its replay. The explanation is never a result:
 no outcome, precheck or gate reads it.
+
+An output folder belongs to one course, code and engine. After any change of training/loop an
+older folder needs its original code: verify --code takes that checkout. It keeps every old byte.
 """
 from __future__ import annotations
 
@@ -26,26 +31,38 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from copy import deepcopy
+from importlib import import_module
+from importlib.util import find_spec
 import json
 from math import dist
+import os
 from pathlib import Path
 from statistics import fmean
+import subprocess
 import sys
 import zlib
 
 from training.loop import archive, games, siege
 from training.loop.actions import ACTIONS
-from training.loop.pool import Pool, builtin, entry
+from training.loop.pool import Pool, build_id, builtin, entry
 from training.loop.protocol import digest, outcome, require, unseal
 from training.loop.runner import Runner
 from training.loop.splits import partition
 
+# Absent only when --code runs this file with the original training/loop of an older folder.
+engines = import_module('training.loop.engines') if find_spec('training.loop.engines') else None
+
 COURSE = Path(__file__).resolve().parents[1]/'experiments/learning/siege-course-v1.json'
 SCHEMA = 'ab.loop.siege-course.v1'
+# Also names its engine, both seats' controllers and the openings that were seen before.
+PINNED = 'ab.loop.siege-course.v2'
 STAGE = 'siege-course'
 ORIGIN = dict(base='sim-proxy', fixed='visible-rule')
 PROOF = 'ab.loop.siege-proof.v1'
 DIAGNOSIS = 'ab.loop.siege-diagnosis.v1'
+# A replay proof is stored beside its game's name. The second folder is for games whose first one
+# already holds a receipt from before the full proof. Those receipts stay, but prove nothing.
+PROOFS = ('verified', 'reverified')
 CAUSES = ('storage-blocked', 'progressing', 'tactical-stall', 'insufficient-evidence')
 # Fixed windows before the end, in game seconds. A gathering trip is far shorter than HELD, and
 # PACE spans several waves. Fixed before any v3 game was explained.
@@ -56,14 +73,21 @@ DAMAGED = (OSError, EOFError, zlib.error, ValueError)
 
 def load(path=COURSE):
     c = json.loads(Path(path).read_bytes())
-    require(c['schema'] == SCHEMA and set(c) == {
+    more = {'engine', 'known', 'controllers'} if c['schema'] == PINNED else set()
+    require(c['schema'] in (SCHEMA, PINNED) and set(c)-more == {
         'schema', 'name', 'salt', 'first_seed', 'openings', 'period', 'max_timeout', 'case', 'opponents',
-        'arms', 'opening', 'rules', 'book'} and set(c['opening']) == {'economy', 'plan', 'start'},
+        'arms', 'opening', 'rules', 'book'} and more <= set(c) and set(c['opening']) == {'economy', 'plan', 'start'},
         'unknown siege course')
     for arm in c['arms'].values():
         require(set(arm)-{'pace', 'scope'} == {'kind', 'escrow', 'escorts'} and arm['kind'] in ORIGIN
                 and arm.get('scope', 'period') == 'period', 'unknown course arm')
         authority(arm)
+    if more:
+        require(engines is not None, 'this course needs code that can check its engine')
+        pin, actors = engines.settings(c['engine']), entries(c)
+        require(pin['rules'] == c['rules'], 'the course has other rules than its engine')
+        require(c['controllers'] == {n: actors[n] for n in [*('arm-'+a for a in c['arms']), *c['opponents']]},
+                'this code gives a seat another controller than the course')
     return c
 
 
@@ -73,7 +97,8 @@ def authority(arm):
 
 def schedule(course):
     """Seeds, seats, mirrors and opponents. Pure, and grouped by matched opening."""
-    seeds = games.allocate(course['first_seed'], dict(train=course['openings']), course['salt'])['train']
+    known = course.get('known', [])
+    seeds = [*known, *games.allocate(course['first_seed'], dict(train=course['openings']), course['salt'])['train']]
     jobs = games.schedule([course['case']], seeds, list(course['arms']), course['opponents'],
                           salt=course['salt'], split='train', stage=STAGE)
     return sorted(jobs, key=lambda j: (seeds.index(j['seed']), j['opponent'], j['reverse'], j['seat']))
@@ -100,8 +125,10 @@ def entries(course):
 
 
 def prepare(course):
-    """The pool and book, after matching the frozen public sources."""
+    """The pool and book, after matching the exact engine and the frozen public sources."""
     from sim.rules import Rules
+    if engines is not None:
+        engines.running(course.get('engine', engines.ORIGINAL))
     preset = book(course)
     require(course['rules'] == Rules.load().fingerprint and course['book'] == digest(preset),
             'the engine has other public rules or openings than this course')
@@ -238,9 +265,11 @@ def play(pool, course, preset, job):
     while not run.session.done:
         run.step()
         tally(run, seat, beats)
+    # The build opens the engine digest, so a report can match it with the course's engine.
+    build = dict(build=build_id()) if 'engine' in course else {}
     return dict(job=job, pool=pool.identity, engine=pool.engine, match=run.match, hash=run.session.checksum,
                 result=measure(run, seat, beats), snapshot=run.snapshot(),
-                execution=run.ledger.rows, jobs=run.ledger.jobs)
+                execution=run.ledger.rows, jobs=run.ledger.jobs, **build)
 
 
 class Watched(Runner):
@@ -311,6 +340,10 @@ def recorded(course, row):
             'the recorded game is not the scheduled match')
     require(end['target'] == outcome(end['status'], end['winners'], job['seat'])
             and end['natural'] == (end['status'] in ('win', 'draw')), 'contradictory recorded ending')
+    if 'engine' in course:
+        build = row.get('build')
+        require(isinstance(build, dict) and digest(build) == row['engine']
+                and build.get('sim') == course['engine']['build'], "not played on the course's engine")
 
 
 def _window(run, owners, span):
@@ -463,14 +496,15 @@ def unexplained(reason):
 def _verify(pool, course, preset, out, name):
     """Replay once for whatever is still missing: the proof, and why an unresolved game stayed open."""
     row = archive.read(out/'games'/name)
-    receipt, note = out/'verified'/name, out/'diagnosed'/name
+    recorded(course, row)
+    proof, receipt, note = evidence(course, row), out/PROOFS[0]/name, out/'diagnosed'/name
+    if receipt.exists() and 'schema' not in archive.read(receipt):
+        receipt = out/PROOFS[1]/name
     explain = row['result']['target'] == 'unresolved' and not note.exists()
-    if receipt.exists() and not explain:
+    if receipt.exists() and archive.read(receipt) == proof and not explain:
         return
-    run, proof = replay(pool, course, preset, row), evidence(course, row)
-    # Receipts from before the full proof keep their bytes. Any other content must be equal.
-    if not (receipt.exists() and 'schema' not in archive.read(receipt)):
-        archive.write(receipt, proof)
+    run = replay(pool, course, preset, row)
+    archive.write(receipt, proof)  # refuses to replace other content
     if explain:
         try:
             found = diagnose(run)
@@ -490,7 +524,7 @@ def _task(args):
     name = game_name(course, pool.identity, job)
     path = Path(out)/'games'/name
     try:
-        if path.exists():
+        if path.exists() or engines is None:  # the original code of an older folder never plays
             row = archive.read(path)
             require(row['job'] == job and row['pool'] == pool.identity, 'cached game of another course')
         else:
@@ -520,7 +554,7 @@ def report(course, jobs, rows, failed, proofs=None, notes=None, version=None):
     proofs = proofs or dict(proven=[], legacy=0, rejected=[])
     require(len({digest(r['job']) for r in rows}) == len(rows)
             and {digest(r['job']) for r in rows} <= {digest(j) for j in jobs}, 'games of another schedule')
-    cells = {}
+    cells, seed = {}, {j['pair']: j['seed'] for j in jobs}
     for r in rows:
         cells.setdefault(r['job']['pair'], {})[r['job']['subject']] = r['result']
     whole = {k: c for k, c in cells.items() if set(c) == set(course['arms'])}
@@ -562,17 +596,24 @@ def report(course, jobs, rows, failed, proofs=None, notes=None, version=None):
             ('threat', 'base'), ('threat', 'hold'), ('threat', 'push')) if batch and {a, b} <= set(course['arms'])}
     arms = {name: total([c[name] for c in cells.values() if name in c]) for name in course['arms']}
     gaps = {name: round(a['unresolved']/a['games'], 4) if a['games'] else None for name, a in arms.items()}
-    coverage = len(rows) == len(jobs) and all(g is not None and g <= course['max_timeout'] for g in gaps.values())
+    limit, known = course['max_timeout'], course.get('known', [])
+    coverage = len(rows) == len(jobs) and all(g is not None and g <= limit for g in gaps.values())
+    # An opening that was looked at before can neither fill nor hide a gap in the new ones.
+    fresh = {name: total([c[name] for k, c in cells.items() if name in c and seed[k] not in known])
+             for name in arms} if known else {}
+    gaps_new = {n: round(a['unresolved']/a['games'], 4) if a['games'] else None for n, a in fresh.items()}
+    coverage = coverage and all(g is not None and g <= limit for g in gaps_new.values())
     engines = sorted({r['engine'] for r in rows})
     versions = {(r['pool'], r['engine']) for r in rows} | ({version} if version else set())
     planned, proven = {digest(j) for j in jobs}, set(proofs['proven'])
     kept = [a for n, a in arms.items() if course['arms'][n]['escrow'] == 'hold']
     # Fixed before any game. They only allow the original data stages to start, which judge on their own.
+    replayed = proven == planned and not proofs['rejected']
+    # A recorded ending counts here only once its own replay repeated it.
     checks = dict(all_played=len(rows) == len(jobs), one_version=len(versions) == 1, no_failure=not failed,
-                  all_replayed=proven == planned and not proofs['rejected'], natural_endings=coverage,
+                  all_replayed=replayed, natural_endings=coverage and replayed,
                   plan_kept=bool(rows) and not any(a['escrow']['replanned'] or a['pace']['over_quota']
                                                    or a['pace']['stale'] for a in kept))
-    seed = {j['pair']: j['seed'] for j in jobs}
     still = [dict({k: r['job'][k] for k in ('seed', 'opponent', 'reverse', 'seat', 'subject')},
                   **(notes or {}).get(digest(r['job']), unexplained('not-replayed')))
              for r in rows if r['result']['target'] == 'unresolved']
@@ -582,6 +623,7 @@ def report(course, jobs, rows, failed, proofs=None, notes=None, version=None):
         verified=len(proven), proofs=dict(legacy=proofs['legacy'], rejected=proofs['rejected'],
                                           unproven=sum(digest(r['job']) not in proven for r in rows)),
         arms=arms, unresolved=gaps,
+        **(dict(known_openings=known, unresolved_new=gaps_new) if known else {}),
         # Explanations only. They decide no game and appear in no check.
         undecided=dict(games=still, causes={
             n: dict(Counter(g['cause'] for g in still if g['subject'] == n)) for n in course['arms']}),
@@ -605,34 +647,37 @@ def _differences(found, wanted):
     return sorted(k for k in {*found, *wanted} if k not in found or k not in wanted or found[k] != wanted[k])
 
 
-def prove(course, rows, folder):
+def prove(course, rows, root):
     """Bind each replay proof to one played task. rows maps the only valid file names to the games.
 
-    A copied, foreign, stale or altered proof proves nothing, and its presence fails the check.
+    A copied, foreign, stale, repeated or altered proof proves nothing, and its presence fails the
+    check. A receipt from before the full proof does not cover the result. It is counted, no more.
     """
     proven, legacy, rejected = [], 0, []
-    for p in sorted(Path(folder).glob('*.json.gz')):
-        row, reason = rows.get(p.name), None
-        try:
-            found = archive.read(p)
-            require(isinstance(found, dict), 'not a proof')
-        except DAMAGED:
-            reason = 'unreadable'
-        else:
-            if row is None:
-                reason = 'no-such-game'
+    for folder in PROOFS:
+        for p in sorted((Path(root)/folder).glob('*.json.gz')):
+            row, reason, old = rows.get(p.name), None, False
+            try:
+                found = archive.read(p)
+                require(isinstance(found, dict), 'not a proof')
+            except DAMAGED:
+                reason = 'unreadable'
             else:
-                wanted = evidence(course, row)
-                if 'schema' not in found:
-                    # Written before the full proof. The file name binds course and version.
-                    wanted = {k: wanted[k] for k in ('game', 'job')}
-                wrong = _differences(found, wanted)
-                reason = 'different-'+'-'.join(wrong) if wrong else None
-        if reason:
-            rejected.append(dict(file=p.name, reason=reason))
-        else:
-            proven.append(digest(row['job']))
-            legacy += 'schema' not in found
+                if row is None:
+                    reason = 'no-such-game'
+                else:
+                    wanted, old = evidence(course, row), folder == PROOFS[0] and 'schema' not in found
+                    if old:
+                        wanted = {k: wanted[k] for k in ('game', 'job')}
+                    wrong = _differences(found, wanted)
+                    reason = ('different-'+'-'.join(wrong) if wrong else
+                              'repeated' if digest(row['job']) in proven else None)
+            if reason:
+                rejected.append(dict(file=p.name if folder == PROOFS[0] else f'{folder}/{p.name}', reason=reason))
+            elif old:
+                legacy += 1
+            else:
+                proven.append(digest(row['job']))
     return dict(proven=proven, legacy=legacy, rejected=rejected)
 
 
@@ -674,7 +719,7 @@ def collect(course, jobs, out):
     # Report every failure, also one that a later attempt got past.
     failed = [dict(job=digest(e['job']), played=digest(e['job']) in done, error=e['error'], reason=e['reason'])
               for e in errors]
-    return report(course, jobs, list(rows.values()), failed, prove(course, rows, root/'verified'),
+    return report(course, jobs, list(rows.values()), failed, prove(course, rows, root),
                   explain(course, rows, root/'diagnosed'), version)
 
 
@@ -687,6 +732,32 @@ def same(out, other):
                 different=[new[k]['job'] for k in both if new[k]['hash'] != old[k]['hash']])
 
 
+def claim(course, jobs, pool, out, *, new):
+    """One output folder holds one course, code and engine. Nothing old is ever reused under a new one."""
+    path = Path(out)/'schedule.json.gz'
+    wanted = dict(course=course, jobs=jobs, pool=pool.identity, engine=pool.engine)
+    if path.exists():
+        found = archive.read(path)
+        wrong = _differences(*({k: digest(v) for k, v in d.items()} for d in (found, wanted)))
+        require(not wrong, f"{out} was recorded with another {', '.join(wrong)}. Use a new folder for new games, "
+                           'or verify the old ones with their original engine and code (--code)')
+        return
+    require(new and not (Path(out)/'games').exists(), f'no frozen schedule in {out}')
+    archive.write(path, wanted)
+
+
+def _original(args):
+    """Run verify again in a process that imports training.loop from the archive's own checkout."""
+    code = args.code.resolve()
+    require((code/'training/loop/runner.py').is_file(), f'no training/loop in {code}')
+    done = subprocess.run([sys.executable, '-P', '-B', str(Path(__file__).resolve()), 'verify', '--course',
+                           str(args.course.resolve()), '--engine', str(args.engine.resolve()), '--out',
+                           str(args.out.resolve()), '--workers', str(args.workers)],
+                          env=dict(os.environ, PYTHONPATH=str(code)), check=False)
+    if done.returncode:
+        raise SystemExit(done.returncode)
+
+
 def _show(value):
     print(json.dumps(value, ensure_ascii=False, sort_keys=True, indent=1), flush=True)
 
@@ -694,7 +765,7 @@ def _show(value):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='python -m tools.loop_siege_course', description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('stage', choices=('plan', 'check', 'profile', 'run', 'report', 'same'))
+    parser.add_argument('stage', choices=('plan', 'check', 'profile', 'run', 'verify', 'report', 'same'))
     parser.add_argument('--course', type=Path, default=COURSE)
     parser.add_argument('--engine', type=Path)
     parser.add_argument('--out', type=Path)
@@ -702,6 +773,7 @@ def main(argv=None):
     parser.add_argument('--workers', type=int, default=1)
     parser.add_argument('--opponent', help='only the matched openings against this opponent, the report stays partial')
     parser.add_argument('--pairs', type=int, help='only the first N matched openings, the report stays partial')
+    parser.add_argument('--code', type=Path, help='verify only: the BOT checkout that recorded this folder')
     parser.add_argument('--verify', action='store_true',
                         help='replay every game from its snapshot, and explain the unresolved ones')
     args = parser.parse_args(argv)
@@ -711,6 +783,7 @@ def main(argv=None):
     pairs = list(dict.fromkeys(j['pair'] for j in jobs if args.opponent in (None, j['opponent'])))
     require(args.engine or args.stage in ('plan', 'report', 'same'), 'this stage needs --engine')
     require(args.out or args.stage in ('plan', 'check'), 'this stage needs --out')
+    require(args.code is None or args.stage == 'verify', '--code is for verify')
     require(args.workers > 0 and (args.pairs is None or 0 < args.pairs <= len(pairs)), 'invalid budget')
     if args.stage == 'same':
         require(args.other, 'this stage needs --other')
@@ -719,11 +792,18 @@ def main(argv=None):
     if args.stage == 'plan':
         _show(dict(course=digest(course), games=len(jobs), pairs=len(pairs), arms=course['arms'],
                    seeds=sorted({j['seed'] for j in jobs}), opponents=course['opponents'],
-                   mirrors=[False, True], case=course['case'], schedule=digest(jobs)))
+                   mirrors=[False, True], case=course['case'], schedule=digest(jobs),
+                   engine=course.get('engine', engines.ORIGINAL)['revision'], known=course.get('known', [])))
         return
     if args.stage == 'report':
         _show(collect(course, jobs, args.out))
         return
+    if engines is not None:
+        engines.checkout(args.engine, course.get('engine', engines.ORIGINAL))
+    if args.code:
+        _original(args)
+        return
+    require(engines is not None or args.stage == 'verify', 'this code can only verify the games it recorded')
     use_engine(args.engine)
     pool, preset = prepare(course)
     if args.stage == 'profile':
@@ -742,9 +822,11 @@ def main(argv=None):
             require(run.session.tick == 0, 'a check must not play')
         _show(dict(openings=len(jobs), ticks=0, engine=pool.engine))
         return
-    chosen = [j for j in jobs if j['pair'] in pairs[:args.pairs]]
-    tasks = [(str(args.engine), course, str(args.out), j, args.verify) for j in chosen]
-    archive.write(args.out/'schedule.json.gz', dict(course=course, jobs=jobs, pool=pool.identity, engine=pool.engine))
+    replaying = args.stage == 'verify'
+    claim(course, jobs, pool, args.out, new=not replaying)
+    chosen = [j for j in jobs if j['pair'] in pairs[:args.pairs]
+              and (not replaying or (args.out/'games'/game_name(course, pool.identity, j)).exists())]
+    tasks = [(str(args.engine), course, str(args.out), j, args.verify or replaying) for j in chosen]
 
     def note(stream):
         for i, name in enumerate(stream, 1):

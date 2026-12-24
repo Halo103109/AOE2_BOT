@@ -40,16 +40,31 @@ def course_tool():
     return sys.modules[name]
 
 
+def running_course(tool):
+    """The base and hold course of the simulator in this process: v3 before engines were named, v4 after."""
+    from training.loop import engines
+    name = 'v3' if engines.kernel() == engines.ORIGINAL['kernel'] else 'v4'
+    return tool.load(Path(tool.COURSE).parent/f'siege-course-{name}.json')
+
+
 def written_course(tool, name='siege-course-v3'):
     """A frozen course around written games: rules and book are placeholders, so no engine is needed."""
     course = tool.load(Path(tool.COURSE).parent/f'{name}.json')
     return dict(course, rules=digest('rules'), book=digest('book'))
 
 
+def written_build(course):
+    """The sources behind a written game of a course that names its engine."""
+    return dict(sim=course['engine']['build'], loop=digest('loop'), siege=digest('siege'))
+
+
 def written_game(tool, course, job, result, *, pool='p', engine='e', end=None):
     """An archived game that agrees with itself. Nothing was played."""
     import json
-    actors, seat = tool.entries(course), job['seat']
+    actors, seat, build = tool.entries(course), job['seat'], {}
+    if 'engine' in course:
+        build = dict(build=written_build(course))
+        engine = digest(build['build']) if engine == 'e' else engine
     names = ['arm-'+a if i == seat else a for i, a in enumerate(job['actors'], 1)]
     spec = dict(mode='match', config=dict(job['case']['game'], strategies=[actors[n]['strategy'] for n in names]),
                 seed=job['seed'], reverse=job['reverse'], rules='rules', book='book')
@@ -59,7 +74,7 @@ def written_game(tool, course, job, result, *, pool='p', engine='e', end=None):
     end = digest(['end', job]) if end is None else end
     snapshot = sealed(dict(header, tape=[], session=end, memory='m', execution=digest([execution, jobs]), branch=match))
     return dict(job=job, pool=pool, engine=engine, match=match, hash=end, result=result, snapshot=snapshot,
-                execution=execution, jobs=jobs)
+                execution=execution, jobs=jobs, **build)
 
 
 def book(*, reserve=True, stable=False, workshop=True, units=()):

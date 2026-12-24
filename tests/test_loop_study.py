@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from loop_cases import SIM, REFERENCE
+from loop_cases import SIM, REFERENCE, declared
 from training.loop import archive, data, shards, study
 from training.loop.experiment import Experiment
 from training.loop.protocol import digest
@@ -24,7 +24,7 @@ def fixture_plan():
     p['families'] = {k: 2 for k in p['families']}
     p['policy'].update(families_per_update=2, updates=2, dev_per_update=1)
     p['learner'].update(min_families=2, device='cpu', width=8)
-    return p
+    return declared(p)
 
 
 class FixturesOnly(Experiment):
@@ -35,7 +35,7 @@ class FixturesOnly(Experiment):
 @SIM
 class ProtocolTest(unittest.TestCase):
     def test_plan_is_pure_and_never_reuses_holdouts(self):
-        p = study.load_plan()
+        p = declared(study.load_plan())
         a = study.Study(p)
         b = study.Study(p)
         self.assertEqual(a.id, b.id)

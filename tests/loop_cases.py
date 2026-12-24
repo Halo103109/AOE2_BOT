@@ -16,6 +16,19 @@ def simulator_available():
         find_spec(name) is not None for name in ('sim.rules', 'sim.session'))
 
 
+def declared(plan, book=None):
+    """A fixture on a simulator that came after the 'engine' field names it, as any new study has to."""
+    import json
+    from pathlib import Path
+    from training.loop import engines
+    if simulator_available() and engines.kernel() not in engines.UNDECLARED:
+        new = Path(__file__).resolve().parents[1]/'experiments/learning/siege-hold-v2.json'
+        from sim.match import openings
+        pin = plan['engine'] = json.loads(new.read_bytes())['engine']
+        plan['profile'] = dict(rules=pin['rules'], book=digest(openings(book)))
+    return plan
+
+
 SIM = unittest.skipUnless(simulator_available(), 'initialize AOE2_sim (sim.rules and sim.session)')
 ENGINE = digest('synthetic-engine')
 REFERENCE = digest('synthetic-pool')

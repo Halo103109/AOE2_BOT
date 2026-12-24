@@ -1,17 +1,34 @@
 # 攻城预留与攻城推进课程
 
-[预留与护卫](../training/loop/siege.py) · [冲车微操](sim-siege-orders.md) · [课程工具](../tools/loop_siege_course.py) · 冻结课程 [v1](../experiments/learning/siege-course-v1.json)、[v2](../experiments/learning/siege-course-v2.json)、[v3](../experiments/learning/siege-course-v3.json) · 训练计划 [hold](../experiments/learning/siege-hold-v1.json)、[push](../experiments/learning/siege-push-v1.json) · [静态测试](../tests/test_loop_siege.py) · [待运行的模拟测试](../tests/test_loop_siege_sim.py)
+[预留与护卫](../training/loop/siege.py) · [冲车微操](sim-siege-orders.md) · [课程工具](../tools/loop_siege_course.py) · 冻结课程 [v1](../experiments/learning/siege-course-v1.json)、[v2](../experiments/learning/siege-course-v2.json)、[v3](../experiments/learning/siege-course-v3.json)、[v4](../experiments/learning/siege-course-v4.json) · 训练计划 [hold v1](../experiments/learning/siege-hold-v1.json)、[hold v2](../experiments/learning/siege-hold-v2.json)、[push](../experiments/learning/siege-push-v1.json) · [静态测试](../tests/test_loop_siege.py) · [待运行的模拟测试](../tests/test_loop_siege_sim.py)
 
 **当前结论：用 `hold`，不用 `push` 和 `threat`。**
 
 | 方案 | 状态 | 用途 |
 |---|---|---|
-| `hold`，`escorts: 0` | 建议验收。默认关闭，需主动开启 | 训练计划 `siege-hold-v1` |
+| `hold`，`escorts: 0` | 建议验收。默认关闭，需主动开启 | 训练计划 `siege-hold-v1`（旧引擎）、`siege-hold-v2`（新引擎） |
 | `push`、`threat`，`escorts` 大于 0 | 未晋级实验 | 只作对照，不用于训练或发布 |
 
 现有对局只说明固定规则的护卫和等待没有变好，不能证明 `hold` 提高胜率。何时进攻、撤退和补兵，留给价值网络和后续任务层学习。
 
 隔离由代码执行：训练计划摘要里 `experimental` 为 `true`，联赛评审给出 `experimental-siege-plan` 并拒绝晋级。数据准入、奖励和原有门槛没有改。
+
+## 引擎版本
+
+| 课程和计划 | 引擎 | 提交 / tree |
+|---|---|---|
+| 课程 v1–v3，计划 `siege-hold-v1`、`siege-push-v1` | 旧 | `85603a49` / `167ab36c` |
+| 课程 v4，计划 `siege-hold-v2` | 新 | `a4d23fc2` / `6feb0a1a` |
+
+两个引擎的公开规则、默认开局和课程预设指纹完全相同，只有代码不同。只核对规则和开局时，v3 可以在新引擎上照常开跑，结果却不能和旧对局比较。现在由 [engines](../training/loop/engines.py) 核对引擎本身：
+
+- **新课程和新计划写明引擎。** `engine` 字段给出提交、tree、内核指纹、代码指纹、规则和默认开局。进程里实际加载的内容必须逐项相同，检出目录还要通过 Git 对象、文件和 index 的逐一核对。请使用独立的普通 clone，运行时带 `-B`，不要继承 `GIT_EDITOR` 之类的 `GIT_*` 变量。
+- **没有 `engine` 的课程只能用 `85603a49`。** 没有 `engine` 的训练计划只能用这个字段出现之前的三个版本：`472b7a85`、`31865b97`、`85603a49`。内嵌的 `sim` 子模块没有改。
+- **新计划还写明 `profile`。** 漏传 `--profile` 会报错，不会改用默认开局。
+- **一个输出目录只属于一份课程、代码和引擎。** 不一致时 `run` 和 `verify` 都拒绝，不写入任何文件。
+- **v4 的每局归档另存代码指纹 `build`。** `report` 不需要引擎也能查出不是在指定引擎上录制的对局。
+
+新引擎的 Governor 多记一项 `carriers`，即被抽去重建存放点的载货村民。它已纳入控制器记忆指纹。旧引擎没有这一项，指纹算法对它不变。
 
 ## 已有对局
 
@@ -151,13 +168,14 @@ PR #60 用“出现过的冲车数加排队总数”判断有没有新付款。�
 
 ## 对照课程
 
-三份课程的开局预设、规则、每局上限和 0.1 的未决上限相同。
+四份课程的开局预设、规则、每局上限和 0.1 的未决上限相同。
 
 | 课程 | 种子 | 对手 | 组 | 用途 |
 |---|---|---|---|---|
 | v1 | 2216100–2216103 | `pressure`、`range-pressure` | base、audit、hold、push | 前 16 局已看过，只作回归 |
 | v2 | 2218100–2218103 | `economy`、`rule` | base、hold、push、threat | 前 16 局已看过，只作回归和诊断 |
-| v3 | 从 2221000 起 8 个 | `pressure`、`range-pressure` | base、hold | 训练前诊断，前 16 局已运行 |
+| v3 | 从 2221000 起 8 个 | `pressure`、`range-pressure` | base、hold | 旧引擎的训练前诊断，前 16 局已运行 |
+| v4 | 已知的 2221001，另加从 2224000 起 8 个 | `pressure`、`range-pressure` | base、hold | 新引擎的训练前诊断，尚未运行 |
 
 v2 和 v3 都没有使用训练计划留作陌生对手的 `screen-pressure` 和 `stable-pressure`。
 
@@ -235,10 +253,30 @@ python -B -m tools.loop_siege_course report --course $V3 --out data/siege-course
 | `all_replayed` | 64 局各有一份自己的回放证明，并且没有任何被拒的证明，见[回放证明](#回放证明) |
 | `no_failure` | 没有失败记录，重试成功也算失败过 |
 | `one_version` | 所有对局和冻结日程来自同一份代码和引擎 |
-| `natural_endings` | 每组未决率不超过 0.1 |
+| `natural_endings` | 每组未决率不超过 0.1，并且全部对局都有回放证明。没有重放过的终局不算数 |
 | `plan_kept` | `hold` 权限下没有改计划、超额付款或重复使用许可 |
 
 `precheck` 不看胜负，也不发放训练资格。`hold` 与 `base` 的差值见 `matched`、`by_opponent` 和 `by_opening`。同一开局的换边和不同对手并不独立，按 8 个开局解读，不按 64 局计算显著性。如果 `hold` 对两个对手的胜局都少于 `base`，先查原因再开训。
+
+### v4：新引擎上的同一问题
+
+开局预设、对手、换边、两组的控制权限和门槛都与 v3 相同，只换了引擎和种子。`controllers` 字段冻结了双方控制器的完整配置，代码给出的配置不同就拒绝加载。
+
+- **先看原问题。** 种子 2221001 排在最前，两个对手、双方换边、两组，共 8 局。它在 v3 里已经看过，只作诊断，不是留出数据。
+- **再看新开局。** 8 个新种子共 64 局，与所有课程和训练计划都不重叠。
+- **已知种子不能帮忙过关。** 未决率按全部对局算一次，再只按新开局算一次，两次都不超过 0.1 才通过。报告的 `unresolved_new` 是后一个数。
+
+先跑 8 个配对，即原问题 8 局加第一个新开局 8 局，再决定是否扩大。这 16 局属于同一赛程，没跑完时 `precheck` 不会通过：
+
+```sh
+NEW=/path/to/AOE2_sim@a4d23fc2
+V4=experiments/learning/siege-course-v4.json
+python -B -m tools.loop_siege_course check --course $V4 --engine "$NEW"
+python -B -m tools.loop_siege_course run --course $V4 --engine "$NEW" --out data/siege-course-v4 --workers 4 --pairs 8 --verify
+python -B -m tools.loop_siege_course report --course $V4 --out data/siege-course-v4
+```
+
+中断后重复同一条 `run` 即可续跑。决定扩大时去掉 `--pairs 8`。v3 和 v4 的差别同时来自引擎和种子，不要当作同种子配对。
 
 ### 报告规则
 
@@ -262,11 +300,22 @@ python -B -m tools.loop_siege_course report --course $V3 --out data/siege-course
 
 `report` 还会核对每一局归档自身：快照、账本、终局、种子、换边、规则、开局和双方控制器必须与任务一致，否则报错。输出目录里的冻结日程也必须是同一课程。
 
-**旧证明。** `6226896f` 及以前的证明只有终局校验和任务。文件名、任务和终局都对得上时仍然有效，内容不会改写，数量记在 `proofs.legacy`。它没有绑定结果字段，需要完整证明时，把旧证明移出目录后重新 `--verify`。
+**旧证明只作历史记录。** `6226896f` 及以前的证明只有终局校验和任务，没有绑定结果。把两局真实超时的结果改成自然胜局，旧证明照样对得上，预检曾因此通过。现在旧证明只计入 `proofs.legacy`，不计入 `verified`，也不能让 `all_replayed` 为真。
+
+**升级不用重打对局。** `verify` 只重放已有对局，不开新局。重放结果与归档一致时，完整证明另存到 `reverified/`，原来的对局、旧证明和日程一个字节都不改。结果对不上就记为失败，不产生证明。`run --verify` 遇到旧证明也会这样处理。
+
+对局的身份包含 `training/loop` 的内容，所以旧目录要用录制它的代码重放。`--code` 指向那份 BOT 检出，工具本身仍用当前版本。v3 的 16 局用 `6226896f` 或 `e0c0f1bc` 都可以，两者的训练代码相同：
+
+```sh
+OLD=/path/to/AOE2_sim@85603a49
+python -B -m tools.loop_siege_course verify --course $V3 --engine "$OLD" --code /path/to/AOE2_BOT@e0c0f1bc --out <副本> --workers 4
+```
+
+代码或引擎不对时会报出不同的字段并停止。同一任务在两个目录都有完整证明时，后一份按 `repeated` 拒绝。
 
 ### 未决原因
 
-`--verify` 重放未决对局时，另存一份诊断到 `diagnosed/`。旧目录直接再跑一次同样的 `run --verify` 就会补上，不会重打已有对局，旧证明也不变。报告在 `undecided` 中按组统计，并列出每局。
+`--verify` 重放未决对局时，另存一份诊断到 `diagnosed/`。旧目录用[`verify`](#回放证明)补上。报告在 `undecided` 中按组统计，并列出每局。
 
 诊断只用重放得到的裁判侧事实，在对局结束后读取，不会交给任何控制器。它不改变胜负、未决率、`precheck` 或训练资格。
 
@@ -288,18 +337,18 @@ python -B -m tools.loop_siege_course report --course $V3 --out data/siege-course
 - **`menu`。** 最后 300 秒内该席位自己的菜单允许、拒绝和选择了什么。
 - **`production`。** 引擎 `sim.timeout_report` 给出的能否继续生产和受阻原因。
 
-经济恢复由 [AOE2_sim#40](https://github.com/Halo103109/AOE2_sim/issues/40) 单独处理。换引擎后版本不同，已有对局和证明保留原指纹，不能与新对局放在同一目录。
+经济恢复由 [AOE2_sim#40](https://github.com/Halo103109/AOE2_sim/issues/40) 处理，已包含在 v4 使用的新引擎里。它能否减少未决，要看 v4 的实际对局。
 
 ## 接入训练
 
-训练计划 `siege-hold-v1.json` 使用同一开局、`hold` 和 `escorts: 0`。`siege-push-v1.json` 只留作对照，不用于训练。
+训练计划 `siege-hold-v2.json` 使用新引擎、同一开局、`hold` 和 `escorts: 0`，除名称、盐、种子、引擎和 `profile` 外与 `siege-hold-v1.json` 相同。`siege-push-v1.json` 只留作对照，不用于训练。
 
-v3 的 `precheck` 通过后，在云电脑上走原来的入口。Q、V、PPO 各自的数据检查和门槛都在这些命令里，没有放宽，任何一步给出 `hold` 或报错就停下：
+v4 的 `precheck` 通过后，在云电脑上走原来的入口。Q、V、PPO 各自的数据检查和门槛都在这些命令里，没有放宽，任何一步给出 `hold` 或报错就停下：
 
 ```sh
 TRAIN="python -B -m training.loop"
-PLAN="--engine $ENGINE --plan experiments/learning/siege-hold-v1.json --profile build/siege-profile"
-python -B -m tools.loop_siege_course profile --engine "$ENGINE" --out build/siege-profile
+PLAN="--engine $NEW --plan experiments/learning/siege-hold-v2.json --profile build/siege-profile"
+python -B -m tools.loop_siege_course profile --course $V4 --engine "$NEW" --out build/siege-profile
 $TRAIN plan $PLAN                   # 应显示 experimental 为 false
 $TRAIN freeze $PLAN                 # 冻结编号和种子
 $TRAIN reference $PLAN --workers 4  # 采样，正式数据只在这里产生
@@ -312,10 +361,10 @@ $TRAIN optimize $PLAN --workers 4   # PPO，只在前一步合格后运行
 ## 模拟回归
 
 ```sh
-PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege test_loop_siege_sim
+PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_engines test_loop_siege test_loop_siege_sim
 ```
 
-固定引擎必须排在最前。否则已初始化的旧 `sim` 子模块会被先导入。
+新旧引擎各跑一遍，`$ENGINE` 分别指向两份 clone。测试按加载的引擎选 v3 或 v4，另一份应被拒绝。固定引擎必须排在最前。否则已初始化的旧 `sim` 子模块会被先导入。
 
 `test_loop_siege` 只用第 0 拍的观察、手写 View 和手写归档，未决诊断的用例直接改写第 0 拍的局面和时钟。`test_loop_siege_sim` 会真正推进对局，预期如下：
 
@@ -335,4 +384,5 @@ PYTHONPATH="$ENGINE:$PWD:$PWD/tests" python -P -B -m unittest -v test_loop_siege
 | 同上，旧工坊没有被拆 | 下一拍排队数为 2，同样重新计时 |
 | 旧队列只是被毁或取消 | 期限不变，到期正常放行一辆 |
 | 拆毁后复制整个局面继续 | 名额、付款、控制器状态和局面校验都相同 |
-| v3 首个配对截到 60 秒，完整走归档、重放、诊断和报告 | 两份证明有效，两局未决且写明历史不足，库存变化全部可解释。缺少或复制证明时 `all_replayed` 为假 |
+| v3 或 v4 首个配对截到 60 秒，完整走归档、重放、诊断和报告 | 两份证明有效，两局未决且写明历史不足，库存变化全部可解释。缺少或复制证明时 `all_replayed` 为假 |
+| 同一配对配上旧证明，另存一份把两局超时改成自然胜局 | 两份都是 0 份有效证明。正确的一份重放后得到 2 份完整证明，旧文件不变，仍是未决。改过结果的一份记两次失败 |

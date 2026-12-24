@@ -5,13 +5,15 @@ from dataclasses import replace
 from io import StringIO
 import json
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, copytree, ignore_patterns
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from loop_cases import SIM
+from loop_cases import SIM, declared
 import siege_cases as cases
 from siege_cases import ARCHER, EXTRA, FULL, RAM, SCOUTS, SECOND, STOCK, proposal, second, start
 from training.loop import memory, siege
@@ -179,7 +181,8 @@ class OptionTests(unittest.TestCase):
         from training.loop.study import Study, load_plan
         sources = dict(rules=Rules.load().export(), book=course.book(course.load()))
         for name, expected in (('siege-hold-v1', False), ('siege-push-v1', True)):
-            study = Study(load_plan(Path(course.COURSE).parent/f'{name}.json'), **sources)
+            plan = load_plan(Path(course.COURSE).parent/f'{name}.json')
+            study = Study(declared(plan, sources['book']), **sources)
             self.assertEqual(study.describe()['experimental'], expected)
 
     def test_default_controllers_are_untouched(self):
@@ -207,8 +210,8 @@ class OptionTests(unittest.TestCase):
         from sim.rules import Rules
         from training.loop.study import Study, load_plan
         folder = Path(course.COURSE).parent
-        plan = load_plan(folder/'siege-push-v1.json')
         sources = dict(rules=Rules.load().export(), book=course.book(course.load()))
+        plan = declared(load_plan(folder/'siege-push-v1.json'), sources['book'])
         study = Study(plan, **sources)
         for name in ('base', 'rule'):
             self.assertEqual(study.entries[name]['controller']['siege'], plan['settings']['siege'])
@@ -216,7 +219,7 @@ class OptionTests(unittest.TestCase):
         plan['settings']['siege']['schema'] = 'ab.loop.siege.v0'
         with self.assertRaisesRegex(ValueError, 'version'):
             Study(plan, **sources)
-        self.assertNotIn('siege', Study(load_plan()).authority)
+        self.assertNotIn('siege', Study(declared(load_plan())).authority)
 
 
 def scene(run, soldiers=2, *, foe=None, near=0.):
@@ -665,6 +668,62 @@ class CourseTests(unittest.TestCase):
             (Path(tmp)/'c.json').write_text(json.dumps(new))
             course.load(Path(tmp)/'c.json')
 
+    def test_the_new_engine_course_keeps_the_question_and_the_gate(self):
+        from training.loop import engines
+        from training.loop.study import assignments, load_plan
+        folder = Path(course.COURSE).parent
+        old, new = (course.load(folder/f'siege-course-{v}.json') for v in ('v3', 'v4'))
+        plan, before = (load_plan(folder/f'siege-hold-{v}.json') for v in ('v2', 'v1'))
+        same = ('opening', 'case', 'rules', 'book', 'period', 'max_timeout', 'arms', 'opponents', 'openings')
+        self.assertEqual({k: new[k] for k in same}, {k: old[k] for k in same})
+        named = {'name', 'salt', 'first_seed'}
+        self.assertEqual({k: v for k, v in plan.items() if k not in named | {'engine', 'profile'}},
+                         {k: v for k, v in before.items() if k not in named})
+        self.assertEqual((plan['engine'], plan['profile']), (new['engine'], {k: new[k] for k in ('rules', 'book')}))
+        self.assertEqual({k for k, v in engines.ORIGINAL.items() if new['engine'][k] == v}, {'rules', 'openings'})
+        # The reported opening comes first, with both opponents and mirrors. All others are new.
+        jobs = course.schedule(new)
+        self.assertEqual((len(jobs), new['known'], {j['split'] for j in jobs}), (72, [2221001], {'train'}))
+        self.assertEqual([(j['seed'], j['opponent'], j['reverse']) for j in jobs[:8:2]],
+                         [(2221001, o, r) for o in new['opponents'] for r in (False, True)])
+        used = {j['seed'] for v in ('v1', 'v2', 'v3') for j in
+                course.schedule(course.load(folder/f'siege-course-{v}.json'))}
+        for p in folder.glob('*.json'):
+            if (p.name != 'siege-hold-v2.json' and json.loads(p.read_bytes())['schema'] == 'ab.loop.study.v1'):
+                used |= {n for group in assignments(load_plan(p)).values() for n in group}
+        mine = {n for group in assignments(plan).values() for n in group}
+        self.assertFalse(({j['seed'] for j in jobs}-{2221001}) & (used | mine))
+        self.assertFalse(mine & (used | {j['seed'] for j in jobs}))
+        hold = new['controllers']['arm-hold']['controller']
+        self.assertEqual((hold['siege'], hold['scope']), (plan['settings']['siege'], plan['settings']['scope']))
+        self.assertEqual(new['controllers']['arm-base']['controller'], dict(hold, kind='base'))
+        for change in (dict(engine=dict(new['engine'], rules='0'*64)), dict(engine=dict(new['engine'], tree='x')),
+                       dict(known=None), dict(schema=course.SCHEMA),
+                       dict(controllers=dict(new['controllers'], pressure=new['controllers']['range-pressure']))):
+            with self.subTest(list(change)), TemporaryDirectory() as tmp, self.assertRaises(ValueError):
+                (Path(tmp)/'c.json').write_text(json.dumps(
+                    {k: v for k, v in dict(new, **change).items() if v is not None}))
+                course.load(Path(tmp)/'c.json')
+
+    def test_a_known_opening_cannot_fill_a_gap_in_the_new_ones(self):
+        self.course = course.load(Path(course.COURSE).parent/'siege-course-v4.json')
+        self.jobs = course.schedule(self.course)
+        proofs = dict(proven=[digest(j) for j in self.jobs], legacy=0, rejected=[])
+        new = [j for j in self.jobs if j['seed'] != 2221001 and j['subject'] == 'hold']
+        late = dict(target='unresolved', status='timeout', natural=False)
+        # 3 of 32 new games stay below the limit. 4 of 32 do not, 4 of all 36 are no better.
+        for n, passed in ((0, True), (3, True), (4, False)):
+            open_jobs = new[:n]
+            got = course.report(self.course, self.jobs,
+                                [self.row(j, **(late if j in open_jobs else {})) for j in self.jobs], [], proofs)
+            self.assertEqual((got['precheck']['passed'], got['unresolved_new']['hold']), (passed, round(n/32, 4)))
+        # The known opening alone can still fail the course.
+        old = [j for j in self.jobs if j['seed'] == 2221001 and j['subject'] == 'hold']
+        got = course.report(self.course, self.jobs,
+                            [self.row(j, **(late if j in old else {})) for j in self.jobs], [], proofs)
+        self.assertEqual((got['precheck']['passed'], got['unresolved_new']['hold'], got['training_eligible']),
+                         (False, 0., False))
+
     def test_precheck_needs_every_planned_game(self):
         rows = [self.row(j) for j in self.jobs]
         def proven(jobs=self.jobs, rejected=()):
@@ -862,54 +921,124 @@ class ProofTests(unittest.TestCase):
         self.assertEqual((got['precheck']['all_replayed'], got['precheck']['passed'], got['verified']),
                          (False, False, proven))
         self.assertEqual([r['reason'] for r in got['proofs']['rejected']], list(reasons))
-        # Nothing but the replay check may move.
-        self.assertTrue(all(v for k, v in got['precheck'].items() if k not in ('all_replayed', 'passed')))
+        # An ending without its replay is no ending yet. Nothing else may move.
+        self.assertFalse(got['precheck']['natural_endings'])
+        self.assertTrue(all(v for k, v in got['precheck'].items()
+                            if k not in ('all_replayed', 'natural_endings', 'passed')))
         self.assertEqual((got['played'], got['training_eligible']), (2, False))
 
-    def forms(self):
-        """The full proof and the receipt written before it."""
-        return dict(full=lambda r: course.evidence(self.course, r), legacy=lambda r: dict(game=r['hash'], job=r['job']))
+    def legacy(self, row):
+        """The receipt written before the full proof."""
+        return dict(game=row['hash'], job=row['job'])
 
     def test_every_game_needs_its_own_proof(self):
         first, second = rows = [self.row(j) for j in self.jobs]
         self.store(*rows)
         names = [self.path('verified', r) for r in rows]
-        for form, make in self.forms().items():
-            with self.subTest(form):
-                self.assert_refused(proven=0)
-                course.archive.write(names[0], make(first))
-                self.assert_refused()  # missing
-                # The reported fault: a byte copy of the first proof counted as the second.
-                copyfile(names[0], names[1])
-                wrong = course._differences(make(first), make(second))
-                self.assertIn('job', wrong)
-                self.assert_refused('different-'+'-'.join(wrong))
-                names[1].unlink()
-                course.archive.write(names[1], make(second))
-                got = self.check()
-                self.assertEqual((got['precheck']['passed'], got['verified'], got['training_eligible']),
-                                 (True, 2, False))
-                self.assertEqual(got['proofs'], dict(legacy=2 if form == 'legacy' else 0, rejected=[], unproven=0))
-                extra = names[1].with_name('0copy.json.gz')
-                copyfile(names[0], extra)
-                self.assert_refused('no-such-game', proven=2)
-                for p in (*names, extra):
-                    p.unlink()
+        self.assert_refused(proven=0)
+        course.archive.write(names[0], course.evidence(self.course, first))
+        self.assert_refused()  # missing
+        # The reported fault: a byte copy of the first proof counted as the second.
+        copyfile(names[0], names[1])
+        wrong = course._differences(*(course.evidence(self.course, r) for r in rows))
+        self.assertIn('job', wrong)
+        self.assert_refused('different-'+'-'.join(wrong))
+        names[1].unlink()
+        course.archive.write(names[1], course.evidence(self.course, second))
+        got = self.check()
+        self.assertEqual((got['precheck']['passed'], got['verified'], got['training_eligible']), (True, 2, False))
+        self.assertEqual(got['proofs'], dict(legacy=0, rejected=[], unproven=0))
+        copyfile(names[0], names[1].with_name('0copy.json.gz'))
+        self.assert_refused('no-such-game', proven=2)
+
+    def test_a_receipt_without_the_result_is_only_history(self):
+        """The reported fault: two unresolved games became wins, and their old receipts still passed them."""
+        late = dict(target='unresolved', status='timeout', natural=False, winners=[])
+        true = [self.row(j, **late) for j in self.jobs]
+        self.store(*(self.row(j) for j in self.jobs))  # the same games with a consistent wrong result
+        for r in true:
+            course.archive.write(self.path('verified', r), self.legacy(r))
+        got = self.check()
+        self.assertEqual((got['verified'], got['proofs']), (0, dict(legacy=2, rejected=[], unproven=2)))
+        self.assertEqual({k for k, v in got['precheck'].items() if not v},
+                         {'all_replayed', 'natural_endings', 'passed'})
+        # A full proof of the true games does not cover the wrong results either.
+        for r in true:
+            course.archive.write(self.path('reverified', r), course.evidence(self.course, r))
+        self.assert_refused('different-result', 'different-result', proven=0)
+
+    def test_an_upgraded_proof_stands_beside_the_old_receipt(self):
+        first, second = rows = [self.row(j) for j in self.jobs]
+        self.store(*rows)
+        course.archive.write(self.path('verified', first), course.evidence(self.course, first))
+        course.archive.write(self.path('verified', second), self.legacy(second))
+        self.assert_refused()
+        path = self.path('reverified', second)
+        for proof in (self.legacy(second), course.evidence(self.course, first)):
+            course.archive.write(path, proof)
+            got = self.check()
+            self.assertEqual((got['verified'], got['precheck']['passed']), (1, False))
+            self.assertTrue(got['proofs']['rejected'][0]['reason'].startswith('different-'))
+            self.assertEqual(got['proofs']['rejected'][0]['file'], f'reverified/{path.name}')
+            path.unlink()
+        course.archive.write(path, course.evidence(self.course, second))
+        got = self.check()
+        self.assertEqual((got['precheck']['passed'], got['verified'], got['proofs']),
+                         (True, 2, dict(legacy=1, rejected=[], unproven=0)))
+        copyfile(self.path('verified', first), self.path('reverified', first))
+        self.assert_refused('repeated', proven=2)
+
+    def test_a_pinned_course_only_counts_games_of_its_engine(self):
+        self.course = cases.written_course(course, 'siege-course-v4')
+        self.jobs = course.schedule(self.course)[:2]
+        rows = [self.row(j) for j in self.jobs]
+        self.store(*rows)
+        for r in rows:
+            course.archive.write(self.path('verified', r), course.evidence(self.course, r))
+        got = self.check()
+        self.assertEqual((got['verified'], got['unresolved_new']), (2, dict(base=None, hold=None)))
+        self.assertEqual((got['known_openings'], got['precheck']['natural_endings']), ([2221001], False))
+        path = self.path('games', rows[0])
+        other = dict(rows[0]['build'], sim='0'*64)
+        moved = cases.written_game(course, self.course, self.jobs[0], rows[0]['result'], engine=digest(other))
+        for row in ({k: v for k, v in rows[0].items() if k != 'build'}, dict(rows[0], build=other),
+                    dict(moved, build=other), dict(moved, build=rows[0]['build'])):
+            path.unlink()
+            course.archive.write(path, row)
+            with self.assertRaisesRegex(ValueError, "course's engine"):
+                self.check()
+
+    def test_a_folder_belongs_to_one_course_code_and_engine(self):
+        pool = SimpleNamespace(identity='p', engine='e')
+        with self.assertRaisesRegex(ValueError, 'no frozen schedule'):
+            course.claim(self.course, self.jobs, pool, self.out, new=False)
+        course.claim(self.course, self.jobs, pool, self.out, new=True)
+        before = (self.out/'schedule.json.gz').read_bytes()
+        for new in (True, False):
+            course.claim(self.course, self.jobs, pool, self.out, new=new)
+            for change, name in ((dict(pool=SimpleNamespace(identity='p', engine='f')), 'engine'),
+                                 (dict(pool=SimpleNamespace(identity='q', engine='e')), 'pool'),
+                                 (dict(course=dict(self.course, name='x')), 'course')):
+                args = dict(dict(course=self.course, jobs=self.jobs, pool=pool), **change)
+                with self.assertRaisesRegex(ValueError, f'another {name}.*original engine and code'):
+                    course.claim(**args, out=self.out, new=new)
+        self.assertEqual((self.out/'schedule.json.gz').read_bytes(), before)
+        (self.out/'schedule.json.gz').unlink()
+        self.store(self.row(self.jobs[0]))
+        with self.assertRaisesRegex(ValueError, 'no frozen schedule'):
+            course.claim(self.course, self.jobs, pool, self.out, new=True)
 
     def test_equal_end_states_stay_two_proofs(self):
         """Two arms can play the same physical game. The task decides, not the end state."""
         rows = [self.row(j, end='same') for j in self.jobs]
         self.store(*rows)
-        for make in self.forms().values():
-            for r in rows:
-                course.archive.write(self.path('verified', r), make(r))
-            self.assertTrue(self.check()['precheck']['passed'])
-            for r, other in zip(rows, reversed(rows), strict=True):
-                self.path('verified', r).unlink()
-                course.archive.write(self.path('verified', r), make(other))
-            self.assertEqual(self.check()['verified'], 0)
-            for r in rows:
-                self.path('verified', r).unlink()
+        for r in rows:
+            course.archive.write(self.path('verified', r), course.evidence(self.course, r))
+        self.assertTrue(self.check()['precheck']['passed'])
+        for r, other in zip(rows, reversed(rows), strict=True):
+            self.path('verified', r).unlink()
+            course.archive.write(self.path('verified', r), course.evidence(self.course, other))
+        self.assertEqual(self.check()['verified'], 0)
 
     def test_every_field_is_bound(self):
         first, second = rows = [self.row(j) for j in self.jobs]
@@ -1029,7 +1158,7 @@ class ReplayTests(unittest.TestCase):
     """Real matches of the frozen courses at tick 0. The clock and the losses below are edited, not played."""
     @classmethod
     def setUpClass(cls):
-        cls.course = course.load(Path(course.COURSE).parent/'siege-course-v3.json')
+        cls.course = cases.running_course(course)
         cls.jobs = course.schedule(cls.course)
         cls.pool, cls.preset = course.prepare(cls.course)
 
@@ -1039,11 +1168,18 @@ class ReplayTests(unittest.TestCase):
         end = dict(target='unresolved', status='timeout', natural=False, winners=[])
         row = dict(job=job, pool=pool.identity, engine=pool.engine, match=run.match, hash=run.session.checksum,
                    result=end, snapshot=run.snapshot(), execution=run.ledger.rows, jobs=run.ledger.jobs)
+        if 'engine' in plan:
+            row['build'] = course.build_id()
         return json.loads(json.dumps(row))
 
     def test_real_openings_match_their_schedule(self):
-        for name in ('v1', 'v2', 'v3'):
+        for name in ('v1', 'v2', 'v3', 'v4'):
             plan = course.load(Path(course.COURSE).parent/f'siege-course-{name}.json')
+            if ('engine' in plan) != ('engine' in self.course):
+                # Rules and openings are equal in both, so only the engine itself can tell.
+                with self.assertRaisesRegex(ValueError, 'the loaded simulator differs in kernel, build$'):
+                    course.prepare(plan)
+                continue
             setup = plan, *course.prepare(plan)
             jobs = course.schedule(plan)[:4*len(plan['arms'])]
             for job in jobs:
@@ -1062,6 +1198,93 @@ class ReplayTests(unittest.TestCase):
                 course.replay(self.pool, self.course, self.preset, dict(row, result=dict(row['result'], status='win')))
             with self.assertRaisesRegex(ValueError, 'recorded game'):
                 course.replay(self.pool, self.course, self.preset, dict(row, hash='x'))
+
+    def test_both_seats_can_hold_the_same_control(self):
+        """The seats differ only in place: same menu, same refusals and same reservation at tick 0."""
+        from training.loop.runner import Runner
+        job = self.jobs[0]
+        for arm in ('arm-base', 'arm-hold'):
+            for reverse in (False, True):
+                game, players, bindings = self.pool.bind(
+                    {1: arm, 2: arm}, job['case']['game'], seed=job['seed'], reverse=reverse, book=self.preset)
+                run = Runner(game, players, seed=job['seed'], family=job['family'], salt=job['salt'], reverse=reverse,
+                             bindings=bindings, book=self.preset, source='synthetic', engine=self.pool.engine)
+                self.assertEqual(run.players[1], run.players[2])
+                one, two = (run.preview(k) for k in (1, 2))
+                self.assertEqual([one[k] for k in ('tick', 'mask', 'suggested', 'expert')],
+                                 [two[k] for k in ('tick', 'mask', 'suggested', 'expert')])
+                notes = [proposal(run, k)[1]['hold'] for k in (1, 2)]
+                self.assertEqual(notes[0], notes[1])
+                self.assertEqual(run.session.tick, 0)
+
+    def test_an_old_receipt_is_upgraded_only_by_a_true_replay(self):
+        """Real controllers and snapshots at tick 0. Only the referee summary is given, nothing is played."""
+        jobs, setup = self.jobs[:2], (self.course, self.pool, self.preset)
+        true = [self.row(setup, j) for j in jobs]
+        win = [dict(r, result=dict(r['result'], target='win', status='win', natural=True, winners=[r['job']['seat']]))
+               for r in true]
+        names = [course.game_name(self.course, self.pool.identity, j) for j in jobs]
+
+        def verify(out, rows):
+            """Archive rows with old receipts and verify them twice. The replay finds the true result."""
+            for name, r in zip(names, rows, strict=True):
+                course.archive.write(out/'games'/name, r)
+                course.archive.write(out/'verified'/name, dict(game=r['hash'], job=r['job']))
+            before = {p: p.read_bytes() for p in out.rglob('*.gz')}
+            with patch.object(course, 'use_engine'), patch.object(course, 'play') as games, \
+                    patch.object(course, 'measure', side_effect=[r['result'] for r in true]*2) as replays, \
+                    patch.object(course, 'diagnose', return_value=course.unexplained('x')):
+                got = [[course._task(('x', self.course, str(out), j, True)) for j in jobs] for _ in range(2)]
+                self.assertFalse(games.called)
+            self.assertEqual({p: p.read_bytes() for p in before}, before)
+            rows = {n: course.archive.read(out/'games'/n) for n in names}
+            return got, replays.call_count, course.prove(self.course, rows, out), len(list((out/'failed').glob('*')))
+        with TemporaryDirectory() as a, TemporaryDirectory() as b:
+            got, replays, proofs, failed = verify(Path(a), true)
+            self.assertEqual((got, replays, failed), ([names, names], 2, 0))  # the second pass had nothing to do
+            self.assertEqual(proofs, dict(proven=[digest(r['job']) for _, r in sorted(zip(names, true, strict=True),
+                                                                                      key=lambda x: x[0])],
+                                          legacy=2, rejected=[]))
+            got, replays, proofs, failed = verify(Path(b), win)
+            self.assertEqual((got, replays, failed), ([[None, None]]*2, 4, 2))
+            self.assertEqual(proofs, dict(proven=[], legacy=2, rejected=[]))
+            self.assertFalse((Path(b)/'reverified').exists())
+
+    def test_the_original_code_verifies_and_never_plays(self):
+        """A copy of this code without engines.py stands for the checkout of an older folder."""
+        from training.loop import engines
+        from training.loop.pool import _tree
+        project, engine = Path(course.COURSE).parents[2], engines.package().parent
+        folder = Path(course.COURSE).parent
+        plan = course.load(folder/'siege-course-v3.json')
+        with TemporaryDirectory() as tmp:
+            code, out = Path(tmp)/'code', Path(tmp)/'out'
+            for name in ('training/loop', 'tools'):
+                copytree(project/name, code/name, ignore=ignore_patterns('__pycache__'))
+            old = code/'training/loop'
+            (old/'engines.py').unlink()
+            study = (old/'study.py').read_text(encoding='utf8')
+            (old/'study.py').write_text(study.replace('import engines, games', 'import games'), encoding='utf8')
+            build = digest(dict(course.build_id(), loop=_tree(old)))
+            pool = SimpleNamespace(engine=build, identity=digest(dict(entries=course.entries(plan), engine=build,
+                                                                      receipts={})))
+            def tool(*args, path=code):
+                return subprocess.run([sys.executable, '-P', '-B', str(project/'tools/loop_siege_course.py'), *args,
+                                       '--course', str(folder/'siege-course-v3.json'), '--engine', str(engine),
+                                       '--out', str(out)], env={'PATH': '/usr/bin:/bin', 'PYTHONPATH': str(path)},
+                                      capture_output=True, text=True, check=False, timeout=100)
+            self.assertIn('can only verify', tool('run').stderr)
+            course.claim(plan, course.schedule(plan), pool, out, new=True)
+            done = tool('verify')
+            self.assertEqual((done.returncode, json.loads(done.stdout or '{}').get('played')), (0, 0), done.stderr)
+            if 'engine' in self.course:
+                self.assertIn('is not a clean plain clone of AOE2_sim 85603a49',
+                              tool('verify', '--code', str(code), path=project).stderr)
+            elif (engine/'.git').is_dir():
+                self.assertIn('another engine, pool', tool('verify', path=project).stderr)
+                done = tool('verify', '--code', str(code), path=project)
+                self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual([p.name for p in out.iterdir()], ['schedule.json.gz'])
 
     def late(self, edit=lambda w, own, note: None, *, notes=(2400, 2700)):
         """An unresolved end of one opening. edit(world, own, second) is called at every noted second."""
