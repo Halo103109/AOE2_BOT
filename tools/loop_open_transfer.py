@@ -57,7 +57,8 @@ SOURCES = ('training', 'tools', 'experiments/learning')     # all that a verdict
 SEALED = 'open/sealed-schedule.json'
 PACKAGE = (package.MANIFEST, *package.FILES.values())
 # Files that the archive format of transfer cannot name. They travel as sealed pieces inside the study's bundle.
-CARRIED = (SEALED, 'profile/match.rules.json', 'profile/combined.json', *(
+PROFILE = ('profile/match.rules.json', 'profile/combined.json')      # its rules first, then its opening book
+CARRIED = (SEALED, *PROFILE, *(
     f'collection/{n}' for n in (*sorted(collection.MEMBERS-{'package'}), collection.SEALED_PLAN)),
     *(f'collection/package/{n}' for n in PACKAGE))
 PIECE = 4 << 20
@@ -296,10 +297,15 @@ def _collected(folder, tmp):
     return files | {'collection/request.json': request}
 
 
-def _roots(home, sheet, folder):
-    """All that is read: the study, every frozen cell of its sheet, the reservations and the collection."""
+def _profile(folder):
+    """{name in a bundle: file} of the rule profile, or nothing without one."""
+    return {} if folder is None else {n: Path(folder).resolve()/Path(n).name for n in PROFILE}
+
+
+def _roots(home, sheet, folder, profile):
+    """All that is read: the study, every frozen cell of its sheet, the reservations, the collection and the profile."""
     cells = [] if sheet is None else [h for h in gate._tool()._cells(sheet, home.parent).values() if h]
-    return [home, *cells], [home, *cells, home.parent/'openings', folder]
+    return [home, *cells], [home, *cells, home.parent/'openings', folder, *_profile(profile).values()]
 
 
 def _room(place, need):
@@ -319,8 +325,10 @@ def export(study, output, *, folder, profile=None, heads=(), rehearsal=False):
     require(kind == QA or home.parent.name == transfer.ROOT and profile is not None,
             f'a formal study lies in {transfer.ROOT} and needs its --profile')
     code = dict(sources(), commit=commit())
-    homes, roots = _roots(home, sheet, folder)
+    homes, roots = _roots(home, sheet, folder, profile)
     before = gate._stamp(roots)
+    if profile is not None:
+        _check_profile(protocol, _profile(profile))
     found = judge(home, folder)
     _complete(found)
     require(kind == QA and not heads or rehearsal or heads and kind == FORMAL,
@@ -335,10 +343,7 @@ def export(study, output, *, folder, profile=None, heads=(), rehearsal=False):
             files = _collected(folder, Path(tmp))
             if kind == FORMAL:
                 files[SEALED] = home/SEALED
-            if profile is not None:
-                files |= {f'profile/{n}': Path(profile).resolve()/n for n in ('match.rules.json', 'combined.json')}
-                _check_profile(protocol, *(files[f'profile/{n}'] for n in ('match.rules.json', 'combined.json')))
-            first, carried = _pack(home, pending/'study.tar', versions, files, formal=kind == FORMAL)
+            first, carried = _pack(home, pending/'study.tar', versions, files | _profile(profile), formal=kind == FORMAL)
         parts = [first, *(_pack(h, pending/f'cell-{i}.tar', versions)[0] for i, h in enumerate(homes[1:], 1))]
         index = dict(schema=SCHEMA, kind=kind, study=digest(protocol), folder=home.name, code=code,
                      engine=protocol['plan']['engine'], profile=protocol['profile'],
@@ -357,11 +362,26 @@ def export(study, output, *, folder, profile=None, heads=(), rehearsal=False):
                 bytes=sum(p.stat().st_size for p in output.iterdir()))
 
 
-def _check_profile(protocol, rules, book):
-    """The files a study was built from. An opening book may have been extended by the plan, see Study."""
-    require(digest(json.loads(rules.read_bytes())) == digest(protocol['rules']), 'the profile has other rules')
-    require('opening' in protocol['plan'] or digest(json.loads(book.read_bytes())) == digest(protocol['book']),
-            'the profile has another opening book')
+def _check_profile(protocol, files):
+    """All that Study asks of the files it is built from, without the simulator.
+
+    A plan names its source files. With an `opening` it also extends the source book, and only the extended one is
+    in the protocol. The same extension is made here, so the pair has to lead to exactly the frozen rules and book.
+    """
+    rules, book = (json.loads(files[n].read_bytes()) for n in PROFILE)
+    plan, frozen = protocol['plan'], protocol['profile']
+    require(digest(rules) == digest(protocol['rules']) and plan['profile']['rules'] == frozen['rules'],
+            'the profile has other rules than the frozen study')
+    other = 'the profile has another opening book than the frozen study'
+    require(digest(book) == plan['profile']['book'], other)
+    if 'opening' in plan:
+        start = plan['opening']
+        require(all(start[k] == plan['profile'][k] for k in ('rules', 'book')), 'the plan extends another profile than it names')
+        book['start'].extend(start['add'])
+        if 'safe_radius' in start:
+            require(isinstance(book.get('landscape'), dict), 'the source book has no landscape to reserve ground in')
+            book['landscape']['safe_radius'] = start['safe_radius']
+    require(digest(book) == digest(protocol['book']) == frozen['book'], other)
 
 
 # --- restore and check ---
@@ -393,7 +413,7 @@ def _index(folder, seal):
     require(isinstance(carried, dict) and all(
         isinstance(v, dict) and set(v) == {'size', 'sha256'} and type(v['size']) is int and v['size'] > 0
         and fingerprint(v['sha256']) for v in carried.values()), 'invalid list of carried files')
-    profile = {n for n in CARRIED if n.startswith('profile/')}
+    profile = set(PROFILE)
     need = {n for n in CARRIED if n.startswith('collection/')}-{f'collection/{collection.SEALED_PLAN}'} | (
         {SEALED, *profile} if formal else profile & set(carried) and profile)
     require(need <= set(carried) <= need | {f'collection/{collection.SEALED_PLAN}'},
@@ -474,6 +494,12 @@ def _compare(place, index):
     kind, sheet = _kind(protocol['plan'])
     require((kind, digest(protocol), protocol['plan']['engine'], protocol['profile'])
             == tuple(index[k] for k in ('kind', 'study', 'engine', 'profile')), 'another study than the index names')
+    # A fit is built from these files. The index only says which bytes were sent, not that they belong to the study.
+    profile = place/'profile'
+    there = {f'profile/{p.name}' for p in profile.iterdir()} if os.path.lexists(profile) else set()
+    require(there == set(PROFILE) & set(index['carried']), 'missing or additional profile files')
+    if there:
+        _check_profile(protocol, _profile(profile))
     require((sheet and _registration(home, sheet)) == index['registration'], 'registered for something else')
     wanted = {}
     for part in index['parts']:
@@ -602,12 +628,16 @@ def _refusals(sent, place, index, seal):
     seed = archive.read(home/'protocol.json.gz')['openings']['train'][0]
     opening = home.parent/'openings'/f'{seed}.json.gz'
     kept = place.with_name('kept')
-    for name, path, other in (('missing-game', next((home/'reference'/'dev'/'games').iterdir()), None),
-                              ('changed-opening', opening, dict(archive.read(opening), split='dev'))):
+    changes = [('missing-game', next((home/'reference'/'dev'/'games').iterdir()), None),
+               ('changed-opening', opening, lambda p: archive.write(p, dict(archive.read(kept), split='dev')))]
+    if PROFILE[0] in index['carried']:      # valid files of the same shape that say something else
+        changes += [(name, place/file, lambda p: p.write_bytes(encode(dict(json.loads(kept.read_bytes()), label='other'))))
+                    for name, file in zip(('other-rules', 'other-opening-book'), PROFILE)]
+    for name, path, change in changes:
         os.rename(path, kept)
         try:
-            if other is not None:
-                archive.write(path, other)
+            if change is not None:
+                change(path)
             check(place)
         except DAMAGE as e:
             out[name] = str(e)[:200]
@@ -623,7 +653,7 @@ def rehearse(study, output, *, folder, profile=None, engine=None):
     require(not os.path.lexists(output), 'the output already exists')
     require(not any(output.parent.resolve().is_relative_to(p) for p in (home.parent, folder)),
             'rehearse outside the sources')
-    roots = _roots(home, _kind(archive.read(home/'protocol.json.gz')['plan'])[1], folder)[1]
+    roots = _roots(home, _kind(archive.read(home/'protocol.json.gz')['plan'])[1], folder, profile)[1]
     before = gate._stamp(roots)
     output.mkdir(parents=True)
     sent = export(home, output/'sent', folder=folder, profile=profile, rehearsal=True)

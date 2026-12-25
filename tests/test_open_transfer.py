@@ -17,9 +17,9 @@ import unittest
 from unittest.mock import patch
 
 from tests import test_loop_handoff as heads_case, test_open_study as base
-from tests.loop_cases import SIM
-from training.loop import archive, transfer
-from training.loop.protocol import digest, load, save
+from tests.loop_cases import SIM, siege_profile
+from training.loop import archive, engines, transfer
+from training.loop.protocol import digest, encode, load, save
 from training.referee_data import collection
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +38,12 @@ def reopen(path, **changes):
 
 def train_opening(home):
     return home.parent/'openings'/f"{archive.read(home/'protocol.json.gz')['openings']['train'][0]}.json.gz"
+
+
+def extended_plan(plan, **more):
+    """The same diagnosis with an extended book and with openings that no sheet names."""
+    start = dict(plan['profile'], add=[['house', 6, 5], ['villager', 1.5, 3.5]], **more)
+    return dict(deepcopy(plan), name='derived-unit', salt='derived-unit', first_seed=7300000, opening=start)
 
 
 def tree(root):
@@ -155,6 +161,12 @@ class RecordedTests(unittest.TestCase):
         shutil.copytree(self.profile, other, ignore=lambda d, names: [n for n in names if not n.endswith('.json')])
         (other/'combined.json').write_text('{}')
         self.refused('another opening book', send, profile=other)
+        shutil.copyfile(self.profile/'combined.json', other/'combined.json')
+        (other/'match.rules.json').write_bytes(encode(dict(self.source(self.profile, 'match.rules.json'), label='other')))
+        self.refused('other rules', send, profile=other)
+        (other/'match.rules.json').unlink()
+        self.refused('match.rules.json', send, profile=other)
+        self.assertFalse(out.exists())
 
         def game(home):
             return next((home/'reference/dev/games').iterdir())
@@ -344,6 +356,99 @@ class RecordedTests(unittest.TestCase):
         self.refused('openings differ from the frozen plan', tool._reservations, dict(
             archive.read(self.home/'protocol.json.gz'), openings={}))
 
+    # --- the rules and the opening book that a study is built from ---
+
+    def carry(self, sent, **files):
+        """Sealed pieces that hold other bytes in one carried file, and the list of them that a forger would write."""
+        made = {}
+
+        def stage(home):
+            scratch = self.tmp/'forge/files'
+            names = {n: scratch/n for n in load(sent/tool.INDEX)['carried']}
+            tool._unpack(home/'carried', names, load(sent/tool.INDEX)['carried'])
+            for name, body in files.items():
+                target = next(p for n, p in names.items() if n.startswith('profile/') and Path(n).stem == name)
+                target.write_bytes(encode(body))
+            made.update(tool._pieces(home/'carried', names))
+        return dict(stage=stage, carried=lambda v: made)
+
+    def source(self, folder, name):
+        return json.loads((folder/name).read_bytes())
+
+    def test_a_forged_bundle_brings_no_other_rules_or_opening_book(self):
+        """Everything is sealed again and the frozen study is untouched. Only the files a fit is built from differ."""
+        rules, book = (self.source(self.profile, n) for n in ('match.rules.json', 'combined.json'))
+        stock = dict(book, stock=[v+1 for v in book['stock']])
+        for reason, changes in (('other rules', dict(match=dict(rules, label='other'))), ('other rules', dict(match={})),
+                                ('another opening book', dict(combined=stock)), ('another opening book', dict(combined={})),
+                                ('another opening book', dict(combined=rules)), ('other rules', dict(match=book, combined=rules))):
+            changes = {dict(match='match.rules').get(k, k): v for k, v in changes.items()}
+            self.turned_away(reason, unpacked=True, **self.carry(self.sent, **changes))
+        # The same content in another layout is the same profile, so the reason is never the new seal itself.
+        copy = self.copied()
+        seal = self.forge(copy, **self.carry(self.sent, combined=book))
+        self.assertEqual(tool.restore(copy, self.tmp/'same', seal=seal)['status'], 'restored')
+
+    def test_the_default_check_reads_the_profile_again(self):
+        place = self.moved()
+        self.assertEqual(tool.check(place)['status'], 'HELD')
+        for name, reason in (('match.rules.json', 'other rules'), ('combined.json', 'another opening book')):
+            path = place/'profile'/name
+            raw = path.read_bytes()
+            path.write_bytes(encode(dict(json.loads(raw), label='other')))
+            for engine in (None, self.engine):
+                self.refused(reason, tool.check, place, engine)
+            path.unlink()
+            self.refused('missing or additional profile files', tool.check, place)
+            path.write_bytes(raw)
+        (place/'profile/notes.json').write_text('{}')
+        self.refused('missing or additional profile files', tool.check, place)
+        (place/'profile/notes.json').unlink()
+        self.assertEqual(tool.check(place, self.engine)['status'], 'READY')
+
+    def test_a_profile_that_changes_during_the_export_stops_it(self):
+        pack = transfer.pack
+        for name in ('match.rules.json', 'combined.json'):
+            for change in (lambda p, raw: p.write_bytes(raw+b' '), lambda p, raw: p.unlink(),
+                           lambda p, raw: (p.unlink(), p.write_bytes(raw))):      # the same bytes in a new file, too
+                profile = self.tmp/'profile'
+                profile.mkdir()
+                for n in ('match.rules.json', 'combined.json'):
+                    shutil.copyfile(self.profile/n, profile/n)
+
+                def packed(*args, **kwargs):
+                    found = pack(*args, **kwargs)
+                    if (profile/name).exists() and not changed:
+                        changed.append(name)
+                        change(profile/name, (profile/name).read_bytes())
+                    return found
+                changed = []
+                with self.subTest(name), patch.object(transfer, 'pack', packed):
+                    self.refused('the study changed while it was packed', tool.export, self.home, self.tmp/'out',
+                                 folder=self.folder, profile=profile, heads=['value'])
+                self.assertEqual(changed, [name])
+                self.assertEqual({p.name for p in self.tmp.iterdir()}, {'profile'})
+                shutil.rmtree(profile)
+
+    def test_a_study_with_an_extended_book_carries_its_source(self):
+        reference = base.tool.pilot.reference
+        plan = extended_plan(archive.read(self.cell/'protocol.json.gz')['plan'])
+        run = base.tool.Experiment(reference.build(plan, self.profile), self.tmp/'data'/transfer.ROOT)
+        with redirect_stdout(io.StringIO()):
+            base.tool.pilot.freeze(run)
+            base.tool.pilot.collect(run, len(base.tool.pilot._jobs(run.study.frozen)))
+        folder = self.collect(run.home, (self.tmp/'g').relative_to(self.world.root))
+        got = tool.rehearse(run.home, self.tmp/'try', folder=folder, profile=self.profile, engine=self.engine)
+        self.assertEqual((got['status'], got['kind'], got['engine_checked']), ('PASSED', tool.QA, True))
+        self.assertIn('another opening book', got['refused']['other-opening-book'])
+        sent, extended = self.tmp/'try/sent', archive.read(run.home/'protocol.json.gz')['book']
+        self.turned_away('another opening book', unpacked=True, sent=sent, **self.carry(sent, combined=extended))
+        other = self.tmp/'extended'
+        shutil.copytree(self.profile, other, ignore=lambda d, names: [n for n in names if not n.endswith('.json')])
+        (other/'combined.json').write_bytes(encode(extended))
+        self.refused('another opening book', tool.export, run.home, self.tmp/'out', folder=folder, profile=other)
+        self.assertFalse((self.tmp/'out').exists())
+
     def copied(self):
         return Path(shutil.copytree(self.sent, self.tmp/'copy'))
 
@@ -351,7 +456,8 @@ class RecordedTests(unittest.TestCase):
         got = tool.rehearse(self.home, self.tmp/'try', folder=self.folder, profile=self.profile, engine=self.engine)
         self.assertEqual((got['status'], got['kind'], got['engine_checked']), ('PASSED', tool.FORMAL, True))
         self.assertEqual(set(got['refused']), {'other-seal', 'missing-manifest', 'additional-file', 'truncated-bundle',
-                                               'outside-folder', 'missing-game', 'changed-opening'})
+                                               'outside-folder', 'missing-game', 'changed-opening',
+                                               'other-rules', 'other-opening-book'})
         self.assertEqual(load(self.tmp/'try/report.json'), got)
 
     def test_a_public_qa_study_moves_whole_and_never_fits(self):
@@ -365,6 +471,62 @@ class RecordedTests(unittest.TestCase):
         index = load(self.tmp/'try/sent'/tool.INDEX)
         self.refused('a qa study travels alone', tool._roles, dict(index, parts=index['parts']*2))
         self.assertEqual(tool.check(self.tmp/'try/moved', heads=['value'])['status'], 'HELD')
+
+
+@SIM
+class ProfileTests(unittest.TestCase):
+    """The producer itself decides what is right here: the check has to agree with the study that the engine builds."""
+    def setUp(self):
+        if engines.kernel() in engines.UNDECLARED:
+            self.skipTest('the sheet names AOE2_sim a4d23fc2')
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.enterContext(patch.object(engines, 'checkout'))
+        self.folder = siege_profile(Path(temp.name).resolve())
+        self.rules, self.book = (json.loads((self.folder/n).read_bytes()) for n in ('match.rules.json', 'combined.json'))
+        sheet = base.small()
+        self.plan = base.sheets.cell(sheet, sheet['matrix']['cells'][0]['name'])
+
+    def build(self, plan, rules, book):
+        for name, body in (('match.rules.json', rules), ('combined.json', book)):
+            (self.folder/name).write_bytes(encode(body))
+        return json.loads(encode(base.tool.pilot.reference.build(plan, self.folder).frozen))
+
+    def agreed(self, protocol, rules, book):
+        """Whether these files are right for this frozen study, once both sides say the same."""
+        try:
+            built = digest(self.build(protocol['plan'], rules, book)) == digest(protocol)
+        except ValueError:
+            built = False
+        try:
+            tool._check_profile(protocol, tool._profile(self.folder))
+            passed = True
+        except ValueError:
+            passed = False
+        self.assertEqual(passed, built)
+        return passed
+
+    def test_only_the_source_files_of_the_frozen_study_pass(self):
+        ground = dict(self.book, landscape=dict(self.book.get('landscape') or {}, safe_radius=6))
+        there = dict(self.plan, profile=dict(self.plan['profile'], book=digest(ground)))
+        for plan, book in ((self.plan, self.book), (extended_plan(self.plan), self.book),
+                           (extended_plan(there), ground), (extended_plan(there, safe_radius=8), ground)):
+            with self.subTest(opening=plan.get('opening')):
+                protocol = self.build(plan, self.rules, book)
+                self.assertTrue(self.agreed(protocol, self.rules, book))
+                other = dict(book, stock=[v+1 for v in book['stock']])
+                self.assertFalse(self.agreed(protocol, self.rules, other))
+                self.assertFalse(self.agreed(protocol, dict(self.rules, label='other'), book))
+                self.assertFalse(self.agreed(dict(protocol, book=other), self.rules, book))
+                self.assertFalse(self.agreed(dict(protocol, profile=dict(protocol['profile'], book='0'*64)), self.rules, book))
+                self.assertEqual(digest(protocol['book']) != digest(book), 'opening' in plan)
+                if 'opening' not in plan:
+                    continue
+                self.assertFalse(self.agreed(protocol, self.rules, protocol['book']))    # extended already, not the source
+                start = plan['opening']
+                for change in (dict(add=start['add'][:1]), dict(book='0'*64), dict(rules='0'*64), dict(safe_radius=9)):
+                    changed = dict(protocol, plan=dict(plan, opening=dict(start, **change)))    # it leads elsewhere now
+                    self.assertFalse(self.agreed(changed, self.rules, book))
 
 
 class EpochTests(unittest.TestCase):
