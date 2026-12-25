@@ -30,6 +30,7 @@ import re
 from typing import Any, Sequence
 
 from tools.task_model import (
+    ActionStatus,
     AuthorityRecord,
     BaseYield,
     EventKind,
@@ -50,6 +51,7 @@ from tools.task_model import (
     TaskEvaluator,
     TaskEvent,
     TaskProposalRequest,
+    TaskState,
     TaskStateMachine,
     TransitionRecord,
     UnitOrderSpec,
@@ -65,6 +67,7 @@ SHADOW_SNAPSHOT_BODY_KEYS = frozenset((
     "correlator",
     "machine",
     "journal",
+    "last_frame",
     "cand_seq",
     "base_order_seq",
     "cmd_seq",
@@ -74,6 +77,15 @@ PER_GROUP_SLOT_MIN = 0
 PER_GROUP_SLOT_MAX = 19
 PER_RULE_LIMIT = 10_000
 
+# Fields in unknown_fields indicating that real PER/XS execution receipt proof is absent.
+EXECUTION_RECEIPT_GAP_FIELDS: frozenset[str] = frozenset((
+    "real_per_xs_execution_receipt",
+    "real_per_xs_execution_receipt_channel",
+    "live_order_and_queue_readback_correlation",
+    "real_host_readback",
+    "real_execution_receipt",
+))
+
 # Documented Goal banks already occupied by existing repository PER/XS packages.
 OCCUPIED_GOAL_RANGES: dict[str, tuple[int, int]] = {
     "ab_core_xs_and_net_scores": (12000, 12173),
@@ -82,18 +94,20 @@ OCCUPIED_GOAL_RANGES: dict[str, tuple[int, int]] = {
     "j2_k_production_caller": (15855, 15863),
 }
 
-# PER actions that mutate game commands, group slots, or strategic numbers and are
-# forbidden in a read-only shadow observation fragment.
+# PER actions that mutate game commands, group slots, search registers, timers, chat,
+# escrow, diplomacy, or strategic numbers and are forbidden in a read-only shadow fragment.
 MUTATING_PER_ACTIONS: frozenset[str] = frozenset((
     "train",
     "up-train",
     "build",
     "up-build",
     "up-build-line",
+    "up-build-place",
     "research",
     "up-research",
     "up-target-objects",
     "up-target-point",
+    "up-target-buy",
     "attack-now",
     "up-reset-attack-now",
     "delete-unit",
@@ -102,6 +116,7 @@ MUTATING_PER_ACTIONS: frozenset[str] = frozenset((
     "up-delete-distant-farms",
     "resign",
     "up-ungarrison",
+    "up-garrison",
     "up-set-attack-stance",
     "up-reset-unit",
     "up-reset-building",
@@ -109,27 +124,252 @@ MUTATING_PER_ACTIONS: frozenset[str] = frozenset((
     "up-gather-inside",
     "up-create-group",
     "up-reset-group",
+    "up-set-group",
     "up-modify-group-flag",
     "set-strategic-number",
     "up-modify-sn",
     "up-retreat-now",
+    "up-retreat-to",
+    "up-retask-gatherers",
     "up-assign-builders",
     "up-set-offense-priority",
     "up-set-defense-priority",
     "up-reset-target-priorities",
     "up-cc-add-resource",
     "fe-cc-effect-amount",
+    "tribute-to-player",
+    "up-send-flare",
+    "up-set-timer",
+    "enable-timer",
+    "disable-timer",
+    "up-change-name",
+    "up-jump-rule",
+    "up-jump-direct",
+    "up-jump-dynamic",
+    "chat-to-all",
+    "chat-to-allies",
+    "chat-to-player",
+    "up-chat-data-to-all",
+    "up-chat-data-to-allies",
+    "up-chat-data-to-player",
+    "up-modify-escrow",
+    "set-escrow-percentage",
+    "release-escrow",
+    "buy-commodity",
+    "sell-commodity",
+    "up-buy-commodity",
+    "up-sell-commodity",
+    "set-stance",
+    "up-set-stance",
+    "set-signal",
+    "up-set-signal",
+    "up-set-shared-goal",
+    "up-modify-flag",
+    "set-difficulty-parameter",
+    "up-set-indirect-goal",
+    "up-set-target-object",
+    "up-set-target-by-id",
+    "up-set-target-point",
+    "up-reset-search",
+    "up-full-reset-search",
+    "up-reset-filters",
+    "up-find-local",
+    "up-find-remote",
+    "up-find-status-local",
+    "up-find-status-remote",
+    "up-find-resource",
+    "up-find-player",
+    "up-find-next-player",
+    "up-find-player-flare",
+    "up-add-object-by-id",
+    "up-add-object-cost",
+    "up-remove-objects",
+    "up-filter-status",
+    "up-filter-distance",
+    "up-filter-garrison",
+    "up-filter-include",
+    "up-filter-exclude",
+    "up-filter-range",
+    "up-filter-health",
+    "up-filter-attack",
+    "up-clean-search",
 ))
 
-_PER_COMMENT_RE = re.compile(r";[^\r\n]*")
-_PER_STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"')
-_PER_OP_RE = re.compile(r"\(\s*([A-Za-z_][A-Za-z0-9_-]*)")
-_PER_GOAL_CALL_RE = re.compile(
-    r"\(\s*(?:set-goal|goal|up-compare-goal|up-modify-goal)\s+(-?\d+)\b",
-    re.IGNORECASE,
-)
-_XS_COMMENT_OR_STRING_RE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
-_XS_GOAL_CALL_RE = re.compile(r"\bxs(?:Get|Set)Goal\s*\(\s*(-?\d+)\b")
+_PER_LOGIC_OPS: frozenset[str] = frozenset((
+    "and",
+    "or",
+    "not",
+    "nand",
+    "nor",
+    "xor",
+    "xnor",
+))
+
+# Explicitly allowlisted read-only PER facts: op -> (min_args, max_args, read_goal_arg_spans)
+_READONLY_PER_FACTS: dict[str, tuple[int, int, dict[int, int]]] = {
+    "true": (0, 0, {}),
+    "false": (0, 0, {}),
+    "goal": (2, 2, {0: 1}),
+    "up-compare-goal": (3, 3, {0: 1}),
+    "up-compare-flag": (3, 3, {0: 1}),
+    "up-compare-const": (3, 3, {}),
+    "up-compare-sn": (3, 3, {}),
+    "up-compare-text": (3, 3, {}),
+    "up-point-explored": (3, 3, {0: 2}),
+    "up-point-elevation": (3, 3, {0: 2}),
+    "up-point-terrain": (3, 3, {0: 2}),
+    "up-point-contains": (4, 4, {0: 2}),
+    "up-point-distance": (4, 4, {0: 2, 1: 2}),
+    "up-allied-goal": (3, 3, {1: 1}),
+    "up-allied-sn": (3, 3, {}),
+    "game-time": (2, 2, {}),
+    "current-age": (2, 2, {}),
+    "population": (2, 2, {}),
+    "population-headroom": (2, 2, {}),
+    "housing-headroom": (2, 2, {}),
+    "unit-type-count": (3, 3, {}),
+    "unit-type-count-total": (3, 3, {}),
+    "building-type-count": (3, 3, {}),
+    "building-type-count-total": (3, 3, {}),
+    "military-population": (2, 2, {}),
+    "civilian-population": (2, 2, {}),
+    "food-amount": (2, 2, {}),
+    "wood-amount": (2, 2, {}),
+    "gold-amount": (2, 2, {}),
+    "stone-amount": (2, 2, {}),
+    "research-completed": (1, 1, {}),
+    "research-available": (1, 1, {}),
+    "strategic-number": (3, 3, {}),
+    "up-research-status": (3, 3, {}),
+    "up-object-data": (3, 3, {}),
+    "up-enemy-buildings-in-town": (2, 2, {}),
+    "up-enemy-units-in-town": (2, 2, {}),
+    "up-enemy-villagers-in-town": (2, 2, {}),
+    "up-players-in-game": (3, 3, {}),
+    "up-gaia-type-count": (3, 3, {}),
+    "up-gaia-type-count-total": (3, 3, {}),
+    "up-pending-objects": (3, 3, {}),
+    "up-pending-placement": (1, 1, {}),
+    "up-remaining-boar-amount": (2, 2, {}),
+    "up-group-size": (3, 3, {}),
+    "up-timer-status": (3, 3, {}),
+    "up-attacker-class": (2, 2, {}),
+    "up-projectile-detected": (3, 3, {}),
+    "up-projectile-target": (3, 3, {}),
+    "up-resource-amount": (3, 3, {}),
+    "up-resource-percent": (3, 3, {}),
+    "up-idle-unit-count": (3, 3, {}),
+    "up-villager-type-count": (3, 3, {}),
+    "up-villager-type-count-total": (3, 3, {}),
+    "up-can-build": (3, 3, {}),
+    "up-can-train": (3, 3, {}),
+    "up-can-research": (3, 3, {}),
+    "up-can-build-line": (4, 4, {}),
+}
+
+# Explicitly allowlisted read-only PER actions (shadow-goal read/write + logging + no-op):
+# op -> (min_args, max_args, write_goal_arg_spans, read_goal_arg_spans)
+_READONLY_PER_ACTIONS: dict[str, tuple[int, int, dict[int, int], dict[int, int]]] = {
+    "do-nothing": (0, 0, {}, {}),
+    "disable-self": (0, 0, {}, {}),
+    "set-goal": (2, 2, {0: 1}, {}),
+    "up-modify-goal": (3, 3, {0: 1}, {}),
+    "up-get-fact": (3, 3, {2: 1}, {}),
+    "up-get-fact-min": (4, 4, {3: 1}, {}),
+    "up-get-fact-max": (4, 4, {3: 1}, {}),
+    "up-get-fact-sum": (4, 4, {3: 1}, {}),
+    "up-get-player-fact": (4, 4, {3: 1}, {}),
+    "up-get-focus-fact": (3, 3, {2: 1}, {}),
+    "up-get-target-fact": (3, 3, {2: 1}, {}),
+    "up-get-object-data": (2, 2, {1: 1}, {}),
+    "up-get-object-target-data": (2, 2, {1: 1}, {}),
+    "up-get-object-type-data": (3, 3, {2: 1}, {}),
+    "up-get-point": (2, 2, {1: 2}, {}),
+    "up-copy-point": (2, 2, {0: 2}, {1: 2}),
+    "up-add-point": (4, 4, {0: 2}, {1: 2}),
+    "up-bound-point": (2, 2, {0: 2}, {1: 2}),
+    "up-bound-precise-point": (4, 4, {0: 2}, {1: 2}),
+    "up-get-point-distance": (3, 3, {2: 1}, {0: 2, 1: 2}),
+    "up-get-path-distance": (3, 3, {2: 1}, {0: 2}),
+    "up-get-point-elevation": (2, 2, {1: 1}, {0: 2}),
+    "up-get-point-terrain": (2, 2, {1: 1}, {0: 2}),
+    "up-get-point-zone": (2, 2, {1: 1}, {0: 2}),
+    "up-get-point-contains": (3, 3, {2: 1}, {0: 2}),
+    "up-get-search-state": (1, 1, {0: 4}, {}),
+    "up-get-threat-data": (4, 4, {0: 1, 1: 1, 2: 1, 3: 1}, {}),
+    "up-get-timer": (2, 2, {1: 1}, {}),
+    "up-get-cost-delta": (1, 1, {0: 4}, {}),
+    "up-get-group-size": (2, 2, {1: 1}, {}),
+    "up-get-rule-id": (1, 1, {0: 1}, {}),
+    "up-get-victory-data": (3, 3, {0: 1, 1: 1, 2: 1}, {}),
+    "up-log-data": (3, 3, {}, {2: 1}),
+    "xs-script-call": (1, 1, {}, {}),
+}
+
+_PER_TYPED_OPS: frozenset[str] = frozenset((
+    "==", "!=", "<", ">", "<=", ">=", "=", "+", "-", "*", "/", "%",
+    "mod", "z/", "neg", "min", "max", "and", "or", "xor", "b:",
+))
+
+# Known mutating XS engine functions forbidden in read-only fragments.
+MUTATING_XS_FUNCTIONS: frozenset[str] = frozenset((
+    "xsEffectAmount",
+    "xsTaskAmount",
+    "xsResearchTechnology",
+    "xsEnableRule",
+    "xsDisableRule",
+    "xsDisableSelf",
+    "xsSetRulePriority",
+    "xsSetRuleMinInterval",
+    "xsSetRuleMaxInterval",
+    "xsChatData",
+    "xsSetTriggerVariable",
+    "xsArrayCreateInt",
+    "xsArraySetInt",
+    "xsArrayCreateFloat",
+    "xsArraySetFloat",
+    "xsArrayCreateBool",
+    "xsArraySetBool",
+    "xsArrayCreateString",
+    "xsArraySetString",
+    "xsArrayCreateVector",
+    "xsArraySetVector",
+    "xsGetRandomNumber",
+    "xsGetRandomNumberLH",
+    "xsCreateFile",
+    "xsOpenFile",
+    "xsWriteInt",
+    "xsWriteFloat",
+    "xsWriteString",
+    "xsCloseFile",
+    "xsSetPlayerAttribute",
+    "xsModifyPlayerAttribute",
+))
+
+_READONLY_XS_BUILTINS: dict[str, int] = {
+    "xsGetGoal": 1,
+    "xsSetGoal": 2,
+    "xsGetGameTime": 0,
+    "xsGetTime": 0,
+}
+
+_XS_TYPE_KEYWORDS: frozenset[str] = frozenset(("void", "int", "bool", "float", "string", "vector"))
+_XS_QUALIFIER_KEYWORDS: frozenset[str] = frozenset(("extern", "const", "mutable", "static"))
+_XS_CONTROL_KEYWORDS: frozenset[str] = frozenset((
+    "if", "else", "while", "for", "switch", "case", "default", "return", "break", "continue",
+))
+_PER_INT_RE = re.compile(r"^-?\d+$")
+_PER_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
+
+
+def _has_execution_receipt_gap(unknown_fields: Sequence[str]) -> bool:
+    for raw in unknown_fields:
+        low = str(raw).strip().lower()
+        if low in EXECUTION_RECEIPT_GAP_FIELDS:
+            return True
+        if "execution_receipt" in low or "real_per_xs" in low:
+            return True
+    return False
 
 
 def _is_int(value: Any) -> bool:
@@ -191,6 +431,7 @@ class ObservationSource(str, Enum):
     DIRECT_HOST_READBACK = "direct_host_readback"
     DERIVED_SEAT_LOCAL = "derived_seat_local"
     APPROXIMATED_HOST_SERVICE = "approximated_host_service"
+    OFFLINE_SIMULATOR_SURROGATE = "offline_simulator_surrogate"
     UNAVAILABLE_UNKNOWN = "unavailable_unknown"
 
 
@@ -206,6 +447,9 @@ class ReadbackSourceKind(str, Enum):
     RULE_FIRED_ONLY = "rule_fired_only"
     XS_ACK_ONLY = "xs_ack_only"
     SYNC_SURROGATE_REPLY = "sync_surrogate_reply"
+    OFFLINE_SIMULATOR_OBSERVATION = "offline_simulator_observation"
+    DERIVED_SEAT_OBSERVATION = "derived_seat_observation"
+    UNKNOWN_SOURCE = "unknown_source"
     MISSING = "missing"
 
 
@@ -252,6 +496,8 @@ class HostCapabilityReport:
                  "invalid host_profile")
         _require(self.live_verified is False,
                  "Stage 2 offline adapter MUST NOT claim live_verified=True")
+        _require(self.can_prove_real_execution is False,
+                 "Stage 2 offline adapter MUST NOT claim can_prove_real_execution=True without live verification")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -453,6 +699,900 @@ def build_host_capability_report(host_profile: str) -> HostCapabilityReport:
     )
 
 
+def _tokenize_per(per_text: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """Single-pass PER lexer: properly respects quoted strings before ';' line comments."""
+    tokens: list[tuple[str, str]] = []
+    errors: list[str] = []
+    i = 0
+    n = len(per_text)
+    while i < n:
+        ch = per_text[i]
+        if ch in " \t\r\n":
+            i += 1
+            continue
+        if ch == ";":
+            while i < n and per_text[i] not in "\r\n":
+                i += 1
+            continue
+        if ch == '"':
+            i += 1
+            buf: list[str] = []
+            closed = False
+            while i < n:
+                c = per_text[i]
+                if c == "\\":
+                    if i + 1 >= n:
+                        break
+                    buf.append(per_text[i + 1])
+                    i += 2
+                    continue
+                if c == '"':
+                    closed = True
+                    i += 1
+                    break
+                buf.append(c)
+                i += 1
+            if not closed:
+                errors.append("per_unterminated_string")
+                break
+            tokens.append(("STR", "".join(buf)))
+            continue
+        if ch == "(":
+            tokens.append(("LPAREN", "("))
+            i += 1
+            continue
+        if ch == ")":
+            tokens.append(("RPAREN", ")"))
+            i += 1
+            continue
+        start = i
+        while i < n and per_text[i] not in ' \t\r\n();"':
+            i += 1
+        tokens.append(("ATOM", per_text[start:i]))
+    return tokens, errors
+
+
+def _parse_per_sexprs(tokens: Sequence[tuple[str, str]]) -> tuple[list[Any], list[str]]:
+    """Parse PER tokens into nested S-expressions with strict parenthesis checking."""
+    forms: list[Any] = []
+    stack: list[list[Any]] = []
+    errors: list[str] = []
+    for kind, val in tokens:
+        if kind == "LPAREN":
+            lst: list[Any] = []
+            if stack:
+                stack[-1].append(lst)
+            else:
+                forms.append(lst)
+            stack.append(lst)
+        elif kind == "RPAREN":
+            if not stack:
+                errors.append("per_unbalanced_parentheses")
+            else:
+                stack.pop()
+        else:
+            if kind == "ATOM" and val.startswith("#"):
+                errors.append(f"per_preprocessor_directive:{val.lower()}")
+            item = (kind, val)
+            if stack:
+                stack[-1].append(item)
+            else:
+                errors.append(f"per_top_level_non_list:{val}")
+    if stack:
+        errors.append("per_unbalanced_parentheses")
+    return forms, errors
+
+
+def _normalize_per_args(raw_args: Sequence[Any]) -> tuple[list[tuple[str, Any]], list[str]]:
+    """Coalesce UserPatch typed prefixes (c:, g:, s:) and operator goal-modes (g:==, g:+)."""
+    out: list[tuple[str, Any]] = []
+    errors: list[str] = []
+    i = 0
+    n = len(raw_args)
+    next_mode: str | None = None
+    while i < n:
+        tok = raw_args[i]
+        if isinstance(tok, list):
+            out.append((next_mode or "list", tok))
+            next_mode = None
+            i += 1
+            continue
+        kind, val = tok
+        if kind == "STR":
+            out.append((next_mode or "str", val))
+            next_mode = None
+            i += 1
+            continue
+        low = val.lower()
+        if low in ("c:", "g:", "s:"):
+            if i + 1 >= n:
+                errors.append(f"per_dangling_prefix:{low}")
+                break
+            nxt = raw_args[i + 1]
+            prefix = low[0]
+            if isinstance(nxt, list):
+                errors.append(f"per_prefix_before_list:{low}")
+                out.append((prefix, nxt))
+            else:
+                out.append((prefix, nxt[1]))
+            next_mode = None
+            i += 2
+            continue
+        if len(low) > 2 and low[1] == ":" and low[0] in ("c", "g", "s"):
+            prefix = low[0]
+            rest = val[2:]
+            if rest.lower() in _PER_TYPED_OPS:
+                out.append(("op", val))
+                next_mode = prefix
+            else:
+                out.append((prefix, rest))
+                next_mode = None
+            i += 1
+            continue
+        out.append((next_mode or "bare", val))
+        next_mode = None
+        i += 1
+    return out, errors
+
+
+def _analyze_per_fragment(per_text: str) -> dict[str, Any]:
+    tokens, tok_errors = _tokenize_per(per_text)
+    forms, parse_errors = _parse_per_sexprs(tokens)
+    unsupported: list[str] = list(tok_errors) + list(parse_errors)
+    mutating_ops: set[str] = set()
+    unknown_ops: set[str] = set()
+    uncertain_goals: list[str] = []
+    read_goals: set[int] = set()
+    written_goals: set[int] = set()
+    xs_callbacks: list[str] = []
+    consts: dict[str, int | None] = {}
+    fragment_rules = 0
+
+    def _resolve_goal_arg(op: str, mode: str, val: Any, *, span: int, is_write: bool, is_explicit_g_ref: bool = False) -> None:
+        if isinstance(val, list):
+            unsupported.append(f"per_nested_list_goal_arg:{op}")
+            return
+        if mode == "str":
+            uncertain_goals.append(f"per_string_goal_arg:{op}:{val}")
+            return
+        if mode == "s":
+            uncertain_goals.append(f"per_sn_indirect_goal:{op}:{val}")
+            return
+        if mode == "g" and not is_explicit_g_ref:
+            # Output/goal parameter itself already expects a goal ID; g: here is double-indirection!
+            uncertain_goals.append(f"per_indirect_goal:{op}:{val}")
+            if isinstance(val, str) and _PER_INT_RE.match(val):
+                gid = int(val)
+                if gid > 0:
+                    (written_goals if is_write else read_goals).add(gid)
+            return
+        if not isinstance(val, str):
+            uncertain_goals.append(f"per_unresolved_goal:{op}:{val}")
+            return
+        resolved: int | None = None
+        if _PER_INT_RE.match(val):
+            resolved = int(val)
+        else:
+            key = val.lower()
+            if key in consts:
+                resolved = consts[key]
+        if resolved is None:
+            uncertain_goals.append(f"per_unresolved_goal_alias:{op}:{val}")
+            return
+        if resolved <= 0:
+            uncertain_goals.append(f"per_invalid_goal_id:{op}:{resolved}")
+            return
+        bucket = written_goals if is_write else read_goals
+        for offset in range(span):
+            bucket.add(resolved + offset)
+
+    def _inspect_call(form: list[Any], role: str) -> None:
+        if not form:
+            unsupported.append(f"per_empty_form:{role}")
+            return
+        head = form[0]
+        if not (isinstance(head, tuple) and head[0] == "ATOM"):
+            unsupported.append(f"per_non_atom_head:{role}")
+            return
+        op = head[1].lower()
+        raw_args = form[1:]
+
+        if role == "fact" and op in _PER_LOGIC_OPS:
+            if op == "not":
+                if len(raw_args) != 1:
+                    unsupported.append("per_arity_mismatch:not")
+            elif len(raw_args) < 2:
+                unsupported.append(f"per_arity_mismatch:{op}")
+            for sub in raw_args:
+                if isinstance(sub, list):
+                    _inspect_call(sub, "fact")
+                else:
+                    unsupported.append(f"per_logic_non_list_arg:{op}")
+            return
+
+        # Inspect any unexpected nested lists inside non-logic calls so hidden mutators cannot hide
+        for sub in raw_args:
+            if isinstance(sub, list):
+                unsupported.append(f"per_unexpected_nested_list:{op}")
+                _inspect_call(sub, role)
+
+        norm_args, arg_errs = _normalize_per_args(raw_args)
+        unsupported.extend(arg_errs)
+
+        if op in MUTATING_PER_ACTIONS:
+            mutating_ops.add(op)
+            return
+
+        if op == "up-get-indirect-goal":
+            uncertain_goals.append("per_indirect_goal:up-get-indirect-goal")
+            if len(norm_args) >= 2:
+                _resolve_goal_arg(op, norm_args[0][0], norm_args[0][1], span=1, is_write=False)
+                _resolve_goal_arg(op, norm_args[1][0], norm_args[1][1], span=1, is_write=True)
+            return
+
+        if role == "fact":
+            if op not in _READONLY_PER_FACTS:
+                unknown_ops.add(op)
+                return
+            min_a, max_a, read_pos = _READONLY_PER_FACTS[op]
+            if not (min_a <= len(norm_args) <= max_a):
+                unsupported.append(f"per_arity_mismatch:{op}")
+            for idx, span in read_pos.items():
+                if idx < len(norm_args):
+                    _resolve_goal_arg(op, norm_args[idx][0], norm_args[idx][1], span=span, is_write=False)
+            for idx, (mode, val) in enumerate(norm_args):
+                if idx not in read_pos and mode == "g":
+                    _resolve_goal_arg(op, mode, val, span=1, is_write=False, is_explicit_g_ref=True)
+            return
+
+        # role == "action" (or bare top-level call analyzed defensively)
+        if op not in _READONLY_PER_ACTIONS:
+            if role == "top_level" and op in _READONLY_PER_FACTS:
+                min_a, max_a, read_pos = _READONLY_PER_FACTS[op]
+                for idx, span in read_pos.items():
+                    if idx < len(norm_args):
+                        _resolve_goal_arg(op, norm_args[idx][0], norm_args[idx][1], span=span, is_write=False)
+                return
+            unknown_ops.add(op)
+            return
+
+        min_a, max_a, write_pos, read_pos = _READONLY_PER_ACTIONS[op]
+        if not (min_a <= len(norm_args) <= max_a):
+            unsupported.append(f"per_arity_mismatch:{op}")
+        if op == "xs-script-call":
+            if len(norm_args) == 1 and norm_args[0][0] == "str" and isinstance(norm_args[0][1], str) and norm_args[0][1].strip():
+                xs_callbacks.append(norm_args[0][1].strip())
+            else:
+                unsupported.append("per_xs_script_call_requires_literal_target")
+            return
+        for idx, span in write_pos.items():
+            if idx < len(norm_args):
+                _resolve_goal_arg(op, norm_args[idx][0], norm_args[idx][1], span=span, is_write=True)
+        for idx, span in read_pos.items():
+            if idx < len(norm_args):
+                mode, val = norm_args[idx]
+                # up-log-data accepts c: constant as arg 2 (not a goal); bare/g: arg is a goal ID
+                if op == "up-log-data" and mode == "c":
+                    continue
+                _resolve_goal_arg(op, mode, val, span=span, is_write=False)
+        for idx, (mode, val) in enumerate(norm_args):
+            if idx not in write_pos and idx not in read_pos and mode == "g":
+                _resolve_goal_arg(op, mode, val, span=1, is_write=False, is_explicit_g_ref=True)
+
+    for form in forms:
+        if not isinstance(form, list) or not form:
+            unsupported.append("per_empty_top_level_form")
+            continue
+        head = form[0]
+        if not (isinstance(head, tuple) and head[0] == "ATOM"):
+            unsupported.append("per_non_atom_top_level_head")
+            continue
+        head_op = head[1].lower()
+        if head_op == "defconst":
+            if len(form) != 3 or not (isinstance(form[1], tuple) and form[1][0] == "ATOM") or not (isinstance(form[2], tuple) and form[2][0] == "ATOM"):
+                unsupported.append("per_malformed_defconst")
+                continue
+            cname = form[1][1].lower()
+            cval_raw = form[2][1]
+            if not _PER_IDENT_RE.match(cname):
+                unsupported.append(f"per_invalid_defconst_name:{cname}")
+                continue
+            resolved_c: int | None = None
+            if _PER_INT_RE.match(cval_raw):
+                resolved_c = int(cval_raw)
+            elif cval_raw.lower() in consts:
+                resolved_c = consts[cval_raw.lower()]
+            else:
+                unsupported.append(f"per_non_literal_defconst:{cname}")
+            if cname in consts and consts[cname] != resolved_c:
+                unsupported.append(f"per_redefined_defconst:{cname}")
+                consts[cname] = None
+            else:
+                consts[cname] = resolved_c
+        elif head_op == "defrule":
+            fragment_rules += 1
+            arrow_positions = [
+                idx for idx, item in enumerate(form[1:], start=1)
+                if isinstance(item, tuple) and item == ("ATOM", "=>")
+            ]
+            if len(arrow_positions) != 1:
+                unsupported.append("per_malformed_defrule")
+                # Still inspect any list children defensively so mutators/goal writes are surfaced
+                for child in form[1:]:
+                    if isinstance(child, list):
+                        _inspect_call(child, "top_level")
+                continue
+            arrow_idx = arrow_positions[0]
+            facts = form[1:arrow_idx]
+            actions = form[arrow_idx + 1:]
+            if not facts or not actions:
+                unsupported.append("per_malformed_defrule_empty_side")
+            for f in facts:
+                if isinstance(f, list):
+                    _inspect_call(f, "fact")
+                else:
+                    unsupported.append("per_non_list_fact")
+            for a in actions:
+                if isinstance(a, list):
+                    _inspect_call(a, "action")
+                else:
+                    unsupported.append("per_non_list_action")
+        else:
+            unsupported.append(f"per_unexpected_top_level_form:{head_op}")
+            _inspect_call(form, "top_level")
+
+    return {
+        "fragment_rules": fragment_rules,
+        "mutating_ops": mutating_ops,
+        "unknown_ops": unknown_ops,
+        "unsupported_syntax": unsupported,
+        "uncertain_goal_refs": uncertain_goals,
+        "read_goals": read_goals,
+        "written_goals": written_goals,
+        "xs_callbacks": xs_callbacks,
+    }
+
+
+def _tokenize_xs(xs_text: str) -> tuple[list[tuple[str, str]], list[str]]:
+    """Single-pass XS lexer handling strings, chars, // and /* */ comments, numbers, and ops."""
+    tokens: list[tuple[str, str]] = []
+    errors: list[str] = []
+    i = 0
+    n = len(xs_text)
+    two_char_ops = frozenset(("==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "%=", "++", "--", "<<", ">>"))
+    single_ops = frozenset("+-*/%<>=!&|^~?:")
+    puncts = frozenset("(){}[];,")
+
+    while i < n:
+        ch = xs_text[i]
+        if ch in " \t\r\n":
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and xs_text[i + 1] == "/":
+            i += 2
+            while i < n and xs_text[i] not in "\r\n":
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and xs_text[i + 1] == "*":
+            i += 2
+            closed = False
+            while i + 1 < n:
+                if xs_text[i] == "*" and xs_text[i + 1] == "/":
+                    i += 2
+                    closed = True
+                    break
+                i += 1
+            if not closed:
+                errors.append("xs_unterminated_block_comment")
+                break
+            continue
+        if ch == '"':
+            i += 1
+            buf: list[str] = []
+            closed = False
+            while i < n:
+                c = xs_text[i]
+                if c == "\\":
+                    if i + 1 >= n:
+                        break
+                    buf.append(xs_text[i + 1])
+                    i += 2
+                    continue
+                if c == '"':
+                    closed = True
+                    i += 1
+                    break
+                buf.append(c)
+                i += 1
+            if not closed:
+                errors.append("xs_unterminated_string")
+                break
+            tokens.append(("STR", "".join(buf)))
+            continue
+        if ch == "'":
+            i += 1
+            closed = False
+            while i < n:
+                c = xs_text[i]
+                if c == "\\":
+                    if i + 1 >= n:
+                        break
+                    i += 2
+                    continue
+                if c == "'":
+                    closed = True
+                    i += 1
+                    break
+                i += 1
+            if not closed:
+                errors.append("xs_unterminated_char")
+                break
+            tokens.append(("CHAR", "'"))
+            continue
+        if ch.isalpha() or ch == "_":
+            start = i
+            while i < n and (xs_text[i].isalnum() or xs_text[i] == "_"):
+                i += 1
+            tokens.append(("IDENT", xs_text[start:i]))
+            continue
+        if ch.isdigit():
+            start = i
+            if ch == "0" and i + 1 < n and xs_text[i + 1] in "xX":
+                i += 2
+                while i < n and xs_text[i] in "0123456789abcdefABCDEF":
+                    i += 1
+                tokens.append(("INT", xs_text[start:i]))
+            else:
+                while i < n and xs_text[i].isdigit():
+                    i += 1
+                if i < n and xs_text[i] == "." and i + 1 < n and xs_text[i + 1].isdigit():
+                    i += 1
+                    while i < n and xs_text[i].isdigit():
+                        i += 1
+                    tokens.append(("FLOAT", xs_text[start:i]))
+                else:
+                    tokens.append(("INT", xs_text[start:i]))
+            continue
+        if i + 1 < n and xs_text[i:i + 2] in two_char_ops:
+            tokens.append(("OP", xs_text[i:i + 2]))
+            i += 2
+            continue
+        if ch in puncts:
+            tokens.append(("PUNCT", ch))
+            i += 1
+            continue
+        if ch in single_ops:
+            tokens.append(("OP", ch))
+            i += 1
+            continue
+        errors.append(f"xs_unsupported_char:{ch}")
+        i += 1
+
+    # Verify balanced (), {}, []
+    delim_stack: list[str] = []
+    match_open = {")": "(", "}": "{", "]": "["}
+    for kind, val in tokens:
+        if kind != "PUNCT":
+            continue
+        if val in "({[":
+            delim_stack.append(val)
+        elif val in ")}]":
+            if not delim_stack or delim_stack[-1] != match_open[val]:
+                errors.append("xs_unbalanced_delimiters")
+                break
+            delim_stack.pop()
+    if delim_stack:
+        errors.append("xs_unbalanced_delimiters")
+    return tokens, errors
+
+
+def _eval_xs_int_expr(
+    expr_tokens: Sequence[tuple[str, str]],
+    var_vals: dict[str, set[int] | None],
+) -> set[int] | None:
+    """Conservatively evaluate a pure integer constant/alias XS expression.
+
+    Returns a bounded non-empty ``set[int]`` of all possible integer values, or ``None``
+    if the expression depends on any dynamic/unknown value or unsupported operator.
+    """
+    if not expr_tokens:
+        return None
+    pos = [0]
+    n = len(expr_tokens)
+
+    def _combine(lhs: set[int] | None, rhs: set[int] | None, op: str) -> set[int] | None:
+        if lhs is None or rhs is None:
+            return None
+        res: set[int] = set()
+        for a in lhs:
+            for b in rhs:
+                if op == "+":
+                    res.add(a + b)
+                elif op == "-":
+                    res.add(a - b)
+                elif op == "*":
+                    res.add(a * b)
+                else:
+                    return None
+                if len(res) > 32:
+                    return None
+        return res if res else None
+
+    def _parse_add() -> set[int] | None:
+        val = _parse_mul()
+        while pos[0] < n and expr_tokens[pos[0]][0] == "OP" and expr_tokens[pos[0]][1] in ("+", "-"):
+            op = expr_tokens[pos[0]][1]
+            pos[0] += 1
+            rhs = _parse_mul()
+            val = _combine(val, rhs, op)
+        return val
+
+    def _parse_mul() -> set[int] | None:
+        val = _parse_unary()
+        while pos[0] < n and expr_tokens[pos[0]][0] == "OP" and expr_tokens[pos[0]][1] == "*":
+            pos[0] += 1
+            rhs = _parse_unary()
+            val = _combine(val, rhs, "*")
+        return val
+
+    def _parse_unary() -> set[int] | None:
+        if pos[0] < n and expr_tokens[pos[0]][0] == "OP" and expr_tokens[pos[0]][1] in ("+", "-"):
+            op = expr_tokens[pos[0]][1]
+            pos[0] += 1
+            inner = _parse_unary()
+            if inner is None:
+                return None
+            return inner if op == "+" else {-v for v in inner}
+        return _parse_primary()
+
+    def _parse_primary() -> set[int] | None:
+        if pos[0] >= n:
+            return None
+        kind, val = expr_tokens[pos[0]]
+        if kind == "INT":
+            pos[0] += 1
+            try:
+                return {int(val, 0)}
+            except ValueError:
+                return None
+        if kind == "IDENT":
+            pos[0] += 1
+            if pos[0] < n and expr_tokens[pos[0]] == ("PUNCT", "("):
+                return None
+            resolved = var_vals.get(val)
+            return set(resolved) if resolved else None
+        if kind == "PUNCT" and val == "(":
+            pos[0] += 1
+            inner = _parse_add()
+            if pos[0] >= n or expr_tokens[pos[0]] != ("PUNCT", ")"):
+                return None
+            pos[0] += 1
+            return inner
+        return None
+
+    result = _parse_add()
+    if pos[0] != n:
+        return None
+    return result
+
+
+def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
+    tokens, tok_errors = _tokenize_xs(xs_text)
+    unsupported: list[str] = list(tok_errors)
+    mutating_ops: set[str] = set()
+    unknown_ops: set[str] = set()
+    uncertain_goals: list[str] = []
+    read_goals: set[int] = set()
+    written_goals: set[int] = set()
+    defined_funcs: set[str] = set()
+    func_decl_name_indices: set[int] = set()
+    var_vals: dict[str, set[int] | None] = {}
+    param_names: set[str] = set()
+
+    def _find_matching(start_idx: int, open_ch: str, close_ch: str) -> int:
+        depth = 0
+        for j in range(start_idx, len(tokens)):
+            if tokens[j] == ("PUNCT", open_ch):
+                depth += 1
+            elif tokens[j] == ("PUNCT", close_ch):
+                depth -= 1
+                if depth == 0:
+                    return j
+        return -1
+
+    def _split_top_level_commas(seq: Sequence[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+        if not seq:
+            return []
+        parts: list[list[tuple[str, str]]] = [[]]
+        depth = 0
+        for tok in seq:
+            if tok[0] == "PUNCT" and tok[1] in "([{":
+                depth += 1
+            elif tok[0] == "PUNCT" and tok[1] in ")]}":
+                depth -= 1
+            elif tok == ("PUNCT", ",") and depth == 0:
+                parts.append([])
+                continue
+            parts[-1].append(tok)
+        return parts
+
+    # Pass 1: detect forbidden keywords (include/rule) and declared function headers + params
+    n = len(tokens)
+    i = 0
+    while i < n:
+        kind, val = tokens[i]
+        if kind == "IDENT" and val == "include":
+            unsupported.append("xs_include_not_allowed")
+        elif kind == "IDENT" and val == "rule":
+            unsupported.append("xs_rule_declaration_not_allowed")
+        if kind == "IDENT" and val in _XS_TYPE_KEYWORDS and i + 2 < n:
+            if tokens[i + 1][0] == "IDENT" and tokens[i + 2] == ("PUNCT", "("):
+                close_p = _find_matching(i + 2, "(", ")")
+                if close_p != -1 and close_p + 1 < n and tokens[close_p + 1] == ("PUNCT", "{"):
+                    fname = tokens[i + 1][1]
+                    defined_funcs.add(fname)
+                    func_decl_name_indices.add(i + 1)
+                    param_parts = _split_top_level_commas(tokens[i + 3:close_p])
+                    for part in param_parts:
+                        # Parameter declaration: [qualifiers] <type> <name> [= default]
+                        p_idx = 0
+                        while p_idx < len(part) and part[p_idx][0] == "IDENT" and part[p_idx][1] in _XS_QUALIFIER_KEYWORDS:
+                            p_idx += 1
+                        if p_idx + 1 < len(part) and part[p_idx][0] == "IDENT" and part[p_idx][1] in _XS_TYPE_KEYWORDS and part[p_idx + 1][0] == "IDENT":
+                            pname = part[p_idx + 1][1]
+                            param_names.add(pname)
+                            var_vals[pname] = None
+        i += 1
+
+    def _merge_var(name: str, new_vals: set[int] | None, *, in_branch: bool) -> None:
+        if name in param_names:
+            var_vals[name] = None
+            return
+        if name not in var_vals:
+            var_vals[name] = None if (in_branch or new_vals is None) else set(new_vals)
+            return
+        old_vals = var_vals[name]
+        if old_vals is None or new_vals is None:
+            var_vals[name] = None
+            return
+        merged = old_vals | new_vals
+        var_vals[name] = merged if len(merged) <= 32 else None
+
+    def _inspect_calls_in_slice(slice_tokens: Sequence[tuple[str, str]], start_offset: int) -> None:
+        j = 0
+        m = len(slice_tokens)
+        while j < m:
+            tok = slice_tokens[j]
+            if (
+                tok[0] == "IDENT"
+                and (start_offset + j) not in func_decl_name_indices
+                and tok[1] not in _XS_CONTROL_KEYWORDS
+                and tok[1] not in _XS_TYPE_KEYWORDS
+                and tok[1] not in _XS_QUALIFIER_KEYWORDS
+                and j + 1 < m
+                and slice_tokens[j + 1] == ("PUNCT", "(")
+            ):
+                # Find matching ')' inside slice_tokens
+                depth = 0
+                close_rel = -1
+                for k in range(j + 1, m):
+                    if slice_tokens[k] == ("PUNCT", "("):
+                        depth += 1
+                    elif slice_tokens[k] == ("PUNCT", ")"):
+                        depth -= 1
+                        if depth == 0:
+                            close_rel = k
+                            break
+                if close_rel == -1:
+                    unsupported.append(f"xs_unclosed_call:{tok[1]}")
+                    break
+                fname = tok[1]
+                arg_tokens = slice_tokens[j + 2:close_rel]
+                args = _split_top_level_commas(arg_tokens)
+                # Inspect nested calls inside arguments first
+                _inspect_calls_in_slice(arg_tokens, start_offset + j + 2)
+
+                if fname == "xsGetGoal":
+                    if len(args) != 1:
+                        unsupported.append("xs_arity_mismatch:xsGetGoal")
+                    else:
+                        gvals = _eval_xs_int_expr(args[0], var_vals)
+                        if gvals is None or not gvals or any(v <= 0 for v in gvals):
+                            expr_repr = "".join(t[1] for t in args[0])
+                            uncertain_goals.append(f"xs_unresolved_goal:xsGetGoal:{expr_repr}")
+                        else:
+                            read_goals.update(gvals)
+                elif fname == "xsSetGoal":
+                    if len(args) != 2:
+                        unsupported.append("xs_arity_mismatch:xsSetGoal")
+                    else:
+                        gvals = _eval_xs_int_expr(args[0], var_vals)
+                        if gvals is None or not gvals or any(v <= 0 for v in gvals):
+                            expr_repr = "".join(t[1] for t in args[0])
+                            uncertain_goals.append(f"xs_unresolved_goal:xsSetGoal:{expr_repr}")
+                        else:
+                            written_goals.update(gvals)
+                elif fname in _READONLY_XS_BUILTINS:
+                    if len(args) != _READONLY_XS_BUILTINS[fname]:
+                        unsupported.append(f"xs_arity_mismatch:{fname}")
+                elif fname in defined_funcs:
+                    pass
+                elif fname in MUTATING_XS_FUNCTIONS:
+                    mutating_ops.add(fname)
+                else:
+                    unknown_ops.add(fname)
+                j = close_rel + 1
+                continue
+            j += 1
+
+    # Pass 2: walk statements in order, tracking variable values, branches/loops, and calls
+    brace_modes: list[str] = []  # "func" | "branch" | "loop"
+    pending_block_mode: str | None = None
+    i = 0
+    while i < n:
+        kind, val = tokens[i]
+        in_branch = any(m in ("branch", "loop") for m in brace_modes)
+        in_loop = any(m == "loop" for m in brace_modes)
+
+        if kind == "PUNCT" and val == "{":
+            brace_modes.append(pending_block_mode or "func")
+            pending_block_mode = None
+            i += 1
+            continue
+        if kind == "PUNCT" and val == "}":
+            if brace_modes:
+                brace_modes.pop()
+            i += 1
+            continue
+        if kind == "PUNCT" and val == ";":
+            i += 1
+            continue
+
+        # Control headers: if (...) / while (...) / for (...) / switch (...) / else
+        if kind == "IDENT" and val in ("if", "while", "for", "switch"):
+            mode = "loop" if val in ("while", "for") else "branch"
+            if i + 1 < n and tokens[i + 1] == ("PUNCT", "("):
+                close_p = _find_matching(i + 1, "(", ")")
+                if close_p != -1:
+                    _inspect_calls_in_slice(tokens[i + 2:close_p], i + 2)
+                    # Mark any loop-header mutated variable as unknown
+                    for k in range(i + 2, close_p):
+                        if tokens[k][0] == "IDENT" and k + 1 < close_p and tokens[k + 1][0] == "OP" and tokens[k + 1][1] in ("=", "+=", "-=", "++", "--"):
+                            var_vals[tokens[k][1]] = None
+                    pending_block_mode = mode
+                    i = close_p + 1
+                    continue
+            i += 1
+            continue
+        if kind == "IDENT" and val == "else":
+            pending_block_mode = "branch"
+            i += 1
+            continue
+
+        # Skip function header (already registered in Pass 1)
+        if kind == "IDENT" and val in _XS_TYPE_KEYWORDS and (i + 1) in func_decl_name_indices:
+            close_p = _find_matching(i + 2, "(", ")")
+            if close_p != -1:
+                pending_block_mode = "func"
+                i = close_p + 1
+                continue
+
+        # Collect one statement up to ';' or '}' or next top-level block boundary
+        stmt_start = i
+        depth = 0
+        while i < n:
+            tk, tv = tokens[i]
+            if tk == "PUNCT" and tv in "([":
+                depth += 1
+            elif tk == "PUNCT" and tv in ")]":
+                depth -= 1
+            elif depth == 0 and tk == "PUNCT" and tv in (";", "{", "}"):
+                break
+            i += 1
+        stmt = tokens[stmt_start:i]
+        if i < n and tokens[i] == ("PUNCT", ";"):
+            i += 1
+        if stmt:
+            eff_in_branch = in_branch or (pending_block_mode in ("branch", "loop"))
+            eff_in_loop = in_loop or (pending_block_mode == "loop")
+            pending_block_mode = None
+        else:
+            continue
+
+        # 1) Variable declaration: [qualifiers...] <type> <name> [= expr] [, <name2> [= expr2] ...]
+        s_idx = 0
+        while s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_QUALIFIER_KEYWORDS:
+            s_idx += 1
+        if s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_TYPE_KEYWORDS:
+            s_idx += 1
+            decls = _split_top_level_commas(stmt[s_idx:])
+            for decl in decls:
+                if not decl or decl[0][0] != "IDENT":
+                    continue
+                vname = decl[0][1]
+                if len(decl) == 1:
+                    _merge_var(vname, None, in_branch=eff_in_branch)
+                elif len(decl) >= 3 and decl[1] == ("OP", "="):
+                    rhs = decl[2:]
+                    _inspect_calls_in_slice(rhs, -len(rhs) - 1)
+                    rhs_vals = _eval_xs_int_expr(rhs, var_vals)
+                    _merge_var(vname, rhs_vals, in_branch=eff_in_branch)
+                else:
+                    _inspect_calls_in_slice(decl[1:], -len(decl) - 1)
+                    _merge_var(vname, None, in_branch=eff_in_branch)
+                    unsupported.append(f"xs_unsupported_declaration:{vname}")
+            continue
+
+        # 2) Assignment statement: <ident> (=|+=|-=|*=|/=|%=) <expr>
+        if len(stmt) >= 3 and stmt[0][0] == "IDENT" and stmt[1][0] == "OP" and stmt[1][1] in ("=", "+=", "-=", "*=", "/=", "%="):
+            vname = stmt[0][1]
+            op = stmt[1][1]
+            rhs = stmt[2:]
+            _inspect_calls_in_slice(rhs, stmt_start + 2)
+            if op == "=":
+                rhs_vals = _eval_xs_int_expr(rhs, var_vals)
+                _merge_var(vname, rhs_vals, in_branch=eff_in_branch)
+            elif eff_in_loop:
+                var_vals[vname] = None
+            else:
+                cur = var_vals.get(vname)
+                rhs_vals = _eval_xs_int_expr(rhs, var_vals)
+                if cur is not None and rhs_vals is not None and op in ("+=", "-=", "*="):
+                    bin_op = op[0]
+                    updated = _eval_xs_int_expr(
+                        [("IDENT", vname), ("OP", bin_op), ("PUNCT", "("), *rhs, ("PUNCT", ")")],
+                        var_vals,
+                    )
+                    _merge_var(vname, updated, in_branch=eff_in_branch)
+                else:
+                    var_vals[vname] = None
+            continue
+
+        # 3) Prefix/postfix increment/decrement: x++ / ++x / x-- / --x
+        if len(stmt) == 2 and (
+            (stmt[0][0] == "IDENT" and stmt[1][0] == "OP" and stmt[1][1] in ("++", "--"))
+            or (stmt[1][0] == "IDENT" and stmt[0][0] == "OP" and stmt[0][1] in ("++", "--"))
+        ):
+            vname = stmt[0][1] if stmt[0][0] == "IDENT" else stmt[1][1]
+            op = stmt[1][1] if stmt[0][0] == "IDENT" else stmt[0][1]
+            cur = var_vals.get(vname)
+            if eff_in_loop or cur is None:
+                var_vals[vname] = None
+            else:
+                delta = 1 if op == "++" else -1
+                _merge_var(vname, {v + delta for v in cur}, in_branch=eff_in_branch)
+            continue
+
+        # 4) General statement: must be return/break/continue or a single well-formed function call
+        _inspect_calls_in_slice(stmt, stmt_start)
+        is_control_stmt = stmt[0][0] == "IDENT" and stmt[0][1] in ("return", "break", "continue")
+        is_call_stmt = False
+        if len(stmt) >= 3 and stmt[0][0] == "IDENT" and stmt[1] == ("PUNCT", "("):
+            call_depth = 0
+            close_idx = -1
+            for s_k in range(1, len(stmt)):
+                if stmt[s_k] == ("PUNCT", "("):
+                    call_depth += 1
+                elif stmt[s_k] == ("PUNCT", ")"):
+                    call_depth -= 1
+                    if call_depth == 0:
+                        close_idx = s_k
+                        break
+            is_call_stmt = close_idx == len(stmt) - 1
+        if not is_control_stmt and not is_call_stmt:
+            unsupported.append(f"xs_unsupported_statement:{stmt[0][1]}")
+
+    return {
+        "defined_funcs": defined_funcs,
+        "mutating_ops": mutating_ops,
+        "unknown_ops": unknown_ops,
+        "unsupported_syntax": unsupported,
+        "uncertain_goal_refs": uncertain_goals,
+        "read_goals": read_goals,
+        "written_goals": written_goals,
+    }
+
+
 def inspect_readonly_per_xs_fragment(
     per_text: str,
     xs_text: str = "",
@@ -462,11 +1602,14 @@ def inspect_readonly_per_xs_fragment(
 ) -> dict[str, Any]:
     """Read-only static audit contract for a candidate shadow PER/XS fragment.
 
-    Never executes PER/XS and never writes or patches any package. Checks:
-    - Strict read-only invariant (zero mutating order/group/SN PER actions).
-    - Rule-count headroom against the 10,000 PER rule ceiling.
-    - Goal bank collisions against occupied production/research ranges.
-    - Explicit declaration that real live execution receipt readback remains unverified.
+    Never executes PER/XS and never writes or patches any package. Uses proper single-pass
+    PER and XS lexers (respecting quotes before comments, nested forms, constant/variable
+    aliases, multi-goal output spans, and strict allowlists):
+    - Rejects any mutating action, unknown op, unsupported syntax, or indirect/unresolved
+      Goal reference (fail-closed).
+    - Checks rule-count headroom against the 10,000 PER rule ceiling.
+    - Detects Goal bank collisions across both PER and XS reads/writes.
+    - Explicitly declares that live execution receipt readback remains unverified.
     """
     _require(isinstance(per_text, str), "per_text must be str")
     _require(isinstance(xs_text, str), "xs_text must be str")
@@ -474,15 +1617,40 @@ def inspect_readonly_per_xs_fragment(
              "invalid base_rule_count")
     ranges = OCCUPIED_GOAL_RANGES if occupied_goal_ranges is None else occupied_goal_ranges
 
-    cleaned_per = _PER_STRING_RE.sub('""', _PER_COMMENT_RE.sub("", per_text))
-    ops = [m.group(1).lower() for m in _PER_OP_RE.finditer(cleaned_per)]
-    fragment_rules = sum(1 for op in ops if op == "defrule")
-    mutating_ops = sorted({op for op in ops if op in MUTATING_PER_ACTIONS})
+    per_info = _analyze_per_fragment(per_text) if per_text.strip() else {
+        "fragment_rules": 0,
+        "mutating_ops": set(),
+        "unknown_ops": set(),
+        "unsupported_syntax": [],
+        "uncertain_goal_refs": [],
+        "read_goals": set(),
+        "written_goals": set(),
+        "xs_callbacks": [],
+    }
+    xs_info = _analyze_xs_fragment(xs_text) if xs_text.strip() else {
+        "defined_funcs": set(),
+        "mutating_ops": set(),
+        "unknown_ops": set(),
+        "unsupported_syntax": [],
+        "uncertain_goal_refs": [],
+        "read_goals": set(),
+        "written_goals": set(),
+    }
 
-    per_goals = {int(m.group(1)) for m in _PER_GOAL_CALL_RE.finditer(cleaned_per)}
-    cleaned_xs = _XS_COMMENT_OR_STRING_RE.sub(" ", xs_text)
-    xs_goals = {int(m.group(1)) for m in _XS_GOAL_CALL_RE.finditer(cleaned_xs)}
-    referenced_goals = sorted(per_goals | xs_goals)
+    unknown_ops_set = set(per_info["unknown_ops"]) | set(xs_info["unknown_ops"])
+    for cb in per_info["xs_callbacks"]:
+        if cb not in xs_info["defined_funcs"]:
+            unknown_ops_set.add(f"xs-script-call:{cb}")
+
+    fragment_rules = per_info["fragment_rules"]
+    mutating_ops = sorted(per_info["mutating_ops"] | xs_info["mutating_ops"])
+    unknown_ops = sorted(unknown_ops_set)
+    unsupported_syntax = sorted(set(per_info["unsupported_syntax"] + xs_info["unsupported_syntax"]))
+    uncertain_goal_refs = sorted(set(per_info["uncertain_goal_refs"] + xs_info["uncertain_goal_refs"]))
+
+    read_goals = sorted(per_info["read_goals"] | xs_info["read_goals"])
+    written_goals = sorted(per_info["written_goals"] | xs_info["written_goals"])
+    referenced_goals = sorted(set(read_goals) | set(written_goals))
 
     collisions: list[dict[str, Any]] = []
     for g in referenced_goals:
@@ -492,8 +1660,17 @@ def inspect_readonly_per_xs_fragment(
 
     total_rules = base_rule_count + fragment_rules
     within_rule_budget = total_rules <= PER_RULE_LIMIT
-    is_read_only = len(mutating_ops) == 0
-    passes_readonly_contract = is_read_only and within_rule_budget and not collisions
+    is_read_only = (
+        len(mutating_ops) == 0
+        and len(unknown_ops) == 0
+        and len(unsupported_syntax) == 0
+    )
+    passes_readonly_contract = (
+        is_read_only
+        and within_rule_budget
+        and not collisions
+        and not uncertain_goal_refs
+    )
 
     return {
         "schema": ADAPTER_SCHEMA_VERSION,
@@ -506,6 +1683,11 @@ def inspect_readonly_per_xs_fragment(
         "within_rule_budget": within_rule_budget,
         "is_read_only": is_read_only,
         "mutating_ops": mutating_ops,
+        "unknown_ops": unknown_ops,
+        "unsupported_syntax": unsupported_syntax,
+        "uncertain_goal_refs": uncertain_goal_refs,
+        "read_goals": read_goals,
+        "written_goals": written_goals,
         "referenced_goals": referenced_goals,
         "goal_collisions": collisions,
         "passes_readonly_contract": passes_readonly_contract,
@@ -869,6 +2051,75 @@ class GroupSlotTrack:
         )
 
 
+def _observed_own_unit_from_dict(data: dict[str, Any]) -> ObservedOwnUnit:
+    _require(isinstance(data, dict), "ObservedOwnUnit must be dict")
+    _require(set(data) == {
+        "unit_id", "kind", "pos", "hp", "max_hp", "finished", "inside",
+        "is_producer", "order_verb", "order_target", "order_point", "order_item", "queue",
+    }, "invalid ObservedOwnUnit keys")
+    pt = data["order_point"]
+    return ObservedOwnUnit(
+        unit_id=data["unit_id"],
+        kind=data["kind"],
+        pos=(data["pos"][0], data["pos"][1]),
+        hp=data["hp"],
+        max_hp=data["max_hp"],
+        finished=data["finished"],
+        inside=data["inside"],
+        is_producer=data["is_producer"],
+        order_verb=data["order_verb"],
+        order_target=data["order_target"],
+        order_point=(pt[0], pt[1]) if pt is not None else None,
+        order_item=data["order_item"],
+        queue=tuple(data["queue"]),
+    )
+
+
+def _observed_contact_from_dict(data: dict[str, Any]) -> ObservedContact:
+    _require(isinstance(data, dict), "ObservedContact must be dict")
+    _require(set(data) == {"contact_id", "owner", "kind", "pos", "finished", "hp"},
+             "invalid ObservedContact keys")
+    return ObservedContact(
+        contact_id=data["contact_id"],
+        owner=data["owner"],
+        kind=data["kind"],
+        pos=(data["pos"][0], data["pos"][1]),
+        finished=data["finished"],
+        hp=data["hp"],
+    )
+
+
+def _seat_observation_from_dict(data: dict[str, Any]) -> SeatObservation:
+    _require(isinstance(data, dict), "SeatObservation must be dict")
+    _require(set(data) == {
+        "match_id", "seat", "tick", "hz", "own_units", "visible_contacts",
+        "memory_contacts", "allies", "stock", "pop", "pop_limit",
+        "active_hazards", "cleared_causes",
+    }, "invalid SeatObservation keys")
+    _require(isinstance(data["own_units"], list), "own_units must be list")
+    _require(isinstance(data["visible_contacts"], list), "visible_contacts must be list")
+    _require(isinstance(data["memory_contacts"], list), "memory_contacts must be list")
+    _require(isinstance(data["allies"], list), "allies must be list")
+    _require(isinstance(data["stock"], list) and len(data["stock"]) == 4, "stock must be 4-list")
+    _require(isinstance(data["active_hazards"], list), "active_hazards must be list")
+    _require(isinstance(data["cleared_causes"], list), "cleared_causes must be list")
+    return SeatObservation(
+        match_id=data["match_id"],
+        seat=data["seat"],
+        tick=data["tick"],
+        hz=data["hz"],
+        own_units=tuple(_observed_own_unit_from_dict(u) for u in data["own_units"]),
+        visible_contacts=tuple(_observed_contact_from_dict(c) for c in data["visible_contacts"]),
+        memory_contacts=tuple(_observed_contact_from_dict(c) for c in data["memory_contacts"]),
+        allies=tuple(data["allies"]),
+        stock=(data["stock"][0], data["stock"][1], data["stock"][2], data["stock"][3]),
+        pop=data["pop"],
+        pop_limit=data["pop_limit"],
+        active_hazards=tuple(data["active_hazards"]),
+        cleared_causes=tuple(data["cleared_causes"]),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ObservedHostFrame:
     """Normalized seat-local observation frame with stable generations and provenance."""
@@ -921,6 +2172,127 @@ class ObservedHostFrame:
             "rotated_group_slots": [list(x) for x in self.rotated_group_slots],
         }
 
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "observation": self.observation.to_dict(),
+            "match_generation": self.match_generation,
+            "time_ms": self.time_ms,
+            "source": self.source.value,
+            "unknown_fields": list(self.unknown_fields),
+            "unit_tracks": [tr.to_dict() for _, tr in sorted(self.unit_tracks.items())],
+            "group_tracks": [tr.to_dict() for _, tr in sorted(self.group_tracks.items())],
+            "unit_sources": {str(k): v.value for k, v in sorted(self.unit_sources.items())},
+            "unit_unknown_fields": {str(k): list(v) for k, v in sorted(self.unit_unknown_fields.items())},
+            "contact_sources": {str(k): v.value for k, v in sorted(self.contact_sources.items())},
+            "contact_unknown_fields": {str(k): list(v) for k, v in sorted(self.contact_unknown_fields.items())},
+            "hazard_units": {k: list(v) for k, v in sorted(self.hazard_units.items())},
+            "newly_retired_units": [list(x) for x in self.newly_retired_units],
+            "rotated_group_slots": [list(x) for x in self.rotated_group_slots],
+            "clock_rollback": self.clock_rollback,
+            "new_match_reset": self.new_match_reset,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ObservedHostFrame:
+        _require(isinstance(data, dict), "ObservedHostFrame must be dict")
+        _require(set(data) == {
+            "observation", "match_generation", "time_ms", "source", "unknown_fields",
+            "unit_tracks", "group_tracks", "unit_sources", "unit_unknown_fields",
+            "contact_sources", "contact_unknown_fields", "hazard_units",
+            "newly_retired_units", "rotated_group_slots", "clock_rollback", "new_match_reset",
+        }, "invalid ObservedHostFrame keys")
+        obs = _seat_observation_from_dict(data["observation"])
+        mg = data["match_generation"]
+        tms = data["time_ms"]
+        _require(_is_int(mg) and mg >= 1, "invalid frame match_generation")
+        _require(_is_int(tms) and tms >= 0, "invalid frame time_ms")
+        src = ObservationSource(data["source"])
+        _require(isinstance(data["unknown_fields"], list), "frame unknown_fields must be list")
+        uf = _norm_str_tuple(data["unknown_fields"])
+        _require(isinstance(data["clock_rollback"], bool), "invalid frame clock_rollback")
+        _require(isinstance(data["new_match_reset"], bool), "invalid frame new_match_reset")
+
+        _require(isinstance(data["unit_tracks"], list), "unit_tracks must be list")
+        unit_tracks: dict[int, UnitIdentityTrack] = {}
+        for item in data["unit_tracks"]:
+            tr = UnitIdentityTrack.from_dict(item)
+            _require(
+                tr.match_id == obs.match_id and tr.seat == obs.seat and tr.match_generation == mg,
+                "frame unit_track identity mismatch",
+            )
+            _require(tr.unit_id not in unit_tracks, "duplicate frame unit_track")
+            unit_tracks[tr.unit_id] = tr
+
+        _require(isinstance(data["group_tracks"], list), "group_tracks must be list")
+        group_tracks: dict[int, GroupSlotTrack] = {}
+        for item in data["group_tracks"]:
+            gtr = GroupSlotTrack.from_dict(item)
+            _require(
+                gtr.match_id == obs.match_id and gtr.seat == obs.seat and gtr.match_generation == mg,
+                "frame group_track identity mismatch",
+            )
+            _require(gtr.group_slot not in group_tracks, "duplicate frame group_track")
+            group_tracks[gtr.group_slot] = gtr
+
+        _require(isinstance(data["unit_sources"], dict), "unit_sources must be dict")
+        unit_sources = {int(k): ObservationSource(v) for k, v in data["unit_sources"].items()}
+        _require(isinstance(data["unit_unknown_fields"], dict), "unit_unknown_fields must be dict")
+        unit_unknown_fields = {
+            int(k): _norm_str_tuple(v) for k, v in data["unit_unknown_fields"].items()
+        }
+        _require(isinstance(data["contact_sources"], dict), "contact_sources must be dict")
+        contact_sources = {int(k): ObservationSource(v) for k, v in data["contact_sources"].items()}
+        _require(isinstance(data["contact_unknown_fields"], dict), "contact_unknown_fields must be dict")
+        contact_unknown_fields = {
+            int(k): _norm_str_tuple(v) for k, v in data["contact_unknown_fields"].items()
+        }
+        _require(isinstance(data["hazard_units"], dict), "hazard_units must be dict")
+        hazard_units = {str(k): _norm_int_tuple(v) for k, v in data["hazard_units"].items()}
+
+        _require(isinstance(data["newly_retired_units"], list), "newly_retired_units must be list")
+        retired: list[tuple[int, int, str]] = []
+        for row in data["newly_retired_units"]:
+            _require(
+                isinstance(row, list) and len(row) == 3
+                and _is_int(row[0]) and row[0] >= 0
+                and _is_int(row[1]) and row[1] >= 1
+                and isinstance(row[2], str),
+                "invalid newly_retired_units entry",
+            )
+            retired.append((row[0], row[1], row[2]))
+
+        _require(isinstance(data["rotated_group_slots"], list), "rotated_group_slots must be list")
+        rotated: list[tuple[int, int, int, str]] = []
+        for row in data["rotated_group_slots"]:
+            _require(
+                isinstance(row, list) and len(row) == 4
+                and _is_int(row[0]) and PER_GROUP_SLOT_MIN <= row[0] <= PER_GROUP_SLOT_MAX
+                and _is_int(row[1]) and row[1] >= 0
+                and _is_int(row[2]) and row[2] >= 0
+                and isinstance(row[3], str),
+                "invalid rotated_group_slots entry",
+            )
+            rotated.append((row[0], row[1], row[2], row[3]))
+
+        return cls(
+            observation=obs,
+            match_generation=mg,
+            time_ms=tms,
+            source=src,
+            unknown_fields=uf,
+            unit_tracks=unit_tracks,
+            group_tracks=group_tracks,
+            unit_sources=unit_sources,
+            unit_unknown_fields=unit_unknown_fields,
+            contact_sources=contact_sources,
+            contact_unknown_fields=contact_unknown_fields,
+            hazard_units=hazard_units,
+            newly_retired_units=tuple(retired),
+            rotated_group_slots=tuple(rotated),
+            clock_rollback=data["clock_rollback"],
+            new_match_reset=data["new_match_reset"],
+        )
+
 
 class IdentityTracker:
     """Tracks monotonic unit and control-group generations for a single seat within a match."""
@@ -952,6 +2324,10 @@ class IdentityTracker:
     @property
     def last_tick(self) -> int | None:
         return self._last_tick
+
+    @property
+    def last_time_ms(self) -> int | None:
+        return self._last_time_ms
 
     @property
     def clock_fault(self) -> bool:
@@ -1284,6 +2660,10 @@ class IdentityTracker:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> IdentityTracker:
         _require(isinstance(data, dict), "IdentityTracker must be dict")
+        _require(set(data) == {
+            "match_id", "seat", "match_generation", "last_tick", "last_time_ms",
+            "clock_fault", "units", "groups",
+        }, "invalid IdentityTracker keys")
         tracker = cls(data["match_id"], data["seat"])
         _require(_is_int(data["match_generation"]) and data["match_generation"] >= 1,
                  "invalid match_generation")
@@ -1292,14 +2672,21 @@ class IdentityTracker:
         lm = data["last_time_ms"]
         _require(lt is None or (_is_int(lt) and lt >= 0), "invalid last_tick")
         _require(lm is None or (_is_int(lm) and lm >= 0), "invalid last_time_ms")
+        _require((lt is None) == (lm is None), "last_tick and last_time_ms presence mismatch")
         _require(isinstance(data["clock_fault"], bool), "invalid clock_fault")
         tracker._last_tick = lt
         tracker._last_time_ms = lm
         tracker._clock_fault = data["clock_fault"]
+        _require(isinstance(data["units"], list), "units must be list")
+        _require(isinstance(data["groups"], list), "groups must be list")
         for item in data["units"]:
             tr = UnitIdentityTrack.from_dict(item)
-            _require(tr.match_id == tracker._match_id and tr.seat == tracker._seat,
-                     "unit track seat/match mismatch")
+            _require(
+                tr.match_id == tracker._match_id
+                and tr.seat == tracker._seat
+                and tr.match_generation == tracker._match_generation,
+                "unit track seat/match/generation mismatch",
+            )
             _require(_is_int(tr.unit_generation) and tr.unit_generation >= 1,
                      "invalid unit_generation in tracker snapshot")
             _require(
@@ -1307,17 +2694,39 @@ class IdentityTracker:
                 and 0 <= tr.first_seen_tick <= tr.last_seen_tick,
                 "invalid unit track tick bounds",
             )
+            _require(tr.unit_id not in tracker._units, "duplicate unit_id in tracker snapshot")
             if tracker._last_tick is not None:
                 _require(tr.last_seen_tick <= tracker._last_tick,
                          "unit track last_seen_tick exceeds tracker last_tick")
+            else:
+                raise ValueError("unit tracks present when tracker last_tick is None")
             if not tr.alive:
                 _require(tr.retired_tick is not None and _is_int(tr.retired_tick),
                          "retired unit track requires retired_tick")
+            if tr.group_slot is not None:
+                _require(
+                    _is_int(tr.group_slot)
+                    and PER_GROUP_SLOT_MIN <= tr.group_slot <= PER_GROUP_SLOT_MAX
+                    and _is_int(tr.group_generation)
+                    and tr.group_generation >= 1,
+                    "invalid unit track group binding",
+                )
+            else:
+                _require(tr.group_generation is None, "unit track group_generation without group_slot")
             tracker._units[tr.unit_id] = tr
         for item in data["groups"]:
             tr = GroupSlotTrack.from_dict(item)
-            _require(tr.match_id == tracker._match_id and tr.seat == tracker._seat,
-                     "group track seat/match mismatch")
+            _require(
+                tr.match_id == tracker._match_id
+                and tr.seat == tracker._seat
+                and tr.match_generation == tracker._match_generation,
+                "group track seat/match/generation mismatch",
+            )
+            _require(
+                _is_int(tr.group_slot)
+                and PER_GROUP_SLOT_MIN <= tr.group_slot <= PER_GROUP_SLOT_MAX,
+                "invalid group_slot in tracker snapshot",
+            )
             _require(_is_int(tr.group_generation) and tr.group_generation >= 1,
                      "invalid group_generation in tracker snapshot")
             _require(
@@ -1325,10 +2734,34 @@ class IdentityTracker:
                 and 0 <= tr.created_tick <= tr.last_seen_tick,
                 "invalid group track tick bounds",
             )
+            _require(tr.group_slot not in tracker._groups, "duplicate group_slot in tracker snapshot")
             if tracker._last_tick is not None:
                 _require(tr.last_seen_tick <= tracker._last_tick,
                          "group track last_seen_tick exceeds tracker last_tick")
+            else:
+                raise ValueError("group tracks present when tracker last_tick is None")
             tracker._groups[tr.group_slot] = tr
+        # Cross-check live unit <-> active group bindings
+        for gtr in tracker._groups.values():
+            if gtr.active:
+                _require(bool(gtr.member_unit_ids), "active group track must have members")
+                for uid in gtr.member_unit_ids:
+                    utr = tracker._units.get(uid)
+                    _require(utr is not None and utr.alive, "active group references missing/dead unit")
+                    _require(
+                        gtr.member_unit_generations.get(uid) == utr.unit_generation,
+                        "active group member_unit_generations mismatch",
+                    )
+        for utr in tracker._units.values():
+            if utr.alive and utr.group_slot is not None:
+                gtr = tracker._groups.get(utr.group_slot)
+                _require(
+                    gtr is not None
+                    and gtr.active
+                    and gtr.group_generation == utr.group_generation
+                    and utr.unit_id in gtr.member_unit_ids,
+                    "live unit group binding disagrees with group track",
+                )
         return tracker
 
 
@@ -1429,10 +2862,14 @@ class PerXsObservationAdapter:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> PerXsObservationAdapter:
         _require(isinstance(data, dict), "PerXsObservationAdapter must be dict")
+        _require(set(data) == {"tracker", "hazard_margin", "prev_hazards"},
+                 "invalid PerXsObservationAdapter keys")
         tracker = IdentityTracker.from_dict(data["tracker"])
         adapter = cls(tracker.match_id, tracker.seat, hazard_margin=data["hazard_margin"])
         adapter._tracker = tracker
-        adapter._prev_hazards = set(data.get("prev_hazards", ()))
+        _require(isinstance(data["prev_hazards"], list), "prev_hazards must be list")
+        _require(all(isinstance(x, str) for x in data["prev_hazards"]), "prev_hazards must be str list")
+        adapter._prev_hazards = set(data["prev_hazards"])
         return adapter
 
 
@@ -1939,13 +3376,19 @@ class HostEventExtractor:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> HostEventExtractor:
         _require(isinstance(data, dict), "HostEventExtractor must be dict")
+        _require(set(data) == {
+            "route_blocked_ticks", "progress_stall_ticks", "move_epsilon", "combat_reach_margin",
+            "seq", "prev_hp", "prev_pos", "prev_unit_gen", "no_move_ticks",
+            "blocked_units", "stalled_units", "prev_hazards", "prev_visible_contact_ids",
+        }, "invalid HostEventExtractor keys")
         ex = cls(
             route_blocked_ticks=data["route_blocked_ticks"],
             progress_stall_ticks=data["progress_stall_ticks"],
             move_epsilon=data["move_epsilon"],
             combat_reach_margin=data["combat_reach_margin"],
         )
-        ex._seq = int(data["seq"])
+        _require(_is_int(data["seq"]) and data["seq"] >= 0, "invalid extractor seq")
+        ex._seq = data["seq"]
         ex._prev_hp = {int(k): float(v) for k, v in data["prev_hp"].items()}
         ex._prev_pos = {int(k): (float(v[0]), float(v[1])) for k, v in data["prev_pos"].items()}
         ex._prev_unit_gen = {int(k): int(v) for k, v in data["prev_unit_gen"].items()}
@@ -2008,10 +3451,65 @@ class TrackedCommand:
         _require(isinstance(self.expected_order, UnitOrderSpec), "invalid expected_order")
         _require(self.expected_order.unit_id == self.unit_id, "order unit_id mismatch")
         if self.group_slot is not None:
-            _require(PER_GROUP_SLOT_MIN <= self.group_slot <= PER_GROUP_SLOT_MAX,
-                     "invalid group_slot")
+            _require(
+                _is_int(self.group_slot)
+                and PER_GROUP_SLOT_MIN <= self.group_slot <= PER_GROUP_SLOT_MAX,
+                "invalid group_slot",
+            )
             _require(_is_int(self.group_generation) and self.group_generation >= 1,
                      "group_slot requires valid group_generation")
+        else:
+            _require(self.group_generation is None, "group_generation requires group_slot")
+        if self.lease_id is not None or self.lease_grant_seq is not None:
+            _require(
+                _is_int(self.lease_id) and self.lease_id > 0
+                and _is_int(self.lease_grant_seq) and self.lease_grant_seq > 0,
+                "lease_id and lease_grant_seq must both be positive ints when set",
+            )
+        _require(_is_int(self.command_seq) and self.command_seq >= 0, "invalid command_seq")
+        if self.action_id is not None:
+            _require(isinstance(self.action_id, str) and bool(self.action_id.strip()),
+                     "invalid action_id")
+        _require(isinstance(self.status, CorrelationStatus), "invalid correlation status")
+        _require(isinstance(self.status_reason, str), "invalid status_reason")
+        if not self.dispatched_to_host:
+            _require(
+                self.status in (CorrelationStatus.PENDING, CorrelationStatus.UNKNOWN),
+                "undispatched command MUST NEVER have proven correlation status",
+            )
+            _require(
+                self.proven_tick is None and self.proven_readback_id is None,
+                "undispatched command MUST NOT carry proven_tick or proven_readback_id",
+            )
+        if self.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.PROVEN_REJECTED):
+            _require(
+                self.dispatched_to_host and self.origin != "shadow_candidate",
+                "only dispatched non-shadow commands may be proven",
+            )
+            _require(
+                _is_int(self.proven_tick) and self.proven_tick > self.sent_tick,
+                "proven command requires strictly post-order proven_tick",
+            )
+            if self.expires_tick is not None:
+                _require(self.proven_tick < self.expires_tick,
+                         "proven_tick cannot be at or after expires_tick")
+            _require(
+                isinstance(self.proven_readback_id, str) and bool(self.proven_readback_id.strip()),
+                "proven command requires proven_readback_id",
+            )
+        elif self.status == CorrelationStatus.PROVEN_RELEASED:
+            raise ValueError("TrackedCommand cannot carry PROVEN_RELEASED status")
+        elif self.status == CorrelationStatus.PENDING:
+            _require(
+                self.proven_tick is None and self.proven_readback_id is None,
+                "pending command cannot carry proven_tick or proven_readback_id",
+            )
+        else:
+            if self.proven_tick is not None:
+                _require(_is_int(self.proven_tick) and self.proven_tick >= 0, "invalid proven_tick")
+            if self.proven_readback_id is not None:
+                _require(isinstance(self.proven_readback_id, str) and bool(self.proven_readback_id.strip()),
+                         "invalid proven_readback_id")
         self.pre_order_queue = tuple(self.pre_order_queue)
 
     def to_dict(self) -> dict[str, Any]:
@@ -2044,6 +3542,14 @@ class TrackedCommand:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> TrackedCommand:
         _require(isinstance(data, dict), "TrackedCommand must be dict")
+        _require(set(data) == {
+            "command_id", "origin", "dispatched_to_host", "match_id", "match_generation",
+            "seat", "sent_tick", "expires_tick", "unit_id", "unit_generation", "lease_kind",
+            "expected_order", "group_slot", "group_generation", "lease_id", "lease_grant_seq",
+            "command_seq", "action_id", "pre_order_queue", "status", "status_reason",
+            "proven_tick", "proven_readback_id",
+        }, "invalid TrackedCommand keys")
+        _require(isinstance(data["pre_order_queue"], list), "pre_order_queue must be list")
         return cls(
             command_id=data["command_id"],
             origin=data["origin"],
@@ -2052,22 +3558,22 @@ class TrackedCommand:
             match_generation=data["match_generation"],
             seat=data["seat"],
             sent_tick=data["sent_tick"],
-            expires_tick=data.get("expires_tick"),
+            expires_tick=data["expires_tick"],
             unit_id=data["unit_id"],
             unit_generation=data["unit_generation"],
             lease_kind=LeaseKind(data["lease_kind"]),
             expected_order=UnitOrderSpec.from_dict(data["expected_order"]),
-            group_slot=data.get("group_slot"),
-            group_generation=data.get("group_generation"),
-            lease_id=data.get("lease_id"),
-            lease_grant_seq=data.get("lease_grant_seq"),
-            command_seq=data.get("command_seq", 0),
-            action_id=data.get("action_id"),
-            pre_order_queue=tuple(data.get("pre_order_queue", ())),
+            group_slot=data["group_slot"],
+            group_generation=data["group_generation"],
+            lease_id=data["lease_id"],
+            lease_grant_seq=data["lease_grant_seq"],
+            command_seq=data["command_seq"],
+            action_id=data["action_id"],
+            pre_order_queue=tuple(data["pre_order_queue"]),
             status=CorrelationStatus(data["status"]),
             status_reason=data["status_reason"],
-            proven_tick=data.get("proven_tick"),
-            proven_readback_id=data.get("proven_readback_id"),
+            proven_tick=data["proven_tick"],
+            proven_readback_id=data["proven_readback_id"],
         )
 
 
@@ -2182,29 +3688,99 @@ class ReadbackCorrelationRecord:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ReadbackCorrelationRecord:
         _require(isinstance(data, dict), "ReadbackCorrelationRecord must be dict")
+        _require(set(data) == {
+            "correlation_id", "match_id", "match_generation", "seat", "tick",
+            "command_id", "command_origin", "readback_id", "source_kind",
+            "unit_id", "unit_generation", "group_slot", "group_generation",
+            "lease_id", "lease_grant_seq", "command_seq", "status", "reason",
+            "emitted_host_receipt", "host_receipt_status", "readback_latency_ticks",
+        }, "invalid ReadbackCorrelationRecord keys")
+        _require(isinstance(data["correlation_id"], str) and bool(data["correlation_id"].strip()),
+                 "invalid correlation_id")
+        _require(isinstance(data["match_id"], str) and bool(data["match_id"].strip()),
+                 "invalid match_id")
+        _require(_is_int(data["match_generation"]) and data["match_generation"] >= 1,
+                 "invalid match_generation")
+        _require(_is_int(data["seat"]) and data["seat"] >= 0, "invalid seat")
+        _require(_is_int(data["tick"]) and data["tick"] >= 0, "invalid tick")
+        _require(_is_int(data["command_seq"]) and data["command_seq"] >= 0, "invalid command_seq")
+        _require(isinstance(data["reason"], str), "invalid reason")
+        _require(isinstance(data["emitted_host_receipt"], bool), "invalid emitted_host_receipt")
+        sk = ReadbackSourceKind(data["source_kind"])
+        st = CorrelationStatus(data["status"])
+        origin = data["command_origin"]
+        if origin is not None:
+            _require(origin in ("base_controller", "shadow_candidate", "external_host_test"),
+                     "invalid command_origin")
+        hrs = data["host_receipt_status"]
+        if data["emitted_host_receipt"]:
+            _require(isinstance(hrs, str) and hrs in {r.value for r in ReceiptStatus},
+                     "emitted_host_receipt requires valid host_receipt_status")
+        else:
+            _require(hrs is None, "host_receipt_status must be None when emitted_host_receipt=False")
+        if origin == "shadow_candidate":
+            _require(
+                st == CorrelationStatus.UNKNOWN and not data["emitted_host_receipt"],
+                "shadow_candidate correlation record must stay UNKNOWN without receipt",
+            )
+        if st == CorrelationStatus.PROVEN_EFFECTIVE:
+            _require(
+                sk == ReadbackSourceKind.REAL_HOST_READBACK and origin != "shadow_candidate",
+                "PROVEN_EFFECTIVE record requires real_host_readback and non-shadow origin",
+            )
         return cls(
             correlation_id=data["correlation_id"],
             match_id=data["match_id"],
             match_generation=data["match_generation"],
             seat=data["seat"],
             tick=data["tick"],
-            command_id=data.get("command_id"),
-            command_origin=data.get("command_origin"),
-            readback_id=data.get("readback_id"),
-            source_kind=ReadbackSourceKind(data["source_kind"]),
-            unit_id=data.get("unit_id"),
-            unit_generation=data.get("unit_generation"),
-            group_slot=data.get("group_slot"),
-            group_generation=data.get("group_generation"),
-            lease_id=data.get("lease_id"),
-            lease_grant_seq=data.get("lease_grant_seq"),
-            command_seq=data.get("command_seq", 0),
-            status=CorrelationStatus(data["status"]),
+            command_id=data["command_id"],
+            command_origin=origin,
+            readback_id=data["readback_id"],
+            source_kind=sk,
+            unit_id=data["unit_id"],
+            unit_generation=data["unit_generation"],
+            group_slot=data["group_slot"],
+            group_generation=data["group_generation"],
+            lease_id=data["lease_id"],
+            lease_grant_seq=data["lease_grant_seq"],
+            command_seq=data["command_seq"],
+            status=st,
             reason=data["reason"],
             emitted_host_receipt=data["emitted_host_receipt"],
-            host_receipt_status=data.get("host_receipt_status"),
-            readback_latency_ticks=data.get("readback_latency_ticks"),
+            host_receipt_status=hrs,
+            readback_latency_ticks=data["readback_latency_ticks"],
         )
+
+
+def _readback_payload_digest(ev: ReadbackEvidence) -> str:
+    """Canonical digest of all semantic fields of a ReadbackEvidence record."""
+    return canonical_digest({
+        "readback_id": ev.readback_id,
+        "source_kind": ev.source_kind.value,
+        "match_id": ev.match_id,
+        "match_generation": ev.match_generation,
+        "seat": ev.seat,
+        "tick": ev.tick,
+        "unit_id": ev.unit_id,
+        "unit_generation": ev.unit_generation,
+        "group_slot": ev.group_slot,
+        "group_generation": ev.group_generation,
+        "command_id": ev.command_id,
+        "lease_id": ev.lease_id,
+        "lease_grant_seq": ev.lease_grant_seq,
+        "command_seq": ev.command_seq,
+        "action_id": ev.action_id,
+        "observed_order": ev.observed_order.to_dict() if ev.observed_order is not None else None,
+        "observed_queue": list(ev.observed_queue) if ev.observed_queue is not None else None,
+        "cancel_refund_confirmed": ev.cancel_refund_confirmed,
+        "explicit_rejection_reason": ev.explicit_rejection_reason,
+        "explicit_release_reason": ev.explicit_release_reason,
+        "unknown_fields": list(ev.unknown_fields),
+    })
+
+
+_CONFLICTED_READBACK_DIGEST = "<CONFLICTED>"
 
 
 def _queue_readback_proves_order(
@@ -2260,8 +3836,10 @@ class ReadbackCorrelator:
     """Strict command-to-readback correlator: proves execution ONLY on real readback evidence.
 
     Never promotes ``COMMAND_ISSUED_ONLY``, ``RULE_FIRED_ONLY``, ``XS_ACK_ONLY``,
-    ``SYNC_SURROGATE_REPLY``, ``MISSING``, or unexecuted ``shadow_candidate`` commands to
-    ``PROVEN_EFFECTIVE``. Anything lacking unambiguous proof resolves to ``UNKNOWN``.
+    ``SYNC_SURROGATE_REPLY``, ``OFFLINE_SIMULATOR_OBSERVATION``, ``DERIVED_SEAT_OBSERVATION``,
+    ``UNKNOWN_SOURCE``, ``MISSING``, unexecuted ``shadow_candidate`` commands, missing
+    required identity fields, same-tick echoes, expired reception windows, or hosts lacking
+    live execution proof capability to ``PROVEN_EFFECTIVE``.
     """
 
     def __init__(
@@ -2271,6 +3849,8 @@ class ReadbackCorrelator:
         *,
         max_readback_delay_ticks: int = 2,
         max_seen_readback_ids: int = 512,
+        host_can_prove_real_execution: bool | None = None,
+        host_profile: str | None = None,
     ) -> None:
         _require(isinstance(match_id, str) and bool(match_id.strip()), "invalid match_id")
         _require(_is_int(seat) and seat >= 0, "invalid seat")
@@ -2278,16 +3858,40 @@ class ReadbackCorrelator:
                  "invalid max_readback_delay_ticks")
         _require(_is_int(max_seen_readback_ids) and max_seen_readback_ids > 0,
                  "invalid max_seen_readback_ids")
+        if host_profile is not None:
+            cap = build_host_capability_report(host_profile)
+            cap_can_prove = bool(cap.live_verified and cap.can_prove_real_execution)
+            if host_can_prove_real_execution is not None:
+                _require(isinstance(host_can_prove_real_execution, bool),
+                         "host_can_prove_real_execution must be bool")
+                _require(
+                    not (host_can_prove_real_execution and not cap_can_prove),
+                    f"host_profile {host_profile!r} cannot prove real execution",
+                )
+            effective_can_prove = cap_can_prove
+        else:
+            if host_can_prove_real_execution is None:
+                effective_can_prove = True
+            else:
+                _require(isinstance(host_can_prove_real_execution, bool),
+                         "host_can_prove_real_execution must be bool")
+                effective_can_prove = host_can_prove_real_execution
+
         self._match_id = match_id
         self._seat = seat
         self._match_generation = 1
         self._max_delay = max_readback_delay_ticks
         self._max_seen = max_seen_readback_ids
+        self._host_profile = host_profile
+        self._host_can_prove_real_execution = effective_can_prove
+        self._last_obs_tick: int | None = None
         self._corr_seq = 0
         self._rcpt_seq = 0
         self._commands: dict[str, TrackedCommand] = {}
         self._seen_readback_ids: list[str] = []
         self._seen_readback_set: set[str] = set()
+        self._seen_readback_digests: dict[str, str] = {}
+        self._seen_readback_cmds: dict[str, str] = {}
 
     @property
     def match_id(self) -> str:
@@ -2301,6 +3905,26 @@ class ReadbackCorrelator:
     def match_generation(self) -> int:
         return self._match_generation
 
+    @property
+    def host_profile(self) -> str | None:
+        return self._host_profile
+
+    @property
+    def host_can_prove_real_execution(self) -> bool:
+        return self._host_can_prove_real_execution
+
+    @property
+    def last_obs_tick(self) -> int | None:
+        return self._last_obs_tick
+
+    @property
+    def max_delay(self) -> int:
+        return self._max_delay
+
+    @property
+    def max_seen(self) -> int:
+        return self._max_seen
+
     def get_command(self, command_id: str) -> TrackedCommand | None:
         return self._commands.get(command_id)
 
@@ -2313,9 +3937,12 @@ class ReadbackCorrelator:
         _require(_is_int(match_generation) and match_generation >= 1, "invalid match_generation")
         self._match_id = new_match_id
         self._match_generation = match_generation
+        self._last_obs_tick = None
         self._commands.clear()
         self._seen_readback_ids.clear()
         self._seen_readback_set.clear()
+        self._seen_readback_digests.clear()
+        self._seen_readback_cmds.clear()
 
     def _next_corr_id(self) -> str:
         self._corr_seq += 1
@@ -2325,12 +3952,24 @@ class ReadbackCorrelator:
         self._rcpt_seq += 1
         return f"hrcpt-{self._seat}-{self._rcpt_seq}"
 
-    def _remember_readback_id(self, readback_id: str) -> None:
-        self._seen_readback_ids.append(readback_id)
-        self._seen_readback_set.add(readback_id)
+    def _remember_readback_id(
+        self,
+        readback_id: str,
+        payload_digest: str,
+        *,
+        command_id: str | None = None,
+    ) -> None:
+        if readback_id not in self._seen_readback_set:
+            self._seen_readback_ids.append(readback_id)
+            self._seen_readback_set.add(readback_id)
+        self._seen_readback_digests[readback_id] = payload_digest
+        if command_id is not None:
+            self._seen_readback_cmds[readback_id] = command_id
         while len(self._seen_readback_ids) > self._max_seen:
             oldest = self._seen_readback_ids.pop(0)
             self._seen_readback_set.discard(oldest)
+            self._seen_readback_digests.pop(oldest, None)
+            self._seen_readback_cmds.pop(oldest, None)
 
     def register_command(self, cmd: TrackedCommand) -> ReadbackCorrelationRecord | None:
         """Register a tracked command.
@@ -2343,10 +3982,17 @@ class ReadbackCorrelator:
         _require(cmd.match_id == self._match_id and cmd.match_generation == self._match_generation,
                  "cross-match command rejected")
         _require(cmd.command_id not in self._commands, f"duplicate command_id {cmd.command_id!r}")
+        if not self._host_can_prove_real_execution:
+            _require(
+                cmd.status in (CorrelationStatus.PENDING, CorrelationStatus.UNKNOWN),
+                "offline host correlator cannot register already-proven command",
+            )
         self._commands[cmd.command_id] = cmd
         if not cmd.dispatched_to_host:
             cmd.status = CorrelationStatus.UNKNOWN
             cmd.status_reason = "shadow_candidate_not_executed_on_host"
+            cmd.proven_tick = None
+            cmd.proven_readback_id = None
             return ReadbackCorrelationRecord(
                 correlation_id=self._next_corr_id(),
                 match_id=self._match_id,
@@ -2409,13 +4055,18 @@ class ReadbackCorrelator:
                 return None, "unknown_command_id"
             return cmd, ""
 
-        # Match by exact lease/command_seq if provided, otherwise by pending dispatched (unit, gen)
+        has_exact_lease_key = (
+            ev.lease_id is not None
+            and ev.lease_grant_seq is not None
+            and ev.command_seq is not None
+        )
         candidates: list[TrackedCommand] = []
         for cmd in self._commands.values():
             if not cmd.dispatched_to_host:
                 continue
-            if not allow_already_decided and cmd.status != CorrelationStatus.PENDING:
-                continue
+            if cmd.status != CorrelationStatus.PENDING:
+                if not (allow_already_decided and has_exact_lease_key):
+                    continue
             if ev.lease_id is not None and cmd.lease_id != ev.lease_id:
                 continue
             if ev.lease_grant_seq is not None and cmd.lease_grant_seq != ev.lease_grant_seq:
@@ -2426,13 +4077,70 @@ class ReadbackCorrelator:
                 continue
             if ev.unit_generation is not None and cmd.unit_generation != ev.unit_generation:
                 continue
-            if cmd.status == CorrelationStatus.PENDING:
-                candidates.append(cmd)
+            candidates.append(cmd)
         if not candidates:
             return None, "no_matching_pending_command"
         if len(candidates) > 1:
             return None, "ambiguous_multi_command_match"
         return candidates[0], ""
+
+    def _check_command_identity(
+        self,
+        ev: ReadbackEvidence,
+        cmd: TrackedCommand,
+        unit_tracks: dict[int, UnitIdentityTrack],
+        group_tracks: dict[int, GroupSlotTrack],
+    ) -> str:
+        """Strictly verify ALL required command correlation fields & live generations."""
+        if ev.unit_id != cmd.unit_id or ev.unit_generation != cmd.unit_generation:
+            return "stale_or_mismatched_unit_generation"
+        if cmd.group_slot is not None:
+            if ev.group_slot != cmd.group_slot or ev.group_generation != cmd.group_generation:
+                return "stale_or_mismatched_group_generation"
+        elif ev.group_slot is not None:
+            return "unexpected_group_slot"
+        if cmd.lease_id is not None:
+            if ev.lease_id is None:
+                return "missing_required_field:lease_id"
+            if ev.lease_id != cmd.lease_id:
+                return "mismatched_lease_id"
+        elif ev.lease_id is not None:
+            return "mismatched_lease_id"
+        if cmd.lease_grant_seq is not None:
+            if ev.lease_grant_seq is None:
+                return "missing_required_field:lease_grant_seq"
+            if ev.lease_grant_seq != cmd.lease_grant_seq:
+                return "mismatched_lease_grant_seq"
+        elif ev.lease_grant_seq is not None:
+            return "mismatched_lease_grant_seq"
+        if cmd.command_seq > 0 or cmd.lease_id is not None:
+            if ev.command_seq is None:
+                return "missing_required_field:command_seq"
+            if ev.command_seq != cmd.command_seq:
+                return "mismatched_command_seq"
+        elif ev.command_seq is not None and ev.command_seq != cmd.command_seq:
+            return "mismatched_command_seq"
+        if cmd.action_id is not None:
+            if ev.action_id is None:
+                return "missing_required_field:action_id"
+            if ev.action_id != cmd.action_id:
+                return "mismatched_action_id"
+        elif ev.action_id is not None:
+            return "mismatched_action_id"
+
+        utr = unit_tracks.get(cmd.unit_id)
+        if utr is None or not utr.alive or utr.unit_generation != cmd.unit_generation:
+            return "unit_retired_or_generation_rotated"
+        if cmd.group_slot is not None:
+            gtr = group_tracks.get(cmd.group_slot)
+            if (
+                gtr is None
+                or not gtr.active
+                or gtr.group_generation != cmd.group_generation
+                or cmd.unit_id not in gtr.member_unit_ids
+            ):
+                return "group_slot_retired_or_reused"
+        return ""
 
     def ingest_evidence(
         self,
@@ -2443,37 +4151,103 @@ class ReadbackCorrelator:
         group_tracks: dict[int, GroupSlotTrack],
     ) -> tuple[tuple[ReadbackCorrelationRecord, ...], tuple[HostReceipt, ...]]:
         """Evaluate explicit readback/non-readback evidence records at ``obs_tick``."""
-        records: list[ReadbackCorrelationRecord] = []
-        receipts: list[HostReceipt] = []
-
-        # Pre-scan same-batch duplicate/conflicting REAL_HOST_READBACK targeting the same command
-        # so that neither conflicting record is allowed to emit ACCEPTED before conflict detection.
-        batch_real_counts: dict[str, int] = {}
-        batch_unique_ids: set[str] = set()
-        for ev in evidence_list:
-            if (
-                isinstance(ev, ReadbackEvidence)
-                and ev.seat == self._seat
-                and ev.match_id == self._match_id
-                and ev.match_generation == self._match_generation
-                and ev.source_kind == ReadbackSourceKind.REAL_HOST_READBACK
-                and not ev.explicit_release_reason
-                and ev.readback_id not in self._seen_readback_set
-                and ev.readback_id not in batch_unique_ids
-            ):
-                batch_unique_ids.add(ev.readback_id)
-                matched_cmd, _ = self._match_command(ev)
-                if matched_cmd is not None and matched_cmd.dispatched_to_host:
-                    batch_real_counts[matched_cmd.command_id] = (
-                        batch_real_counts.get(matched_cmd.command_id, 0) + 1
-                    )
-        conflicting_cmd_ids = {cid for cid, cnt in batch_real_counts.items() if cnt > 1}
-        conflict_receipt_emitted: set[str] = set()
-
+        _require(_is_int(obs_tick) and obs_tick >= 0, "invalid obs_tick")
         for ev in evidence_list:
             _require(isinstance(ev, ReadbackEvidence), "expected ReadbackEvidence")
             _require(ev.seat == self._seat, "cross-seat readback rejected")
 
+        if self._last_obs_tick is not None and obs_tick < self._last_obs_tick:
+            # Fail-closed when reception obs_tick moves backwards relative to prior high-water mark
+            rollback_recs: list[ReadbackCorrelationRecord] = []
+            for ev in evidence_list:
+                rollback_recs.append(ReadbackCorrelationRecord(
+                    correlation_id=self._next_corr_id(),
+                    match_id=ev.match_id,
+                    match_generation=ev.match_generation,
+                    seat=ev.seat,
+                    tick=obs_tick,
+                    command_id=ev.command_id,
+                    command_origin=None,
+                    readback_id=ev.readback_id,
+                    source_kind=ev.source_kind,
+                    unit_id=ev.unit_id,
+                    unit_generation=ev.unit_generation,
+                    group_slot=ev.group_slot,
+                    group_generation=ev.group_generation,
+                    lease_id=ev.lease_id,
+                    lease_grant_seq=ev.lease_grant_seq,
+                    command_seq=ev.command_seq or 0,
+                    status=CorrelationStatus.UNKNOWN,
+                    reason="obs_tick_clock_rollback",
+                    emitted_host_receipt=False,
+                ))
+            return tuple(rollback_recs), ()
+
+        self._last_obs_tick = obs_tick
+
+        records: list[ReadbackCorrelationRecord] = []
+        receipts: list[HostReceipt] = []
+
+        # Pre-scan BEFORE processing any record so conflicting duplicate groups (whether sharing
+        # the same readback_id with divergent payloads OR using distinct readback_ids against the
+        # same command/lease) are detected first and the first item can NEVER prematurely confirm.
+        batch_digests_by_id: dict[str, set[str]] = {}
+        batch_cmds_by_id: dict[str, set[str]] = {}
+        batch_real_ids_by_cmd: dict[str, set[str]] = {}
+        batch_release_digests_by_lease: dict[tuple[int, int], set[str]] = {}
+        ev_digests: list[str] = []
+
+        for ev in evidence_list:
+            dig = _readback_payload_digest(ev)
+            ev_digests.append(dig)
+            if ev.match_id != self._match_id or ev.match_generation != self._match_generation:
+                continue
+            batch_digests_by_id.setdefault(ev.readback_id, set()).add(dig)
+            matched_cmd, _ = self._match_command(ev)
+            if matched_cmd is not None and matched_cmd.dispatched_to_host:
+                batch_cmds_by_id.setdefault(ev.readback_id, set()).add(matched_cmd.command_id)
+            prev_dig = self._seen_readback_digests.get(ev.readback_id)
+            is_exact_prior_replay = prev_dig is not None and prev_dig == dig
+            if (
+                ev.source_kind == ReadbackSourceKind.REAL_HOST_READBACK
+                and not ev.explicit_release_reason
+                and not is_exact_prior_replay
+                and matched_cmd is not None
+                and matched_cmd.dispatched_to_host
+            ):
+                batch_real_ids_by_cmd.setdefault(matched_cmd.command_id, set()).add(ev.readback_id)
+            if (
+                ev.source_kind == ReadbackSourceKind.REAL_HOST_READBACK
+                and ev.explicit_release_reason
+                and ev.lease_id is not None
+                and ev.lease_grant_seq is not None
+                and not is_exact_prior_replay
+            ):
+                batch_release_digests_by_lease.setdefault(
+                    (ev.lease_id, ev.lease_grant_seq), set()
+                ).add(dig)
+
+        conflicting_readback_ids: set[str] = set()
+        for rid, digs in batch_digests_by_id.items():
+            prev_dig = self._seen_readback_digests.get(rid)
+            if len(digs) > 1 or (prev_dig is not None and (prev_dig == _CONFLICTED_READBACK_DIGEST or prev_dig not in digs)):
+                conflicting_readback_ids.add(rid)
+
+        conflicting_cmd_ids: set[str] = {
+            cid for cid, rids in batch_real_ids_by_cmd.items() if len(rids) > 1
+        }
+        for rid in conflicting_readback_ids:
+            conflicting_cmd_ids.update(batch_cmds_by_id.get(rid, ()))
+            prev_cid = self._seen_readback_cmds.get(rid)
+            if prev_cid is not None:
+                conflicting_cmd_ids.add(prev_cid)
+
+        conflicting_release_leases: set[tuple[int, int]] = {
+            lkey for lkey, digs in batch_release_digests_by_lease.items() if len(digs) > 1
+        }
+        conflict_receipt_emitted: set[str] = set()
+
+        for ev, ev_dig in zip(evidence_list, ev_digests):
             if ev.match_id != self._match_id or ev.match_generation != self._match_generation:
                 records.append(ReadbackCorrelationRecord(
                     correlation_id=self._next_corr_id(),
@@ -2498,6 +4272,63 @@ class ReadbackCorrelator:
                 ))
                 continue
 
+            # Rule 0: Conflicting reuse of same readback_id (same-batch or cross-batch) -> NEVER confirm!
+            if ev.readback_id in conflicting_readback_ids:
+                matched_cmd, _ = self._match_command(ev)
+                if matched_cmd is None:
+                    prev_cid = self._seen_readback_cmds.get(ev.readback_id)
+                    if prev_cid is not None:
+                        matched_cmd = self._commands.get(prev_cid)
+                self._remember_readback_id(
+                    ev.readback_id,
+                    _CONFLICTED_READBACK_DIGEST,
+                    command_id=matched_cmd.command_id if matched_cmd is not None else None,
+                )
+                rc: HostReceipt | None = None
+                if matched_cmd is not None and matched_cmd.dispatched_to_host:
+                    was_already_proven = matched_cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
+                    matched_cmd.status = CorrelationStatus.UNKNOWN
+                    matched_cmd.status_reason = "conflicting_duplicate_readback_id"
+                    matched_cmd.proven_tick = None
+                    matched_cmd.proven_readback_id = None
+                    if matched_cmd.command_id not in conflict_receipt_emitted:
+                        conflict_receipt_emitted.add(matched_cmd.command_id)
+                        rc_status = (
+                            ReceiptStatus.REVOKED if was_already_proven else ReceiptStatus.UNKNOWN
+                        )
+                        rc = self._emit_receipt(
+                            matched_cmd,
+                            tick=min(ev.tick, obs_tick),
+                            status=rc_status,
+                            reason="conflicting_duplicate_readback_id",
+                        )
+                        if rc is not None:
+                            receipts.append(rc)
+                records.append(ReadbackCorrelationRecord(
+                    correlation_id=self._next_corr_id(),
+                    match_id=self._match_id,
+                    match_generation=self._match_generation,
+                    seat=self._seat,
+                    tick=obs_tick,
+                    command_id=matched_cmd.command_id if matched_cmd is not None else ev.command_id,
+                    command_origin=matched_cmd.origin if matched_cmd is not None else None,
+                    readback_id=ev.readback_id,
+                    source_kind=ev.source_kind,
+                    unit_id=matched_cmd.unit_id if matched_cmd is not None else ev.unit_id,
+                    unit_generation=matched_cmd.unit_generation if matched_cmd is not None else ev.unit_generation,
+                    group_slot=matched_cmd.group_slot if matched_cmd is not None else ev.group_slot,
+                    group_generation=matched_cmd.group_generation if matched_cmd is not None else ev.group_generation,
+                    lease_id=matched_cmd.lease_id if matched_cmd is not None else ev.lease_id,
+                    lease_grant_seq=matched_cmd.lease_grant_seq if matched_cmd is not None else ev.lease_grant_seq,
+                    command_seq=matched_cmd.command_seq if matched_cmd is not None else (ev.command_seq or 0),
+                    status=CorrelationStatus.UNKNOWN,
+                    reason="conflicting_duplicate_readback_id",
+                    emitted_host_receipt=rc is not None,
+                    host_receipt_status=rc.status.value if rc is not None else None,
+                ))
+                continue
+
+            # Exact idempotent replay of an identical readback payload
             if ev.readback_id in self._seen_readback_set:
                 records.append(ReadbackCorrelationRecord(
                     correlation_id=self._next_corr_id(),
@@ -2521,16 +4352,39 @@ class ReadbackCorrelator:
                     emitted_host_receipt=False,
                 ))
                 continue
-            self._remember_readback_id(ev.readback_id)
+            self._remember_readback_id(ev.readback_id, ev_dig)
 
             # Explicit host release proof (lifecycle receipt, command_seq == 0)
-            if (
-                ev.source_kind == ReadbackSourceKind.REAL_HOST_READBACK
-                and ev.explicit_release_reason
-                and ev.lease_id is not None
-                and ev.lease_grant_seq is not None
-            ):
-                if ev.tick > obs_tick:
+            if ev.explicit_release_reason:
+                rel_err = ""
+                if ev.source_kind != ReadbackSourceKind.REAL_HOST_READBACK:
+                    rel_err = f"unproven_source:{ev.source_kind.value}"
+                elif not self._host_can_prove_real_execution:
+                    rel_err = "host_cannot_prove_real_execution"
+                elif _has_execution_receipt_gap(ev.unknown_fields):
+                    rel_err = "insufficient_readback_evidence:missing_real_execution_receipt_channel"
+                elif ev.lease_id is None or ev.lease_grant_seq is None:
+                    rel_err = "missing_required_field:lease_identity"
+                elif (ev.lease_id, ev.lease_grant_seq) in conflicting_release_leases:
+                    rel_err = "conflicting_release_readback"
+                elif ev.tick > obs_tick:
+                    rel_err = "future_tick_release_readback"
+                else:
+                    if ev.unit_id is not None:
+                        if ev.unit_generation is None:
+                            rel_err = "missing_required_field:unit_generation"
+                        else:
+                            utr = unit_tracks.get(ev.unit_id)
+                            if utr is not None and utr.unit_generation != ev.unit_generation:
+                                rel_err = "stale_generation_release_readback"
+                    if not rel_err and ev.group_slot is not None:
+                        if ev.group_generation is None:
+                            rel_err = "missing_required_field:group_generation"
+                        else:
+                            gtr = group_tracks.get(ev.group_slot)
+                            if gtr is not None and gtr.group_generation != ev.group_generation:
+                                rel_err = "stale_generation_release_readback"
+                if rel_err:
                     records.append(ReadbackCorrelationRecord(
                         correlation_id=self._next_corr_id(),
                         match_id=self._match_id,
@@ -2549,43 +4403,11 @@ class ReadbackCorrelator:
                         lease_grant_seq=ev.lease_grant_seq,
                         command_seq=0,
                         status=CorrelationStatus.UNKNOWN,
-                        reason="future_tick_release_readback",
+                        reason=rel_err,
                         emitted_host_receipt=False,
                     ))
                     continue
-                # Verify unit/group generation if supplied
-                gen_ok = True
-                if ev.unit_id is not None and ev.unit_generation is not None:
-                    utr = unit_tracks.get(ev.unit_id)
-                    if utr is not None and utr.unit_generation != ev.unit_generation:
-                        gen_ok = False
-                if ev.group_slot is not None and ev.group_generation is not None:
-                    gtr = group_tracks.get(ev.group_slot)
-                    if gtr is not None and gtr.group_generation != ev.group_generation:
-                        gen_ok = False
-                if not gen_ok:
-                    records.append(ReadbackCorrelationRecord(
-                        correlation_id=self._next_corr_id(),
-                        match_id=self._match_id,
-                        match_generation=self._match_generation,
-                        seat=self._seat,
-                        tick=obs_tick,
-                        command_id=ev.command_id,
-                        command_origin=None,
-                        readback_id=ev.readback_id,
-                        source_kind=ev.source_kind,
-                        unit_id=ev.unit_id,
-                        unit_generation=ev.unit_generation,
-                        group_slot=ev.group_slot,
-                        group_generation=ev.group_generation,
-                        lease_id=ev.lease_id,
-                        lease_grant_seq=ev.lease_grant_seq,
-                        command_seq=0,
-                        status=CorrelationStatus.UNKNOWN,
-                        reason="stale_generation_release_readback",
-                        emitted_host_receipt=False,
-                    ))
-                    continue
+                assert ev.lease_id is not None and ev.lease_grant_seq is not None
                 rc = HostReceipt(
                     receipt_id=self._next_rcpt_id(),
                     match_id=self._match_id,
@@ -2646,6 +4468,7 @@ class ReadbackCorrelator:
                     emitted_host_receipt=False,
                 ))
                 continue
+            self._seen_readback_cmds[ev.readback_id] = cmd.command_id
 
             # Rule 1: Unexecuted shadow candidate can NEVER be proven effective!
             if not cmd.dispatched_to_host:
@@ -2699,11 +4522,13 @@ class ReadbackCorrelator:
                 continue
 
             # Rule 3: Duplicate / conflicting distinct readback in same batch or for already-decided command -> UNKNOWN!
-            if cmd.command_id in conflicting_cmd_ids or cmd.status != CorrelationStatus.PENDING:
+            if cmd.command_id in conflicting_cmd_ids:
                 was_already_proven = cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
                 cmd.status = CorrelationStatus.UNKNOWN
                 cmd.status_reason = "duplicate_or_conflicting_readback"
-                rc: HostReceipt | None = None
+                cmd.proven_tick = None
+                cmd.proven_readback_id = None
+                rc = None
                 if cmd.command_id not in conflict_receipt_emitted:
                     conflict_receipt_emitted.add(cmd.command_id)
                     rc_status = (
@@ -2741,31 +4566,126 @@ class ReadbackCorrelator:
                 ))
                 continue
 
-            # Rule 4: Exact unit/group/lease/action identity & generation check
-            identity_err = ""
-            if ev.unit_id != cmd.unit_id or ev.unit_generation != cmd.unit_generation:
-                identity_err = "stale_or_mismatched_unit_generation"
-            elif cmd.group_slot is not None and (
-                ev.group_slot != cmd.group_slot or ev.group_generation != cmd.group_generation
-            ):
-                identity_err = "stale_or_mismatched_group_generation"
-            elif ev.lease_id is not None and ev.lease_id != cmd.lease_id:
-                identity_err = "mismatched_lease_id"
-            elif ev.lease_grant_seq is not None and ev.lease_grant_seq != cmd.lease_grant_seq:
-                identity_err = "mismatched_lease_grant_seq"
-            elif ev.command_seq is not None and ev.command_seq != cmd.command_seq:
-                identity_err = "mismatched_command_seq"
-            elif ev.action_id is not None and cmd.action_id is not None and ev.action_id != cmd.action_id:
-                identity_err = "mismatched_action_id"
-            else:
-                utr = unit_tracks.get(cmd.unit_id)
-                if utr is None or not utr.alive or utr.unit_generation != cmd.unit_generation:
-                    identity_err = "unit_retired_or_generation_rotated"
-                elif cmd.group_slot is not None:
-                    gtr = group_tracks.get(cmd.group_slot)
-                    if gtr is None or not gtr.active or gtr.group_generation != cmd.group_generation:
-                        identity_err = "group_slot_retired_or_reused"
+            if cmd.status != CorrelationStatus.PENDING:
+                id_err = self._check_command_identity(ev, cmd, unit_tracks, group_tracks)
+                if id_err:
+                    records.append(ReadbackCorrelationRecord(
+                        correlation_id=self._next_corr_id(),
+                        match_id=self._match_id,
+                        match_generation=self._match_generation,
+                        seat=self._seat,
+                        tick=obs_tick,
+                        command_id=cmd.command_id,
+                        command_origin=cmd.origin,
+                        readback_id=ev.readback_id,
+                        source_kind=ev.source_kind,
+                        unit_id=ev.unit_id,
+                        unit_generation=ev.unit_generation,
+                        group_slot=ev.group_slot,
+                        group_generation=ev.group_generation,
+                        lease_id=cmd.lease_id,
+                        lease_grant_seq=cmd.lease_grant_seq,
+                        command_seq=cmd.command_seq,
+                        status=CorrelationStatus.UNKNOWN,
+                        reason=id_err,
+                        emitted_host_receipt=False,
+                    ))
+                    continue
+                was_already_proven = cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
+                was_already_unknown = cmd.status == CorrelationStatus.UNKNOWN
+                cmd.status = CorrelationStatus.UNKNOWN
+                cmd.status_reason = "duplicate_or_conflicting_readback"
+                cmd.proven_tick = None
+                cmd.proven_readback_id = None
+                rc = None
+                if (was_already_proven or not was_already_unknown) and cmd.command_id not in conflict_receipt_emitted:
+                    conflict_receipt_emitted.add(cmd.command_id)
+                    rc_status = (
+                        ReceiptStatus.REVOKED if was_already_proven else ReceiptStatus.UNKNOWN
+                    )
+                    rc = self._emit_receipt(
+                        cmd,
+                        tick=min(ev.tick, obs_tick),
+                        status=rc_status,
+                        reason="duplicate_or_conflicting_readback",
+                    )
+                    if rc is not None:
+                        receipts.append(rc)
+                records.append(ReadbackCorrelationRecord(
+                    correlation_id=self._next_corr_id(),
+                    match_id=self._match_id,
+                    match_generation=self._match_generation,
+                    seat=self._seat,
+                    tick=obs_tick,
+                    command_id=cmd.command_id,
+                    command_origin=cmd.origin,
+                    readback_id=ev.readback_id,
+                    source_kind=ev.source_kind,
+                    unit_id=cmd.unit_id,
+                    unit_generation=cmd.unit_generation,
+                    group_slot=cmd.group_slot,
+                    group_generation=cmd.group_generation,
+                    lease_id=cmd.lease_id,
+                    lease_grant_seq=cmd.lease_grant_seq,
+                    command_seq=cmd.command_seq,
+                    status=CorrelationStatus.UNKNOWN,
+                    reason="duplicate_or_conflicting_readback",
+                    emitted_host_receipt=rc is not None,
+                    host_receipt_status=rc.status.value if rc is not None else None,
+                ))
+                continue
 
+            # Rule 4: Host execution-proof capability and receipt-channel availability
+            if not self._host_can_prove_real_execution:
+                records.append(ReadbackCorrelationRecord(
+                    correlation_id=self._next_corr_id(),
+                    match_id=self._match_id,
+                    match_generation=self._match_generation,
+                    seat=self._seat,
+                    tick=obs_tick,
+                    command_id=cmd.command_id,
+                    command_origin=cmd.origin,
+                    readback_id=ev.readback_id,
+                    source_kind=ev.source_kind,
+                    unit_id=cmd.unit_id,
+                    unit_generation=cmd.unit_generation,
+                    group_slot=cmd.group_slot,
+                    group_generation=cmd.group_generation,
+                    lease_id=cmd.lease_id,
+                    lease_grant_seq=cmd.lease_grant_seq,
+                    command_seq=cmd.command_seq,
+                    status=CorrelationStatus.UNKNOWN,
+                    reason="host_cannot_prove_real_execution",
+                    emitted_host_receipt=False,
+                ))
+                continue
+
+            if _has_execution_receipt_gap(ev.unknown_fields):
+                records.append(ReadbackCorrelationRecord(
+                    correlation_id=self._next_corr_id(),
+                    match_id=self._match_id,
+                    match_generation=self._match_generation,
+                    seat=self._seat,
+                    tick=obs_tick,
+                    command_id=cmd.command_id,
+                    command_origin=cmd.origin,
+                    readback_id=ev.readback_id,
+                    source_kind=ev.source_kind,
+                    unit_id=cmd.unit_id,
+                    unit_generation=cmd.unit_generation,
+                    group_slot=cmd.group_slot,
+                    group_generation=cmd.group_generation,
+                    lease_id=cmd.lease_id,
+                    lease_grant_seq=cmd.lease_grant_seq,
+                    command_seq=cmd.command_seq,
+                    status=CorrelationStatus.UNKNOWN,
+                    reason="insufficient_readback_evidence:missing_real_execution_receipt_channel",
+                    emitted_host_receipt=False,
+                ))
+                continue
+
+            # Rule 5: Exact unit/group/lease/command_seq/action_id identity & live generation check
+            identity_err = self._check_command_identity(ev, cmd, unit_tracks, group_tracks)
             if identity_err:
                 records.append(ReadbackCorrelationRecord(
                     correlation_id=self._next_corr_id(),
@@ -2790,13 +4710,24 @@ class ReadbackCorrelator:
                 ))
                 continue
 
-            # Rule 5: Valid monotonic time window
-            if (
-                ev.tick < cmd.sent_tick
-                or ev.tick > obs_tick
-                or ev.tick - cmd.sent_tick > self._max_delay
-                or (cmd.expires_tick is not None and ev.tick >= cmd.expires_tick)
-            ):
+            # Rule 6: Strict post-order business time, reception time, delay window & lease expiry
+            time_err = ""
+            if ev.tick == cmd.sent_tick or obs_tick <= cmd.sent_tick:
+                time_err = "same_tick_command_echo_not_proof"
+            elif ev.tick < cmd.sent_tick:
+                time_err = "readback_predates_command"
+            elif ev.tick > obs_tick:
+                time_err = "future_tick_readback"
+            elif cmd.expires_tick is not None and ev.tick >= cmd.expires_tick:
+                time_err = "readback_after_lease_expired"
+            elif cmd.expires_tick is not None and obs_tick >= cmd.expires_tick:
+                time_err = "readback_received_after_lease_expired"
+            elif ev.tick - cmd.sent_tick > self._max_delay:
+                time_err = "readback_out_of_time_window"
+            elif obs_tick - cmd.sent_tick > self._max_delay:
+                time_err = "readback_received_after_delay_window"
+
+            if time_err:
                 records.append(ReadbackCorrelationRecord(
                     correlation_id=self._next_corr_id(),
                     match_id=self._match_id,
@@ -2815,12 +4746,12 @@ class ReadbackCorrelator:
                     lease_grant_seq=cmd.lease_grant_seq,
                     command_seq=cmd.command_seq,
                     status=CorrelationStatus.UNKNOWN,
-                    reason="readback_out_of_time_window",
+                    reason=time_err,
                     emitted_host_receipt=False,
                 ))
                 continue
 
-            # Rule 6: Explicit host rejection readback
+            # Rule 7: Explicit host rejection readback
             if ev.explicit_rejection_reason:
                 cmd.status = CorrelationStatus.PROVEN_REJECTED
                 cmd.status_reason = ev.explicit_rejection_reason
@@ -2857,7 +4788,7 @@ class ReadbackCorrelator:
                 ))
                 continue
 
-            # Rule 7: Required fields must NOT be unknown
+            # Rule 8: Required fields must NOT be unknown
             unknown_set = set(ev.unknown_fields)
             missing_req = ""
             if cmd.lease_kind == LeaseKind.QUEUE:
@@ -2895,7 +4826,7 @@ class ReadbackCorrelator:
                 ))
                 continue
 
-            # Rule 8: Exact post-order state proof
+            # Rule 9: Exact post-order state proof
             proven = False
             proof_reason = ""
             if cmd.lease_kind == LeaseKind.QUEUE:
@@ -2938,7 +4869,7 @@ class ReadbackCorrelator:
                 ))
                 continue
 
-            # All 8 proof gates passed -> PROVEN_EFFECTIVE!
+            # All proof gates passed -> PROVEN_EFFECTIVE!
             cmd.status = CorrelationStatus.PROVEN_EFFECTIVE
             cmd.status_reason = proof_reason
             cmd.proven_tick = ev.tick
@@ -2974,6 +4905,49 @@ class ReadbackCorrelator:
 
         return tuple(records), tuple(receipts)
 
+    def _classify_frame_source(
+        self,
+        frame: ObservedHostFrame,
+        unit_src: ObservationSource,
+        combined_unknown: tuple[str, ...],
+    ) -> tuple[ReadbackSourceKind, str]:
+        """Map passive frame provenance to an honest ReadbackSourceKind without elevation."""
+        offline_sources = (
+            ObservationSource.OFFLINE_SIMULATOR_SURROGATE,
+            ObservationSource.APPROXIMATED_HOST_SERVICE,
+        )
+        if frame.source in offline_sources or unit_src in offline_sources:
+            return (
+                ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                "unproven_source:offline_simulator_observation",
+            )
+        if frame.source == ObservationSource.DERIVED_SEAT_LOCAL or unit_src == ObservationSource.DERIVED_SEAT_LOCAL:
+            return (
+                ReadbackSourceKind.DERIVED_SEAT_OBSERVATION,
+                "unproven_source:derived_seat_observation",
+            )
+        if frame.source != ObservationSource.DIRECT_HOST_READBACK or unit_src != ObservationSource.DIRECT_HOST_READBACK:
+            return (
+                ReadbackSourceKind.UNKNOWN_SOURCE,
+                "unproven_source:unknown_source",
+            )
+        if _has_execution_receipt_gap(combined_unknown):
+            return (
+                ReadbackSourceKind.UNKNOWN_SOURCE,
+                "insufficient_readback_evidence:missing_real_execution_receipt_channel",
+            )
+        if not self._host_can_prove_real_execution:
+            if self._host_profile in ("pinned_sim_command_control", "sim_per_legacy_subset", "sim_per_host_offline"):
+                return (
+                    ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                    "host_cannot_prove_real_execution",
+                )
+            return (
+                ReadbackSourceKind.UNKNOWN_SOURCE,
+                "host_cannot_prove_real_execution",
+            )
+        return ReadbackSourceKind.REAL_HOST_READBACK, ""
+
     def correlate_from_frame(
         self,
         frame: ObservedHostFrame,
@@ -2982,8 +4956,13 @@ class ReadbackCorrelator:
     ) -> tuple[tuple[ReadbackCorrelationRecord, ...], tuple[HostReceipt, ...]]:
         """Attempt passive post-order readback correlation from seat-local ``frame``.
 
-        Only considers pending dispatched commands whose ``sent_tick < frame.observation.tick``
-        (strictly post-step readback, never same-tick command-issue echo!).
+        Strict provenance boundaries:
+        - NEVER elevates offline simulator, approximated, derived, or unknown-source frames
+          or frames declaring missing real PER/XS execution receipts into ``REAL_HOST_READBACK``.
+        - NEVER proves execution on hosts whose capability lacks ``can_prove_real_execution``.
+        - NEVER self-attests ``lease_id``/``lease_grant_seq``/``command_seq``/``action_id`` from
+          the pending ``TrackedCommand`` onto a passive frame observation.
+        - Only considers strictly post-order ticks (``cmd.sent_tick < frame.observation.tick``).
         """
         obs = frame.observation
         pending_by_unit: dict[int, list[TrackedCommand]] = {}
@@ -2997,10 +4976,19 @@ class ReadbackCorrelator:
                 pending_by_unit.setdefault(cmd.unit_id, []).append(cmd)
 
         ev_list: list[ReadbackEvidence] = []
-        ambiguous_records: list[ReadbackCorrelationRecord] = []
-        ambiguous_receipts: list[HostReceipt] = []
+        direct_records: list[ReadbackCorrelationRecord] = []
+        direct_receipts: list[HostReceipt] = []
 
         for uid, cmds in sorted(pending_by_unit.items()):
+            unit_src = frame.unit_sources.get(uid, frame.source)
+            combined_unknown = _norm_str_tuple((
+                *frame.unknown_fields,
+                *frame.unit_unknown_fields.get(uid, ()),
+            ))
+            honest_source, block_reason = self._classify_frame_source(
+                frame, unit_src, combined_unknown
+            )
+
             if len(cmds) > 1:
                 # Multiple pending dispatched commands on same unit -> ambiguous attribution -> UNKNOWN!
                 for cmd in cmds:
@@ -3011,8 +4999,8 @@ class ReadbackCorrelator:
                         reason="ambiguous_multi_command_match",
                     )
                     if rc is not None:
-                        ambiguous_receipts.append(rc)
-                    ambiguous_records.append(ReadbackCorrelationRecord(
+                        direct_receipts.append(rc)
+                    direct_records.append(ReadbackCorrelationRecord(
                         correlation_id=self._next_corr_id(),
                         match_id=self._match_id,
                         match_generation=self._match_generation,
@@ -3021,7 +5009,7 @@ class ReadbackCorrelator:
                         command_id=cmd.command_id,
                         command_origin=cmd.origin,
                         readback_id=None,
-                        source_kind=ReadbackSourceKind.REAL_HOST_READBACK,
+                        source_kind=honest_source,
                         unit_id=cmd.unit_id,
                         unit_generation=cmd.unit_generation,
                         group_slot=cmd.group_slot,
@@ -3041,16 +5029,36 @@ class ReadbackCorrelator:
             utr = frame.unit_tracks.get(uid)
             if u is None or utr is None or not utr.alive:
                 continue
-            unit_src = frame.unit_sources.get(uid, frame.source)
-            if unit_src not in (
-                ObservationSource.DIRECT_HOST_READBACK,
-                ObservationSource.DERIVED_SEAT_LOCAL,
-            ):
+
+            if block_reason:
+                # Record honest simulated/unproven evidence as UNKNOWN; never elevate or emit ACCEPTED.
+                direct_records.append(ReadbackCorrelationRecord(
+                    correlation_id=self._next_corr_id(),
+                    match_id=self._match_id,
+                    match_generation=self._match_generation,
+                    seat=self._seat,
+                    tick=obs.tick,
+                    command_id=cmd.command_id,
+                    command_origin=cmd.origin,
+                    readback_id=f"frame-obs-{self._match_generation}-{obs.tick}-{uid}-{cmd.command_id}",
+                    source_kind=honest_source,
+                    unit_id=uid,
+                    unit_generation=utr.unit_generation,
+                    group_slot=utr.group_slot,
+                    group_generation=utr.group_generation,
+                    lease_id=cmd.lease_id,
+                    lease_grant_seq=cmd.lease_grant_seq,
+                    command_seq=cmd.command_seq,
+                    status=CorrelationStatus.UNKNOWN,
+                    reason=block_reason,
+                    emitted_host_receipt=False,
+                ))
                 continue
-            unknown_f = frame.unit_unknown_fields.get(uid, ())
+
+            # Do NOT fabricate lease_id/lease_grant_seq/command_seq/action_id from cmd onto a passive frame.
             ev_list.append(ReadbackEvidence(
                 readback_id=f"frame-rb-{self._match_generation}-{obs.tick}-{uid}-{cmd.command_id}",
-                source_kind=ReadbackSourceKind.REAL_HOST_READBACK,
+                source_kind=honest_source,
                 match_id=obs.match_id,
                 match_generation=frame.match_generation,
                 seat=obs.seat,
@@ -3060,13 +5068,13 @@ class ReadbackCorrelator:
                 group_slot=utr.group_slot,
                 group_generation=utr.group_generation,
                 command_id=cmd.command_id,
-                lease_id=cmd.lease_id,
-                lease_grant_seq=cmd.lease_grant_seq,
-                command_seq=cmd.command_seq,
-                action_id=cmd.action_id,
+                lease_id=None,
+                lease_grant_seq=None,
+                command_seq=None,
+                action_id=None,
                 observed_order=u.observed_order_spec(),
                 observed_queue=u.queue,
-                unknown_fields=unknown_f,
+                unknown_fields=combined_unknown,
             ))
 
         recs, rcpts = self.ingest_evidence(
@@ -3075,13 +5083,16 @@ class ReadbackCorrelator:
             unit_tracks=frame.unit_tracks,
             group_tracks=frame.group_tracks,
         )
-        return (tuple(ambiguous_records) + recs, tuple(ambiguous_receipts) + rcpts)
+        return (tuple(direct_records) + recs, tuple(direct_receipts) + rcpts)
 
     def expire_timeouts(
         self,
         obs_tick: int,
     ) -> tuple[tuple[ReadbackCorrelationRecord, ...], tuple[HostReceipt, ...]]:
         """Fail-closed any pending dispatched command whose readback window has expired."""
+        _require(_is_int(obs_tick) and obs_tick >= 0, "invalid obs_tick")
+        if self._last_obs_tick is None or obs_tick > self._last_obs_tick:
+            self._last_obs_tick = obs_tick
         records: list[ReadbackCorrelationRecord] = []
         receipts: list[HostReceipt] = []
         for cmd in sorted(self._commands.values(), key=lambda c: c.command_id):
@@ -3093,6 +5104,8 @@ class ReadbackCorrelator:
                 reason = "readback_timeout_missing" if expired_delay else "readback_lease_expired"
                 cmd.status = CorrelationStatus.UNKNOWN
                 cmd.status_reason = reason
+                cmd.proven_tick = None
+                cmd.proven_readback_id = None
                 rc = self._emit_receipt(
                     cmd, tick=obs_tick, status=ReceiptStatus.UNKNOWN, reason=reason
                 )
@@ -3129,24 +5142,77 @@ class ReadbackCorrelator:
             "match_generation": self._match_generation,
             "max_delay": self._max_delay,
             "max_seen": self._max_seen,
+            "host_profile": self._host_profile,
+            "host_can_prove_real_execution": self._host_can_prove_real_execution,
+            "last_obs_tick": self._last_obs_tick,
             "corr_seq": self._corr_seq,
             "rcpt_seq": self._rcpt_seq,
             "commands": [c.to_dict() for _, c in sorted(self._commands.items())],
             "seen_readback_ids": list(self._seen_readback_ids),
+            "seen_readback_digests": {
+                k: v for k, v in sorted(self._seen_readback_digests.items())
+            },
+            "seen_readback_cmds": {
+                k: v for k, v in sorted(self._seen_readback_cmds.items())
+            },
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ReadbackCorrelator:
         _require(isinstance(data, dict), "ReadbackCorrelator must be dict")
+        _require(set(data) == {
+            "match_id", "seat", "match_generation", "max_delay", "max_seen",
+            "host_profile", "host_can_prove_real_execution", "last_obs_tick",
+            "corr_seq", "rcpt_seq", "commands", "seen_readback_ids",
+            "seen_readback_digests", "seen_readback_cmds",
+        }, "invalid ReadbackCorrelator keys")
+        hp = data["host_profile"]
+        _require(hp is None or isinstance(hp, str), "invalid host_profile")
+        hcp = data["host_can_prove_real_execution"]
+        _require(isinstance(hcp, bool), "host_can_prove_real_execution must be bool")
         corr = cls(
             data["match_id"],
             data["seat"],
             max_readback_delay_ticks=data["max_delay"],
             max_seen_readback_ids=data["max_seen"],
+            host_can_prove_real_execution=hcp,
+            host_profile=hp,
         )
-        corr._match_generation = int(data["match_generation"])
-        corr._corr_seq = int(data["corr_seq"])
-        corr._rcpt_seq = int(data["rcpt_seq"])
+        _require(_is_int(data["match_generation"]) and data["match_generation"] >= 1,
+                 "invalid match_generation")
+        _require(_is_int(data["corr_seq"]) and data["corr_seq"] >= 0, "invalid corr_seq")
+        _require(_is_int(data["rcpt_seq"]) and data["rcpt_seq"] >= 0, "invalid rcpt_seq")
+        lot = data["last_obs_tick"]
+        _require(lot is None or (_is_int(lot) and lot >= 0), "invalid last_obs_tick")
+        corr._match_generation = data["match_generation"]
+        corr._corr_seq = data["corr_seq"]
+        corr._rcpt_seq = data["rcpt_seq"]
+        corr._last_obs_tick = lot
+
+        _require(isinstance(data["seen_readback_ids"], list), "seen_readback_ids must be list")
+        seen = list(data["seen_readback_ids"])
+        _require(
+            all(isinstance(x, str) and bool(x.strip()) for x in seen)
+            and len(seen) <= corr._max_seen
+            and len(set(seen)) == len(seen),
+            "invalid seen_readback_ids",
+        )
+        raw_digs = data["seen_readback_digests"]
+        _require(isinstance(raw_digs, dict) and set(raw_digs) == set(seen),
+                 "seen_readback_digests keys must match seen_readback_ids")
+        _require(all(isinstance(v, str) and bool(v.strip()) for v in raw_digs.values()),
+                 "invalid seen_readback_digests values")
+        raw_cmds = data["seen_readback_cmds"]
+        _require(isinstance(raw_cmds, dict) and set(raw_cmds).issubset(set(seen)),
+                 "seen_readback_cmds keys must be subset of seen_readback_ids")
+        _require(all(isinstance(v, str) and bool(v.strip()) for v in raw_cmds.values()),
+                 "invalid seen_readback_cmds values")
+        corr._seen_readback_ids = seen
+        corr._seen_readback_set = set(seen)
+        corr._seen_readback_digests = dict(raw_digs)
+        corr._seen_readback_cmds = dict(raw_cmds)
+
+        _require(isinstance(data["commands"], list), "commands must be list")
         for item in data["commands"]:
             cmd = TrackedCommand.from_dict(item)
             _require(
@@ -3155,16 +5221,35 @@ class ReadbackCorrelator:
                 and cmd.match_generation == corr._match_generation,
                 "tracked command seat/match/generation mismatch",
             )
+            _require(cmd.command_id not in corr._commands, "duplicate command_id in correlator snapshot")
+            if not cmd.dispatched_to_host:
+                _require(
+                    cmd.status == CorrelationStatus.UNKNOWN
+                    and cmd.proven_tick is None
+                    and cmd.proven_readback_id is None,
+                    "undispatched command in correlator snapshot MUST be UNKNOWN without proof",
+                )
+            if not corr._host_can_prove_real_execution:
+                _require(
+                    cmd.status in (CorrelationStatus.PENDING, CorrelationStatus.UNKNOWN),
+                    "offline host correlator snapshot cannot contain proven commands",
+                )
+            if cmd.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.PROVEN_REJECTED):
+                _require(
+                    cmd.proven_tick is not None
+                    and cmd.proven_tick - cmd.sent_tick <= corr._max_delay,
+                    "proven command exceeds max_readback_delay_ticks",
+                )
+                if corr._last_obs_tick is not None:
+                    _require(cmd.proven_tick <= corr._last_obs_tick,
+                             "proven_tick exceeds correlator last_obs_tick")
+                if len(corr._seen_readback_ids) < corr._max_seen:
+                    _require(
+                        cmd.proven_readback_id in corr._seen_readback_set
+                        and corr._seen_readback_digests.get(cmd.proven_readback_id) != _CONFLICTED_READBACK_DIGEST,
+                        "proven_readback_id missing or conflicted in seen_readback_ids",
+                    )
             corr._commands[cmd.command_id] = cmd
-        seen = list(data["seen_readback_ids"])
-        _require(
-            all(isinstance(x, str) and bool(x.strip()) for x in seen)
-            and len(seen) <= corr._max_seen
-            and len(set(seen)) == len(seen),
-            "invalid seen_readback_ids",
-        )
-        corr._seen_readback_ids = seen
-        corr._seen_readback_set = set(seen)
         return corr
 
 
@@ -3205,6 +5290,32 @@ class ObservedBaseOrder:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ObservedBaseOrder:
         _require(isinstance(data, dict), "ObservedBaseOrder must be dict")
+        _require(set(data) == {
+            "base_order_id", "match_id", "match_generation", "seat", "tick",
+            "unit_id", "unit_generation", "group_slot", "group_generation",
+            "order", "lease_kind", "source", "command_id",
+        }, "invalid ObservedBaseOrder keys")
+        _require(isinstance(data["base_order_id"], str) and bool(data["base_order_id"].strip()),
+                 "invalid base_order_id")
+        _require(isinstance(data["match_id"], str) and bool(data["match_id"].strip()),
+                 "invalid match_id")
+        _require(_is_int(data["match_generation"]) and data["match_generation"] >= 1,
+                 "invalid match_generation")
+        _require(_is_int(data["seat"]) and data["seat"] >= 0, "invalid seat")
+        _require(_is_int(data["tick"]) and data["tick"] >= 0, "invalid tick")
+        _require(_is_int(data["unit_id"]) and data["unit_id"] >= 0, "invalid unit_id")
+        _require(_is_int(data["unit_generation"]) and data["unit_generation"] >= 1,
+                 "invalid unit_generation")
+        gs = data["group_slot"]
+        gg = data["group_generation"]
+        if gs is not None:
+            _require(_is_int(gs) and PER_GROUP_SLOT_MIN <= gs <= PER_GROUP_SLOT_MAX,
+                     "invalid group_slot")
+            _require(_is_int(gg) and gg >= 1, "invalid group_generation")
+        else:
+            _require(gg is None, "group_generation without group_slot")
+        _require(isinstance(data["source"], str) and bool(data["source"].strip()), "invalid source")
+        _require(isinstance(data["command_id"], str), "invalid command_id")
         return cls(
             base_order_id=data["base_order_id"],
             match_id=data["match_id"],
@@ -3213,12 +5324,12 @@ class ObservedBaseOrder:
             tick=data["tick"],
             unit_id=data["unit_id"],
             unit_generation=data["unit_generation"],
-            group_slot=data.get("group_slot"),
-            group_generation=data.get("group_generation"),
+            group_slot=gs,
+            group_generation=gg,
             order=UnitOrderSpec.from_dict(data["order"]),
             lease_kind=LeaseKind(data["lease_kind"]),
-            source=data.get("source", "base_controller"),
-            command_id=data.get("command_id", ""),
+            source=data["source"],
+            command_id=data["command_id"],
         )
 
 
@@ -3287,6 +5398,32 @@ class ShadowCandidateRecord:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ShadowCandidateRecord:
         _require(isinstance(data, dict), "ShadowCandidateRecord must be dict")
+        _require(set(data) == {
+            "record_id", "match_id", "match_generation", "seat", "tick", "candidate_kind",
+            "task_id", "goal_id", "lease_id", "grant_seq", "revoke_seq", "command_seq",
+            "unit_ids", "unit_generations", "group_slots", "group_generations",
+            "reason", "executed_on_host", "execution_stage", "control_authority", "detail",
+        }, "invalid ShadowCandidateRecord keys")
+        _require(isinstance(data["record_id"], str) and bool(data["record_id"].strip()),
+                 "invalid record_id")
+        _require(isinstance(data["match_id"], str) and bool(data["match_id"].strip()),
+                 "invalid match_id")
+        _require(_is_int(data["match_generation"]) and data["match_generation"] >= 1,
+                 "invalid match_generation")
+        _require(_is_int(data["seat"]) and data["seat"] >= 0, "invalid seat")
+        _require(_is_int(data["tick"]) and data["tick"] >= 0, "invalid tick")
+        _require(
+            data["candidate_kind"] in (
+                "order_proposal", "lease_directive", "base_yield", "proposal_denied", "transition"
+            ),
+            "invalid candidate_kind",
+        )
+        _require(_is_int(data["command_seq"]) and data["command_seq"] >= 0, "invalid command_seq")
+        _require(isinstance(data["unit_ids"], list), "unit_ids must be list")
+        _require(isinstance(data["unit_generations"], dict), "unit_generations must be dict")
+        _require(isinstance(data["group_slots"], list), "group_slots must be list")
+        _require(isinstance(data["group_generations"], dict), "group_generations must be dict")
+        _require(isinstance(data["detail"], dict), "detail must be dict")
         return cls(
             record_id=data["record_id"],
             match_id=data["match_id"],
@@ -3294,21 +5431,21 @@ class ShadowCandidateRecord:
             seat=data["seat"],
             tick=data["tick"],
             candidate_kind=data["candidate_kind"],
-            task_id=data.get("task_id"),
-            goal_id=data.get("goal_id"),
-            lease_id=data.get("lease_id"),
-            grant_seq=data.get("grant_seq"),
-            revoke_seq=data.get("revoke_seq"),
-            command_seq=data.get("command_seq", 0),
-            unit_ids=tuple(data.get("unit_ids", ())),
-            unit_generations={int(k): int(v) for k, v in data.get("unit_generations", {}).items()},
-            group_slots=tuple(data.get("group_slots", ())),
-            group_generations={int(k): int(v) for k, v in data.get("group_generations", {}).items()},
-            reason=data.get("reason", ""),
+            task_id=data["task_id"],
+            goal_id=data["goal_id"],
+            lease_id=data["lease_id"],
+            grant_seq=data["grant_seq"],
+            revoke_seq=data["revoke_seq"],
+            command_seq=data["command_seq"],
+            unit_ids=tuple(data["unit_ids"]),
+            unit_generations={int(k): int(v) for k, v in data["unit_generations"].items()},
+            group_slots=tuple(data["group_slots"]),
+            group_generations={int(k): int(v) for k, v in data["group_generations"].items()},
+            reason=data["reason"],
             executed_on_host=data["executed_on_host"],
             execution_stage=data["execution_stage"],
             control_authority=data["control_authority"],
-            detail=dict(data.get("detail", {})),
+            detail=dict(data["detail"]),
         )
 
 
@@ -3324,6 +5461,10 @@ class ShadowJournal:
         self.base_actual_orders: list[dict[str, Any]] = []
         self.shadow_candidates: list[dict[str, Any]] = []
         self.readback_correlations: list[dict[str, Any]] = []
+
+    @property
+    def max_entries(self) -> int:
+        return self._max_entries
 
     def _append(self, bucket: list[dict[str, Any]], row: dict[str, Any]) -> None:
         bucket.append(row)
@@ -3470,12 +5611,46 @@ class ShadowJournal:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ShadowJournal:
         _require(isinstance(data, dict), "ShadowJournal must be dict")
+        _require(set(data) == {
+            "max_entries", "observations", "events", "base_actual_orders",
+            "shadow_candidates", "readback_correlations",
+        }, "invalid ShadowJournal keys")
         j = cls(max_entries_per_stream=data["max_entries"])
         for key in ("observations", "events", "base_actual_orders",
                     "shadow_candidates", "readback_correlations"):
             rows = data[key]
             _require(isinstance(rows, list), f"journal.{key} must be list")
+            _require(len(rows) <= j._max_entries, f"journal.{key} exceeds max_entries")
             setattr(j, key, list(rows))
+        for row in j.observations:
+            _require(isinstance(row, dict), "journal observation row must be dict")
+            _require(isinstance(row.get("match_id"), str) and bool(row["match_id"].strip()),
+                     "invalid observation match_id")
+            _require(_is_int(row.get("match_generation")) and row["match_generation"] >= 1,
+                     "invalid observation match_generation")
+            _require(_is_int(row.get("seat")) and row["seat"] >= 0, "invalid observation seat")
+            _require(_is_int(row.get("tick")) and row["tick"] >= 0, "invalid observation tick")
+            _require(_is_int(row.get("time_ms")) and row["time_ms"] >= 0, "invalid observation time_ms")
+            ObservationSource(row["source"])
+            _require(isinstance(row.get("clock_rollback"), bool), "invalid observation clock_rollback")
+        for row in j.events:
+            _require(isinstance(row, dict), "journal event row must be dict")
+            _require(isinstance(row.get("event_id"), str) and bool(row["event_id"].strip()),
+                     "invalid event_id")
+            _require(isinstance(row.get("match_id"), str) and bool(row["match_id"].strip()),
+                     "invalid event match_id")
+            _require(_is_int(row.get("match_generation")) and row["match_generation"] >= 1,
+                     "invalid event match_generation")
+            _require(_is_int(row.get("seat")) and row["seat"] >= 0, "invalid event seat")
+            _require(_is_int(row.get("tick")) and row["tick"] >= 0, "invalid event tick")
+            EventKind(row["kind"])
+            ObservationSource(row["source"])
+        for row in j.base_actual_orders:
+            ObservedBaseOrder.from_dict(row)
+        for row in j.shadow_candidates:
+            ShadowCandidateRecord.from_dict(row)
+        for row in j.readback_correlations:
+            ReadbackCorrelationRecord.from_dict(row)
         j.verify_separation_invariants()
         return j
 
@@ -3530,6 +5705,7 @@ class ShadowBypassSession:
             match_id,
             seat,
             max_readback_delay_ticks=max_readback_delay_ticks,
+            host_profile=host_profile,
         )
         self._machine = TaskStateMachine(
             match_id,
@@ -3622,6 +5798,7 @@ class ShadowBypassSession:
     def recover_clock(self, tick: int, *, time_ms: int | None = None) -> None:
         self._obs_adapter.recover_clock(tick, time_ms=time_ms)
         self._machine.recover_clock(tick)
+        self._last_frame = None
 
     def _log_proposal_outcome(
         self,
@@ -3752,7 +5929,10 @@ class ShadowBypassSession:
         so it is permanently logged as ``UNKNOWN`` (``shadow_candidate_not_executed_on_host``)
         and NEVER falsely promoted to ``PROVEN_EFFECTIVE``.
         """
-        outcome = self._machine.propose_task(request, frame.observation)
+        if self._obs_adapter.tracker.clock_fault and not self._machine.clock_fault:
+            outcome = ProposalOutcome(accepted=False, reason="clock_rollback_fault")
+        else:
+            outcome = self._machine.propose_task(request, frame.observation)
         self._log_proposal_outcome(
             outcome,
             tick=frame.observation.tick,
@@ -3807,8 +5987,8 @@ class ShadowBypassSession:
         Does NOT execute anything on the host and does NOT mark the order effective immediately.
         The base orders are logged separately in ``base_actual_orders`` and correlated strictly
         against subsequent post-step real host readbacks before ``TaskStateMachine`` can enter
-        ``EXECUTING``. Any subsequent shadow ``ADJUST``/``RESUME`` proposals emitted by the
-        state machine remain unexecuted shadow candidates (``executed_on_host=False``).
+        ``EXECUTING``. On offline/unverified host profiles where real execution proof is
+        unavailable, correlation remains ``UNKNOWN`` and T0 tasks never falsely enter ``EXECUTING``.
         """
         _require(request.candidate is not None, "observed base task requires candidate matching base_orders")
         base_map = {o.unit_id: o for o in base_orders}
@@ -3817,7 +5997,10 @@ class ShadowBypassSession:
                 o.unit_id in base_map and _orders_match(o, base_map[o.unit_id]),
                 "observed base task orders must exactly match actually dispatched base_orders",
             )
-        outcome = self._machine.propose_task(request, frame.observation)
+        if self._obs_adapter.tracker.clock_fault and not self._machine.clock_fault:
+            outcome = ProposalOutcome(accepted=False, reason="clock_rollback_fault")
+        else:
+            outcome = self._machine.propose_task(request, frame.observation)
         self._log_proposal_outcome(
             outcome,
             tick=frame.observation.tick,
@@ -4214,6 +6397,7 @@ class ShadowBypassSession:
             "correlator": self._correlator.to_dict(),
             "machine": self._machine.to_dict(),
             "journal": self._journal.to_dict(),
+            "last_frame": self._last_frame.to_dict() if self._last_frame is not None else None,
             "cand_seq": self._cand_seq,
             "base_order_seq": self._base_order_seq,
             "cmd_seq": self._cmd_seq,
@@ -4248,17 +6432,194 @@ class ShadowBypassSession:
             _require(isinstance(data["sha256"], str) and canonical_digest(body) == data["sha256"],
                      "shadow session snapshot digest mismatch")
 
+            host_profile = body["host_profile"]
+            _require(isinstance(host_profile, str), "invalid host_profile")
+            capability = build_host_capability_report(host_profile)
+            expected_can_prove = bool(capability.live_verified and capability.can_prove_real_execution)
+
             obs_adapter = PerXsObservationAdapter.from_dict(body["obs_adapter"])
             event_extractor = HostEventExtractor.from_dict(body["event_extractor"])
             correlator = ReadbackCorrelator.from_dict(body["correlator"])
             machine = TaskStateMachine.from_dict(body["machine"], evaluator=evaluator)
             journal = ShadowJournal.from_dict(body["journal"])
+            raw_last_frame = body["last_frame"]
+            last_frame = (
+                ObservedHostFrame.from_dict(raw_last_frame)
+                if raw_last_frame is not None
+                else None
+            )
 
-            # Cross-component & seat-isolation consistency checks (fail-closed!)
+            tracker = obs_adapter.tracker
+
+            # 1. Host profile & capability alignment
             _require(
-                obs_adapter.tracker.seat == machine.seat == correlator.seat,
+                correlator.host_profile == host_profile,
+                "correlator host_profile disagrees with session host_profile",
+            )
+            _require(
+                correlator.host_can_prove_real_execution == expected_can_prove,
+                "correlator execution-proof capability disagrees with host_profile capability",
+            )
+
+            # 2. Seat / match / match_generation / clock / time alignment across all components
+            _require(
+                tracker.seat == machine.seat == correlator.seat,
                 "cross-seat inconsistency in shadow snapshot",
             )
+            _require(
+                tracker.match_id == machine.match_id == correlator.match_id,
+                "cross-match inconsistency in shadow snapshot",
+            )
+            _require(
+                tracker.match_generation == machine.match_generation == correlator.match_generation,
+                "match_generation inconsistency in shadow snapshot",
+            )
+            _require(
+                tracker.last_tick == machine.last_tick,
+                "tracker and machine last_tick misalignment in shadow snapshot",
+            )
+            if machine.clock_fault:
+                _require(tracker.clock_fault, "clock_fault inconsistency in shadow snapshot")
+            elif tracker.clock_fault:
+                _require(
+                    last_frame is not None
+                    and last_frame.clock_rollback
+                    and tracker.last_time_ms is not None
+                    and last_frame.time_ms < tracker.last_time_ms,
+                    "clock_fault inconsistency in shadow snapshot",
+                )
+
+            # 3. Current observation (last_frame) completeness & cross-component consistency
+            cur_match_non_rb_obs = [
+                row for row in journal.observations
+                if row["match_id"] == machine.match_id
+                and row["match_generation"] == machine.match_generation
+                and not row["clock_rollback"]
+            ]
+            if last_frame is None:
+                _require(
+                    tracker.last_tick is None
+                    or all(row["tick"] != tracker.last_tick for row in cur_match_non_rb_obs),
+                    "missing last_frame for observed shadow session tick",
+                )
+            else:
+                _require(
+                    last_frame.observation.seat == machine.seat
+                    and last_frame.observation.match_id == machine.match_id
+                    and last_frame.match_generation == machine.match_generation,
+                    "last_frame seat/match/generation mismatch",
+                )
+                _require(
+                    last_frame.clock_rollback == tracker.clock_fault,
+                    "last_frame clock_rollback disagrees with tracker clock_fault",
+                )
+                _require(
+                    last_frame.unit_tracks == tracker.all_unit_tracks()
+                    and last_frame.group_tracks == tracker.all_group_tracks(),
+                    "last_frame identity tracks disagree with tracker",
+                )
+                if not last_frame.clock_rollback:
+                    _require(
+                        tracker.last_tick == last_frame.observation.tick
+                        and tracker.last_time_ms == last_frame.time_ms,
+                        "last_frame tick/time_ms disagrees with tracker",
+                    )
+                else:
+                    _require(tracker.last_tick is not None, "rollback last_frame requires tracker last_tick")
+                if journal.observations:
+                    _require(
+                        journal.observations[-1] == last_frame.summary_dict(),
+                        "last_frame summary disagrees with latest journal observation",
+                    )
+
+            if tracker.last_tick is not None:
+                if correlator.last_obs_tick is not None:
+                    _require(
+                        correlator.last_obs_tick <= tracker.last_tick,
+                        "correlator last_obs_tick exceeds session last_tick",
+                    )
+
+            # 4. Offline capability vs T0 task/action confirmation consistency
+            if not expected_can_prove:
+                confirmed_states = frozenset((
+                    TaskState.EXECUTING,
+                    TaskState.ADJUSTING,
+                    TaskState.INTERRUPTED,
+                    TaskState.PAUSED,
+                    TaskState.RESUMING,
+                    TaskState.COMPLETED,
+                ))
+                for task in machine.tasks().values():
+                    _require(
+                        task.state not in confirmed_states,
+                        "offline unverified session snapshot cannot contain host-confirmed executing task",
+                    )
+                    if task.current_action is not None:
+                        _require(
+                            task.current_action.status != ActionStatus.CONFIRMED,
+                            "offline unverified session snapshot cannot contain confirmed action",
+                        )
+
+            # 5. Correlator <-> Tracker <-> Machine (leases/tasks/actions) consistency
+            all_cmds = correlator.commands()
+            all_utr = tracker.all_unit_tracks()
+            for cmd in all_cmds.values():
+                if tracker.last_tick is not None:
+                    _require(cmd.sent_tick <= tracker.last_tick,
+                             "tracked command sent_tick exceeds session last_tick")
+                    if cmd.proven_tick is not None:
+                        _require(cmd.proven_tick <= tracker.last_tick,
+                                 "tracked command proven_tick exceeds session last_tick")
+                if cmd.unit_id in all_utr:
+                    _require(
+                        cmd.unit_generation <= all_utr[cmd.unit_id].unit_generation,
+                        "tracked command unit_generation exceeds tracker generation",
+                    )
+                if not cmd.dispatched_to_host:
+                    _require(
+                        cmd.status == CorrelationStatus.UNKNOWN
+                        and cmd.proven_tick is None
+                        and cmd.proven_readback_id is None,
+                        "undispatched command must remain UNKNOWN without proof",
+                    )
+                if cmd.lease_id is not None:
+                    lease = machine.get_lease(cmd.lease_id)
+                    _require(lease is not None, "tracked command references missing machine lease")
+                    _require(
+                        lease.seat == machine.seat
+                        and lease.match_id == machine.match_id
+                        and lease.grant_seq == cmd.lease_grant_seq
+                        and lease.kind == cmd.lease_kind,
+                        "tracked command lease identity/kind mismatch with machine lease",
+                    )
+                    _require(
+                        cmd.unit_id in lease.unit_ids,
+                        "tracked command unit_id not owned by machine lease",
+                    )
+                    _require(
+                        cmd.sent_tick >= lease.granted_tick,
+                        "tracked command sent_tick predates lease granted_tick",
+                    )
+                    if cmd.expires_tick is not None:
+                        _require(
+                            cmd.expires_tick == lease.expires_tick,
+                            "tracked command expires_tick disagrees with machine lease",
+                        )
+                    if cmd.command_seq > 0:
+                        _require(
+                            cmd.command_seq <= lease.last_command_seq,
+                            "tracked command_seq exceeds machine lease last_command_seq",
+                        )
+                    if not cmd.dispatched_to_host and cmd.action_id is not None:
+                        bound_task = machine.get_task(lease.task_id) if lease.task_id is not None else None
+                        if bound_task is not None and bound_task.current_action is not None:
+                            if bound_task.current_action.action_id == cmd.action_id:
+                                _require(
+                                    bound_task.current_action.status != ActionStatus.CONFIRMED,
+                                    "undispatched shadow candidate action cannot be CONFIRMED in machine",
+                                )
+
+            # 6. Journal <-> Machine <-> Correlator cross-component consistency
             for stream_name in (
                 "observations",
                 "events",
@@ -4271,35 +6632,160 @@ class ShadowBypassSession:
                         isinstance(row, dict) and row.get("seat") == machine.seat,
                         f"cross-seat journal entry in {stream_name}",
                     )
-            _require(
-                obs_adapter.tracker.match_id == machine.match_id == correlator.match_id,
-                "cross-match inconsistency in shadow snapshot",
-            )
-            _require(
-                obs_adapter.tracker.match_generation == machine.match_generation == correlator.match_generation,
-                "match_generation inconsistency in shadow snapshot",
-            )
-            _require(
-                obs_adapter.tracker.clock_fault == machine.clock_fault,
-                "clock_fault inconsistency in shadow snapshot",
-            )
+                    _require(
+                        _is_int(row.get("match_generation"))
+                        and 1 <= row["match_generation"] <= machine.match_generation,
+                        f"out-of-range match_generation in journal.{stream_name}",
+                    )
+                    if (
+                        row.get("match_id") == machine.match_id
+                        and row.get("match_generation") == machine.match_generation
+                        and tracker.last_tick is not None
+                        and not tracker.clock_fault
+                    ):
+                        _require(
+                            _is_int(row.get("tick")) and row["tick"] <= tracker.last_tick,
+                            f"future tick in journal.{stream_name}",
+                        )
+
+            for row in journal.shadow_candidates:
+                if (
+                    row["match_id"] == machine.match_id
+                    and row["match_generation"] == machine.match_generation
+                ):
+                    lid = row.get("lease_id")
+                    if lid is not None:
+                        lease = machine.get_lease(lid)
+                        _require(lease is not None, "shadow candidate references unknown lease")
+                        if row.get("grant_seq") is not None:
+                            _require(lease.grant_seq == row["grant_seq"],
+                                     "shadow candidate lease grant_seq mismatch")
+                    tid = row.get("task_id")
+                    if tid is not None:
+                        _require(machine.get_task(tid) is not None,
+                                 "shadow candidate references unknown task")
+
+            for row in journal.base_actual_orders:
+                if (
+                    row["match_id"] == machine.match_id
+                    and row["match_generation"] == machine.match_generation
+                    and row.get("command_id")
+                ):
+                    cmd = all_cmds.get(row["command_id"])
+                    _require(cmd is not None, "journal base_actual_order missing from correlator")
+                    _require(
+                        cmd.dispatched_to_host
+                        and cmd.origin != "shadow_candidate"
+                        and cmd.unit_id == row["unit_id"]
+                        and cmd.unit_generation == row["unit_generation"]
+                        and cmd.sent_tick == row["tick"],
+                        "journal base_actual_order disagrees with correlator command",
+                    )
+
+            corr_rows_by_cmd: dict[str, list[dict[str, Any]]] = {}
+            for row in journal.readback_correlations:
+                if not expected_can_prove:
+                    _require(
+                        row["status"] not in (
+                            CorrelationStatus.PROVEN_EFFECTIVE.value,
+                            CorrelationStatus.PROVEN_REJECTED.value,
+                            CorrelationStatus.PROVEN_RELEASED.value,
+                        ),
+                        "offline session journal cannot contain proven correlation status",
+                    )
+                    _require(
+                        row.get("host_receipt_status") not in (
+                            ReceiptStatus.ACCEPTED.value,
+                            ReceiptStatus.REJECTED.value,
+                            ReceiptStatus.RELEASED.value,
+                        ),
+                        "offline session journal cannot contain proven host receipt status",
+                    )
+                if (
+                    row["match_id"] == machine.match_id
+                    and row["match_generation"] == machine.match_generation
+                ):
+                    cid = row.get("command_id")
+                    if cid is not None and row.get("command_origin") is not None:
+                        _require(
+                            cid in all_cmds,
+                            "journal correlation references command missing from correlator",
+                        )
+                    if cid is not None and cid in all_cmds:
+                        cmd = all_cmds[cid]
+                        corr_rows_by_cmd.setdefault(cid, []).append(row)
+                        if row.get("command_origin") is not None:
+                            _require(row["command_origin"] == cmd.origin,
+                                     "journal correlation command_origin disagrees with correlator")
+                        if not cmd.dispatched_to_host:
+                            _require(
+                                row["status"] == CorrelationStatus.UNKNOWN.value
+                                and row["emitted_host_receipt"] is False,
+                                "journal correlation for undispatched command must be UNKNOWN",
+                            )
+                        if row["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value:
+                            _require(
+                                cmd.dispatched_to_host
+                                and cmd.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.UNKNOWN),
+                                "journal PROVEN_EFFECTIVE disagrees with correlator command state",
+                            )
+                        if row.get("lease_id") is not None and cmd.lease_id is not None:
+                            _require(
+                                row["lease_id"] == cmd.lease_id
+                                and row.get("lease_grant_seq") == cmd.lease_grant_seq,
+                                "journal correlation lease mismatch with correlator command",
+                            )
+
+            corr_stream_complete = len(journal.readback_correlations) < journal.max_entries
+            if corr_stream_complete:
+                for cmd in all_cmds.values():
+                    rows_for_cmd = corr_rows_by_cmd.get(cmd.command_id, [])
+                    if not cmd.dispatched_to_host:
+                        _require(
+                            bool(rows_for_cmd)
+                            and all(r["status"] == CorrelationStatus.UNKNOWN.value for r in rows_for_cmd),
+                            "undispatched command missing UNKNOWN journal correlation",
+                        )
+                    elif cmd.status == CorrelationStatus.PROVEN_EFFECTIVE:
+                        _require(
+                            any(
+                                r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+                                and r["source_kind"] == ReadbackSourceKind.REAL_HOST_READBACK.value
+                                and r["readback_id"] == cmd.proven_readback_id
+                                for r in rows_for_cmd
+                            ),
+                            "correlator PROVEN_EFFECTIVE missing matching real_host_readback journal entry",
+                        )
+
+            # 7. Sequence counter monotonicity
+            for attr in ("cand_seq", "base_order_seq", "cmd_seq"):
+                val = body[attr]
+                _require(_is_int(val) and val >= 0, f"invalid {attr}")
+            if len(journal.shadow_candidates) < journal.max_entries:
+                _require(body["cand_seq"] >= len(journal.shadow_candidates),
+                         "cand_seq smaller than journal shadow_candidates count")
+            if len(journal.base_actual_orders) < journal.max_entries:
+                _require(body["base_order_seq"] >= len(journal.base_actual_orders),
+                         "base_order_seq smaller than journal base_actual_orders count")
+            _require(body["cmd_seq"] >= len(all_cmds),
+                     "cmd_seq smaller than correlator command count")
 
             session = cls(
                 machine.match_id,
                 machine.seat,
                 task_config=machine.config,
                 evaluator=evaluator,
-                host_profile=body["host_profile"],
+                host_profile=host_profile,
             )
             session._obs_adapter = obs_adapter
             session._event_extractor = event_extractor
             session._correlator = correlator
             session._machine = machine
             session._journal = journal
-            for attr in ("cand_seq", "base_order_seq", "cmd_seq"):
-                val = body[attr]
-                _require(_is_int(val) and val >= 0, f"invalid {attr}")
-                setattr(session, f"_{attr}", val)
+            session._last_frame = last_frame
+            session._cand_seq = body["cand_seq"]
+            session._base_order_seq = body["base_order_seq"]
+            session._cmd_seq = body["cmd_seq"]
             return session
         except (KeyError, TypeError) as exc:
             raise ValueError(f"malformed shadow session snapshot: {exc}") from exc

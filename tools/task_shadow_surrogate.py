@@ -142,7 +142,7 @@ def snapshot_from_view(
             queue=queue_val,
             group_slot=u_groups.get(u.id),
             path_blocked_flag=u_blocked.get(u.id),
-            source=ObservationSource.DIRECT_HOST_READBACK,
+            source=ObservationSource.OFFLINE_SIMULATOR_SURROGATE,
             unknown_fields=extra_u,
         ))
 
@@ -161,7 +161,7 @@ def snapshot_from_view(
                 hp=(float(c.hp) if visible_flag and getattr(c, "hp", None) is not None else None),
                 is_defense_hazard=is_def,
                 threat_radius=(float(spec.reach) + float(spec.footprint) / 2.0) if is_def else None,
-                source=ObservationSource.DIRECT_HOST_READBACK,
+                source=ObservationSource.OFFLINE_SIMULATOR_SURROGATE,
                 unknown_fields=("enemy_garrison", "enemy_techs"),
             ))
 
@@ -173,7 +173,7 @@ def snapshot_from_view(
             victim_unit_id=int(own_id) if own_id is not None else None,
             attacker_seat=(int(sender) if isinstance(sender, int) and sender >= 0 else None),
             attacker_kind=(str(source_kind) if source_kind else None),
-            source=ObservationSource.DIRECT_HOST_READBACK,
+            source=ObservationSource.OFFLINE_SIMULATOR_SURROGATE,
         ))
 
     return HostRawSnapshot(
@@ -192,7 +192,7 @@ def snapshot_from_view(
         pop_limit=int(view.limit),
         active_hazards=tuple(active_hazards),
         cleared_causes=tuple(cleared_causes),
-        source=ObservationSource.DIRECT_HOST_READBACK,
+        source=ObservationSource.OFFLINE_SIMULATOR_SURROGATE,
         unknown_fields=tuple(frame_unknown),
     )
 
@@ -546,11 +546,29 @@ def run_visible_threat_and_no_hardcoded_retreat(
             t_raid = session.machine.get_task(t_raid_id)
             duel_corr = session.journal.correlate(match_id=match_id, seat=2, unit_id=k_duel, unit_generation=1)
             raid_corr = session.journal.correlate(match_id=match_id, seat=2, unit_id=k_raid, unit_generation=1)
+            duel_under_attack = sum(
+                1 for e in duel_corr["events"] if e["kind"] == EventKind.UNDER_ATTACK.value
+            )
+            duel_hazards = sum(
+                1 for e in duel_corr["events"] if e["kind"] == EventKind.HAZARD_DETECTED.value
+            )
+            raid_hazards = sum(
+                1 for e in raid_corr["events"] if e["kind"] == EventKind.HAZARD_DETECTED.value
+            )
+            proven_count = sum(
+                1 for r in session.journal.readback_correlations
+                if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+            )
+            real_source_count = sum(
+                1 for r in session.journal.readback_correlations
+                if r["source_kind"] == ReadbackSourceKind.REAL_HOST_READBACK.value
+            )
             meta = {
-                "duel_under_attack_continues": evaluator.under_attack_continues,
+                "duel_under_attack_events": duel_under_attack,
+                "duel_hazard_events": duel_hazards,
+                "raid_hazard_events": raid_hazards,
                 "duel_villager_killed": v_guard not in world.units,
                 "duel_knight_survived": k_duel in world.units,
-                "raid_hazard_pauses": evaluator.hazard_pauses,
                 "duel_task_state": t_duel.state.value if t_duel else None,
                 "raid_task_state": t_raid.state.value if t_raid else None,
                 "duel_events": len(duel_corr["events"]),
@@ -560,22 +578,23 @@ def run_visible_threat_and_no_hardcoded_retreat(
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
-                "proven_base_readbacks": sum(
-                    1 for r in session.journal.readback_correlations
-                    if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
-                ),
+                "proven_base_readbacks": proven_count,
+                "real_host_readback_records": real_source_count,
             }
         return trace, meta
 
     parity, meta = _run_paired(_run)
     passed = (
         parity["all_identical"]
-        and meta["duel_under_attack_continues"] >= 1
+        and meta["duel_under_attack_events"] >= 1
+        and meta["duel_hazard_events"] == 0
+        and meta["raid_hazard_events"] >= 1
         and meta["duel_villager_killed"]
         and meta["duel_knight_survived"]
-        and meta["raid_hazard_pauses"] >= 1
-        and meta["raid_task_state"] == TaskState.PAUSED.value
-        and meta["proven_base_readbacks"] >= 2
+        and meta["duel_task_state"] == TaskState.OUT_OF_CONTROL.value
+        and meta["raid_task_state"] == TaskState.OUT_OF_CONTROL.value
+        and meta["proven_base_readbacks"] == 0
+        and meta["real_host_readback_records"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport("visible_threat_and_no_hardcoded_retreat", passed, parity, meta)
@@ -656,28 +675,19 @@ def run_task_blocked_and_progress_stalled(
                 rep0.frame,
                 base_orders=(_to_unit_order_spec(o1_sim),),
             )
-            r2 = session.propose_observed_base_task(
+            r2 = session.propose_shadow_candidate(
                 TaskProposalRequest(
                     "g-blk-2", "shadow_blk_2", (k2,), LeaseKind.SQUAD,
                     PlanCandidate("blk_direct_2", (_to_unit_order_spec(o2_sim),), route_tag="wall_direct_2"),
                     lease_ttl_ticks=60,
                 ),
                 rep0.frame,
-                base_orders=(_to_unit_order_spec(o2_sim),),
             )
             assert r1.accepted and r2.accepted and r1.task and r2.task
             t1_id, t2_id = r1.task.task_id, r2.task.task_id
 
         route_blocked_seen = False
         stalled_seen = False
-        resume_blocked_seen = False
-
-        class _DispatchEvaluator:
-            def evaluate(self, ctx: EvaluationContext) -> EvaluationDecision:
-                assert ev_pause is not None and ev_adjust is not None
-                if ctx.task.task_id == t2_id:
-                    return ev_adjust.evaluate(ctx)
-                return ev_pause.evaluate(ctx)
 
         for step_idx in range(24):
             world.step()
@@ -685,41 +695,11 @@ def run_task_blocked_and_progress_stalled(
             if shadow_enabled and session is not None:
                 v2_now = world.observe(2)
                 snap = snapshot_from_view(match_id, v2_now, rules, unit_group_map={k1: 3, k2: 4})
-                extra_ev = []
-                t1 = session.machine.get_task(t1_id)
-                if t1 is not None and t1.state == TaskState.PAUSED:
-                    # Probe resume while blockage is STILL uncleared
-                    extra_ev_obj = TaskEvent(
-                        event_id=f"ev-blk-resume-probe-{step_idx}",
-                        match_id=match_id,
-                        seat=2,
-                        tick=snap.tick,
-                        kind=EventKind.RESUME_CHECK,
-                        cause_key=t1.interrupt_cause.cause_key if t1.interrupt_cause else f"route_blocked:unit:{k1}",
-                        subject_units=(k1,),
-                        task_id=t1_id,
-                    )
-                    from tools.task_host_adapter import AnnotatedEvent
-                    extra_ev.append(AnnotatedEvent(
-                        event=extra_ev_obj,
-                        match_generation=session.match_generation,
-                        source=ObservationSource.DERIVED_SEAT_LOCAL,
-                        unknown_fields=(),
-                        unit_generations={k1: 1},
-                        group_slots=(3,),
-                        group_generations={3: 1},
-                    ))
-                rep = session.observe_step(
-                    snap,
-                    extra_events=extra_ev,
-                    evaluator=_DispatchEvaluator(),
-                )
+                rep = session.observe_step(snap)
                 if any(e.event.kind == EventKind.ROUTE_BLOCKED for e in rep.events):
                     route_blocked_seen = True
                 if any(e.event.kind == EventKind.PROGRESS_STALLED for e in rep.events):
                     stalled_seen = True
-                if any(t.kind == TransitionKind.RESUME_BLOCKED for t in rep.machine_result.transitions):
-                    resume_blocked_seen = True
 
         audit(world)
         trace = {
@@ -728,7 +708,7 @@ def run_task_blocked_and_progress_stalled(
             "trajectory": trajectory,
         }
         meta: dict[str, Any] = {}
-        if shadow_enabled and session is not None and ev_adjust is not None:
+        if shadow_enabled and session is not None:
             session.journal.verify_separation_invariants()
             t1 = session.machine.get_task(t1_id)
             t2 = session.machine.get_task(t2_id)
@@ -736,14 +716,17 @@ def run_task_blocked_and_progress_stalled(
                 r for r in session.journal.readback_correlations
                 if r["reason"] == "shadow_candidate_not_executed_on_host"
             ]
+            proven_count = sum(
+                1 for r in session.journal.readback_correlations
+                if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+            )
             meta = {
                 "route_blocked_seen": route_blocked_seen,
                 "stalled_seen": stalled_seen,
-                "resume_blocked_seen": resume_blocked_seen,
                 "t1_final_state": t1.state.value if t1 else None,
                 "t2_final_state": t2.state.value if t2 else None,
-                "unexecuted_adjust_emitted": ev_adjust.unexecuted_adjust_emitted,
                 "unexecuted_shadow_correlations": len(unexec_corrs),
+                "proven_base_readbacks": proven_count,
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
@@ -755,12 +738,10 @@ def run_task_blocked_and_progress_stalled(
         parity["all_identical"]
         and meta["route_blocked_seen"]
         and meta["stalled_seen"]
-        and meta["resume_blocked_seen"]
-        and meta["t1_final_state"] == TaskState.ABANDONED.value
-        and meta["unexecuted_adjust_emitted"]
+        and meta["t1_final_state"] == TaskState.OUT_OF_CONTROL.value
         and meta["unexecuted_shadow_correlations"] >= 1
-        # Unexecuted shadow ADJUST proposal never receives real host readback -> fails closed to OUT_OF_CONTROL!
         and meta["t2_final_state"] == TaskState.OUT_OF_CONTROL.value
+        and meta["proven_base_readbacks"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport("task_blocked_and_progress_stalled", passed, parity, meta)
@@ -848,11 +829,15 @@ def run_target_not_visible(
         if shadow_enabled and session is not None and evaluator is not None:
             session.journal.verify_separation_invariants()
             t = session.machine.get_task(tid)
+            proven_count = sum(
+                1 for r in session.journal.readback_correlations
+                if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+            )
             meta = {
                 "not_vis_event_seen": not_vis_event_seen,
                 "unknown_target_fields_marked": unknown_target_fields_marked,
-                "target_invisible_yields": evaluator.target_invisible_yields,
                 "task_state": t.state.value if t else None,
+                "proven_base_readbacks": proven_count,
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
@@ -864,8 +849,8 @@ def run_target_not_visible(
         parity["all_identical"]
         and meta["not_vis_event_seen"]
         and meta["unknown_target_fields_marked"]
-        and meta["target_invisible_yields"] >= 1
-        and meta["task_state"] == TaskState.ABANDONED.value
+        and meta["task_state"] == TaskState.OUT_OF_CONTROL.value
+        and meta["proven_base_readbacks"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport("target_not_visible", passed, parity, meta)
@@ -912,7 +897,10 @@ def run_unit_death_and_group_slot_reuse(
 
         if shadow_enabled:
             session = ShadowBypassSession(
-                match_id, 2, task_config=TaskConfig(event_debounce_ticks=0)
+                match_id,
+                2,
+                task_config=TaskConfig(event_debounce_ticks=0, receipt_timeout_ticks=20),
+                max_readback_delay_ticks=20,
             )
             snap0 = snapshot_from_view(
                 match_id, v2_0, rules,
@@ -1010,6 +998,10 @@ def run_unit_death_and_group_slot_reuse(
             ua = session.tracker.unit_track(unit_a)
             slot6_gen1 = session.journal.correlate(match_id=match_id, seat=2, group_slot=6, group_generation=1)
             slot6_gen2 = session.journal.correlate(match_id=match_id, seat=2, group_slot=6, group_generation=2)
+            proven_count = sum(
+                1 for r in session.journal.readback_correlations
+                if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+            )
             meta = {
                 "unit_a_alive_in_tracker": ua.alive if ua else None,
                 "task_a_state": ta.state.value if ta else None,
@@ -1018,6 +1010,7 @@ def run_unit_death_and_group_slot_reuse(
                 "stale_readback_rejected": stale_readback_rejected,
                 "slot6_gen1_base_orders": len(slot6_gen1["base_actual_orders"]),
                 "slot6_gen2_base_orders": len(slot6_gen2["base_actual_orders"]),
+                "proven_base_readbacks": proven_count,
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
@@ -1030,10 +1023,11 @@ def run_unit_death_and_group_slot_reuse(
         and meta["unit_a_alive_in_tracker"] is False
         and meta["task_a_state"] == TaskState.INVALIDATED.value
         and meta["group_slot_6_final_gen"] == 2
-        and meta["task_b_state"] == TaskState.EXECUTING.value
+        and meta["task_b_state"] in (TaskState.PROPOSED.value, TaskState.OUT_OF_CONTROL.value)
         and meta["stale_readback_rejected"]
         and meta["slot6_gen1_base_orders"] == 1
         and meta["slot6_gen2_base_orders"] == 1
+        and meta["proven_base_readbacks"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport("unit_death_and_group_slot_reuse", passed, parity, meta)
@@ -1078,7 +1072,8 @@ def run_contention_and_non_preemption(
         session = None
         sq_loser_reason = ""
         q_unknown_loser_reason = ""
-        q_after_release_accepted = False
+        offline_release_rejected = False
+        q_after_offline_release_reason = ""
         q1_lease_id = q1_grant_seq = None
 
         if shadow_enabled:
@@ -1158,14 +1153,20 @@ def run_contention_and_non_preemption(
                     )
                     q_unknown_loser_reason = q2_denied.reason
                 elif step_idx == 2:
-                    q2_ok = session.propose_shadow_candidate(
+                    offline_release_rejected = any(
+                        r.readback_id == "rb-q1-release"
+                        and r.status == CorrelationStatus.UNKNOWN
+                        and r.reason == "host_cannot_prove_real_execution"
+                        for r in rep.readback_correlations
+                    )
+                    q2_still_denied = session.propose_shadow_candidate(
                         TaskProposalRequest(
                             "g-q-2", "shadow_q2", (tc,), LeaseKind.QUEUE,
                             PlanCandidate("train_q2_after", (UnitOrderSpec(tc, "train", item="villager"),)),
                         ),
                         rep.frame,
                     )
-                    q_after_release_accepted = q2_ok.accepted
+                    q_after_offline_release_reason = q2_still_denied.reason
 
         audit(world)
         trace = {
@@ -1176,11 +1177,17 @@ def run_contention_and_non_preemption(
         meta: dict[str, Any] = {}
         if shadow_enabled and session is not None:
             session.journal.verify_separation_invariants()
+            proven_count = sum(
+                1 for r in session.journal.readback_correlations
+                if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+            )
             meta = {
                 "sq_loser_reason": sq_loser_reason,
                 "q_unknown_loser_reason": q_unknown_loser_reason,
-                "q_after_release_accepted": q_after_release_accepted,
+                "offline_release_rejected": offline_release_rejected,
+                "q_after_offline_release_reason": q_after_offline_release_reason,
                 "base_owner_unchanged": bus.owner(2, knight) is base_sq and bus.owner(2, tc) is base_q,
+                "proven_base_readbacks": proven_count,
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
@@ -1192,8 +1199,10 @@ def run_contention_and_non_preemption(
         parity["all_identical"]
         and meta["sq_loser_reason"] == "lease_denied:unit_already_owned"
         and meta["q_unknown_loser_reason"] == "lease_denied:unknown_hold"
-        and meta["q_after_release_accepted"]
+        and meta["offline_release_rejected"]
+        and meta["q_after_offline_release_reason"] == "lease_denied:unknown_hold"
         and meta["base_owner_unchanged"]
+        and meta["proven_base_readbacks"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport("contention_and_non_preemption", passed, parity, meta)
@@ -1364,10 +1373,10 @@ def run_readback_anomalies_delayed_missing_duplicate_unproven(
             c_missing = session.correlator.get_command(cmds["missing"])
             c_dup = session.correlator.get_command(cmds["dup"])
             c_unproven = session.correlator.get_command(cmds["unproven"])
-            unproven_sources_rejected = [
+            unproven_sources_rejected = sorted({
                 r["reason"] for r in session.journal.readback_correlations
                 if r["command_id"] == cmds["unproven"] and r["reason"].startswith("unproven_source:")
-            ]
+            })
             meta = {
                 "delayed_status": c_delayed.status.value if c_delayed else None,
                 "delayed_proven_tick": c_delayed.proven_tick if c_delayed else None,
@@ -1380,7 +1389,11 @@ def run_readback_anomalies_delayed_missing_duplicate_unproven(
                 "dup_lease_state": session.machine.get_lease(leases["dup"][0]).state.value,
                 "unproven_status": c_unproven.status.value if c_unproven else None,
                 "unproven_task_state": session.machine.get_task(tids["unproven"]).state.value,
-                "unproven_sources_rejected": sorted(unproven_sources_rejected),
+                "unproven_sources_rejected": unproven_sources_rejected,
+                "proven_base_readbacks": sum(
+                    1 for r in session.journal.readback_correlations
+                    if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+                ),
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
@@ -1390,9 +1403,10 @@ def run_readback_anomalies_delayed_missing_duplicate_unproven(
     parity, meta = _run_paired(_run)
     passed = (
         parity["all_identical"]
-        and meta["delayed_status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
-        and meta["delayed_proven_tick"] == 2
-        and meta["delayed_task_state"] == TaskState.EXECUTING.value
+        # On offline pinned_sim_command_control, delayed sim observation MUST stay UNKNOWN (never proven)!
+        and meta["delayed_status"] == CorrelationStatus.UNKNOWN.value
+        and meta["delayed_proven_tick"] is None
+        and meta["delayed_task_state"] == TaskState.OUT_OF_CONTROL.value
         and meta["missing_status"] == CorrelationStatus.UNKNOWN.value
         and meta["missing_task_state"] == TaskState.OUT_OF_CONTROL.value
         and meta["missing_lease_state"] == LeaseState.UNKNOWN_HOLD.value
@@ -1401,7 +1415,8 @@ def run_readback_anomalies_delayed_missing_duplicate_unproven(
         and meta["dup_lease_state"] == LeaseState.UNKNOWN_HOLD.value
         and meta["unproven_status"] == CorrelationStatus.UNKNOWN.value
         and meta["unproven_task_state"] == TaskState.OUT_OF_CONTROL.value
-        and len(meta["unproven_sources_rejected"]) == 4
+        and len(meta["unproven_sources_rejected"]) == 5
+        and meta["proven_base_readbacks"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport(
@@ -1546,6 +1561,10 @@ def run_clock_rollback_and_cross_match_reset(
         if shadow_enabled and session is not None:
             session.journal.verify_separation_invariants()
             t2 = session.machine.get_task(t2_id) if t2_id else None
+            proven_count = sum(
+                1 for r in session.journal.readback_correlations
+                if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+            )
             meta = {
                 "rollback_detected": rollback_detected,
                 "proposal_denied_on_fault": proposal_denied_on_fault,
@@ -1554,6 +1573,7 @@ def run_clock_rollback_and_cross_match_reset(
                 "final_match_generation": session.match_generation,
                 "clock_fault_cleared_on_new_match": not session.machine.clock_fault,
                 "match_b_task_state": t2.state.value if t2 else None,
+                "proven_base_readbacks": proven_count,
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
@@ -1569,7 +1589,8 @@ def run_clock_rollback_and_cross_match_reset(
         and meta["final_match_id"] == match_b
         and meta["final_match_generation"] == 2
         and meta["clock_fault_cleared_on_new_match"]
-        and meta["match_b_task_state"] == TaskState.EXECUTING.value
+        and meta["match_b_task_state"] == TaskState.OUT_OF_CONTROL.value
+        and meta["proven_base_readbacks"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport("clock_rollback_and_cross_match_reset", passed, parity, meta)
@@ -1611,6 +1632,8 @@ def run_save_and_restore_equivalence(
         live_session = None
         restored_session = None
         tamper_rejected = False
+        reseal_forgery_rejected = False
+        last_frame_restored_at_save = False
         if shadow_enabled:
             live_session = ShadowBypassSession(
                 match_id, 2, task_config=TaskConfig(event_debounce_ticks=1),
@@ -1641,13 +1664,25 @@ def run_save_and_restore_equivalence(
                     restored_session = ShadowBypassSession.from_json(
                         raw_json, evaluator=ShadowReferenceEvaluator()
                     )
-                    # Verify tampered snapshot is rejected fail-closed
+                    last_frame_restored_at_save = (
+                        restored_session.last_frame is not None
+                        and restored_session.last_frame == live_session.last_frame
+                    )
+                    # Verify tampered snapshot digest is rejected fail-closed
                     tampered = json.loads(raw_json)
                     tampered["body"]["cand_seq"] += 99
                     try:
                         ShadowBypassSession.from_dict(tampered)
                     except ValueError:
                         tamper_rejected = True
+                    # Verify re-sealed semantic forgery is also rejected fail-closed
+                    resealed = json.loads(raw_json)
+                    resealed["body"]["correlator"]["commands"][0]["status"] = "proven_effective"
+                    resealed["sha256"] = canonical_digest(resealed["body"])
+                    try:
+                        ShadowBypassSession.from_dict(resealed)
+                    except ValueError:
+                        reseal_forgery_rejected = True
                 live_session.observe_step(snap)
                 if restored_session is not None:
                     restored_session.observe_step(snap)
@@ -1662,10 +1697,18 @@ def run_save_and_restore_equivalence(
         if shadow_enabled and live_session is not None and restored_session is not None:
             live_session.journal.verify_separation_invariants()
             restored_session.journal.verify_separation_invariants()
+            proven_count = sum(
+                1 for r in live_session.journal.readback_correlations
+                if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+            )
             meta = {
                 "state_digest_equal": live_session.state_digest() == restored_session.state_digest(),
                 "journal_digest_equal": live_session.journal.digest() == restored_session.journal.digest(),
+                "last_frame_restored_at_save": last_frame_restored_at_save,
+                "last_frame_final_equal": live_session.last_frame == restored_session.last_frame,
                 "tamper_rejected": tamper_rejected,
+                "reseal_forgery_rejected": reseal_forgery_rejected,
+                "proven_base_readbacks": proven_count,
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in live_session.journal.shadow_candidates
                 ),
@@ -1677,7 +1720,11 @@ def run_save_and_restore_equivalence(
         parity["all_identical"]
         and meta["state_digest_equal"]
         and meta["journal_digest_equal"]
+        and meta["last_frame_restored_at_save"]
+        and meta["last_frame_final_equal"]
         and meta["tamper_rejected"]
+        and meta["reseal_forgery_rejected"]
+        and meta["proven_base_readbacks"] == 0
         and meta["all_shadow_unexecuted"]
     )
     return ShadowSurrogateReport("save_and_restore_equivalence", passed, parity, meta)
@@ -1771,6 +1818,10 @@ def run_hidden_enemy_invariance(
                 "frame_digests": frame_digests,
                 "state_digest": session.state_digest(),
                 "journal_digest": session.journal.digest(),
+                "proven_base_readbacks": sum(
+                    1 for r in session.journal.readback_correlations
+                    if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+                ),
                 "all_shadow_unexecuted": all(
                     r["executed_on_host"] is False for r in session.journal.shadow_candidates
                 ),
@@ -1800,9 +1851,15 @@ def run_hidden_enemy_invariance(
         "state_digest_heavy": heavy_meta["state_digest"],
         "ally_visible_light": light_meta["ally_visible_count"],
         "ally_visible_heavy": heavy_meta["ally_visible_count"],
+        "proven_base_readbacks": light_meta["proven_base_readbacks"] + heavy_meta["proven_base_readbacks"],
         "all_shadow_unexecuted": light_meta["all_shadow_unexecuted"] and heavy_meta["all_shadow_unexecuted"],
     }
-    passed = parity["all_identical"] and invariance_ok and summary["all_shadow_unexecuted"]
+    passed = (
+        parity["all_identical"]
+        and invariance_ok
+        and summary["proven_base_readbacks"] == 0
+        and summary["all_shadow_unexecuted"]
+    )
     return ShadowSurrogateReport("hidden_enemy_invariance", passed, parity, summary)
 
 
@@ -1864,6 +1921,10 @@ def run_optional_per_host_shadow_check() -> dict[str, Any]:
         "proven_base_readbacks": sum(
             1 for r in session.journal.readback_correlations
             if r["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value
+        ),
+        "unknown_base_readbacks": sum(
+            1 for r in session.journal.readback_correlations
+            if r["status"] == CorrelationStatus.UNKNOWN.value
         ),
         "capability_report": build_host_capability_report("sim_per_host_offline").to_dict(),
     }
