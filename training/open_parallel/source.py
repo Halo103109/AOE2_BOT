@@ -30,6 +30,18 @@ SCHEDULE = 'schedule.json.gz'
 FILES = ('evidence.json.gz', 'recording.json.gz', 'summary.json.gz')     # one recorded game, no more and no less
 COPIES = ('protocol.json.gz', 'pilot/order.json.gz')                    # what a stage has beside its results
 MAX_SCHED_CACHE = 32
+MAX_CLAIM_RETRIES = 4
+
+
+def _same_path(a, b):
+    pa, pb = Path(a), Path(b)
+    return pa.name == pb.name and pa.parent.resolve() == pb.parent.resolve()
+
+
+def _order_key(path, desc):
+    if desc is None:
+        return None
+    return (os.path.abspath(path), desc['bytes'], desc['sha256'])
 
 
 def require(condition, message):
@@ -474,19 +486,106 @@ class Part:
         options.setdefault('read_cache', self._read_cache)
         return Part(self.source, self.base, sheet=self.path, part=name, **options)
 
+    @staticmethod
+    def _describe_order(order_path):
+        try:
+            return ledger.describe(order_path) if order_path.is_file() else None
+        except OSError:
+            return None
+
+    def _claim_order_once(self, order_path):
+        """Run pilot._claim(self.run) while atomically binding to the exact immutable order bytes verified."""
+        pilot = self.source.pilot
+        archive_mod = pilot.archive
+        orig_read = archive_mod.read
+        unseal_fn = cache._unseal_from_reader(orig_read)
+        raw_unseal_fn = cache._unseal_from_reader(self.source._raw_archive_read)
+        verified_reads = []
+        raced = [False]
+
+        def tracked_read(path, expected=None):
+            p = Path(path)
+            if not _same_path(p, order_path):
+                return orig_read(path, expected)
+            if unseal_fn is not None:
+                raw, actual_desc = cache.read_snapshot(p)
+                body, _ = cache._parse_sealed_bytes(raw, unseal_fn, expected)
+                del raw
+                verified_reads.append(actual_desc)
+                return body
+            # Custom/wrapped reader: require identical before/after snapshots AND exact canonical match to disk bytes.
+            _, before_desc = cache.read_snapshot(p)
+            body = orig_read(path, expected)
+            try:
+                after_raw, after_desc = cache.read_snapshot(p)
+            except OSError:
+                raced[0] = True
+                return body
+            try:
+                if after_desc != before_desc or raw_unseal_fn is None:
+                    raced[0] = True
+                else:
+                    try:
+                        expected_body, _ = cache._parse_sealed_bytes(after_raw, raw_unseal_fn, expected)
+                    except Exception:
+                        raced[0] = True
+                    else:
+                        if self.source.digest(body) != self.source.digest(expected_body):
+                            raced[0] = True
+                        else:
+                            verified_reads.append(after_desc)
+            finally:
+                del after_raw
+            return body
+
+        archive_mod.read = tracked_read
+        try:
+            claimed = pilot._claim(self.run)
+        finally:
+            archive_mod.read = orig_read
+        require(claimed == self.jobs, 'the schedule differs from the frozen order')
+        if raced[0]:
+            return None, True
+        if not verified_reads:
+            return None, False
+        first = verified_reads[0]
+        if any(d != first for d in verified_reads[1:]):
+            return None, True
+        return first, False
+
     def claim(self):
         """What the producer asks before every game: the frozen order, its code and the right to play."""
         pilot = self.source.pilot
         order_path = self.home/'pilot/order.json.gz'
-        order_desc = ledger.describe(order_path) if order_path.is_file() else None
-        if order_desc is None or order_desc != self._claimed_order:
-            require(pilot._claim(self.run) == self.jobs, 'the schedule differs from the frozen order')
-            self._claimed_order = ledger.describe(order_path)
-            if self.source.gate is None:
-                self.run._permit('reference')
-        else:
-            self.run._permit('reference')
-        require(not pilot._later(self.home), 'a later stage already used this study')
+        for _ in range(MAX_CLAIM_RETRIES):
+            if self._claimed_order is not None:
+                order_desc = self._describe_order(order_path)
+                if _order_key(order_path, order_desc) == self._claimed_order:
+                    self.run._permit('reference')
+                    after_desc = self._describe_order(order_path)
+                    if _order_key(order_path, after_desc) != self._claimed_order:
+                        self._claimed_order = None
+                        continue
+                    require(not pilot._later(self.home), 'a later stage already used this study')
+                    return
+            self._claimed_order = None
+            verified_desc, raced = self._claim_order_once(order_path)
+            if raced:
+                continue
+            if verified_desc is not None:
+                if self.source.gate is None:
+                    self.run._permit('reference')
+                after_desc = self._describe_order(order_path)
+                if after_desc != verified_desc:
+                    continue
+                require(not pilot._later(self.home), 'a later stage already used this study')
+                self._claimed_order = _order_key(order_path, verified_desc)
+            else:
+                if self.source.gate is None:
+                    self.run._permit('reference')
+                require(not pilot._later(self.home), 'a later stage already used this study')
+            return
+        raise ValueError(f'{order_path} changed concurrently during claim')
 
     def scope(self, upto, split):
         """Positions in the frozen order that this call may work on."""

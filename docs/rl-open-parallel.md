@@ -39,7 +39,7 @@
 **本次处理的研究目录里已有的对局也要核对**，包括原命令录的。每局完整核对一次，结果连同文件哈希记入 `events.jsonl`，后续调用只按实际文件内容 SHA-256 核对是否未变。
 
 - **安全缓存边界与同进程原子读（仅限单进程内存复用，不信任跨运行持久索引）**：同一存储或进程可自行重算的 SHA-256 只能作内容标识，不能为跨运行持久缓存里的派生行、轨迹/结果、身份、证明有效性或分区闭合结论授予真实性。因此，本工具**不加载也不信任**任何跨运行持久索引（如旧版残留或外部改写重封的 `index.json`）；每次运行的停止规则、单元路由、正式研究注册与数据准入、`proof` 存在性与逐字段核验一律从原始研究文件直接核定。仅在**同一可信进程内**，`ReadCache` 对原始文件的字节 SHA-256 与规范 `unseal` 解析来自同一份不可变字节缓冲并在读后二次核对磁盘字节，读取期间发生替换或变更时自动重读并核验，绝不将新内容缓存于旧 SHA；`Watch` 与 `gate.once` 按真实字节 SHA-256 核对全部输入（含 `replayed`/`replayed-forks` 证明增删与同大小同 `mtime` 篡改），任何一字节变动、文件增删、重压缩或丢失 `events.jsonl` 都会立即失效并触发完整原始核验，绝不凭 `mtime` 或文件大小跳过证据。
-- **正式研究单次诊断核验复用**：正式研究准入（`training/open_data/gate.py` 与 `tools/loop_open_study.py`）通过同进程单次原始证据核验 `diagnosis()` 同时推导诊断决策与诊断生产者身份，并由真实字节 SHA-256 保护的 `gate.once` 复用，不 patch `gate._tool().Watch`；`Part.__init__` 与 `Part.claim` 对新旧生产者（含 `52e5426e`）均消除同一 worker 启动时的重复诊断/门禁计算，任何不匹配或证据变化均立即阻断并完整重验。
+- **正式研究单次诊断核验复用与领取原子绑定**：正式研究准入（`training/open_data/gate.py` 与 `tools/loop_open_study.py`）通过同进程单次原始证据核验 `diagnosis()` 同时推导诊断决策与诊断生产者身份，并由真实字节 SHA-256 保护的 `gate.once` 复用，不 patch `gate._tool().Watch`；`Part.__init__` 与 `Part.claim` 对新旧生产者（含 `52e5426e`）均消除同一 worker 启动时的重复诊断/门禁计算，且 `Part.claim` 的已领取订单指纹严格原子绑定于 `pilot._claim` 实际核验的那份不可变字节缓冲并在缓存前二次核对磁盘字节，任何缓存前原子替换、同长替换、并发变更或证据不匹配均拒绝缓存并立即重新完整核验或安全拒绝。
 - **独立并行核查与闭合**：多局冷核查（`_survey`）与分区闭合（`results` + `value/clone/q` 分片）在满足资源与体积门槛时自动拆批交给隔离 helper 进程并行计算。冷核查 helper 只报告身份核验与文件摘要，从不向协调器注入派生行或证明信任结论；分区闭合时 helper 在临时目录并行组装并压缩分片，**在任何文件写入或硬链接进研究目录之前**，协调器必须亲自读取原始 `summary.json.gz` 与 `recording.json.gz`，逐片解封比对真实预期分片摘要与全部跨分片不变量，任何 helper 崩溃、结果缺漏、篡改或替换分片都会整批拒绝且不发布任何产物。
 - **线性规模读盘**：832 父局正式研究的 `schedule.json.gz` 按真实 SHA-256 每分区仅验证一次，消除原 `pilot._state` 的 $O(N^2)$ 重复全表解析；批量文件哈希采用有界线程池并行计算。
 
@@ -185,5 +185,5 @@ python -B -m unittest tests.test_open_parallel.EqualTests         # 其余类同
 | `CacheSecurityTests` | 持久缓存缺失/损坏/重封（含缺失 proof 伪造、轨迹伪造跳格、篡改 proof 更新缓存 SHA）、丢 `events.jsonl`、同大小同 `mtime` 篡改、合法 proof 变更、正式研究注册准入不受持久缓存干扰、以及 helper closure/inspect 异常与结果替换均正确拒绝并保持逐字节等价 |
 | `ConcurrencyAndResourceTests` | 2 路与 4 路同输入逐字节一致、真实 4 路并发与阶段/RSS/磁盘统计、内存不足自动降级与安全停止 |
 | `ScaleTests` | 832 父局正式研究计划的线性状态/进度扫描回归 |
-| `AtomicReadAndGateDedupTests` | 大小文件同进程原子读竞态（旧 SHA 替换新值再恢复原字节）、同大小同 `mtime`/重压缩/正常更新、`Watch` 同进程合法移走/增改/篡改 proof 立即重验，以及新旧生产者正式 worker 与 `gate.permit` 一次核验同时推导决策与身份的调用计数、计时和拒绝回归 |
+| `AtomicReadAndGateDedupTests` | 大小文件同进程原子读竞态（旧 SHA 替换新值再恢复原字节）、同大小同 `mtime`/重压缩/正常更新、`Watch` 同进程合法移走/增改/篡改 proof 立即重验、`Part.claim` 新旧生产者（含无 gate `52e5426e` 与有 gate 现生产者）缓存前原子替换/同长替换/ABA/跨线程竞态/恢复原内容/连续领取及新旧读取次数对比，以及新旧生产者正式 worker 与 `gate.permit` 一次核验同时推导决策与身份的调用计数、计时和拒绝回归 |
 | `GuardTests`、`StopRuleTests` | 锁、资源限制、停止规则的单调性 |

@@ -1939,6 +1939,576 @@ elif mode == 'worker_52e':
         self.assertTrue(code.report.compare(archive, formal_home, twin)['identical'])
         self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
 
+    def test_part_claim_atomic_order_binding_races_on_both_producers(self):
+        """Reproducible concurrency/TOCTOU regressions for Part.claim on old (no-gate 52e5426e) and current (with-gate) paths."""
+        old, git, env = self.checkout()
+        Case.sheets(self, self.root/'sheets', 1)
+        # Prepare a synthetic small diagnostic cell on frozen 52e5426e (public unit sheet only, no formal/private records).
+        self.freeze('c_52e')
+        # Prepare a synthetic small diagnostic cell + preregistered formal study on current producer.
+        self.producer = None
+        self.freeze('c_cur')
+        self.call('original', 'collect', 'c_cur', '--part', self.cell)
+        self.call('original', 'replay', 'c_cur', '--part', self.cell, '--branches')
+        self.call('original', 'freeze', 'c_cur', '--part', 'formal')
+
+        probe = r'''
+import gzip, io, json, os, random, sys, threading, time
+from collections import Counter
+from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, prod_root, sim, sheet_path, data_root, profile, part_name = sys.argv[1:8]
+spec = spec_from_file_location('loop_open_parallel', Path(root)/'tools/loop_open_parallel.py')
+cli = module_from_spec(spec)
+spec.loader.exec_module(cli)
+pkg = cli.package()
+
+gz_reads = Counter()
+orig_gz_init = gzip.GzipFile.__init__
+def spy_gz_init(self, filename=None, mode=None, compresslevel=9, fileobj=None, mtime=None):
+    if (mode or 'rb').startswith('r'):
+        gz_reads['decompress'] += 1
+    return orig_gz_init(self, filename=filename, mode=mode, compresslevel=compresslevel, fileobj=fileobj, mtime=mtime)
+gzip.GzipFile.__init__ = spy_gz_init
+
+prod = pkg.source.Source(Path(prod_root))
+prod.sheets.FOLDER = Path(sheet_path).parent
+import training.loop.engines as eng
+eng.checkout = lambda *_: None
+
+base = prod.base(Path(data_root))
+part = pkg.source.Part(prod, base, sheet=sheet_path, part=part_name, engine=sim, profile=profile, for_worker=True)
+order_path = part.home/'pilot/order.json.gz'
+work_dir = Path(data_root)/f'_claim_synth_{part_name}'
+work_dir.mkdir(parents=True, exist_ok=True)
+
+orig_bytes = order_path.read_bytes()
+orig_stat = order_path.stat()
+orig_order = prod.archive.read(order_path)
+assert len(orig_order['jobs']) >= 2
+
+def atomic_replace(target, data, *, mtime_ns=None):
+    tmp = target.with_name(f'.swap-{os.getpid()}-{time.monotonic_ns()}.tmp')
+    tmp.write_bytes(data)
+    if mtime_ns is not None:
+        os.utime(tmp, ns=(mtime_ns, mtime_ns))
+    os.replace(tmp, target)
+
+def seal_bytes(doc, name):
+    p = work_dir/name
+    if p.exists():
+        p.unlink()
+    prod.archive.write(p, doc)
+    data = p.read_bytes()
+    p.unlink()
+    return data
+
+swapped_jobs = [orig_order['jobs'][1], orig_order['jobs'][0], *orig_order['jobs'][2:]]
+swapped_bytes = seal_bytes(dict(orig_order, jobs=swapped_jobs), 'swapped.json.gz')
+# Verify swapped_bytes is validly sealed and fails only on job-order mismatch.
+check_p = work_dir/'_check_swap.json.gz'
+check_p.write_bytes(swapped_bytes)
+unsealed_swapped = prod.archive.read(check_p)
+check_p.unlink()
+assert unsealed_swapped['jobs'] == swapped_jobs and set(unsealed_swapped['jobs']) == set(orig_order['jobs'])
+assert unsealed_swapped['study'] == orig_order['study'] and unsealed_swapped['code'] == orig_order['code']
+
+# Construct a validly-sealed swapped-order archive with EXACT SAME compressed byte length as orig_bytes.
+same_len_bytes = None
+jobs_list = list(orig_order['jobs'])
+for i in range(len(jobs_list)):
+    for j in range(i + 1, len(jobs_list)):
+        cand = list(jobs_list)
+        cand[i], cand[j] = cand[j], cand[i]
+        if cand == jobs_list:
+            continue
+        b = seal_bytes(dict(orig_order, jobs=cand), 'cand.json.gz')
+        if len(b) == len(orig_bytes):
+            same_len_bytes = b
+            break
+    if same_len_bytes is not None:
+        break
+if same_len_bytes is None:
+    rng = random.Random(147)
+    for _ in range(256):
+        cand = list(jobs_list)
+        rng.shuffle(cand)
+        if cand == jobs_list:
+            continue
+        b = seal_bytes(dict(orig_order, jobs=cand), 'cand.json.gz')
+        if len(b) == len(orig_bytes):
+            same_len_bytes = b
+            break
+if same_len_bytes is None:
+    # Deterministic valid gzip stream padded via RFC 1952 FEXTRA to exact same length if needed.
+    raw_rec = gzip.decompress(swapped_bytes)
+    for lvl in range(1, 10):
+        buf = io.BytesIO()
+        with gzip.GzipFile(filename='', fileobj=buf, mode='wb', mtime=0, compresslevel=lvl) as gz:
+            gz.write(raw_rec)
+        b = buf.getvalue()
+        if len(b) == len(orig_bytes):
+            same_len_bytes = b
+            break
+        if len(b) + 4 <= len(orig_bytes):
+            pad = len(orig_bytes) - len(b) - 2
+            hdr = bytearray(b[:10])
+            hdr[3] |= 0x04
+            extra = len(b'\x00' * pad).to_bytes(2, 'little') + (b'\x00' * pad)
+            same_len_bytes = bytes(hdr) + extra + b[10:]
+            break
+assert same_len_bytes is not None and len(same_len_bytes) == len(orig_bytes)
+check_p.write_bytes(same_len_bytes)
+same_len_doc = prod.archive.read(check_p)
+check_p.unlink()
+assert same_len_doc['jobs'] != orig_order['jobs'] and set(same_len_doc['jobs']) == set(orig_order['jobs'])
+
+recomp_bytes = gzip.compress(gzip.decompress(orig_bytes), compresslevel=1)
+assert recomp_bytes != orig_bytes
+
+def expect_order_error(fn, label):
+    try:
+        fn()
+    except ValueError as e:
+        allowed = ('frozen for other code or games', 'frozen for other games') if part_name == 'formal' else ('frozen for other code or games',)
+        assert any(msg in str(e) for msg in allowed), (label, str(e))
+        return
+    raise AssertionError(f'{label}: expected order rejection')
+
+orig_claim = prod.pilot._claim
+orig_permit = part.run._permit
+orig_archive_read = prod.pilot.archive.read
+claim_calls = [0]
+permit_calls = [0]
+
+def counting_permit(stage, *a, **kw):
+    permit_calls[0] += 1
+    return orig_permit(stage, *a, **kw)
+
+part.run._permit = counting_permit
+
+# 1. Exact PR #146 TOCTOU: atomic replacement right after pilot._claim validates orig_bytes, before caching.
+swapped_once = [False]
+def swap_after_claim(run):
+    jobs = orig_claim(run)
+    if not swapped_once[0]:
+        swapped_once[0] = True
+        atomic_replace(order_path, swapped_bytes)
+    return jobs
+
+prod.pilot._claim = swap_after_claim
+try:
+    expect_order_error(part.claim, 'pre-cache-atomic-replace-1')
+    assert part._claimed_order is None, 'must never cache unverified fingerprint'
+finally:
+    prod.pilot._claim = orig_claim
+# Subsequent call with swapped_bytes still on disk MUST NOT skip full verification!
+expect_order_error(part.claim, 'pre-cache-atomic-replace-2')
+assert part._claimed_order is None
+
+# 2. Real cross-thread concurrent atomic os.replace synchronized via threading.Event right after pilot._claim validates.
+atomic_replace(order_path, orig_bytes, mtime_ns=orig_stat.st_mtime_ns)
+part._claimed_order = None
+ready = threading.Event()
+done = threading.Event()
+thread_err = []
+
+def writer_thread():
+    try:
+        ready.wait(timeout=10)
+        atomic_replace(order_path, swapped_bytes)
+    except BaseException as e:
+        thread_err.append(e)
+    finally:
+        done.set()
+
+t = threading.Thread(target=writer_thread)
+t.start()
+triggered_t = [False]
+def swap_via_thread(run):
+    jobs = orig_claim(run)
+    if not triggered_t[0]:
+        triggered_t[0] = True
+        ready.set()
+        assert done.wait(timeout=10)
+    return jobs
+
+prod.pilot._claim = swap_via_thread
+try:
+    expect_order_error(part.claim, 'cross-thread-atomic-replace-1')
+    assert part._claimed_order is None
+finally:
+    prod.pilot._claim = orig_claim
+    t.join(timeout=10)
+assert not thread_err, thread_err
+expect_order_error(part.claim, 'cross-thread-atomic-replace-2')
+assert part._claimed_order is None
+
+# 3. Same-length + preserved-mtime_ns replacement (both pre-cache race AND post-cache replacement).
+atomic_replace(order_path, orig_bytes, mtime_ns=orig_stat.st_mtime_ns)
+part._claimed_order = None
+sl_once = [False]
+def swap_same_len_after_claim(run):
+    jobs = orig_claim(run)
+    if not sl_once[0]:
+        sl_once[0] = True
+        atomic_replace(order_path, same_len_bytes, mtime_ns=orig_stat.st_mtime_ns)
+    return jobs
+
+prod.pilot._claim = swap_same_len_after_claim
+try:
+    expect_order_error(part.claim, 'same-len-pre-cache-1')
+    assert part._claimed_order is None
+finally:
+    prod.pilot._claim = orig_claim
+st_sl = order_path.stat()
+assert (st_sl.st_size, st_sl.st_mtime_ns) == (orig_stat.st_size, orig_stat.st_mtime_ns)
+expect_order_error(part.claim, 'same-len-pre-cache-2')
+assert part._claimed_order is None
+
+# Restore valid orig_bytes -> claim succeeds and caches verified fingerprint -> then replace with same-length + preserved mtime.
+atomic_replace(order_path, orig_bytes, mtime_ns=orig_stat.st_mtime_ns)
+part.claim()
+assert part._claimed_order is not None
+atomic_replace(order_path, same_len_bytes, mtime_ns=orig_stat.st_mtime_ns)
+st_sl2 = order_path.stat()
+assert (st_sl2.st_size, st_sl2.st_mtime_ns) == (orig_stat.st_size, orig_stat.st_mtime_ns)
+expect_order_error(part.claim, 'same-len-post-cache')
+assert part._claimed_order is None
+
+# 4. ABA swap during custom wrapped archive.read (disk=swapped -> temporarily orig during read -> back to swapped).
+atomic_replace(order_path, swapped_bytes)
+part._claimed_order = None
+aba_once = [False]
+def aba_reader(path, expected=None):
+    p = Path(path)
+    if not aba_once[0] and p.name == 'order.json.gz' and p.parent.resolve() == order_path.parent.resolve():
+        aba_once[0] = True
+        atomic_replace(order_path, orig_bytes)
+        body = orig_archive_read(path, expected)
+        atomic_replace(order_path, swapped_bytes)
+        return body
+    return orig_archive_read(path, expected)
+
+prod.pilot.archive.read = aba_reader
+try:
+    expect_order_error(part.claim, 'aba-custom-reader-1')
+    assert part._claimed_order is None
+finally:
+    prod.pilot.archive.read = orig_archive_read
+expect_order_error(part.claim, 'aba-custom-reader-2')
+assert part._claimed_order is None
+
+# 5. Continuous concurrent replacement beyond MAX_CLAIM_RETRIES fails closed.
+atomic_replace(order_path, orig_bytes)
+part._claimed_order = None
+flip = [0]
+def always_flip_valid(run):
+    jobs = orig_claim(run)
+    flip[0] += 1
+    atomic_replace(order_path, recomp_bytes if flip[0] % 2 else orig_bytes)
+    return jobs
+
+prod.pilot._claim = always_flip_valid
+try:
+    try:
+        part.claim()
+        raise AssertionError('continuous concurrent change must fail closed')
+    except ValueError as e:
+        assert 'changed concurrently during claim' in str(e), str(e)
+    assert part._claimed_order is None
+finally:
+    prod.pilot._claim = orig_claim
+
+# 6. Pre-cache replacement with a DIFFERENT valid gzip recompression re-verifies cleanly and binds to new SHA.
+atomic_replace(order_path, orig_bytes)
+part._claimed_order = None
+recomp_once = [False]
+def swap_to_recomp(run):
+    jobs = orig_claim(run)
+    if not recomp_once[0]:
+        recomp_once[0] = True
+        atomic_replace(order_path, recomp_bytes)
+    return jobs
+
+prod.pilot._claim = swap_to_recomp
+try:
+    part.claim()
+    assert part._claimed_order is not None
+finally:
+    prod.pilot._claim = orig_claim
+# Warm hit on recomp_bytes should do 0 pilot._claim and 0 gzip decompressions.
+def counting_claim(run):
+    claim_calls[0] += 1
+    return orig_claim(run)
+prod.pilot._claim = counting_claim
+claim_calls[0] = 0
+gz_reads.clear()
+part.claim()
+assert claim_calls[0] == 0 and gz_reads['decompress'] == 0
+
+# 7. Restore original content, verify cold re-verification + 4 consecutive warm claims + warm-path checks.
+atomic_replace(order_path, orig_bytes, mtime_ns=orig_stat.st_mtime_ns)
+claim_calls[0] = 0
+permit_calls[0] = 0
+gz_reads.clear()
+part.claim()
+cold_claim_calls = claim_calls[0]
+cold_permit_calls = permit_calls[0]
+cold_gz = gz_reads['decompress']
+assert cold_claim_calls == 1 and cold_permit_calls == 1, (cold_claim_calls, cold_permit_calls, cold_gz)
+if part_name == 'formal':
+    assert cold_gz >= 1, cold_gz
+else:
+    assert cold_gz == 1, cold_gz
+
+claim_calls[0] = 0
+permit_calls[0] = 0
+gz_reads.clear()
+for _ in range(4):
+    part.claim()
+warm_claim_calls = claim_calls[0]
+warm_permit_calls = permit_calls[0]
+warm_gz = gz_reads['decompress']
+assert warm_claim_calls == 0 and warm_permit_calls == 4 and warm_gz == 0, (warm_claim_calls, warm_permit_calls, warm_gz)
+
+# 8. Swap during warm fast-path (inside _permit) is detected immediately on post-permit check and rejected.
+warm_swap_once = [False]
+def swap_during_permit(stage, *a, **kw):
+    res = counting_permit(stage, *a, **kw)
+    if not warm_swap_once[0]:
+        warm_swap_once[0] = True
+        atomic_replace(order_path, same_len_bytes, mtime_ns=orig_stat.st_mtime_ns)
+    return res
+
+part.run._permit = swap_during_permit
+try:
+    expect_order_error(part.claim, 'warm-path-swap-during-permit')
+    assert part._claimed_order is None
+finally:
+    part.run._permit = counting_permit
+
+# Restore original bytes and verify _later refusal on warm path.
+atomic_replace(order_path, orig_bytes, mtime_ns=orig_stat.st_mtime_ns)
+part.claim()
+heads_dir = part.home/'heads'
+heads_dir.mkdir()
+try:
+    try:
+        part.claim()
+        raise AssertionError('later stage folder should block warm claim')
+    except ValueError as e:
+        assert 'a later stage already used this study' in str(e), str(e)
+finally:
+    heads_dir.rmdir()
+part.claim()
+
+# 9. On formal study (with gate), verify warm claim STILL enforces registration AND diagnostic cell proofs!
+formal_checks = {}
+if part_name == 'formal':
+    assert prod.gate is not None
+    reg_path = part.home/'open/registration.json.gz'
+    kept_reg = reg_path.read_bytes()
+    reg_path.unlink()
+    try:
+        try:
+            part.claim()
+            raise AssertionError('missing registration should block warm formal claim')
+        except ValueError as e:
+            formal_checks['missing_registration_blocked'] = 'not registered' in str(e)
+    finally:
+        reg_path.write_bytes(kept_reg)
+    part.claim()
+
+    cell_dir = next(base.glob(part.sheet['matrix']['cells'][0]['name']+'-*'))
+    pf = sorted((cell_dir/'pilot/replayed-forks').iterdir())[0]
+    kept_pf = pf.read_bytes()
+    pf.unlink()
+    try:
+        try:
+            part.claim()
+            raise AssertionError('missing diagnostic fork proof should block warm formal claim')
+        except ValueError as e:
+            formal_checks['missing_proof_blocked'] = 'selects another formal study, or none' in str(e)
+    finally:
+        pf.write_bytes(kept_pf)
+    part.claim()
+    assert formal_checks == {'missing_registration_blocked': True, 'missing_proof_blocked': True}, formal_checks
+
+prod.pilot._claim = orig_claim
+part.run._permit = orig_permit
+print(json.dumps(dict(
+    producer=Path(prod_root).name, part=part_name, has_gate=prod.gate is not None,
+    orig_len=len(orig_bytes), same_len=len(same_len_bytes),
+    cold=dict(claim=cold_claim_calls, permit=cold_permit_calls, gz=cold_gz),
+    warm4=dict(claim=warm_claim_calls, permit=warm_permit_calls, gz=warm_gz),
+    formal_checks=formal_checks,
+)))
+'''
+        for label, prod_root, data_name, pname, expect_gate in (
+                ('old-52e-cell', old, 'c_52e', self.cell, False),
+                ('cur-cell', ROOT, 'c_cur', self.cell, True),
+                ('cur-formal', ROOT, 'c_cur', 'formal', True)):
+            with self.subTest(label):
+                r = subprocess.run(
+                    [sys.executable, '-B', '-c', probe, str(ROOT), str(prod_root), self.engine,
+                     str(self.path), str(self.root/data_name), str(self.root), pname],
+                    env=self.env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, f'{label}:\n{r.stderr[-3000:]}')
+                out = json.loads(r.stdout.splitlines()[-1])
+                self.assertEqual(out['has_gate'], expect_gate)
+                self.assertEqual(out['same_len'], out['orig_len'])
+                self.assertEqual(out['cold']['claim'], 1)
+                self.assertEqual(out['cold']['permit'], 1)
+                if pname == 'formal':
+                    self.assertGreaterEqual(out['cold']['gz'], 1)
+                else:
+                    self.assertEqual(out['cold']['gz'], 1)
+                self.assertEqual(out['warm4'], dict(claim=0, permit=4, gz=0))
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
+    def test_part_claim_synthetic_old_vs_new_read_counts_and_results(self):
+        """Short public synthetic comparison: uncached baseline vs fixed atomic-bound Part.claim outcomes & read counts."""
+        old, git, env = self.checkout()
+        Case.sheets(self, self.root/'sheets', 1)
+        self.freeze('cmp_52e')
+        self.producer = None
+        self.freeze('cmp_cur')
+        self.call('original', 'collect', 'cmp_cur', '--part', self.cell)
+        self.call('original', 'replay', 'cmp_cur', '--part', self.cell, '--branches')
+        self.call('original', 'freeze', 'cmp_cur', '--part', 'formal')
+
+        probe = r'''
+import gzip, json, os, sys, time
+from collections import Counter
+from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, prod_root, sim, sheet_path, data_root, profile, part_name = sys.argv[1:8]
+spec = spec_from_file_location('loop_open_parallel', Path(root)/'tools/loop_open_parallel.py')
+cli = module_from_spec(spec)
+spec.loader.exec_module(cli)
+pkg = cli.package()
+
+gz_reads = Counter()
+orig_gz_init = gzip.GzipFile.__init__
+def spy_gz_init(self, filename=None, mode=None, compresslevel=9, fileobj=None, mtime=None):
+    if (mode or 'rb').startswith('r'):
+        gz_reads['decompress'] += 1
+    return orig_gz_init(self, filename=filename, mode=mode, compresslevel=compresslevel, fileobj=fileobj, mtime=mtime)
+gzip.GzipFile.__init__ = spy_gz_init
+
+prod = pkg.source.Source(Path(prod_root))
+prod.sheets.FOLDER = Path(sheet_path).parent
+import training.loop.engines as eng
+eng.checkout = lambda *_: None
+
+base = prod.base(Path(data_root))
+part = pkg.source.Part(prod, base, sheet=sheet_path, part=part_name, engine=sim, profile=profile, for_worker=True)
+order_path = part.home/'pilot/order.json.gz'
+orig_bytes = order_path.read_bytes()
+orig_order = prod.archive.read(order_path)
+
+swapped_p = Path(data_root)/f'_cmp_swap_{part_name}.json.gz'
+prod.archive.write(swapped_p, dict(orig_order, jobs=[orig_order['jobs'][1], orig_order['jobs'][0], *orig_order['jobs'][2:]]))
+swapped_bytes = swapped_p.read_bytes()
+swapped_p.unlink()
+
+def atomic_replace(target, data):
+    tmp = target.with_name(f'.cmp-{os.getpid()}-{time.monotonic_ns()}.tmp')
+    tmp.write_bytes(data)
+    os.replace(tmp, target)
+
+orig_claim = prod.pilot._claim
+orig_permit = part.run._permit
+counts = Counter()
+
+def spy_claim(run):
+    counts['pilot_claim'] += 1
+    return orig_claim(run)
+
+def spy_permit(stage, *a, **kw):
+    counts['permit'] += 1
+    return orig_permit(stage, *a, **kw)
+
+prod.pilot._claim = spy_claim
+part.run._permit = spy_permit
+
+def run_uncached_claim():
+    pkg.source.require(prod.pilot._claim(part.run) == part.jobs, 'the schedule differs from the frozen order')
+    if prod.gate is None:
+        part.run._permit('reference')
+    pkg.source.require(not prod.pilot._later(part.home), 'a later stage already used this study')
+
+def eval_sequence(claim_fn, reset_fn):
+    outcomes = []
+    # 1. Six consecutive valid claims (starting from identical warm gate state on the exact same order inode).
+    atomic_replace(order_path, orig_bytes)
+    orig_permit('reference')
+    reset_fn()
+    counts.clear()
+    gz_reads.clear()
+    for _ in range(6):
+        claim_fn()
+        outcomes.append('ok')
+    valid_stats = dict(pilot_claim=counts['pilot_claim'], permit=counts['permit'], gz=gz_reads['decompress'])
+    # 2. Pre-cache atomic swap right after orig_claim -> followed by another claim on swapped order.
+    atomic_replace(order_path, orig_bytes)
+    reset_fn()
+    swapped_flag = [False]
+    def racing_claim(run):
+        counts['pilot_claim'] += 1
+        jobs = orig_claim(run)
+        if not swapped_flag[0]:
+            swapped_flag[0] = True
+            atomic_replace(order_path, swapped_bytes)
+        return jobs
+    prod.pilot._claim = racing_claim
+    try:
+        for step in ('raced_call', 'next_call_on_swapped'):
+            try:
+                claim_fn()
+                outcomes.append(f'{step}:ok')
+            except ValueError:
+                outcomes.append(f'{step}:rejected')
+    finally:
+        prod.pilot._claim = spy_claim
+    # 3. Restore original valid order -> 2 consecutive claims.
+    atomic_replace(order_path, orig_bytes)
+    for _ in range(2):
+        claim_fn()
+        outcomes.append('restored:ok')
+    return outcomes, valid_stats
+
+old_outcomes, old_stats = eval_sequence(run_uncached_claim, lambda: None)
+new_outcomes, new_stats = eval_sequence(part.claim, lambda: setattr(part, '_claimed_order', None))
+print(json.dumps(dict(old_outcomes=old_outcomes, new_outcomes=new_outcomes,
+                      old_stats=old_stats, new_stats=new_stats)))
+'''
+        for label, prod_root, data_name, pname in (
+                ('old-52e-cell', old, 'cmp_52e', self.cell),
+                ('cur-formal', ROOT, 'cmp_cur', 'formal')):
+            with self.subTest(label):
+                r = subprocess.run(
+                    [sys.executable, '-B', '-c', probe, str(ROOT), str(prod_root), self.engine,
+                     str(self.path), str(self.root/data_name), str(self.root), pname],
+                    env=self.env, capture_output=True, text=True, timeout=60)
+                self.assertEqual(r.returncode, 0, f'{label}:\n{r.stderr[-3000:]}')
+                res = json.loads(r.stdout.splitlines()[-1])
+                # On valid + post-swap + restored sequences: new_outcomes match safe refusal baseline
+                # (on the raced call itself, uncached returns ok since swap happened after its single read,
+                # whereas fixed atomic claim detects post-read swap and rejects BOTH the raced call AND next call).
+                self.assertEqual(res['old_outcomes'][:6], ['ok'] * 6)
+                self.assertEqual(res['new_outcomes'][:6], ['ok'] * 6)
+                self.assertEqual(res['old_outcomes'][7:], ['next_call_on_swapped:rejected', 'restored:ok', 'restored:ok'])
+                self.assertEqual(res['new_outcomes'][6:], ['raced_call:rejected', 'next_call_on_swapped:rejected',
+                                                           'restored:ok', 'restored:ok'])
+                # Read counts over 6 consecutive valid claims: uncached=6 vs fixed=1 (permit still runs 6 times).
+                self.assertEqual(res['old_stats'], dict(pilot_claim=6, permit=6, gz=6))
+                self.assertEqual(res['new_stats'], dict(pilot_claim=1, permit=6, gz=1))
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
 
 if __name__ == '__main__':
     unittest.main()
