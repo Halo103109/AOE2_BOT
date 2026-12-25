@@ -1,6 +1,6 @@
 # 转换覆盖核对与版本更新
 
-[覆盖报告](../tools/conversion_coverage.py) · [命令账本](../tools/conversion_ledger.py) · [版本目录](../tools/conversion_release.py) · [官方更新登记](../experiments/catalog/releases-v1.json) · [覆盖测试](../tests/test_conversion_coverage.py) · [版本测试](../tests/test_conversion_release.py)
+[覆盖报告](../tools/conversion_coverage.py) · [命令账本](../tools/conversion_ledger.py) · [对象绑定](../tools/conversion_identity.py) · [可达闭包](../tools/conversion_reach.py) · [版本目录](../tools/conversion_release.py) · [官方更新登记](../experiments/catalog/releases-v1.json) · [覆盖测试](../tests/test_conversion_coverage.py) · [版本测试](../tests/test_conversion_release.py) · [绑定与闭包测试](../tests/test_conversion_closure.py)
 
 **当前联合档不是全量转换。** Build 188329 的科技树共列出 287 个单位或建筑，其中 144 个在联合档中有对应条目，143 个没有。1,510 个科技槽中有 113 项存在对应条目。56 个文明都有可用性过滤，但没有一个的加成完整，团队加成为 0。经实机验证的条目也是 0。
 
@@ -106,10 +106,42 @@ py -3.11 -B -E -m tools.conversion_release notes --build 188329
 
 - 对象是否常规，依据是科技树、开局可用标志加生产地，或可达科技的启用、升级、生成命令。名称相似不作依据。
 - 开局标志和生产地必须属于同一个文明。只有 Gaia 模板写了生产地时，不算玩家可用。
-- 文明各自的生产地或数值与模板不同时，标 `civilization_site_differs` 或 `civilization_values_differ`，并列出具体文明。
+- 文明各自的生产地或数值与模板不同时，标 `civilization_site_differs` 或 `civilization_values_differ`，并列出具体文明和字段。
+- 逐文明比较的字段包括生命、速度、视野、费用、建造时间、攻防、射程、精度、弹数、范围和容量等。来源没有写出某项，或缺少普查、缺少某文明的槽时，标 `unverified_civilization_values`，列出字段，不算 `fields_exact`。
 - 科技可达性取上界。宁可多列，不漏列。被本文明科技树禁用的专属记录列为范围外。
 - 只导出一部分的算近似，未知操作按编号列出。
-- `integrity` 检查重复绑定、孤儿引用、错误别名和丢失的前置。有错误时拒绝出报告。同名对象、单位线外引用等列为提示。
+- `integrity` 检查绑定是否正确、重复绑定、孤儿引用和丢失的前置。有错误时拒绝出报告。同名对象、单位线外引用等列为提示。
+
+### 编号怎样绑定
+
+绑定以审阅过的编号表和源数据中的关系为准，查找表本身是被检查的对象。每个条目都要能从编号找到名称，再从名称回到同一编号。
+
+- 对象和科技的键必须与预期完全一致。绑错、缺失、多出或写法不规范都算错误，例如 `id74` 指向 `scorpion`，或 `tech435` 指向 `loom`。
+- 规则与查找表一起改错也会被发现。没有审阅编号的名称不接受。
+- 合法的共用形态只有 293、1258、621 和建筑的时代形态，源数据还要写明对应关系。它们列在 `integrity.aliases`。
+- 源数据中有其他形态、但没有审阅过别名的对象，列在 `form_without_reviewed_alias`，不会自动并入。
+- 说明用的副本、旧名称、单位线和文明编号也要一致。工种档加入的鱼栅 199 不更新说明副本，这是唯一的例外。
+
+扩展档在写出前做同一检查，有错误时该步骤记为被拒绝。
+
+### 文明能得到什么
+
+从文明的科技树出发，反复加入可达科技启用、升级或生成的对象，以及对象的其他形态。建成后触发的科技也会继续展开，直到不再增加。升级只在文明能拥有原形态时成立。有普查时，还会加入开局可用的对象，以及普查写明的转换和下马形态。
+
+前置数量对不上、不在科技树中但可能可研究、没有前置的公共记录，以及盟友的团队效果，都无法确定是否可达。只经由它们得到的对象按未知处理。
+
+文明行按以下原因列出差异。
+
+| 原因 | 含义 |
+|---|---|
+| `visible_but_disabled` | 源文明可用，转换后被禁用，升级科技也包括在内 |
+| `enabled_but_not_visible` | 转换后可用，源文明没有 |
+| `enabled_but_disabled_by_tree` | 科技树效果禁用了该科技，转换后仍可研究 |
+| `upgrade_not_exported` | 该文明有资格升级，但规则缺少这一对升级 |
+| `unlock_not_exported` | 可达科技启用了已转换的对象，但该文明仍禁用它 |
+| `unverified_research_eligibility` | 科技树显示了升级后的形态，但对应科技被禁用或没有已知途径，来源自相矛盾 |
+
+升级资格要求同时满足三项：科技树显示升级后的形态，文明能拥有原形态，对应科技可达。
 
 ### 命令怎样对账
 
@@ -124,6 +156,8 @@ py -3.11 -B -E -m tools.conversion_release notes --build 188329
 | `exclusive_choice_not_supported`、`condition_not_supported` | 记录依赖互斥选择，或依赖单个时代以外的条件 |
 
 剩余数值只能由唯一一组来源解释时，才把它记给这组来源。
+
+按类别生效的命令也核对缓存之外的成员。文明能得到同类对象而规则中没有时，标 `target_outside_cache`，不算完整。
 
 ### 分母是否完整
 
@@ -149,7 +183,8 @@ py -3.11 -B -E -m tools.conversion_release notes --build 188329
 | 前置正好是一个时代，并且可达 | `prerequisite_is_not_one_age`、`prerequisite_not_reachable` |
 | 没有其他可达科技能禁用或改写它 | `exclusive_choice_not_supported` |
 | 全部命令都能转换 | `command_not_translated` |
-| 本文明可能拥有的目标都在最终目录里，含后加入的攻城器 | `target_not_converted`、`form_without_its_type` |
+| 本文明能得到的目标都在最终目录里，含后加入的攻城器和可达科技启用、升级、生成的对象 | `target_not_converted`、`form_without_its_type` |
+| 每个目标是否可达、属于哪一类都能确定 | `target_reachability_unknown` |
 
 本文明不可能拥有的目标不影响采用，但覆盖报告仍会列出 `target_unconverted`。目录档早先收录的 30 条开局加成保持原样。它们若与科技树矛盾，会记为 `in_catalog_but_*`，不会被悄悄改掉。
 
@@ -162,7 +197,9 @@ py -3.11 -B -E -m tools.conversion_release notes --build 188329
 3. 在登记表中补官方页面、日期和改动，再运行 `notes` 核对。未登记的版本会在 `missing_inputs` 中列出 `official_notes`。
 4. 审阅差异后，再建立该版本的锁定清单。
 
-已写入的目录不会被覆盖，读取时核对 Build 和每个文件的摘要。旧的 `rules.json`、`catalog-v1`、`work-v1`、`combat-v1`、`live-v1` 不会被改写，历史训练、回放和封存测试继续绑定原版本。
+已写入的目录不会被覆盖，读取时核对 Build 和每个文件的摘要。本版普查增加了逐文明字段，用旧版程序生成过 `source` 的电脑需要用 `--root` 另选目录。旧普查仍可读取，缺少的字段按未核对处理。
+
+旧的 `rules.json`、`catalog-v1`、`work-v1`、`combat-v1`、`live-v1` 不会被改写，历史训练、回放和封存测试继续绑定原版本。
 
 ## 需要底座补充的接口
 

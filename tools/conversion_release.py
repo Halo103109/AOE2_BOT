@@ -23,14 +23,14 @@ from tools import sim_catalog_effects as fx
 from tools import sim_combat_profile as combat
 from tools import sim_data as data
 from tools import sim_profile as base
-from tools.conversion_ledger import START, automatic, eligibility, reached, repeated, switches
+from tools import conversion_identity as identity
+from tools.conversion_ledger import START, eligibility, repeated, switches
+from tools.conversion_reach import DECORATION, PROJECTILE, World, automatic
 from tools.sim_catalog import require
 
 REGISTRY = data.ROOT / "experiments/catalog/releases-v1.json"
 SOURCE, CONVERTED = "ab.release.source.v1", "ab.release.converted.v1"
 MANIFEST = "release.json"
-# DAT object types: eye candy, trees, flags, corpses, birds and projectiles are never trained.
-DECORATION, PROJECTILE = {10, 15, 20, 25, 30, 40, 90}, {60}
 # Storage types of a carried resource. Worker tasks read food as 0 (herd), 15 (hunt), 16 and 17 (fish).
 STORES = dict(food={0, 15, 16, 17}, wood={1}, stone={2}, gold={3})
 CHECKS = {"unit", "tech", "object", "access", "removed", "civilization"}
@@ -127,8 +127,26 @@ def load(folder, build, schema):
     return files, meta
 
 
+# Values that a player of one civilization would notice. The rules hold one template for all of them.
+SLOT_VALUES = ("hp", "class_id", "speed", "los", "capacity", "garrison", "collision", "cost", "build_times", "attacks",
+               "armors", "displayed_attack", "reload_s", "range", "min_range", "accuracy", "projectiles", "blast")
+
+
+def _stated(part, *names):
+    """One attribute, or a list of several. None as soon as the record does not state one."""
+    found = [getattr(part, name, None) for name in names]
+    return None if None in found else found if len(found) > 1 else found[0]
+
+
+def _listed(part, name, *names):
+    """A nested list of the DAT, in its own order. None if any part of it is not stated."""
+    rows = getattr(part, name, None)
+    found = None if rows is None else [_stated(row, *names) for row in rows]
+    return None if found is None or None in found else found
+
+
 def _slot(u, labels):
-    """The compared values of one object in one civilization slot."""
+    """The compared values of one object in one civilization slot. None means not stated."""
     fight, make, site = u.type_50, u.creatable, u.building
     links = dict(dead=u.dead_unit_id, blood=u.blood_unit_id)
     if fight:
@@ -148,7 +166,17 @@ def _slot(u, labels):
         # Only stated entries. A missing one stays unknown and is never read as zero.
         resources={name: sum(r.amount for r in stores if r.type in codes) for name, codes in STORES.items()
                    if any(r.type in codes for r in stores)},
-        links={k: v for k, v in links.items() if v is not None and v >= 0})
+        links={k: v for k, v in links.items() if v is not None and v >= 0},
+        built_tech=_stated(site, "tech_id"), speed=_stated(u, "speed"), los=_stated(u, "line_of_sight"),
+        capacity=_stated(u, "resource_capacity"), garrison=_stated(u, "garrison_capacity"),
+        collision=_stated(u, "collision_size_x", "collision_size_y"),
+        cost=_listed(make, "resource_costs", "type", "amount", "flag"),
+        build_times=_listed(make, "train_locations", "unit_id", "train_time"),
+        attacks=_listed(fight, "attacks", "class_", "amount"), armors=_listed(fight, "armours", "class_", "amount"),
+        range=_stated(fight, "max_range"), min_range=_stated(fight, "min_range"),
+        accuracy=_stated(fight, "accuracy_percent"),
+        projectiles=_stated(make, "total_projectiles", "max_total_projectiles"),
+        blast=_stated(fight, "blast_width", "blast_attack_level"))
 
 
 def census(raw, build, base_civs, labels=None):
@@ -247,45 +275,45 @@ def _ingest(game, build, wheel, root, doc):
                    dict(schema=SOURCE, build=build, pinned=bool(pinned), official=str(build) in doc["releases"]))
 
 
-def unreached(cache, names, forms, fielded, tid):
+def unreached(world, names, forms, reach, tid):
     """Why some target of this record would miss its effect, or None if all of them are known.
 
     ``names`` are the source IDs of the final catalog, siege included. A target outside it may
-    only be ignored if this civilization can never have it.
+    only be ignored if this civilization can never have it. An open question counts against it.
     """
-    commands = fx.commands(cache, tid)
+    commands, units = fx.commands(world.cache, tid), world.cache["units"]
     own = {name: uid for uid, name in names.items()}
     for command in commands:
         op, uid, group = command[:3]
         if op not in (4, 5):
             return "command_not_translated"
-        targets = [uid] if uid >= 0 else [int(k) for k, u in cache["units"].items() if u["class_id"] == group]
-        if uid >= 0 and str(uid) not in cache["units"]:
+        if uid >= 0 and str(uid) not in units:
             return "target_not_converted"
+        targets = [uid] if uid >= 0 else [int(k) for k, u in units.items() if u["class_id"] == group]
         for target in targets:
             if target in names:
                 continue
             if target in forms:
                 if own[forms[target]] not in targets and not repeated(commands, command, own[forms[target]]):
                     return "form_without_its_type"
-            elif target in fielded:
+            elif target in reach.objects:
                 return "target_not_converted"
+            elif target in reach.doubtful:
+                return "target_reachability_unknown"
+        if uid < 0 and (others := world.outside(reach.objects | reach.doubtful, group)):
+            # Members of the class that only the census describes, or that nothing describes.
+            certain = any(world.class_of(k) == group for k in others & reach.objects)
+            return "target_not_converted" if certain else "target_reachability_unknown"
     return None
 
 
-def fieldable(cache, civ):
-    """Objects of the civilization's own tree with their other forms."""
-    ids = {e["id"] for e in civ["entries"] if e["kind"] != "tech"}
-    ids |= {int(k) for k, u in cache["units"].items() if u.get("other_form_of") in ids}
-    return ids | {v for i in ids for v in cache["units"].get(str(i), {}).get("age_variants", {}).values()}
-
-
-def staged_bonuses(cache, doc, index):
+def staged_bonuses(cache, doc, index, objects=None):
     """Add automatic civilization bonuses that one age unlocks, only if all of a record applies.
 
     Returns a new document plus the decision for each candidate. A record stays out as a whole if
     the civilization cannot have it, if it depends on an unsupported condition, if a command does
-    not translate, or if a target is missing from the final catalog of ``doc``.
+    not translate, or if a target is missing from the final catalog of ``doc``. The census
+    ``objects`` names what a player can own beyond the tree cache.
     """
     # Every step of a tiered bonus is its own technology record, so steps add up. A document
     # that already carries age effects (such as the work profile) could receive one twice.
@@ -296,14 +324,14 @@ def staged_bonuses(cache, doc, index):
     require(set(names.values()) == doc["types"].keys(), "a type of the final catalog has no source ID")
     forms = {**{int(k[2:]): name for k, name in index["unit_keys"].items()}, **names}
     civs = {row["id"]: name for name, row in index["civilizations"].items()}
-    live = {civ["id"]: reached(cache, civ) for civ in cache["civs"].values()}
-    fielded = {civ["id"]: fieldable(cache, civ) for civ in cache["civs"].values()}
+    world = World(cache, objects)
+    reach = {civ["id"]: world.reach(civ) for civ in cache["civs"].values()}
     switched = switches(cache)
     for key, tech in sorted(cache["techs"].items(), key=lambda item: int(item[0])):
         tid, cid = int(key), tech["civ_id"]
         if not automatic(tech) or cid not in civs:
             continue
-        stage, refusal = eligibility(cache, cache["civs"][str(cid)], tech, live[cid], switched)
+        stage, refusal = eligibility(cache, cache["civs"][str(cid)], tech, reach[cid].techs, switched)
         if tid in fx.BASE_BONUSES:
             # The pinned catalog has already applied these. A contradiction is reported, not hidden.
             if refusal:
@@ -317,7 +345,7 @@ def staged_bonuses(cache, doc, index):
             decisions[key] = refusal or "unreviewed_start_bonus"
         else:
             effects, skipped = fx.translate(cache, names, doc["types"], tid)
-            reason = unreached(cache, names, forms, fielded[cid], tid)
+            reason = unreached(world, names, forms, reach[cid], tid)
             if set(skipped) - {"out_of_scope_target"}:
                 decisions[key] = "command_not_translated"
             elif reason or not effects:
@@ -332,7 +360,7 @@ def staged_bonuses(cache, doc, index):
     return json.loads(data.encode(result)), decisions
 
 
-def convert(cache, reference):
+def convert(cache, reference, objects=None):
     """Run the existing converters unchanged, then the opt-in extension. Report a refused stage."""
     files, stages = {}, {}
     try:
@@ -344,11 +372,13 @@ def convert(cache, reference):
         files.update({"combat.rules.json": fight, "systems.json": systems, "combat.audit.json": meta})
         stages["combat"] = "ok"
         # The extension follows the catalog index, so types that combat adds keep their own notes.
-        extended, decisions = staged_bonuses(cache, fight, index)
+        extended, decisions = staged_bonuses(cache, fight, index, objects)
         rules = Rules.from_dict(extended)
         for civ in rules.civilizations:
             derive(rules, civ, ["feudal", "castle_age", "imperial"])
         lookup = dict(joint_index(index, rules, meta), bonus_decisions=decisions)
+        wrong = [k for k, rows in identity.check(cache, rules, lookup)[0].items() if rows]
+        require(not wrong, f"broken mapping: {wrong}")
         files.update({"extended.rules.json": rules.export(), "extended.lookup.json": lookup,
                       "bonuses.json": decisions})
         stages["extended"] = "ok"
@@ -365,9 +395,14 @@ def joint_index(index, rules, meta):
         lookup["types"][name] = dict(id=uid, form_id=uid, production_id=uid, notes=meta["types"][name]["notes"])
         lookup["unit_keys"][f"id{uid}"] = name
         lookup["excluded_units"].pop(str(uid), None)
+        lookup["units"][str(uid)].update(key=name, available_in_rules=True)
     for tid, name in combat.TECHS.items():
         lookup["techs"][name] = dict(id=tid)
         lookup["tech_keys"][f"tech{tid}"] = name
+        lookup["research"][str(tid)]["key"] = name
+    for row in lookup["lines"].values():
+        for item in row:
+            item["key"] = combat.SIEGE.get(item["id"], item["key"])
     lookup["rules_sha256"] = rules.fingerprint
     return lookup
 
@@ -376,7 +411,7 @@ def compile_release(build, *, root=None, reference=None):
     source, meta = load(home(build, root) / "source", build, SOURCE)
     cache = source["rules.json"]
     require(cache["build"] == build == source["census.json"]["build"], "mixed builds in one source folder")
-    files, stages = convert(cache, reference or data.load(base.REFERENCE))
+    files, stages = convert(cache, reference or data.load(base.REFERENCE), source["census.json"])
     return install(home(build, root) / "converted", files,
                    dict(schema=CONVERTED, build=build, calibrated=False, training_eligible=False,
                         source_sha256=base.checksum(cache), stages=stages))

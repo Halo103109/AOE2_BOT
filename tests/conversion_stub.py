@@ -75,7 +75,15 @@ def census(data):
                         displayed_attack=2, reload_s=2.0, links={}, civs=civs, gaia_sites=[], variants={},
                         resources={}), **fields)
         return dict(dict(civ_sites={str(c): row["sites"] for c in civs if row["sites"]}), **row)
-    rows = {k: item(int(k), name=u["name"], sites=sorted({s for s, _ in u["train_locations"]}))
+
+    def stated(u):
+        """The slot values that a real census reads from the same record."""
+        same = ("hp", "class_id", "speed", "los", "capacity", "garrison", "collision", "displayed_attack", "reload_s",
+                "range", "min_range", "accuracy")
+        return dict({k: u[k] for k in same}, cost=u["cost_entries"], build_times=u["train_locations"],
+                    attacks=u["attack_entries"], armors=u["armor_entries"], built_tech=u["built_tech_id"],
+                    projectiles=[u["projectiles"], u["max_projectiles"]], blast=[u["blast_radius"], u["blast_level"]])
+    rows = {k: item(int(k), name=u["name"], sites=sorted({s for s, _ in u["train_locations"]}), **stated(u))
             for k, u in data["units"].items()}
     rows["74"]["links"] = {"dead": 4001, "transform": 4002}
     extra = {4001: dict(type=30), 4002: {}, 4003: dict(type=10), 4004: dict(type=60),

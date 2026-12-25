@@ -12,13 +12,15 @@ import json
 from pathlib import Path
 
 from sim import Rules
+from tools import conversion_identity as identity
 from tools import conversion_release as release
 from tools import sim_catalog as catalog
 from tools import sim_catalog_effects as fx
 from tools import sim_data as data
 from tools import sim_mechanism_audit as mechanisms
 from tools import sim_profile as base
-from tools.conversion_ledger import Ledger, automatic, disabled
+from tools.conversion_ledger import Ledger
+from tools.conversion_reach import DECORATION, PROJECTILE, automatic, disabled, values
 from tools.sim_catalog import require
 from tools.sim_work import SOURCES
 
@@ -47,7 +49,8 @@ OWNERS = {
         "target_unconverted", "research_unconverted", "negative_or_large_change", "no_harvest_source",
         "site_unconverted", "other_production_sites", "unlisted_regular_object", "form_of_a_regular_object",
         "effect_count_differs", "exported_without_source", "condition_not_supported",
-        "exclusive_choice_not_supported", "civilization_site_differs", "civilization_values_differ"},
+        "exclusive_choice_not_supported", "civilization_site_differs", "civilization_values_differ",
+        "enabled_but_disabled_by_tree"},
     "simulator": {
         "healing, conversion or relic interaction", "packing or alternate attack mode", "self-destruct",
         "armor bypass or armor modification", "nonstandard resource cost", "team_scope_not_supported",
@@ -57,7 +60,8 @@ OWNERS = {
                     "rate_needs_player_multiplier"},
     "input": {"mechanisms_not_audited", "target_outside_cache", "prerequisite_count_unresolved",
               "hidden_without_prerequisite", "prerequisite_path_unresolved", "researchable_but_not_in_tree",
-              "referenced_object_not_in_census"},
+              "referenced_object_not_in_census", "unverified_civilization_values",
+              "unverified_research_eligibility"},
 }
 PREFIXES = {"field_": "converter", "note_": "converter", "attribute_": "simulator",
             "set_attribute_": "simulator", "player_resource_": "simulator", "worker_attribute_": "simulator",
@@ -65,7 +69,6 @@ PREFIXES = {"field_": "converter", "note_": "converter", "attribute_": "simulato
 INFORMATIVE = {"no_effect_on_converted_types", "no_effect_commands", "other_era_or_reserved_civilization", "empty_slot",
                "disabled_in_every_tree", "projectile_or_effect_object", "decoration_or_terrain_object",
                "no_regular_path_found", "disabled_for_its_civilization", "reference_to_empty_slot"}
-DECORATION, PROJECTILE = release.DECORATION, release.PROJECTILE
 
 
 def owner(reason):
@@ -142,26 +145,34 @@ def _mechanism_reasons(audit, uid):
 def _civilization_gaps(item, unit, civs):
     """What the DAT slots of the civilizations that list this object say against the shared template."""
     if item is None or "civ_sites" not in item:
-        return [], {}
+        return ["unverified_civilization_values"], dict(unverified=list(release.SLOT_VALUES))
     site = unit["producer_id"]
     other = {str(c): item["civ_sites"].get(str(c), []) for c in civs
              if unit["kind"] != "building" and site not in item["civ_sites"].get(str(c), [])}
     used = {0, *civs}   # Gaia is the template that the rules were read from
     varied = sorted(k for k, rows in item["variants"].items()
                     if k not in ("sites", "hidden", "name") and sum(bool(used & set(c)) for _, c in rows) > 1)
-    gaps = ["civilization_site_differs"] if other else []
-    return gaps + (["civilization_values_differ"] if varied else []), dict(other_sites=other, varied=varied)
+    # A value that a slot does not state may differ, and so may a slot that is missing altogether.
+    unknown = [k for k in release.SLOT_VALUES if None in [
+        value for value, slots in item["variants"].get(k, [[item.get(k), sorted(used)]]) if used & set(slots)]]
+    absent = sorted(set(civs) - set(item["civs"]))
+    gaps = dict(civilization_site_differs=other, civilization_values_differ=varied,
+                unverified_civilization_values=unknown or absent)
+    return [k for k, found in gaps.items() if found], dict(other_sites=other, varied=varied, unverified=unknown,
+                                                           absent_civs=absent)
 
 
-def object_rows(cache, rules, lookup, audit, visible, objects):
-    units, forms = cache["units"], {int(k[2:]): n for k, n in lookup["unit_keys"].items()}
+def object_rows(cache, ledger, lookup, audit, visible, objects):
+    rules, units, forms = ledger.rules, cache["units"], ledger.forms
     own = {r["id"]: n for n, r in lookup["types"].items()}
     aged = {v: int(k) for k, u in units.items() for v in u.get("age_variants", {}).values()}
     for key, unit in units.items():
         uid, reasons, extra = int(key), [], {}
         name = forms.get(uid)
         civs = sorted(visible["units"].get(uid, ()))
-        apart, detail = _civilization_gaps(objects["objects"].get(key) if objects else None, unit, civs)
+        # Age forms and other forms are not listed themselves, but their owners still have them.
+        users = sorted({*civs, *(cid for cid, found in ledger.reach.items() if uid in found.objects)})
+        apart, detail = _civilization_gaps(objects["objects"].get(key) if objects else None, unit, users)
         if name is None:
             known = lookup["excluded_units"].get(key)
             reasons = [*base.exclusions(unit), *([known] if known else ["not_in_index"]), *apart]
@@ -188,12 +199,6 @@ def object_rows(cache, rules, lookup, audit, visible, objects):
         yield row(unit["kind"], uid, unit["name"], "regular", "approximate" if reasons else "fields_exact", reasons,
                   key=name, link=link, civs=civs, open_questions=unknown,
                   form_of=aged.get(uid, unit.get("other_form_of")), **extra, **detail)
-
-
-def values(item, name):
-    """Every value of a field over all civilization slots."""
-    rows = item.get("variants", {}).get(name)
-    return [value for value, _ in rows] if rows else [item[name]]
 
 
 def _made(cache, live):
@@ -350,7 +355,6 @@ def civilization_rows(cache, ledger, lookup):
     for uid, name in ledger.forms.items():
         if uid not in aged:
             aliases[name].add(uid)
-    upgrades = {n for n, t in rules.techs.items() if t.upgrades}
     for key, civ in cache["civs"].items():
         name = ledger.civs[civ["id"]]
         faction = rules.civilizations.get(name)
@@ -364,15 +368,29 @@ def civilization_rows(cache, ledger, lookup):
                        for k in ("tech", "unit")}
             shown = {n for n, ids in aliases.items() if ids & entries["unit"]}
             shown |= {ledger.techs[t] for t in entries["tech"] if t in ledger.techs}
-            present = (rules.types.keys() | rules.techs.keys()) - set(faction.disabled) - upgrades
-            hidden, extra = sorted(shown - present - upgrades), sorted(present - shown)
+            present = (rules.types.keys() | rules.techs.keys()) - set(faction.disabled)
+            # A record that hands out an object makes it available, whether the tree shows it or not.
+            given = {ledger.forms[uid] for uid in ledger.world.unlocked(civ, ledger.live[civ["id"]])
+                     if uid in ledger.forms} - shown
+            # The tree shows improved forms, not the researches behind them.
+            shown -= {n for n, t in rules.techs.items() if t.upgrades}
+            allowed, unverified, missing = ledger.upgrade_rights(civ, shown)
+            off = {ledger.techs[tid] for tid in disabled(cache, civ) if tid in ledger.techs}
+            unverified |= {ledger.techs[t] for t in entries["tech"] if t in ledger.techs} & off
+            shown = shown - off - unverified | allowed
+            hidden, locked = sorted(shown - present), sorted(given - present)
+            barred, extra = sorted(present & off), sorted(present - shown - given - off - unverified)
             _, reasons, flags = _verdict(ledger.judge(("tree", civ["id"])))
             stray = ledger.unexplained_civilization(name)
             reasons |= {"exported_without_source"} if stray else set()
-            reasons |= ({"visible_but_disabled"} if hidden else set()) | ({"enabled_but_not_visible"} if extra else set())
+            reasons |= {reason for reason, names in dict(
+                visible_but_disabled=hidden, enabled_but_not_visible=extra, enabled_but_disabled_by_tree=barred,
+                unlock_not_exported=locked, upgrade_not_exported=missing,
+                unverified_research_eligibility=unverified).items() if names}
             yield row("civilization", civ["id"], civ["name"], "regular", "approximate" if reasons else "fields_exact",
                       reasons, key=name, commands=len(tree), verdicts=flags, hidden=hidden, extra=extra,
-                      unexplained=stray)
+                      unexplained=stray, locked=locked, barred=barred, missing_upgrades=missing,
+                      unverified=sorted(unverified))
         flags = Counter(flag for flag, _ in ledger.judge(("team", civ["id"])))
         if team and (faction is None or flags["moot"] < len(team)):
             # The rules document has no team container, so nothing can be carried.
@@ -405,7 +423,7 @@ def economy_rows(cache, ledger, objects):
 # Mapping integrity
 
 def integrity(cache, rules, lookup):
-    """Duplicates, wrong merges and dangling references. ``errors`` must be empty."""
+    """Wrong bindings in either direction, duplicates and dangling references. ``errors`` must be empty."""
     units, techs = cache["units"], cache["techs"]
     forms = {int(k[2:]): n for k, n in lookup["unit_keys"].items()}
     own = defaultdict(list)
@@ -427,6 +445,8 @@ def integrity(cache, rules, lookup):
         missing_effect_record=sorted(int(k) for k, t in techs.items()
                                      if t["effect_id"] != -1 and str(t["effect_id"]) not in cache["effects"]),
         missing_prerequisite=sorted(int(k) for k, t in techs.items() if any(str(r) not in techs for r in t["required"])))
+    bound, open_forms, linked = identity.check(cache, rules, lookup)
+    errors.update(bound)
     aliases = {k: n for k, n in forms.items() if n in owners and owners[n] != k and k not in aged and str(k) in units}
     edges = {(a, b) for rows in cache["effects"].values() for op, a, b, *_ in rows if op == 3}
     chains = [set(v) for v in cache["lines"].values()]
@@ -435,6 +455,7 @@ def integrity(cache, rules, lookup):
         if int(key) not in aged:
             names[unit["name"]].append(int(key))
     notices = dict(
+        open_forms,
         # An upgrade edge or a shared line between two IDs of one type means different ranks were merged.
         merged_ranks=sorted(k for k, n in aliases.items() if (k, owners[n]) in edges or (owners[n], k) in edges
                             or any({k, owners[n]} <= chain for chain in chains)),
@@ -446,7 +467,7 @@ def integrity(cache, rules, lookup):
         unresolved_unit_triggers=sorted(int(k) for k, v in cache["triggers"].items() if v["relation"] == "unresolved"),
         upgrade_to_unlisted_object=sorted({v for e in edges for v in e if str(v) not in units}),
         same_name_different_objects=sorted(sorted(ids) for ids in names.values() if len(ids) > 1))
-    return dict(ok=not any(errors.values()), errors=errors, notices=notices)
+    return dict(ok=not any(errors.values()), errors=errors, notices=notices, aliases=linked)
 
 
 # Report
@@ -469,13 +490,13 @@ def build(cache, rules_doc, lookup, *, options=None, audit=None, objects=None, p
     for civ in cache["civs"].values():
         for entry in civ["entries"]:
             visible["techs" if entry["kind"] == "tech" else "units"][entry["id"]].add(civ["id"])
-    ledger = Ledger(cache, rules, lookup, options)
+    ledger = Ledger(cache, rules, lookup, options, objects)
     for cid, found in ledger.live.items():
         for tid in found:
             live["by_tech"][tid].add(cid)
     live["all"] = set(live["by_tech"]) & {int(k) for k in cache["techs"]}
     problems = release.census_problems(objects, referenced(cache, objects, live) if objects else ())
-    rows = [*object_rows(cache, rules, lookup, audit, visible, objects),
+    rows = [*object_rows(cache, ledger, lookup, audit, visible, objects),
             *(unlisted_rows(cache, objects, live) if objects else ()),
             *technology_rows(cache, ledger, lookup, visible, live),
             *civilization_rows(cache, ledger, lookup), *economy_rows(cache, ledger, objects)]
@@ -542,7 +563,8 @@ def summarize(report):
         native_verified=sum(r["native_verified"] for r in report["rows"]), kinds=kinds,
         reasons={k: dict(v) for k, v in sorted(reasons.items())}, remaining={k: dict(v) for k, v in sorted(work.items())},
         integrity=dict(ok=report["integrity"]["ok"],
-                       notices={k: len(v) for k, v in report["integrity"]["notices"].items()}),
+                       **{part: {k: len(v) for k, v in report["integrity"][part].items()}
+                          for part in ("notices", "aliases")}),
         official_notes=dict(changes=len(report["notes"]), **release.note_counts(report["notes"]),
                             needs_mechanism=sum(bool(c["needs"]) for c in report["notes"])))
 

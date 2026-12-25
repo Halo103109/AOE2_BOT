@@ -13,6 +13,7 @@ from math import isclose
 from sim.civilizations import affected
 from tools import sim_catalog_effects as fx
 from tools import sim_data as data
+from tools.conversion_reach import UPGRADE, World, automatic, disabled
 from tools.sim_catalog import AGE_TECHS, require
 from tools.sim_work import SOURCES
 
@@ -25,7 +26,8 @@ VILLAGERS = 4                     # DAT class of every villager form
 SUMS = {"add", "supply"}          # everything else multiplies, except an upgrade, which only exists
 SEARCH = 12                       # more sources of one value than this are not told apart
 # container: where the rules must hold this source, or None if nothing may be credited to it.
-Source = namedtuple("Source", "commands tid container")
+# civs: the civilizations that this source works for.
+Source = namedtuple("Source", "commands tid container civs")
 
 
 def close(a, b):
@@ -45,15 +47,6 @@ def fold(mode, amounts):
 
 # Who may use a record
 
-def tree_commands(cache, civ):
-    """Commands that hold for a civilization from the start, whatever it researches."""
-    return [c for key in ("tree_effect_id", "team_effect_id") for c in cache["effects"].get(str(civ[key]), ())]
-
-
-def disabled(cache, civ):
-    return {int(c[4]) for c in tree_commands(cache, civ) if c[0] == 102}
-
-
 def switches(cache):
     """Technology -> researches that disable (102) or rewrite (8) it once they are done."""
     found = defaultdict(set)
@@ -62,10 +55,6 @@ def switches(cache):
             if c[0] in (8, 102):
                 found[int(c[4] if c[0] == 102 else c[1])].add(int(key))
     return found
-
-
-def automatic(tech):
-    return tech["producer_id"] in (None, -1)
 
 
 def stage_of(tech):
@@ -97,7 +86,7 @@ def eligibility(cache, civ, tech, live, switched):
 
 
 class Ledger:
-    def __init__(self, cache, rules, lookup, options=None):
+    def __init__(self, cache, rules, lookup, options=None, objects=None):
         self.cache, self.rules = cache, rules
         self.own = {row["id"]: name for name, row in lookup["types"].items()}
         self.source = {name: uid for uid, name in self.own.items()}
@@ -120,7 +109,16 @@ class Ledger:
         self.roles = {uid: [(source, kind) for source, kinds in SOURCES.items() for kind, (ids, *_) in kinds.items()
                             if uid in ids] or [(shared[role], "villager")] * (role in shared)
                       for uid, role in self.workers.items()}
-        self.live = {c["id"]: reached(cache, c) for c in cache["civs"].values()}
+        self.world = World(cache, objects)
+        self.reach = {c["id"]: self.world.reach(c) for c in cache["civs"].values()}
+        self.live = {cid: found.techs for cid, found in self.reach.items()}
+        # Every upgrade between two converted types: (issuing record, converted research, old, new).
+        ids = {name: tid for tid, name in self.techs.items()}
+        self.upgrades = sorted(
+            (int(key), ids[name], self.forms[a], self.forms[b]) for key, tech in cache["techs"].items()
+            if tech["civ_id"] == -1 or not automatic(tech) if (name := self.holder(int(key)))
+            for op, a, b in self.world.given[int(key)]
+            if op == UPGRADE and a in self.forms and b in self.forms and self.forms[a] != self.forms[b])
         self.refusals, self.sources, self._held, self._settled = {}, {}, {}, {}
         self._register(lookup.get("bonus_decisions", {}))
 
@@ -140,13 +138,14 @@ class Ledger:
                     container = "civ", self.civs[civ["id"]], stage
             elif tid in self.techs:
                 container = "tech", self.techs[tid]
-            self.sources["tech", tid] = Source(fx.commands(self.cache, tid), tid, container)
+            self.sources["tech", tid] = Source(fx.commands(self.cache, tid), tid, container,
+                                              {cid for cid, techs in self.live.items() if tid in techs})
         for civ in self.cache["civs"].values():
             name = self.civs[civ["id"]]
             self.sources["tree", civ["id"]] = Source(
-                self.cache["effects"].get(str(civ["tree_effect_id"]), ()), None, ("civ", name, START))
+                self.cache["effects"].get(str(civ["tree_effect_id"]), ()), None, ("civ", name, START), {civ["id"]})
             self.sources["team", civ["id"]] = Source(
-                self.cache["effects"].get(str(civ["team_effect_id"]), ()), None, None)
+                self.cache["effects"].get(str(civ["team_effect_id"]), ()), None, None, {civ["id"]})
         self.demands = {key: [self.demand(c, row) for c in row.commands] for key, row in self.sources.items()}
         self.claims = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
         for origin, rows in self.demands.items():
@@ -267,6 +266,23 @@ class Ledger:
         stages = [START, *dict(self.rules.civilizations[name].on_research)]
         return [(stage, *key) for stage in stages for key in self.unexplained(("civ", name, stage))]
 
+    def upgrade_rights(self, civ, shown):
+        """(allowed, unverified, missing) research names for the upgrades of one civilization.
+
+        The tree has to show the better form, the player must be able to own the earlier one, and
+        the research must be reachable. A tree that shows the form of a research that is disabled
+        or has no known path contradicts itself, which is reported instead of decided.
+        """
+        found, off = self.reach[civ["id"]], disabled(self.cache, civ)
+        owned = shown | {self.forms[uid] for uid in found.objects if uid in self.forms}
+        pairs = {True: set(), False: set()}
+        for step, tid, old, new in self.upgrades:
+            if new in shown and old in owned:
+                pairs[step in found.techs and tid not in off].add((self.techs[tid], old, new))
+        # Another record may issue the same upgrade, so one open path does not matter beside a known one.
+        missing = sorted(p for p in pairs[True] if p[1:] not in self.rules.techs[p[0]].upgrades)
+        return {p[0] for p in pairs[True]}, {p[0] for p in pairs[False] - pairs[True]}, missing
+
     # One command: (claims on exported entries, parts already found, reasons)
 
     def demand(self, command, source):
@@ -365,6 +381,8 @@ class Ledger:
         if not targets:
             return [], 0, ("target_outside_cache",)
         wanted, gaps = [], set()
+        if uid < 0 and any(self.world.outside(self.reach[cid].objects, group) for cid in source.civs):
+            gaps.add("target_outside_cache")     # a player can have a member that the rules do not know
         for target in targets:
             name = self.forms.get(target)
             if name is None:
@@ -466,27 +484,3 @@ def repeated(commands, command, own):
 
 def source_resource(source):
     return next((resource for resource, name in SHARED.items() if name == source), "food")
-
-
-def reached(cache, civ):
-    """Upper bound of what one civilization can research, including automatic hidden records.
-
-    Starts from the visible researches, unit upgrades and building completions. Choices that
-    exclude each other are not modelled, so this never hides a regular record.
-    """
-    entries = civ["entries"]
-    off = disabled(cache, civ)
-    done = {e["id"] for e in entries if e["kind"] == "tech"} | {104}
-    done |= {e["trigger_tech_id"] for e in entries if e["trigger_tech_id"] is not None}
-    done |= {cache["units"][str(e["id"])]["built_tech_id"] for e in entries
-             if e["kind"] != "tech" and str(e["id"]) in cache["units"]} - {-1}
-    done -= off
-    hidden = [t for t in cache["techs"].values() if t["producer_id"] in (None, -1)
-              and t["civ_id"] in (-1, civ["id"]) and t["id"] not in off]
-    done |= {t["id"] for t in hidden if t["civ_id"] == civ["id"] and not t["required"] and not t["required_count"]}
-    while True:
-        new = {t["id"] for t in hidden if t["id"] not in done and 0 < t["required_count"] <= len(t["required"])
-               and len(set(t["required"]) & done) >= t["required_count"]}
-        if not new:
-            return done
-        done |= new
