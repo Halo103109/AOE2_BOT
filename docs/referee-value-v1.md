@@ -62,7 +62,7 @@ G 同时看到双方状态，只用于离线评估。它不接奖励、Q、在�
 封存局在单独的包里，从训练到比较都不打开。流程见[封存包](referee-export-v1.md#封存包)：
 
 1. `compare` 冻结选择，记下全部校准后模型的摘要。此后模型文件有变动即拒绝。
-2. `authorize` 把指定的封存局永久绑定到这个选择。它只读导出请求。正式数据须先通过开发集门槛，请求中的日程须与拟合前冻结的那份逐局相同。
+2. `authorize` 把指定的封存局永久绑定到这个选择。正式数据须先通过开发集门槛，请求中的日程须与拟合前冻结的那份逐局相同，这个选择还须持有录制许可，录制须由获准的宿主[真实完成](referee-sealed-host.md#正式授权前的核对)。宿主会重读自己的录制来核对摘要，不输出任何结果。
 3. `final` 核对授权后才打开封存包，并把结果写入登记处。
 
 **研究编号、模型、选择、授权和最终报告都含同一个 `proof`**，即[开放采集的证明](referee-export-v1.md#证明能说明什么)加上[封存日程](referee-export-v1.md#g-自己的封存日程)的摘要。同一个开放包换一份日程，编号就会改变，已有模型和选择不能沿用。因此正式数据的每个阶段都要给出 `--collection`。没有记录 `proof` 的旧模型、旧选择和旧授权会报 `older …`，须重新拟合，不会自动补上。
@@ -119,10 +119,13 @@ python -m tools.referee_value predict PACKAGE --collection COLLECTION --plan PLA
 | --- | --- |
 | `no-collection-proof`、`collection/…` | 没有给出采集目录，或冻结赛程不完整。`collection/sources-not-read` 表示没有重读录制文件 |
 | `too-few-supported-openings/dev` 等 | 任一开放分区的有效开局族、作答比例或未决率不达标。dev 和 calibration 的缺口在这里不再只是警告 |
+| `outdated-package/producer`、`outdated-package/engine` 等 | 当前代码以后导出的封存包不可能与这个开放包配套。`fit` 的提示会说明该[重新导出](referee-export-v1.md#代码更新后重新导出)还是换用原代码，各字段见[宿主文档](referee-sealed-host.md#开放包须与当前代码配套) |
 | `no-frozen-sealed-schedule`、`too-few-planned-openings/test` | 没有预先冻结 G 的封存日程，或族数不够 |
 | `pilot-plan-never-fits` | 采集自诊断计划（`purpose: reference-pilot`）。无论规模多大都不能拟合 |
 
 **[正式开放研究](rl-open-study.md)还多一层检查。** `fit` 在第一次更新前核对注册、诊断选格和 G 自己的准入判定，不通过就报 `never selected`、`not registered` 或 `fit held: referee`。`STUDY` 须是原数据根里的研究目录，旁边要有诊断单元，单独的副本不够。其他研究不受影响。
+
+`formal.versions` 列出包与当前代码的 producer 摘要、改动过的文件、两边的 build，以及模型代码摘要。旧包仍可 `inspect`，只是不能开始新的正式拟合。
 
 报告还列出每个分区的门槛与实际值、已知和未知控制器各涉及多少开局族、各历史窗口被多少开局族观察到、赛程各状态的局数，以及 π/V/Q 各头按自己的门槛是否够数。**G 与 π/V/Q 的资格互不替代。** 报告不含评分或胜率。门槛数值没有改动，合成数据不受此限制，也永远不会是正式数据。
 

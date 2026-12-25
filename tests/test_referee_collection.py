@@ -29,7 +29,7 @@ from training.loop.rewards import terminal
 from training.loop.runner import Runner
 from training.loop.splits import partition
 from training.referee_data import batches, collection, package, pilot, registry, replay, schema, tasks
-from training.referee_value import handoff, study as referee
+from training.referee_value import handoff, readiness, study as referee
 
 BUILD, BOOK = digest('build'), dict(schema='hand-written', stock=[200, 200, 100, 150])
 RULES = dict(schema='hand-written rules')
@@ -219,6 +219,7 @@ class Case(Folder):
         for name, new in (('isolated', self.worker.isolated), ('extract', self.worker.extract),
                           ('identities', lambda version: schema.PROFILES[version].build or BUILD)):
             self.enterContext(patch.object(replay, name, new))
+        self.enterContext(patch.object(readiness, 'build', lambda profile: profile.build or BUILD))
         self.enterContext(patch.object(replay.bridge, '_engine', lambda root, *pin: root))
         self.enterContext(patch.object(collection, 'PUBLIC_RULES', digest(RULES)))
         self.home = self.study()

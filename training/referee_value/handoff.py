@@ -144,10 +144,10 @@ def run(folder, output):
 
 
 def collection(folder, output):
-    """{ok, checks, holds}. Whether models, selection and receipt are bound to one proof and one sealed schedule.
+    """{ok, checks, holds}. Whether models and selection are bound to one proof and one sealed schedule.
 
     Uses public metadata. No model is fitted: the selection is a stand-in, and every sealed recording it
-    names is absent. The registry is a throwaway inside the output.
+    names is absent, so it must not be authorized whatever its request says. The registry is a throwaway.
     """
     folder, output = Path(folder).resolve(), Path(output).absolute()
     require(not output.exists(), 'the output already exists')
@@ -200,19 +200,17 @@ def collection(folder, output):
     _, foreign = requested(second, 'foreign')
     refused('another sealed schedule is not authorized', 'differ from the frozen schedule', lambda: one.authorize(foreign))
     refused('unread recordings authorize nothing', collections.UNREAD, lambda: opened(whole, None).authorize(request))
-    check('a refusal spends nothing', not (registry.root/'claims').exists())
 
     def export(body):
         # No engine is needed: the refusal comes before the worker or, once allowed, from the engine check.
         return replay.export(output/'no-engine', body, output/'never', registry=registry.root)
     check('no export before the authorization', export(raw).get('reason') == 'sealed_test_partition', export(raw))
-    receipt = one.authorize(request)
-    check('the receipt names proof, schedule and every task', receipt['proof'] == one.proof
-          and {t for _, t in receipt['tasks']} == {r['task'] for r in first['jobs']})
+    refused('recordings that no permitted host made authorize nothing', 'no_recording_permit', lambda: one.authorize(request))
     items = raw['items']
     moved = dict(raw, items=[dict(items[0], task=items[1]['task']), dict(items[1], task=items[0]['task']), *items[2:]])
-    check('exchanged tasks are not covered by the receipt', export(moved)['reason'] in (
+    check('exchanged tasks stay closed as well', export(moved)['reason'] in (
         'sealed_test_partition', 'sealed_task_mismatch'), export(moved))
     refused('the other study cannot use the games', 'differ from the frozen schedule', lambda: two.authorize(request))
+    check('a refusal spends nothing', not any((registry.root/n).exists() for n in ('claims', 'receipts')))
     check('nothing was fitted or published', not any((output/n).exists() for n in ('out', 'elsewhere', 'never')))
     return dict(ok=all(c['ok'] for c in checks), checks=checks, holds=report['formal']['reasons'])

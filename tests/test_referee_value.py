@@ -724,8 +724,10 @@ class Formal(Case):
         run = study_of(package, study.fixture_plan(**changes), self.tmp/folder)
         run.data()      # read as the public package it is
         object.__setattr__(run.manifest, 'synthetic', False)
+        # The invented profile is not registered, so nothing real could match it. Here this code can.
+        self.enterContext(patch.object(readiness, 'current', lambda manifest: manifest.identity()))
         run.collection = dict(study='s', holds=list(holds), counts={}, heads=dict(q=dict(holds=['x'])), sealed_schedule=dict(
-            families=[f'opening-{i}' for i in range(families)], games=2*families, role='', controllers=[], diagnostic={}))
+            engine=fixture.BUILD, salt=fixture.SALT, families=[f'opening-{i}' for i in range(families)], games=2*families, role='', controllers=[], diagnostic={}))
         return run
 
     def reasons(self, *args, **options):
@@ -748,6 +750,28 @@ class Formal(Case):
         run.collection = None
         self.assertEqual(run.describe()['formal']['reasons'], ['no-collection-proof'])
         self.assertIn('synthetic-data', study_of(package, study.fixture_plan(), self.tmp/'out').describe()['formal']['reasons'])
+
+    def test_a_package_that_no_sealed_export_could_match_is_not_fitted(self):
+        run = self.formal(self.package())
+        made = run.manifest.identity()
+        self.assertIsNone(run.describe()['formal']['versions']['advice'])
+        newer = dict(made['producer'], files={'fixture.py': digest('newer'), 'more.py': digest('more')})
+        for change, schedule, advice in ((dict(producer=newer), {}, 'Collect the same recordings again'),
+                                         (dict(engine=dict(made['engine'], build=digest('newer'))), {}, 'plan a new study'),
+                                         ({}, dict(engine=digest('newer')), 'frozen for this very study'),
+                                         ({}, dict(salt='newer'), 'frozen for this very study')):
+            with self.subTest(change=change, schedule=schedule), \
+                    patch.object(readiness, 'current', lambda manifest: dict(made, **change)), \
+                    patch.dict(run.collection['sealed_schedule'], schedule):
+                name = next(iter(change), 'schedule')
+                report = run.describe()['formal']
+                self.assertEqual((report['ready'], report['reasons']), (False, [f'outdated-package/{name}']))
+                versions = report['versions']
+                self.assertEqual((versions['outdated'], versions['model']), ([name], store.code_id()))
+                self.assertEqual(versions['producer']['changed'], ['fixture.py', 'more.py']*(name == 'producer'))
+                with self.assertRaisesRegex(ValueError, f'^fit held: outdated-package/{name}[.] .*{advice}'):
+                    run.fit()
+        self.assertFalse((self.tmp/'out').exists())
 
     def test_a_short_dev_or_calibration_split_stops_the_planned_fit(self):
         for split in ('dev', 'calibration'):
@@ -871,8 +895,8 @@ class Files(Case):
             cli.main(['inspect', str(self.package()), '--out', str(self.tmp/'out')])
 
     def test_nothing_else_uses_the_referee(self):
-        own = {ROOT/'tools'/'referee_value.py', *(ROOT/'training'/'referee_value').glob('*'),
-               *(ROOT/'tests').glob('test_referee_*.py'),
+        own = {ROOT/'tools'/'referee_value.py', ROOT/'tools'/'referee_sealed_host.py',
+               *(ROOT/'training'/'referee_value').glob('*'), *(ROOT/'tests').glob('test_referee_*.py'),
                # Reports the referee's readiness as one of four heads. A seat fit gets only head names from it.
                ROOT/'tools'/'loop_open_study.py', ROOT/'tests'/'test_open_study.py'}
         names = subprocess.run(['git', 'ls-files', '*.py', '*.per', '*.xs', '*.ipynb', '*.cjs'], cwd=ROOT,

@@ -15,7 +15,8 @@
 
 inspect, registry, handoff and fixture need no PyTorch. fit and acceptance run an optimizer and
 refuse to start without --confirm-training. authorize spends the sealed games on the frozen
-selection for good and reads metadata only. Only final opens them. Every formal stage names the
+selection for good. Real ones need its recording permit and the finished host root, see
+docs/referee-sealed-host.md. Only final opens the package. Every formal stage names the
 collection, because models are bound to it and to its sealed schedule. Public test packages need
 --synthetic, which formal data refuses.
 """
