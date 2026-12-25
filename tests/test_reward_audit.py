@@ -419,6 +419,99 @@ class RecordedTests(unittest.TestCase):
             replay.verify(self.homes['v3'], self.engine, self.homes['v3']/'audit')
 
 
+class SourceTests(unittest.TestCase):
+    """Which study may be read at all. Only protocols, no recording and no engine: both raise if touched."""
+    def setUp(self):
+        from training.open_data import sheet
+        self.sheet, self.table = sheet, sheet.load()
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    @staticmethod
+    def plan(name):
+        return json.loads((PROJECT/f'experiments/learning/{name}.json').read_bytes())
+
+    @staticmethod
+    def frozen(plan, **more):
+        from training.loop.study import assignments
+        return dict(dict(plan=plan, openings=assignments(plan), engine=digest(replay.PRODUCERS['v3']['code']), pool=FAKE),
+                    **more)
+
+    def verify(self, frozen):
+        """The ordinary entry on a study whose first game looks recorded. Returns the files it read."""
+        from training.loop import engines, games
+        home = self.root/digest(frozen)
+        archive.write(home/'protocol.json.gz', frozen)
+        plan, root, settings = frozen['plan'], home/'reference/train', dict(fixture=True)
+        jobs = list(games.schedule(plan['cases'], self.frozen(plan)['openings']['train'], [plan['teach']], plan['known'],
+                                   salt=plan['salt'], split='train', stage='reference'))
+        archive.write(root/'schedule.json.gz', dict(pool=frozen['pool'], engine=frozen['engine'], jobs=jobs, settings=settings))
+        key = digest(dict(pool=frozen['pool'], job=jobs[0], options=settings))
+        archive.write(root/'games'/key/'summary.json.gz', {})
+        self.read, plain = [], archive.read
+
+        def read(path, *args):
+            self.read.append(Path(path).name)
+            return plain(path, *args)
+
+        def touched(*_):
+            raise AssertionError('the engine was checked out')
+        with patch.object(archive, 'read', read), patch.object(engines, 'checkout', touched):
+            replay.verify(home, self.root/'engine', self.root/'out')
+
+    def refuse(self, reason, frozen):
+        with self.assertRaisesRegex(Refused, reason) as caught:
+            self.verify(frozen)
+        self.assertEqual((caught.exception.status, self.read), ('BLOCKED', ['protocol.json.gz']))
+        self.assertFalse((self.root/'out').exists())
+        with self.assertRaisesRegex(Refused, reason):
+            replay.planned(self.root, frozen)
+
+    def test_every_approved_diagnosis_is_a_committed_pilot_and_reaches_the_engine(self):
+        plans = {'reference-pilot-v2': self.plan('reference-pilot-v2'),
+                 **{c['name']: self.sheet.cell(self.table, c['name']) for c in self.table['matrix']['cells']}}
+        self.assertEqual({k: digest(p) for k, p in plans.items()}, replay.SOURCES)
+        for name, plan in plans.items():
+            self.assertEqual((plan['purpose'], plan['name']), ('reference-pilot', name))
+            frozen = self.frozen(plan)
+            self.assertEqual(replay.approved(frozen), name)
+            with self.assertRaisesRegex(AssertionError, 'checked out'):
+                self.verify(frozen)
+
+    def test_an_old_formal_plan_without_a_purpose_is_refused(self):
+        plan = self.plan('siege-hold-v2')
+        self.assertNotIn('purpose', plan)
+        self.assertIsNone(self.sheet.owner(plan))       # the registration alone would let it pass
+        self.refuse('only_a_public_reference_pilot', self.frozen(plan))
+
+    def test_every_other_committed_plan_and_every_formal_variant_is_refused(self):
+        for path in sorted((PROJECT/'experiments/learning').glob('*.json')):
+            plan = json.loads(path.read_bytes())
+            if plan.get('schema') == 'ab.loop.study.v1' and plan['name'] not in replay.SOURCES:
+                with self.subTest(path.name), self.assertRaises(Refused):
+                    replay.approved(self.frozen(plan))
+        for name, mode, plan in self.sheet.variants(self.table):
+            with self.subTest(name, mode=mode):
+                self.refuse('formal_study', self.frozen(plan))
+
+    def test_a_purpose_or_an_identity_that_was_written_in_does_not_help(self):
+        old, pilot = self.plan('siege-hold-v2'), self.plan('reference-pilot-v2')
+        formal = self.sheet.formal(self.table, 'open-matrix-v1-3000-early', self.sheet.PARENTS)
+        label = {k: pilot[k] for k in ('purpose', 'name', 'salt', 'first_seed')}
+        for plan in (dict(old, purpose='reference-pilot'), dict(old, **label), dict(formal, purpose='reference-pilot'),
+                     dict(formal, **label), dict(pilot, families=old['families']), dict(pilot, name='reference-pilot-v3'),
+                     dict(pilot, first_seed=formal['first_seed'])):
+            self.refuse('diagnosis_not_approved', self.frozen(plan))
+        for purpose in (None, '', 'formal', 'reference-pilot ', ['reference-pilot'], True):
+            self.refuse('only_a_public_reference_pilot', self.frozen(dict(pilot, purpose=purpose)))
+        self.refuse('only_a_public_reference_pilot', self.frozen({k: v for k, v in pilot.items() if k != 'purpose'}))
+        # The approved plan with the openings of another study, or with its own sealed ones as open games.
+        own = self.frozen(pilot)['openings']
+        for openings in (self.frozen(formal)['openings'], dict(own, train=own['test'])):
+            self.refuse('other_openings', self.frozen(pilot, openings=openings))
+
+
 class SeparationTests(unittest.TestCase):
     def test_no_player_trainer_or_dataset_can_reach_the_audit(self):
         own = {PROJECT/'tools/loop_reward_audit.py', *(PROJECT/'training/reward').glob('*.py')}

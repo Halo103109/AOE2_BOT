@@ -206,6 +206,163 @@ class EconomyTests(SceneTests):
             s.step()
 
 
+class FieldTests(SceneTests):
+    """Harvest and changed hit points of one field between two readings. The engine logs no harvest, so no order."""
+    FARM = [dict(owner=1, kind='town_center', pos=[8, 12]), dict(owner=1, kind='villager', pos=[12.5, 12.5]),
+            dict(owner=1, kind='farm', pos=[14, 12])]
+    RAIDERS = [dict(owner=2, kind='knight', pos=[17.5, y]) for y in (11.5, 12.5)]
+
+    def scene(self, *more, gather=True):
+        s = Scene([*self.FARM, *more], systems=FULL)
+        self.farm, self.node = s.world.units[uid(1, 3)], s.world.nodes[s.world.units[uid(1, 3)].resource_id]
+        if gather:
+            s.step([dict(actor=uid(1, 2), verb='gather', target=s.world.resource_handle(1, self.node.id))], ticks=1)
+        s.book.drain()
+        return s
+
+    def work(self, s, amount):
+        """Let the worker take this much, without a reading of the book."""
+        left = self.node.amount-amount
+        while self.node.amount > left:
+            s.world.step()
+        self.assertEqual(self.node.amount, left)
+
+    def hit(self, s, damage):
+        """A hit exactly as the engine takes and logs it."""
+        self.farm.hp -= damage
+        s.world.event('damage', 0, target=self.farm.id, damage=damage, hp=self.farm.hp)
+
+    def balanced(self, s, before):
+        self.same(sum(s.why().values()), s.total()-before)
+
+    def test_ten_food_and_then_half_of_the_hit_points_are_one_sum_without_an_invented_split(self):
+        s = self.scene()
+        self.assertEqual(self.node.amount, 175)
+        before = s.total()
+        self.work(s, 10)
+        self.hit(s, self.farm.hp/2)
+        s.book.read(s.world)
+        why = s.why()
+        self.assertEqual(set(why), {'gathered', 'field_unsplit'})
+        # The real shares were -3.4286 and -28.2857, the other order would give -30 and -1.7143.
+        self.same(why['field_unsplit'], 60*(165/175/2-1))
+        self.same(why['field_unsplit'], -3.428571-28.285714)
+        self.same(s.part('fields'), 60*165/175/2)
+        self.balanced(s, before)
+
+    def test_the_other_order_gives_the_same_sum_and_the_same_mark(self):
+        s = self.scene()
+        self.hit(s, self.farm.hp/2)
+        self.work(s, 10)
+        s.book.read(s.world)
+        self.assertEqual(set(s.why()), {'gathered', 'field_unsplit'})
+        self.same(s.why()['field_unsplit'], 60*(165/175/2-1))
+
+    def test_a_reading_in_between_keeps_both_reasons_exact(self):
+        s = self.scene()
+        self.work(s, 10)
+        s.book.read(s.world)
+        self.same(s.why()['field_harvested'], -60*10/175)
+        self.hit(s, self.farm.hp/2)
+        s.world.step()
+        taken = 165-self.node.amount
+        self.assertEqual(taken, 0)
+        s.book.read(s.world)
+        self.assertEqual(set(s.why()), {'gathered', 'field_harvested', 'damage'})
+        self.same(s.why()['damage'], -60*165/175/2)
+
+    def test_a_hit_on_one_field_stays_exact_while_another_is_harvested(self):
+        s = self.scene(dict(owner=1, kind='farm', pos=[14, 20]))
+        other = s.world.units[uid(1, 4)]
+        self.work(s, 10)
+        other.hp /= 2
+        s.world.event('damage', 0, target=other.id, damage=other.hp, hp=other.hp)
+        s.book.read(s.world)
+        self.assertEqual(set(s.why()), {'gathered', 'field_harvested', 'damage'})
+        self.same(s.why()['damage'], -30)
+        self.same(s.why()['field_harvested'], -60*10/175)
+
+    def test_known_food_in_between_separates_the_reasons_again(self):
+        """Decay is logged with the food that is left. A hit after it, without another harvest, is exact."""
+        s = self.scene()
+        self.work(s, 10)
+        self.node.amount -= 5
+        s.world.event('harvest_decay', self.node.id, amount=5, remaining=160)
+        self.hit(s, self.farm.hp/2)
+        s.book.read(s.world)
+        why = s.why()
+        self.assertEqual(set(why), {'gathered', 'field_harvested', 'field_decayed', 'damage'})
+        self.same(why['field_harvested'], -60*10/175)
+        self.same(why['field_decayed'], -60*5/175)
+        self.same(why['damage'], -60*160/175/2)
+
+    def test_a_real_raid_during_the_harvest_leaves_the_net_value_alone(self):
+        """Two books on one world. Only the length between the readings differs, and so only the reasons may."""
+        from sim.model import Order
+        s = self.scene(*self.RAIDERS)
+        fine, seen, mixed = s.book, set(), 0
+        s.book = deepcopy(fine)
+        s.world.issue({2: tuple(Order(uid(2, k), 'attack', target=s.world.contact_id(2, uid(1, 3))) for k in (1, 2))})
+        for _ in range(400):
+            before = s.total()
+            for _ in range(6):
+                s.world.step()
+                fine.read(s.world)
+            s.book.read(s.world)
+            self.assertEqual(s.book.assets(), fine.assets())
+            self.balanced(s, before)
+            one, two = ({k: potential.worth(v) for k, v in b.pending()[0][1].items()} for b in (s.book, fine))
+            fields = ('damage', 'killed', 'field_harvested', 'field_unsplit')
+            self.same(*(sum(why.get(k, 0) for k in fields) for why in (one, two)))
+            seen |= set(one)
+            mixed += 'field_unsplit' in one
+            s.book.drain()
+            fine.drain()
+            if uid(1, 3) not in s.world.units:
+                break
+        self.assertNotIn(uid(1, 3), s.world.units)
+        self.assertGreater(mixed, 0)
+        self.assertLessEqual({'gathered', 'damage', 'field_unsplit'}, seen)
+
+    def test_a_fallen_field_is_a_loss_only_where_no_harvest_can_hide_in_it(self):
+        for gather, want in ((True, {'gathered', 'field_unsplit'}), (False, {'damage'})):
+            s = self.scene(gather=gather)
+            before = s.total()
+            if gather:
+                self.work(s, 10)
+            else:
+                s.world.step()
+            self.hit(s, self.farm.hp)
+            s.world.kill(self.farm, 0)
+            s.book.read(s.world)
+            self.assertEqual(set(s.why()), want)
+            self.same(s.why()['field_unsplit' if gather else 'damage'], -60)
+            self.balanced(s, before)
+
+    def test_a_removed_field_still_has_its_known_food(self):
+        s = self.scene()
+        self.work(s, 10)
+        s.step()
+        s.book.drain()
+        food = self.node.amount
+        s.step([dict(actor=uid(1, 3), verb='retire')])
+        self.same(s.why()['retired'], -60*food/175)
+        self.assertFalse({'field_unsplit', 'field_harvested', 'damage'} & set(s.why()))
+
+    def test_a_hit_during_the_sowing_changes_neither_its_payment_nor_its_refund(self):
+        s = self.scene(dict(owner=1, kind='mill', pos=[8, 20]), gather=False)
+        self.node.amount = 0
+        s.book = assets.Book(s.world)
+        s.step([dict(actor=uid(1, 2), verb='renew', target=uid(1, 3))], ticks=8)
+        self.hit(s, self.farm.hp/2)
+        s.step()
+        self.assertEqual((s.part('fields'), s.why()), (60., {}))
+        s.step([dict(actor=uid(1, 3), verb='cancel_build')])
+        back = s.moved()['refunded']
+        self.assertEqual(s.why(), {'renewal_cancelled': back-60})
+        self.same(s.part('fields'), 0)
+
+
 class ProductionTests(SceneTests):
     RANGE = [dict(owner=1, kind='town_center', pos=[6, 6]), dict(owner=1, kind='range', pos=[11.5, 6.5]),
              dict(owner=1, kind='house', pos=[4, 14])]

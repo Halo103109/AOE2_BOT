@@ -9,16 +9,19 @@ Book follows the engine's event log and then compares its own picture with the s
 object, hit point, queue, stock and cargo. A difference refuses the recording. Nothing is estimated,
 and an unknown event or an unsupported mechanism is refused too, because silence would hide a leak.
 
+The engine logs no single harvest. If a field lost food and hit points between the same two known states,
+their order is unknown and so is the share of each. The sum is exact and gets the reason 'field_unsplit'.
+
 Values are vectors of food, wood, gold and stone. Prices are applied later, see potential.py.
 """
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from training.loop.sim_evidence import need
 
-LEDGER = 'aoe2.reward.assets.v1'
+LEDGER = 'aoe2.reward.assets.v2'       # v1 had no 'field_unsplit' and gave such a sum an invented split
 RESOURCES = ('food', 'wood', 'gold', 'stone')
 CATEGORIES = ('stock', 'carried', 'queue', 'units', 'buildings', 'sites', 'fields', 'technology')
 # Why the total of one side changed. Positive is a gain of that side.
@@ -26,6 +29,7 @@ REASONS = {
     'gathered': 'cargo loaded from the map or from an own field',
     'field_harvested': 'food taken out of an own field, against what its sowing cost',
     'field_decayed': 'food of an own field that rotted',
+    'field_unsplit': 'harvest and changed hit points of an own field together, where no evidence tells their shares',
     'cargo_lost': 'cargo of a worker that left the world',
     'damage': 'hit points lost, as a share of the payment',
     'healed': 'hit points regained by healing or regeneration',
@@ -84,6 +88,7 @@ class Item:
     food: int | None = None     # only a finished field
     fill: int = 0
     sowing: tuple | None = None
+    loose: list = field(default_factory=list)   # [reason, amounts] of a field, until its food is known again
 
     @property
     def rate(self):
@@ -142,8 +147,8 @@ class Book:
                 self.queues[uid] = [[j.item, tuple(j.spent)] for j in u.queue]
         for node in world.nodes.values():
             if node.farm:
-                field = self.items[node.farm]
-                field.food, field.fill = node.amount, max(node.amount, self.supplies[field.owner][field.kind][1])
+                item = self.items[node.farm]
+                item.food, item.fill = node.amount, max(node.amount, self.supplies[item.owner][item.kind][1])
         self._money(world)
         self.repairs = self._repairs(world)
         self.flows, self.transfers = self._fresh(), self._fresh()
@@ -211,7 +216,24 @@ class Book:
         before = item.value
         for name, v in values.items():
             setattr(item, name, v)
-        self._flow(item.owner, reason, add(item.value, before, -1))
+        change = add(item.value, before, -1)
+        if self._growing(item) and 'food' not in values:
+            item.loose.append([reason, change])     # a harvest that nobody logged may have come before it
+        else:
+            self._flow(item.owner, reason, change)
+
+    @staticmethod
+    def _growing(item):
+        """A finished field with food. Only here a worker can change the value without any event."""
+        return bool(item.food) and item.sowing is None
+
+    def _settle(self, item, *, harvested):
+        """Book what happened to a field since its food was last known. harvested: food was, or may have been, taken."""
+        changes, item.loose = item.loose, []
+        if harvested and any(reason != 'field_harvested' and max(map(abs, v)) > EXACT for reason, v in changes):
+            changes = [['field_unsplit', self._sum(dict(enumerate(v for _, v in changes)))]]
+        for reason, v in changes:
+            self._flow(item.owner, reason, v)
 
     def _get(self, uid):
         need(uid in self.items, 'event_of_an_unknown_object', 'MISMATCH')
@@ -223,6 +245,7 @@ class Book:
         before = {k: self._sum(own) for k, own in self.assets().items()}
         self.step, self.moved = dict.fromkeys(self.types, ZERO), self._fresh()
         self.harvested = dict.fromkeys(self.types, 0)
+        self.fallen = []        # fields that left the world with food, and nobody logged how much was still there
         # Who had a repair order on whom. The engine logs only the ticks of a repair that cost something.
         self.mended = self.repairs | self._repairs(world)
         # Owners whose sites were worked on under two different hit point limits, and what was finished meanwhile.
@@ -406,7 +429,13 @@ class Book:
         item = self._get(e['actor'])
         need(e['reason'] in GONE, 'unsupported_event/'+e['event']+'-'+str(e['reason']))
         need(item.paid is not None, 'object_without_a_payment', 'MISMATCH')
-        self._flow(item.owner, GONE[e['reason']], item.value, -1)
+        rest = add(ZERO, item.value, -1)
+        # An order to remove a field is obeyed before the first tick of work, so its food is still known.
+        if self._growing(item) and e['tick'] > self.tick:
+            item.loose.append([GONE[e['reason']], rest])
+            self.fallen.append(item)
+        else:
+            self._flow(item.owner, GONE[e['reason']], rest)
         del self.items[e['actor']]
 
     def _on_death(self, world, e):
@@ -431,8 +460,11 @@ class Book:
         taken = item.food-food
         need(taken >= 0, 'food_appeared_in_a_field', 'MISMATCH')
         if taken:
+            before = item.value
+            item.food = food
             self.harvested[item.owner] += taken
-            self._change(item, 'field_harvested', food=food)
+            item.loose.append(['field_harvested', add(item.value, before, -1)])
+        self._settle(item, harvested=taken > 0)
 
     # --- the state itself ---
 
@@ -476,6 +508,11 @@ class Book:
                  'unexplained_cargo', 'MISMATCH')
             food = tuple(self.harvested[k] if self.supplied(k) == r else 0 for r in RESOURCES)
             need(all(a <= b for a, b in zip(food, new['collected'])), 'field_emptied_without_a_worker', 'MISMATCH')
+            # Food that neither a living field nor a logged event accounts for can come from a fallen one.
+            unknown = any(a < b for r, a, b in zip(RESOURCES, food, new['collected']) if r == self.supplied(k))
+            for item in self.fallen:
+                if item.owner == k:
+                    self._settle(item, harvested=unknown)
             self._flow(k, 'gathered', new['collected'])
             self._flow(k, 'cargo_lost', new['lost'], -1)
 

@@ -4,6 +4,7 @@ The parent checks the clean engine clone, the producer's files and the study, st
 and compares every file it used before and after. In the worker all of training.loop belongs to the
 producer. Only this package comes from here, and it uses nothing that training.loop lacked at any
 registered producer. A recording of unknown code is refused, never replayed under another name.
+Only the public diagnoses in SOURCES may be read. Every other study is refused before any recording is opened.
 
 The game is rebuilt from its recorded text. Every frame, the final snapshot, all decisions with their
 model inputs and the ending must come out the same. Each sample is taken before the orders of its
@@ -44,6 +45,15 @@ PRODUCERS = {
         sim=SIMULATOR['build'], siege=SIEGE, loop='fc0b8b75755b340b6633433c789dffaeb5f1662f281000b81e04c7f0fe521f1d')),
     'v3': dict(source='PR88 and PR91, 7b1b25734d7fa7cabcc8d11800118e8f9250da15', code=dict(
         sim=SIMULATOR['build'], siege=SIEGE, loop='5db6822165e4f44b3362489809be9270040c97fd9d8b23b8dcd4897e8d737069')),
+}
+# digest() of each whole plan whose diagnosis may be read: a public pilot that can never train. A new one is
+# added here on purpose. Neither its name nor the word 'reference-pilot' in some other plan is enough.
+SOURCES = {
+    'reference-pilot-v2': 'e2fbea03604d3befc143ad61083531bd5cbd44384ca300fd6a8109fb8eeec1b4',
+    'open-matrix-v1-3000-early': 'b924f62127f26799921043f26e52b6fb70c0f6a9310235804caefb28839027ce',
+    'open-matrix-v1-3000-late': '1b1b2b74c33271294807359756a18e23b10bf5ab0c04347940cf815d67e44244',
+    'open-matrix-v1-5400-early': 'd9244914ebf4d1e89e2a40fe8151c9cf70db624bf3a867c6a0a8ecc45914729f',
+    'open-matrix-v1-5400-late': '12b20ae0f9015a1af4de2119159d56bf9c6df029dd8acf28513a9cb9c28a01fd',
 }
 USE = dict(purpose='audit-0a', training=False, reward_fit=False, formal_sample=False)
 
@@ -211,12 +221,24 @@ def registered(frozen):
     return found[0]
 
 
+def approved(frozen):
+    """The name of the approved public diagnosis behind this study. Decided from the frozen protocol alone."""
+    from training.loop.study import PILOT, assignments
+    from training.open_data import sheet
+    plan = frozen['plan']
+    need(sheet.owner(plan) is None, 'formal_study_is_not_part_of_this_audit', 'BLOCKED')
+    need(plan.get('purpose') == PILOT, 'only_a_public_reference_pilot_may_be_read', 'BLOCKED')
+    found = [k for k, v in SOURCES.items() if v == digest(plan)]
+    need(found, 'diagnosis_not_approved', 'BLOCKED')
+    need(digest(frozen['openings']) == digest(assignments(plan)), 'other_openings_than_the_approved_plan', 'BLOCKED')
+    return found[0]
+
+
 def planned(home, frozen):
     """The whole frozen order of the open partitions with what is on disk. A sealed partition is never listed."""
     from training.loop import games
-    from training.open_data import sheet
+    approved(frozen)
     plan, rows = frozen['plan'], []
-    need(sheet.owner(plan) is None, 'formal_study_is_not_part_of_this_audit', 'BLOCKED')
     for split in SPLITS:
         jobs = list(games.schedule(plan['cases'], frozen['openings'][split], [plan['teach']], plan['known'],
                                    salt=plan['salt'], split=split, stage='reference'))
@@ -255,6 +277,7 @@ def verify(study, engine, output, *, producer=PROJECT, first=1, upto=1, timeout=
     study, engine, output, producer = (Path(p).resolve() for p in (study, engine, output, producer))
     need(not output.exists() and _apart(output, study, engine), 'the_output_must_be_a_new_folder_elsewhere')
     frozen = archive.read(study/'protocol.json.gz')
+    approved(frozen)
     name = registered(frozen)
     origin = PRODUCERS[name]
     need(pools._tree(producer/'training'/'loop') == origin['code']['loop'],

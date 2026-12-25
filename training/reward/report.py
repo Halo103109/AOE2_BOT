@@ -27,6 +27,8 @@ LIMITS = (
     'The orders of one decision last until the next. A change in between also holds the effects of older orders, '
     'of the bottom controller, of unit control and of the enemy. It is no measure of the chosen action.',
     'Technologies and ages of the opening have no known payment and count as nothing on both sides.',
+    "'field_unsplit' is the exact sum of a harvest and a loss or repair of the same field in one step. It is neither the "
+    'war loss nor the harvest, and the other two reasons do not contain it.',
     'These diagnostic games are read for the ledger only. They may fit no reward, choose no coefficient and train nothing.',
 )
 
