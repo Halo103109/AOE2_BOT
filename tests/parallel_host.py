@@ -55,6 +55,14 @@ def decree(world, producer):
             return work(*args, **kwargs)
         return call
     archive.play, proof.prove = around(archive.play, 'play'), around(proof.prove, 'prove')
+    if world.get('cpus') is not None:
+        sys.modules['open_parallel.guard'].cpus = lambda c=world['cpus']: c
+    if world.get('memory_bytes') is not None:
+        sys.modules['open_parallel.guard'].memory = lambda m=world['memory_bytes']: m
+    if world.get('disk_bytes') is not None:
+        sys.modules['open_parallel.coordinator']._disk_free = lambda *_, d=world['disk_bytes']: d
+    if world.get('helper_min_bytes') is not None:
+        sys.modules['open_parallel.coordinator'].HELPER_MIN_BYTES = world['helper_min_bytes']
     if world.get('dies_after_links'):
         host, left = sys.modules['open_parallel.coordinator'].Coordinator, [world['dies_after_links']]
         link = host._link
@@ -79,6 +87,92 @@ def main():
         decree(world, self)
     source.Source.__init__ = init
     if command == 'parallel':
+        worker_mod = cli.package().worker
+        if world.get('closure_fails') or world.get('closure_tamper'):
+            orig_closure = worker_mod._closure_batch
+
+            def hacked_closure(folder, task):
+                if world.get('closure_fails'):
+                    raise RuntimeError('decreed closure failure')
+                items = orig_closure(folder, task)
+                mode = world.get('closure_tamper')
+                if mode == 'summary' and items:
+                    items[0]['summary'] = dict(items[0]['summary'], ending='timeout')
+                elif mode == 'omit' and items:
+                    items = items[:-1]
+                elif mode == 'empty' and items:
+                    tname = next(iter(items[0]['tasks']))
+                    items[0]['tasks'][tname] = dict(empty=dict(
+                        family=items[0]['summary']['job']['family'], match=items[0]['summary']['match'],
+                        seed=items[0]['summary']['job']['seed'], split=task['split'],
+                        source=items[0]['summary']['source']))
+                elif mode == 'symlink' and items:
+                    for task_item in items[0]['tasks'].values():
+                        if 'file' in task_item:
+                            p = folder/'shards'/task_item['file']
+                            real = p.with_name('real-' + p.name)
+                            p.rename(real)
+                            p.symlink_to(real)
+                            break
+                elif mode == 'shard_row' and items:
+                    from open_parallel import ledger as op_ledger
+                    from training.loop import archive as loop_archive, data as loop_data, shards as loop_shards
+                    from training.loop.protocol import digest as loop_digest
+                    tname = 'value' if 'value' in items[0]['tasks'] and 'file' in items[0]['tasks']['value'] else None
+                    if tname is not None:
+                        titem = items[0]['tasks'][tname]
+                        old_p = folder/'shards'/titem['file']
+                        shard = loop_archive.read(old_p)
+                        shard['rows'][0]['x'][0] = 0.123456 if shard['rows'][0]['x'][0] != 0.123456 else 0.654321
+                        new_key = loop_digest(shard)
+                        new_rel = f'{tname}/{new_key}.json.gz'
+                        new_p = folder/'shards'/new_rel
+                        loop_archive.write(new_p, shard)
+                        old_p.unlink()
+                        new_stats = loop_data.validate(shard, for_fit=False)
+                        new_chunk = dict(titem['chunk'], key=new_key, groups=loop_shards._groups(shard),
+                                         stats=new_stats, audits=shard['audits'])
+                        items[0]['tasks'][tname] = dict(chunk=new_chunk, stats=new_stats, file=new_rel,
+                                                        desc=op_ledger.describe(new_p))
+                elif mode == 'replace_file' and items:
+                    from open_parallel import ledger as op_ledger
+                    from training.loop import archive as loop_archive
+                    tname = 'value' if 'value' in items[0]['tasks'] and 'file' in items[0]['tasks']['value'] else None
+                    if tname is not None:
+                        titem = items[0]['tasks'][tname]
+                        p = folder/'shards'/titem['file']
+                        shard = loop_archive.read(p)
+                        shard['rows'][0]['x'][0] = 0.123456 if shard['rows'][0]['x'][0] != 0.123456 else 0.654321
+                        p.unlink()
+                        loop_archive.write(p, shard)
+                        items[0]['tasks'][tname] = dict(titem, desc=op_ledger.describe(p))
+                elif mode == 'chunk_stats' and items:
+                    tname = 'value' if 'value' in items[0]['tasks'] and 'chunk' in items[0]['tasks']['value'] else None
+                    if tname is not None:
+                        items[0]['tasks'][tname]['chunk']['stats']['samples'] += 99
+                return items
+            worker_mod._closure_batch = hacked_closure
+        if world.get('inspect_fails') or world.get('inspect_tamper'):
+            orig_inspect = worker_mod._inspect_batch
+
+            def hacked_inspect(folder, task):
+                if world.get('inspect_fails'):
+                    raise RuntimeError('decreed inspect failure')
+                items = orig_inspect(folder, task)
+                mode = world.get('inspect_tamper')
+                if mode == 'omit' and items:
+                    items = items[:-1]
+                elif mode == 'bad_artifact' and items:
+                    items[0]['artifact'] = '0' * 64
+                elif mode == 'forged_row' and items:
+                    for it in items:
+                        it['row'] = dict(position=it['position'], state='played', trajectory='f'*64,
+                                         forks_replayed=True, natural=False, ending='timeout',
+                                         sides=dict(subject=dict(target='unresolved'), opponent=dict(target='unresolved')),
+                                         probes=[], failures=[])
+                        it['forks_proof_trusted'] = True
+                return items
+            worker_mod._inspect_batch = hacked_inspect
         return cli.main(args, launch=[sys.executable, '-B', str(HERE), path, 'parallel', 'worker'])
     producer = source.Source(world.get('producer', source.OWN))
     if command == 'bench':

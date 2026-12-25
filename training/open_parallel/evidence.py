@@ -7,9 +7,10 @@ files, was never checked or has other files since is unknown: no failure, no pas
 """
 from __future__ import annotations
 
+from pathlib import Path
 import zlib
 
-from . import ledger, source
+from . import cache, ledger, source
 
 CHECK = 'recorded-identity.v1'       # what was asked. Results noted under another name are checked again
 DAMAGE = (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error)
@@ -23,11 +24,43 @@ class Evidence:
 
     def _describe(self, path):
         """Hashed again only when the file is another one or was touched."""
+        path = Path(path)
         s = path.stat()
         stamp = s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino
         if self.hashed.get(path, (None,))[0] != stamp:
             self.hashed[path] = stamp, ledger.describe(path)
         return self.hashed[path][1]
+
+    def describe_path(self, path):
+        return self._describe(path)
+
+    def prefetch(self, paths):
+        """Hash many uncached paths in parallel with real SHA-256 and record their current stat stamps."""
+        todo = []
+        stamps = {}
+        for p in paths:
+            p = Path(p)
+            if p in stamps:
+                continue
+            try:
+                s = p.stat()
+            except OSError:
+                continue
+            stamp = s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino
+            if self.hashed.get(p, (None,))[0] != stamp:
+                stamps[p] = stamp
+                todo.append(p)
+        if not todo:
+            return
+        descs = cache.describe_many(todo)
+        for p, desc in descs.items():
+            try:
+                s = p.stat()
+                after = s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino
+            except OSError:
+                continue
+            if after == stamps[p]:
+                self.hashed[p] = after, desc
 
     def files(self, folder):
         """The three files of a recorded game, by their bytes."""
@@ -42,29 +75,70 @@ class Evidence:
         self.used[part.name, position] = folder, files
 
     def lost(self):
-        """Games this call relies on whose files are no longer those that were checked."""
+        """Games this call relies on whose files are no longer those that were checked.
+
+        Always hashes real bytes on disk (never relying on stat/mtime/ctime stamps).
+        """
+        if not self.used:
+            return []
+        paths = []
+        for folder, _ in self.used.values():
+            for n in source.FILES:
+                p = folder/n
+                if p.is_file():
+                    paths.append(p)
+        fresh = {}
+        if paths:
+            try:
+                fresh = cache.describe_many(paths)
+            except OSError:
+                for p in dict.fromkeys(paths):
+                    try:
+                        fresh[p] = ledger.describe(p)
+                    except OSError:
+                        pass
         out = []
         for key, (folder, files) in self.used.items():
-            try:
-                same = self.files(folder) == files
-            except OSError:
-                same = False
+            same = True
+            for n in source.FILES:
+                p = folder/n
+                desc = fresh.get(p)
+                if desc is None:
+                    same = False
+                    break
+                if desc != files.get(n):
+                    same = False
+                    break
             if not same:
                 out.append(key)
         return out
 
     def gaps(self, part):
         """(positions that lack files, positions whose present files prove nothing yet)."""
-        recorded = part.recorded()              # hundreds of summaries, so they are read once
+        recorded = part.recorded()              # hundreds of summaries, validated once per schedule SHA-256
         broken = part.broken(recorded)
-        return broken, [i for i, folder in recorded.items() if i not in broken
+        broken_set = set(broken)
+        to_hash = []
+        for i, folder in recorded.items():
+            if i in broken_set:
+                continue
+            to_hash.extend(folder/n for n in source.FILES)
+            if part.source.proofs is None:
+                pf = part.home/part.proof_path(i, source.FORKS)
+                if pf.is_file():
+                    to_hash.append(pf)
+                    to_hash.append(part.home/'protocol.json.gz')
+                    to_hash.append(part.home/'pilot/order.json.gz')
+                    to_hash.append(part.home/'reference'/part.jobs[i-1]['split']/source.SCHEDULE)
+        if to_hash:
+            self.prefetch(to_hash)
+        return broken, [i for i, folder in recorded.items() if i not in broken_set
                         and not (self.holds(part, i, folder) and self._proof(part, i))]
 
-    @staticmethod
-    def _proof(part, position):
+    def _proof(self, part, position):
         """The first producer takes any file that names the summary for a fork proof, later ones compare it whole."""
         try:
-            part.trusted(position)
+            part.trusted(position, describe=self._describe)
         except DAMAGE:
             return False
         return True
