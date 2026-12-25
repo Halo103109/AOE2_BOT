@@ -17,6 +17,9 @@ Rules that make the study folder equal to that of the original one-process comma
    in the study. What the task, the result file or the summary say about themselves is never enough.
 7. A game of the study that lacks one of its files is no played game. Such a call only plays those games
    again and adds the missing files. An existing file is compared and never replaced.
+8. The rules of the sheet read every cell to name the next one. So rules 6 and 7 hold for all of them before
+   those rules are asked, and before every start and publication the files must still be the checked ones,
+   see evidence.py. A game that is wrong, incomplete or unchecked never fails, passes or skips a cell.
 """
 from __future__ import annotations
 
@@ -29,13 +32,13 @@ import time
 import zlib
 
 from . import guard, ledger, source
+from .evidence import CHECK, Evidence
 from .source import GAME, require
 
 TOOL = source.OWN/'tools/loop_open_parallel.py'
 LAUNCH = [sys.executable, '-B', str(TOOL), 'worker']
 RANK = ('schedule', 'evidence', 'recording', 'failed', 'summary')       # the summary makes a game exist
 POLL = .5
-CHECK = 'recorded-identity.v1'       # what rule 6 asked. Results noted under another name are checked again
 
 
 class Limits:
@@ -92,7 +95,7 @@ class Coordinator:
         self.running, self.staged, self.rows, self.settled = {}, {}, {}, set()
         self.published, self.outside, self.lost = [], [], []
         self.halt, self.boundary, self.signals, self._asked = None, False, 0, {}
-        self.repair = []
+        self.repair, self.evidence = [], None
         self.peak = dict(workers=0, together=0, one=0, coordinator=0, threads=0, memory_left=guard.memory())
         self.processor = 0.
 
@@ -104,6 +107,7 @@ class Coordinator:
             return False
         key = len(self.published), tuple(sorted(staged))
         if key not in self._asked:
+            self._unmoved()
             self._asked[key] = self.part.finished(staged)
         return self._asked[key]
 
@@ -162,32 +166,50 @@ class Coordinator:
                 + ', '.join(f'{tool} (pid {pid})' for pid, tool in found))
 
     def _survey(self):
-        """Rules 6 and 7 for what is already in the study, before any of its results is asked about."""
-        broken = self.part.broken()
+        """Rules 6 to 8 for everything that is already recorded, before any of its results is asked about."""
+        self.evidence = Evidence(self.part)
+        recorded = self.part.recorded()
+        broken = self.part.broken(recorded)
         require(self.kind == GAME or not broken, f'games {broken} lack files, run collect first')
         self.repair = broken
         if self.kind != GAME:
             return                  # the replay itself proves far more
-        known = {r['position']: r['games'] for r in ledger.events(self.desk.folder)[0] if r.get('check') == CHECK}
-        for position in range(1, len(self.part.jobs)+1):
-            require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
-            if position in broken or self.part.state(position) != 'played':
-                continue
-            facts = self._facts(position)
-            if known.get(position) == facts:
-                continue
-            try:
-                self.part.inspect(position, self.part.home)
-            except Exception as e:
-                raise ValueError(f'game {position} of the study is not the frozen one, nothing was changed. Look at '
-                                 f'{self.part.home/self.part.folder(position)} and move it away first: {e}') from e
-            self.desk.add('checked', kind=GAME, position=position, check=CHECK, games=facts)
-            self.say(dict(stage='checked', kind=GAME, position=position))
+        self._check(self.part, recorded, broken)
+        for other in [] if broken else self.part.others():
+            recorded = other.recorded()
+            missing = other.broken(recorded)
+            require(not missing, f'games {missing} of {other.name} lack files, so nobody knows which cell is next. '
+                    f'Run collect --part {other.name} first')
+            self._check(other, recorded)
 
-    def _facts(self, position):
-        """The three files of a game in the study, by their bytes."""
-        folder = self.part.home/self.part.folder(position)
-        return {n: ledger.describe(folder/n) for n in source.FILES}
+    def _check(self, part, recorded, broken=()):
+        """Rule 6 for every whole game of this study or of another cell, each one only once for the same bytes."""
+        mine = part is self.part
+        name, able = 'the study' if mine else part.name, part if mine else None
+        for position, folder in recorded.items():
+            require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
+            if position in broken:
+                continue
+            files, known = self.evidence.files(folder), self.evidence.holds(part, position, folder)
+            try:
+                if not known:
+                    able = able or part.cell(part.name, engine=self.task['engine'], profile=self.task['profile'])
+                    able.inspect(position, part.home)
+                if not mine:
+                    part.trusted(position)
+            except Exception as e:
+                raise ValueError(f'game {position} of {name} is not the frozen one, nothing was changed. Look at '
+                                 f'{folder} and move it away first: {e}') from e
+            self.evidence.use(part, position, folder, files)
+            if not known:
+                facts = dict(kind=GAME, position=position, **({} if mine else dict(study=part.home.name)))
+                self.desk.add('checked', check=CHECK, games=files, **facts)
+                self.say(dict(stage='checked', **facts))
+
+    def _unmoved(self):
+        """Rule 8. Nothing is judged, started or published on files that changed after their check."""
+        lost = self.evidence.lost()
+        require(not lost, 'files changed after they were checked: '+', '.join(f'game {i} of {name}' for name, i in lost))
 
     def _todo(self):
         """Unsettled positions of this call, in the frozen order. The same ones the original command would take."""
@@ -298,6 +320,7 @@ class Coordinator:
         self.part.claim()
         require(self.part.state(position) == self.found[position], f'somebody else settled game {position}')
         self._unchanged(attempt)                    # it may have waited here for hours
+        self._unmoved()
         names = sorted(attempt.files, key=lambda n: [r in Path(n).name for r in RANK].index(True)
                        if self.kind == GAME else 0)
         for name in names:
@@ -322,7 +345,9 @@ class Coordinator:
         position, kind = attempt.task['position'], attempt.task['kind']
         # A recovered game was asked by the survey of this call, and only a call for games has one.
         if kind == self.kind == GAME and self.part.state(position) == 'played':
-            facts.update(check=CHECK, games=self._facts(position))
+            folder = self.part.home/self.part.folder(position)
+            facts.update(check=CHECK, games=self.evidence.files(folder))
+            self.evidence.use(self.part, position, folder, facts['games'])
         self.desk.add('published', kind=kind, position=position, attempt=attempt.folder.name, files=attempt.files, **facts)
         self._drop(attempt)
 
@@ -377,6 +402,7 @@ class Coordinator:
                 return
             self._alone()
             self.part.claim()
+            self._unmoved()
             self._start(free[0])
 
     def _room(self):
@@ -435,6 +461,7 @@ class Coordinator:
         """Let the original command close finished partitions. It is told to stop before any new game."""
         part, pilot = self.part, self.part.source.pilot
         broken = self.repair and part.broken()
+        unknown = [] if part.watch is None or broken else self.evidence.gaps(part)[1]
         if self.kind == GAME and not broken:
             count = len(part.scope(None, self.split)) if self.upto is None else self.upto
             done = pilot.collect(part.run, count, retry=self.retry, split=self.split, stop=lambda: True, brief=True)
@@ -443,9 +470,9 @@ class Coordinator:
         if part.watch is not None:
             part.watch = part.source.tool.Watch(part.sheet, part.name, part.home)
         why = self.halt or self.budget.why or ('cell-decided' if self.boundary else 'repaired' if self.repair else None)
-        verdict = None if broken else part.verdict()
+        verdict = None if broken or unknown else part.verdict()
         return dict(done, started=self.budget.started, stopped=why, verdict=verdict, parallel=dict(
             kind=self.kind, workers=self.limits.workers, published=self.published, outside=self.outside, lost=self.lost,
             waiting=sorted(self.staged) if not self.boundary else [],
-            repaired=[p for p in self.published if p in self.repair],
+            unverified=unknown, repaired=[p for p in self.published if p in self.repair],
             next=next((p for p in todo if p not in self.settled), None), stopped=why))

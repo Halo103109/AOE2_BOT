@@ -109,9 +109,9 @@ class Part:
         if plan is not None:
             self.sheet, wanted = None, pilot_plan(source, plan)
         else:
-            path = Path(sheet or sheets.DEFAULT).resolve()
-            require(sheets.FOLDER in path.parents, 'only a committed sheet may be used')
-            self.sheet = sheets.load(path)
+            self.path = Path(sheet or sheets.DEFAULT).resolve()
+            require(sheets.FOLDER in self.path.parents, 'only a committed sheet may be used')
+            self.sheet = sheets.load(self.path)
             wanted = (tool._formal(self.sheet, self.base, self.step())[0] if part == tool.FORMAL
                       else sheets.cell(self.sheet, part))
         self.home = tool._home(self.base, wanted)
@@ -147,6 +147,18 @@ class Part:
             step = self.step()
             require(step['next'] == self.name, 'the rules do not allow this cell now, next: '
                     f'{step["next"] or step["status"]}')
+
+    def others(self):
+        """The other cells of the sheet that hold recorded games. The rules read all of them to name the next cell."""
+        names = [c['name'] for c in self.sheet['matrix']['cells']] if self.sheet is not None else []
+        homes = {n: self.source.tool._home(self.base, self.source.sheets.cell(self.sheet, n))
+                 for n in names if n != self.name}
+        return [self.cell(n) for n, home in homes.items()
+                if home is not None and any((home/'reference').glob('*/games/*/summary.json.gz'))]
+
+    def cell(self, name, **options):
+        """Another cell of this sheet, for reading only. With engine and profile its games can be inspected."""
+        return Part(self.source, self.base, sheet=self.path, part=name, **options)
 
     def claim(self):
         """What the producer asks before every game: the frozen order, its code and the right to play."""
@@ -184,15 +196,15 @@ class Part:
     def summary(self, position):
         return self.source.pilot._state(self.home, self.frozen, self.jobs[position-1])[0]
 
-    def broken(self):
+    def recorded(self):
+        """{position: folder} of the games that the producer calls played. Needs no engine."""
+        found = ((i, job, self.summary(i)) for i, job in enumerate(self.jobs, 1))
+        return {i: self.home/'reference'/job['split']/'games'/s['artifact'] for i, job, s in found if s}
+
+    def broken(self, recorded=None):
         """Positions that the producer calls played although a file of the game is missing. Needs no engine."""
-        out = []
-        for i, job in enumerate(self.jobs, 1):
-            s = self.summary(i)
-            folder = s and self.home/'reference'/job['split']/'games'/s['artifact']
-            if s and not all((folder/n).is_file() for n in FILES):
-                out.append(i)
-        return out
+        recorded = self.recorded() if recorded is None else recorded
+        return [i for i, folder in recorded.items() if not all((folder/n).is_file() for n in FILES)]
 
     def options(self, split):
         """The settings with which the producer itself records this partition."""
@@ -311,3 +323,8 @@ class Part:
         require(self.source.digest(self.source.archive.read(path)) == self.source.digest(self.proof(position, role)),
                 f'{path} is no proof of this game. Look at it and move it away first')
         return True
+
+    def trusted(self, position):
+        """Raise if the producer would take a file for a fork proof of this game that is none."""
+        if self.source.proofs is None:
+            self.proved(position, FORKS)

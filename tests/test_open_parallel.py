@@ -6,6 +6,7 @@ AOE2_sim a4d23fc2 on PYTHONPATH. The classes are independent, run them side by s
 """
 from argparse import Namespace
 import fcntl
+import gzip
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
@@ -21,7 +22,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.loop_cases import SIM, siege_profile
-from tests.test_open_study import CELLS, PLANS, ROOT, RULES, games, small
+from tests.test_open_study import CELLS, PLANS, ROOT, RULES, SHEET, games, small
 from training.loop import archive, engines
 from training.loop.protocol import digest
 from training.open_data import decision, sheet as sheets
@@ -410,6 +411,134 @@ class RecoveryTests(Recorded):
         self.assertEqual(self.call('parallel', 'collect', 'p', *args)['started'], 0)
 
 
+class Route(Recorded):
+    """All four cells of the real sheet in its order, two time limits of two cells each, at the size of a test."""
+    def sheets(self, folder, cells=2, known=None):
+        super().sheets(folder, cells, known)
+        sheet = json.loads(self.path.read_text())
+        sheet['matrix']['cells'] = [dict(c, limit_s=(60, 90)[i//2], probes=[(15, 20)[i % 2]])
+                                    for i, c in enumerate(SHEET['matrix']['cells'])]
+        self.path.write_text(json.dumps(sheet), encoding='utf8')
+
+    def next(self, root):
+        """What the original rules say, which believe every summary."""
+        return self.call('original', 'status', root)['next']
+
+    def seen(self, root, cell):
+        found = self.call('parallel', 'status', root, '--part', cell)
+        return found['decided'], found['incomplete'], found['unverified'], found['route']
+
+    def of(self, cell, work, *args):
+        """The same helper for another cell than the first."""
+        first, self.cell = self.cell, cell
+        try:
+            return work(*args)
+        finally:
+            self.cell = first
+
+    def decided(self, *roots):
+        """The original command ends the first cell after four games, two of them at the clock. So the third is next."""
+        self.freeze('o')
+        self.late = self.world(timeout=[self.seeds[2]])
+        done = self.call('original', 'collect', 'o', '--part', CELLS[0], world=self.late)
+        self.assertEqual((done['started'], done['stopped'], self.next('o')), (4, 'cell-decided', CELLS[2]))
+        for r in roots:
+            shutil.copytree(self.root/'o', self.root/r)
+
+
+@SIM
+class RouteTests(Route):
+    def test_a_wrong_or_incomplete_game_of_an_earlier_cell_starts_no_later_one(self):
+        """The real counterexample of PR 110: game 3 published as game 1 fails the first cell and skips the second."""
+        self.record(4)
+        shutil.copytree(self.root/'o', self.root/'p')
+        self.assertEqual(self.next('p'), CELLS[0])
+        shutil.rmtree(self.home('p')/self.folder(1))
+        self.put(self.home('p'), 1, game=3)
+        self.assertEqual(self.next('p'), CELLS[2])
+        before, later = self.files('p'), ['--part', CELLS[2], '--upto', 2]
+        self.call('parallel', 'collect', 'p', *later, code=1)
+        self.assertRegex(self.said, f'game 1 of {CELLS[0]} is not the frozen one, nothing was changed.*: players')
+        for cell in (CELLS[0], CELLS[2]):       # the route is the same from wherever it is asked
+            decided, _, unverified, route = self.seen('p', cell)
+            self.assertEqual((route['status'], route['next'], list(route['blocked'])), ('blocked', None, [CELLS[0]]))
+            self.assertIn(1, route['blocked'][CELLS[0]]['unverified'])
+        self.assertEqual(self.seen('p', CELLS[0])[0], None)
+        self.call('parallel', 'collect', 'p', '--part', CELLS[0], code=1)
+        self.assertIn('game 1 of the study is not the frozen one', self.said)
+        # Moved away, its place is open again. Another game lacks a file: unknown too, and no later cell may start.
+        shutil.rmtree(self.home('p')/self.folder(1))
+        self.put(self.home('p'), 1)
+        (self.home('p')/self.folder(2)/'evidence.json.gz').unlink()
+        self.call('parallel', 'collect', 'p', *later, code=1)
+        self.assertIn(f'games [2] of {CELLS[0]} lack files', self.said)
+        self.assertEqual(self.seen('p', CELLS[2])[3]['blocked'][CELLS[0]]['incomplete'], [2])
+        self.assertEqual(self.of(CELLS[2], self.events, 'p', 'started'), [])
+        self.assertFalse((self.of(CELLS[2], self.home, 'p')/'reference').exists())
+        # Completed, it is judged again: undecided, so this cell goes on and the later one still waits.
+        self.assertEqual(self.call('parallel', 'collect', 'p', '--part', CELLS[0])['parallel']['repaired'], [2])
+        self.equal('o', 'p')
+        self.assertEqual({k: v for k, v in self.files('p').items() if self.folder(3).name in k},
+                         {k: v for k, v in before.items() if self.folder(3).name in k})
+        decided, incomplete, unverified, route = self.seen('p', CELLS[0])
+        self.assertEqual((decided, incomplete, unverified, route['next']), (False, [], [], CELLS[0]))
+        self.call('parallel', 'collect', 'p', *later, code=1)
+        self.assertIn(f'the rules do not allow this cell now, next: {CELLS[0]}', self.said)
+
+    def test_a_cell_that_its_own_games_decided_leads_to_the_next_one(self):
+        self.decided('p')
+        self.assertEqual(self.seen('p', CELLS[0])[:3], (None, [], [1, 2, 3, 4]))    # nobody checked them yet
+        args = ['--part', CELLS[2], '--upto', 2]
+        self.call('original', 'collect', 'o', *args)
+        done = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual((done['parallel']['published'], done['parallel']['unverified']), ([1, 2], []))
+        self.equal('o', 'p')
+        self.of(CELLS[2], self.equal, 'o', 'p')
+        checked = [(r['study'], r['position']) for r in self.of(CELLS[2], self.events, 'p', 'checked')]
+        self.assertEqual(checked, [(self.home('p').name, i) for i in (1, 2, 3, 4)])
+        decided, _, unverified, route = self.seen('p', CELLS[0])
+        self.assertEqual((decided, unverified, route['status'], route['next']), (True, [], 'collecting', CELLS[2]))
+        self.assertEqual(self.seen('p', CELLS[2])[3], route)
+        # Other bytes are checked again, whatever they say. Equal ones are not.
+        path = self.home('p')/self.folder_of(2)/'evidence.json.gz'
+        kept = path.read_bytes()
+        path.write_bytes(gzip.compress(gzip.decompress(kept), 1))
+        self.assertEqual(self.seen('p', CELLS[2])[3]['blocked'], {CELLS[0]: dict(incomplete=[], unverified=[2])})
+        self.assertEqual(self.call('parallel', 'collect', 'p', *args)['started'], 0)
+        self.assertEqual(len(self.of(CELLS[2], self.events, 'p', 'checked')), 5)
+        path.write_bytes(kept[:-9])
+        self.call('parallel', 'collect', 'p', '--part', CELLS[2], '--upto', 3, code=1)
+        self.assertIn(f'game 2 of {CELLS[0]} is not the frozen one', self.said)
+        self.assertEqual(len(self.of(CELLS[2], self.events, 'p', 'started')), 2)
+
+    def folder_of(self, position):
+        """Where the first cell of the original keeps this game."""
+        jobs = sheets.jobs(sheets.cell(json.loads(self.path.read_text()), CELLS[0]))
+        for path in self.home('o').glob('reference/*/games/*/summary.json.gz'):
+            if archive.read(path)['job'] == jobs[position-1]:
+                return path.parent.relative_to(self.home('o'))
+
+    def test_files_that_change_during_a_call_end_it_before_the_next_start(self):
+        self.decided('p')
+        jobs = sheets.jobs(sheets.cell(json.loads(self.path.read_text()), CELLS[2]))
+        world = self.world(waits={f'{jobs[0]["seed"]}-{int(jobs[0]["reverse"])}': str(self.root/'changed')})
+        path = self.home('p')/self.folder_of(1)/'summary.json.gz'
+        changed = path.read_bytes()+b'x'
+        process = subprocess.Popen(self.command('parallel', world, 'collect', 'p', '--part', CELLS[2], '--upto', 3, '--workers', 1),
+                                   env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(process.stderr.close)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        while json.loads(process.stderr.readline())['stage'] != 'started':
+            pass
+        path.write_bytes(changed)
+        (self.root/'changed').touch()               # only now can the first game end
+        self.assertIn(f'files changed after they were checked: game 1 of {CELLS[0]}', process.stderr.read())
+        self.assertEqual(process.wait(60), 1)
+        self.assertEqual([r['position'] for r in self.of(CELLS[2], self.events, 'p', 'started')], [1])
+        self.assertFalse(list(self.of(CELLS[2], self.home, 'p').glob('reference/*/games')))
+
+
 @SIM
 class EqualTests(Case):
     def test_one_and_two_workers_leave_the_original_folder(self):
@@ -666,7 +795,7 @@ class ProofTests(Case):
 
 
 @SIM
-class EarlierProducerTests(Recorded):
+class EarlierProducerTests(Route):
     def checkout(self):
         """A clean sparse checkout of 52e5426e as the producer. Returns its folder, git command and environment."""
         old = self.root/'old'
@@ -696,6 +825,26 @@ class EarlierProducerTests(Recorded):
         after = self.files('p')
         self.assertEqual([k for k in before if after[k] != before[k]], [(self.folder(2)/'evidence.json.gz').as_posix()])
         self.equal('o', 'p')
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
+    def test_the_first_producer_starts_no_cell_after_one_that_is_not_proved(self):
+        """Its own rules take any file that names the summary for a fork proof, here the proof of the parent game."""
+        _, git, env = self.checkout()
+        self.decided('p')
+        args = ['--part', CELLS[2], '--upto', 1]
+        self.call('original', 'replay', 'p', '--part', CELLS[0], '--upto', 1)
+        proof = next((self.home('p')/'pilot/replayed').iterdir())
+        false = proof.parent.with_name('replayed-forks')/proof.name
+        false.parent.mkdir()
+        shutil.copyfile(proof, false)
+        self.assertEqual(self.next('p'), CELLS[2])
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('is no proof of this game', self.said)
+        self.assertEqual(self.seen('p', CELLS[2])[3]['blocked'][CELLS[0]]['unverified'], [1, 2, 3, 4])
+        self.assertEqual(self.of(CELLS[2], self.events, 'p', 'started'), [])
+        false.unlink()
+        self.assertEqual(self.call('parallel', 'collect', 'p', *args)['parallel']['published'], [1])
+        self.assertEqual(self.seen('p', CELLS[0])[3]['next'], CELLS[2])
         self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
 
     def test_the_first_producer_continues_its_own_cells(self):

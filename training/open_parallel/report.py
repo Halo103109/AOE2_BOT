@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from . import guard, ledger, source
+from . import evidence, guard, ledger, source
 
 
 def status(part):
@@ -12,8 +12,10 @@ def status(part):
     desk = ledger.Desk(part.base, part.home)
     rows, torn = ledger.events(desk.folder)
     last = {r['attempt']: r for r in rows if r['event'] in ('lost', 'refused', 'superseded', 'outside')}
-    broken, attempts = part.broken(), []
-    decided = None if broken else part.finished()       # its missing files cannot be judged
+    known, attempts = evidence.Evidence(part), []
+    broken, unverified = known.gaps(part)
+    judged = not broken and not unverified              # by its summaries alone a game counts for nothing
+    decided = part.finished() if judged else None
     for a in desk.attempts():
         note = last.get(a.folder.name, {})
         if a.result is None:
@@ -31,7 +33,8 @@ def status(part):
                              **({'files': a.files} if state in ('outside', 'waiting') else {})))
     return dict(status='read-only', home=str(part.home), staging=str(desk.folder), **part.binding(),
                 coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided,
-                verdict=None if broken else part.verdict(), incomplete=broken,
+                verdict=part.verdict() if judged else None, incomplete=broken, unverified=unverified,
+                route=known.route(),
                 counts=dict(Counter(a['state'] for a in attempts)), attempts=attempts, torn_events=torn,
                 calls=[{k: v for k, v in r.items() if k != 'event'} for r in rows if r['event'] == 'end'])
 

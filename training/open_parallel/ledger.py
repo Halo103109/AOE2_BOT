@@ -54,6 +54,19 @@ def events(folder):
     return rows, torn
 
 
+def checked(base, check):
+    """{(study folder, position): every set of files that passed this check}, as all desks of the data root noted it.
+
+    A call that starts a cell also checks the cells before it, and notes that on its own desk with their study.
+    """
+    out = {}
+    for path in sorted((Path(base).parent/ROOT).glob('*/events.jsonl')):
+        for r in events(path.parent)[0]:
+            if r.get('check') == check:
+                out.setdefault((r.get('study', path.parent.name), r['position']), []).append(r['games'])
+    return out
+
+
 class Attempt:
     def __init__(self, folder):
         self.folder, self.stage = Path(folder), Path(folder)/'study'
