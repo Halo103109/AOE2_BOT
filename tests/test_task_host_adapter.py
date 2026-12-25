@@ -1,0 +1,2040 @@
+"""Pure standard-library unit tests for Stage 2 PER/XS host observation & read-only shadow adapter.
+
+Requires ZERO ``sim`` or third-party dependencies.
+"""
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+import unittest
+
+from tools import task_host_adapter as ha
+from tools.task_model import (
+    DecisionKind,
+    EvaluationContext,
+    EvaluationDecision,
+    EventKind,
+    Goal,
+    LeaseKind,
+    LeaseState,
+    PlanCandidate,
+    ReceiptStatus,
+    TaskConfig,
+    TaskProposalRequest,
+    TaskState,
+    UnitOrderSpec,
+    canonical_digest,
+)
+
+
+def _u(
+    uid: int,
+    *,
+    kind: str = "knight",
+    pos: tuple[float, float] = (10.0, 10.0),
+    hp: float = 100.0,
+    max_hp: float = 100.0,
+    finished: bool = True,
+    inside: bool = False,
+    is_producer: bool = False,
+    order_verb: str | None = "idle",
+    order_target: int | None = 0,
+    order_point: tuple[float, float] | None = None,
+    order_item: str | None = "",
+    queue: tuple[str, ...] | None = (),
+    group_slot: int | None = None,
+    under_attack_flag: bool | None = None,
+    path_blocked_flag: bool | None = None,
+    source: ha.ObservationSource = ha.ObservationSource.DIRECT_HOST_READBACK,
+    unknown_fields: tuple[str, ...] = (),
+) -> ha.RawOwnUnitSample:
+    return ha.RawOwnUnitSample(
+        unit_id=uid,
+        kind=kind,
+        pos=pos,
+        hp=hp,
+        max_hp=max_hp,
+        finished=finished,
+        inside=inside,
+        is_producer=is_producer,
+        order_verb=order_verb,
+        order_target=order_target,
+        order_point=order_point,
+        order_item=order_item,
+        queue=queue,
+        group_slot=group_slot,
+        under_attack_flag=under_attack_flag,
+        path_blocked_flag=path_blocked_flag,
+        source=source,
+        unknown_fields=unknown_fields,
+    )
+
+
+class _SimpleContinueEvaluator:
+    def __init__(self) -> None:
+        self.events_seen: list[EventKind] = []
+
+    def evaluate(self, ctx: EvaluationContext) -> EvaluationDecision:
+        self.events_seen.extend(e.kind for e in ctx.trigger_events)
+        return EvaluationDecision(
+            kind=DecisionKind.CONTINUE,
+            progress_metric=float(ctx.observation.tick),
+            reason="continue_on_event",
+        )
+
+
+class TaskHostAdapterStdlibTests(unittest.TestCase):
+    def test_zero_sim_or_control_imports_and_no_private_bypass(self):
+        src = Path(ha.__file__).read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        forbidden = ("sim", "tools.command_control", "command_control", "training", "numpy", "torch")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    for bad in forbidden:
+                        self.assertFalse(
+                            alias.name == bad or alias.name.startswith(bad + "."),
+                            f"forbidden import {alias.name}",
+                        )
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                for bad in forbidden:
+                    self.assertFalse(
+                        mod == bad or mod.startswith(bad + "."),
+                        f"forbidden from-import {mod}",
+                    )
+        bad_priv = [
+            (node.lineno, node.attr)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute)
+            and node.attr.startswith("_")
+            and not node.attr.startswith("__")
+            and not (isinstance(node.value, ast.Name) and node.value.id in ("self", "cls", "tracker", "adapter", "ex", "corr", "session", "j"))
+        ]
+        self.assertEqual(bad_priv, [], f"unexpected private attribute access: {bad_priv}")
+
+    def test_capability_profiles_and_live_verified_fail_closed(self):
+        for profile in (
+            "pinned_sim_command_control",
+            "sim_per_legacy_subset",
+            "sim_per_host_offline",
+            "ab_net_wire_telemetry",
+            "live_aoe2de_per_xs_unverified",
+        ):
+            rep = ha.build_host_capability_report(profile)
+            self.assertFalse(rep.live_verified)
+            self.assertFalse(rep.can_prove_real_execution)
+            self.assertTrue(rep.read_only_compatible)
+            self.assertTrue(rep.missing_channels)
+            as_dict = rep.to_dict()
+            self.assertEqual(as_dict["schema"], ha.ADAPTER_SCHEMA_VERSION)
+            self.assertFalse(as_dict["live_verified"])
+
+        with self.assertRaises(ValueError):
+            ha.build_host_capability_report("unknown_profile")
+        with self.assertRaises(ValueError):
+            ha.HostCapabilityReport(
+                host_profile="forged",
+                live_verified=True,
+                read_only_compatible=True,
+                can_prove_real_execution=True,
+                items=(),
+                missing_channels=(),
+                approximated_channels=(),
+            )
+        with self.assertRaises(ValueError):
+            ha.HostCapabilityReport(
+                host_profile="forged_offline_proof",
+                live_verified=False,
+                read_only_compatible=True,
+                can_prove_real_execution=True,
+                items=(),
+                missing_channels=(),
+                approximated_channels=(),
+            )
+
+    def test_readonly_per_xs_static_fragment_inspector(self):
+        # Clean read-only fragment in unoccupied Goal space (13500..13505)
+        ok = ha.inspect_readonly_per_xs_fragment(
+            """
+            ; (train villager) inside comment must be ignored
+            (defrule (true)
+              =>
+              (up-get-fact game-time 0 13500)
+              (set-goal 13501 1)
+              (up-log-data 0 "(up-target-objects 1 action-default -1 -1)" 13500))
+            """,
+            """
+            // xsSetGoal(12000, 1); comment ignored
+            /* xsSetGoal(12816, 2); block comment ignored */
+            void abShadowSample() {
+                string s = "xsSetGoal(15855, 1)";
+                int t = xsGetGoal(13500);
+                xsSetGoal(13502, t);
+            }
+            """,
+            base_rule_count=9254,
+        )
+        self.assertTrue(ok["passes_readonly_contract"])
+        self.assertTrue(ok["is_read_only"])
+        self.assertTrue(ok["within_rule_budget"])
+        self.assertEqual(ok["fragment_rules"], 1)
+        self.assertEqual(ok["total_rules"], 9255)
+        self.assertEqual(ok["goal_collisions"], [])
+        self.assertFalse(ok["live_verified"])
+        self.assertFalse(ok["has_real_execution_receipt_channel"])
+
+        # Mutating PER actions rejected
+        bad_mut = ha.inspect_readonly_per_xs_fragment(
+            "(defrule (true) => (up-create-group 0 0 c: 6) (up-target-objects 1 action-default -1 -1) (train villager))",
+            base_rule_count=8715,
+        )
+        self.assertFalse(bad_mut["is_read_only"])
+        self.assertFalse(bad_mut["passes_readonly_contract"])
+        self.assertIn("train", bad_mut["mutating_ops"])
+        self.assertIn("up-create-group", bad_mut["mutating_ops"])
+        self.assertIn("up-target-objects", bad_mut["mutating_ops"])
+
+        # Goal collision detected against occupied banks (12000..12173, 12800..13081, 15855..15863)
+        bad_goal = ha.inspect_readonly_per_xs_fragment(
+            "(defrule (goal 12816 2) => (set-goal 15855 4))",
+            "void f() { xsSetGoal(12027, 2); }",
+            base_rule_count=8715,
+        )
+        self.assertFalse(bad_goal["passes_readonly_contract"])
+        collided = {c["goal"] for c in bad_goal["goal_collisions"]}
+        self.assertEqual(collided, {12027, 12816, 15855})
+
+        # Rule budget overflow detected
+        bad_budget = ha.inspect_readonly_per_xs_fragment(
+            "(defrule (true) => (do-nothing))\n(defrule (true) => (do-nothing))",
+            base_rule_count=9999,
+        )
+        self.assertFalse(bad_budget["within_rule_budget"])
+        self.assertFalse(bad_budget["passes_readonly_contract"])
+
+        # PER Goal-writing ops beyond set-goal (e.g. up-get-fact arg 2, up-get-point 2-goal span)
+        bad_get_fact = ha.inspect_readonly_per_xs_fragment(
+            "(defrule (true) => (up-get-fact game-time 0 12816))"
+        )
+        self.assertFalse(bad_get_fact["passes_readonly_contract"])
+        self.assertEqual({c["goal"] for c in bad_get_fact["goal_collisions"]}, {12816})
+        self.assertIn(12816, bad_get_fact["written_goals"])
+
+        bad_bare_get_fact = ha.inspect_readonly_per_xs_fragment("(up-get-fact game-time 0 12816)")
+        self.assertFalse(bad_bare_get_fact["passes_readonly_contract"])
+        self.assertEqual({c["goal"] for c in bad_bare_get_fact["goal_collisions"]}, {12816})
+
+        bad_const_alias = ha.inspect_readonly_per_xs_fragment(
+            "(defconst g-bad 12816)\n(defrule (true) => (up-get-fact game-time 0 g-bad))"
+        )
+        self.assertFalse(bad_const_alias["passes_readonly_contract"])
+        self.assertEqual({c["goal"] for c in bad_const_alias["goal_collisions"]}, {12816})
+
+        bad_point_span = ha.inspect_readonly_per_xs_fragment(
+            "(defrule (true) => (up-get-point position-self 12799))"
+        )
+        self.assertFalse(bad_point_span["passes_readonly_contract"])
+        self.assertEqual({c["goal"] for c in bad_point_span["goal_collisions"]}, {12800})
+
+        bad_typed_g_read = ha.inspect_readonly_per_xs_fragment(
+            "(defrule (true) => (up-modify-goal 13500 g:+ 12816))"
+        )
+        self.assertFalse(bad_typed_g_read["passes_readonly_contract"])
+        self.assertEqual({c["goal"] for c in bad_typed_g_read["goal_collisions"]}, {12816})
+
+        # Indirect / unresolved PER goals fail closed as uncertain
+        for per_uncertain in (
+            "(defrule (true) => (up-get-fact game-time 0 UNRESOLVED_GOAL))",
+            "(defrule (true) => (up-get-fact game-time 0 g:13500))",
+            "(defrule (true) => (up-get-indirect-goal 13500 13501))",
+        ):
+            res_u = ha.inspect_readonly_per_xs_fragment(per_uncertain)
+            self.assertFalse(res_u["passes_readonly_contract"], per_uncertain)
+            self.assertTrue(res_u["uncertain_goal_refs"], per_uncertain)
+
+        # XS variable alias & arithmetic goal write detected
+        bad_xs_alias = ha.inspect_readonly_per_xs_fragment("", "int g=12816; xsSetGoal(g,123)")
+        self.assertFalse(bad_xs_alias["passes_readonly_contract"])
+        self.assertEqual({c["goal"] for c in bad_xs_alias["goal_collisions"]}, {12816})
+
+        bad_xs_expr = ha.inspect_readonly_per_xs_fragment(
+            "", "void f() { int base = 12800; int g = base + 16; xsSetGoal(g, 1); }"
+        )
+        self.assertFalse(bad_xs_expr["passes_readonly_contract"])
+        self.assertEqual({c["goal"] for c in bad_xs_expr["goal_collisions"]}, {12816})
+
+        # XS dynamic / parameter goal argument fails closed as uncertain
+        for xs_uncertain in (
+            "void f(int g) { xsSetGoal(g, 123); }",
+            "void f() { int g = xsGetGoal(13500); xsSetGoal(g, 123); }",
+        ):
+            res_xu = ha.inspect_readonly_per_xs_fragment("", xs_uncertain)
+            self.assertFalse(res_xu["passes_readonly_contract"], xs_uncertain)
+            self.assertTrue(res_xu["uncertain_goal_refs"], xs_uncertain)
+
+        # Unknown PER & XS operations rejected (allowlist enforced)
+        bad_unk_per = ha.inspect_readonly_per_xs_fragment("(defrule (true) => (unknown-op 1 2))")
+        self.assertFalse(bad_unk_per["is_read_only"])
+        self.assertFalse(bad_unk_per["passes_readonly_contract"])
+        self.assertIn("unknown-op", bad_unk_per["unknown_ops"])
+
+        bad_unk_xs = ha.inspect_readonly_per_xs_fragment("", "void f() { unknownXsCall(1); }")
+        self.assertFalse(bad_unk_xs["is_read_only"])
+        self.assertFalse(bad_unk_xs["passes_readonly_contract"])
+        self.assertIn("unknownXsCall", bad_unk_xs["unknown_ops"])
+
+        # Semicolon inside quoted PER string MUST NOT mask following mutating action!
+        bad_quote_semi = ha.inspect_readonly_per_xs_fragment(
+            '(defrule (true) => (up-log-data 0 "x;y" 13500) (train villager))'
+        )
+        self.assertFalse(bad_quote_semi["is_read_only"])
+        self.assertFalse(bad_quote_semi["passes_readonly_contract"])
+        self.assertIn("train", bad_quote_semi["mutating_ops"])
+
+        # Unsupported syntax (unbalanced parens, unterminated string/comment, #load, XS include/rule) rejected
+        for per_bad, xs_bad in (
+            ("(defrule (true) => (do-nothing)", ""),
+            ('(defrule (true) => (up-log-data 0 "unterminated))', ""),
+            ('#load "external.per"', ""),
+            ("", 'include "external.xs";'),
+            ("", "rule evil active { xsSetGoal(13500, 1); }"),
+            ("", "/* unterminated comment"),
+        ):
+            res_syn = ha.inspect_readonly_per_xs_fragment(per_bad, xs_bad)
+            self.assertFalse(res_syn["passes_readonly_contract"], (per_bad, xs_bad))
+            self.assertTrue(res_syn["unsupported_syntax"], (per_bad, xs_bad))
+
+    def test_identity_tracker_unit_death_id_reuse_and_group_slot_generations(self):
+        tracker = ha.IdentityTracker("m1", 2)
+
+        # Tick 0: unit 10 in group slot 6 -> gen 1, slot 6 gen 1
+        s0 = ha.HostRawSnapshot(
+            "m1", 2, 0,
+            own_units=(_u(10, group_slot=6), _u(20)),
+            group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+        )
+        rb, nm, retired, rotated = tracker.update(s0)
+        self.assertFalse(rb)
+        self.assertFalse(nm)
+        self.assertEqual(retired, ())
+        self.assertEqual(rotated, ())
+        self.assertEqual(tracker.unit_track(10).unit_generation, 1)
+        self.assertEqual(tracker.group_track(6).group_generation, 1)
+
+        # Tick 1: unit 10 dies; group slot 6 reused for unit 20 -> unit 10 retired, slot 6 -> gen 2!
+        s1 = ha.HostRawSnapshot(
+            "m1", 2, 1,
+            own_units=(_u(20, group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (20,)),),
+        )
+        rb, nm, retired, rotated = tracker.update(s1)
+        self.assertFalse(rb)
+        self.assertEqual(retired, ((10, 1, "unit_dead_or_missing"),))
+        self.assertFalse(tracker.unit_track(10).alive)
+        self.assertEqual(tracker.group_track(6).group_generation, 2)
+        self.assertEqual(tracker.unit_track(20).group_slot, 6)
+        self.assertEqual(tracker.unit_track(20).group_generation, 2)
+        self.assertEqual(rotated, ((6, 1, 2, "slot_membership_changed"),))
+
+        # Tick 2: explicit slot reset (up-create-group) on slot 6 -> gen 3 even with same member!
+        s2 = ha.HostRawSnapshot(
+            "m1", 2, 2,
+            own_units=(_u(20, group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (20,), slot_reset=True),),
+        )
+        _, _, _, rotated2 = tracker.update(s2)
+        self.assertEqual(tracker.group_track(6).group_generation, 3)
+        self.assertEqual(rotated2, ((6, 2, 3, "explicit_slot_reset"),))
+
+        # Tick 3: numeric unit ID 10 reappears after death -> MUST rotate to unit_generation=2!
+        s3 = ha.HostRawSnapshot(
+            "m1", 2, 3,
+            own_units=(_u(10), _u(20, group_slot=6)),
+            group_slots=(ha.RawGroupSlotSample(6, (20,)),),
+        )
+        tracker.update(s3)
+        self.assertTrue(tracker.unit_track(10).alive)
+        self.assertEqual(tracker.unit_track(10).unit_generation, 2)
+
+        # Tick 4: unit 10 changes kind unexpectedly -> fail-closed rotation to unit_generation=3!
+        s4 = ha.HostRawSnapshot(
+            "m1", 2, 4,
+            own_units=(_u(10, kind="archer"), _u(20, group_slot=6)),
+            group_slots=(ha.RawGroupSlotSample(6, (20,)),),
+        )
+        _, _, retired4, _ = tracker.update(s4)
+        self.assertEqual(retired4, ((10, 2, "kind_mismatch_or_reused"),))
+        self.assertEqual(tracker.unit_track(10).unit_generation, 3)
+
+        # Invalid group slot out of 0..19 rejected
+        with self.assertRaises(ValueError):
+            ha.RawGroupSlotSample(20, (10,))
+        with self.assertRaises(ValueError):
+            ha.RawGroupSlotSample(-1, (10,))
+
+        # Cross-seat snapshot rejected
+        with self.assertRaises(ValueError):
+            tracker.update(ha.HostRawSnapshot("m1", 7, 5))
+
+    def test_clock_rollback_on_tick_or_time_ms_and_cross_match_reset(self):
+        tracker = ha.IdentityTracker("m1", 2)
+        tracker.update(ha.HostRawSnapshot("m1", 2, 5, time_ms=1250, own_units=(_u(1),)))
+        # Backward time_ms even with equal tick -> rollback fault!
+        rb, _, _, _ = tracker.update(ha.HostRawSnapshot("m1", 2, 5, time_ms=1000, own_units=(_u(1),)))
+        self.assertTrue(rb)
+        self.assertTrue(tracker.clock_fault)
+        # Backward recovery refused
+        with self.assertRaises(ValueError):
+            tracker.recover_clock(4)
+        tracker.recover_clock(6, time_ms=1500)
+        self.assertFalse(tracker.clock_fault)
+
+        # Cross-match reset increments match_generation & clears prior tracks
+        rb2, nm2, _, _ = tracker.update(ha.HostRawSnapshot("m2", 2, 0, own_units=(_u(9),)))
+        self.assertFalse(rb2)
+        self.assertTrue(nm2)
+        self.assertEqual(tracker.match_generation, 2)
+        self.assertIsNone(tracker.unit_track(1))
+        self.assertEqual(tracker.unit_track(9).unit_generation, 1)
+
+    def test_provenance_unknown_fields_and_event_extraction_per_unit_scoping(self):
+        adapter = ha.PerXsObservationAdapter("m1", 2, hazard_margin=1.5)
+        extractor = ha.HostEventExtractor(route_blocked_ticks=2, progress_stall_ticks=3)
+        goal = Goal("g1", "m1", 2, "raid", target_contact_id=501, preferred_units=(1,))
+
+        # Tick 0: unit 1 near tower (hazard) & moving; unit 2 far away (no hazard!); unit 3 has unknown order_verb
+        s0 = ha.HostRawSnapshot(
+            "m1", 2, 0,
+            own_units=(
+                _u(1, pos=(18.0, 12.0), hp=100.0, order_verb="move", order_point=(25.0, 12.0)),
+                _u(2, pos=(2.0, 2.0), hp=100.0, order_verb="attack", order_target=502),
+                _u(3, pos=(5.0, 5.0), order_verb=None, queue=None),
+            ),
+            contacts=(
+                ha.RawContactSample(501, 7, "villager", (22.0, 12.0), visible=True, hp=25.0),
+                ha.RawContactSample(502, 7, "villager", (3.0, 2.0), visible=True, hp=25.0),
+                ha.RawContactSample(
+                    503, 7, "tower", (21.0, 12.0), visible=True, hp=1000.0,
+                    is_defense_hazard=True, threat_radius=8.0,
+                ),
+            ),
+        )
+        f0 = adapter.adapt(s0)
+        self.assertIn("order_verb", f0.unit_unknown_fields[3])
+        self.assertIn("queue", f0.unit_unknown_fields[3])
+        self.assertIn("enemy_garrison", f0.contact_unknown_fields[503])
+        self.assertIn("route_hazard:defense:unit:1", f0.observation.active_hazards)
+        self.assertNotIn("route_hazard:defense:unit:2", f0.observation.active_hazards)
+        evs0 = extractor.extract(s0, f0, tracked_goals=(goal,))
+        haz_evs = [e for e in evs0 if e.event.kind == EventKind.HAZARD_DETECTED]
+        self.assertEqual(len(haz_evs), 1)
+        self.assertEqual(haz_evs[0].event.subject_units, (1,))
+
+        # Tick 1: unit 1 does not move (stuck 1), unit 2 takes HP loss -> UNDER_ATTACK, target 501 disappears
+        s1 = ha.HostRawSnapshot(
+            "m1", 2, 1,
+            own_units=(
+                _u(1, pos=(18.0, 12.0), hp=100.0, order_verb="move", order_point=(25.0, 12.0)),
+                _u(2, pos=(2.0, 2.0), hp=97.0, order_verb="attack", order_target=502),
+                _u(3, pos=(5.0, 5.0), order_verb=None, queue=None),
+            ),
+            contacts=(
+                ha.RawContactSample(501, 7, "villager", (22.0, 12.0), visible=False, hp=None),
+                ha.RawContactSample(502, 7, "villager", (3.0, 2.0), visible=True, hp=25.0),
+            ),
+        )
+        f1 = adapter.adapt(s1)
+        evs1 = extractor.extract(s1, f1, tracked_goals=(goal,))
+        kinds1 = {e.event.kind for e in evs1}
+        self.assertIn(EventKind.UNDER_ATTACK, kinds1)
+        self.assertIn(EventKind.TARGET_NOT_VISIBLE, kinds1)
+        self.assertIn(EventKind.HAZARD_CLEARED, kinds1)
+        ua = next(e for e in evs1 if e.event.kind == EventKind.UNDER_ATTACK)
+        self.assertEqual(ua.source, ha.ObservationSource.DERIVED_SEAT_LOCAL)
+        self.assertIn("attacker_id", ua.unknown_fields)
+        tnv = next(e for e in evs1 if e.event.kind == EventKind.TARGET_NOT_VISIBLE)
+        self.assertIn("target_live_pos", tnv.unknown_fields)
+
+        # Tick 2 & 3: unit 1 remains stationary -> ROUTE_BLOCKED at tick 2, PROGRESS_STALLED at tick 3
+        for t in (2, 3):
+            st = ha.HostRawSnapshot(
+                "m1", 2, t,
+                own_units=(
+                    _u(1, pos=(18.0, 12.0), hp=100.0, order_verb="move", order_point=(25.0, 12.0)),
+                    _u(2, pos=(2.0, 2.0), hp=97.0, order_verb="attack", order_target=502),
+                ),
+            )
+            ft = adapter.adapt(st)
+            evst = extractor.extract(st, ft, tracked_goals=(goal,))
+            if t == 2:
+                self.assertTrue(any(e.event.kind == EventKind.ROUTE_BLOCKED for e in evst))
+            else:
+                self.assertTrue(any(e.event.kind == EventKind.PROGRESS_STALLED for e in evst))
+
+        # Tick 4: unit 1 moves again -> ROUTE_CLEARED
+        s4 = ha.HostRawSnapshot(
+            "m1", 2, 4,
+            own_units=(
+                _u(1, pos=(19.0, 12.0), hp=100.0, order_verb="move", order_point=(25.0, 12.0)),
+                _u(2, pos=(2.0, 2.0), hp=97.0, order_verb="attack", order_target=502),
+            ),
+        )
+        f4 = adapter.adapt(s4)
+        evs4 = extractor.extract(s4, f4, tracked_goals=(goal,))
+        self.assertTrue(any(e.event.kind == EventKind.ROUTE_CLEARED for e in evs4))
+
+    def test_correlator_forbids_non_readback_sources_and_unexecuted_shadow_candidates(self):
+        corr = ha.ReadbackCorrelator("m1", 2, max_readback_delay_ticks=2)
+        tracker = ha.IdentityTracker("m1", 2)
+        tracker.update(ha.HostRawSnapshot("m1", 2, 0, own_units=(_u(1, group_slot=6), _u(2))))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+
+        # Shadow candidate cannot ever have dispatched_to_host=True
+        with self.assertRaises(ValueError):
+            ha.TrackedCommand(
+                "bad", "shadow_candidate", True, "m1", 1, 2, 0, 10, 1, 1,
+                LeaseKind.SQUAD, UnitOrderSpec(1, "move", point=(12.0, 10.0)),
+            )
+
+        # Unexecuted shadow candidate stays UNKNOWN even if a real readback matches its order!
+        scmd = ha.TrackedCommand(
+            "scmd-1", "shadow_candidate", False, "m1", 1, 2, 0, 10, 1, 1,
+            LeaseKind.SQUAD, UnitOrderSpec(1, "move", point=(12.0, 10.0)),
+            group_slot=6, group_generation=1, lease_id=1, lease_grant_seq=1, command_seq=1,
+        )
+        init_rec = corr.register_command(scmd)
+        self.assertIsNotNone(init_rec)
+        self.assertEqual(init_rec.status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(init_rec.reason, "shadow_candidate_not_executed_on_host")
+
+        recs, rcpts = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-try-shadow", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 1,
+            unit_id=1, unit_generation=1, group_slot=6, group_generation=1,
+            command_id="scmd-1", lease_id=1, lease_grant_seq=1, command_seq=1,
+            observed_order=UnitOrderSpec(1, "move", point=(12.0, 10.0)),
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(recs[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(rcpts, ())
+
+        # Real dispatched base command MUST reject all non-real-readback sources as UNKNOWN!
+        bcmd = ha.TrackedCommand(
+            "bcmd-1", "base_controller", True, "m1", 1, 2, 0, 10, 2, 1,
+            LeaseKind.SQUAD, UnitOrderSpec(2, "attack", target_id=99),
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+        )
+        self.assertIsNone(corr.register_command(bcmd))
+        for sk in (
+            ha.ReadbackSourceKind.COMMAND_ISSUED_ONLY,
+            ha.ReadbackSourceKind.RULE_FIRED_ONLY,
+            ha.ReadbackSourceKind.XS_ACK_ONLY,
+            ha.ReadbackSourceKind.SYNC_SURROGATE_REPLY,
+            ha.ReadbackSourceKind.MISSING,
+        ):
+            r_list, rc_list = corr.ingest_evidence((ha.ReadbackEvidence(
+                f"rb-{sk.value}", sk, "m1", 1, 2, 1,
+                unit_id=2, unit_generation=1, command_id="bcmd-1",
+                lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+                observed_order=UnitOrderSpec(2, "attack", target_id=99),
+            ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+            self.assertEqual(r_list[0].status, ha.CorrelationStatus.UNKNOWN)
+            self.assertEqual(r_list[0].reason, f"unproven_source:{sk.value}")
+            self.assertEqual(rc_list, ())
+        self.assertEqual(corr.get_command("bcmd-1").status, ha.CorrelationStatus.PENDING)
+
+        # Idle readback when expecting attack -> UNKNOWN (cannot assume dropped order succeeded!)
+        r_idle, rc_idle = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-idle", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 1,
+            unit_id=2, unit_generation=1, command_id="bcmd-1",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+            observed_order=UnitOrderSpec(2, "idle"),
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_idle[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(r_idle[0].reason, "readback_order_state_mismatch")
+        self.assertEqual(rc_idle, ())
+
+        # Unknown field on order_verb -> UNKNOWN!
+        r_unk, rc_unk = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-unk", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 1,
+            unit_id=2, unit_generation=1, command_id="bcmd-1",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+            observed_order=UnitOrderSpec(2, "attack", target_id=99),
+            unknown_fields=("order_verb",),
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_unk[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertIn("insufficient_readback_evidence", r_unk[0].reason)
+        self.assertEqual(rc_unk, ())
+
+        # Valid delayed real readback at tick 2 (within max_delay=2) -> PROVEN_EFFECTIVE!
+        r_ok, rc_ok = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-real-ok", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 2,
+            unit_id=2, unit_generation=1, command_id="bcmd-1",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+            observed_order=UnitOrderSpec(2, "attack", target_id=99),
+        ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_ok[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+        self.assertEqual(r_ok[0].readback_latency_ticks, 2)
+        self.assertEqual(len(rc_ok), 1)
+        self.assertEqual(rc_ok[0].status, ReceiptStatus.ACCEPTED)
+
+        # Exact same readback_id replayed -> deduplicated
+        r_dup_id, rc_dup_id = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-real-ok", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 2,
+            unit_id=2, unit_generation=1, command_id="bcmd-1",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+            observed_order=UnitOrderSpec(2, "attack", target_id=99),
+        ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_dup_id[0].reason, "duplicate_readback_id_ignored")
+        self.assertEqual(rc_dup_id, ())
+
+        # Distinct conflicting readback on later tick -> escalates to UNKNOWN + REVOKED receipt!
+        r_conf, rc_conf = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-real-conflict", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 2,
+            unit_id=2, unit_generation=1, command_id="bcmd-1",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+            observed_order=UnitOrderSpec(2, "guard"),
+        ),), obs_tick=3, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_conf[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(r_conf[0].reason, "duplicate_or_conflicting_readback")
+        self.assertEqual(len(rc_conf), 1)
+        self.assertEqual(rc_conf[0].status, ReceiptStatus.REVOKED)
+
+    def test_correlator_queue_cancel_ambiguity_and_same_batch_conflict(self):
+        corr = ha.ReadbackCorrelator("m1", 2, max_readback_delay_ticks=2)
+        tracker = ha.IdentityTracker("m1", 2)
+        tracker.update(ha.HostRawSnapshot(
+            "m1", 2, 0,
+            own_units=(_u(50, kind="town_center", is_producer=True, queue=("villager", "loom")),),
+        ))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+
+        # Cancel without refund proof -> UNKNOWN (cannot distinguish from natural head completion!)
+        ccmd = ha.TrackedCommand(
+            "q-cancel", "base_controller", True, "m1", 1, 2, 0, 10, 50, 1,
+            LeaseKind.QUEUE, UnitOrderSpec(50, "cancel"),
+            pre_order_queue=("villager", "loom"),
+        )
+        corr.register_command(ccmd)
+        r_amb, _ = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-q-1", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 1,
+            unit_id=50, unit_generation=1, command_id="q-cancel",
+            observed_queue=("loom",), cancel_refund_confirmed=False,
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_amb[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(r_amb[0].reason, "ambiguous_queue_head_removal_without_refund_proof")
+
+        # Cancel WITH refund proof -> PROVEN_EFFECTIVE
+        r_ok, _ = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-q-2", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 1,
+            unit_id=50, unit_generation=1, command_id="q-cancel",
+            observed_queue=("loom",), cancel_refund_confirmed=True,
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_ok[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+
+        # Same-batch duplicate/conflicting real readbacks -> NEITHER emits ACCEPTED!
+        tcmd = ha.TrackedCommand(
+            "q-train", "base_controller", True, "m1", 1, 2, 1, 10, 50, 1,
+            LeaseKind.QUEUE, UnitOrderSpec(50, "train", item="villager"),
+            lease_id=9, lease_grant_seq=9, command_seq=1, pre_order_queue=("loom",),
+        )
+        corr.register_command(tcmd)
+        r_batch, rc_batch = corr.ingest_evidence((
+            ha.ReadbackEvidence(
+                "rb-b1", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 2,
+                unit_id=50, unit_generation=1, command_id="q-train",
+                lease_id=9, lease_grant_seq=9, command_seq=1,
+                observed_queue=("loom", "villager"),
+            ),
+            ha.ReadbackEvidence(
+                "rb-b2", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m1", 1, 2, 2,
+                unit_id=50, unit_generation=1, command_id="q-train",
+                lease_id=9, lease_grant_seq=9, command_seq=1,
+                observed_queue=("loom",),
+            ),
+        ), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertTrue(all(r.status == ha.CorrelationStatus.UNKNOWN for r in r_batch))
+        self.assertEqual([rc.status for rc in rc_batch], [ReceiptStatus.UNKNOWN])
+
+    def test_shadow_session_save_restore_tamper_rejection_and_log_correlation(self):
+        ev = _SimpleContinueEvaluator()
+        session = ha.ShadowBypassSession(
+            "m-ser", 2, task_config=TaskConfig(event_debounce_ticks=0), evaluator=ev
+        )
+        s0 = ha.HostRawSnapshot(
+            "m-ser", 2, 0,
+            own_units=(_u(10, pos=(10.0, 10.0), hp=100.0, order_verb="idle", group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+        )
+        r0 = session.observe_step(s0, auto_correlate_frame=False)
+        session.register_goal(Goal("g1", "m-ser", 2, "move", preferred_units=(10,)))
+        ord_spec = UnitOrderSpec(10, "move", point=(16.0, 10.0))
+        out = session.propose_observed_base_task(
+            TaskProposalRequest(
+                "g1", "shadow_ser", (10,), LeaseKind.SQUAD,
+                PlanCandidate("move_1", (ord_spec,)),
+            ),
+            r0.frame,
+            base_orders=(ord_spec,),
+        )
+        self.assertTrue(out.accepted)
+
+        s1 = ha.HostRawSnapshot(
+            "m-ser", 2, 1,
+            own_units=(_u(10, pos=(10.5, 10.0), hp=100.0, order_verb="move", order_point=(16.0, 10.0), group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+        )
+        rep1 = session.observe_step(s1)
+        # Offline pinned_sim_command_control session MUST NOT falsely prove real execution or set EXECUTING!
+        self.assertNotEqual(session.machine.get_task(out.task.task_id).state, TaskState.EXECUTING)
+        self.assertTrue(all(
+            c.status == ha.CorrelationStatus.UNKNOWN
+            and c.source_kind != ha.ReadbackSourceKind.REAL_HOST_READBACK
+            and not c.emitted_host_receipt
+            for c in rep1.readback_correlations
+        ))
+
+        # Save & restore mid-run: last_frame MUST be preserved and round-trip idempotent!
+        saved = session.to_json()
+        restored = ha.ShadowBypassSession.from_json(saved, evaluator=_SimpleContinueEvaluator())
+        self.assertEqual(restored.state_digest(), session.state_digest())
+        self.assertIsNotNone(restored.last_frame)
+        self.assertEqual(restored.last_frame, session.last_frame)
+        self.assertEqual(restored.to_dict(), session.to_dict())
+
+        # Step both identically on tick 2 with HP drop -> UNDER_ATTACK extracted & states remain equal
+        s2 = ha.HostRawSnapshot(
+            "m-ser", 2, 2,
+            own_units=(_u(10, pos=(11.0, 10.0), hp=95.0, order_verb="move", order_point=(16.0, 10.0), group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+        )
+        rep_a = session.observe_step(s2)
+        rep_b = restored.observe_step(s2)
+        self.assertFalse(rep_a.host_control_modified)
+        self.assertEqual(session.state_digest(), restored.state_digest())
+        self.assertEqual(session.journal.digest(), restored.journal.digest())
+        self.assertEqual(session.last_frame, restored.last_frame)
+        self.assertTrue(any(e.event.kind == EventKind.UNDER_ATTACK for e in rep_a.events))
+        self.assertEqual(session.machine.get_task(out.task.task_id).state, TaskState.OUT_OF_CONTROL)
+
+        # Log correlation query by match/seat/unit/generation/group_slot/tick_range
+        session.journal.verify_separation_invariants()
+        sliced = session.journal.correlate(
+            match_id="m-ser", match_generation=1, seat=2,
+            unit_id=10, unit_generation=1, group_slot=6, group_generation=1,
+            min_tick=0, max_tick=2,
+        )
+        self.assertEqual(len(sliced["observations"]), 3)
+        self.assertEqual(len(sliced["base_actual_orders"]), 1)
+        self.assertGreaterEqual(len(sliced["events"]), 1)
+        self.assertGreaterEqual(len(sliced["shadow_candidates"]), 2)
+        self.assertGreaterEqual(len(sliced["readback_correlations"]), 1)
+
+        # Tamper detection: corrupted digest, forged executed_on_host=True, cross-seat mismatch
+        bad_digest = json.loads(saved)
+        bad_digest["body"]["cand_seq"] += 1
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(bad_digest)
+
+        forged_exec = json.loads(saved)
+        forged_exec["body"]["journal"]["shadow_candidates"][0]["executed_on_host"] = True
+        forged_exec["sha256"] = canonical_digest(forged_exec["body"])
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(forged_exec)
+
+        # Forged cross-seat journal entry with recomputed digest MUST fail closed!
+        forged_seat = json.loads(saved)
+        forged_seat["body"]["journal"]["events"].append({"seat": 7, "match_id": "m-ser", "tick": 1})
+        forged_seat["sha256"] = canonical_digest(forged_seat["body"])
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(forged_seat)
+
+        # Extra unexpected key in snapshot body with recomputed digest MUST fail closed!
+        forged_extra = json.loads(saved)
+        forged_extra["body"]["extra_key"] = 1
+        forged_extra["sha256"] = canonical_digest(forged_extra["body"])
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(forged_extra)
+
+        with self.assertRaises(ValueError):
+            ha.ShadowCandidateRecord(
+                "r1", "m-ser", 1, 2, 0, "order_proposal", "t1", "g1", 1, 1, None, 1,
+                (10,), {10: 1}, (), {}, "forged", executed_on_host=True,
+            )
+
+    def test_source_non_elevation_and_required_identity_fields(self):
+        # 1) correlate_from_frame MUST NOT elevate non-direct or receipt-gap frames to REAL_HOST_READBACK
+        for src, ufields in (
+            (ha.ObservationSource.OFFLINE_SIMULATOR_SURROGATE, ("real_per_xs_execution_receipt",)),
+            (ha.ObservationSource.APPROXIMATED_HOST_SERVICE, ()),
+            (ha.ObservationSource.DERIVED_SEAT_LOCAL, ()),
+            (ha.ObservationSource.UNAVAILABLE_UNKNOWN, ()),
+            (ha.ObservationSource.DIRECT_HOST_READBACK, ("real_per_xs_execution_receipt",)),
+        ):
+            with self.subTest(source=src.value, unknown_fields=ufields):
+                adapter = ha.PerXsObservationAdapter("m-src", 2)
+                corr = ha.ReadbackCorrelator("m-src", 2, max_readback_delay_ticks=2)
+                f0 = adapter.adapt(ha.HostRawSnapshot(
+                    "m-src", 2, 0,
+                    own_units=(_u(10, order_verb="idle", source=src),),
+                    source=src,
+                    unknown_fields=ufields,
+                ))
+                cmd = ha.TrackedCommand(
+                    "b-src", "base_controller", True, "m-src", 1, 2, 0, 10, 10, 1,
+                    LeaseKind.SQUAD, UnitOrderSpec(10, "move", point=(14.0, 10.0)),
+                    lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-1",
+                )
+                corr.register_command(cmd)
+                f1 = adapter.adapt(ha.HostRawSnapshot(
+                    "m-src", 2, 1,
+                    own_units=(_u(10, order_verb="move", order_point=(14.0, 10.0), source=src),),
+                    source=src,
+                    unknown_fields=ufields,
+                ))
+                recs, rcpts = corr.correlate_from_frame(f1)
+                self.assertEqual(len(recs), 1)
+                self.assertEqual(recs[0].status, ha.CorrelationStatus.UNKNOWN)
+                self.assertNotEqual(recs[0].source_kind, ha.ReadbackSourceKind.REAL_HOST_READBACK)
+                self.assertFalse(recs[0].emitted_host_receipt)
+                self.assertEqual(rcpts, ())
+                self.assertNotEqual(corr.get_command("b-src").status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+
+        # 2) Explicit REAL_HOST_READBACK missing ALL or ANY of (lease_id, lease_grant_seq, command_seq, action_id) -> UNKNOWN!
+        tracker = ha.IdentityTracker("m-id", 2)
+        tracker.update(ha.HostRawSnapshot("m-id", 2, 0, own_units=(_u(2),)))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+        ord_spec = UnitOrderSpec(2, "attack", target_id=99)
+
+        missing_cases = (
+            ("missing_all_4", dict(lease_id=None, lease_grant_seq=None, command_seq=None, action_id=None), "missing_required_field:lease_id"),
+            ("missing_lease_id", dict(lease_id=None, lease_grant_seq=2, command_seq=1, action_id="act-2"), "missing_required_field:lease_id"),
+            ("missing_grant_seq", dict(lease_id=2, lease_grant_seq=None, command_seq=1, action_id="act-2"), "missing_required_field:lease_grant_seq"),
+            ("missing_command_seq", dict(lease_id=2, lease_grant_seq=2, command_seq=None, action_id="act-2"), "missing_required_field:command_seq"),
+            ("missing_action_id", dict(lease_id=2, lease_grant_seq=2, command_seq=1, action_id=None), "missing_required_field:action_id"),
+        )
+        for tag, kwargs, expected_reason in missing_cases:
+            with self.subTest(case=tag):
+                corr = ha.ReadbackCorrelator("m-id", 2, max_readback_delay_ticks=2)
+                corr.register_command(ha.TrackedCommand(
+                    "bcmd-id", "base_controller", True, "m-id", 1, 2, 0, 10, 2, 1,
+                    LeaseKind.SQUAD, ord_spec,
+                    lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+                ))
+                recs, rcpts = corr.ingest_evidence((ha.ReadbackEvidence(
+                    f"rb-{tag}", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-id", 1, 2, 1,
+                    unit_id=2, unit_generation=1, command_id="bcmd-id",
+                    observed_order=ord_spec,
+                    **kwargs,
+                ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(recs[0].status, ha.CorrelationStatus.UNKNOWN)
+                self.assertEqual(recs[0].reason, expected_reason)
+                self.assertEqual(rcpts, ())
+                self.assertEqual(corr.get_command("bcmd-id").status, ha.CorrelationStatus.PENDING)
+
+        # 3) Offline host_profile correlator refuses even explicit REAL_HOST_READBACK with full identity
+        off_corr = ha.ReadbackCorrelator("m-id", 2, host_profile="pinned_sim_command_control")
+        self.assertFalse(off_corr.host_can_prove_real_execution)
+        off_corr.register_command(ha.TrackedCommand(
+            "bcmd-off", "base_controller", True, "m-id", 1, 2, 0, 10, 2, 1,
+            LeaseKind.SQUAD, ord_spec,
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+        ))
+        o_recs, o_rcpts = off_corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-off-try", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-id", 1, 2, 1,
+            unit_id=2, unit_generation=1, command_id="bcmd-off",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+            observed_order=ord_spec,
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(o_recs[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(o_recs[0].reason, "host_cannot_prove_real_execution")
+        self.assertEqual(o_rcpts, ())
+
+    def test_timing_reception_window_same_tick_echo_and_same_id_conflict(self):
+        tracker = ha.IdentityTracker("m-tm", 2)
+        tracker.update(ha.HostRawSnapshot("m-tm", 2, 0, own_units=(_u(2),)))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+        ord_move = UnitOrderSpec(2, "move", point=(12.0, 10.0))
+
+        # 1) Expired lease (expires_tick=3) receiving old readback tick=1 at obs_tick=20 (and obs_tick=3) -> UNKNOWN!
+        for obs_t in (3, 20):
+            corr_exp = ha.ReadbackCorrelator("m-tm", 2, max_readback_delay_ticks=5)
+            corr_exp.register_command(ha.TrackedCommand(
+                "b-exp", "base_controller", True, "m-tm", 1, 2, 0, 3, 2, 1,
+                LeaseKind.SQUAD, ord_move,
+                lease_id=2, lease_grant_seq=2, command_seq=1, action_id="a-exp",
+            ))
+            recs, rcpts = corr_exp.ingest_evidence((ha.ReadbackEvidence(
+                f"rb-exp-{obs_t}", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-tm", 1, 2, 1,
+                unit_id=2, unit_generation=1, command_id="b-exp",
+                lease_id=2, lease_grant_seq=2, command_seq=1, action_id="a-exp",
+                observed_order=ord_move,
+            ),), obs_tick=obs_t, unit_tracks=utr, group_tracks=gtr)
+            self.assertEqual(recs[0].status, ha.CorrelationStatus.UNKNOWN)
+            self.assertEqual(recs[0].reason, "readback_received_after_lease_expired")
+            self.assertEqual(rcpts, ())
+
+        # 2) Same-batch duplicate readback_id with conflicting states (move vs idle) -> BOTH UNKNOWN, NO ACCEPTED!
+        corr_dup = ha.ReadbackCorrelator("m-tm", 2, max_readback_delay_ticks=3)
+        corr_dup.register_command(ha.TrackedCommand(
+            "b-dup", "base_controller", True, "m-tm", 1, 2, 0, 10, 2, 1,
+            LeaseKind.SQUAD, ord_move,
+            lease_id=3, lease_grant_seq=3, command_seq=1, action_id="a-dup",
+        ))
+        recs_d, rcpts_d = corr_dup.ingest_evidence((
+            ha.ReadbackEvidence(
+                "rb-same-id", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-tm", 1, 2, 1,
+                unit_id=2, unit_generation=1, command_id="b-dup",
+                lease_id=3, lease_grant_seq=3, command_seq=1, action_id="a-dup",
+                observed_order=ord_move,
+            ),
+            ha.ReadbackEvidence(
+                "rb-same-id", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-tm", 1, 2, 1,
+                unit_id=2, unit_generation=1, command_id="b-dup",
+                lease_id=3, lease_grant_seq=3, command_seq=1, action_id="a-dup",
+                observed_order=UnitOrderSpec(2, "idle"),
+            ),
+        ), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(len(recs_d), 2)
+        self.assertTrue(all(r.status == ha.CorrelationStatus.UNKNOWN for r in recs_d))
+        self.assertTrue(all(r.reason == "conflicting_duplicate_readback_id" for r in recs_d))
+        self.assertEqual([rc.status for rc in rcpts_d], [ReceiptStatus.UNKNOWN])
+        self.assertEqual(corr_dup.get_command("b-dup").status, ha.CorrelationStatus.UNKNOWN)
+
+        # 3) Same-tick command echo (ev.tick == sent_tick) at obs_tick=0 or obs_tick=1 -> UNKNOWN!
+        for obs_t in (0, 1):
+            corr_echo = ha.ReadbackCorrelator("m-tm", 2, max_readback_delay_ticks=3)
+            corr_echo.register_command(ha.TrackedCommand(
+                "b-echo", "base_controller", True, "m-tm", 1, 2, 0, 10, 2, 1,
+                LeaseKind.SQUAD, ord_move,
+                lease_id=4, lease_grant_seq=4, command_seq=1, action_id="a-echo",
+            ))
+            recs_e, rcpts_e = corr_echo.ingest_evidence((ha.ReadbackEvidence(
+                f"rb-echo-{obs_t}", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-tm", 1, 2, 0,
+                unit_id=2, unit_generation=1, command_id="b-echo",
+                lease_id=4, lease_grant_seq=4, command_seq=1, action_id="a-echo",
+                observed_order=ord_move,
+            ),), obs_tick=obs_t, unit_tracks=utr, group_tracks=gtr)
+            self.assertEqual(recs_e[0].status, ha.CorrelationStatus.UNKNOWN)
+            self.assertEqual(recs_e[0].reason, "same_tick_command_echo_not_proof")
+            self.assertEqual(rcpts_e, ())
+
+        # 4) Positive: delayed-but-legal real readback window (sent=0, ev.tick=1, obs_tick=2 <= max_delay=3 < expires=10)
+        corr_ok = ha.ReadbackCorrelator("m-tm", 2, max_readback_delay_ticks=3)
+        corr_ok.register_command(ha.TrackedCommand(
+            "b-ok", "base_controller", True, "m-tm", 1, 2, 0, 10, 2, 1,
+            LeaseKind.SQUAD, ord_move,
+            lease_id=5, lease_grant_seq=5, command_seq=1, action_id="a-ok",
+        ))
+        recs_ok, rcpts_ok = corr_ok.ingest_evidence((ha.ReadbackEvidence(
+            "rb-delayed-legal", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-tm", 1, 2, 1,
+            unit_id=2, unit_generation=1, command_id="b-ok",
+            lease_id=5, lease_grant_seq=5, command_seq=1, action_id="a-ok",
+            observed_order=ord_move,
+        ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(recs_ok[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+        self.assertEqual([rc.status for rc in rcpts_ok], [ReceiptStatus.ACCEPTED])
+
+        # Cross-batch conflicting reuse of same readback_id revokes prior confirmation!
+        recs_cb, rcpts_cb = corr_ok.ingest_evidence((ha.ReadbackEvidence(
+            "rb-delayed-legal", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-tm", 1, 2, 1,
+            unit_id=2, unit_generation=1, command_id="b-ok",
+            lease_id=5, lease_grant_seq=5, command_seq=1, action_id="a-ok",
+            observed_order=UnitOrderSpec(2, "idle"),
+        ),), obs_tick=3, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(recs_cb[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(recs_cb[0].reason, "conflicting_duplicate_readback_id")
+        self.assertEqual([rc.status for rc in rcpts_cb], [ReceiptStatus.REVOKED])
+        self.assertEqual(corr_ok.get_command("b-ok").status, ha.CorrelationStatus.UNKNOWN)
+
+        # Reception delay beyond max_delay (sent=0, max_delay=2, ev.tick=1, obs_tick=3) -> UNKNOWN!
+        corr_late = ha.ReadbackCorrelator("m-tm", 2, max_readback_delay_ticks=2)
+        corr_late.register_command(ha.TrackedCommand(
+            "b-late", "base_controller", True, "m-tm", 1, 2, 0, 10, 2, 1,
+            LeaseKind.SQUAD, ord_move,
+            lease_id=6, lease_grant_seq=6, command_seq=1, action_id="a-late",
+        ))
+        recs_l, rcpts_l = corr_late.ingest_evidence((ha.ReadbackEvidence(
+            "rb-too-late", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-tm", 1, 2, 1,
+            unit_id=2, unit_generation=1, command_id="b-late",
+            lease_id=6, lease_grant_seq=6, command_seq=1, action_id="a-late",
+            observed_order=ord_move,
+        ),), obs_tick=3, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(recs_l[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(recs_l[0].reason, "readback_received_after_delay_window")
+        self.assertEqual(rcpts_l, ())
+
+    def test_snapshot_last_frame_roundtrip_and_resealed_semantic_forgery_rejection(self):
+        session = ha.ShadowBypassSession("m-snap", 2)
+        r0 = session.observe_step(
+            ha.HostRawSnapshot("m-snap", 2, 0, own_units=(_u(10, order_verb="idle", group_slot=6),),
+                               group_slots=(ha.RawGroupSlotSample(6, (10,)),)),
+            auto_correlate_frame=False,
+        )
+        session.register_goal(Goal("g-snap", "m-snap", 2, "move", preferred_units=(10,)))
+        ord_spec = UnitOrderSpec(10, "move", point=(14.0, 10.0))
+        out = session.propose_shadow_candidate(
+            TaskProposalRequest("g-snap", "sc-snap", (10,), LeaseKind.SQUAD, PlanCandidate("p-snap", (ord_spec,))),
+            r0.frame,
+        )
+        self.assertTrue(out.accepted)
+        raw = session.to_dict()
+        restored = ha.ShadowBypassSession.from_dict(raw)
+        self.assertIsNotNone(restored.last_frame)
+        self.assertEqual(restored.last_frame, session.last_frame)
+        self.assertEqual(restored.state_digest(), session.state_digest())
+        self.assertEqual(restored.to_dict(), raw)
+
+        def _reseal(mutator):
+            d = json.loads(json.dumps(raw))
+            mutator(d["body"])
+            d["sha256"] = canonical_digest(d["body"])
+            return d
+
+        # 1) Undispatched correlator.status forged to proven_effective + re-sealed digest -> REJECTED!
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                lambda b: b["correlator"]["commands"][0].__setitem__("status", "proven_effective")
+            ))
+
+        # 2) Forged host_can_prove_real_execution=True on offline profile + re-sealed digest -> REJECTED!
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                lambda b: b["correlator"].__setitem__("host_can_prove_real_execution", True)
+            ))
+
+        # 3) Dropped last_frame=None when tick already observed + re-sealed digest -> REJECTED!
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                lambda b: b.__setitem__("last_frame", None)
+            ))
+
+        # 4) Time misalignment: last_frame tick != tracker last_tick + re-sealed digest -> REJECTED!
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                lambda b: b["last_frame"]["observation"].__setitem__("tick", 5)
+            ))
+
+        # 5) Seat / match misalignment on last_frame + re-sealed digest -> REJECTED!
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                lambda b: b["last_frame"]["observation"].__setitem__("seat", 7)
+            ))
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                lambda b: b["last_frame"]["observation"].__setitem__("match_id", "other-match")
+            ))
+
+        # 6) Lease misalignment between correlator and machine + re-sealed digest -> REJECTED!
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                lambda b: b["correlator"]["commands"][0].__setitem__("lease_grant_seq", 999)
+            ))
+
+    def test_slot_reset_invalidates_old_group_generation_even_for_living_unit(self):
+        session = ha.ShadowBypassSession("m-slot-reset", 2, max_readback_delay_ticks=3)
+        s0 = ha.HostRawSnapshot(
+            "m-slot-reset", 2, 0,
+            own_units=(_u(10, order_verb="idle", group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+        )
+        r0 = session.observe_step(s0, auto_correlate_frame=False)
+        ord_spec = UnitOrderSpec(10, "move", point=(14.0, 10.0))
+        bo = session.record_base_order(ord_spec, r0.frame, lease_kind=LeaseKind.SQUAD)
+        self.assertEqual(bo.group_slot, 6)
+        self.assertEqual(bo.group_generation, 1)
+
+        # Tick 1: explicit PER slot_reset=True rotates slot 6 to group_generation=2 while unit 10 stays alive!
+        s1 = ha.HostRawSnapshot(
+            "m-slot-reset", 2, 1,
+            own_units=(_u(10, order_verb="move", order_point=(14.0, 10.0), group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (10,), slot_reset=True),),
+        )
+        rep1 = session.observe_step(s1)
+        self.assertEqual(session.tracker.group_track(6).group_generation, 2)
+        self.assertEqual(session.correlator.get_command(bo.command_id).status, ha.CorrelationStatus.PENDING)
+        self.assertTrue(any(
+            c.command_id == bo.command_id
+            and c.status == ha.CorrelationStatus.UNKNOWN
+            and c.source_kind != ha.ReadbackSourceKind.REAL_HOST_READBACK
+            for c in rep1.readback_correlations
+        ))
+
+        # Also verify standalone ReadbackCorrelator with REAL_HOST_READBACK rejects stale group_generation!
+        corr = ha.ReadbackCorrelator("m-slot-reset", 2, max_readback_delay_ticks=3)
+        corr.register_command(ha.TrackedCommand(
+            "b-slot", "base_controller", True, "m-slot-reset", 1, 2, 0, 10, 10, 1,
+            LeaseKind.SQUAD, ord_spec, group_slot=6, group_generation=1,
+        ))
+        recs, rcpts = corr.ingest_evidence((ha.ReadbackEvidence(
+            "rb-slot-gen2", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-slot-reset", 1, 2, 1,
+            unit_id=10, unit_generation=1, group_slot=6, group_generation=2,
+            command_id="b-slot", observed_order=ord_spec,
+        ),), obs_tick=1, unit_tracks=rep1.frame.unit_tracks, group_tracks=rep1.frame.group_tracks)
+        self.assertEqual(recs[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(recs[0].reason, "stale_or_mismatched_group_generation")
+        self.assertEqual(rcpts, ())
+
+    def test_xs_cross_function_global_goal_order_independence_and_short_interpreter_parity(self):
+        """Verify interprocedural XS Goal analysis never equates textual order with runtime order."""
+
+        def _run_public_short_xs(
+            xs_text: str,
+            entry_func: str,
+            *,
+            initial_goals: dict[int, int] | None = None,
+            call_count: int = 1,
+        ) -> tuple[set[int], set[int], dict[int, int]]:
+            """Independent tiny deterministic interpreter for synthetic XS programs."""
+            import re as _re
+
+            tok_spec = _re.compile(
+                r"\s+|//[^\n]*|/\*.*?\*/"
+                r"|(?P<INT>0[xX][0-9a-fA-F]+|\d+)"
+                r"|(?P<IDENT>[A-Za-z_][A-Za-z0-9_]*)"
+                r"|(?P<OP>==|!=|<=|>=|\+=|-=|\+\+|--|[+\-*/=<>])"
+                r"|(?P<PUNCT>[(){}\[\];,])",
+                _re.DOTALL,
+            )
+            tokens: list[tuple[str, str]] = []
+            pos_t = 0
+            while pos_t < len(xs_text):
+                m_tok = tok_spec.match(xs_text, pos_t)
+                self.assertIsNotNone(m_tok, f"unexpected char at {pos_t}: {xs_text[pos_t:pos_t+10]!r}")
+                assert m_tok is not None
+                if m_tok.lastgroup is not None:
+                    tokens.append((m_tok.lastgroup, m_tok.group()))
+                pos_t = m_tok.end()
+            goals: dict[int, int] = dict(initial_goals or {})
+            written: set[int] = set()
+            read: set[int] = set()
+            globals_env: dict[str, int] = {}
+            funcs: dict[str, tuple[list[str], list[tuple[str, str]]]] = {}
+
+            def _match(seq: list[tuple[str, str]], start: int, o_ch: str, c_ch: str) -> int:
+                d = 0
+                for idx in range(start, len(seq)):
+                    if seq[idx] == ("PUNCT", o_ch):
+                        d += 1
+                    elif seq[idx] == ("PUNCT", c_ch):
+                        d -= 1
+                        if d == 0:
+                            return idx
+                raise AssertionError("unmatched delimiter")
+
+            def _split_commas(seq: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+                if not seq:
+                    return []
+                out: list[list[tuple[str, str]]] = [[]]
+                d = 0
+                for tok in seq:
+                    if tok[0] == "PUNCT" and tok[1] in "([{":
+                        d += 1
+                    elif tok[0] == "PUNCT" and tok[1] in ")]}":
+                        d -= 1
+                    elif tok == ("PUNCT", ",") and d == 0:
+                        out.append([])
+                        continue
+                    out[-1].append(tok)
+                return out
+
+            def _eval_expr(expr: list[tuple[str, str]], locals_env: dict[str, int]) -> int:
+                pos = [0]
+                m = len(expr)
+
+                def _cmp() -> int:
+                    v = _add()
+                    while pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] in ("==", "!=", "<", ">", "<=", ">="):
+                        op = expr[pos[0]][1]
+                        pos[0] += 1
+                        r = _add()
+                        if op == "==":
+                            v = int(v == r)
+                        elif op == "!=":
+                            v = int(v != r)
+                        elif op == "<":
+                            v = int(v < r)
+                        elif op == ">":
+                            v = int(v > r)
+                        elif op == "<=":
+                            v = int(v <= r)
+                        else:
+                            v = int(v >= r)
+                    return v
+
+                def _add() -> int:
+                    v = _mul()
+                    while pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] in ("+", "-"):
+                        op = expr[pos[0]][1]
+                        pos[0] += 1
+                        r = _mul()
+                        v = v + r if op == "+" else v - r
+                    return v
+
+                def _mul() -> int:
+                    v = _unary()
+                    while pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] == "*":
+                        pos[0] += 1
+                        v *= _unary()
+                    return v
+
+                def _unary() -> int:
+                    if pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] in ("+", "-"):
+                        op = expr[pos[0]][1]
+                        pos[0] += 1
+                        v = _unary()
+                        return v if op == "+" else -v
+                    return _primary()
+
+                def _primary() -> int:
+                    tk, tv = expr[pos[0]]
+                    if tk == "INT":
+                        pos[0] += 1
+                        return int(tv, 0)
+                    if tk == "IDENT":
+                        pos[0] += 1
+                        if pos[0] < m and expr[pos[0]] == ("PUNCT", "("):
+                            end_p = _match(expr, pos[0], "(", ")")
+                            arg_toks = _split_commas(expr[pos[0] + 1:end_p])
+                            pos[0] = end_p + 1
+                            arg_vals = [_eval_expr(a, locals_env) for a in arg_toks]
+                            return _call(tv, arg_vals)
+                        if tv in locals_env:
+                            return locals_env[tv]
+                        return globals_env[tv]
+                    if tk == "PUNCT" and tv == "(":
+                        pos[0] += 1
+                        v = _cmp()
+                        pos[0] += 1
+                        return v
+                    raise AssertionError(f"unsupported expr token {expr[pos[0]]}")
+
+                return _cmp()
+
+            def _exec_seq(seq: list[tuple[str, str]], locals_env: dict[str, int], *, top: bool = False) -> None:
+                k = 0
+                m = len(seq)
+                while k < m:
+                    if seq[k] == ("PUNCT", ";"):
+                        k += 1
+                        continue
+                    if seq[k] == ("PUNCT", "{"):
+                        end_b = _match(seq, k, "{", "}")
+                        _exec_seq(seq[k + 1:end_b], locals_env)
+                        k = end_b + 1
+                        continue
+                    if seq[k] == ("IDENT", "if"):
+                        end_p = _match(seq, k + 1, "(", ")")
+                        cond = _eval_expr(seq[k + 2:end_p], locals_env)
+                        # Parse single statement or block for then/else
+                        body_start = end_p + 1
+                        if seq[body_start] == ("PUNCT", "{"):
+                            body_end = _match(seq, body_start, "{", "}") + 1
+                        else:
+                            body_end = body_start
+                            while body_end < m and seq[body_end] != ("PUNCT", ";"):
+                                body_end += 1
+                            body_end += 1
+                        then_slice = seq[body_start:body_end]
+                        else_slice: list[tuple[str, str]] = []
+                        next_k = body_end
+                        if next_k < m and seq[next_k] == ("IDENT", "else"):
+                            e_start = next_k + 1
+                            if seq[e_start] == ("PUNCT", "{"):
+                                e_end = _match(seq, e_start, "{", "}") + 1
+                            else:
+                                e_end = e_start
+                                while e_end < m and seq[e_end] != ("PUNCT", ";"):
+                                    e_end += 1
+                                e_end += 1
+                            else_slice = seq[e_start:e_end]
+                            next_k = e_end
+                        if cond:
+                            _exec_seq(then_slice, locals_env)
+                        elif else_slice:
+                            _exec_seq(else_slice, locals_env)
+                        k = next_k
+                        continue
+                    # Simple statement
+                    st_start = k
+                    while k < m and seq[k] != ("PUNCT", ";"):
+                        k += 1
+                    stmt = seq[st_start:k]
+                    if k < m and seq[k] == ("PUNCT", ";"):
+                        k += 1
+                    if not stmt:
+                        continue
+                    if stmt[0][0] == "IDENT" and stmt[0][1] in ("int", "const", "extern"):
+                        s_i = 0
+                        while s_i < len(stmt) and stmt[s_i][1] in ("const", "extern"):
+                            s_i += 1
+                        vname = stmt[s_i + 1][1]
+                        val = _eval_expr(stmt[s_i + 3:], locals_env) if len(stmt) > s_i + 2 else 0
+                        if top:
+                            globals_env[vname] = val
+                        else:
+                            locals_env[vname] = val
+                    elif len(stmt) >= 3 and stmt[0][0] == "IDENT" and stmt[1][0] == "OP" and stmt[1][1] in ("=", "+=", "-="):
+                        vname, op = stmt[0][1], stmt[1][1]
+                        rhs = _eval_expr(stmt[2:], locals_env)
+                        target = locals_env if vname in locals_env else globals_env
+                        if op == "=":
+                            target[vname] = rhs
+                        elif op == "+=":
+                            target[vname] = target[vname] + rhs
+                        else:
+                            target[vname] = target[vname] - rhs
+                    elif len(stmt) == 2 and stmt[0][0] == "IDENT" and stmt[1] in (("OP", "++"), ("OP", "--")):
+                        vname = stmt[0][1]
+                        target = locals_env if vname in locals_env else globals_env
+                        target[vname] += 1 if stmt[1][1] == "++" else -1
+                    else:
+                        _eval_expr(stmt, locals_env)
+
+            def _call(fname: str, arg_vals: list[int]) -> int:
+                if fname == "xsGetGoal":
+                    read.add(arg_vals[0])
+                    return goals.get(arg_vals[0], 0)
+                if fname == "xsSetGoal":
+                    written.add(arg_vals[0])
+                    goals[arg_vals[0]] = arg_vals[1]
+                    return 0
+                params, body = funcs[fname]
+                local_frame = dict(zip(params, arg_vals))
+                _exec_seq(body, local_frame)
+                return 0
+
+            # Parse top-level globals & functions
+            idx = 0
+            top_init: list[tuple[str, str]] = []
+            while idx < len(tokens):
+                if (
+                    idx + 2 < len(tokens)
+                    and tokens[idx][0] == "IDENT"
+                    and tokens[idx][1] in ("void", "int")
+                    and tokens[idx + 1][0] == "IDENT"
+                    and tokens[idx + 2] == ("PUNCT", "(")
+                ):
+                    end_p = _match(tokens, idx + 2, "(", ")")
+                    end_b = _match(tokens, end_p + 1, "{", "}")
+                    p_parts = _split_commas(tokens[idx + 3:end_p])
+                    p_names = [p[-1][1] for p in p_parts if p]
+                    funcs[tokens[idx + 1][1]] = (p_names, tokens[end_p + 2:end_b])
+                    idx = end_b + 1
+                else:
+                    st_s = idx
+                    while idx < len(tokens) and tokens[idx] != ("PUNCT", ";"):
+                        idx += 1
+                    top_init.extend(tokens[st_s:idx + 1])
+                    idx += 1
+            _exec_seq(top_init, {}, top=True)
+            for _ in range(call_count):
+                _call(entry_func, [])
+            return written, read, goals
+
+        per_cb = '(defrule (true) => (xs-script-call "cb"))'
+
+        # 1) Helper defined FIRST reading global g; later function modifies g to OCCUPIED 12816;
+        #    callback calls modifier THEN helper -> MUST NOT assume textual order!
+        xs_occupied_retarget = """
+        int g = 13500;
+        void helper() {
+            xsSetGoal(g, 1);
+        }
+        void retarget() {
+            g = 12816;
+        }
+        void cb() {
+            retarget();
+            helper();
+        }
+        """
+        w1, r1, gstore1 = _run_public_short_xs(xs_occupied_retarget, "cb")
+        self.assertEqual(w1, {12816})
+        self.assertEqual(gstore1[12816], 1)
+        res1 = ha.inspect_readonly_per_xs_fragment(per_cb, xs_occupied_retarget)
+        self.assertFalse(res1["passes_readonly_contract"])
+        self.assertTrue({12816, 13500}.issubset(set(res1["written_goals"])))
+        self.assertEqual({c["goal"] for c in res1["goal_collisions"]}, {12816})
+        self.assertTrue(res1["uncertain_goal_refs"])
+
+        # 2) Same cross-function pattern mutating global g to another UNOCCUPIED goal 13502:
+        #    cannot prove target is uniquely safe -> conservatively rejected AND static superset covers 13502!
+        xs_unoccupied_retarget = """
+        int g = 13500;
+        void helper() {
+            xsSetGoal(g, 1);
+        }
+        void retarget() {
+            g = 13502;
+        }
+        void cb() {
+            retarget();
+            helper();
+        }
+        """
+        w2, _, _ = _run_public_short_xs(xs_unoccupied_retarget, "cb")
+        self.assertEqual(w2, {13502})
+        res2 = ha.inspect_readonly_per_xs_fragment(per_cb, xs_unoccupied_retarget)
+        self.assertFalse(res2["passes_readonly_contract"])
+        self.assertTrue(w2.issubset(set(res2["written_goals"])))
+        self.assertEqual(set(res2["written_goals"]), {13500, 13502})
+        self.assertTrue(res2["uncertain_goal_refs"])
+
+        # 3) Helper reads global g via xsGetGoal(g), later function mutates g to occupied 12816
+        xs_read_retarget = """
+        int g = 13500;
+        void helper() {
+            int v = xsGetGoal(g);
+            xsSetGoal(13501, v);
+        }
+        void retarget() {
+            g = 12816;
+        }
+        void cb() {
+            retarget();
+            helper();
+        }
+        """
+        w3, r3, _ = _run_public_short_xs(xs_read_retarget, "cb", initial_goals={12816: 7})
+        self.assertEqual(r3, {12816})
+        self.assertEqual(w3, {13501})
+        res3 = ha.inspect_readonly_per_xs_fragment(per_cb, xs_read_retarget)
+        self.assertFalse(res3["passes_readonly_contract"])
+        self.assertTrue(r3.issubset(set(res3["read_goals"])))
+        self.assertIn(12816, {c["goal"] for c in res3["goal_collisions"]})
+
+        # 4) Multi-hop chained globals in reverse textual order + unbraced if + local copy
+        xs_chained = """
+        int h = 13500;
+        int g = 13500;
+        void helper() {
+            int dst = g;
+            xsSetGoal(dst, 1);
+        }
+        void copyH() {
+            if (xsGetGoal(13505) == 1)
+                g = h + 16;
+        }
+        void setH() {
+            h = 12800;
+        }
+        void cb() {
+            setH();
+            copyH();
+            helper();
+        }
+        """
+        w4, _, _ = _run_public_short_xs(xs_chained, "cb", initial_goals={13505: 1})
+        self.assertEqual(w4, {12816})
+        res4 = ha.inspect_readonly_per_xs_fragment(per_cb, xs_chained)
+        self.assertFalse(res4["passes_readonly_contract"])
+        self.assertTrue(w4.issubset(set(res4["written_goals"])))
+        self.assertIn(12816, {c["goal"] for c in res4["goal_collisions"]})
+
+        # 5) Cross-function arithmetic increment across callbacks widens to unknown -> rejected!
+        xs_unbounded = """
+        int g = 13500;
+        void helper() {
+            xsSetGoal(g, 1);
+        }
+        void bump() {
+            g = g + 1;
+        }
+        void cb() {
+            bump();
+            helper();
+        }
+        """
+        w5, _, _ = _run_public_short_xs(xs_unbounded, "cb", call_count=3)
+        self.assertEqual(w5, {13501, 13502, 13503})
+        res5 = ha.inspect_readonly_per_xs_fragment(per_cb, xs_unbounded)
+        self.assertFalse(res5["passes_readonly_contract"])
+        self.assertTrue(res5["uncertain_goal_refs"])
+
+        # 6) Positive safe cases: immutable global, local shadowing of mutated global, straight-line locals
+        for safe_xs, expected_w in (
+            (
+                """
+                int g = 13500;
+                void helper() { xsSetGoal(g, 1); }
+                void cb() { helper(); }
+                """,
+                {13500},
+            ),
+            (
+                """
+                int g = 13500;
+                void mutate() { g = 12816; }
+                void helper() { int g = 13501; xsSetGoal(g, 1); }
+                void cb() { mutate(); helper(); }
+                """,
+                {13501},
+            ),
+            (
+                """
+                void cb() {
+                    int g = 13500;
+                    xsSetGoal(g, 1);
+                    g = 13501;
+                    xsSetGoal(g, 2);
+                }
+                """,
+                {13500, 13501},
+            ),
+        ):
+            ws, rs, _ = _run_public_short_xs(safe_xs, "cb")
+            self.assertEqual(ws, expected_w)
+            res_s = ha.inspect_readonly_per_xs_fragment(per_cb, safe_xs)
+            self.assertTrue(res_s["passes_readonly_contract"], safe_xs)
+            self.assertEqual(set(res_s["written_goals"]), ws)
+            self.assertTrue(rs.issubset(set(res_s["read_goals"])))
+            self.assertEqual(res_s["uncertain_goal_refs"], [])
+            self.assertEqual(res_s["goal_collisions"], [])
+
+    def test_cross_batch_different_command_same_readback_id_conflict_and_strict_restore(self):
+        tracker = ha.IdentityTracker("m-xrb", 2)
+        tracker.update(ha.HostRawSnapshot(
+            "m-xrb", 2, 0,
+            own_units=(_u(10), _u(20), _u(30), _u(40)),
+        ))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+
+        ord_a = UnitOrderSpec(10, "move", point=(12.0, 10.0))
+        ord_b = UnitOrderSpec(20, "attack", target_id=99)
+        ord_keep = UnitOrderSpec(30, "move", point=(15.0, 10.0))
+        ord_c = UnitOrderSpec(40, "guard")
+
+        # 1) Positive: distinct legal readback_ids for distinct commands confirm & round-trip cleanly
+        corr_ok = ha.ReadbackCorrelator("m-xrb", 2, max_readback_delay_ticks=3)
+        corr_ok.register_command(ha.TrackedCommand(
+            "cmd-a", "base_controller", True, "m-xrb", 1, 2, 0, 10, 10, 1,
+            LeaseKind.SQUAD, ord_a, lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-a",
+        ))
+        corr_ok.register_command(ha.TrackedCommand(
+            "cmd-b", "base_controller", True, "m-xrb", 1, 2, 0, 10, 20, 1,
+            LeaseKind.SQUAD, ord_b, lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-b",
+        ))
+        r1_ok, rc1_ok = corr_ok.ingest_evidence((ha.ReadbackEvidence(
+            "rb-unique-a", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 1,
+            unit_id=10, unit_generation=1, command_id="cmd-a",
+            lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-a",
+            observed_order=ord_a,
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        r2_ok, rc2_ok = corr_ok.ingest_evidence((ha.ReadbackEvidence(
+            "rb-unique-b", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 2,
+            unit_id=20, unit_generation=1, command_id="cmd-b",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-b",
+            observed_order=ord_b,
+        ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r1_ok[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+        self.assertEqual(r2_ok[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+        self.assertEqual([rc.status for rc in rc1_ok + rc2_ok], [ReceiptStatus.ACCEPTED, ReceiptStatus.ACCEPTED])
+        snap_ok = corr_ok.to_dict()
+        self.assertEqual(ha.ReadbackCorrelator.from_dict(snap_ok).to_dict(), snap_ok)
+
+        # 2) Cross-batch conflict: DIFFERENT commands reusing SAME readback_id with conflicting payload
+        corr = ha.ReadbackCorrelator("m-xrb", 2, max_readback_delay_ticks=4)
+        corr.register_command(ha.TrackedCommand(
+            "cmd-a", "base_controller", True, "m-xrb", 1, 2, 0, 10, 10, 1,
+            LeaseKind.SQUAD, ord_a, lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-a",
+        ))
+        corr.register_command(ha.TrackedCommand(
+            "cmd-b", "base_controller", True, "m-xrb", 1, 2, 0, 10, 20, 1,
+            LeaseKind.SQUAD, ord_b, lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-b",
+        ))
+        corr.register_command(ha.TrackedCommand(
+            "cmd-keep", "base_controller", True, "m-xrb", 1, 2, 0, 10, 30, 1,
+            LeaseKind.SQUAD, ord_keep, lease_id=3, lease_grant_seq=3, command_seq=1, action_id="act-keep",
+        ))
+        corr.register_command(ha.TrackedCommand(
+            "cmd-c", "base_controller", True, "m-xrb", 1, 2, 0, 10, 40, 1,
+            LeaseKind.SQUAD, ord_c, lease_id=4, lease_grant_seq=4, command_seq=1, action_id="act-c",
+        ))
+
+        # Batch 1: confirm cmd-a with "rb-shared" and unrelated cmd-keep with "rb-keep"
+        b1_recs, b1_rcpts = corr.ingest_evidence((
+            ha.ReadbackEvidence(
+                "rb-shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 1,
+                unit_id=10, unit_generation=1, command_id="cmd-a",
+                lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-a",
+                observed_order=ord_a,
+            ),
+            ha.ReadbackEvidence(
+                "rb-keep", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 1,
+                unit_id=30, unit_generation=1, command_id="cmd-keep",
+                lease_id=3, lease_grant_seq=3, command_seq=1, action_id="act-keep",
+                observed_order=ord_keep,
+            ),
+        ), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual([r.status for r in b1_recs], [ha.CorrelationStatus.PROVEN_EFFECTIVE] * 2)
+        self.assertEqual([rc.status for rc in b1_rcpts], [ReceiptStatus.ACCEPTED, ReceiptStatus.ACCEPTED])
+
+        # Batch 2: cmd-b reuses "rb-shared" with conflicting payload -> BOTH cmd-a AND cmd-b must conflict/revoke!
+        b2_recs, b2_rcpts = corr.ingest_evidence((
+            ha.ReadbackEvidence(
+                "rb-shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 2,
+                unit_id=20, unit_generation=1, command_id="cmd-b",
+                lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-b",
+                observed_order=ord_b,
+            ),
+        ), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(corr.get_command("cmd-a").status, ha.CorrelationStatus.UNKNOWN)
+        self.assertIsNone(corr.get_command("cmd-a").proven_tick)
+        self.assertIsNone(corr.get_command("cmd-a").proven_readback_id)
+        self.assertEqual(corr.get_command("cmd-a").status_reason, "conflicting_duplicate_readback_id")
+        self.assertEqual(corr.get_command("cmd-b").status, ha.CorrelationStatus.UNKNOWN)
+        self.assertIsNone(corr.get_command("cmd-b").proven_tick)
+        self.assertIsNone(corr.get_command("cmd-b").proven_readback_id)
+        self.assertEqual(corr.get_command("cmd-b").status_reason, "conflicting_duplicate_readback_id")
+        # Unrelated cmd-keep remains PROVEN_EFFECTIVE!
+        self.assertEqual(corr.get_command("cmd-keep").status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+
+        rcpt_by_lease = {rc.lease_id: rc.status for rc in b2_rcpts}
+        self.assertEqual(rcpt_by_lease, {1: ReceiptStatus.REVOKED, 2: ReceiptStatus.UNKNOWN})
+        rec_by_cmd = {r.command_id: r for r in b2_recs}
+        self.assertEqual(set(rec_by_cmd.keys()), {"cmd-a", "cmd-b"})
+        self.assertEqual(rec_by_cmd["cmd-a"].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(rec_by_cmd["cmd-a"].host_receipt_status, ReceiptStatus.REVOKED.value)
+        self.assertEqual(rec_by_cmd["cmd-b"].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(rec_by_cmd["cmd-b"].host_receipt_status, ReceiptStatus.UNKNOWN.value)
+
+        # Self-generated state MUST strictly restore and round-trip identically!
+        snap_after_b2 = corr.to_dict()
+        restored = ha.ReadbackCorrelator.from_dict(snap_after_b2)
+        self.assertEqual(restored.to_dict(), snap_after_b2)
+
+        # Forging cmd-a back to proven_effective while "rb-shared" is conflicted MUST still fail!
+        forged_snap = json.loads(json.dumps(snap_after_b2))
+        for item in forged_snap["commands"]:
+            if item["command_id"] == "cmd-a":
+                item["status"] = "proven_effective"
+                item["proven_tick"] = 1
+                item["proven_readback_id"] = "rb-shared"
+        with self.assertRaises(ValueError):
+            ha.ReadbackCorrelator.from_dict(forged_snap)
+
+        # Batch 3 on restored correlator: cmd-c reusing "rb-shared" is also rejected without re-emitting cmd-a receipt
+        b3_recs, b3_rcpts = restored.ingest_evidence((
+            ha.ReadbackEvidence(
+                "rb-shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 3,
+                unit_id=40, unit_generation=1, command_id="cmd-c",
+                lease_id=4, lease_grant_seq=4, command_seq=1, action_id="act-c",
+                observed_order=ord_c,
+            ),
+        ), obs_tick=3, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual([r.command_id for r in b3_recs], ["cmd-c"])
+        self.assertEqual(restored.get_command("cmd-c").status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual([(rc.lease_id, rc.status) for rc in b3_rcpts], [(4, ReceiptStatus.UNKNOWN)])
+        self.assertEqual(ha.ReadbackCorrelator.from_dict(restored.to_dict()).to_dict(), restored.to_dict())
+
+        # 3) LRU eviction edge case: even if "rb-1" was evicted from seen_readback_ids,
+        #    reusing "rb-1" for another command STILL revokes the previously proven command!
+        corr_lru = ha.ReadbackCorrelator("m-xrb", 2, max_readback_delay_ticks=4, max_seen_readback_ids=2)
+        corr_lru.register_command(ha.TrackedCommand(
+            "lru-1", "base_controller", True, "m-xrb", 1, 2, 0, 10, 10, 1,
+            LeaseKind.SQUAD, ord_a, lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-1",
+        ))
+        corr_lru.register_command(ha.TrackedCommand(
+            "lru-2", "base_controller", True, "m-xrb", 1, 2, 0, 10, 20, 1,
+            LeaseKind.SQUAD, ord_b, lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-2",
+        ))
+        corr_lru.register_command(ha.TrackedCommand(
+            "lru-3", "base_controller", True, "m-xrb", 1, 2, 0, 10, 30, 1,
+            LeaseKind.SQUAD, ord_keep, lease_id=3, lease_grant_seq=3, command_seq=1, action_id="act-3",
+        ))
+        corr_lru.register_command(ha.TrackedCommand(
+            "lru-4", "base_controller", True, "m-xrb", 1, 2, 0, 10, 40, 1,
+            LeaseKind.SQUAD, ord_c, lease_id=4, lease_grant_seq=4, command_seq=1, action_id="act-4",
+        ))
+        for rid, cid, uid, lid, aid, spec in (
+            ("rb-lru-1", "lru-1", 10, 1, "act-1", ord_a),
+            ("rb-lru-2", "lru-2", 20, 2, "act-2", ord_b),
+            ("rb-lru-3", "lru-3", 30, 3, "act-3", ord_keep),
+        ):
+            corr_lru.ingest_evidence((ha.ReadbackEvidence(
+                rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 1,
+                unit_id=uid, unit_generation=1, command_id=cid,
+                lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=aid,
+                observed_order=spec,
+            ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(corr_lru.get_command("lru-1").status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+        _, lru_rcpts = corr_lru.ingest_evidence((ha.ReadbackEvidence(
+            "rb-lru-1", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-xrb", 1, 2, 2,
+            unit_id=40, unit_generation=1, command_id="lru-4",
+            lease_id=4, lease_grant_seq=4, command_seq=1, action_id="act-4",
+            observed_order=ord_c,
+        ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(corr_lru.get_command("lru-1").status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(corr_lru.get_command("lru-4").status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual({rc.lease_id: rc.status for rc in lru_rcpts}, {1: ReceiptStatus.REVOKED, 4: ReceiptStatus.UNKNOWN})
+        self.assertEqual(ha.ReadbackCorrelator.from_dict(corr_lru.to_dict()).to_dict(), corr_lru.to_dict())
+
+    def test_clock_rollback_recover_clock_immediate_save_restore_and_last_frame_guards(self):
+        session = ha.ShadowBypassSession("m-clk", 2)
+        pre_rb_frame = None
+        for t in (0, 1, 2, 3):
+            rep = session.observe_step(
+                ha.HostRawSnapshot(
+                    "m-clk", 2, t, time_ms=t * 1000,
+                    own_units=(_u(10, pos=(10.0 + t * 0.5, 10.0), group_slot=6),),
+                    group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+                ),
+                auto_correlate_frame=False,
+            )
+            pre_rb_frame = rep.frame
+        self.assertFalse(session.awaiting_post_recovery_frame)
+        self.assertIsNotNone(session.last_frame)
+        normal_raw = session.to_dict()
+
+        # Trigger rollback: tick=3 -> tick=1
+        rb_rep = session.observe_step(
+            ha.HostRawSnapshot(
+                "m-clk", 2, 1, time_ms=1000,
+                own_units=(_u(10, pos=(10.5, 10.0), group_slot=6),),
+                group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertTrue(rb_rep.frame.clock_rollback)
+        self.assertTrue(session.tracker.clock_fault)
+        self.assertTrue(session.machine.clock_fault)
+        self.assertFalse(session.awaiting_post_recovery_frame)
+        fault_raw = session.to_dict()
+        self.assertEqual(ha.ShadowBypassSession.from_dict(fault_raw).to_dict(), fault_raw)
+
+        # Recover at tick=3, time_ms=3000 -> explicit intermediate state (next frame not yet observed)
+        session.recover_clock(3, time_ms=3000)
+        self.assertFalse(session.tracker.clock_fault)
+        self.assertFalse(session.machine.clock_fault)
+        self.assertEqual(session.tracker.last_tick, 3)
+        self.assertEqual(session.tracker.last_time_ms, 3000)
+        self.assertIsNone(session.last_frame)
+        self.assertTrue(session.awaiting_post_recovery_frame)
+
+        # Immediate save/restore right after recover_clock(3, time_ms=3000) MUST succeed!
+        recovered_raw = session.to_dict()
+        restored = ha.ShadowBypassSession.from_dict(recovered_raw)
+        self.assertIsNone(restored.last_frame)
+        self.assertTrue(restored.awaiting_post_recovery_frame)
+        self.assertEqual(restored.tracker.last_tick, 3)
+        self.assertEqual(restored.tracker.last_time_ms, 3000)
+        self.assertEqual(restored.state_digest(), session.state_digest())
+        self.assertEqual(restored.to_dict(), recovered_raw)
+
+        # Recording an order with a stale pre-rollback frame before observing next frame MUST fail!
+        assert pre_rb_frame is not None
+        with self.assertRaises(ValueError):
+            restored.record_base_order(UnitOrderSpec(10, "guard"), pre_rb_frame)
+
+        # Continue observing tick=3 (3000ms) and tick=4 (4000ms) on both original & restored -> identical!
+        for next_t in (3, 4):
+            snap_next = ha.HostRawSnapshot(
+                "m-clk", 2, next_t, time_ms=next_t * 1000,
+                own_units=(_u(10, pos=(11.5 + (next_t - 3) * 0.5, 10.0), group_slot=6),),
+                group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+            )
+            session.observe_step(snap_next)
+            restored.observe_step(snap_next)
+            self.assertFalse(session.awaiting_post_recovery_frame)
+            self.assertFalse(restored.awaiting_post_recovery_frame)
+            self.assertIsNotNone(restored.last_frame)
+            self.assertEqual(session.last_frame, restored.last_frame)
+            self.assertEqual(session.state_digest(), restored.state_digest())
+
+        # Pure time_ms rollback (same tick=4, time_ms 4000 -> 3500) + recover_clock(4, time_ms=4000) -> immediate save/restore OK
+        session.observe_step(ha.HostRawSnapshot(
+            "m-clk", 2, 4, time_ms=3500,
+            own_units=(_u(10, pos=(12.0, 10.0), group_slot=6),),
+            group_slots=(ha.RawGroupSlotSample(6, (10,)),),
+        ))
+        self.assertTrue(session.tracker.clock_fault)
+        session.recover_clock(4, time_ms=4000)
+        self.assertTrue(session.awaiting_post_recovery_frame)
+        self.assertIsNone(session.last_frame)
+        ms_rec_raw = session.to_dict()
+        self.assertEqual(ha.ShadowBypassSession.from_dict(ms_rec_raw).to_dict(), ms_rec_raw)
+
+        # Strict negative checks: illegal deletion of last_frame MUST remain rejected even if re-sealed!
+        def _reseal(base_raw: dict, mutator):
+            d = json.loads(json.dumps(base_raw))
+            mutator(d["body"])
+            d["sha256"] = canonical_digest(d["body"])
+            return d
+
+        # 1) Normal session: delete last_frame (awaiting_post_recovery_frame=False) -> REJECTED
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(normal_raw, lambda b: b.__setitem__("last_frame", None)))
+
+        # 2) Normal session: delete last_frame AND flip awaiting_post_recovery_frame=True -> REJECTED
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                normal_raw,
+                lambda b: (b.__setitem__("last_frame", None), b.__setitem__("awaiting_post_recovery_frame", True)),
+            ))
+
+        # 3) Normal session: delete last_frame + awaiting=True + fake clock_rollback=True on latest obs -> REJECTED
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                normal_raw,
+                lambda b: (
+                    b.__setitem__("last_frame", None),
+                    b.__setitem__("awaiting_post_recovery_frame", True),
+                    b["journal"]["observations"][-1].__setitem__("clock_rollback", True),
+                ),
+            ))
+
+        # 4) Active clock_fault (before recover_clock): delete last_frame -> REJECTED (for both flag values)
+        for flag in (False, True):
+            with self.assertRaises(ValueError):
+                ha.ShadowBypassSession.from_dict(_reseal(
+                    fault_raw,
+                    lambda b, f=flag: (
+                        b.__setitem__("last_frame", None),
+                        b.__setitem__("awaiting_post_recovery_frame", f),
+                    ),
+                ))
+
+        # 5) Normal session with last_frame present: flip awaiting_post_recovery_frame=True -> REJECTED
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                normal_raw, lambda b: b.__setitem__("awaiting_post_recovery_frame", True)
+            ))
+
+        # 6) Recovered intermediate snapshot: clear awaiting_post_recovery_frame=False while last_frame=None -> REJECTED
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                recovered_raw, lambda b: b.__setitem__("awaiting_post_recovery_frame", False)
+            ))
+
+    def test_cross_seat_frame_rejection_and_restore_order_group_identity_checks(self):
+        session2 = ha.ShadowBypassSession("m-seat", 2)
+        session7 = ha.ShadowBypassSession("m-seat", 7)
+
+        r2 = session2.observe_step(
+            ha.HostRawSnapshot(
+                "m-seat", 2, 0,
+                own_units=(
+                    _u(10, group_slot=6),
+                    _u(11, group_slot=8),
+                    _u(12, group_slot=9),
+                ),
+                group_slots=(
+                    ha.RawGroupSlotSample(6, (10,)),
+                    ha.RawGroupSlotSample(8, (11,)),
+                    ha.RawGroupSlotSample(9, (12,)),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        r7 = session7.observe_step(
+            ha.HostRawSnapshot(
+                "m-seat", 7, 0,
+                own_units=(_u(70, group_slot=3),),
+                group_slots=(ha.RawGroupSlotSample(3, (70,)),),
+            ),
+            auto_correlate_frame=False,
+        )
+
+        session2.register_goal(Goal("g-base", "m-seat", 2, "raid", preferred_units=(11,)))
+        session2.register_goal(Goal("g-cand", "m-seat", 2, "escort", preferred_units=(12,)))
+
+        # 1) Seat 2 MUST reject Seat 7's frame across ALL recording/proposal/correlation APIs
+        with self.assertRaises(ValueError):
+            session2.record_base_order(UnitOrderSpec(70, "attack", target_id=10), r7.frame)
+        with self.assertRaises(ValueError):
+            session2.record_base_order(UnitOrderSpec(10, "attack", target_id=70), r7.frame)
+        with self.assertRaises(ValueError):
+            session2.propose_shadow_candidate(
+                TaskProposalRequest(
+                    "g-cand", "sc-xseat", (70,), LeaseKind.SQUAD,
+                    PlanCandidate("p-xseat", (UnitOrderSpec(70, "guard"),)),
+                ),
+                r7.frame,
+            )
+        with self.assertRaises(ValueError):
+            session2.propose_observed_base_task(
+                TaskProposalRequest(
+                    "g-base", "ob-xseat", (70,), LeaseKind.SQUAD,
+                    PlanCandidate("p-xseat2", (UnitOrderSpec(70, "guard"),)),
+                ),
+                r7.frame,
+                base_orders=(UnitOrderSpec(70, "guard"),),
+            )
+        with self.assertRaises(ValueError):
+            session2.correlator.correlate_from_frame(r7.frame)
+
+        # Seat 2 MUST also reject recording Seat 7's unit ID even when passing Seat 2's own frame!
+        with self.assertRaises(ValueError):
+            session2.record_base_order(UnitOrderSpec(70, "attack", target_id=10), r2.frame)
+        with self.assertRaises(ValueError):
+            session2.propose_observed_base_task(
+                TaskProposalRequest(
+                    "g-base", "ob-foreign-unit", (11,), LeaseKind.SQUAD,
+                    PlanCandidate("p-ok", (UnitOrderSpec(11, "attack", target_id=70),)),
+                ),
+                r2.frame,
+                base_orders=(
+                    UnitOrderSpec(11, "attack", target_id=70),
+                    UnitOrderSpec(70, "guard"),
+                ),
+            )
+
+        # Ensure NONE of the rejected attempts polluted Seat 2's journal or correlator!
+        self.assertEqual(session2.journal.base_actual_orders, [])
+        self.assertEqual(session2.correlator.commands(), {})
+
+        # 2) Valid seat-2 recording: standalone base order + leased base task + shadow candidate
+        bo = session2.record_base_order(
+            UnitOrderSpec(10, "attack", target_id=70), r2.frame, lease_kind=LeaseKind.SQUAD
+        )
+        self.assertEqual(bo.seat, 2)
+        self.assertEqual(bo.group_slot, 6)
+        self.assertEqual(bo.group_generation, 1)
+
+        out_base = session2.propose_observed_base_task(
+            TaskProposalRequest(
+                "g-base", "ob-s2", (11,), LeaseKind.SQUAD,
+                PlanCandidate("p-base", (UnitOrderSpec(11, "attack", target_id=71),)),
+            ),
+            r2.frame,
+            base_orders=(UnitOrderSpec(11, "attack", target_id=71),),
+        )
+        self.assertTrue(out_base.accepted)
+
+        out_cand = session2.propose_shadow_candidate(
+            TaskProposalRequest(
+                "g-cand", "sc-s2", (12,), LeaseKind.SQUAD,
+                PlanCandidate("p-cand", (UnitOrderSpec(12, "attack", target_id=72),)),
+            ),
+            r2.frame,
+        )
+        self.assertTrue(out_cand.accepted)
+
+        # Clean round-trip succeeds
+        raw = session2.to_dict()
+        restored = ha.ShadowBypassSession.from_dict(raw)
+        self.assertEqual(restored.to_dict(), raw)
+
+        # Stale frame / dead unit / cross-match frame rejected after advancing
+        r2_t1 = session2.observe_step(
+            ha.HostRawSnapshot(
+                "m-seat", 2, 1,
+                own_units=(_u(11, group_slot=8), _u(12, group_slot=9)),
+                group_slots=(
+                    ha.RawGroupSlotSample(8, (11,)),
+                    ha.RawGroupSlotSample(9, (12,)),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        # Passing stale tick-0 frame r2.frame rejected
+        with self.assertRaises(ValueError):
+            session2.record_base_order(UnitOrderSpec(11, "guard"), r2.frame)
+        # Recording order for unit 10 (now dead/retired in tick 1) rejected
+        with self.assertRaises(ValueError):
+            session2.record_base_order(UnitOrderSpec(10, "guard"), r2_t1.frame)
+
+        # 3) Restore-time tampering with re-sealed outer sha256 MUST ALL fail closed!
+        def _reseal(mutator):
+            d = json.loads(json.dumps(raw))
+            mutator(d["body"])
+            d["sha256"] = canonical_digest(d["body"])
+            return d
+
+        def _cmd_index(body: dict, cid: str) -> int:
+            for idx, c in enumerate(body["correlator"]["commands"]):
+                if c["command_id"] == cid:
+                    return idx
+            raise AssertionError(f"missing {cid}")
+
+        standalone_cid = bo.command_id
+        leased_base_cid = next(
+            row["command_id"] for row in raw["body"]["journal"]["base_actual_orders"]
+            if row["unit_id"] == 11
+        )
+        shadow_cand_cid = next(
+            c["command_id"] for c in raw["body"]["correlator"]["commands"]
+            if c["unit_id"] == 12
+        )
+
+        tamper_cases = (
+            (
+                "only_base_journal_order_target_changed",
+                lambda b: b["journal"]["base_actual_orders"][0]["order"].__setitem__("target_id", 999),
+            ),
+            (
+                "only_correlator_standalone_order_target_changed",
+                lambda b: b["correlator"]["commands"][_cmd_index(b, standalone_cid)]["expected_order"].__setitem__("target_id", 999),
+            ),
+            (
+                "only_correlator_leased_order_target_changed",
+                lambda b: b["correlator"]["commands"][_cmd_index(b, leased_base_cid)]["expected_order"].__setitem__("target_id", 999),
+            ),
+            (
+                "only_correlator_shadow_candidate_order_target_changed",
+                lambda b: b["correlator"]["commands"][_cmd_index(b, shadow_cand_cid)]["expected_order"].__setitem__("target_id", 999),
+            ),
+            (
+                "only_shadow_candidate_detail_order_target_changed",
+                lambda b: next(
+                    r for r in b["journal"]["shadow_candidates"]
+                    if r["candidate_kind"] == "order_proposal" and r["unit_ids"] == [12]
+                )["detail"]["orders"][0].__setitem__("target_id", 999),
+            ),
+            (
+                "both_base_journal_and_correlator_leased_target_changed_vs_machine",
+                lambda b: (
+                    next(r for r in b["journal"]["base_actual_orders"] if r["unit_id"] == 11)["order"].__setitem__("target_id", 999),
+                    b["correlator"]["commands"][_cmd_index(b, leased_base_cid)]["expected_order"].__setitem__("target_id", 999),
+                ),
+            ),
+            (
+                "only_base_journal_group_slot_changed",
+                lambda b: b["journal"]["base_actual_orders"][0].__setitem__("group_slot", 8),
+            ),
+            (
+                "only_correlator_group_slot_changed",
+                lambda b: b["correlator"]["commands"][_cmd_index(b, standalone_cid)].__setitem__("group_slot", 8),
+            ),
+            (
+                "both_base_journal_and_correlator_group_slot_changed_vs_tracker",
+                lambda b: (
+                    b["journal"]["base_actual_orders"][0].__setitem__("group_slot", 8),
+                    b["correlator"]["commands"][_cmd_index(b, standalone_cid)].__setitem__("group_slot", 8),
+                ),
+            ),
+            (
+                "base_journal_command_id_stripped",
+                lambda b: b["journal"]["base_actual_orders"][0].__setitem__("command_id", ""),
+            ),
+            (
+                "base_journal_lease_kind_changed",
+                lambda b: b["journal"]["base_actual_orders"][0].__setitem__("lease_kind", "queue"),
+            ),
+            (
+                "base_journal_match_id_changed_same_generation",
+                lambda b: b["journal"]["base_actual_orders"][0].__setitem__("match_id", "other-match"),
+            ),
+            (
+                "readback_correlation_group_slot_changed",
+                lambda b: b["journal"]["readback_correlations"][0].__setitem__("group_slot", 6),
+            ),
+            (
+                "readback_correlation_command_seq_changed",
+                lambda b: b["journal"]["readback_correlations"][0].__setitem__("command_seq", 99),
+            ),
+        )
+        for tag, mut in tamper_cases:
+            with self.subTest(tamper=tag):
+                with self.assertRaises(ValueError, msg=f"tamper {tag} should have been rejected"):
+                    ha.ShadowBypassSession.from_dict(_reseal(mut))
+
+
+if __name__ == "__main__":
+    unittest.main()
