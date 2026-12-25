@@ -1714,6 +1714,457 @@ class TaskModelStateMachineTests(unittest.TestCase):
         self.assertEqual(TaskStateMachine.from_json(m_rb.to_json()).state_digest(), m_rb.state_digest())
         self.assertIsNotNone(oe.lease)
 
+    def test_same_tick_release_and_grant_base_yield_mutual_exclusion(self):
+        # P2-1A (same-task same-tick release + resume vs positive control one tick later)
+        def run_same_task(clear_same_tick: bool):
+            m = TaskStateMachine("m-st", 2, config=TaskConfig(event_debounce_ticks=0))
+            m.register_goal(Goal("g1", "m-st", 2, "move", preferred_units=(10,)))
+            out = m.propose_task(
+                TaskProposalRequest(
+                    "g1", "c1", (10,), LeaseKind.SQUAD,
+                    PlanCandidate("p1", (UnitOrderSpec(10, "move", point=(14.0, 10.0)),), route_tag="r1"),
+                ),
+                _obs(0, match_id="m-st", own_units=(_unit(10),)),
+            )
+            tid = out.task.task_id
+            old_lid = out.lease.lease_id
+            old_gseq = out.lease.grant_seq
+            # Tick 1: confirm + pause immediately on hazard
+            res1 = m.step(
+                _obs(1, match_id="m-st", own_units=(_unit(10, order_verb="move", order_point=(14.0, 10.0)),),
+                     active_hazards=("haz:1",)),
+                receipts=(HostReceipt("rc-acc1", "m-st", 2, 0, old_lid, old_gseq, 1,
+                                      ReceiptStatus.ACCEPTED, unit_id=10, order_verb="move"),),
+                events=(TaskEvent("eh1", "m-st", 2, 1, EventKind.HAZARD_DETECTED, "haz:1", (10,), task_id=tid),),
+                evaluator=_FnEvaluator(lambda ctx: EvaluationDecision(
+                    kind=DecisionKind.INTERRUPT_PAUSE,
+                    interrupt_cause=InterruptCause("haz:1", EventKind.HAZARD_DETECTED, "eh1", 1,
+                                                   hazardous_route_tag="r1"),
+                )),
+            )
+            self.assertEqual(m.get_task(tid).state, TaskState.PAUSED)
+            self.assertEqual(res1.base_yields[0].unit_ids, ())
+            self.assertEqual(res1.base_yields[0].pending_handover_unit_ids, (10,))
+            self.assertFalse(res1.base_yields[0].ownership_settled)
+
+            resume_eval = _FnEvaluator(lambda ctx: EvaluationDecision(
+                kind=DecisionKind.RESUME,
+                candidate=PlanCandidate("p2", (UnitOrderSpec(10, "move", point=(20.0, 10.0)),),
+                                        route_tag="r2", route_safe=True),
+                compared_plan_ids=("p1", "p2"),
+            ))
+            # Tick 2: host releases old lease 1; clear cause either same tick (tick 2) or next tick (tick 3)
+            res2 = m.step(
+                _obs(2, match_id="m-st", own_units=(_unit(10, order_verb="guard"),),
+                     active_hazards=() if clear_same_tick else ("haz:1",),
+                     cleared_causes=("haz:1",) if clear_same_tick else ()),
+                receipts=(
+                    HostReceipt("rc-rev1", "m-st", 2, 2, old_lid, old_gseq, 0, ReceiptStatus.REVOKED, reason="revoked"),
+                    HostReceipt("rc-g1", "m-st", 2, 2, old_lid, old_gseq, 0,
+                                ReceiptStatus.ACCEPTED, unit_id=10, order_verb="guard"),
+                    HostReceipt("rc-rel1", "m-st", 2, 2, old_lid, old_gseq, 0, ReceiptStatus.RELEASED, reason="hold"),
+                ),
+                events=(
+                    (TaskEvent("ec1", "m-st", 2, 2, EventKind.HAZARD_CLEARED, "haz:1", (10,), task_id=tid),)
+                    if clear_same_tick else ()
+                ),
+                evaluator=resume_eval if clear_same_tick else None,
+            )
+            res3 = None
+            if not clear_same_tick:
+                res3 = m.step(
+                    _obs(3, match_id="m-st", own_units=(_unit(10, order_verb="guard"),), cleared_causes=("haz:1",)),
+                    events=(TaskEvent("ec1", "m-st", 2, 3, EventKind.HAZARD_CLEARED, "haz:1", (10,), task_id=tid),),
+                    evaluator=resume_eval,
+                )
+            return m, tid, res2, res3
+
+        # Target same-tick case: lease 2 + move granted on tick 2, NO contradictory BaseYield!
+        m_same, tid_same, res2_same, _ = run_same_task(clear_same_tick=True)
+        self.assertEqual(m_same.get_task(tid_same).state, TaskState.RESUMING)
+        self.assertEqual(m_same.owner_of(10).lease_id, 2)
+        self.assertEqual(len(res2_same.lease_directives), 1)
+        self.assertEqual((res2_same.lease_directives[0].directive_kind, res2_same.lease_directives[0].lease_id),
+                         ("grant", 2))
+        self.assertEqual(len(res2_same.order_proposals), 1)
+        self.assertEqual(res2_same.order_proposals[0].lease_id, 2)
+        self.assertEqual(res2_same.base_yields, ())
+        # Snapshot after same-tick release+resume restores cleanly!
+        self.assertEqual(TaskStateMachine.from_json(m_same.to_json()).state_digest(), m_same.state_digest())
+
+        # Positive control (cause clears 1 tick later): tick 2 yields settled (10,), tick 3 grants lease 2 with no yield!
+        m_ctrl, tid_ctrl, res2_ctrl, res3_ctrl = run_same_task(clear_same_tick=False)
+        self.assertEqual(len(res2_ctrl.base_yields), 1)
+        self.assertEqual(res2_ctrl.base_yields[0].unit_ids, (10,))
+        self.assertTrue(res2_ctrl.base_yields[0].ownership_settled)
+        self.assertEqual(res2_ctrl.lease_directives, ())
+        self.assertEqual(res2_ctrl.order_proposals, ())
+        self.assertEqual(m_ctrl.get_task(tid_ctrl).state, TaskState.RESUMING)
+        self.assertEqual(m_ctrl.owner_of(10).lease_id, 2)
+        self.assertEqual(res3_ctrl.base_yields, ())
+        self.assertEqual(len(res3_ctrl.lease_directives), 1)
+        self.assertEqual(res3_ctrl.lease_directives[0].lease_id, 2)
+
+        # P2-1B: Multi-task same-tick handover across 3 units (1 invalid, 1 taken by task-2, 1 genuinely yielded)
+        m_mt = TaskStateMachine("m-mt", 2, config=TaskConfig(event_debounce_ticks=0))
+        m_mt.register_goal(Goal("g1", "m-mt", 2, "orig", preferred_units=(10, 11, 12)))
+        m_mt.register_goal(Goal("g2", "m-mt", 2, "takeover", preferred_units=(11,)))
+        # First create and pause task-2 on unit 11 (so it is PAUSED and waiting to resume on unit 11)
+        o2 = m_mt.propose_task(
+            TaskProposalRequest("g2", "c2", (11,), LeaseKind.SQUAD,
+                                PlanCandidate("p2", (UnitOrderSpec(11, "guard"),), route_tag="r2")),
+            _obs(0, match_id="m-mt", own_units=(_unit(10), _unit(11), _unit(12))),
+        )
+        _confirm(m_mt, o2, tick=0, receipt_id="r2-0",
+                 obs=_obs(1, match_id="m-mt", own_units=(_unit(10), _unit(11, order_verb="guard"), _unit(12))))
+        m_mt.step(
+            _obs(2, match_id="m-mt", own_units=(_unit(10), _unit(11, order_verb="guard"), _unit(12)),
+                 active_hazards=("h2",)),
+            events=(TaskEvent("eh2", "m-mt", 2, 2, EventKind.HAZARD_DETECTED, "h2", (11,), task_id=o2.task.task_id),),
+            evaluator=_FnEvaluator(lambda ctx: EvaluationDecision(
+                kind=DecisionKind.INTERRUPT_PAUSE,
+                interrupt_cause=InterruptCause("h2", EventKind.HAZARD_DETECTED, "eh2", 2, hazardous_route_tag="r2"),
+            )),
+        )
+        m_mt.step(
+            _obs(3, match_id="m-mt", own_units=(_unit(10), _unit(11, order_verb="guard"), _unit(12)),
+                 active_hazards=("h2",)),
+            receipts=(HostReceipt("r2-rel", "m-mt", 2, 3, o2.lease.lease_id, o2.lease.grant_seq, 0,
+                                  ReceiptStatus.RELEASED, reason="hold"),),
+        )
+        # Now task-1 acquires (10, 11, 12), confirms, and pauses
+        o1 = m_mt.propose_task(
+            TaskProposalRequest("g1", "c1", (10, 11, 12), LeaseKind.SQUAD,
+                                PlanCandidate("p1", (UnitOrderSpec(10, "guard"), UnitOrderSpec(11, "guard"),
+                                                     UnitOrderSpec(12, "guard")), route_tag="r1")),
+            _obs(3, match_id="m-mt", own_units=(_unit(10), _unit(11, order_verb="guard"), _unit(12))),
+        )
+        self.assertTrue(o1.accepted)
+        _confirm(m_mt, o1, tick=3, receipt_id="r1-0",
+                 obs=_obs(4, match_id="m-mt", own_units=(_unit(10, order_verb="guard"),
+                                                         _unit(11, order_verb="guard"),
+                                                         _unit(12, order_verb="guard"))))
+        m_mt.step(
+            _obs(5, match_id="m-mt", own_units=(_unit(10, order_verb="guard"), _unit(11, order_verb="guard"),
+                                                _unit(12, order_verb="guard")), active_hazards=("h1", "h2")),
+            events=(TaskEvent("eh1", "m-mt", 2, 5, EventKind.HAZARD_DETECTED, "h1", (10, 11, 12),
+                              task_id=o1.task.task_id),),
+            evaluator=_FnEvaluator(lambda ctx: (
+                EvaluationDecision(kind=DecisionKind.INTERRUPT_PAUSE,
+                                   interrupt_cause=InterruptCause("h1", EventKind.HAZARD_DETECTED, "eh1", 5,
+                                                                  hazardous_route_tag="r1"))
+                if ctx.task.task_id == o1.task.task_id
+                else EvaluationDecision(kind=DecisionKind.CONTINUE)
+            )),
+        )
+        # Tick 6: unit 10 died, o1's lease releases in Step 1, AND o2 legally resumes on unit 11 in Step 4!
+        res6 = m_mt.step(
+            _obs(6, match_id="m-mt", own_units=(_unit(11, order_verb="guard"), _unit(12, order_verb="guard")),
+                 active_hazards=("h1",), cleared_causes=("h2",)),
+            receipts=(HostReceipt("r1-rel", "m-mt", 2, 6, o1.lease.lease_id, o1.lease.grant_seq, 0,
+                                  ReceiptStatus.RELEASED, reason="hold"),),
+            events=(TaskEvent("ec2", "m-mt", 2, 6, EventKind.HAZARD_CLEARED, "h2", (11,), task_id=o2.task.task_id),),
+            evaluator=_FnEvaluator(lambda ctx: (
+                EvaluationDecision(
+                    kind=DecisionKind.RESUME,
+                    candidate=PlanCandidate("p2_new", (UnitOrderSpec(11, "move", point=(19.0, 11.0)),),
+                                            route_tag="r2_new", route_safe=True),
+                    compared_plan_ids=("p2", "p2_new"),
+                )
+                if ctx.task.task_id == o2.task.task_id
+                else EvaluationDecision(kind=DecisionKind.CONTINUE)
+            )),
+        )
+        new_o2_lease_id = m_mt.get_task(o2.task.task_id).active_lease_id
+        self.assertIsNotNone(new_o2_lease_id)
+        self.assertEqual(m_mt.owner_of(11).lease_id, new_o2_lease_id)
+        self.assertIsNone(m_mt.owner_of(12))
+        self.assertEqual(len(res6.base_yields), 1)
+        by6 = res6.base_yields[0]
+        self.assertEqual(by6.unit_ids, (12,))
+        self.assertEqual(by6.contended_unit_ids, (11,))
+        self.assertEqual(by6.invalid_unit_ids, (10,))
+        self.assertEqual(by6.pending_handover_unit_ids, ())
+        self.assertFalse(by6.ownership_settled)
+
+        # P2-1C: Immediate-release mode (require_host_release_ack=False) where task-1 pauses (10, 11) in Step 4
+        # and task-2 (higher task_id) legally resumes on (11,) in the exact same Step 4!
+        m_imm = TaskStateMachine("m-imm", 2, config=TaskConfig(require_host_release_ack=False, event_debounce_ticks=0))
+        m_imm.register_goal(Goal("ga", "m-imm", 2, "a", preferred_units=(10, 11)))
+        m_imm.register_goal(Goal("gb", "m-imm", 2, "b", preferred_units=(11,)))
+        # Create task-1 on (10, 11) and confirm; wait - create task-2 paused on (11,) first so task_id order tests
+        # BOTH pause->resume and invalidation->resume in same Step 4!
+        oa = m_imm.propose_task(
+            TaskProposalRequest("ga", "ca", (10, 11), LeaseKind.SQUAD,
+                                PlanCandidate("pa", (UnitOrderSpec(10, "guard"), UnitOrderSpec(11, "guard")),
+                                              route_tag="ra")),
+            _obs(0, match_id="m-imm", own_units=(_unit(10), _unit(11))),
+        )
+        _confirm(m_imm, oa, tick=0, receipt_id="ra-0",
+                 obs=_obs(1, match_id="m-imm", own_units=(_unit(10, order_verb="guard"), _unit(11, order_verb="guard"))))
+        # Pause oa at tick 2 -> immediately releases 10, 11
+        m_imm.step(
+            _obs(2, match_id="m-imm", own_units=(_unit(10, order_verb="guard"), _unit(11, order_verb="guard")),
+                 active_hazards=("ha",)),
+            events=(TaskEvent("eha", "m-imm", 2, 2, EventKind.HAZARD_DETECTED, "ha", (10, 11),
+                              task_id=oa.task.task_id),),
+            evaluator=_FnEvaluator(lambda ctx: EvaluationDecision(
+                kind=DecisionKind.INTERRUPT_PAUSE,
+                interrupt_cause=InterruptCause("ha", EventKind.HAZARD_DETECTED, "eha", 2, hazardous_route_tag="ra"),
+            )),
+        )
+        # Task-2 acquires 11, confirms, pauses at tick 4
+        ob = m_imm.propose_task(
+            TaskProposalRequest("gb", "cb", (11,), LeaseKind.SQUAD,
+                                PlanCandidate("pb", (UnitOrderSpec(11, "guard"),), route_tag="rb")),
+            _obs(2, match_id="m-imm", own_units=(_unit(10, order_verb="guard"), _unit(11, order_verb="guard"))),
+        )
+        _confirm(m_imm, ob, tick=2, receipt_id="rb-0",
+                 obs=_obs(3, match_id="m-imm", own_units=(_unit(10, order_verb="guard"), _unit(11, order_verb="guard"))))
+        m_imm.step(
+            _obs(4, match_id="m-imm", own_units=(_unit(10, order_verb="guard"), _unit(11, order_verb="guard")),
+                 active_hazards=("ha", "hb")),
+            events=(TaskEvent("ehb", "m-imm", 2, 4, EventKind.HAZARD_DETECTED, "hb", (11,), task_id=ob.task.task_id),),
+            evaluator=_FnEvaluator(lambda ctx: (
+                EvaluationDecision(kind=DecisionKind.INTERRUPT_PAUSE,
+                                   interrupt_cause=InterruptCause("hb", EventKind.HAZARD_DETECTED, "ehb", 4,
+                                                                  hazardous_route_tag="rb"))
+                if ctx.task.task_id == ob.task.task_id
+                else EvaluationDecision(kind=DecisionKind.CONTINUE)
+            )),
+        )
+        # Tick 5: unit 10 disappears; task-1 (oa) attempts resume BEFORE task-2 (ob), fails unit_invalid:10,
+        # AND task-2 (ob) resumes on unit 11 in the SAME Step 4!
+        # Without post-settlement normalization, oa's BaseYield would falsely claim unit_ids=(11,), settled=True!
+        res_imm = m_imm.step(
+            _obs(5, match_id="m-imm", own_units=(_unit(11, order_verb="guard"),), cleared_causes=("ha", "hb")),
+            events=(
+                TaskEvent("eca", "m-imm", 2, 5, EventKind.HAZARD_CLEARED, "ha", (10, 11), task_id=oa.task.task_id),
+                TaskEvent("ecb", "m-imm", 2, 5, EventKind.HAZARD_CLEARED, "hb", (11,), task_id=ob.task.task_id),
+            ),
+            evaluator=_FnEvaluator(lambda ctx: (
+                EvaluationDecision(
+                    kind=DecisionKind.RESUME,
+                    candidate=PlanCandidate("pa2", (UnitOrderSpec(10, "guard"), UnitOrderSpec(11, "guard")),
+                                            route_tag="ra2", route_safe=True),
+                    compared_plan_ids=("pa", "pa2"),
+                )
+                if ctx.task.task_id == oa.task.task_id
+                else EvaluationDecision(
+                    kind=DecisionKind.RESUME,
+                    candidate=PlanCandidate("pb2", (UnitOrderSpec(11, "move", point=(22.0, 11.0)),),
+                                            route_tag="rb2", route_safe=True),
+                    compared_plan_ids=("pb", "pb2"),
+                )
+            )),
+        )
+        self.assertEqual(m_imm.get_task(oa.task.task_id).state, TaskState.INVALIDATED)
+        self.assertEqual(m_imm.get_task(ob.task.task_id).state, TaskState.RESUMING)
+        self.assertEqual(m_imm.owner_of(11).task_id, ob.task.task_id)
+        self.assertEqual(len(res_imm.base_yields), 1)
+        by_imm = res_imm.base_yields[0]
+        self.assertEqual(by_imm.unit_ids, ())
+        self.assertEqual(by_imm.contended_unit_ids, (11,))
+        self.assertEqual(by_imm.invalid_unit_ids, (10,))
+        self.assertEqual(by_imm.pending_handover_unit_ids, ())
+        self.assertFalse(by_imm.ownership_settled)
+
+    def test_public_operations_clock_boundary_snapshot_recoverability_and_strict_negatives(self):
+        # P2-2: Every valid public operation must leave a strictly recoverable snapshot and deterministic continuation.
+        def assert_roundtrip(machine: TaskStateMachine) -> TaskStateMachine:
+            raw = machine.to_json()
+            restored = TaskStateMachine.from_json(raw)
+            self.assertEqual(restored.state_digest(), machine.state_digest())
+            self.assertEqual(restored.last_tick, machine.last_tick)
+            return restored
+
+        # 1. Competing denial at tick 2 while last_tick=1 -> immediate save->restore succeeds & stays deterministic!
+        m = TaskStateMachine("m-p22", 2, config=TaskConfig(event_debounce_ticks=0))
+        assert_roundtrip(m)
+        m.register_goal(Goal("g1", "m-p22", 2, "hold", preferred_units=(10,)))
+        m.register_goal(Goal("g2", "m-p22", 2, "rival", preferred_units=(10,)))
+        m.register_goal(Goal("g3", "m-p22", 2, "aux", preferred_units=(11,)))
+        m.register_goal(Goal("g-exp", "m-p22", 2, "short", preferred_units=(12,), deadline_tick=2))
+        assert_roundtrip(m)
+
+        o1 = m.propose_task(
+            TaskProposalRequest("g1", "c1", (10,), LeaseKind.SQUAD,
+                                PlanCandidate("p1", (UnitOrderSpec(10, "guard"),))),
+            _obs(0, match_id="m-p22", own_units=(_unit(10), _unit(11), _unit(12))),
+        )
+        self.assertTrue(o1.accepted)
+        assert_roundtrip(m)
+        _confirm(m, o1, tick=0, receipt_id="r1",
+                 obs=_obs(1, match_id="m-p22", own_units=(_unit(10, order_verb="guard"), _unit(11), _unit(12))))
+        self.assertEqual(m.last_tick, 1)
+        assert_roundtrip(m)
+
+        # Tick 2 competing proposal BEFORE tick-2 step -> denied, last_tick advances to 2, save->restore succeeds!
+        obs2 = _obs(2, match_id="m-p22", own_units=(_unit(10, order_verb="guard"), _unit(11), _unit(12)))
+        denied = m.propose_task(
+            TaskProposalRequest("g2", "rival", (10,), LeaseKind.SQUAD,
+                                PlanCandidate("pr", (UnitOrderSpec(10, "guard"),))),
+            obs2,
+        )
+        self.assertFalse(denied.accepted)
+        self.assertEqual(denied.reason, "lease_denied:unit_already_owned")
+        self.assertEqual(m.last_tick, 2)
+        self.assertEqual(m.transitions()[-1].tick, 2)
+        restored_after_deny = assert_roundtrip(m)
+
+        # Same-tick multiple public ops on BOTH original and restored:
+        # register_goal(created_tick=2) -> candidate=None -> unit_invalid -> goal_deadline_expired -> valid propose ->
+        # outdated request_revoke(tick=1) ignored -> valid request_revoke(tick=2) -> step(obs2)
+        for inst in (m, restored_after_deny):
+            inst.register_goal(Goal("g-t2", "m-p22", 2, "t2_goal", preferred_units=(11,), created_tick=2))
+            assert_roundtrip(inst)
+
+            none_out = inst.propose_task(
+                TaskProposalRequest("g-t2", "c-none", (11,), LeaseKind.SQUAD, candidate=None),
+                obs2,
+            )
+            self.assertFalse(none_out.accepted)
+            self.assertEqual(none_out.reason, "no_suitable_candidate")
+            assert_roundtrip(inst)
+
+            inv_out = inst.propose_task(
+                TaskProposalRequest("g-t2", "c-inv", (999,), LeaseKind.SQUAD,
+                                    PlanCandidate("pinv", (UnitOrderSpec(999, "guard"),))),
+                obs2,
+            )
+            self.assertFalse(inv_out.accepted)
+            self.assertEqual(inv_out.reason, "unit_invalid:999")
+            assert_roundtrip(inst)
+
+            exp_out = inst.propose_task(
+                TaskProposalRequest("g-exp", "c-exp", (12,), LeaseKind.SQUAD,
+                                    PlanCandidate("pexp", (UnitOrderSpec(12, "guard"),))),
+                obs2,
+            )
+            self.assertFalse(exp_out.accepted)
+            self.assertEqual(exp_out.reason, "goal_deadline_expired")
+            assert_roundtrip(inst)
+
+            o3 = inst.propose_task(
+                TaskProposalRequest("g3", "c3", (11,), LeaseKind.SQUAD,
+                                    PlanCandidate("p3", (UnitOrderSpec(11, "guard"),))),
+                obs2,
+            )
+            self.assertTrue(o3.accepted)
+            assert_roundtrip(inst)
+
+            # Outdated tick request_revoke (tick=1 >= granted_tick=0, but < last_tick=2) MUST be ignored!
+            self.assertEqual(inst.request_revoke(o1.lease.lease_id, tick=1, reason="stale_before_last_tick"),
+                             ((), ()))
+            self.assertEqual(inst.get_lease(o1.lease.lease_id).state, LeaseState.ACTIVE)
+            assert_roundtrip(inst)
+
+            # Valid tick-2 request_revoke -> advances/keeps last_tick=2, snapshot recoverable!
+            dirs, ylds = inst.request_revoke(o1.lease.lease_id, tick=2, reason="manual_t2")
+            self.assertEqual(len(dirs), 1)
+            self.assertEqual(len(ylds), 1)
+            assert_roundtrip(inst)
+
+            # Same-tick step(obs2) succeeds cleanly!
+            res2 = inst.step(obs2)
+            self.assertFalse(res2.clock_rollback)
+            assert_roundtrip(inst)
+
+        self.assertEqual(restored_after_deny.state_digest(), m.state_digest())
+
+        # 2. Advancing tick via request_revoke (tick 4 > last_tick 2) and register_goal (created_tick 5 > last_tick 4)
+        m2 = TaskStateMachine("m-adv", 2)
+        m2.register_goal(Goal("g1", "m-adv", 2, "hold", preferred_units=(10,)))
+        o_adv = m2.propose_task(
+            TaskProposalRequest("g1", "c1", (10,), LeaseKind.SQUAD,
+                                PlanCandidate("p1", (UnitOrderSpec(10, "guard"),))),
+            _obs(0, match_id="m-adv", own_units=(_unit(10),)),
+        )
+        _confirm(m2, o_adv, tick=0, receipt_id="r-adv",
+                 obs=_obs(1, match_id="m-adv", own_units=(_unit(10, order_verb="guard"),)))
+        dirs_adv, _ = m2.request_revoke(o_adv.lease.lease_id, tick=4, reason="later_revoke")
+        self.assertEqual(len(dirs_adv), 1)
+        self.assertEqual(m2.last_tick, 4)
+        assert_roundtrip(m2)
+        m2.register_goal(Goal("g-late", "m-adv", 2, "late", preferred_units=(10,), created_tick=5))
+        self.assertEqual(m2.last_tick, 5)
+        assert_roundtrip(m2)
+        # Backwards proposal/step below tick 5 MUST now detect rollback!
+        rb_prop = m2.propose_task(
+            TaskProposalRequest("g-late", "c2", (10,), LeaseKind.SQUAD,
+                                PlanCandidate("p2", (UnitOrderSpec(10, "guard"),))),
+            _obs(4, match_id="m-adv", own_units=(_unit(10),)),
+        )
+        self.assertFalse(rb_prop.accepted)
+        self.assertEqual(rb_prop.reason, "clock_rollback_fault")
+        assert_roundtrip(m2)
+
+        # 3. Rollback boundary: step(tick < last_tick), THEN subsequent step(tick > last_tick) while clock_fault=True,
+        # THEN recover_clock -> ALL intermediate snapshots MUST be recoverable!
+        res_rb1 = m2.step(_obs(3, match_id="m-adv", own_units=(_unit(10),)))
+        self.assertTrue(res_rb1.clock_rollback)
+        self.assertTrue(m2.clock_fault)
+        self.assertEqual(m2.last_tick, 5)
+        assert_roundtrip(m2)
+        # Stepping forward while clock_fault is still active keeps last_tick frozen at 5 and stays recoverable!
+        res_rb2 = m2.step(_obs(8, match_id="m-adv", own_units=(_unit(10),)))
+        self.assertTrue(res_rb2.clock_rollback)
+        self.assertTrue(m2.clock_fault)
+        self.assertEqual(m2.last_tick, 5)
+        assert_roundtrip(m2)
+        # Advancing goal created_tick during clock_fault is rejected
+        self.assertRaises(ValueError, m2.register_goal,
+                          Goal("g-cf", "m-adv", 2, "cf", created_tick=9))
+        m2.recover_clock(8)
+        self.assertFalse(m2.clock_fault)
+        self.assertEqual(m2.last_tick, 8)
+        assert_roundtrip(m2)
+
+        # 4. Brand-new machine (last_tick=None) -> unit_invalid / candidate=None at tick 3 advances last_tick=3
+        m3 = TaskStateMachine("m-fresh", 2)
+        m3.register_goal(Goal("g1", "m-fresh", 2, "raid", preferred_units=(10,)))
+        m3.propose_task(
+            TaskProposalRequest("g1", "c", (999,), LeaseKind.SQUAD,
+                                PlanCandidate("p", (UnitOrderSpec(999, "guard"),))),
+            _obs(3, match_id="m-fresh", own_units=(_unit(10),)),
+        )
+        self.assertEqual(m3.last_tick, 3)
+        assert_roundtrip(m3)
+        self.assertTrue(m3.step(_obs(1, match_id="m-fresh", own_units=(_unit(10),))).clock_rollback)
+        assert_roundtrip(m3)
+
+        # 5. Strict validation negatives MUST NOT be loosened (recomputed SHA tampered snapshots still rejected!)
+        snap_ok = m.to_dict()
+
+        def rehash(doc: dict) -> dict:
+            doc["sha256"] = tm.canonical_digest(doc["body"])
+            return doc
+
+        # Tamper A: rewind last_tick below transition/authority tick
+        bad_lt = copy.deepcopy(snap_ok)
+        bad_lt["body"]["last_tick"] = 1
+        self.assertRaises(ValueError, TaskStateMachine.from_dict, rehash(bad_lt))
+
+        # Tamper B: forge last_tick=None on a machine with deny authority / YIELD_TO_BASE / non-zero goal
+        m_nil = TaskStateMachine("m-nil", 2)
+        m_nil.register_goal(Goal("g1", "m-nil", 2, "raid", preferred_units=(10,)))
+        m_nil.propose_task(TaskProposalRequest("g1", "c", (10,), LeaseKind.SQUAD, candidate=None),
+                           _obs(2, match_id="m-nil", own_units=(_unit(10),)))
+        bad_nil_tr = copy.deepcopy(m_nil.to_dict())
+        bad_nil_tr["body"]["last_tick"] = None
+        self.assertRaises(ValueError, TaskStateMachine.from_dict, rehash(bad_nil_tr))
+
+        m_nil_auth = TaskStateMachine("m-nil-a", 2)
+        m_nil_auth.register_goal(Goal("g1", "m-nil-a", 2, "raid", preferred_units=(10,)))
+        m_nil_auth.propose_task(
+            TaskProposalRequest("g1", "c", (999,), LeaseKind.SQUAD,
+                                PlanCandidate("p", (UnitOrderSpec(999, "guard"),))),
+            _obs(2, match_id="m-nil-a", own_units=(_unit(10),)),
+        )
+        bad_nil_auth = copy.deepcopy(m_nil_auth.to_dict())
+        bad_nil_auth["body"]["last_tick"] = None
+        self.assertRaises(ValueError, TaskStateMachine.from_dict, rehash(bad_nil_auth))
+
 
 if __name__ == "__main__":
     unittest.main()

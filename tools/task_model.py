@@ -1864,6 +1864,10 @@ class TaskStateMachine:
             task.active_lease_id = None
             task.active_lease_grant_seq = None
 
+    def _advance_tick(self, tick: int) -> None:
+        """Monotonically advance internal clock watermark for validated public operations."""
+        self._last_tick = tick if self._last_tick is None else max(self._last_tick, tick)
+
     def _build_base_yield(
         self,
         *,
@@ -1939,6 +1943,77 @@ class TaskStateMachine:
             contended_unit_ids=tuple(contended),
             invalid_unit_ids=tuple(invalid),
         )
+
+    def _finalize_step_base_yields(
+        self,
+        raw_yields: Sequence[BaseYield],
+        *,
+        observation: SeatObservation,
+    ) -> tuple[BaseYield, ...]:
+        """Re-normalize same-tick BaseYield signals after all authorization changes settle.
+
+        Ensures no returned BaseYield claims a unit is settled/yielded to base while an
+        active lease owns that unit at the end of ``step()``, preserves exact disjoint
+        partitions across returnable/pending/contended/invalid units, and removes
+        cancelled old release-to-base signals fully superseded by a same-tick re-grant
+        for the same task.
+        """
+        if not raw_yields:
+            return ()
+        finalized: list[BaseYield] = []
+        for raw in raw_yields:
+            candidate_units = _norm_unit_ids(
+                (
+                    *raw.unit_ids,
+                    *raw.pending_handover_unit_ids,
+                    *raw.contended_unit_ids,
+                    *raw.invalid_unit_ids,
+                ),
+                allow_empty=True,
+            )
+            lease_kind: LeaseKind | None = None
+            if raw.lease_id is not None and raw.lease_id in self._leases:
+                lease_kind = self._leases[raw.lease_id].kind
+            elif raw.task_id is not None and raw.task_id in self._tasks:
+                lease_kind = self._tasks[raw.task_id].lease_kind
+            elif raw.goal_id is not None and raw.goal_id in self._goals:
+                lease_kind = self._goals[raw.goal_id].lease_kind
+
+            normalized = self._build_base_yield(
+                tick=raw.tick,
+                task_id=raw.task_id,
+                goal_id=raw.goal_id,
+                lease_id=raw.lease_id,
+                candidate_unit_ids=candidate_units,
+                lease_kind=lease_kind,
+                reason=raw.reason,
+                observation=observation,
+            )
+
+            # Drop an obsolete closed-lease release signal when the exact same task
+            # legally re-acquired all of its units on a fresh same-tick lease.
+            if (
+                raw.lease_id is not None
+                and raw.lease_id in self._leases
+                and self._leases[raw.lease_id].state == LeaseState.RELEASED
+                and raw.reason.startswith("lease_released:")
+                and raw.task_id is not None
+                and not normalized.unit_ids
+                and not normalized.pending_handover_unit_ids
+                and not normalized.invalid_unit_ids
+                and bool(normalized.contended_unit_ids)
+                and all(
+                    (owner := self.owner_of(u)) is not None
+                    and owner.lease_id != raw.lease_id
+                    and owner.task_id == raw.task_id
+                    and owner.granted_tick == observation.tick
+                    for u in normalized.contended_unit_ids
+                )
+            ):
+                continue
+
+            finalized.append(normalized)
+        return tuple(finalized)
 
     def _begin_lease_revoke(
         self,
@@ -2145,6 +2220,7 @@ class TaskStateMachine:
         for u in unit_ids:
             unit = own_map.get(u)
             if unit is None or not unit.is_available_for(lease_kind):
+                self._advance_tick(observation.tick)
                 self._record_authority(
                     tick=observation.tick,
                     lease_id=None,
@@ -2170,6 +2246,7 @@ class TaskStateMachine:
             reason = ("lease_denied:unknown_hold"
                       if blocking_owner.state == LeaseState.UNKNOWN_HOLD
                       else "lease_denied:unit_already_owned")
+            self._advance_tick(observation.tick)
             self._record_authority(
                 tick=observation.tick,
                 lease_id=blocking_owner.lease_id,
@@ -2191,6 +2268,7 @@ class TaskStateMachine:
             )
             return None, reason
 
+        self._advance_tick(observation.tick)
         lease_id = self._next_lease_id
         self._next_lease_id += 1
         rec = self._record_authority(
@@ -2372,15 +2450,29 @@ class TaskStateMachine:
         self._clock_fault = False
 
     def register_goal(self, goal: Goal) -> Goal:
-        """Register a seat-scoped goal subject to seat isolation and capacity bounds."""
+        """Register a seat-scoped goal subject to seat isolation, clock, and capacity bounds."""
         _require(isinstance(goal, Goal), "expected Goal")
         _require(goal.seat == self._seat, "cross-seat goal rejected")
         _require(goal.match_id == self._match_id, "cross-match goal rejected")
+        if self._clock_fault:
+            _require(
+                self._last_tick is not None and goal.created_tick <= self._last_tick,
+                "goal created_tick cannot advance during clock_fault",
+            )
+        existing = self._goals.get(goal.goal_id)
+        if existing is not None and existing.lease_kind != goal.lease_kind:
+            _require(
+                not any(t.goal_id == goal.goal_id for t in self._tasks.values()),
+                "cannot change goal lease_kind while referenced by existing tasks",
+            )
         active_goals = sum(1 for g in self._goals.values() if g.state == GoalState.ACTIVE)
-        if goal.goal_id not in self._goals:
+        adds_active = goal.state == GoalState.ACTIVE and (existing is None or existing.state != GoalState.ACTIVE)
+        if adds_active:
             _require(active_goals < self._config.max_goals_per_seat,
                      "capacity_exceeded:max_goals_per_seat")
         self._goals[goal.goal_id] = goal
+        if goal.created_tick > 0:
+            self._advance_tick(goal.created_tick)
         return goal
 
     def propose_task(
@@ -2419,12 +2511,14 @@ class TaskStateMachine:
             return ProposalOutcome(accepted=False, reason="goal_not_active")
         if goal.deadline_tick is not None and observation.tick >= goal.deadline_tick:
             goal.state = GoalState.EXPIRED
+            self._advance_tick(observation.tick)
             return ProposalOutcome(accepted=False, reason="goal_deadline_expired")
         if self._active_task_count() >= self._config.max_active_tasks_per_seat:
             return ProposalOutcome(accepted=False, reason="capacity_exceeded:max_active_tasks_per_seat")
 
         unit_ids = _norm_unit_ids(request.unit_ids)
         if request.candidate is None:
+            self._advance_tick(observation.tick)
             by = self._build_base_yield(
                 tick=observation.tick,
                 task_id=None,
@@ -2523,7 +2617,7 @@ class TaskStateMachine:
         )
         task.current_action = action
         self._tasks[task_id] = task
-        self._last_tick = observation.tick if self._last_tick is None else max(self._last_tick, observation.tick)
+        self._advance_tick(observation.tick)
         self._record_transition(
             tick=observation.tick,
             kind=TransitionKind.PROPOSE,
@@ -2586,8 +2680,13 @@ class TaskStateMachine:
             return (), ()
         if lease.state != LeaseState.ACTIVE:
             return (), ()
+        if self._clock_fault:
+            return (), ()
         if tick < lease.granted_tick:
             return (), ()
+        if self._last_tick is not None and tick < self._last_tick:
+            return (), ()
+        self._advance_tick(tick)
         task = self._task_bound_to_lease(lease)
         directives: list[LeaseDirective] = []
         yields: list[BaseYield] = []
@@ -2662,14 +2761,21 @@ class TaskStateMachine:
 
         # Step 0B: Time rollback detection (fail-closed)
         if self._clock_fault or (self._last_tick is not None and observation.tick < self._last_tick):
+            was_clock_fault = self._clock_fault
+            is_backward = self._last_tick is not None and observation.tick < self._last_tick
             self._clock_fault = True
+            record_tick = (
+                min(observation.tick, self._last_tick)
+                if self._last_tick is not None
+                else observation.tick
+            )
             for task in sorted(self._tasks.values(), key=lambda t: t.task_id):
                 if task.state not in TERMINAL_TASK_STATES:
                     prev = task.state
                     task.state = TaskState.INVALIDATED
                     task.last_reason = "time_rollback"
                     self._record_transition(
-                        tick=observation.tick,
+                        tick=record_tick,
                         kind=TransitionKind.INVALIDATE,
                         task_id=task.task_id,
                         lease_id=task.active_lease_id,
@@ -2682,7 +2788,7 @@ class TaskStateMachine:
                         lease = self._leases[task.active_lease_id]
                         settled = self._begin_lease_revoke(
                             lease,
-                            tick=observation.tick,
+                            tick=record_tick,
                             reason="time_rollback",
                             target_terminal_state=LeaseState.INVALIDATED,
                             force_unknown_hold=lease.in_flight_seq is not None,
@@ -2696,13 +2802,13 @@ class TaskStateMachine:
                         if settled:
                             self._clear_task_lease_binding(task, lease)
             self._record_transition(
-                tick=observation.tick,
+                tick=record_tick,
                 kind=TransitionKind.TIME_ROLLBACK,
                 task_id=None,
                 lease_id=None,
                 from_state=str(self._last_tick),
                 to_state=str(observation.tick),
-                reason="clock_moved_backwards",
+                reason="clock_moved_backwards" if (is_backward or not was_clock_fault) else "clock_fault_active",
                 step_sink=step_transitions,
             )
             return StepResult(
@@ -2713,7 +2819,7 @@ class TaskStateMachine:
                 new_match_reset=new_match_reset,
                 order_proposals=(),
                 lease_directives=tuple(lease_directives),
-                base_yields=tuple(base_yields),
+                base_yields=self._finalize_step_base_yields(base_yields, observation=observation),
                 transitions=tuple(step_transitions),
                 authority_records=tuple(step_auth),
                 ignored_duplicate_event_ids=(),
@@ -2774,6 +2880,9 @@ class TaskStateMachine:
                 evaluated_task_ids=evaluated_task_ids,
             )
 
+        # Step 5: Finalize/normalize BaseYield signals against final post-step ownership
+        final_base_yields = self._finalize_step_base_yields(base_yields, observation=observation)
+
         return StepResult(
             match_id=self._match_id,
             seat=self._seat,
@@ -2782,7 +2891,7 @@ class TaskStateMachine:
             new_match_reset=new_match_reset,
             order_proposals=tuple(order_proposals),
             lease_directives=tuple(lease_directives),
-            base_yields=tuple(base_yields),
+            base_yields=final_base_yields,
             transitions=tuple(step_transitions),
             authority_records=tuple(step_auth),
             ignored_duplicate_event_ids=tuple(ignored_dup_events),
@@ -4018,6 +4127,11 @@ class TaskStateMachine:
                     summary=decision.reason or "interrupted",
                     hazardous_route_tag=task.route_tag,
                 )
+            _require(cause.detected_tick <= observation.tick,
+                     "interrupt_cause detected_tick exceeds observation tick")
+            if cause.cleared_tick is not None:
+                _require(cause.cleared_tick <= observation.tick,
+                         "interrupt_cause cleared_tick exceeds observation tick")
             prev = task.state
             task.state = TaskState.INTERRUPTED
             task.interrupt_cause = cause
@@ -4576,6 +4690,8 @@ class TaskStateMachine:
                      "goal seat/match mismatch")
             if last_tick is not None:
                 _require(g.created_tick <= last_tick, "goal created_tick exceeds last_tick")
+            else:
+                _require(g.created_tick == 0, "goal created_tick requires non-None last_tick")
             if g.state == GoalState.ACTIVE:
                 active_goals += 1
         _require(active_goals <= cfg.max_goals_per_seat, "active goals exceed capacity")
@@ -4828,11 +4944,8 @@ class TaskStateMachine:
             if last_tick is not None:
                 _require(tr.tick <= last_tick, "transition tick exceeds last_tick")
             else:
-                _require(tr.kind in (TransitionKind.NEW_MATCH, TransitionKind.YIELD_TO_BASE,
-                                     TransitionKind.LEASE_DENIED),
-                         "unexpected transition kind when last_tick is None")
-                if tr.kind == TransitionKind.NEW_MATCH:
-                    _require(tr.tick == 0, "NEW_MATCH transition must occur at tick 0")
+                _require(tr.kind == TransitionKind.NEW_MATCH and tr.tick == 0,
+                         "unexpected transition when last_tick is None")
             if not has_rollback:
                 _require(tr.tick >= prev_tr_tick, "non-monotonic transition tick without rollback")
             prev_tr_tick = tr.tick
@@ -4871,7 +4984,7 @@ class TaskStateMachine:
             if last_tick is not None:
                 _require(rec.tick <= last_tick, "authority tick exceeds last_tick")
             else:
-                _require(rec.action == "deny", "non-deny authority record requires non-None last_tick")
+                raise ValueError("authority record requires non-None last_tick")
             if not has_rollback:
                 _require(rec.tick >= prev_a_tick, "non-monotonic authority tick without rollback")
             prev_a_tick = rec.tick
