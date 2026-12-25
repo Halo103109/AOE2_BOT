@@ -29,6 +29,17 @@ _spec.loader.exec_module(tool)
 COMMIT = 'c'*40
 
 
+def reopen(path, **changes):
+    """A reservation that says something else and is sealed like a real one."""
+    record = dict(archive.read(path), **changes)
+    path.unlink()
+    archive.write(path, record)
+
+
+def train_opening(home):
+    return home.parent/'openings'/f"{archive.read(home/'protocol.json.gz')['openings']['train'][0]}.json.gz"
+
+
 def tree(root):
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in Path(root).rglob('*') if p.is_file()}
 
@@ -148,21 +159,27 @@ class RecordedTests(unittest.TestCase):
         def game(home):
             return next((home/'reference/dev/games').iterdir())
 
-        def failed(home, g):
-            """An earlier attempt of every kind stays in the evidence, so the collection knows of it as well."""
-            record = dict(job=archive.read(game(home)/'summary.json.gz')['job'], pool=archive.read(
-                home/'protocol.json.gz')['pool'], error='OSError', reason='cannot open /home/somebody/file')
-            archive.write(game(home)/f'failed-{digest(record)}.json.gz', record)
+        def failed(home, g, **changes):
+            self.fail_once(game(home), home, **changes)
             shutil.rmtree(g)
             self.collect(home, g.relative_to(self.world.root), sealed_schedule=load(home/'open'/base.tool.SEALED))
+
+        def unplanned(home, g):
+            shutil.copytree(game(home), home.parent/self.cell.name/'reference/dev/games'/('a'*64))
         cases = (
             ('do not support the ledger: dev/.* is missing', lambda home, g: shutil.rmtree(game(home))),
             ('selected no formal study yet', lambda home, g: shutil.rmtree(home.parent/self.cell.name)),
             ('registration.json.gz', lambda home, g: (home/'open/registration.json.gz').unlink()),
-            ('sealed file, nothing was exported: reference/test/results', lambda home, g: archive.write(
+            ('sealed file: reference/test/results', lambda home, g: archive.write(
                 home/'reference/test/results.json.gz', [])),
             ('unfinished, foreign or sealed', lambda home, g: (home/'notes.txt').write_text('mine')),
-            ('names a path of this machine', failed),
+            ('not proven free of details', lambda home, g: failed(home, g, reason='no file in /workspace/run')),
+            ('sealed file: reference/dev/games/aaaa', unplanned),
+            ('a shard that no index lists', lambda home, g: archive.write(
+                home/f'reference/dev/datasets/value/{digest(dict(mine=1))}.json.gz', dict(mine=1))),
+            ('opening reservation differs', lambda home, g: reopen(train_opening(home), split='dev')),
+            ('opening reservation differs', lambda home, g: reopen(train_opening(home.parent/self.cell.name), test_owner='x')),
+            ('damaged opening reservation', lambda home, g: train_opening(home).write_bytes(b'no')),
             ('unexpected collection members|collection files', lambda home, g: (g/'receipt.json').write_text('{}')),
             ('unexpected package members', lambda home, g: (g/'package/labels.jsonl.gz').unlink()),
             ('other-sealed-schedule', lambda home, g: (g/collection.SEALED_PLAN).unlink()))
@@ -173,6 +190,16 @@ class RecordedTests(unittest.TestCase):
                     self.assertFalse(out.exists() or list(self.tmp.glob('.export-*')))
                 finally:
                     shutil.rmtree(self.tmp/'copy')
+        # An attempt that failed in plain words of the program is evidence like any other and travels unchanged.
+        report = self.damaged(failed)()
+        tool.restore(out, self.tmp/'place', seal=report['seal'])
+        self.assertEqual(len([n for n in tree(self.tmp/'place') if '/failed-' in n]), 1)
+
+    def fail_once(self, folder, home, error='ValueError', reason='no legal decision at tick 30'):
+        """An earlier attempt of every kind stays in the evidence, so the collection knows of it as well."""
+        record = dict(job=archive.read(folder/'summary.json.gz')['job'],
+                      pool=archive.read(home/'protocol.json.gz')['pool'], error=error, reason=reason)
+        archive.write(folder/f'failed-{digest(record)}.json.gz', record)
 
     def test_nothing_damaged_or_forged_is_restored(self):
         def attempt(reason, change, *, seal=None):
@@ -201,8 +228,10 @@ class RecordedTests(unittest.TestCase):
         attempt('registered for something else', resealed(registration=lambda v: dict(v, mode='full')))
         attempt('another study than the index names', resealed(engine=lambda v: dict(v, kernel='2'*64)))
         attempt('different versions', resealed(engine=lambda v: dict(v, revision='2'*40)))
-        attempt('carried file that the index does not list', resealed(carried=lambda v: {
-            k: x for k, x in v.items() if k != tool.SEALED}))
+        attempt("holds or lacks a file against its frozen study: .'carried/", resealed(carried=lambda v: {
+            k: x for k, x in v.items() if k != 'collection/sealed-schedule.json'}))
+        attempt('carried files are missing or damaged', resealed(carried=lambda v: dict(
+            v, **{tool.SEALED: dict(v[tool.SEALED], sha256='3'*64)})))
 
         def fewer(copy):        # a study without its diagnosis is no selected study, whatever the index says
             for path in copy.glob('cell-1.tar*'):
@@ -211,11 +240,118 @@ class RecordedTests(unittest.TestCase):
         attempt('registered for something else', fewer)
         self.refused('needs a new place', tool.restore, self.sent, self.tmp, seal=self.report['seal'])
 
+    def forge(self, copy, i=0, *, stage=None, **changes):
+        """What somebody with these tools can send: any index and any bundle, each sealed properly again."""
+        index = load(copy/tool.INDEX)
+        part = index['parts'][i]
+        if stage is not None:
+            bundle, root = copy/part['file'], self.tmp/'forge'/transfer.ROOT
+            versions = transfer.restore(bundle, root)['versions']
+            for path in (bundle, bundle.with_name(bundle.name+'.manifest.json')):
+                path.unlink()
+            stage(root/part['folder'])
+            made = transfer.pack(root, part['folder'], bundle, versions)
+            part.update(manifest=made['manifest_sha256'], count=made['count'], bytes=made['bytes'])
+            shutil.rmtree(root.parent)
+        for k, change in changes.items():
+            index[k] = change(index[k])
+        (copy/tool.INDEX).unlink()
+        return save(copy/tool.INDEX, index)
+
+    def turned_away(self, reason, *, unpacked=False, sent=None, **forged):
+        """Refused without a trace, also outside the new place, and mostly before the first write."""
+        copy = self.tmp/'a/b/copy'
+        shutil.copytree(sent or self.sent, copy)
+        seal, before = self.forge(copy, **forged), tree(self.tmp)
+        folders = {p for p in self.tmp.rglob('*') if p.is_dir()}
+        with self.subTest(reason), patch.object(transfer, 'restore', side_effect=transfer.restore) as unpack:
+            self.refused(reason, tool.restore, copy, self.tmp/'a/b/new/place', seal=seal)
+            self.assertEqual(unpack.called, unpacked)
+            self.assertEqual(tree(self.tmp), before)
+            self.assertEqual({p for p in self.tmp.rglob('*') if p.is_dir()}, folders)
+        shutil.rmtree(self.tmp/'a')
+
+    def test_no_name_of_a_forged_index_leads_anywhere(self):
+        key = self.home.name[-16:]
+        cell = self.cell.name
+
+        def first(name):
+            return dict(folder=lambda v: name, parts=lambda v: [dict(v[0], folder=name), *v[1:]])
+
+        def second(**changes):
+            return dict(parts=lambda v: [v[0], dict(v[1], **changes)])
+        plain = 'a part without a plain study folder'
+        for name in (f'{self.tmp}/out-{key}', f'../../out-{key}', f'C:\\out-{key}', '..', f'.out-{key}', f'a/b-{key}', '', None):
+            self.turned_away(plain, **first(name))
+            self.turned_away(plain, **second(folder=name))
+        self.turned_away(plain, **second(note='x'))
+        self.turned_away('named twice', **second(folder=self.home.name.upper()[:-16]+key))
+        self.turned_away('not the study of this index', folder=lambda v: cell)
+        self.turned_away('not the study of this index', **first('open-reference-v1-'+'0'*16))
+        self.turned_away('unknown bundle names', **second(file='../study.tar'))
+        self.turned_away('that this sheet does not name', **first('other-'+key))
+        self.turned_away('that this sheet does not name', **second(folder='other-'+cell[-16:]))
+        index = load(self.sent/tool.INDEX)
+        twice = [*index['parts'], dict(index['parts'][1], folder=cell[:-16]+'0'*16)]
+        self.refused('that this sheet does not name', tool._roles, dict(index, parts=twice))
+        self.turned_away('sheet that is not committed', registration=lambda v: dict(v, sheet='0'*64))
+        self.turned_away('do not fit this kind', kind=lambda v: tool.QA)
+        self.turned_away('unknown handoff', code=lambda v: dict(v, commit='main'))
+        for name in ('../../canary', 'reference/test/results.json.gz', 'collection/package/extra'):
+            self.turned_away('not those of such a handoff', carried=lambda v: dict(v, **{name: v[tool.SEALED]}))
+        self.turned_away('not those of such a handoff', carried=lambda v: {k: x for k, x in v.items() if k != tool.SEALED})
+        self.turned_away('cell-1.tar is another part', **second(count=1))
+        self.turned_away('cell-1.tar is another part', **second(folder=cell[:-16]+'0'*16))
+
+        def inner(copy_index):
+            """The manifest beside a bundle names a place of its own, under a correct seal."""
+            path = self.tmp/'a/b/copy/study.tar.manifest.json'
+            body = dict(load(path), folder=f'{self.tmp}/out-{key}')
+            path.unlink()
+            return [dict(copy_index[0], manifest=save(path, body)), *copy_index[1:]]
+        self.turned_away('unknown manifest', parts=inner)
+
+    def test_a_forged_bundle_brings_no_foreign_file_and_no_other_reservation(self):
+        """The canaries are written here. No sealed game exists in this test."""
+        canary = dict(canary='public and made up')
+
+        def add(*names):
+            return lambda home: [archive.write(home/n, canary) for n in names]
+        for name in ('reference/test/results.json.gz', 'reference/held/results.json.gz', 'heads/value/final.json.gz',
+                     'validation/held.json.gz', 'carried/000999.json.gz', 'notes.json.gz', '../champions/ledger/00000000.json.gz',
+                     '../openings/7.json.gz', f'reference/dev/games/{"a"*64}/summary.json.gz',
+                     f'pilot/replayed/{"a"*64}.json.gz', f'reference/calibration/datasets/q/{"a"*64}.json.gz'):
+            for i in (0, 1):
+                self.turned_away('holds or lacks a file against its frozen study', i=i, stage=add(name))
+        self.turned_away('holds or lacks a file', i=1, stage=add('open/registration.json.gz'))
+        for i in (0, 1):
+            for changes in (dict(split='dev'), dict(seed=7), dict(test_owner='0'*64), dict(note='x')):
+                self.turned_away('opening reservation differs', unpacked=True, i=i,
+                                 stage=lambda home: reopen(train_opening(home), **changes))
+        self.turned_away('a shard that no index lists', unpacked=True, stage=add(
+            f'reference/dev/datasets/value/{digest(canary)}.json.gz'))
+        self.turned_away('not proven free of details', unpacked=True, i=1, stage=lambda home: self.fail_once(
+            next((home/'reference/dev/games').iterdir()), home, reason='no space left on /data/run'))
+
+        def other_plan(home):       # openings that the plan does not lead to, in a study named after them
+            path = home/'protocol.json.gz'
+            protocol = archive.read(path)
+            protocol['openings']['train'].reverse()
+            path.unlink()
+            archive.write(path, protocol)
+        self.refused('folder does not match its protocol', self.forge, self.copied(), stage=other_plan)
+        shutil.rmtree(self.tmp/'forge')
+        self.refused('openings differ from the frozen plan', tool._reservations, dict(
+            archive.read(self.home/'protocol.json.gz'), openings={}))
+
+    def copied(self):
+        return Path(shutil.copytree(self.sent, self.tmp/'copy'))
+
     def test_a_rehearsal_reports_and_leaves_the_sources_alone(self):
         got = tool.rehearse(self.home, self.tmp/'try', folder=self.folder, profile=self.profile, engine=self.engine)
         self.assertEqual((got['status'], got['kind'], got['engine_checked']), ('PASSED', tool.FORMAL, True))
         self.assertEqual(set(got['refused']), {'other-seal', 'missing-manifest', 'additional-file', 'truncated-bundle',
-                                               'missing-game'})
+                                               'outside-folder', 'missing-game', 'changed-opening'})
         self.assertEqual(load(self.tmp/'try/report.json'), got)
 
     def test_a_public_qa_study_moves_whole_and_never_fits(self):
@@ -224,6 +360,10 @@ class RecordedTests(unittest.TestCase):
         self.assertTrue(all('qa-study-never-fits' in h['reasons'] and 'pilot-plan-never-fits' in h['reasons']
                             for h in got['heads'].values()))
         self.refused('never fits', tool.export, self.cell, self.tmp/'out', folder=self.qa, heads=['value'])
+        self.turned_away('opening reservation differs', unpacked=True, sent=self.tmp/'try/sent',
+                         stage=lambda home: reopen(train_opening(home), split='dev'))
+        index = load(self.tmp/'try/sent'/tool.INDEX)
+        self.refused('a qa study travels alone', tool._roles, dict(index, parts=index['parts']*2))
         self.assertEqual(tool.check(self.tmp/'try/moved', heads=['value'])['status'], 'HELD')
 
 
@@ -312,6 +452,26 @@ class PlainTests(unittest.TestCase):
         for name in ('reference/test/results.json.gz', 'validation/held.json.gz', 'qualification/results.json.gz',
                      f'reference/dev/games/{key}/.partial-x', 'open/receipt.json.gz', '.env'):
             self.assertFalse(tool.TAKEN.fullmatch(name) or tool.LEFT.fullmatch(name), name)
+
+    def test_a_failure_travels_only_in_plain_words(self):
+        job = dict(seed=1)
+
+        def harmless(reason, error='ValueError', **more):
+            record = dict(dict(job=job, pool='p', error=error, reason=reason), **more)
+            return tool._harmless(record, digest(record), job, 'p')
+        for reason in ('', 'invalid job assignment', "'start'", 'need 3 of 4 games, got 1.5 (or 2)',
+                       'other keys: [1, 2], {3}', 'digest mismatch.', 'at tick -30: no order'):
+            self.assertTrue(harmless(reason), reason)
+        for reason in ('/home/a/x', '/workspace/x', '/data/x', "open('/srv')", 'in /x', '/', 'a/b', '~', '~a', '$HOME', '%TEMP%',
+                       'C:\\x', 'C:/x', 'C:x', '\\\\host\\share', 'a\\b', 'file:x', 'http://x', 'notes.txt', '.env', '..',
+                       'me@host', 'laptop.local', '10.0.0.7', 'host:22', 'fe80::1', 'naïve', '\uff0fdata', 'a\nb', 'x'*513, 3, None):
+            self.assertFalse(harmless(reason), reason)
+        for error in ('OSError', 'FileNotFoundError', 'PermissionError', 'Custom', '/x', None):
+            self.assertFalse(harmless('plain', error), error)
+        self.assertFalse(harmless('plain', host='x'))
+        self.assertFalse(harmless('plain', job=dict(seed=2)))
+        self.assertFalse(harmless('plain', pool='q'))
+        self.assertFalse(tool._harmless(dict(job=job, pool='p', error='ValueError', reason='x'), 'a'*64, job, 'p'))
 
     def test_the_commit_needs_committed_sources(self):
         with patch.object(tool.subprocess, 'check_output', side_effect=['?? tools/new.py\n']):

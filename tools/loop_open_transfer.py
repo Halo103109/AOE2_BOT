@@ -13,7 +13,8 @@ frozen study with its registration, every recorded game and replay proof, every 
 the referee's collection and the rule profile. training.loop.transfer packs and checks each study.
 
 Nothing in a bundle is a permission. The verdict of the sender is kept as a digest to compare with. Restore
-and check judge all files again with the same code and refuse any difference. Admission records stay behind,
+and check judge all files again with the same code and refuse any difference. Before a byte is unpacked, every
+folder and file name has to be one that this very study can have. Admission records stay behind,
 and so do models, later stages and sealed games. A fit needs `tools.loop_open_study fit`, which judges once more.
 
 A study that no committed sheet composes, such as the public QA studies, travels as `qa`. It is
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 from base64 import b64decode, b64encode
+from contextlib import suppress
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
@@ -36,12 +38,15 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 from tempfile import TemporaryDirectory, mkdtemp
+from types import SimpleNamespace
 import zlib
 
-from training.loop import archive, pool, transfer
+from training.loop import archive, engines, games, pool, transfer
 from training.loop.protocol import digest, encode, fingerprint, load, require, save
-from training.loop.study import PILOT
+from training.loop.splits import partition
+from training.loop.study import PILOT, assignments
 from training.open_data import gate, sheet as sheets
 from training.referee_data import collection, joint, package
 
@@ -56,20 +61,28 @@ CARRIED = (SEALED, 'profile/match.rules.json', 'profile/combined.json', *(
     f'collection/{n}' for n in (*sorted(collection.MEMBERS-{'package'}), collection.SEALED_PLAN)),
     *(f'collection/package/{n}' for n in PACKAGE))
 PIECE = 4 << 20
+_PLANNED = {}        # by the digest of the protocol, which decides all of it
 HEX = '[0-9a-f]{64}'
 TAKEN = re.compile(
     rf'(?:protocol|pilot/order|pilot/replayed(?:-forks)?/{HEX}|open/(?:selection|registration)'
     rf'|reference/(?:train|dev|calibration)/(?:schedule|results|counts'
-    rf'|games/{HEX}/(?:summary|recording|evidence|failed-{HEX})|datasets/(?:clone|value|q)/(?:index|{HEX})))\.json\.gz')
+    rf'|games/{HEX}/(?:summary|recording|evidence|failed-{HEX}))'
+    rf'|reference/(?:(?:train|dev)/datasets/(?:clone|value|q)|calibration/datasets/value)/(?:index|{HEX}))\.json\.gz')
 # Made by a fit, or true for one machine only. A later test or sealed stage is not listed and stops the export.
 LEFT = re.compile(r'open/(?:admission-[0-9a-f]{16}\.json\.gz|sealed-schedule\.json)|imitation\.json\.gz|(?:heads|policy)/.+')
 # Reasons that mean missing, damaged or foreign evidence. All others are limits of a head, which only hold that head.
 BROKEN = frozenset((
     'unproved-parents', 'no-collection-proof', 'other-sealed-schedule', 'no-supporting-diagnosis', 'repeated-games',
     'reference', 'collection', 'not-recorded', 'forecast-incomplete', 'forecast-invalid'))
-LOCAL = re.compile(r'(?<![\w.])/(?:home|Users|root|mnt|media|tmp|var|content)/|\b[A-Za-z]:[\\/]|\\\\\w')
+# A failure keeps the text of an exception. No list of folders can prove that such a text names no place of a machine.
+# So only errors of the program itself pass, in plain words: no slash, no file, host or user@host, no drive or port.
+PROGRAM = frozenset((
+    'ArithmeticError', 'AssertionError', 'AttributeError', 'IndexError', 'KeyError', 'LookupError', 'MemoryError',
+    'NotImplementedError', 'OverflowError', 'RecursionError', 'RuntimeError', 'TypeError', 'ValueError', 'ZeroDivisionError'))
+WORDS = re.compile(r"""(?!.*\d\.\d+\.)(?:[A-Za-z0-9 ,;'"()\[\]{}=+<>!?#*_-]|:(?= |$)|\.(?=[ \d'")\]]|$)){0,512}""")
 KEYS = {'schema', 'kind', 'study', 'folder', 'code', 'engine', 'profile', 'registration', 'heads', 'verdict', 'parts',
         'carried'}
+PART = {'file', 'folder', 'manifest', 'count', 'bytes'}
 DAMAGE = (ValueError, OSError, EOFError, KeyError, TypeError, zlib.error)
 
 
@@ -157,7 +170,57 @@ def _registration(home, sheet):
 
 # --- export ---
 
-def _names(home):
+def _reservations(protocol):
+    """{name: record} exactly as Experiment.freeze wrote them, from nothing but the frozen protocol."""
+    plan, study, out = protocol['plan'], digest(protocol), {}
+    require(digest(protocol['openings']) == digest(assignments(plan)), 'openings differ from the frozen plan')
+    for seed in (s for group in protocol['openings'].values() for s in group):
+        split = partition(games.family(seed), plan['salt'])
+        out[f'openings/{seed}.json.gz'] = dict(seed=seed, split=split, test_owner=study if split == 'test' else None)
+    return out
+
+
+def _reserved(base, wanted):
+    """The files say what the protocol says. A reservation moved to another partition would free a holdout."""
+    for name, record in wanted.items():
+        try:
+            found = archive.read(handoff._plain(base, name))
+        except DAMAGE as e:
+            raise ValueError(f'missing or damaged opening reservation: {name}: {e}') from e
+        require(digest(found) == digest(record), f'an opening reservation differs from the frozen study: {name}')
+
+
+def _known(folder, protocol, formal):
+    """All that a study of this protocol can have: its reservations, its games and one proof of each kind per game."""
+    key = digest(protocol)
+    if key not in _PLANNED:         # each name of a game takes a digest of the whole rules
+        frozen = collection.Frozen(protocol)
+        planned = {f'reference/{p["split"]}/games/{p["key"]}': job for p, job in frozen.planned()}
+        _PLANNED[key] = dict(name=frozen.name, openings=_reservations(protocol), games=planned, pool=frozen.pool,
+                             proofs={digest(job) for job in planned.values()})
+    require(folder == _PLANNED[key]['name'], 'folder of another study')
+    return SimpleNamespace(formal=formal, **_PLANNED[key])
+
+
+def _belongs(name, known):
+    if not isinstance(name, str) or not TAKEN.fullmatch(name):
+        return False
+    folder, file = name.rsplit('/', 1) if '/' in name else ('', name)
+    if '/games/' in name:
+        return folder in known.games
+    if name.startswith('pilot/replayed'):
+        return file.removesuffix('.json.gz') in known.proofs
+    return known.formal or folder != 'open'
+
+
+def _harmless(record, key, job, pool):
+    """Whether a failure says nothing but what the frozen plan and plain words of the program say."""
+    return (isinstance(record, dict) and set(record) == {'job', 'pool', 'error', 'reason'} and digest(record) == key
+            and digest(record['job']) == digest(job) and record['pool'] == pool and record['error'] in PROGRAM
+            and isinstance(record['reason'], str) and WORDS.fullmatch(record['reason']) is not None)
+
+
+def _names(home, known):
     """Every file that belongs to the open evidence, or an error naming the first one that is not known."""
     out = []
     for folder, folders, files in os.walk(home):
@@ -166,19 +229,26 @@ def _names(home):
             require(not path.is_symlink(), f'a link inside the study: {path}')
         for name in files:
             found = (Path(folder)/name).relative_to(home).as_posix()
-            if TAKEN.fullmatch(found):
+            if _belongs(found, known):
                 out.append(found)
             else:
-                require(LEFT.fullmatch(found), f'unfinished, foreign or sealed file, nothing was exported: {found}')
-    for name in out:
+                require(LEFT.fullmatch(found), f'unfinished, foreign or sealed file: {found}')
+    listed = {}
+    for name in sorted(out, key=lambda n: not n.endswith('/index.json.gz')):        # each index before its shards
         # Only shards are named after their content. Proofs and failures have other digests as names.
-        key = name.rsplit('/', 1)[-1].removesuffix('.json.gz')
+        folder, key = name.rsplit('/', 1) if '/' in name else ('', name)
+        key = key.removesuffix('.json.gz')
         try:
             record = archive.read(home/name, key if '/datasets/' in name and fingerprint(key) else None)
         except DAMAGE as e:
-            raise ValueError(f'damaged file, nothing was exported: {name}: {e}') from e
-        require(not key.startswith('failed-') or not LOCAL.search(str(record['reason'])),
-                f'a failure record names a path of this machine, nothing was exported: {name}')
+            raise ValueError(f'damaged file: {name}: {e}') from e
+        if key == 'index':
+            listed[folder] = {c['key'] for c in record['chunks']}
+        elif '/datasets/' in name:
+            require(key in listed.get(folder, ()), f'a shard that no index lists: {name}')
+        elif key.startswith('failed-'):
+            require(_harmless(record, key.removeprefix('failed-'), known.games[folder], known.pool),
+                    f'a failure record is not proven free of details of a machine: {name}')
     return sorted(out)
 
 
@@ -198,10 +268,11 @@ def _pieces(folder, files):
     return listed
 
 
-def _pack(home, bundle, versions, files=None):
+def _pack(home, bundle, versions, files=None, *, formal=False):
     """One study with its opening reservations, linked beside the archive and packed by transfer."""
-    protocol = archive.read(home/'protocol.json.gz')
-    names = [f'{home.name}/{n}' for n in _names(home)]+handoff._openings(protocol)
+    known = _known(home.name, archive.read(home/'protocol.json.gz'), formal)
+    _reserved(home.parent, known.openings)
+    names = [f'{home.name}/{n}' for n in _names(home, known)]+sorted(known.openings)
     with TemporaryDirectory(dir=home.parent.parent, prefix='.handoff-') as tmp:
         stage = Path(tmp)/transfer.ROOT
         for name in names:
@@ -267,7 +338,7 @@ def export(study, output, *, folder, profile=None, heads=(), rehearsal=False):
             if profile is not None:
                 files |= {f'profile/{n}': Path(profile).resolve()/n for n in ('match.rules.json', 'combined.json')}
                 _check_profile(protocol, *(files[f'profile/{n}'] for n in ('match.rules.json', 'combined.json')))
-            first, carried = _pack(home, pending/'study.tar', versions, files)
+            first, carried = _pack(home, pending/'study.tar', versions, files, formal=kind == FORMAL)
         parts = [first, *(_pack(h, pending/f'cell-{i}.tar', versions)[0] for i, h in enumerate(homes[1:], 1))]
         index = dict(schema=SCHEMA, kind=kind, study=digest(protocol), folder=home.name, code=code,
                      engine=protocol['plan']['engine'], profile=protocol['profile'],
@@ -275,6 +346,7 @@ def export(study, output, *, folder, profile=None, heads=(), rehearsal=False):
                      parts=parts, carried=carried)
         require(gate._stamp(roots) == before, 'the study changed while it was packed')
         seal = save(pending/INDEX, index)
+        _roles(_index(pending, seal))       # what the other side will ask before it unpacks
         os.rename(pending, output)
     except BaseException:
         shutil.rmtree(pending, ignore_errors=True)
@@ -295,14 +367,77 @@ def _check_profile(protocol, rules, book):
 # --- restore and check ---
 
 def _index(folder, seal):
+    """The index behind the seal. Every name in it becomes a path, so each one is checked before any use."""
     require(fingerprint(seal), 'need the seal that export printed')
+    transfer._plain(Path(folder)/INDEX, stat.S_ISREG)
     index = load(Path(folder)/INDEX, seal)
-    require(set(index) == KEYS and index['schema'] == SCHEMA and index['kind'] in (FORMAL, QA)
-            and set(index['carried']) <= set(CARRIED) and index['parts']
-            and index['parts'][0]['folder'] == index['folder'], 'unknown handoff')
-    names = [p['file'] for p in index['parts']]
-    require(names == ['study.tar', *(f'cell-{i}.tar' for i in range(1, len(names)))], 'unknown bundle names')
+    require(isinstance(index, dict) and set(index) == KEYS and index['schema'] == SCHEMA and index['kind'] in (FORMAL, QA)
+            and isinstance(index['code'], dict) and set(index['code']) == {'commit', *SOURCES}
+            and re.fullmatch('[0-9a-f]{40}', str(index['code']['commit']))
+            and all(fingerprint(index[k]) for k in ('study', 'verdict')), 'unknown handoff')
+    engines.settings(index['engine'])
+    formal, heads, parts = index['kind'] == FORMAL, index['heads'], index['parts']
+    require(isinstance(heads, list) and all(h in handoff.HEADS for h in heads) and heads == sorted(set(heads))
+            and (formal or not heads) and isinstance(index['registration'], dict) == formal
+            and (formal or index['registration'] is None), 'heads or registration do not fit this kind of study')
+    require(isinstance(parts, list) and parts and all(
+        isinstance(p, dict) and set(p) == PART and isinstance(p['folder'], str) and transfer.STUDY.fullmatch(p['folder'])
+        and fingerprint(p['manifest']) and all(type(p[k]) is int and p[k] > 0 for k in ('count', 'bytes')) for p in parts),
+        'a part without a plain study folder')
+    require(len({p['folder'].lower() for p in parts}) == len(parts), 'one study folder named twice')
+    require(index['folder'] == parts[0]['folder'] and index['folder'][-16:] == index['study'][:16],
+            'the first part is not the study of this index')
+    require([p['file'] for p in parts] == ['study.tar', *(f'cell-{i}.tar' for i in range(1, len(parts)))],
+            'unknown bundle names')
+    carried = index['carried']
+    require(isinstance(carried, dict) and all(
+        isinstance(v, dict) and set(v) == {'size', 'sha256'} and type(v['size']) is int and v['size'] > 0
+        and fingerprint(v['sha256']) for v in carried.values()), 'invalid list of carried files')
+    profile = {n for n in CARRIED if n.startswith('profile/')}
+    need = {n for n in CARRIED if n.startswith('collection/')}-{f'collection/{collection.SEALED_PLAN}'} | (
+        {SEALED, *profile} if formal else profile & set(carried) and profile)
+    require(need <= set(carried) <= need | {f'collection/{collection.SEALED_PLAN}'},
+            'the carried files are not those of such a handoff')
     return index
+
+
+def _roles(index):
+    """The first folder has to be the study of the named sheet and each other one a different cell of it, in order."""
+    names = [p['folder'][:-17] for p in index['parts']]
+    if index['kind'] == QA:
+        require(len(names) == 1, 'a qa study travels alone')
+        return
+    found = [s for p in sorted(sheets.FOLDER.glob('open-study-*.json')) for s in [sheets.load(p)]
+             if digest(s) == index['registration'].get('sheet')]
+    require(found, 'registered for a sheet that is not committed here')
+    cells = [c['name'] for c in found[0]['matrix']['cells']]
+    require(names[0] == found[0]['formal']['name'] and names[1:] == [c for c in cells if c in names[1:]],
+            'a study folder that this sheet does not name')
+
+
+def _inspect(folder, index, versions):
+    """Read all bundles without writing. Each may hold only what its own frozen protocol accounts for."""
+    taken = set()
+    for i, part in enumerate(index['parts']):
+        bundle, name = folder/part['file'], part['folder']
+        for path in (bundle, transfer._manifest_path(bundle)):
+            transfer._plain(path, stat.S_ISREG)
+        m, _ = transfer._load(bundle, part['manifest'], versions)
+        require(m['versions'] == dict(versions, torch='none') and all(m[k] == part[k] for k in ('folder', 'count', 'bytes'))
+                and m['study'][:16] == name[-16:] and (i or m['study'] == index['study']), f'{part["file"]} is another part')
+        transfer._scan(bundle, m, records=False)
+        with tarfile.open(bundle, mode='r:') as tar:
+            known = _known(name, archive.read(tar.extractfile(f'{name}/protocol.json.gz')), index['kind'] == FORMAL and not i)
+        pieces = 0 if i else sum(-(-v['size']//PIECE) for v in index['carried'].values())
+        carried = {f'carried/{n:06}.json.gz' for n in range(pieces)}
+        names = {f['path'] for f in m['files']}
+        openings = {n for n in names if n.startswith('openings/')}
+        own = {n.removeprefix(name+'/') for n in names-openings}
+        strange = sorted(openings ^ set(known.openings))+sorted(carried-own)+sorted(
+            n for n in own-carried if not _belongs(n, known))
+        require(not strange, f'{part["file"]} holds or lacks a file against its frozen study: {strange[:1]}')
+        require(taken.isdisjoint(openings), 'two studies claim one opening')
+        taken |= openings
 
 
 def _unpack(source, target, listed):
@@ -310,6 +445,7 @@ def _unpack(source, target, listed):
     done, last = {}, None
     for path in sorted(source.iterdir()):
         piece = archive.read(path)
+        require(isinstance(piece, dict) and set(piece) == {'path', 'data'}, 'not a piece of a carried file')
         name = piece['path']
         require(name in listed and name in CARRIED, 'a carried file that the index does not list')
         require(name not in done or name == last, 'pieces out of order')
@@ -339,6 +475,12 @@ def _compare(place, index):
     require((kind, digest(protocol), protocol['plan']['engine'], protocol['profile'])
             == tuple(index[k] for k in ('kind', 'study', 'engine', 'profile')), 'another study than the index names')
     require((sheet and _registration(home, sheet)) == index['registration'], 'registered for something else')
+    wanted = {}
+    for part in index['parts']:
+        wanted |= _reservations(archive.read(home.parent/part['folder']/'protocol.json.gz'))
+    require({f'openings/{p.name}' for p in (home.parent/'openings').iterdir()} == set(wanted),
+            'missing or additional opening reservations')
+    _reserved(home.parent, wanted)
     found = judge(home, place/'collection')
     _complete(found)
     require(digest(found) == index['verdict'], 'the evidence here leads to another verdict than at the sender')
@@ -353,11 +495,16 @@ def restore(folder, place, *, seal):
     names = {n for p in index['parts'] for n in (p['file'], p['file']+'.manifest.json')} | {INDEX}
     require({p.name for p in folder.iterdir()} == names, 'missing or additional files beside the index')
     _same_code(index)
-    place.parent.mkdir(parents=True, exist_ok=True)
-    _room(place.parent, sum(p.stat().st_size for p in folder.iterdir()))
+    _roles(index)
     versions = dict(bot=index['code']['commit'], sim=index['engine']['revision'], kind=index['kind'])
-    pending = Path(mkdtemp(dir=place.parent, prefix='.restore-open-'))
+    _inspect(folder, index, versions)
+    # Nothing was written so far. From here on every write is below pending.
+    created = [p for p in place.parents if not p.exists()]
+    pending = None
     try:
+        place.parent.mkdir(parents=True, exist_ok=True)
+        _room(place.parent, sum(p.stat().st_size for p in folder.iterdir()))
+        pending = Path(mkdtemp(dir=place.parent, prefix='.restore-open-'))
         home, target = _places(pending, index)
         for i, part in enumerate(index['parts']):
             root = home.parent if i == 0 else pending/f'part-{i}'/transfer.ROOT
@@ -370,12 +517,19 @@ def restore(folder, place, *, seal):
                     os.rename(path, home.parent/'openings'/path.name)
                 shutil.rmtree(root.parent)
         _unpack(home/'carried', target, index['carried'])
+        for i, part in enumerate(index['parts']):
+            path = home.parent/part['folder']
+            _names(path, _known(path.name, archive.read(path/'protocol.json.gz'), index['kind'] == FORMAL and not i))
         found = _compare(pending, index)
-        shutil.copyfile(folder/INDEX, pending/INDEX)
+        require(save(pending/INDEX, index) == seal, 'the index changed while restoring')
         require(not os.path.lexists(place), 'the place appeared while restoring')
         os.rename(pending, place)
     except BaseException:
-        shutil.rmtree(pending, ignore_errors=True)
+        if pending is not None:
+            shutil.rmtree(pending, ignore_errors=True)
+        for path in created:        # deepest first, and only while empty
+            with suppress(OSError):
+                path.rmdir()
         raise
     return dict(_summary(index, found), status='restored', place=str(place))
 
@@ -392,6 +546,7 @@ def check(place, engine=None, *, heads=()):
     place = Path(place).resolve()
     index = _index(place, json.loads((place/INDEX).read_bytes())['sha256'])
     _same_code(index)
+    _roles(index)
     found, (home, _) = _compare(place, index), _places(place, index)
     heads, plan = list(heads) or index['heads'], archive.read(home/'protocol.json.gz')['plan']
     if engine is not None:
@@ -420,13 +575,12 @@ def _refusals(sent, place, index, seal):
         copy.mkdir(parents=True)
         for path in sent.iterdir():
             os.link(path, copy/path.name)
-        change(copy)
+        key = change(copy) or key
         try:
             restore(copy, tries/'place', seal=key)
         except DAMAGE as e:
             out[name] = str(e)[:200]
-        require(name in out and not any(p.name.startswith('.restore') or p.name == 'place' for p in tries.iterdir()),
-                f'not refused cleanly: {name}')
+        require(name in out and {p.name for p in tries.iterdir()} == set(out), f'not refused cleanly: {name}')
 
     def cut(folder):
         (folder/small).unlink()
@@ -434,20 +588,32 @@ def _refusals(sent, place, index, seal):
         os.truncate(folder/small, (sent/small).stat().st_size//2)
     attempt('other-seal', key='0'*64)
     attempt('missing-manifest', lambda f: (f/(small+'.manifest.json')).unlink())
-    attempt('additional-file', lambda f: (f/'receipt.json').write_text('{"admitted": true}'))
+    attempt('additional-file', lambda f: (f/'receipt.json').write_text('{"admitted": true}') and None)
+
+    def outside(folder):
+        """The forger seals the index again, so only the name itself can be refused."""
+        name = '../../outside-'+index['study'][:16]
+        (folder/INDEX).unlink()
+        return save(folder/INDEX, dict(index, folder=name, parts=[dict(index['parts'][0], folder=name), *index['parts'][1:]]))
+    attempt('outside-folder', outside)
     attempt('truncated-bundle', cut)
     shutil.rmtree(tries)
     home, _ = _places(place, index)
-    game = next((home/'reference'/'dev'/'games').iterdir())
-    kept = place.with_name('kept-game')
-    os.rename(game, kept)
-    try:
-        check(place)
-    except DAMAGE as e:
-        out['missing-game'] = str(e)[:200]
-    finally:
-        os.rename(kept, game)
-    require('missing-game' in out, 'a missing game was not noticed')
+    seed = archive.read(home/'protocol.json.gz')['openings']['train'][0]
+    opening = home.parent/'openings'/f'{seed}.json.gz'
+    kept = place.with_name('kept')
+    for name, path, other in (('missing-game', next((home/'reference'/'dev'/'games').iterdir()), None),
+                              ('changed-opening', opening, dict(archive.read(opening), split='dev'))):
+        os.rename(path, kept)
+        try:
+            if other is not None:
+                archive.write(path, other)
+            check(place)
+        except DAMAGE as e:
+            out[name] = str(e)[:200]
+        finally:
+            os.replace(kept, path)
+        require(name in out, f'not noticed: {name}')
     return out
 
 

@@ -83,16 +83,18 @@ class NotebookTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name)
         self.cells = [''.join(c['source']) for c in json.loads(NOTEBOOK.read_bytes())['cells'] if c['cell_type'] == 'code']
-        self.body = dict(kind='open-formal', folder='open-reference-v1-'+'a'*16, study='a'*64, heads=['value'],
-                         code=dict(commit='b'*40), engine=dict(revision='c'*40))
+        self.body = dict(schema='ab.loop.open-transfer.v1', kind='open-formal', folder='open-reference-v1-'+'a'*16,
+                         study='a'*64, heads=['value'], code=dict(commit='b'*40), engine=dict(revision='c'*40),
+                         profile=dict(source='explicit', note='规则 é', scale=[.1, 1e-17, -0.]), registration=dict(name='x'),
+                         verdict='d'*64, parts=[], carried={})
 
-    def upload(self):
-        (self.base/'sent').mkdir()
-        (self.base/'sent/handoff.json').write_bytes(encode(sealed(self.body)))
+    def upload(self, record=None):
+        (self.base/'sent').mkdir(exist_ok=True)
+        (self.base/'sent/handoff.json').write_bytes(encode(record or sealed(self.body)))
         return digest(self.body)
 
     def run_all(self, *, status='READY', start=True, **settings):
-        asked = []
+        asked = self.asked = []
 
         def run(command, **kwargs):
             asked.append([str(c) for c in command])
@@ -100,7 +102,7 @@ class NotebookTests(unittest.TestCase):
             return NS(returncode=0 if status == 'READY' else 3, stdout=json.dumps(out))
         ctx, typed = dict(TYPED=settings), 'SAVE = FINISHED = None'
         self.assertEqual(self.cells[0].count(typed), 1)
-        with patch('subprocess.run', run), patch('subprocess.check_output', side_effect=['b'*40, 'c'*40]), \
+        with patch('subprocess.run', run), patch('subprocess.check_output', side_effect=['b'*40, 'c'*40]) as self.read, \
                 redirect_stdout(io.StringIO()):
             for cell in self.cells:     # settings are what a person types into the first cell
                 cell = cell.replace("Path('/content')", f'Path({str(self.base)!r})').replace(
@@ -114,6 +116,41 @@ class NotebookTests(unittest.TestCase):
         self.upload()
         with self.assertRaisesRegex(AssertionError, 'seal'):      # an uploaded index is never trusted without its seal
             self.run_all()
+
+    def test_no_command_runs_before_the_index_is_proven(self):
+        """The seal is recomputed over the whole body here, so an edited commit never reaches git."""
+        seal = self.upload()
+        changed = dict(self.body, code=dict(commit='e'*40))
+
+        def attempt(reason, record, key):
+            self.upload(record)
+            with self.subTest(reason), self.assertRaisesRegex(AssertionError, reason):
+                self.run_all(SEAL=key, GET_CODE=True, HARDWARE=True, RESTORE=True, CHECK=True)
+            self.assertEqual(self.asked, [])
+            self.read.assert_not_called()
+            self.assertEqual([p.name for p in self.base.iterdir()], ['sent'])
+        attempt('seal', dict(body=changed, sha256=seal), seal)          # the old seal over an edited body
+        attempt('seal', sealed(changed), seal)
+        attempt('seal', dict(body=changed, sha256=seal), digest(changed))
+        attempt('seal', sealed(self.body), '')
+        attempt('不是交接索引', dict(sealed(self.body), note='x'), seal)
+        for key in self.body:
+            attempt('缺字段或版本不符', sealed({k: v for k, v in self.body.items() if k != key}),
+                    digest({k: v for k, v in self.body.items() if k != key}))
+        # Properly sealed, but not an index that names two whole commits and its own study.
+        for reason, changes in (('版本不符', dict(schema='ab.loop.open-transfer.v2')), ('版本不符', dict(kind='heads-in')),
+                                ('版本不符', dict(note='x')), ('完整提交号', dict(code=dict(commit='b'*7))),
+                                ('完整提交号', dict(code=dict(commit='main'))), ('完整提交号', dict(code={})),
+                                ('完整提交号', dict(code=dict(commit='--upload-pack=x'))), ('完整提交号', dict(code='b'*40)),
+                                ('完整提交号', dict(code=dict(commit='b'*40+'\n'))), ('完整提交号', dict(engine=dict(revision='C'*40))),
+                                ('完整提交号', dict(engine=dict(kernel='c'*64))), ('研究编号不符', dict(study='f'*64)),
+                                ('研究编号不符', dict(study='a'*16)), ('研究编号不符', dict(folder='../x-'+'a'*16)),
+                                ('研究编号不符', dict(folder='/x-'+'a'*16))):
+            body = dict(self.body, **changes)
+            attempt(reason, sealed(body), digest(body))
+        self.upload()
+        self.assertEqual(self.run_all(SEAL=seal, GET_CODE=True)[1].split()[-1], 'b'*40)
+        self.assertEqual(self.asked[3][-1], 'c'*40)
 
     def test_each_stage_has_a_switch_and_only_the_last_one_fits(self):
         seal = self.upload()
