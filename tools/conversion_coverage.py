@@ -481,7 +481,7 @@ def build(cache, rules_doc, lookup, *, options=None, audit=None, objects=None, p
     require(lookup["rules_sha256"] in (rules.fingerprint, base.checksum(rules_doc)), "lookup belongs to other rules")
     require(audit is None or audit["build"] == cache["build"] and audit["source_sha256"] == base.checksum(cache),
             "mechanism audit belongs to another source")
-    require(objects is None or objects["schema"] == "ab.census.v1" and objects["build"] == cache["build"]
+    require(objects is None or objects["schema"] == release.intake.CENSUS and objects["build"] == cache["build"]
             and objects["civs"] == sorted(int(k) for k in cache["civs"])
             and cache["units"].keys() <= objects["objects"].keys(), "census belongs to another source")
     check = integrity(cache, rules, lookup)
@@ -616,8 +616,8 @@ def _json(path):
 
 def joint(folder):
     """Read a Studio profile (live-v1). Its receipt values stay with the exporter."""
-    return dict(rules=_json(folder / "rules.json"), lookup=_json(folder / "lookup.json"),
-                options=_json(folder / "openings.json"))
+    return {part: release.unqualified(_json(folder / name), name)
+            for part, name in dict(rules="rules.json", lookup="lookup.json", options="openings.json").items()}
 
 
 def audited(cache, files, reference, combat=True):

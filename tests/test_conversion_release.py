@@ -11,6 +11,7 @@ from sim import Rules
 from sim.civilizations import derive
 from tests import conversion_stub as stub
 from tests import intake_stub
+from tools import conversion_intake as intake
 from tools import conversion_release as release
 from tools import sim_data as data
 
@@ -177,6 +178,13 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(rows["0"]["variants"], {})
         self.assertEqual(doc["scope"], dict(slots={"0": 4, "1": 4, "2": 4}, empty=[3], populated=3, other_civs=[3]))
         self.assertEqual(release.census_problems(doc, {0, 1, 3}), [])
+        # A shorter civilization is what the installation holds. It opens the denominator, without a contradiction.
+        rules = dict(units={"1": {}, "2": {}}, civs={"1": {}, "2": {}})
+        raw.civs[2].units = other[:2]
+        short = release.census(raw, 5, [1, 2])
+        for census, problems in ((doc, []), (short, ["civilization_slots_differ"])):
+            self.assertEqual(intake.census_conflicts(5, rules, census), [])
+            self.assertEqual(release.census_problems(census), problems)
 
     def test_an_incomplete_census_is_recognized(self):
         good = stub.census(stub.cache()[0])

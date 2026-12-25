@@ -529,6 +529,9 @@ class CommandTests(Case):
                 (folder / name).write_bytes(data.encode(value))
             studio = self.run_main(*args, "--studio", str(folder))
             self.assertEqual(studio["kinds"], summary["kinds"])
+            lookup = dict(self.files["extended.lookup.json"], calibrated=True)
+            (folder / "lookup.json").write_bytes(data.encode(lookup))
+            self.assertRaisesRegex(ValueError, "lookup.json must state calibrated=false", coverage.joint, folder)
             self.assertEqual({p.name for p in (root / str(stub.BUILD)).iterdir()},
                              {"source", "converted", "coverage-extended", "coverage-catalog", "coverage-studio"})
             with contextlib.redirect_stderr(io.StringIO()):

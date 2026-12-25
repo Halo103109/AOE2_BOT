@@ -35,6 +35,7 @@ SOURCE, CONVERTED = "ab.release.source.v1", "ab.release.converted.v1"
 DIAGNOSTIC = "ab.release.diagnostic.v1"      # a separate folder, never read as a conversion
 ADMITTED = ("pinned", "strict")
 MANIFEST = "release.json"
+FLAGS = ("training_eligible", "calibrated")      # nothing in this repository can set either of them yet
 # Storage types of a carried resource. Worker tasks read food as 0 (herd), 15 (hunt), 16 and 17 (fish).
 STORES = dict(food={0, 15, 16, 17}, wood={1}, stone={2}, gold={3})
 CHECKS = {"unit", "tech", "object", "access", "removed", "civilization"}
@@ -115,19 +116,31 @@ def install(folder, files, meta):
     return folder
 
 
+def unqualified(doc, name, required=False):
+    """Refuse a document that claims a qualification. Its own flag is a statement, never evidence."""
+    for flag in FLAGS if isinstance(doc, dict) else ():
+        require(doc.get(flag, None if required else False) is False,
+                f"{name} must state {flag}=false, found {doc.get(flag)!r}. No conversion is qualified yet")
+    return doc
+
+
 def load(folder, build, schema):
-    """Every file must match the manifest, and the manifest must name the requested build."""
+    """Every file must match the manifest, and the manifest must name the requested build.
+
+    A conversion states both flags of ``FLAGS`` as false. No other document may claim one either.
+    """
     require((folder / MANIFEST).is_file(), f"no {folder.name} data for Build {build}. Run conversion_coverage local "
             "with an authorised installation first, see docs/conversion-coverage.md")
     meta = parse((folder / MANIFEST).read_bytes())
     require(meta.get("schema") == schema, f"{folder.name} is not a {schema} folder")
-    require(meta["build"] == build, f"requested Build {build}, folder holds Build {meta['build']}")
+    require(intake.same(meta["build"], build), f"requested Build {build}, folder holds Build {meta['build']}")
+    unqualified(meta, f"{folder.name}/{MANIFEST}", schema in (CONVERTED, DIAGNOSTIC))
     require({p.name for p in folder.iterdir()} == {MANIFEST, *meta["files"]}, "missing or unlisted release file")
     files = {}
     for name, expected in meta["files"].items():
         raw = (folder / name).read_bytes()
         require(signature(raw) == expected, f"{name} changed after publication")
-        files[name] = parse(raw)
+        files[name] = unqualified(parse(raw), f"{folder.name}/{name}")
     return files, meta
 
 
@@ -213,7 +226,7 @@ def census(raw, build, base_civs, labels=None):
             sites=sorted({site for row in read.values() for site in row["sites"]}),
             civ_sites={str(i): row["sites"] for i, row in read.items() if row["sites"]},
             gaia_sites=gaia["sites"] if gaia else [], variants=variants)
-    return dict(schema="ab.census.v1", build=build, civs=sorted(base_civs), objects=rows, scope=dict(
+    return dict(schema=intake.CENSUS, build=build, civs=sorted(base_civs), objects=rows, scope=dict(
         slots={str(i): len(v) for i, v in slots.items()}, empty=empty, populated=len(rows),
         other_civs=[i for i in range(1, len(raw.civs)) if i not in base_civs]))
 
@@ -269,7 +282,7 @@ def _ingest(game, build, wheel, root, doc):
     table = None if pinned else intake.table((game / data.LINES).read_bytes())
     require(data.inventory(game) == observed, "installation changed while reading")
     pin = pinned[0] if pinned else dict(
-        build=build, build_source="title screen, entered by the operator", dat_version=raw.version,
+        build=build, build_source=intake.ENTERED, dat_version=raw.version,
         parser=dict(wheel=data.WHEEL, sha256=data.WHEEL_HASH), inventory=observed)
     cache = data.extract(game, raw, pin)
     audit = data.checked(cache, *pinned) if pinned else data.audit(cache, pin)
@@ -288,12 +301,17 @@ def _ingest(game, build, wheel, root, doc):
 def standing(build, files, meta, doc=None):
     """What a loaded source folder may be used for: (status, reasons). Nothing is written.
 
-    pinned: equals the locked baseline of its Build. strict: its receipt proves the strict reading.
+    pinned: rules and audit equal the locked baseline of its Build. Its census only has to agree with
+    those rules, because no digest of a real 188329 census was ever published.
+    strict: its receipt proves the strict reading.
     legacy: older than such receipts, for diagnosis only. invalid: claims more than it can prove.
     None of them makes a source calibrated or eligible for training.
     """
     doc = doc or registry()
-    pinned = binding(build, doc)
+    pinned, official = binding(build, doc), meta.get("official", False)
+    # False stays valid, because a Build may be registered after it was read.
+    if type(official) is not bool or official and str(build) not in doc["releases"]:
+        return "invalid", ["not_a_registered_release"]
     if pinned or meta.get("pinned"):
         if not pinned or meta.get("pinned") is not True or files.get("pin.json") != pinned[0]:
             return "invalid", ["not_the_pinned_source"]
@@ -301,8 +319,15 @@ def standing(build, files, meta, doc=None):
             data.checked(files["rules.json"], *pinned)
         except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
             return "invalid", [f"not_the_pinned_rules: {exc}"]
-        return "pinned", []
+        try:
+            reasons = [] if intake.same(files["audit.json"], pinned[1]) else ["not_the_pinned_audit"]
+            reasons += intake.census_conflicts(build, files["rules.json"], files["census.json"])
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+            reasons = [f"unreadable: {type(exc).__name__}: {exc}"]
+        return "invalid" if reasons else "pinned", reasons
     reasons = intake.problems(build, files)
+    if not reasons and (meta.get("intake") != intake.SCHEMA or meta.get("pinned") is not False):
+        reasons.append("manifest_differs")
     known = [pin for pin, _ in filter(None, (binding(int(b), doc) for b in doc["releases"]))]
     if files.get("pin.json", {}).get("inventory") in [pin["inventory"] for pin in known]:
         reasons.append("inputs_of_a_pinned_build")
@@ -477,7 +502,8 @@ def converted(build, *, root=None, diagnostic=False):
     record = stamp(build, root, source, origin)
     require(diagnostic or record["status"] != "invalid", f"the source of Build {build} is invalid: {record['reasons']}")
     bound = diagnostic or record["status"] == "strict"
-    require(meta.get("intake") == (record if bound else None), "this conversion is not bound to its source folder")
+    require(intake.same(meta.get("intake"), record if bound else None),
+            "this conversion is not bound to its source folder")
     require(meta["source_sha256"] == base.checksum(source["rules.json"]), "this conversion belongs to other rules")
     return source, files, meta, record
 
@@ -640,8 +666,12 @@ def main(argv=None):
         else:
             files, meta = load(home(args.build, args.root) / "source", args.build, SOURCE)
             if args.action == "status":
-                report = dict(stamp(args.build, args.root, files, meta), build=args.build, build_verified=False,
-                              behavior="not_assessed", calibrated=False, training_eligible=False)
+                record = stamp(args.build, args.root, files, meta)
+                report = dict(record, build=args.build, build_verified=False, behavior="not_assessed",
+                              calibrated=False, training_eligible=False,
+                              official=str(args.build) in registry()["releases"],        # not what the folder says
+                              census=dict(bound_by="receipt" if record["status"] == "strict" else None,
+                                          open=census_problems(files["census.json"]) if record["admitted"] else None))
             elif args.action == "notes":
                 rows = compare_notes(files["rules.json"], files["census.json"])
                 report = dict(build=args.build, **note_counts(rows), rows=rows)

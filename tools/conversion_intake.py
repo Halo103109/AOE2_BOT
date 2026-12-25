@@ -2,24 +2,39 @@
 
 The receipt is recomputed from the stored files, not trusted. It protects against missing, mixed
 up, outdated and edited files. It is not a signature: whoever rewrites a whole folder consistently
-is not detected. It says nothing about behaviour, training or which Build the game really is.
+is not detected. Fields whose meaning is fixed here are checked against that meaning, because an
+editor can renew a digest. None of this says anything about behaviour, training or the real Build.
 """
 from __future__ import annotations
 
 from hashlib import sha256
 import json
+import re
 
 from tools import dat_strict
 from tools import sim_data as data
 
 SCHEMA, RECEIPT, TABLE = "ab.release.intake.v2", "intake.json", "unitlines.json"
+CENSUS = "ab.census.v1"
+ENTERED = "title screen, entered by the operator"
+INVENTORY = {"exe_version", "steam_build", "files", "tree_count", "trees_sha256"}
 OUTPUTS = ("pin.json", "rules.json", "audit.json", "census.json", TABLE)
 READING = {"schema", "dat_version", "parser_sha256", "file_sha256", "file_bytes", "content_bytes", "rewritten_pointers",
            "operations", "attributes", "unknown_operations", "states", "admission"}
+VERSION_BYTES, POINTER_BYTES = 8, 4       # the least that a content holds, and the size of one slot pointer
 
 
 def digest(doc):
     return sha256(data.encode(doc)).hexdigest()
+
+
+def same(a, b):
+    """Equal as stored JSON. A plain comparison takes true for 1, and 1.0 as well."""
+    return data.encode(a) == data.encode(b)
+
+
+def _count(value, low, high=None):
+    return type(value) is int and low <= value and (high is None or value <= high)
 
 
 def table(raw):
@@ -65,11 +80,56 @@ def problems(build, files):
     found = []
     try:
         for name, fine in _checks(build, files, receipt):
-            if not fine:
+            if not fine and name not in found:
                 found.append(name)
     except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
         found.append(f"unreadable: {type(exc).__name__}: {exc}")
     return found
+
+
+def census_conflicts(build, rules, census):
+    """Where an object census contradicts these rules or itself. This program never writes such a census.
+
+    What a real installation may contain is no conflict: civilizations with unequal slot counts,
+    references to objects that nobody lists, or a first census that did not record its scope.
+    conversion_release.census_problems reports those as an incomplete denominator.
+    """
+    civs, rows, scope = census["civs"], census["objects"], census.get("scope")
+    found = [name for name, wrong in (
+        ("another_census_format", census["schema"] != CENSUS),
+        ("another_build", not same(census["build"], build)),
+        ("census_differs", not same(civs, sorted(int(k) for k in rules["civs"]))),
+        ("census_object_differs", not all(_placed(key, row, civs) for key, row in rows.items()))) if wrong]
+    if not found and scope is not None:      # the scope only means something for the right objects and civilizations
+        found = _scope_conflicts(rules, civs, rows, scope)
+    if rules["units"].keys() - rows.keys():
+        found.append("census_misses_converted_objects")
+    return found
+
+
+def _scope_conflicts(rules, civs, rows, scope):
+    slots, empty, other = scope["slots"], scope["empty"], scope["other_civs"]
+    if (slots.keys() != {str(c) for c in (0, *civs)} or not all(_count(v, 0) for v in slots.values())
+            or not all(_count(c, 1) for c in other) or other != sorted(set(other) - set(civs))):
+        return ["census_scope_differs"]
+    found, listed, size = [], {int(key) for key in rows}, max(slots.values())
+    # Together, the listed objects and the empty slots fill the longest civilization exactly once.
+    if (not all(_count(uid, 0, size - 1) for uid in (*listed, *empty)) or empty != sorted(set(empty) - listed)
+            or len(listed) + len(empty) != size or not same(scope["populated"], len(listed))):
+        found.append("object_census_truncated")
+    if (any(int(key) >= slots[str(c)] for key, row in rows.items() for c in row["civs"] or [0])
+            or any(int(key) >= slots["0"] for key in rules["units"])):       # the rules were read from Gaia
+        found.append("census_object_outside_its_slots")
+    return found
+
+
+def _placed(key, row, civs):
+    """Whether a census row carries its own ID and only names civilizations that have the object."""
+    held = row.get("civs", civs)            # the first census did not list them
+    named = {*row["start_civs"], *(int(c) for c in row.get("civ_sites", {}))}
+    named |= {c for values in row.get("variants", {}).values() for _, users in values for c in users if c != 0}
+    return (type(row["id"]) is int and row["id"] >= 0 and str(row["id"]) == key
+            and same(held, [c for c in civs if c in held]) and named <= set(held))
 
 
 def _checks(build, files, receipt):
@@ -77,7 +137,9 @@ def _checks(build, files, receipt):
     inputs, parser = pin["inventory"]["files"], dict(wheel=data.WHEEL, sha256=data.WHEEL_HASH)
     commands = [(c[0], c[3]) for rows in rules["effects"].values() for c in rows]
     lines, kept = _lines(files)
-    yield "another_build", {doc["build"] for doc in (receipt, pin, rules, census)} == {build}
+    yield "another_build", all(same(doc["build"], build) for doc in (receipt, pin, rules))
+    for name in census_conflicts(build, rules, census):
+        yield name, False
     yield "another_parser", (pin["parser"] == receipt["sources"]["parser"] == parser
                              and reading["parser_sha256"] == data.WHEEL_HASH)
     versions = {doc["dat_version"] for doc in (pin, rules, reading, receipt["sources"])}
@@ -87,15 +149,27 @@ def _checks(build, files, receipt):
     yield "another_input", (inputs.keys() == set(data.INPUTS) and reading["file_sha256"] == inputs[data.RULES]
                             and lines["file_sha256"] == inputs[data.LINES]
                             and digest(pin) == rules["input_sha256"] == receipt["sources"]["input_sha256"])
-    yield "incomplete_reading", (reading.keys() == READING and {**reading, **dat_strict.usage(commands)} == reading
-                                 and all(type(reading[k]) is int and reading[k] > 0
-                                         for k in ("file_bytes", "content_bytes"))
+    yield "another_source_record", (
+        pin.keys() == {"build", "build_source", "dat_version", "parser", "inventory"} and pin["build_source"] == ENTERED
+        and pin["inventory"].keys() == INVENTORY
+        and all(re.fullmatch("[0-9a-f]{64}", v) for v in (*inputs.values(), pin["inventory"]["trees_sha256"])))
+    yield "another_line_table", same(files[TABLE], dict(path=data.LINES, text=files[TABLE]["text"]))
+    yield "another_receipt_format", (receipt.keys() == {"schema", "build", "dat", "lines", "sources", "binding"}
+                                     and receipt["sources"].keys() == {"dat_version", "parser", "input_sha256"}
+                                     and reading.get("schema") == dat_strict.SCHEMA)
+    yield "incomplete_reading", (reading.keys() == READING and same({**reading, **dat_strict.usage(commands)}, reading)
                                  and reading["rewritten_pointers"].keys() == set(dat_strict.POINTER_SLOTS))
+    size, pointers = reading.get("content_bytes"), reading["rewritten_pointers"].values()
+    sized = _count(size, VERSION_BYTES, dat_strict.MAX_CONTENT)
+    yield "impossible_size", sized and _count(reading.get("file_bytes"), 1, dat_strict.MAX_STREAM)
+    # Every rewritten pointer takes its own place in the content, behind the version.
+    room = ((size if sized else dat_strict.MAX_CONTENT) - VERSION_BYTES) // POINTER_BYTES
+    yield "impossible_pointer_count", all(_count(n, 0, room) for n in pointers) and sum(pointers) <= room
     # The exception for the pinned file belongs to its own Build, so it admits nothing here.
     yield "not_admitted", (not dat_strict.usage(commands)["unknown_operations"] and not reading["unknown_operations"]
-                           and {**reading, **data.admission(reading)} == reading)
-    yield "lines_differ", not lines["problems"] and lines == receipt["lines"] and kept == rules["lines"]
-    yield "census_differs", census["civs"] == sorted(int(k) for k in rules["civs"])
+                           and same({**reading, **data.admission(reading)}, reading))
+    yield "lines_differ", (not lines["problems"] and same(lines, receipt["lines"])
+                           and same(kept, rules["lines"]))
     yield "content_changed", receipt["binding"] == _binding(files, receipt)
     yield "audit_differs", digest(data.audit(rules, pin)) == digest(files["audit.json"])      # may raise, so it is last
 

@@ -14,6 +14,7 @@ import zlib
 
 # Protective limits against damaged or hostile input. They are not measured properties of the game.
 MAX_STREAM, MAX_CONTENT = 128 << 20, 512 << 20
+SCHEMA = "ab.dat.intake.v1"        # of the receipt that read() returns
 MARKER = 0x0A60                  # starts every counted string
 # The one known rewrite of genieutils-py 0.1.2: a non-zero slot pointer only means "present" and is
 # written back as 1. It applies to these two record types. Any other difference is an error.
@@ -216,6 +217,6 @@ def read(raw, module, formats, parser):
     check_order(version, module.Version)
     dat, changed = decode(content, module)
     return dat, dict(
-        schema="ab.dat.intake.v1", dat_version=dat.version, parser_sha256=parser, file_sha256=sha256(raw).hexdigest(),
+        schema=SCHEMA, dat_version=dat.version, parser_sha256=parser, file_sha256=sha256(raw).hexdigest(),
         file_bytes=len(raw), content_bytes=len(content), rewritten_pointers=changed,
         **usage([(c.type, c.c) for effect in dat.effects for c in effect.effect_commands]))

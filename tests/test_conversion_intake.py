@@ -5,19 +5,92 @@ from hashlib import sha256
 import io
 import json
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Obj
 import unittest
 from unittest.mock import patch
 
 from tests import intake_stub as stub
+from tools import conversion_coverage as coverage
 from tools import conversion_intake as intake
 from tools import conversion_release as release
+from tools import dat_strict
 from tools import sim_data as data
 
 
 def tree(folder):
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in Path(folder).rglob("*") if p.is_file()}
+
+
+def renew(files):
+    """What an editor can do without any secret: compute the digests of the receipt again."""
+    files["intake.json"]["binding"] = intake._binding(files, files["intake.json"])
+
+
+def unequal(files):
+    """Civilization 1 ends before the last object, which only the others have. Its census stays truthful."""
+    census = files["census.json"]
+    last = max(census["objects"], key=int)
+    census["scope"]["slots"]["1"] = int(last)
+    row = census["objects"][last]
+    row["civs"].remove(1)
+    for key in ("start_civs", "sites", "gaia_sites"):
+        row[key] = []
+    row.update(civ_sites={}, variants={})
+
+
+def of_reading(**fields):
+    return lambda f: f["intake.json"]["dat"].update(fields)
+
+
+def pointers(**fields):
+    return lambda f: f["intake.json"]["dat"]["rewritten_pointers"].update(fields)
+
+
+def of_object(uid, **fields):
+    return lambda f: f["census.json"]["objects"][uid].update(fields)
+
+
+def of_scope(**fields):
+    return lambda f: f["census.json"]["scope"].update(fields)
+
+
+# Local edits of a real ingest output that the fixed meaning of a field already refutes.
+CONTRADICTIONS = (
+    ("another_receipt_format", of_reading(schema="ab.unrecognized")),
+    ("another_receipt_format", lambda f: f["intake.json"].update(verified=True)),
+    ("another_receipt_format", lambda f: f["intake.json"]["sources"].update(official=True)),
+    ("impossible_size", of_reading(file_bytes=dat_strict.MAX_STREAM + 1)),
+    ("impossible_size", of_reading(content_bytes=dat_strict.MAX_CONTENT + 1)),
+    ("impossible_size", of_reading(content_bytes=7)), ("impossible_size", of_reading(file_bytes=True)),
+    ("impossible_size", of_reading(file_bytes=9.0)), ("impossible_size", of_reading(file_bytes=0)),
+    ("impossible_pointer_count", pointers(Unit=-1)), ("impossible_pointer_count", pointers(Graphic="not-a-count")),
+    ("impossible_pointer_count", pointers(Unit=False)), ("impossible_pointer_count", pointers(Unit=13)),
+    ("impossible_pointer_count", pointers(Unit=7, Graphic=6)),           # 13 pointers do not fit into 56 bytes
+    ("incomplete_reading", pointers(Tech=0)),
+    ("not_admitted", lambda f: f["intake.json"]["dat"]["admission"].update(build_verified=0)),
+    ("another_line_table", lambda f: f["unitlines.json"].update(path="resources/unitlines.json")),
+    ("another_line_table", lambda f: f["unitlines.json"].update(note="reviewed")),
+    ("another_build", lambda f: f["intake.json"].update(build=float(stub.BUILD))),
+    ("another_build", lambda f: f["census.json"].update(build=188329)),
+    ("another_census_format", lambda f: f["census.json"].update(schema="ab.census.v2")),
+    ("census_differs", lambda f: f["census.json"].update(civs=[1, 2, 4])),
+    ("census_misses_converted_objects", lambda f: f["census.json"]["objects"].pop("74")),
+    ("object_census_truncated", lambda f: f["census.json"]["objects"].pop("4007")),
+    ("object_census_truncated", of_scope(populated=1)),
+    ("object_census_truncated", lambda f: f["census.json"]["scope"]["empty"].append(74)),
+    ("object_census_truncated", lambda f: f["census.json"]["scope"]["empty"].pop()),
+    ("census_object_differs", of_object("74", id=75)), ("census_object_differs", of_object("74", civs=[1, 2, 9])),
+    ("census_object_differs", of_object("74", start_civs=[9])),
+    ("census_object_differs", of_object("74", civ_sites={"9": [12]})),
+    ("census_object_differs", of_object("74", variants={"hp": [[1, [0, 1]], [2, [9]]]})),
+    ("census_object_differs", lambda f: f["census.json"]["objects"].update(
+        {"074": f["census.json"]["objects"].pop("74")})),
+    ("census_scope_differs", lambda f: f["census.json"]["scope"]["slots"].pop("2")),
+    ("census_scope_differs", of_scope(other_civs=[1])),
+    ("census_object_outside_its_slots", lambda f: f["census.json"]["scope"]["slots"].update({"1": 5})),
+)
 
 
 class AdmissionTests(unittest.TestCase):
@@ -74,18 +147,29 @@ class AdmissionTests(unittest.TestCase):
                 publish.assert_not_called()
 
 
+def pinned(files):
+    """Synthetic rules under the real source record and the real baseline of 188329."""
+    pin, baseline = release.binding(188329)
+    kept = {k: deepcopy(files[k]) for k in ("rules.json", "census.json")}
+    return {**{k: dict(doc, build=188329) for k, doc in kept.items()}, "pin.json": pin, "audit.json": baseline}
+
+
 class SourceCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with TemporaryDirectory() as tmp:
             cls.files, meta = release.load(stub.ingest(tmp), stub.BUILD, release.SOURCE)
         cls.meta = {k: v for k, v in meta.items() if k != "files"}
+        cls.raw = data.encode(cls.files)
         cls.reference = stub.cache()[1]
 
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+
+    def copy(self):
+        return json.loads(self.raw)
 
     def write(self, files, build=stub.BUILD, **meta):
         """A folder with a correct manifest, so that only the receipt can reveal the change."""
@@ -94,10 +178,10 @@ class SourceCase(unittest.TestCase):
     def convert(self, build=stub.BUILD, **options):
         return release.compile_release(build, root=self.root, reference=self.reference, **options)
 
-    def main(self, *argv):
+    def main(self, *argv, build=stub.BUILD, module=release):
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
             try:
-                release.main([*argv, "--build", str(stub.BUILD), "--root", str(self.root)])
+                module.main([*argv, "--build", str(build), "--root", str(self.root)])
                 code = 0
             except SystemExit as end:
                 code = end.code
@@ -106,11 +190,11 @@ class SourceCase(unittest.TestCase):
 
 class BindingTests(SourceCase):
     def standing(self, change=None, seal=False, **meta):
-        files = deepcopy(self.files)
+        files = self.copy()
         if change:
             change(files)
         if seal:            # an editor who also renews the digests still has to match the content
-            files["intake.json"]["binding"] = intake._binding(files, files["intake.json"])
+            renew(files)
         return release.standing(stub.BUILD, files, dict(self.meta, **meta))
 
     def test_the_untouched_folder(self):
@@ -168,6 +252,54 @@ class BindingTests(SourceCase):
                 self.assertEqual(status, "invalid")
                 self.assertIn(reason, " ".join(reasons))
 
+    def test_a_field_is_checked_against_its_own_meaning(self):
+        for reason, change in CONTRADICTIONS:
+            with self.subTest(reason):
+                status, reasons = self.standing(change, seal=True)
+                self.assertEqual(status, "invalid")
+                self.assertIn(reason, reasons)
+                self.assertNotIn("content_changed", reasons)
+        digest = "z" * 64
+
+        def source(f, **fields):       # a renewed digest of the source record as well
+            f["pin.json"].update(fields)
+            f["rules.json"]["input_sha256"] = f["intake.json"]["sources"]["input_sha256"] = intake.digest(f["pin.json"])
+            f["audit.json"] = data.audit(f["rules.json"], f["pin.json"])
+        inventory = self.files["pin.json"]["inventory"]
+        for fields in (dict(build_source="verified by the publisher"), dict(note=1),
+                       dict(inventory=dict(inventory, trees_sha256=digest)), dict(inventory=dict(inventory, note=1))):
+            with self.subTest(fields=fields.keys()):
+                self.assertEqual(self.standing(lambda f: source(f, **fields), seal=True),
+                                 ("invalid", ["another_source_record"]))
+
+    def test_what_a_real_installation_may_contain_stays_admitted(self):
+        def largest(f):
+            of_reading(file_bytes=dat_strict.MAX_STREAM, content_bytes=dat_strict.MAX_CONTENT)(f)
+            pointers(Graphic=20000, Unit=300000)(f)
+        for name, change, open_questions in (
+                ("the registered limits", largest, []),
+                ("twelve pointers in 56 bytes", pointers(Graphic=5, Unit=7), []),
+                ("unequal civilizations", unequal, ["civilization_slots_differ"]),
+                ("a link to an empty slot", of_object("4006", links={"dead": 9999}), [])):
+            with self.subTest(name):
+                self.assertEqual(self.standing(change, seal=True), ("strict", []))
+                files = self.copy()
+                change(files)
+                self.assertEqual(release.census_problems(files["census.json"]), open_questions)
+        # Coverage names such a reference. It leaves the denominator open and does not refute the source.
+        self.assertEqual(release.census_problems(files["census.json"], {99999}), ["referenced_object_not_in_census"])
+
+    def test_the_manifest_cannot_register_or_relabel_a_source(self):
+        for official in (True, 1, "yes", None):
+            self.assertEqual(self.standing(official=official), ("invalid", ["not_a_registered_release"]))
+        self.assertEqual(self.standing(intake=None), ("invalid", ["manifest_differs"]))
+        self.assertEqual(self.standing(pinned=0), ("invalid", ["manifest_differs"]))
+        doc = release.registry()
+        doc["releases"][str(stub.BUILD)] = dict(doc["releases"]["185872"], binding=None)
+        for official in (True, False):          # read before or after the Build was registered
+            self.assertEqual(release.standing(stub.BUILD, self.files, dict(self.meta, official=official), doc),
+                             ("strict", []))
+
     def test_an_older_folder_and_a_removed_receipt_are_told_apart(self):
         def remove(f):
             del f["intake.json"]
@@ -189,8 +321,40 @@ class BindingTests(SourceCase):
             status, reasons = release.standing(188329, files, dict(pinned=pinned))
             self.assertEqual(status, "invalid")
             self.assertRegex(reasons[0], "not_the_pinned_rules: wrong" if pinned else "not_the_pinned_source")
-        with patch.object(data, "audit", lambda *a: baseline):          # stands in for the real 188329 rules
-            self.assertEqual(release.standing(188329, files, dict(pinned=True)), ("pinned", []))
+
+    def test_the_pinned_audit_and_census_are_checked_too(self):
+        """Only the recomputed audit is replaced. It stands in for the real 188329 rules, which are not here."""
+        files, baseline = pinned(self.files), release.binding(188329)[1]
+
+        def standing(change=lambda f: None):
+            found = deepcopy(files)
+            change(found)
+            with patch.object(data, "audit", lambda *a: baseline):
+                return release.standing(188329, found, dict(pinned=True, official=True))
+        self.assertEqual(standing(), ("pinned", []))
+        self.assertEqual(standing(unequal), ("pinned", []))
+        for reason, change in (
+                ("not_the_pinned_audit", lambda f: f["audit.json"].update(rules_sha256="0")),
+                ("another_build", lambda f: f["census.json"].update(build=stub.BUILD)),
+                ("another_census_format", lambda f: f["census.json"].update(schema="ab.census.v2")),
+                ("census_misses_converted_objects", lambda f: f["census.json"]["objects"].pop("74")),
+                ("object_census_truncated", of_scope(populated=1)),
+                ("census_object_differs", of_object("74", id=75)),
+                ("unreadable: KeyError: 'census.json'", lambda f: f.pop("census.json"))):
+            with self.subTest(reason):
+                status, reasons = standing(change)
+                self.assertEqual(status, "invalid")
+                self.assertIn(reason, reasons)
+
+        def first(f):       # the first published tool stored neither a scope nor the civilizations of an object
+            del f["census.json"]["scope"]
+            for row in f["census.json"]["objects"].values():
+                for key in ("civs", "civ_sites", "gaia_sites", "variants"):
+                    row.pop(key, None)
+        self.assertEqual(standing(first), ("pinned", []))
+        old = deepcopy(files)
+        first(old)
+        self.assertEqual(release.census_problems(old["census.json"]), ["object_census_without_scope"])
 
 
 class ConversionTests(SourceCase):
@@ -206,6 +370,101 @@ class ConversionTests(SourceCase):
         self.assertEqual((code, report["status"], report["admitted"]), (0, "strict", True))
         self.assertEqual((report["build_verified"], report["behavior"], report["training_eligible"]),
                          (False, "not_assessed", False))
+        self.assertEqual((report["official"], report["census"]), (False, dict(bound_by="receipt", open=[])))
+
+    def test_a_contradiction_stops_every_entry(self):
+        """On disk, with every digest renewed, through the commands and through the functions behind them."""
+        folder = self.write(self.files)
+        self.convert()
+        before = {p.name: p.read_bytes() for p in folder.iterdir()}
+        for reason, change in CONTRADICTIONS:
+            with self.subTest(reason):
+                files = self.copy()
+                change(files)
+                renew(files)
+                shutil.rmtree(folder)
+                self.write(files)
+                code, report = self.main("status")
+                self.assertEqual((code, report["status"], report["admitted"]), (data.NOT_PASSED, "invalid", False))
+                self.assertIn(reason, report["reasons"])
+                self.assertEqual((report["training_eligible"], report["calibrated"]), (False, False))
+                self.assertEqual(self.main("convert"), (2, None))
+                self.assertRaisesRegex(ValueError, "not admitted|mixed builds", self.convert)
+                self.assertRaisesRegex(ValueError, "is invalid", release.converted, stub.BUILD, root=self.root)
+                self.assertEqual(self.main("report", module=coverage), (2, None))
+        for name, raw in before.items():
+            (folder / name).write_bytes(raw)
+        self.assertEqual(release.converted(stub.BUILD, root=self.root)[3]["status"], "strict")
+
+    def test_unequal_civilizations_convert_with_an_open_denominator(self):
+        files = self.copy()
+        unequal(files)
+        renew(files)
+        self.write(files)
+        self.assertEqual(set(release.load(self.convert(), stub.BUILD, release.CONVERTED)[1]["stages"].values()), {"ok"})
+        code, report = self.main("status")
+        self.assertEqual((code, report["census"]["open"]), (0, ["civilization_slots_differ"]))
+        found = coverage.assess(stub.BUILD, root=self.root, reference=self.reference)
+        self.assertIn("civilization_slots_differ", found["denominator"]["problems"])
+        self.assertIn("object_census", found["missing_inputs"])
+
+    def relabel(self, folder, **changes):
+        """Edit only the manifest of a published folder."""
+        path = folder / release.MANIFEST
+        meta = {**json.loads(path.read_bytes()), **changes}
+        path.write_bytes(data.encode({k: v for k, v in meta.items() if v is not None}))
+
+    def refused(self, folder, message, **options):
+        before = tree(self.root)
+        self.assertRaisesRegex(ValueError, message, release.converted, stub.BUILD, root=self.root, **options)
+        self.assertRaisesRegex(ValueError, message, coverage.assess, stub.BUILD, root=self.root, **options)
+        flag = ["--diagnostic"] if options else []
+        self.assertEqual(self.main("report", *flag, module=coverage), (2, None))
+        self.assertEqual(tree(self.root), before)
+
+    def test_an_edited_flag_never_qualifies_a_conversion(self):
+        both = dict.fromkeys(release.FLAGS, True)
+        edits = [both, *({flag: value} for flag in release.FLAGS for value in (True, 1, 0, "false", None))]
+        self.write(self.files)
+        strict = self.convert()
+        marked = self.convert(diagnostic=True)
+        for folder, options in ((strict, {}), (marked, dict(diagnostic=True))):
+            raw = (folder / release.MANIFEST).read_bytes()
+            for edit in edits:
+                with self.subTest(folder=folder.name, edit=edit):
+                    self.relabel(folder, **edit)
+                    self.refused(folder, "must state (training_eligible|calibrated)=false", **options)
+                    (folder / release.MANIFEST).write_bytes(raw)
+            release.converted(stub.BUILD, root=self.root, **options)
+        # The same claim inside a listed document, or in the manifest of the source.
+        name, raw = "combat.audit.json", (strict / release.MANIFEST).read_bytes()
+        doc = (strict / name).read_bytes()
+        claim = data.encode(dict(json.loads(doc), calibrated=True))
+        (strict / name).write_bytes(claim)
+        self.relabel(strict, files=dict(json.loads(raw)["files"], **{name: sha256(claim).hexdigest()}))
+        self.refused(strict, "combat.audit.json must state calibrated=false")
+        (strict / name).write_bytes(doc)
+        (strict / release.MANIFEST).write_bytes(raw)
+        self.relabel(strict.parent / "source", training_eligible=True)
+        self.refused(strict, "source/release.json must state training_eligible=false")
+        self.assertEqual(self.main("status"), (2, None))
+
+    def test_a_copied_diagnosis_gains_nothing(self):
+        self.write({k: self.files[k] for k in ("pin.json", "rules.json", "audit.json", "census.json")}, intake=None)
+        marked = self.convert(diagnostic=True)
+        copy = marked.with_name("converted")
+        shutil.copytree(marked, copy)
+        self.refused(copy, "is not a ab.release.converted.v1")
+        self.relabel(copy, schema=release.CONVERTED)
+        self.refused(copy, "not bound to its source")
+        self.relabel(copy, intake=None, training_eligible=True, calibrated=True)
+        self.refused(copy, "must state training_eligible=false")
+        # Without the claim, it is what older tools wrote for such a source: readable, never admitted.
+        self.relabel(copy, training_eligible=False, calibrated=False)
+        _, _, meta, record = release.converted(stub.BUILD, root=self.root)
+        self.assertEqual((record["status"], record["admitted"], meta["training_eligible"], meta["calibrated"]),
+                         ("legacy", False, False, False))
+        self.assertRaisesRegex(ValueError, "is legacy, not admitted", self.convert)
 
     def test_an_older_source_only_converts_as_a_marked_diagnosis(self):
         old = {k: self.files[k] for k in ("pin.json", "rules.json", "audit.json", "census.json")}
@@ -231,7 +490,7 @@ class ConversionTests(SourceCase):
         self.assertEqual(found, intake.stored(plain))
 
     def test_a_forged_source_is_refused(self):
-        files = deepcopy(self.files)
+        files = self.copy()
         files["rules.json"]["units"]["74"]["hp"] += 1
         self.write(files)
         self.assertRaisesRegex(ValueError, "is invalid, not admitted: .*content_changed", self.convert)
@@ -254,12 +513,12 @@ class ConversionTests(SourceCase):
         release.converted(stub.BUILD, root=self.root)
 
     def test_the_pinned_conversion_keeps_its_published_manifest(self):
-        pin, baseline = release.binding(188329)
-        files = {**{k: v for k, v in self.files.items() if k not in ("intake.json", "unitlines.json")}, "pin.json": pin}
-        files = dict(files, **{k: dict(files[k], build=188329) for k in ("rules.json", "census.json")})
-        self.write(files, 188329, pinned=True, intake=None)
-        with patch.object(data, "audit", lambda *a: baseline):
+        self.write(pinned(self.files), 188329, pinned=True, intake=None)
+        with patch.object(data, "audit", lambda *a: release.binding(188329)[1]):
             _, meta = release.load(self.convert(188329), 188329, release.CONVERTED)
+            code, report = self.main("status", build=188329)
+        self.assertEqual((code, report["status"], report["official"]), (0, "pinned", True))
+        self.assertEqual(report["census"], dict(bound_by=None, open=[]))       # no digest of it was ever published
         self.assertEqual(meta.keys(), {"schema", "build", "calibrated", "training_eligible", "source_sha256", "stages",
                                        "files"})
 
