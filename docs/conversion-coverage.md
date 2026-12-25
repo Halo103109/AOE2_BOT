@@ -1,6 +1,6 @@
 # 转换覆盖核对与版本更新
 
-[覆盖报告](../tools/conversion_coverage.py) · [命令账本](../tools/conversion_ledger.py) · [对象绑定](../tools/conversion_identity.py) · [可达闭包](../tools/conversion_reach.py) · [版本目录](../tools/conversion_release.py) · [来源准入](../tools/conversion_intake.py) · [官方更新登记](../experiments/catalog/releases-v1.json) · [覆盖测试](../tests/test_conversion_coverage.py) · [版本测试](../tests/test_conversion_release.py) · [准入测试](../tests/test_conversion_intake.py) · [绑定与闭包测试](../tests/test_conversion_closure.py)
+[覆盖报告](../tools/conversion_coverage.py) · [命令账本](../tools/conversion_ledger.py) · [对象绑定](../tools/conversion_identity.py) · [可达闭包](../tools/conversion_reach.py) · [版本目录](../tools/conversion_release.py) · [来源准入](../tools/conversion_intake.py) · [野生动物转换](wildlife-conversion.md) · [官方更新登记](../experiments/catalog/releases-v1.json) · [覆盖测试](../tests/test_conversion_coverage.py) · [版本测试](../tests/test_conversion_release.py) · [准入测试](../tests/test_conversion_intake.py) · [绑定与闭包测试](../tests/test_conversion_closure.py) · [野生动物测试](../tests/test_sim_wildlife.py)
 
 **当前联合档不是全量转换。** Build 188329 的科技树共列出 287 个单位或建筑，其中 144 个在联合档中有对应条目，143 个没有。1,510 个科技槽中有 113 项存在对应条目。56 个文明都有可用性过滤，但没有一个的加成完整，团队加成为 0。经实机验证的条目也是 0。
 
