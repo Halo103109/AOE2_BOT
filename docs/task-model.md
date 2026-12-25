@@ -95,6 +95,7 @@ stateDiagram-v2
 5. **回执相关性与旧格式保守边界。**
    - 确认 `ACCEPTED`（`command_seq > 0`）必须同时通过本席/本局、确切 `(lease_id, lease_grant_seq)`、非关闭授权、确切 `command_seq == in_flight_seq`、合法时间窗（`granted_tick <= in_flight_sent_tick <= rc.tick <= observation.tick` 且 `rc.tick < expires_tick`）、明确 `unit_id ∈ in_flight_orders` 及非空 `order_verb`（或显式匹配的 `action_id`）相关性核对；兼容 `CommandControl` 既有逐单回执格式与合法延迟/乱序送达（如多单位分拍确认）。
    - 无法证明执行关联的旧格式或残缺回执（例如缺少 `unit_id`、同时缺少非空 `order_verb` 与 `action_id`、早于发令拍或 `verb`/`action_id` 不符）一律保守拒收并记入 `rejected_receipts`，**绝不虚报 `executing`/`confirmed`**，也不释放当前单位归属或允许竞争抢占；若超时仍无合法证明则按 `receipt_timeout_ticks` 失败关闭转入 `unknown_hold` / `out_of_control`。
+   - **异步取消与交接中间态**：宿主在命令执行前撤销授权时可能异步送达 `REVOKED`、`CANCELLED`、`RELEASED`（编队另含 `command_seq=0` 的 `guard` 回退回执）。当合法 `CANCELLED` 先于 `REVOKED`/`RELEASED` 抵达 `active` 授权时，状态机立即将授权转入 `revoking`、将任务转入 `out_of_control`（超时/单位失效等原因转 `invalidated`）、将当前动作标记为 `cancelled` 并发出未结清的 `BaseYield(ownership_settled=False, pending_handover_unit_ids=...)`。在 `RELEASED` 完成交接前仍持有独占归属，禁止抢占、重发命令或虚报执行/完成；每条真实回执处理后快照均可直接保存恢复；后续到达的 `REVOKED` 在 `revoking` 态平滑吸收，已关闭旧授权后的迟到回执、重复逐单位 `CANCELLED` 及错任务/错席位回执继续严格隔离拒收。
 6. **有限承诺、期限、进度、防抖与容量边界。**
    全部由 `TaskConfig` 显式校验并封顶：
    - 有限承诺：`default_commitment_ticks` / `max_commitment_ticks`
@@ -111,7 +112,7 @@ stateDiagram-v2
 
 | 边界条件 | 状态机行为（失败关闭） | 覆盖测试 |
 |---|---|---|
-| **时间回拨** | `obs.tick < last_tick` 时不回拨时钟，置 `clock_fault=True`，活跃任务转 `invalidated`，在途授权转 `unknown_hold`，发出 `BaseYield`，拒收后续提案直至显式 `recover_clock` 或 `reset_for_new_match` | `test_task_model.py` |
+| **时间回拨** | `obs.tick < last_tick` 时不回拨时钟，置 `clock_fault=True`，活跃任务转 `invalidated`，在途授权转 `unknown_hold`，在 `authority_journal` 同窗口记录自包含的 `AuthorityRecord(action="time_rollback", reason="clock_rollback:<from>-><to>")`（与授权日志共用 `max_history_entries` 容量边界，不依赖可能先被淘汰的 `transitions` 中 `TIME_ROLLBACK`），发出 `BaseYield`，拒收后续提案直至显式 `recover_clock` 或 `reset_for_new_match` | `test_task_model.py` / `test_task_surrogate.py` |
 | **新局** | `obs.match_id != self.match_id` 或显式 `reset_for_new_match` 立即失效旧局任务与授权、清空归属与事件窗口、递增 `match_generation`，旧局回执与事件一律拒收 | `test_task_model.py` |
 | **单位失效** | 单位缺失、`hp <= 0`、`inside=True`、`finished=False` 或种类不符时整组原子失效（`invalidated`）并撤权归还原底座 | `test_task_model.py` |
 | **目标消失与不可见** | 目标离开 `visible_contacts` 自动触发 `TARGET_NOT_VISIBLE` 重评估（绝不偷看隐藏坐标）；确认消失事件 `TARGET_VANISHED` 将目标置为 `vanished` 并交评估器判定完成或放弃 | `test_task_model.py` / `test_task_surrogate.py` |
@@ -119,7 +120,7 @@ stateDiagram-v2
 | **冲突与抢占** | 同拍/跨拍竞争、`revoking` 期间、`unknown_hold` 期间均拒绝抢占，记入可核实 `AuthorityRecord(action="deny")` | `test_task_model.py` / `test_task_surrogate.py` |
 | **授权过期** | 达 `expires_tick` 时空闲授权转 `expired`/`invalidated` 并归还原底座；若仍有在途未回执命令则转 `unknown_hold` + `out_of_control` | `test_task_model.py` |
 | **恢复合法性** | 检查状态、目标、期限、恢复次数上限、重比较清单、路线安全、中断原因是否消除、单位可用性与无冲突归属；部分单位失效且另有单位已被竞争任务接手时，仅归还实际已释放且有效的单位，绝不归还竞争持有单位 | `test_task_model.py` / `test_task_surrogate.py` |
-| **序列化恢复与语义契约** | `to_dict`/`from_dict`、`to_json`/`from_json` 附带 `schema` 与 canonical `sha256` 字节摘要（**注意：`sha256` 仅校验规范字节完整性，不构成密码学来源认证；纯参考模型不包含密钥或签名认证，跨信任边界的快照来源认证由外部宿主/存储层负责**）。所有公开操作（`register_goal`、`propose_task`/`propose_batch` 含竞争拒绝/单位失效/`candidate=None`/目标过期、`request_revoke`、`step` 含回拨与 `clock_fault` 续拍、`recover_clock`、`reset_for_new_match`）统一维护单调时钟水位 `last_tick` 与记录时序边界，任意合法公开操作后立刻保存再恢复均可复原且后续确定性等价。`from_dict` 在返回实例前独立核验完整语义（不放宽/跳过任何检验）：所有引用、任务↔授权双向关系、1-to-1 持有映射、单拥有者、授权代数单调性、同席/同局约束（含 `transitions` 与 `authority_journal`）、合法状态枚举与历史/事件/时序关联；即使重算 `sha256` 的非法邻接、非法时序或跨席快照也会在产生任何指令前直接拒收 | `test_task_model.py` / `test_task_surrogate.py` |
+| **序列化恢复与语义契约** | `to_dict`/`from_dict`、`to_json`/`from_json` 附带 `schema` 与 canonical `sha256` 字节摘要（**注意：`sha256` 仅校验规范字节完整性，不构成密码学来源认证；纯参考模型不包含密钥或签名认证，跨信任边界的快照来源认证由外部宿主/存储层负责**）。所有公开操作（`register_goal`、`propose_task`/`propose_batch` 含竞争拒绝/单位失效/`candidate=None`/目标过期、`request_revoke`、`step` 含异步 `CANCELLED`/`REVOKED`/`RELEASED` 交接中间态、回拨与 `clock_fault` 续拍、`recover_clock`、`reset_for_new_match`）统一维护单调时钟水位 `last_tick` 与记录时序边界，任意合法公开操作及每条真实回执后立刻保存再恢复均可复原且后续确定性等价；有限历史淘汰 `transitions` 中的 `TIME_ROLLBACK` 后，`authority_journal` 仍凭同窗口 `time_rollback` 记录完成自包含校验（同时兼容旧版尚保留 `TIME_ROLLBACK` 转换的合法快照）。`from_dict` 在返回实例前独立核验完整语义（不放宽/跳过任何检验）：所有引用、任务↔授权双向关系、1-to-1 持有映射、单拥有者、授权代数单调性、同席/同局约束（含 `transitions` 与 `authority_journal`）、高水位时间单调与真实回拨一致性、合法状态枚举与历史/事件/时序关联；即使重算 `sha256` 的非法邻接、假回拨、非法时序或跨席快照也会在产生任何指令前直接拒收 | `test_task_model.py` / `test_task_surrogate.py` |
 | **无合适候选/回执未知归还原底座** | `candidate=None`、评估器 `YIELD_TO_BASE`、拒单、失控、回执未知或放弃均显式产出 `BaseYield`，严格区分 `unit_ids`（已释放可归还）、`pending_handover_unit_ids`（未完成交接）、`contended_unit_ids`（竞争归属）与 `invalid_unit_ids`（失效），并标明 `ownership_settled` 防止与底座双控 | `test_task_model.py` / `test_task_surrogate.py` |
 
 ---

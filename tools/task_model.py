@@ -60,6 +60,27 @@ def _require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
+def _parse_canonical_nonneg_int(raw: Any) -> int | None:
+    if not isinstance(raw, str) or not raw.isascii() or not raw.isdigit():
+        return None
+    val = int(raw)
+    return val if str(val) == raw else None
+
+
+def _parse_clock_rollback_reason(reason: Any) -> tuple[int, int] | None:
+    if not isinstance(reason, str) or not reason.startswith("clock_rollback:"):
+        return None
+    body = reason[len("clock_rollback:"):]
+    parts = body.split("->")
+    if len(parts) != 2:
+        return None
+    from_tick = _parse_canonical_nonneg_int(parts[0])
+    to_tick = _parse_canonical_nonneg_int(parts[1])
+    if from_tick is None or to_tick is None:
+        return None
+    return (from_tick, to_tick)
+
+
 def _canonical_json(value: Any) -> Any:
     if value is None or isinstance(value, (bool, str)):
         return value
@@ -201,6 +222,7 @@ AUTHORITY_ACTIONS = frozenset((
     "expire",
     "invalidate",
     "deny",
+    "time_rollback",
 ))
 
 
@@ -2769,6 +2791,7 @@ class TaskStateMachine:
                 if self._last_tick is not None
                 else observation.tick
             )
+            rollback_auth_recorded = False
             for task in sorted(self._tasks.values(), key=lambda t: t.task_id):
                 if task.state not in TERMINAL_TASK_STATES:
                     prev = task.state
@@ -2786,6 +2809,27 @@ class TaskStateMachine:
                     )
                     if task.active_lease_id is not None:
                         lease = self._leases[task.active_lease_id]
+                        will_write_auth = (
+                            lease.state not in CLOSED_LEASE_STATES
+                            and (
+                                lease.in_flight_seq is not None
+                                or lease.state == LeaseState.UNKNOWN_HOLD
+                                or not self._config.require_host_release_ack
+                                or lease.state != LeaseState.REVOKING
+                            )
+                        )
+                        if will_write_auth and not rollback_auth_recorded:
+                            assert self._last_tick is not None
+                            self._record_authority(
+                                tick=record_tick,
+                                lease_id=None,
+                                task_id=None,
+                                action="time_rollback",
+                                unit_ids=(),
+                                reason=f"clock_rollback:{self._last_tick}->{observation.tick}",
+                                step_sink=step_auth,
+                            )
+                            rollback_auth_recorded = True
                         settled = self._begin_lease_revoke(
                             lease,
                             tick=record_tick,
@@ -2901,6 +2945,72 @@ class TaskStateMachine:
             rejected_receipts=tuple(rejected_receipts),
             evaluated_task_ids=tuple(evaluated_task_ids),
         )
+
+    def _apply_host_revoke_pending(
+        self,
+        *,
+        lease: UnitLease,
+        task: TaskInstance | None,
+        observation: SeatObservation,
+        reason: str,
+        base_yields: list[BaseYield],
+        step_auth: list[AuthorityRecord],
+        step_transitions: list[TransitionRecord],
+    ) -> None:
+        """Transition an ACTIVE lease into explicit REVOKING handover state on host revoke/cancel."""
+        if lease.state != LeaseState.ACTIVE:
+            return
+        rec = self._record_authority(
+            tick=observation.tick,
+            lease_id=lease.lease_id,
+            task_id=lease.task_id,
+            action="revoke",
+            unit_ids=lease.unit_ids,
+            reason=reason,
+            step_sink=step_auth,
+        )
+        if lease.revoke_seq is None:
+            lease.revoke_seq = rec.seq
+        lease.state = LeaseState.REVOKING
+        lease.revoke_reason = reason
+        self._record_transition(
+            tick=observation.tick,
+            kind=TransitionKind.LEASE_REVOKE,
+            task_id=lease.task_id,
+            lease_id=lease.lease_id,
+            from_state=LeaseState.ACTIVE.value,
+            to_state=LeaseState.REVOKING.value,
+            reason=reason,
+            step_sink=step_transitions,
+        )
+        if task is not None and task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
+            prev = task.state
+            is_invalidation = reason in ("timeout", "actor_lost", "unit_invalid", "lease_expired")
+            new_state = TaskState.INVALIDATED if is_invalidation else TaskState.OUT_OF_CONTROL
+            tk = TransitionKind.INVALIDATE if is_invalidation else TransitionKind.OUT_OF_CONTROL
+            task.state = new_state
+            task.updated_tick = observation.tick
+            task.last_reason = f"host_revoked:{reason}"
+            self._record_transition(
+                tick=observation.tick,
+                kind=tk,
+                task_id=task.task_id,
+                lease_id=lease.lease_id,
+                from_state=prev.value,
+                to_state=new_state.value,
+                reason=task.last_reason,
+                step_sink=step_transitions,
+            )
+            base_yields.append(self._build_base_yield(
+                tick=observation.tick,
+                task_id=task.task_id,
+                goal_id=task.goal_id,
+                lease_id=lease.lease_id,
+                candidate_unit_ids=lease.unit_ids,
+                lease_kind=lease.kind,
+                reason=task.last_reason,
+                observation=observation,
+            ))
 
     def _process_receipts(
         self,
@@ -3172,6 +3282,9 @@ class TaskStateMachine:
                 if rc.unit_id is not None and rc.unit_id not in lease.in_flight_orders:
                     rejected_receipts.append((rc.receipt_id, "receipt_unit_not_in_flight"))
                     continue
+                if rc.unit_id is not None and rc.unit_id not in lease.pending_ack_units:
+                    rejected_receipts.append((rc.receipt_id, "duplicate_or_unexpected_cancelled_unit"))
+                    continue
                 if rc.order_verb:
                     if rc.unit_id is not None:
                         if rc.order_verb != lease.in_flight_orders[rc.unit_id].verb:
@@ -3199,6 +3312,16 @@ class TaskStateMachine:
                     and task.current_action.action_id == cancelled_action_id
                 ):
                     task.current_action = task.current_action.with_status(ActionStatus.CANCELLED)
+                if lease.state == LeaseState.ACTIVE:
+                    self._apply_host_revoke_pending(
+                        lease=lease,
+                        task=task,
+                        observation=observation,
+                        reason=rc.reason or "host_cancelled",
+                        base_yields=base_yields,
+                        step_auth=step_auth,
+                        step_transitions=step_transitions,
+                    )
 
             elif rc.status == ReceiptStatus.UNKNOWN:
                 if rc.command_seq == 0:
@@ -3285,59 +3408,15 @@ class TaskStateMachine:
                 if rc.action_id is not None or bool(rc.order_verb):
                     rejected_receipts.append((rc.receipt_id, "lifecycle_receipt_unexpected_order_fields"))
                     continue
-                reason = rc.reason or "host_revoked"
-                if lease.state == LeaseState.ACTIVE:
-                    rec = self._record_authority(
-                        tick=observation.tick,
-                        lease_id=lease.lease_id,
-                        task_id=lease.task_id,
-                        action="revoke",
-                        unit_ids=lease.unit_ids,
-                        reason=reason,
-                        step_sink=step_auth,
-                    )
-                    if lease.revoke_seq is None:
-                        lease.revoke_seq = rec.seq
-                    lease.state = LeaseState.REVOKING
-                    lease.revoke_reason = reason
-                    self._record_transition(
-                        tick=observation.tick,
-                        kind=TransitionKind.LEASE_REVOKE,
-                        task_id=lease.task_id,
-                        lease_id=lease.lease_id,
-                        from_state=LeaseState.ACTIVE.value,
-                        to_state=LeaseState.REVOKING.value,
-                        reason=reason,
-                        step_sink=step_transitions,
-                    )
-                    if task is not None and task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
-                        prev = task.state
-                        is_invalidation = reason in ("timeout", "actor_lost", "unit_invalid", "lease_expired")
-                        new_state = TaskState.INVALIDATED if is_invalidation else TaskState.OUT_OF_CONTROL
-                        tk = TransitionKind.INVALIDATE if is_invalidation else TransitionKind.OUT_OF_CONTROL
-                        task.state = new_state
-                        task.updated_tick = observation.tick
-                        task.last_reason = f"host_revoked:{reason}"
-                        self._record_transition(
-                            tick=observation.tick,
-                            kind=tk,
-                            task_id=task.task_id,
-                            lease_id=lease.lease_id,
-                            from_state=prev.value,
-                            to_state=new_state.value,
-                            reason=task.last_reason,
-                            step_sink=step_transitions,
-                        )
-                        base_yields.append(self._build_base_yield(
-                            tick=observation.tick,
-                            task_id=task.task_id,
-                            goal_id=task.goal_id,
-                            lease_id=lease.lease_id,
-                            candidate_unit_ids=lease.unit_ids,
-                            lease_kind=lease.kind,
-                            reason=task.last_reason,
-                            observation=observation,
-                        ))
+                self._apply_host_revoke_pending(
+                    lease=lease,
+                    task=task,
+                    observation=observation,
+                    reason=rc.reason or "host_revoked",
+                    base_yields=base_yields,
+                    step_auth=step_auth,
+                    step_transitions=step_transitions,
+                )
 
             elif rc.status == ReceiptStatus.RELEASED:
                 if rc.command_seq != 0:
@@ -4651,10 +4730,22 @@ class TaskStateMachine:
             _require(tr.from_state is None and tr.to_state is None and tr.lease_id in machine._leases,
                      "invalid LEASE_DENIED transition")
         elif k == TransitionKind.TIME_ROLLBACK:
-            _require(tr.task_id is None and tr.lease_id is None
-                     and tr.from_state is not None and tr.from_state.isdigit()
-                     and tr.to_state is not None and tr.to_state.isdigit(),
-                     "invalid TIME_ROLLBACK transition")
+            from_tick = _parse_canonical_nonneg_int(tr.from_state)
+            to_tick = _parse_canonical_nonneg_int(tr.to_state)
+            _require(
+                tr.task_id is None and tr.lease_id is None
+                and from_tick is not None and to_tick is not None
+                and tr.reason in ("clock_moved_backwards", "clock_fault_active"),
+                "invalid TIME_ROLLBACK transition",
+            )
+            _require(machine._last_tick is not None and from_tick <= machine._last_tick,
+                     "TIME_ROLLBACK from_state exceeds last_tick")
+            _require(tr.tick == min(from_tick, to_tick),
+                     "TIME_ROLLBACK tick mismatches from/to bounds")
+            if tr.reason == "clock_moved_backwards":
+                _require(to_tick < from_tick, "clock_moved_backwards requires to_tick < from_tick")
+            else:
+                _require(to_tick >= from_tick, "clock_fault_active requires to_tick >= from_tick")
         elif k == TransitionKind.NEW_MATCH:
             _require(tr.task_id is None and tr.lease_id is None
                      and isinstance(tr.from_state, str) and bool(tr.from_state.strip())
@@ -4926,13 +5017,38 @@ class TaskStateMachine:
         # 5. Transitions seat/match, sequence, temporal, state-domain, reference, and event-id checks
         _require(len(machine._transitions) == min(machine._transition_seq, cfg.max_history_entries),
                  "transitions count inconsistent with transition_seq and max_history_entries")
-        has_rollback = machine._clock_fault or any(
-            tr.kind == TransitionKind.TIME_ROLLBACK for tr in machine._transitions
-        )
         events_complete = len(machine._seen_event_ids) < cfg.max_seen_event_ids
-        prev_tr_seq: int | None = None
-        prev_tr_tick = -1
+        propose_seq_by_task: dict[str, int] = {}
+        grant_seq_by_lease_tr: dict[int, int] = {}
         for tr in machine._transitions:
+            if tr.kind == TransitionKind.PROPOSE and tr.task_id is not None:
+                propose_seq_by_task[tr.task_id] = tr.seq
+            elif tr.kind == TransitionKind.LEASE_GRANT and tr.lease_id is not None:
+                grant_seq_by_lease_tr[tr.lease_id] = tr.seq
+
+        def _is_valid_rollback_lease_state(lease_obj: UnitLease, task_obj: TaskInstance) -> bool:
+            if task_obj.state != TaskState.INVALIDATED or task_obj.last_reason != "time_rollback":
+                return False
+            if lease_obj.state not in (
+                LeaseState.UNKNOWN_HOLD,
+                LeaseState.REVOKING,
+                LeaseState.INVALIDATED,
+                LeaseState.RELEASED,
+            ):
+                return False
+            return (
+                lease_obj.revoke_reason == "time_rollback"
+                or (
+                    lease_obj.revoke_reason.startswith("receipt_unknown:")
+                    and lease_obj.state in (LeaseState.UNKNOWN_HOLD, LeaseState.RELEASED)
+                )
+            )
+
+        transition_rollbacks: list[tuple[int, int]] = []
+        prev_tr_seq: int | None = None
+        high_water_tr_tick = -1
+        n_transitions = len(machine._transitions)
+        for idx, tr in enumerate(machine._transitions):
             _require(tr.match_id == machine._match_id and tr.seat == machine._seat,
                      "transition record seat/match mismatch")
             if prev_tr_seq is None:
@@ -4946,9 +5062,6 @@ class TaskStateMachine:
             else:
                 _require(tr.kind == TransitionKind.NEW_MATCH and tr.tick == 0,
                          "unexpected transition when last_tick is None")
-            if not has_rollback:
-                _require(tr.tick >= prev_tr_tick, "non-monotonic transition tick without rollback")
-            prev_tr_tick = tr.tick
 
             cls._validate_transition_states(tr, machine)
             if tr.lease_id is not None:
@@ -4958,20 +5071,149 @@ class TaskStateMachine:
                              "transition lease/task mismatch")
             if tr.task_id is not None and tr.kind != TransitionKind.LEASE_DENIED:
                 _require(tr.task_id in machine._tasks, "transition references unknown task")
-                if not has_rollback and tr.reason != "time_rollback":
-                    _require(tr.tick >= machine._tasks[tr.task_id].created_tick,
-                             "transition tick precedes task created_tick")
             if events_complete:
                 for ev_id in tr.event_ids:
                     _require(ev_id in machine._seen_event_set,
                              f"transition event_id {ev_id!r} missing from seen_event_ids")
 
+            if tr.kind == TransitionKind.TIME_ROLLBACK:
+                from_tick = _parse_canonical_nonneg_int(tr.from_state)
+                to_tick = _parse_canonical_nonneg_int(tr.to_state)
+                assert from_tick is not None and to_tick is not None
+                _require(high_water_tr_tick <= from_tick,
+                         "TIME_ROLLBACK from_state precedes earlier transition tick")
+                high_water_tr_tick = max(high_water_tr_tick, from_tick)
+                if tr.reason == "clock_moved_backwards":
+                    transition_rollbacks.append((from_tick, to_tick))
+                for t in machine._tasks.values():
+                    if t.state not in TERMINAL_TASK_STATES:
+                        _require(
+                            t.created_tick >= from_tick and propose_seq_by_task.get(t.task_id, 0) > tr.seq,
+                            "non-terminal task cannot survive TIME_ROLLBACK",
+                        )
+                for l in machine._leases.values():
+                    if l.state == LeaseState.ACTIVE:
+                        _require(
+                            l.granted_tick >= from_tick and grant_seq_by_lease_tr.get(l.lease_id, 0) > tr.seq,
+                            "ACTIVE lease cannot survive TIME_ROLLBACK",
+                        )
+                for earlier_tr in machine._transitions[:idx]:
+                    if earlier_tr.kind == TransitionKind.LEASE_DENIED:
+                        continue
+                    if earlier_tr.task_id is not None:
+                        _require(
+                            machine._tasks[earlier_tr.task_id].state in TERMINAL_TASK_STATES,
+                            "pre-rollback task cannot remain non-terminal",
+                        )
+                    if earlier_tr.lease_id is not None:
+                        _require(
+                            machine._leases[earlier_tr.lease_id].state != LeaseState.ACTIVE,
+                            "pre-rollback lease cannot remain ACTIVE",
+                        )
+                continue
+
+            in_rollback_burst = False
+            if (
+                tr.reason == "time_rollback"
+                and tr.kind in (TransitionKind.INVALIDATE, TransitionKind.LEASE_REVOKE, TransitionKind.LEASE_HOLD_UNKNOWN)
+                and tr.task_id is not None
+            ):
+                scan = idx + 1
+                while scan < n_transitions:
+                    nxt = machine._transitions[scan]
+                    if (
+                        nxt.reason == "time_rollback"
+                        and nxt.kind in (TransitionKind.INVALIDATE, TransitionKind.LEASE_REVOKE, TransitionKind.LEASE_HOLD_UNKNOWN)
+                        and nxt.tick == tr.tick
+                    ):
+                        scan += 1
+                        continue
+                    break
+                if scan < n_transitions:
+                    rb_tr = machine._transitions[scan]
+                    rb_from = _parse_canonical_nonneg_int(rb_tr.from_state) if rb_tr.kind == TransitionKind.TIME_ROLLBACK else None
+                    rb_to = _parse_canonical_nonneg_int(rb_tr.to_state) if rb_tr.kind == TransitionKind.TIME_ROLLBACK else None
+                    if (
+                        rb_tr.kind == TransitionKind.TIME_ROLLBACK
+                        and rb_tr.reason == "clock_moved_backwards"
+                        and rb_from is not None and rb_to is not None
+                        and rb_to < rb_from
+                        and rb_tr.tick == tr.tick == rb_to
+                        and high_water_tr_tick <= rb_from
+                    ):
+                        t_obj = machine._tasks[tr.task_id]
+                        if t_obj.state == TaskState.INVALIDATED and t_obj.last_reason == "time_rollback":
+                            if tr.lease_id is None or _is_valid_rollback_lease_state(machine._leases[tr.lease_id], t_obj):
+                                in_rollback_burst = True
+
+            if not in_rollback_burst:
+                _require(tr.tick >= high_water_tr_tick, "non-monotonic transition tick without rollback")
+                high_water_tr_tick = tr.tick
+                if tr.task_id is not None and tr.kind != TransitionKind.LEASE_DENIED:
+                    _require(tr.tick >= machine._tasks[tr.task_id].created_tick,
+                             "transition tick precedes task created_tick")
+
         # 6. Authority journal seat/match, sequence, temporal, and lease-generation consistency
         _require(len(machine._authority_journal) == min(machine._authority_seq, cfg.max_history_entries),
                  "authority_journal count inconsistent with authority_seq and max_history_entries")
+        latest_grant_seq_by_task = {
+            tid: ls[-1].grant_seq for tid, ls in leases_by_task.items() if ls
+        }
         prev_a_seq: int | None = None
-        prev_a_tick = -1
+        high_water_a_tick = -1
         journal_by_seq: dict[int, AuthorityRecord] = {}
+        active_rb_seq: int | None = None
+        active_rb_from_tick: int | None = None
+        active_rb_to_tick: int | None = None
+        active_rb_end_seq: int | None = None
+        active_rb_has_lease_rec = False
+
+        def _validate_lease_auth_record(rec: AuthorityRecord) -> tuple[UnitLease, TaskInstance]:
+            _require(rec.lease_id is not None and rec.lease_id in machine._leases,
+                     "authority record references unknown lease")
+            _require(rec.task_id in machine._tasks, "authority record references unknown task")
+            l_obj = machine._leases[rec.lease_id]
+            t_obj = machine._tasks[rec.task_id]
+            _require(rec.task_id == l_obj.task_id and rec.unit_ids == l_obj.unit_ids,
+                     "authority record task/unit mismatch with lease")
+            if rec.action == "grant":
+                _require(rec.seq == l_obj.grant_seq and rec.tick == l_obj.granted_tick,
+                         "grant authority record mismatches lease grant metadata")
+            else:
+                _require(l_obj.revoke_seq is not None and rec.seq >= l_obj.revoke_seq and rec.seq > l_obj.grant_seq,
+                         "non-grant authority record mismatches lease revoke_seq")
+            return l_obj, t_obj
+
+        def _close_active_rb_burst() -> None:
+            nonlocal active_rb_seq, active_rb_from_tick, active_rb_to_tick
+            nonlocal active_rb_end_seq, active_rb_has_lease_rec
+            if active_rb_to_tick is None:
+                return
+            assert active_rb_seq is not None and active_rb_from_tick is not None and active_rb_end_seq is not None
+            _require(active_rb_has_lease_rec,
+                     "time_rollback authority record requires rollback lease invalidation")
+            for l_obj in machine._leases.values():
+                if l_obj.grant_seq < active_rb_seq:
+                    _require(l_obj.state != LeaseState.ACTIVE,
+                             "lease granted before time_rollback cannot remain ACTIVE")
+                    _require(l_obj.revoke_seq is not None and l_obj.revoke_seq <= active_rb_end_seq,
+                             "lease granted before time_rollback must be revoked at or before rollback")
+                if l_obj.granted_tick < active_rb_from_tick:
+                    _require(l_obj.state != LeaseState.ACTIVE,
+                             "lease granted before rollback tick cannot remain ACTIVE")
+            for t_obj in machine._tasks.values():
+                if latest_grant_seq_by_task.get(t_obj.task_id, 0) < active_rb_seq:
+                    _require(t_obj.state in TERMINAL_TASK_STATES,
+                             "task from before time_rollback cannot remain non-terminal")
+                if t_obj.created_tick < active_rb_from_tick:
+                    _require(t_obj.state in TERMINAL_TASK_STATES,
+                             "task created before rollback tick cannot remain non-terminal")
+            active_rb_seq = None
+            active_rb_from_tick = None
+            active_rb_to_tick = None
+            active_rb_end_seq = None
+            active_rb_has_lease_rec = False
+
         for rec in machine._authority_journal:
             _require(rec.match_id == machine._match_id and rec.seat == machine._seat,
                      "authority record seat/match mismatch")
@@ -4985,27 +5227,78 @@ class TaskStateMachine:
                 _require(rec.tick <= last_tick, "authority tick exceeds last_tick")
             else:
                 raise ValueError("authority record requires non-None last_tick")
-            if not has_rollback:
-                _require(rec.tick >= prev_a_tick, "non-monotonic authority tick without rollback")
-            prev_a_tick = rec.tick
+
+            if rec.action == "time_rollback":
+                _close_active_rb_burst()
+                _require(rec.lease_id is None and rec.task_id is None and not rec.unit_ids,
+                         "time_rollback authority record must not reference lease/task/units")
+                parsed = _parse_clock_rollback_reason(rec.reason)
+                _require(parsed is not None, "invalid time_rollback authority reason")
+                from_tick, to_tick = parsed
+                _require(to_tick < from_tick <= last_tick, "invalid time_rollback authority tick bounds")
+                _require(rec.tick == to_tick, "time_rollback authority tick mismatch")
+                _require(high_water_a_tick <= from_tick,
+                         "time_rollback authority from_tick precedes earlier authority tick")
+                high_water_a_tick = max(high_water_a_tick, from_tick)
+                active_rb_seq = rec.seq
+                active_rb_from_tick = from_tick
+                active_rb_to_tick = to_tick
+                active_rb_end_seq = rec.seq
+                active_rb_has_lease_rec = False
+                journal_by_seq[rec.seq] = rec
+                continue
+
+            if (
+                active_rb_to_tick is not None
+                and rec.tick == active_rb_to_tick
+                and rec.action in ("unknown_hold", "revoke", "invalidate")
+                and rec.reason == "time_rollback"
+            ):
+                l_obj, t_obj = _validate_lease_auth_record(rec)
+                _require(_is_valid_rollback_lease_state(l_obj, t_obj),
+                         "rollback authority record inconsistent with lease/task state")
+                active_rb_has_lease_rec = True
+                active_rb_end_seq = rec.seq
+                journal_by_seq[rec.seq] = rec
+                continue
+
+            if (
+                active_rb_to_tick is None
+                and rec.tick < high_water_a_tick
+                and rec.action in ("unknown_hold", "revoke", "invalidate")
+                and rec.reason == "time_rollback"
+            ):
+                matching_rb = [
+                    (rb_from, rb_to)
+                    for rb_from, rb_to in transition_rollbacks
+                    if rb_to == rec.tick and high_water_a_tick <= rb_from <= last_tick
+                ]
+                if matching_rb:
+                    rb_from = max(rb_f for rb_f, _ in matching_rb)
+                    l_obj, t_obj = _validate_lease_auth_record(rec)
+                    _require(_is_valid_rollback_lease_state(l_obj, t_obj),
+                             "rollback authority record inconsistent with lease/task state")
+                    high_water_a_tick = max(high_water_a_tick, rb_from)
+                    active_rb_seq = rec.seq
+                    active_rb_from_tick = rb_from
+                    active_rb_to_tick = rec.tick
+                    active_rb_end_seq = rec.seq
+                    active_rb_has_lease_rec = True
+                    journal_by_seq[rec.seq] = rec
+                    continue
+
+            _close_active_rb_burst()
+            _require(rec.tick >= high_water_a_tick, "non-monotonic authority tick without rollback")
+            high_water_a_tick = rec.tick
 
             if rec.action == "deny":
                 if rec.lease_id is not None:
                     _require(rec.lease_id in machine._leases, "deny authority references unknown lease")
             else:
-                _require(rec.lease_id is not None and rec.lease_id in machine._leases,
-                         "authority record references unknown lease")
-                _require(rec.task_id in machine._tasks, "authority record references unknown task")
-                l = machine._leases[rec.lease_id]
-                _require(rec.task_id == l.task_id and rec.unit_ids == l.unit_ids,
-                         "authority record task/unit mismatch with lease")
-                if rec.action == "grant":
-                    _require(rec.seq == l.grant_seq and rec.tick == l.granted_tick,
-                             "grant authority record mismatches lease grant metadata")
-                else:
-                    _require(l.revoke_seq is not None and rec.seq >= l.revoke_seq and rec.seq > l.grant_seq,
-                             "non-grant authority record mismatches lease revoke_seq")
+                _validate_lease_auth_record(rec)
             journal_by_seq[rec.seq] = rec
+
+        _close_active_rb_burst()
 
         if machine._authority_journal:
             min_j_seq = machine._authority_journal[0].seq
