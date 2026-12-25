@@ -22,6 +22,29 @@ from typing import Any, Protocol, Sequence
 SCHEMA_VERSION = "aoe2.task_model.v1"
 SQUAD_VERBS = frozenset(("attack", "move", "assault", "guard", "idle"))
 QUEUE_VERBS = frozenset(("train", "research", "cancel"))
+SNAPSHOT_BODY_KEYS = frozenset((
+    "match_id",
+    "seat",
+    "match_generation",
+    "last_tick",
+    "clock_fault",
+    "authority_seq",
+    "transition_seq",
+    "next_lease_id",
+    "next_task_id",
+    "next_proposal_id",
+    "next_action_id",
+    "config",
+    "goals",
+    "tasks",
+    "leases",
+    "unit_owners",
+    "seen_event_ids",
+    "seen_receipt_ids",
+    "debounce_ticks",
+    "authority_journal",
+    "transitions",
+))
 
 
 def _is_int(value: Any) -> bool:
@@ -122,6 +145,16 @@ TERMINAL_TASK_STATES = frozenset((
     TaskState.INVALIDATED,
 ))
 
+ACTIVE_TASK_STATES = frozenset((
+    TaskState.PROPOSED,
+    TaskState.EXECUTING,
+    TaskState.ADJUSTING,
+    TaskState.INTERRUPTED,
+    TaskState.RESUMING,
+))
+
+TASK_STATE_VALUES = frozenset(s.value for s in TaskState)
+
 
 class GoalState(str, Enum):
     ACTIVE = "active"
@@ -150,6 +183,24 @@ OWNING_LEASE_STATES = frozenset((
     LeaseState.ACTIVE,
     LeaseState.REVOKING,
     LeaseState.UNKNOWN_HOLD,
+))
+
+CLOSED_LEASE_STATES = frozenset((
+    LeaseState.RELEASED,
+    LeaseState.EXPIRED,
+    LeaseState.INVALIDATED,
+))
+
+LEASE_STATE_VALUES = frozenset(s.value for s in LeaseState)
+
+AUTHORITY_ACTIONS = frozenset((
+    "grant",
+    "revoke",
+    "unknown_hold",
+    "release",
+    "expire",
+    "invalidate",
+    "deny",
 ))
 
 
@@ -193,6 +244,12 @@ NON_DEBOUNCEABLE_EVENTS = frozenset((
     EventKind.TARGET_VANISHED,
     EventKind.HAZARD_CLEARED,
     EventKind.ROUTE_CLEARED,
+))
+
+LEASE_LIFECYCLE_EVENTS = frozenset((
+    EventKind.CONTROL_LOST,
+    EventKind.EXTERNAL_REVOKE,
+    EventKind.LEASE_EXPIRED,
 ))
 
 
@@ -594,7 +651,10 @@ class ActionIntent:
         _require(isinstance(self.status, ActionStatus), "invalid action status")
         _require(_is_int(self.proposed_tick) and self.proposed_tick >= 0, "invalid proposed_tick")
         if self.confirmed_tick is not None:
-            _require(_is_int(self.confirmed_tick) and self.confirmed_tick >= 0, "invalid confirmed_tick")
+            _require(_is_int(self.confirmed_tick) and self.confirmed_tick >= self.proposed_tick,
+                     "invalid confirmed_tick")
+            _require(self.status != ActionStatus.PROPOSED,
+                     "proposed action cannot have confirmed_tick")
 
     def signature(self) -> str:
         return canonical_digest([o.to_dict() for o in self.orders])
@@ -698,8 +758,11 @@ class InterruptCause:
         _require(isinstance(self.summary, str) and isinstance(self.hazardous_route_tag, str),
                  "invalid summary/route_tag")
         _require(isinstance(self.cleared, bool), "cleared must be bool")
-        if self.cleared_tick is not None:
-            _require(_is_int(self.cleared_tick) and self.cleared_tick >= 0, "invalid cleared_tick")
+        if self.cleared:
+            _require(_is_int(self.cleared_tick) and self.cleared_tick >= self.detected_tick,
+                     "cleared interrupt cause requires valid cleared_tick >= detected_tick")
+        else:
+            _require(self.cleared_tick is None, "uncleared interrupt cause cannot have cleared_tick")
 
     def mark_cleared(self, tick: int) -> InterruptCause:
         return InterruptCause(
@@ -911,8 +974,42 @@ class UnitLease:
                      "revoke_seq must exceed grant_seq")
         _require(_is_int(self.last_command_seq) and self.last_command_seq >= 0,
                  "invalid last_command_seq")
+        if self.in_flight_seq is not None:
+            _require(_is_int(self.in_flight_seq) and 0 < self.in_flight_seq <= self.last_command_seq,
+                     "invalid in_flight_seq")
+        if self.in_flight_action_id is not None:
+            _require(isinstance(self.in_flight_action_id, str) and bool(self.in_flight_action_id.strip()),
+                     "invalid in_flight_action_id")
+        if self.in_flight_sent_tick is not None:
+            _require(_is_int(self.in_flight_sent_tick) and self.in_flight_sent_tick >= self.granted_tick,
+                     "invalid in_flight_sent_tick")
+        _require(isinstance(self.revoke_reason, str), "invalid revoke_reason")
+        if self.host_lease_ref is not None:
+            _require(_is_int(self.host_lease_ref) and self.host_lease_ref > 0, "invalid host_lease_ref")
         self.pending_ack_units = _norm_unit_ids(self.pending_ack_units, allow_empty=True)
-        self.cancel_snapshot_queue = tuple(self.cancel_snapshot_queue)
+        _require(set(self.pending_ack_units).issubset(set(self.unit_ids)),
+                 "pending_ack_units must be subset of lease unit_ids")
+        _require(isinstance(self.in_flight_orders, dict), "in_flight_orders must be dict")
+        for u, order in self.in_flight_orders.items():
+            _require(_is_int(u) and u in self.unit_ids and isinstance(order, UnitOrderSpec) and order.unit_id == u,
+                     "invalid in_flight_orders entry")
+        _require(isinstance(self.expected_orders, dict), "expected_orders must be dict")
+        for u, order in self.expected_orders.items():
+            _require(_is_int(u) and u in self.unit_ids and isinstance(order, UnitOrderSpec) and order.unit_id == u,
+                     "invalid expected_orders entry")
+        _require(isinstance(self.expected_queues, dict), "expected_queues must be dict")
+        norm_queues: dict[int, tuple[str, ...]] = {}
+        for u, q in self.expected_queues.items():
+            _require(_is_int(u) and u in self.unit_ids and isinstance(q, (tuple, list)),
+                     "invalid expected_queues entry")
+            qt = tuple(q)
+            _require(all(isinstance(item, str) for item in qt), "expected_queues items must be str")
+            norm_queues[u] = qt
+        self.expected_queues = norm_queues
+        _require(isinstance(self.cancel_snapshot_queue, (tuple, list)), "invalid cancel_snapshot_queue")
+        csq = tuple(self.cancel_snapshot_queue)
+        _require(all(isinstance(item, str) for item in csq), "cancel_snapshot_queue items must be str")
+        self.cancel_snapshot_queue = csq
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -944,6 +1041,33 @@ class UnitLease:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> UnitLease:
         _require(isinstance(data, dict), "UnitLease must be a dict")
+        raw_if_orders = data.get("in_flight_orders", {})
+        raw_exp_orders = data.get("expected_orders", {})
+        raw_exp_queues = data.get("expected_queues", {})
+        _require(
+            isinstance(raw_if_orders, dict)
+            and isinstance(raw_exp_orders, dict)
+            and isinstance(raw_exp_queues, dict),
+            "lease order/queue maps must be dicts",
+        )
+
+        def _parse_unit_key(key: Any) -> int:
+            _require(isinstance(key, str) and key.isdigit() and str(int(key)) == key,
+                     "lease map key must be canonical non-negative int string")
+            return int(key)
+
+        in_flight_orders = {_parse_unit_key(k): UnitOrderSpec.from_dict(v)
+                            for k, v in raw_if_orders.items()}
+        expected_orders = {_parse_unit_key(k): UnitOrderSpec.from_dict(v)
+                           for k, v in raw_exp_orders.items()}
+        expected_queues = {}
+        for k, v in raw_exp_queues.items():
+            _require(isinstance(v, list), "expected_queues value must be list")
+            expected_queues[_parse_unit_key(k)] = tuple(v)
+        raw_pending = data.get("pending_ack_units", ())
+        raw_cancel_q = data.get("cancel_snapshot_queue", ())
+        _require(isinstance(raw_pending, (list, tuple)), "pending_ack_units must be sequence")
+        _require(isinstance(raw_cancel_q, (list, tuple)), "cancel_snapshot_queue must be sequence")
         return cls(
             lease_id=data["lease_id"],
             match_id=data["match_id"],
@@ -961,14 +1085,11 @@ class UnitLease:
             in_flight_seq=data.get("in_flight_seq"),
             in_flight_action_id=data.get("in_flight_action_id"),
             in_flight_sent_tick=data.get("in_flight_sent_tick"),
-            pending_ack_units=tuple(data.get("pending_ack_units", ())),
-            in_flight_orders={int(k): UnitOrderSpec.from_dict(v)
-                              for k, v in data.get("in_flight_orders", {}).items()},
-            expected_orders={int(k): UnitOrderSpec.from_dict(v)
-                             for k, v in data.get("expected_orders", {}).items()},
-            expected_queues={int(k): tuple(v)
-                             for k, v in data.get("expected_queues", {}).items()},
-            cancel_snapshot_queue=tuple(data.get("cancel_snapshot_queue", ())),
+            pending_ack_units=tuple(raw_pending),
+            in_flight_orders=in_flight_orders,
+            expected_orders=expected_orders,
+            expected_queues=expected_queues,
+            cancel_snapshot_queue=tuple(raw_cancel_q),
             revoke_reason=data.get("revoke_reason", ""),
             host_lease_ref=data.get("host_lease_ref"),
         )
@@ -1023,7 +1144,31 @@ class TaskInstance:
                  "invalid commitment_until_tick")
         _require(_is_int(self.deadline_tick) and self.deadline_tick > 0, "invalid deadline_tick")
         _require(isinstance(self.progress, ProgressState), "invalid progress")
-        self.last_recomparison_candidates = tuple(self.last_recomparison_candidates)
+        if self.active_lease_id is not None:
+            _require(_is_int(self.active_lease_id) and self.active_lease_id > 0, "invalid active_lease_id")
+        if self.active_lease_grant_seq is not None:
+            _require(_is_int(self.active_lease_grant_seq) and self.active_lease_grant_seq > 0,
+                     "invalid active_lease_grant_seq")
+        _require((self.active_lease_id is None) == (self.active_lease_grant_seq is None),
+                 "active_lease_id and active_lease_grant_seq must both be set or both None")
+        if self.current_action is not None:
+            _require(isinstance(self.current_action, ActionIntent), "invalid current_action")
+        if self.interrupt_cause is not None:
+            _require(isinstance(self.interrupt_cause, InterruptCause), "invalid interrupt_cause")
+        if self.paused_tick is not None:
+            _require(_is_int(self.paused_tick) and self.paused_tick >= 0, "invalid paused_tick")
+        for opt_str in (self.suspended_plan_signature, self.suspended_action_signature, self.suspended_route_tag):
+            if opt_str is not None:
+                _require(isinstance(opt_str, str), "invalid suspended metadata string")
+        _require(_is_int(self.resume_count) and self.resume_count >= 0, "invalid resume_count")
+        _require(_is_int(self.adjust_count) and self.adjust_count >= 0, "invalid adjust_count")
+        _require(_is_int(self.created_tick) and self.created_tick >= 0, "invalid created_tick")
+        _require(_is_int(self.updated_tick) and self.updated_tick >= self.created_tick, "invalid updated_tick")
+        _require(isinstance(self.last_reason, str), "invalid last_reason")
+        cands = tuple(self.last_recomparison_candidates)
+        _require(all(isinstance(c, str) and bool(c.strip()) for c in cands),
+                 "invalid last_recomparison_candidates")
+        self.last_recomparison_candidates = cands
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1137,6 +1282,7 @@ class HostReceipt:
     unit_id: int | None = None
     order_verb: str = ""
     reason: str = ""
+    action_id: str | None = None
 
     def __post_init__(self) -> None:
         _require(isinstance(self.receipt_id, str) and bool(self.receipt_id.strip()),
@@ -1153,6 +1299,9 @@ class HostReceipt:
             _require(_is_int(self.unit_id) and self.unit_id >= 0, "invalid receipt unit_id")
         _require(isinstance(self.order_verb, str) and isinstance(self.reason, str),
                  "invalid receipt strings")
+        if self.action_id is not None:
+            _require(isinstance(self.action_id, str) and bool(self.action_id.strip()),
+                     "invalid receipt action_id")
 
 
 @dataclass(frozen=True, slots=True)
@@ -1193,7 +1342,13 @@ class LeaseDirective:
 
 @dataclass(frozen=True, slots=True)
 class BaseYield:
-    """Explicit signal returning control to the base controller rather than forcing an action."""
+    """Explicit signal returning control to the base controller rather than forcing an action.
+
+    ``unit_ids`` ONLY contains units that are actually released (unowned) and valid/returnable
+    to the base controller. Units still awaiting host handover appear in
+    ``pending_handover_unit_ids``, units owned by a competing lease in ``contended_unit_ids``,
+    and missing/dead/unavailable units in ``invalid_unit_ids``.
+    """
     match_id: str
     seat: int
     tick: int
@@ -1203,6 +1358,35 @@ class BaseYield:
     unit_ids: tuple[int, ...]
     reason: str
     ownership_settled: bool
+    pending_handover_unit_ids: tuple[int, ...] = ()
+    contended_unit_ids: tuple[int, ...] = ()
+    invalid_unit_ids: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        _require(isinstance(self.match_id, str) and bool(self.match_id.strip()), "invalid match_id")
+        _require(_is_int(self.seat) and self.seat >= 0, "invalid seat")
+        _require(_is_int(self.tick) and self.tick >= 0, "invalid tick")
+        if self.task_id is not None:
+            _require(isinstance(self.task_id, str) and bool(self.task_id.strip()), "invalid task_id")
+        if self.goal_id is not None:
+            _require(isinstance(self.goal_id, str) and bool(self.goal_id.strip()), "invalid goal_id")
+        if self.lease_id is not None:
+            _require(_is_int(self.lease_id) and self.lease_id > 0, "invalid lease_id")
+        _require(isinstance(self.reason, str), "invalid reason")
+        _require(isinstance(self.ownership_settled, bool), "ownership_settled must be bool")
+        ret = _norm_unit_ids(self.unit_ids, allow_empty=True)
+        pend = _norm_unit_ids(self.pending_handover_unit_ids, allow_empty=True)
+        cont = _norm_unit_ids(self.contended_unit_ids, allow_empty=True)
+        inv = _norm_unit_ids(self.invalid_unit_ids, allow_empty=True)
+        all_u = (*ret, *pend, *cont, *inv)
+        _require(len(set(all_u)) == len(all_u), "BaseYield unit categories must be disjoint")
+        if pend or cont:
+            _require(not self.ownership_settled,
+                     "ownership_settled cannot be True while handover is pending or units are contended")
+        object.__setattr__(self, "unit_ids", ret)
+        object.__setattr__(self, "pending_handover_unit_ids", pend)
+        object.__setattr__(self, "contended_unit_ids", cont)
+        object.__setattr__(self, "invalid_unit_ids", inv)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1217,6 +1401,20 @@ class AuthorityRecord:
     action: str
     unit_ids: tuple[int, ...]
     reason: str
+
+    def __post_init__(self) -> None:
+        _require(_is_int(self.seq) and self.seq > 0, "invalid authority seq")
+        _require(_is_int(self.tick) and self.tick >= 0, "invalid authority tick")
+        _require(isinstance(self.match_id, str) and bool(self.match_id.strip()), "invalid match_id")
+        _require(_is_int(self.seat) and self.seat >= 0, "invalid seat")
+        if self.lease_id is not None:
+            _require(_is_int(self.lease_id) and self.lease_id > 0, "invalid lease_id")
+        if self.task_id is not None:
+            _require(isinstance(self.task_id, str) and bool(self.task_id.strip()), "invalid task_id")
+        _require(isinstance(self.action, str) and self.action in AUTHORITY_ACTIONS,
+                 f"invalid authority action: {self.action!r}")
+        object.__setattr__(self, "unit_ids", _norm_unit_ids(self.unit_ids, allow_empty=True))
+        _require(isinstance(self.reason, str), "invalid reason")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1233,6 +1431,8 @@ class AuthorityRecord:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AuthorityRecord:
+        _require(isinstance(data, dict), "AuthorityRecord must be a dict")
+        _require(isinstance(data.get("unit_ids"), list), "AuthorityRecord unit_ids must be a list")
         return cls(
             seq=data["seq"],
             tick=data["tick"],
@@ -1261,6 +1461,25 @@ class TransitionRecord:
     reason: str
     event_ids: tuple[str, ...] = ()
 
+    def __post_init__(self) -> None:
+        _require(_is_int(self.seq) and self.seq > 0, "invalid transition seq")
+        _require(_is_int(self.tick) and self.tick >= 0, "invalid transition tick")
+        _require(isinstance(self.match_id, str) and bool(self.match_id.strip()), "invalid match_id")
+        _require(_is_int(self.seat) and self.seat >= 0, "invalid seat")
+        _require(isinstance(self.kind, TransitionKind), "invalid transition kind")
+        if self.task_id is not None:
+            _require(isinstance(self.task_id, str) and bool(self.task_id.strip()), "invalid task_id")
+        if self.lease_id is not None:
+            _require(_is_int(self.lease_id) and self.lease_id > 0, "invalid lease_id")
+        if self.from_state is not None:
+            _require(isinstance(self.from_state, str), "invalid from_state")
+        if self.to_state is not None:
+            _require(isinstance(self.to_state, str), "invalid to_state")
+        _require(isinstance(self.reason, str), "invalid reason")
+        ev_ids = tuple(self.event_ids)
+        _require(all(isinstance(e, str) and bool(e.strip()) for e in ev_ids), "invalid event_ids")
+        object.__setattr__(self, "event_ids", ev_ids)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "seq": self.seq,
@@ -1278,6 +1497,9 @@ class TransitionRecord:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> TransitionRecord:
+        _require(isinstance(data, dict), "TransitionRecord must be a dict")
+        raw_evs = data.get("event_ids", ())
+        _require(isinstance(raw_evs, (list, tuple)), "TransitionRecord event_ids must be sequence")
         return cls(
             seq=data["seq"],
             tick=data["tick"],
@@ -1289,7 +1511,7 @@ class TransitionRecord:
             from_state=data.get("from_state"),
             to_state=data.get("to_state"),
             reason=data["reason"],
-            event_ids=tuple(data.get("event_ids", ())),
+            event_ids=tuple(raw_evs),
         )
 
 
@@ -1622,6 +1844,102 @@ class TaskStateMachine:
             if self._unit_owners.get(u) == lease.lease_id:
                 del self._unit_owners[u]
 
+    def _task_bound_to_lease(self, lease: UnitLease) -> TaskInstance | None:
+        """Return the task ONLY if this exact lease and grant_seq are its active authorization."""
+        task = self._tasks.get(lease.task_id)
+        if (
+            task is not None
+            and task.active_lease_id == lease.lease_id
+            and task.active_lease_grant_seq == lease.grant_seq
+        ):
+            return task
+        return None
+
+    def _clear_task_lease_binding(self, task: TaskInstance | None, lease: UnitLease) -> None:
+        if (
+            task is not None
+            and task.active_lease_id == lease.lease_id
+            and task.active_lease_grant_seq == lease.grant_seq
+        ):
+            task.active_lease_id = None
+            task.active_lease_grant_seq = None
+
+    def _build_base_yield(
+        self,
+        *,
+        tick: int,
+        task_id: str | None,
+        goal_id: str | None,
+        lease_id: int | None,
+        candidate_unit_ids: Sequence[int],
+        lease_kind: LeaseKind | None,
+        reason: str,
+        observation: SeatObservation | None = None,
+        force_unsettled: bool = False,
+    ) -> BaseYield:
+        """Build a BaseYield that returns ONLY actually released and valid units.
+
+        Distinguishes:
+        - ``unit_ids``: released (unowned) and currently valid/returnable to base;
+        - ``pending_handover_unit_ids``: still owned by this closing lease (or unsettled fault);
+        - ``contended_unit_ids``: currently owned by another lease (forbidden to yield!);
+        - ``invalid_unit_ids``: missing, dead, inside, unfinished, or wrong-kind units.
+        """
+        own_map = {u.unit_id: u for u in observation.own_units} if observation is not None else None
+        returnable: list[int] = []
+        pending: list[int] = []
+        contended: list[int] = []
+        invalid: list[int] = []
+
+        lease_obj = self._leases.get(lease_id) if lease_id is not None else None
+        lease_still_owning = lease_obj is not None and lease_obj.state in OWNING_LEASE_STATES
+
+        for u in _norm_unit_ids(candidate_unit_ids, allow_empty=True):
+            owner_id = self._unit_owners.get(u)
+            if owner_id is not None and (lease_id is None or owner_id != lease_id):
+                contended.append(u)
+                continue
+
+            is_valid = True
+            if own_map is not None:
+                unit = own_map.get(u)
+                if unit is None:
+                    is_valid = False
+                elif lease_kind is not None:
+                    is_valid = unit.is_available_for(lease_kind)
+                else:
+                    is_valid = unit.hp > 0.0 and not unit.inside and unit.finished
+
+            if not is_valid:
+                invalid.append(u)
+                continue
+
+            if (owner_id is not None and owner_id == lease_id) or force_unsettled:
+                pending.append(u)
+            else:
+                returnable.append(u)
+
+        ownership_settled = (
+            not force_unsettled
+            and not lease_still_owning
+            and not pending
+            and not contended
+        )
+        return BaseYield(
+            match_id=self._match_id,
+            seat=self._seat,
+            tick=tick,
+            task_id=task_id,
+            goal_id=goal_id,
+            lease_id=lease_id,
+            unit_ids=tuple(returnable),
+            reason=reason,
+            ownership_settled=ownership_settled,
+            pending_handover_unit_ids=tuple(pending),
+            contended_unit_ids=tuple(contended),
+            invalid_unit_ids=tuple(invalid),
+        )
+
     def _begin_lease_revoke(
         self,
         lease: UnitLease,
@@ -1636,9 +1954,10 @@ class TaskStateMachine:
         trans_sink: list[TransitionRecord],
         emit_yield: bool = True,
         goal_id: str | None = None,
+        observation: SeatObservation | None = None,
     ) -> bool:
         """Initiate or settle lease revocation. Returns True iff ownership is already settled."""
-        if lease.state in (LeaseState.RELEASED, LeaseState.EXPIRED, LeaseState.INVALIDATED):
+        if lease.state in CLOSED_LEASE_STATES:
             return True
         prev = lease.state
         lease.revoke_reason = reason
@@ -1681,16 +2000,15 @@ class TaskStateMachine:
                     reason=reason,
                 ))
             if emit_yield:
-                yields.append(BaseYield(
-                    match_id=self._match_id,
-                    seat=self._seat,
+                yields.append(self._build_base_yield(
                     tick=tick,
                     task_id=lease.task_id,
                     goal_id=goal_id,
                     lease_id=lease.lease_id,
-                    unit_ids=lease.unit_ids,
+                    candidate_unit_ids=lease.unit_ids,
+                    lease_kind=lease.kind,
                     reason=reason,
-                    ownership_settled=False,
+                    observation=observation,
                 ))
             return False
 
@@ -1734,16 +2052,15 @@ class TaskStateMachine:
                     reason=reason,
                 ))
             if emit_yield:
-                yields.append(BaseYield(
-                    match_id=self._match_id,
-                    seat=self._seat,
+                yields.append(self._build_base_yield(
                     tick=tick,
                     task_id=lease.task_id,
                     goal_id=goal_id,
                     lease_id=lease.lease_id,
-                    unit_ids=lease.unit_ids,
+                    candidate_unit_ids=lease.unit_ids,
+                    lease_kind=lease.kind,
                     reason=reason,
-                    ownership_settled=False,
+                    observation=observation,
                 ))
             return False
 
@@ -1793,16 +2110,15 @@ class TaskStateMachine:
             reason=reason,
         ))
         if emit_yield:
-            yields.append(BaseYield(
-                match_id=self._match_id,
-                seat=self._seat,
+            yields.append(self._build_base_yield(
                 tick=tick,
                 task_id=lease.task_id,
                 goal_id=goal_id,
                 lease_id=lease.lease_id,
-                unit_ids=lease.unit_ids,
+                candidate_unit_ids=lease.unit_ids,
+                lease_kind=lease.kind,
                 reason=reason,
-                ownership_settled=True,
+                observation=observation,
             ))
         return True
 
@@ -1839,32 +2155,41 @@ class TaskStateMachine:
                     step_sink=auth_sink,
                 )
                 return None, f"unit_invalid:{u}"
+
+        blocking_owner: UnitLease | None = None
+        for u in unit_ids:
             owner_id = self._unit_owners.get(u)
             if owner_id is not None:
                 owner = self._leases[owner_id]
-                reason = ("lease_denied:unknown_hold"
-                          if owner.state == LeaseState.UNKNOWN_HOLD
-                          else "lease_denied:unit_already_owned")
-                self._record_authority(
-                    tick=observation.tick,
-                    lease_id=owner.lease_id,
-                    task_id=task_id,
-                    action="deny",
-                    unit_ids=unit_ids,
-                    reason=reason,
-                    step_sink=auth_sink,
-                )
-                self._record_transition(
-                    tick=observation.tick,
-                    kind=TransitionKind.LEASE_DENIED,
-                    task_id=task_id,
-                    lease_id=owner.lease_id,
-                    from_state=None,
-                    to_state=None,
-                    reason=reason,
-                    step_sink=trans_sink,
-                )
-                return None, reason
+                if owner.state == LeaseState.UNKNOWN_HOLD:
+                    blocking_owner = owner
+                    break
+                if blocking_owner is None:
+                    blocking_owner = owner
+        if blocking_owner is not None:
+            reason = ("lease_denied:unknown_hold"
+                      if blocking_owner.state == LeaseState.UNKNOWN_HOLD
+                      else "lease_denied:unit_already_owned")
+            self._record_authority(
+                tick=observation.tick,
+                lease_id=blocking_owner.lease_id,
+                task_id=task_id,
+                action="deny",
+                unit_ids=unit_ids,
+                reason=reason,
+                step_sink=auth_sink,
+            )
+            self._record_transition(
+                tick=observation.tick,
+                kind=TransitionKind.LEASE_DENIED,
+                task_id=task_id,
+                lease_id=blocking_owner.lease_id,
+                from_state=None,
+                to_state=None,
+                reason=reason,
+                step_sink=trans_sink,
+            )
+            return None, reason
 
         lease_id = self._next_lease_id
         self._next_lease_id += 1
@@ -2077,16 +2402,16 @@ class TaskStateMachine:
             return ProposalOutcome(
                 accepted=False,
                 reason="clock_rollback_fault",
-                base_yield=BaseYield(
-                    match_id=self._match_id,
-                    seat=self._seat,
+                base_yield=self._build_base_yield(
                     tick=observation.tick,
                     task_id=None,
                     goal_id=request.goal_id,
                     lease_id=None,
-                    unit_ids=_norm_unit_ids(request.unit_ids, allow_empty=True),
+                    candidate_unit_ids=request.unit_ids,
+                    lease_kind=request.lease_kind,
                     reason="clock_rollback_fault",
-                    ownership_settled=False,
+                    observation=observation,
+                    force_unsettled=True,
                 ),
             )
         goal = self._goals.get(request.goal_id)
@@ -2100,16 +2425,15 @@ class TaskStateMachine:
 
         unit_ids = _norm_unit_ids(request.unit_ids)
         if request.candidate is None:
-            by = BaseYield(
-                match_id=self._match_id,
-                seat=self._seat,
+            by = self._build_base_yield(
                 tick=observation.tick,
                 task_id=None,
                 goal_id=goal.goal_id,
                 lease_id=None,
-                unit_ids=unit_ids,
+                candidate_unit_ids=unit_ids,
+                lease_kind=request.lease_kind,
                 reason="no_suitable_candidate",
-                ownership_settled=all(u not in self._unit_owners for u in unit_ids),
+                observation=observation,
             )
             self._record_transition(
                 tick=observation.tick,
@@ -2246,17 +2570,30 @@ class TaskStateMachine:
         *,
         tick: int,
         reason: str = "explicit_revoke",
+        grant_seq: int | None = None,
     ) -> tuple[tuple[LeaseDirective, ...], tuple[BaseYield, ...]]:
-        """Explicitly initiate orderly revocation of an active lease."""
+        """Explicitly initiate orderly revocation of an active lease.
+
+        Stale, already-revoking, already-closed, wrong-generation, or outdated-tick
+        revoke requests are ignored without disturbing any newer lease or resumed task.
+        """
         _require(_is_int(lease_id) and lease_id in self._leases, "unknown lease_id")
         _require(_is_int(tick) and tick >= 0, "invalid tick")
+        if grant_seq is not None:
+            _require(_is_int(grant_seq) and grant_seq > 0, "invalid grant_seq")
         lease = self._leases[lease_id]
-        task = self._tasks.get(lease.task_id)
+        if grant_seq is not None and lease.grant_seq != grant_seq:
+            return (), ()
+        if lease.state != LeaseState.ACTIVE:
+            return (), ()
+        if tick < lease.granted_tick:
+            return (), ()
+        task = self._task_bound_to_lease(lease)
         directives: list[LeaseDirective] = []
         yields: list[BaseYield] = []
         auth_sink: list[AuthorityRecord] = []
         trans_sink: list[TransitionRecord] = []
-        self._begin_lease_revoke(
+        settled = self._begin_lease_revoke(
             lease,
             tick=tick,
             reason=reason,
@@ -2266,10 +2603,12 @@ class TaskStateMachine:
             trans_sink=trans_sink,
             goal_id=task.goal_id if task else None,
         )
-        if task and task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
+        if settled:
+            self._clear_task_lease_binding(task, lease)
+        if task is not None and task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
             prev = task.state
             task.state = TaskState.ABANDONED
-            task.updated_tick = tick
+            task.updated_tick = max(task.updated_tick, tick)
             task.last_reason = reason
             self._record_transition(
                 tick=tick,
@@ -2341,7 +2680,7 @@ class TaskStateMachine:
                     )
                     if task.active_lease_id is not None:
                         lease = self._leases[task.active_lease_id]
-                        self._begin_lease_revoke(
+                        settled = self._begin_lease_revoke(
                             lease,
                             tick=observation.tick,
                             reason="time_rollback",
@@ -2352,7 +2691,10 @@ class TaskStateMachine:
                             auth_sink=step_auth,
                             trans_sink=step_transitions,
                             goal_id=task.goal_id,
+                            observation=observation,
                         )
+                        if settled:
+                            self._clear_task_lease_binding(task, lease)
             self._record_transition(
                 tick=observation.tick,
                 kind=TransitionKind.TIME_ROLLBACK,
@@ -2479,20 +2821,36 @@ class TaskStateMachine:
             if lease is None or lease.grant_seq != rc.lease_grant_seq:
                 rejected_receipts.append((rc.receipt_id, "stale_or_unknown_lease"))
                 continue
-            task = self._tasks.get(lease.task_id)
+            if lease.state in CLOSED_LEASE_STATES:
+                rejected_receipts.append((rc.receipt_id, "stale_closed_lease"))
+                continue
+            if rc.tick < lease.granted_tick:
+                rejected_receipts.append((rc.receipt_id, "receipt_tick_before_lease_grant"))
+                continue
+            if rc.unit_id is not None and rc.unit_id not in lease.unit_ids:
+                rejected_receipts.append((rc.receipt_id, "receipt_unit_not_in_lease"))
+                continue
+
+            task = self._task_bound_to_lease(lease)
 
             if rc.status == ReceiptStatus.ACCEPTED:
                 if rc.command_seq == 0 and lease.state in (LeaseState.REVOKING, LeaseState.UNKNOWN_HOLD):
-                    # Fallback guard ack from host while revoking; await RELEASED to free units.
+                    # Fallback guard ack from host while revoking/unknown_hold; await RELEASED to free units.
+                    if rc.action_id is not None:
+                        rejected_receipts.append((rc.receipt_id, "receipt_action_mismatch"))
+                        continue
+                    if rc.order_verb and (lease.kind != LeaseKind.SQUAD or rc.order_verb != "guard"):
+                        rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                        continue
                     continue
                 if lease.state != LeaseState.ACTIVE:
                     rejected_receipts.append((rc.receipt_id, "accepted_for_non_active_lease"))
                     continue
                 if lease.in_flight_seq is None or rc.command_seq != lease.in_flight_seq:
                     # Duplicate or out-of-sequence accepted reply -> fail-closed unknown_hold!
-                    if task and task.current_action is not None:
+                    if task is not None and task.current_action is not None:
                         task.current_action = task.current_action.with_status(ActionStatus.UNKNOWN)
-                    if task and task.state not in TERMINAL_TASK_STATES:
+                    if task is not None and task.state not in TERMINAL_TASK_STATES:
                         prev = task.state
                         task.state = TaskState.OUT_OF_CONTROL
                         task.updated_tick = observation.tick
@@ -2517,45 +2875,71 @@ class TaskStateMachine:
                         auth_sink=step_auth,
                         trans_sink=step_transitions,
                         goal_id=task.goal_id if task else None,
+                        observation=observation,
                     )
                     rejected_receipts.append((rc.receipt_id, "unexpected_accepted_seq"))
                     continue
 
-                if rc.unit_id is not None:
-                    if rc.unit_id not in lease.pending_ack_units:
-                        # Duplicate ack for same unit/seq -> fail-closed!
-                        if task and task.current_action is not None:
-                            task.current_action = task.current_action.with_status(ActionStatus.UNKNOWN)
-                        if task and task.state not in TERMINAL_TASK_STATES:
-                            prev = task.state
-                            task.state = TaskState.OUT_OF_CONTROL
-                            task.updated_tick = observation.tick
-                            task.last_reason = "receipt_unknown:duplicate_unit_ack"
-                            self._record_transition(
-                                tick=observation.tick,
-                                kind=TransitionKind.OUT_OF_CONTROL,
-                                task_id=task.task_id,
-                                lease_id=lease.lease_id,
-                                from_state=prev.value,
-                                to_state=TaskState.OUT_OF_CONTROL.value,
-                                reason=task.last_reason,
-                                step_sink=step_transitions,
-                            )
-                        self._begin_lease_revoke(
-                            lease,
-                            tick=observation.tick,
-                            reason="receipt_unknown:duplicate_unit_ack",
-                            force_unknown_hold=True,
-                            directives=lease_directives,
-                            yields=base_yields,
-                            auth_sink=step_auth,
-                            trans_sink=step_transitions,
-                            goal_id=task.goal_id if task else None,
-                        )
+                if lease.in_flight_sent_tick is not None and rc.tick < lease.in_flight_sent_tick:
+                    rejected_receipts.append((rc.receipt_id, "receipt_tick_before_command_sent"))
+                    continue
+                if rc.tick >= lease.expires_tick:
+                    rejected_receipts.append((rc.receipt_id, "receipt_tick_after_lease_expiry"))
+                    continue
+                if rc.unit_id is None:
+                    rejected_receipts.append((rc.receipt_id, "receipt_missing_unit_id"))
+                    continue
+                expected_order = lease.in_flight_orders.get(rc.unit_id)
+                if expected_order is None:
+                    rejected_receipts.append((rc.receipt_id, "receipt_unit_not_in_flight"))
+                    continue
+                if rc.action_id is not None and rc.action_id != lease.in_flight_action_id:
+                    rejected_receipts.append((rc.receipt_id, "receipt_action_mismatch"))
+                    continue
+                if rc.order_verb:
+                    if rc.order_verb != expected_order.verb:
+                        rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
                         continue
-                    remaining = tuple(u for u in lease.pending_ack_units if u != rc.unit_id)
-                else:
-                    remaining = ()
+                elif rc.action_id is None:
+                    # Legacy/unproven format without order_verb or action_id: conservatively reject,
+                    # never claim EXECUTING/CONFIRMED and never allow preemption.
+                    rejected_receipts.append((rc.receipt_id, "unproven_receipt_missing_verb"))
+                    continue
+
+                if rc.unit_id not in lease.pending_ack_units:
+                    # Duplicate ack for same unit/seq -> fail-closed!
+                    if task is not None and task.current_action is not None:
+                        task.current_action = task.current_action.with_status(ActionStatus.UNKNOWN)
+                    if task is not None and task.state not in TERMINAL_TASK_STATES:
+                        prev = task.state
+                        task.state = TaskState.OUT_OF_CONTROL
+                        task.updated_tick = observation.tick
+                        task.last_reason = "receipt_unknown:duplicate_unit_ack"
+                        self._record_transition(
+                            tick=observation.tick,
+                            kind=TransitionKind.OUT_OF_CONTROL,
+                            task_id=task.task_id,
+                            lease_id=lease.lease_id,
+                            from_state=prev.value,
+                            to_state=TaskState.OUT_OF_CONTROL.value,
+                            reason=task.last_reason,
+                            step_sink=step_transitions,
+                        )
+                    self._begin_lease_revoke(
+                        lease,
+                        tick=observation.tick,
+                        reason="receipt_unknown:duplicate_unit_ack",
+                        force_unknown_hold=True,
+                        directives=lease_directives,
+                        yields=base_yields,
+                        auth_sink=step_auth,
+                        trans_sink=step_transitions,
+                        goal_id=task.goal_id if task else None,
+                        observation=observation,
+                    )
+                    rejected_receipts.append((rc.receipt_id, "duplicate_unit_ack"))
+                    continue
+                remaining = tuple(u for u in lease.pending_ack_units if u != rc.unit_id)
                 lease.pending_ack_units = remaining
 
                 if not remaining:
@@ -2595,16 +2979,49 @@ class TaskStateMachine:
                             )
 
             elif rc.status == ReceiptStatus.REJECTED:
+                if rc.command_seq == 0:
+                    if lease.state not in (LeaseState.REVOKING, LeaseState.UNKNOWN_HOLD):
+                        rejected_receipts.append((rc.receipt_id, "stale_or_unexpected_rejected_seq"))
+                        continue
+                    if rc.action_id is not None:
+                        rejected_receipts.append((rc.receipt_id, "receipt_action_mismatch"))
+                        continue
+                    if rc.order_verb and (lease.kind != LeaseKind.SQUAD or rc.order_verb != "guard"):
+                        rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                        continue
+                    continue
+                if lease.in_flight_seq is None or rc.command_seq != lease.in_flight_seq:
+                    rejected_receipts.append((rc.receipt_id, "stale_or_unexpected_rejected_seq"))
+                    continue
+                if lease.in_flight_sent_tick is not None and rc.tick < lease.in_flight_sent_tick:
+                    rejected_receipts.append((rc.receipt_id, "receipt_tick_before_command_sent"))
+                    continue
+                if rc.action_id is not None and rc.action_id != lease.in_flight_action_id:
+                    rejected_receipts.append((rc.receipt_id, "receipt_action_mismatch"))
+                    continue
+                if rc.unit_id is not None and rc.unit_id not in lease.in_flight_orders:
+                    rejected_receipts.append((rc.receipt_id, "receipt_unit_not_in_flight"))
+                    continue
+                if rc.order_verb:
+                    if rc.unit_id is not None:
+                        if rc.order_verb != lease.in_flight_orders[rc.unit_id].verb:
+                            rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                            continue
+                    elif rc.order_verb not in {o.verb for o in lease.in_flight_orders.values()}:
+                        rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                        continue
+
                 lease.in_flight_seq = None
                 lease.in_flight_action_id = None
                 lease.in_flight_sent_tick = None
                 lease.pending_ack_units = ()
                 lease.in_flight_orders.clear()
+                lease.cancel_snapshot_queue = ()
                 reason = f"host_rejected:{rc.reason or 'rejected'}"
                 if task is not None:
                     if task.current_action is not None:
                         task.current_action = task.current_action.with_status(ActionStatus.REJECTED)
-                    if task.state not in TERMINAL_TASK_STATES:
+                    if task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
                         prev = task.state
                         task.state = TaskState.OUT_OF_CONTROL
                         task.updated_tick = observation.tick
@@ -2619,7 +3036,7 @@ class TaskStateMachine:
                             reason=reason,
                             step_sink=step_transitions,
                         )
-                self._begin_lease_revoke(
+                settled = self._begin_lease_revoke(
                     lease,
                     tick=observation.tick,
                     reason=reason,
@@ -2628,29 +3045,103 @@ class TaskStateMachine:
                     auth_sink=step_auth,
                     trans_sink=step_transitions,
                     goal_id=task.goal_id if task else None,
+                    observation=observation,
                 )
+                if settled:
+                    self._clear_task_lease_binding(task, lease)
 
             elif rc.status == ReceiptStatus.CANCELLED:
-                if lease.in_flight_seq == rc.command_seq:
+                if rc.command_seq <= 0 or lease.in_flight_seq is None or rc.command_seq != lease.in_flight_seq:
+                    rejected_receipts.append((rc.receipt_id, "stale_or_unexpected_cancelled_seq"))
+                    continue
+                if lease.in_flight_sent_tick is not None and rc.tick < lease.in_flight_sent_tick:
+                    rejected_receipts.append((rc.receipt_id, "receipt_tick_before_command_sent"))
+                    continue
+                if rc.action_id is not None and rc.action_id != lease.in_flight_action_id:
+                    rejected_receipts.append((rc.receipt_id, "receipt_action_mismatch"))
+                    continue
+                if rc.unit_id is not None and rc.unit_id not in lease.in_flight_orders:
+                    rejected_receipts.append((rc.receipt_id, "receipt_unit_not_in_flight"))
+                    continue
+                if rc.order_verb:
+                    if rc.unit_id is not None:
+                        if rc.order_verb != lease.in_flight_orders[rc.unit_id].verb:
+                            rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                            continue
+                    elif rc.order_verb not in {o.verb for o in lease.in_flight_orders.values()}:
+                        rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                        continue
+
+                cancelled_action_id = lease.in_flight_action_id
+                if rc.unit_id is not None:
+                    remaining = tuple(u for u in lease.pending_ack_units if u != rc.unit_id)
+                else:
+                    remaining = ()
+                lease.pending_ack_units = remaining
+                if not remaining:
                     lease.in_flight_seq = None
                     lease.in_flight_action_id = None
                     lease.in_flight_sent_tick = None
-                    lease.pending_ack_units = ()
                     lease.in_flight_orders.clear()
-                if task is not None and task.current_action is not None:
+                    lease.cancel_snapshot_queue = ()
+                if (
+                    task is not None
+                    and task.current_action is not None
+                    and task.current_action.action_id == cancelled_action_id
+                ):
                     task.current_action = task.current_action.with_status(ActionStatus.CANCELLED)
 
             elif rc.status == ReceiptStatus.UNKNOWN:
+                if rc.command_seq == 0:
+                    if lease.state not in (LeaseState.REVOKING, LeaseState.UNKNOWN_HOLD):
+                        rejected_receipts.append((rc.receipt_id, "stale_or_unexpected_unknown_seq"))
+                        continue
+                    if rc.action_id is not None:
+                        rejected_receipts.append((rc.receipt_id, "receipt_action_mismatch"))
+                        continue
+                    if rc.order_verb and (lease.kind != LeaseKind.SQUAD or rc.order_verb != "guard"):
+                        rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                        continue
+                else:
+                    if lease.in_flight_seq is not None:
+                        if rc.command_seq != lease.in_flight_seq:
+                            rejected_receipts.append((rc.receipt_id, "stale_or_unexpected_unknown_seq"))
+                            continue
+                        if lease.in_flight_sent_tick is not None and rc.tick < lease.in_flight_sent_tick:
+                            rejected_receipts.append((rc.receipt_id, "receipt_tick_before_command_sent"))
+                            continue
+                        if rc.action_id is not None and rc.action_id != lease.in_flight_action_id:
+                            rejected_receipts.append((rc.receipt_id, "receipt_action_mismatch"))
+                            continue
+                        if rc.unit_id is not None and rc.unit_id not in lease.in_flight_orders:
+                            rejected_receipts.append((rc.receipt_id, "receipt_unit_not_in_flight"))
+                            continue
+                        if rc.order_verb:
+                            if rc.unit_id is not None:
+                                if rc.order_verb != lease.in_flight_orders[rc.unit_id].verb:
+                                    rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                                    continue
+                            elif rc.order_verb not in {o.verb for o in lease.in_flight_orders.values()}:
+                                rejected_receipts.append((rc.receipt_id, "receipt_order_verb_mismatch"))
+                                continue
+                    elif lease.state == LeaseState.REVOKING and lease.last_command_seq > 0 and rc.command_seq == lease.last_command_seq:
+                        # Escalate same-tick partially rejected batch to UNKNOWN_HOLD when another unit reply is unknown.
+                        pass
+                    else:
+                        rejected_receipts.append((rc.receipt_id, "stale_or_unexpected_unknown_seq"))
+                        continue
+
                 lease.in_flight_seq = None
                 lease.in_flight_action_id = None
                 lease.in_flight_sent_tick = None
                 lease.pending_ack_units = ()
                 lease.in_flight_orders.clear()
+                lease.cancel_snapshot_queue = ()
                 reason = f"receipt_unknown:{rc.reason or 'unknown'}"
                 if task is not None:
-                    if task.current_action is not None:
+                    if rc.command_seq > 0 and task.current_action is not None:
                         task.current_action = task.current_action.with_status(ActionStatus.UNKNOWN)
-                    if task.state not in TERMINAL_TASK_STATES:
+                    if task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
                         prev = task.state
                         task.state = TaskState.OUT_OF_CONTROL
                         task.updated_tick = observation.tick
@@ -2675,9 +3166,16 @@ class TaskStateMachine:
                     auth_sink=step_auth,
                     trans_sink=step_transitions,
                     goal_id=task.goal_id if task else None,
+                    observation=observation,
                 )
 
             elif rc.status == ReceiptStatus.REVOKED:
+                if rc.command_seq != 0:
+                    rejected_receipts.append((rc.receipt_id, "lifecycle_receipt_nonzero_seq"))
+                    continue
+                if rc.action_id is not None or bool(rc.order_verb):
+                    rejected_receipts.append((rc.receipt_id, "lifecycle_receipt_unexpected_order_fields"))
+                    continue
                 reason = rc.reason or "host_revoked"
                 if lease.state == LeaseState.ACTIVE:
                     rec = self._record_authority(
@@ -2703,99 +3201,102 @@ class TaskStateMachine:
                         reason=reason,
                         step_sink=step_transitions,
                     )
-                if task is not None and task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
-                    prev = task.state
-                    is_invalidation = reason in ("timeout", "actor_lost", "unit_invalid", "lease_expired")
-                    new_state = TaskState.INVALIDATED if is_invalidation else TaskState.OUT_OF_CONTROL
-                    tk = TransitionKind.INVALIDATE if is_invalidation else TransitionKind.OUT_OF_CONTROL
-                    task.state = new_state
-                    task.updated_tick = observation.tick
-                    task.last_reason = f"host_revoked:{reason}"
-                    self._record_transition(
-                        tick=observation.tick,
-                        kind=tk,
-                        task_id=task.task_id,
-                        lease_id=lease.lease_id,
-                        from_state=prev.value,
-                        to_state=new_state.value,
-                        reason=task.last_reason,
-                        step_sink=step_transitions,
-                    )
-                    base_yields.append(BaseYield(
-                        match_id=self._match_id,
-                        seat=self._seat,
-                        tick=observation.tick,
-                        task_id=task.task_id,
-                        goal_id=task.goal_id,
-                        lease_id=lease.lease_id,
-                        unit_ids=lease.unit_ids,
-                        reason=task.last_reason,
-                        ownership_settled=False,
-                    ))
-
-            elif rc.status == ReceiptStatus.RELEASED:
-                if lease.state not in (LeaseState.RELEASED, LeaseState.EXPIRED, LeaseState.INVALIDATED):
-                    prev_lease = lease.state
-                    reason = rc.reason or "released"
-                    rec = self._record_authority(
-                        tick=observation.tick,
-                        lease_id=lease.lease_id,
-                        task_id=lease.task_id,
-                        action="release",
-                        unit_ids=lease.unit_ids,
-                        reason=reason,
-                        step_sink=step_auth,
-                    )
-                    if lease.revoke_seq is None:
-                        lease.revoke_seq = rec.seq
-                    lease.state = LeaseState.RELEASED
-                    lease.in_flight_seq = None
-                    lease.in_flight_action_id = None
-                    lease.in_flight_sent_tick = None
-                    lease.pending_ack_units = ()
-                    lease.in_flight_orders.clear()
-                    self._release_lease_units(lease)
-                    self._record_transition(
-                        tick=observation.tick,
-                        kind=TransitionKind.LEASE_RELEASE,
-                        task_id=lease.task_id,
-                        lease_id=lease.lease_id,
-                        from_state=prev_lease.value,
-                        to_state=LeaseState.RELEASED.value,
-                        reason=reason,
-                        step_sink=step_transitions,
-                    )
-                    if task is not None and task.active_lease_id == lease.lease_id:
-                        task.active_lease_id = None
-                        task.active_lease_grant_seq = None
                     if task is not None and task.state not in TERMINAL_TASK_STATES and task.state != TaskState.PAUSED:
-                        prev_t = task.state
-                        new_t = TaskState.INVALIDATED if reason == "actor_lost" else TaskState.OUT_OF_CONTROL
-                        tk = TransitionKind.INVALIDATE if reason == "actor_lost" else TransitionKind.OUT_OF_CONTROL
-                        task.state = new_t
+                        prev = task.state
+                        is_invalidation = reason in ("timeout", "actor_lost", "unit_invalid", "lease_expired")
+                        new_state = TaskState.INVALIDATED if is_invalidation else TaskState.OUT_OF_CONTROL
+                        tk = TransitionKind.INVALIDATE if is_invalidation else TransitionKind.OUT_OF_CONTROL
+                        task.state = new_state
                         task.updated_tick = observation.tick
-                        task.last_reason = f"lease_released:{reason}"
+                        task.last_reason = f"host_revoked:{reason}"
                         self._record_transition(
                             tick=observation.tick,
                             kind=tk,
                             task_id=task.task_id,
                             lease_id=lease.lease_id,
-                            from_state=prev_t.value,
-                            to_state=new_t.value,
+                            from_state=prev.value,
+                            to_state=new_state.value,
                             reason=task.last_reason,
                             step_sink=step_transitions,
                         )
-                    base_yields.append(BaseYield(
-                        match_id=self._match_id,
-                        seat=self._seat,
+                        base_yields.append(self._build_base_yield(
+                            tick=observation.tick,
+                            task_id=task.task_id,
+                            goal_id=task.goal_id,
+                            lease_id=lease.lease_id,
+                            candidate_unit_ids=lease.unit_ids,
+                            lease_kind=lease.kind,
+                            reason=task.last_reason,
+                            observation=observation,
+                        ))
+
+            elif rc.status == ReceiptStatus.RELEASED:
+                if rc.command_seq != 0:
+                    rejected_receipts.append((rc.receipt_id, "lifecycle_receipt_nonzero_seq"))
+                    continue
+                if rc.action_id is not None or bool(rc.order_verb):
+                    rejected_receipts.append((rc.receipt_id, "lifecycle_receipt_unexpected_order_fields"))
+                    continue
+                prev_lease = lease.state
+                reason = rc.reason or "released"
+                rec = self._record_authority(
+                    tick=observation.tick,
+                    lease_id=lease.lease_id,
+                    task_id=lease.task_id,
+                    action="release",
+                    unit_ids=lease.unit_ids,
+                    reason=reason,
+                    step_sink=step_auth,
+                )
+                if lease.revoke_seq is None:
+                    lease.revoke_seq = rec.seq
+                lease.state = LeaseState.RELEASED
+                lease.in_flight_seq = None
+                lease.in_flight_action_id = None
+                lease.in_flight_sent_tick = None
+                lease.pending_ack_units = ()
+                lease.in_flight_orders.clear()
+                lease.cancel_snapshot_queue = ()
+                self._release_lease_units(lease)
+                self._record_transition(
+                    tick=observation.tick,
+                    kind=TransitionKind.LEASE_RELEASE,
+                    task_id=lease.task_id,
+                    lease_id=lease.lease_id,
+                    from_state=prev_lease.value,
+                    to_state=LeaseState.RELEASED.value,
+                    reason=reason,
+                    step_sink=step_transitions,
+                )
+                bound_task = task
+                self._clear_task_lease_binding(bound_task, lease)
+                if bound_task is not None and bound_task.state not in TERMINAL_TASK_STATES and bound_task.state != TaskState.PAUSED:
+                    prev_t = bound_task.state
+                    new_t = TaskState.INVALIDATED if reason == "actor_lost" else TaskState.OUT_OF_CONTROL
+                    tk = TransitionKind.INVALIDATE if reason == "actor_lost" else TransitionKind.OUT_OF_CONTROL
+                    bound_task.state = new_t
+                    bound_task.updated_tick = observation.tick
+                    bound_task.last_reason = f"lease_released:{reason}"
+                    self._record_transition(
                         tick=observation.tick,
-                        task_id=task.task_id if task else None,
-                        goal_id=task.goal_id if task else None,
+                        kind=tk,
+                        task_id=bound_task.task_id,
                         lease_id=lease.lease_id,
-                        unit_ids=lease.unit_ids,
-                        reason=f"lease_released:{reason}",
-                        ownership_settled=True,
-                    ))
+                        from_state=prev_t.value,
+                        to_state=new_t.value,
+                        reason=bound_task.last_reason,
+                        step_sink=step_transitions,
+                    )
+                base_yields.append(self._build_base_yield(
+                    tick=observation.tick,
+                    task_id=bound_task.task_id if bound_task else lease.task_id,
+                    goal_id=bound_task.goal_id if bound_task else None,
+                    lease_id=lease.lease_id,
+                    candidate_unit_ids=lease.unit_ids,
+                    lease_kind=lease.kind,
+                    reason=f"lease_released:{reason}",
+                    observation=observation,
+                ))
 
     def _reconcile_leases_and_units(
         self,
@@ -2810,7 +3311,7 @@ class TaskStateMachine:
         for lease in sorted(self._leases.values(), key=lambda l: l.lease_id):
             if lease.state != LeaseState.ACTIVE:
                 continue
-            task = self._tasks.get(lease.task_id)
+            task = self._task_bound_to_lease(lease)
             goal_id = task.goal_id if task else None
 
             # 1. In-flight receipt timeout -> unknown_hold (fail-closed!)
@@ -2824,6 +3325,7 @@ class TaskStateMachine:
                 lease.in_flight_sent_tick = None
                 lease.pending_ack_units = ()
                 lease.in_flight_orders.clear()
+                lease.cancel_snapshot_queue = ()
                 if task is not None:
                     if task.current_action is not None:
                         task.current_action = task.current_action.with_status(ActionStatus.UNKNOWN)
@@ -2852,6 +3354,7 @@ class TaskStateMachine:
                     auth_sink=step_auth,
                     trans_sink=step_transitions,
                     goal_id=goal_id,
+                    observation=observation,
                 )
                 continue
 
@@ -2877,7 +3380,7 @@ class TaskStateMachine:
                         reason=reason,
                         step_sink=step_transitions,
                     )
-                self._begin_lease_revoke(
+                settled = self._begin_lease_revoke(
                     lease,
                     tick=observation.tick,
                     reason=reason,
@@ -2887,7 +3390,10 @@ class TaskStateMachine:
                     auth_sink=step_auth,
                     trans_sink=step_transitions,
                     goal_id=goal_id,
+                    observation=observation,
                 )
+                if settled:
+                    self._clear_task_lease_binding(task, lease)
                 continue
 
             # 3. Lease expiration check
@@ -2911,7 +3417,7 @@ class TaskStateMachine:
                         reason=reason,
                         step_sink=step_transitions,
                     )
-                self._begin_lease_revoke(
+                settled = self._begin_lease_revoke(
                     lease,
                     tick=observation.tick,
                     reason=reason,
@@ -2922,7 +3428,10 @@ class TaskStateMachine:
                     auth_sink=step_auth,
                     trans_sink=step_transitions,
                     goal_id=goal_id,
+                    observation=observation,
                 )
+                if settled:
+                    self._clear_task_lease_binding(task, lease)
                 continue
 
             # 4. Observed control consistency (external override -> control_lost)
@@ -2955,7 +3464,7 @@ class TaskStateMachine:
                             reason=reason,
                             step_sink=step_transitions,
                         )
-                    self._begin_lease_revoke(
+                    settled = self._begin_lease_revoke(
                         lease,
                         tick=observation.tick,
                         reason=reason,
@@ -2964,7 +3473,10 @@ class TaskStateMachine:
                         auth_sink=step_auth,
                         trans_sink=step_transitions,
                         goal_id=goal_id,
+                        observation=observation,
                     )
+                    if settled:
+                        self._clear_task_lease_binding(task, lease)
                 else:
                     # Update expected state after legitimate completion (e.g., attack -> idle, head trained)
                     for u in lease.unit_ids:
@@ -3013,8 +3525,9 @@ class TaskStateMachine:
                     step_sink=step_transitions,
                 )
                 if task.active_lease_id is not None:
-                    self._begin_lease_revoke(
-                        self._leases[task.active_lease_id],
+                    lease = self._leases[task.active_lease_id]
+                    settled = self._begin_lease_revoke(
+                        lease,
                         tick=observation.tick,
                         reason=reason,
                         directives=lease_directives,
@@ -3022,18 +3535,20 @@ class TaskStateMachine:
                         auth_sink=step_auth,
                         trans_sink=step_transitions,
                         goal_id=task.goal_id,
+                        observation=observation,
                     )
+                    if settled:
+                        self._clear_task_lease_binding(task, lease)
                 else:
-                    base_yields.append(BaseYield(
-                        match_id=self._match_id,
-                        seat=self._seat,
+                    base_yields.append(self._build_base_yield(
                         tick=observation.tick,
                         task_id=task.task_id,
                         goal_id=task.goal_id,
                         lease_id=None,
-                        unit_ids=task.unit_ids,
+                        candidate_unit_ids=task.unit_ids,
+                        lease_kind=task.lease_kind,
                         reason=reason,
-                        ownership_settled=all(u not in self._unit_owners for u in task.unit_ids),
+                        observation=observation,
                     ))
 
         # Update interrupt cause clearance flags from seat-visible observation
@@ -3094,6 +3609,11 @@ class TaskStateMachine:
             if ev.kind == EventKind.TARGET_VANISHED and ev.goal_id and ev.goal_id in self._goals:
                 self._goals[ev.goal_id].state = GoalState.VANISHED
 
+            ev_lease_id = ev.payload.get("lease_id")
+            ev_grant_seq = ev.payload.get("lease_grant_seq")
+            matched_any = False
+            filtered_by_lease = False
+
             for task in sorted(self._tasks.values(), key=lambda t: t.task_id):
                 if task.state in TERMINAL_TASK_STATES:
                     continue
@@ -3105,6 +3625,21 @@ class TaskStateMachine:
                 )
                 if not matches:
                     continue
+                if ev_lease_id is not None and task.active_lease_id != ev_lease_id:
+                    filtered_by_lease = True
+                    continue
+                if ev_grant_seq is not None and task.active_lease_grant_seq != ev_grant_seq:
+                    filtered_by_lease = True
+                    continue
+                if ev.kind in LEASE_LIFECYCLE_EVENTS:
+                    active_lease = (
+                        self._leases.get(task.active_lease_id)
+                        if task.active_lease_id is not None else None
+                    )
+                    if active_lease is None or ev.tick < active_lease.granted_tick:
+                        filtered_by_lease = True
+                        continue
+                matched_any = True
                 if (
                     task.state == TaskState.PAUSED
                     and task.interrupt_cause is not None
@@ -3114,6 +3649,9 @@ class TaskStateMachine:
                 ):
                     task.interrupt_cause = task.interrupt_cause.mark_cleared(observation.tick)
                 triggers.setdefault(task.task_id, []).append(ev)
+
+            if not matched_any and filtered_by_lease:
+                dropped_events.append((ev.event_id, "stale_lease_event"))
 
         for ev in incoming:
             _accept_event(ev)
@@ -3270,7 +3808,10 @@ class TaskStateMachine:
                     lease=lease,
                     trigger_reason=trigger_reason,
                     trigger_events=events_for_task,
-                    own_history=tuple(t for t in self._transitions if t.task_id == task.task_id),
+                    own_history=tuple(
+                        t for t in self._transitions
+                        if t.task_id == task.task_id and t.seat == self._seat and t.match_id == self._match_id
+                    ),
                     interrupt_cause=task.interrupt_cause,
                     cause_cleared=True,
                     is_resume_attempt=False,
@@ -3316,7 +3857,10 @@ class TaskStateMachine:
                     lease=lease,
                     trigger_reason=trigger_reason,
                     trigger_events=events_for_task,
-                    own_history=tuple(t for t in self._transitions if t.task_id == task.task_id),
+                    own_history=tuple(
+                        t for t in self._transitions
+                        if t.task_id == task.task_id and t.seat == self._seat and t.match_id == self._match_id
+                    ),
                     interrupt_cause=cause,
                     cause_cleared=cause_cleared,
                     is_resume_attempt=True,
@@ -3506,7 +4050,7 @@ class TaskStateMachine:
                     event_ids=event_ids,
                     step_sink=step_transitions,
                 )
-                self._begin_lease_revoke(
+                settled = self._begin_lease_revoke(
                     lease,
                     tick=observation.tick,
                     reason=task.last_reason,
@@ -3515,7 +4059,10 @@ class TaskStateMachine:
                     auth_sink=step_auth,
                     trans_sink=step_transitions,
                     goal_id=goal.goal_id,
+                    observation=observation,
                 )
+                if settled:
+                    self._clear_task_lease_binding(task, lease)
                 return
 
             task.suspended_plan_signature = task.plan_signature
@@ -3545,10 +4092,10 @@ class TaskStateMachine:
                 auth_sink=step_auth,
                 trans_sink=step_transitions,
                 goal_id=goal.goal_id,
+                observation=observation,
             )
             if settled:
-                task.active_lease_id = None
-                task.active_lease_grant_seq = None
+                self._clear_task_lease_binding(task, lease)
             return
 
         if decision.kind == DecisionKind.COMPLETE:
@@ -3580,10 +4127,10 @@ class TaskStateMachine:
                 trans_sink=step_transitions,
                 emit_yield=False,
                 goal_id=goal.goal_id,
+                observation=observation,
             )
             if settled:
-                task.active_lease_id = None
-                task.active_lease_grant_seq = None
+                self._clear_task_lease_binding(task, lease)
             return
 
         if decision.kind in (DecisionKind.ABANDON, DecisionKind.YIELD_TO_BASE):
@@ -3616,10 +4163,10 @@ class TaskStateMachine:
                 auth_sink=step_auth,
                 trans_sink=step_transitions,
                 goal_id=goal.goal_id,
+                observation=observation,
             )
             if settled:
-                task.active_lease_id = None
-                task.active_lease_grant_seq = None
+                self._clear_task_lease_binding(task, lease)
             return
 
         raise ValueError(f"unsupported decision {decision.kind.value} for EXECUTING task")
@@ -3666,8 +4213,9 @@ class TaskStateMachine:
                 step_sink=step_transitions,
             )
             if task.active_lease_id is not None:
-                self._begin_lease_revoke(
-                    self._leases[task.active_lease_id],
+                lease = self._leases[task.active_lease_id]
+                settled = self._begin_lease_revoke(
+                    lease,
                     tick=observation.tick,
                     reason=reason,
                     directives=lease_directives,
@@ -3675,18 +4223,20 @@ class TaskStateMachine:
                     auth_sink=step_auth,
                     trans_sink=step_transitions,
                     goal_id=goal.goal_id,
+                    observation=observation,
                 )
+                if settled:
+                    self._clear_task_lease_binding(task, lease)
             else:
-                base_yields.append(BaseYield(
-                    match_id=self._match_id,
-                    seat=self._seat,
+                base_yields.append(self._build_base_yield(
                     tick=observation.tick,
                     task_id=task.task_id,
                     goal_id=goal.goal_id,
                     lease_id=None,
-                    unit_ids=task.unit_ids,
+                    candidate_unit_ids=task.unit_ids,
+                    lease_kind=task.lease_kind,
                     reason=reason,
-                    ownership_settled=all(u not in self._unit_owners for u in task.unit_ids),
+                    observation=observation,
                 ))
             return
 
@@ -3760,23 +4310,22 @@ class TaskStateMachine:
                         tick=observation.tick,
                         kind=TransitionKind.INVALIDATE,
                         task_id=task.task_id,
-                        lease_id=None,
+                        lease_id=task.active_lease_id,
                         from_state=TaskState.PAUSED.value,
                         to_state=TaskState.INVALIDATED.value,
                         reason=err,
                         event_ids=event_ids,
                         step_sink=step_transitions,
                     )
-                    base_yields.append(BaseYield(
-                        match_id=self._match_id,
-                        seat=self._seat,
+                    base_yields.append(self._build_base_yield(
                         tick=observation.tick,
                         task_id=task.task_id,
                         goal_id=goal.goal_id,
-                        lease_id=None,
-                        unit_ids=task.unit_ids,
+                        lease_id=task.active_lease_id,
+                        candidate_unit_ids=task.unit_ids,
+                        lease_kind=task.lease_kind,
                         reason=err,
-                        ownership_settled=True,
+                        observation=observation,
                     ))
                 else:
                     task.updated_tick = observation.tick
@@ -3785,7 +4334,7 @@ class TaskStateMachine:
                         tick=observation.tick,
                         kind=TransitionKind.RESUME_BLOCKED,
                         task_id=task.task_id,
-                        lease_id=None,
+                        lease_id=task.active_lease_id,
                         from_state=TaskState.PAUSED.value,
                         to_state=TaskState.PAUSED.value,
                         reason=err,
@@ -3847,7 +4396,13 @@ class TaskStateMachine:
         raise ValueError(f"unsupported decision {decision.kind.value} for PAUSED task")
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize full machine state into a sealed, versioned, canonical dict."""
+        """Serialize full machine state into a versioned canonical dict with a SHA-256 byte digest.
+
+        Note: ``sha256`` checks canonical byte integrity only; it is NOT cryptographic source
+        authentication. Callers restoring snapshots from untrusted storage must authenticate
+        provenance outside this pure reference model, and ``from_dict`` independently verifies
+        all structural, referential, ownership, generation, seat, and temporal invariants.
+        """
         body = {
             "match_id": self._match_id,
             "seat": self._seat,
@@ -3884,101 +4439,575 @@ class TaskStateMachine:
         return canonical_encode(self.to_dict()).decode("utf-8")
 
     @classmethod
+    def _validate_transition_states(cls, tr: TransitionRecord, machine: TaskStateMachine) -> None:
+        k = tr.kind
+        if k == TransitionKind.PROPOSE:
+            _require(tr.from_state is None and tr.to_state == TaskState.PROPOSED.value,
+                     "invalid PROPOSE transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "PROPOSE transition requires valid task and lease")
+        elif k == TransitionKind.EXECUTE:
+            _require(tr.from_state in (TaskState.PROPOSED.value, TaskState.ADJUSTING.value, TaskState.RESUMING.value)
+                     and tr.to_state == TaskState.EXECUTING.value,
+                     "invalid EXECUTE transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "EXECUTE transition requires valid task and lease")
+        elif k == TransitionKind.CONTINUE:
+            _require(tr.from_state == TaskState.EXECUTING.value and tr.to_state == TaskState.EXECUTING.value,
+                     "invalid CONTINUE transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "CONTINUE transition requires valid task and lease")
+        elif k == TransitionKind.ADJUST:
+            _require(tr.from_state == TaskState.EXECUTING.value and tr.to_state == TaskState.ADJUSTING.value,
+                     "invalid ADJUST transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "ADJUST transition requires valid task and lease")
+        elif k == TransitionKind.INTERRUPT:
+            _require(tr.from_state == TaskState.EXECUTING.value and tr.to_state == TaskState.INTERRUPTED.value,
+                     "invalid INTERRUPT transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "INTERRUPT transition requires valid task and lease")
+        elif k == TransitionKind.PAUSE:
+            _require(tr.from_state == TaskState.INTERRUPTED.value and tr.to_state == TaskState.PAUSED.value,
+                     "invalid PAUSE transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "PAUSE transition requires valid task and lease")
+        elif k == TransitionKind.RESUME:
+            _require(tr.from_state == TaskState.PAUSED.value and tr.to_state == TaskState.RESUMING.value,
+                     "invalid RESUME transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "RESUME transition requires valid task and lease")
+        elif k == TransitionKind.RESUME_BLOCKED:
+            _require(tr.from_state == TaskState.PAUSED.value and tr.to_state == TaskState.PAUSED.value,
+                     "invalid RESUME_BLOCKED transition states")
+            _require(tr.task_id in machine._tasks, "RESUME_BLOCKED requires valid task")
+        elif k == TransitionKind.COMPLETE:
+            _require(tr.from_state in (TaskState.EXECUTING.value, TaskState.PAUSED.value)
+                     and tr.to_state == TaskState.COMPLETED.value,
+                     "invalid COMPLETE transition states")
+            _require(tr.task_id in machine._tasks, "COMPLETE requires valid task")
+        elif k == TransitionKind.ABANDON:
+            _require(tr.from_state in TASK_STATE_VALUES and tr.to_state == TaskState.ABANDONED.value,
+                     "invalid ABANDON transition states")
+            _require(tr.task_id in machine._tasks, "ABANDON requires valid task")
+        elif k == TransitionKind.OUT_OF_CONTROL:
+            _require(tr.from_state in TASK_STATE_VALUES and tr.to_state == TaskState.OUT_OF_CONTROL.value,
+                     "invalid OUT_OF_CONTROL transition states")
+            _require(tr.task_id in machine._tasks, "OUT_OF_CONTROL requires valid task")
+        elif k == TransitionKind.INVALIDATE:
+            _require(tr.from_state in (TASK_STATE_VALUES | LEASE_STATE_VALUES)
+                     and tr.to_state == TaskState.INVALIDATED.value,
+                     "invalid INVALIDATE transition states")
+            _require(tr.task_id in machine._tasks, "INVALIDATE requires valid task")
+        elif k == TransitionKind.YIELD_TO_BASE:
+            if tr.task_id is None:
+                _require(tr.lease_id is None and tr.from_state is None and tr.to_state is None,
+                         "invalid taskless YIELD_TO_BASE transition")
+            else:
+                _require(tr.task_id in machine._tasks
+                         and tr.from_state in TASK_STATE_VALUES
+                         and tr.to_state == TaskState.ABANDONED.value,
+                         "invalid task YIELD_TO_BASE transition")
+        elif k == TransitionKind.LEASE_GRANT:
+            _require(tr.from_state is None and tr.to_state == LeaseState.ACTIVE.value,
+                     "invalid LEASE_GRANT transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "LEASE_GRANT requires valid task and lease")
+        elif k == TransitionKind.LEASE_REVOKE:
+            _require(tr.from_state in LEASE_STATE_VALUES and tr.to_state == LeaseState.REVOKING.value,
+                     "invalid LEASE_REVOKE transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "LEASE_REVOKE requires valid task and lease")
+        elif k == TransitionKind.LEASE_HOLD_UNKNOWN:
+            _require(tr.from_state in LEASE_STATE_VALUES and tr.to_state == LeaseState.UNKNOWN_HOLD.value,
+                     "invalid LEASE_HOLD_UNKNOWN transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "LEASE_HOLD_UNKNOWN requires valid task and lease")
+        elif k == TransitionKind.LEASE_RELEASE:
+            _require(tr.from_state in LEASE_STATE_VALUES and tr.to_state == LeaseState.RELEASED.value,
+                     "invalid LEASE_RELEASE transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "LEASE_RELEASE requires valid task and lease")
+        elif k == TransitionKind.LEASE_EXPIRE:
+            _require(tr.from_state in LEASE_STATE_VALUES and tr.to_state == LeaseState.EXPIRED.value,
+                     "invalid LEASE_EXPIRE transition states")
+            _require(tr.task_id in machine._tasks and tr.lease_id in machine._leases,
+                     "LEASE_EXPIRE requires valid task and lease")
+        elif k == TransitionKind.LEASE_DENIED:
+            _require(tr.from_state is None and tr.to_state is None and tr.lease_id in machine._leases,
+                     "invalid LEASE_DENIED transition")
+        elif k == TransitionKind.TIME_ROLLBACK:
+            _require(tr.task_id is None and tr.lease_id is None
+                     and tr.from_state is not None and tr.from_state.isdigit()
+                     and tr.to_state is not None and tr.to_state.isdigit(),
+                     "invalid TIME_ROLLBACK transition")
+        elif k == TransitionKind.NEW_MATCH:
+            _require(tr.task_id is None and tr.lease_id is None
+                     and isinstance(tr.from_state, str) and bool(tr.from_state.strip())
+                     and tr.to_state == machine._match_id,
+                     "invalid NEW_MATCH transition")
+        else:
+            raise ValueError(f"unsupported transition kind: {k}")
+
+    @classmethod
+    def _validate_loaded_machine(cls, machine: TaskStateMachine) -> None:
+        """Independently verify full snapshot semantics beyond SHA-256 byte integrity.
+
+        Validates all references, bidirectional task<->lease links, unit ownership,
+        authorization generation monotonicity, seat/match isolation, state legality,
+        and history/event/temporal consistency before returning a usable machine.
+        """
+        cfg = machine._config
+        last_tick = machine._last_tick
+
+        if machine._clock_fault:
+            _require(last_tick is not None, "clock_fault requires non-None last_tick")
+
+        if last_tick is None:
+            _require(not machine._tasks and not machine._leases and not machine._unit_owners,
+                     "tasks/leases/unit_owners require non-None last_tick")
+            _require(not machine._seen_event_ids and not machine._seen_receipt_ids and not machine._debounce_ticks,
+                     "events/receipts/debounce state require non-None last_tick")
+
+        # 1. Goals capacity & temporal checks
+        active_goals = 0
+        for g in machine._goals.values():
+            _require(g.match_id == machine._match_id and g.seat == machine._seat,
+                     "goal seat/match mismatch")
+            if last_tick is not None:
+                _require(g.created_tick <= last_tick, "goal created_tick exceeds last_tick")
+            if g.state == GoalState.ACTIVE:
+                active_goals += 1
+        _require(active_goals <= cfg.max_goals_per_seat, "active goals exceed capacity")
+
+        # 2. Leases internal, ownership, generation, and task-reference checks
+        expected_owners: dict[int, int] = {}
+        seen_grant_seqs: set[int] = set()
+        leases_by_task: dict[str, list[UnitLease]] = {}
+        owning_lease_ids: set[int] = set()
+        total_cmd_seqs = 0
+
+        for l in sorted(machine._leases.values(), key=lambda x: x.lease_id):
+            _require(l.match_id == machine._match_id and l.seat == machine._seat,
+                     "lease seat/match mismatch")
+            _require(1 <= l.lease_id < machine._next_lease_id, "lease_id out of range")
+            _require(l.grant_seq <= machine._authority_seq, "grant_seq exceeds authority_seq")
+            _require(l.grant_seq not in seen_grant_seqs, "duplicate lease grant_seq")
+            seen_grant_seqs.add(l.grant_seq)
+            _require(len(l.unit_ids) <= cfg.max_units_per_task, "lease unit count exceeds capacity")
+            _require(l.expires_tick - l.granted_tick <= cfg.max_lease_ttl_ticks,
+                     "lease ttl exceeds max_lease_ttl_ticks")
+            _require(last_tick is not None and l.granted_tick <= last_tick,
+                     "lease granted_tick exceeds last_tick")
+            if l.state == LeaseState.ACTIVE:
+                _require(l.revoke_seq is None, "active lease cannot have revoke_seq")
+                _require(not machine._clock_fault, "active lease forbidden under clock_fault")
+            else:
+                _require(l.revoke_seq is not None and l.revoke_seq <= machine._authority_seq,
+                         "non-active lease requires valid revoke_seq <= authority_seq")
+
+            _require(l.task_id in machine._tasks, f"lease {l.lease_id} references unknown task {l.task_id}")
+            t = machine._tasks[l.task_id]
+            _require(l.kind == t.lease_kind, "lease kind mismatches task lease_kind")
+            _require(l.unit_ids == t.unit_ids, "lease unit_ids mismatch task unit_ids")
+            _require(l.controller == t.controller, "lease controller mismatches task controller")
+            _require(l.granted_tick >= t.created_tick, "lease granted_tick precedes task created_tick")
+
+            # In-flight field tuple consistency
+            in_flight_set = (
+                l.in_flight_seq is not None,
+                l.in_flight_action_id is not None,
+                l.in_flight_sent_tick is not None,
+            )
+            _require(all(in_flight_set) or not any(in_flight_set),
+                     "inconsistent partial in-flight lease fields")
+            if l.in_flight_seq is not None:
+                _require(l.state in OWNING_LEASE_STATES, "closed lease cannot have in-flight command")
+                _require(l.in_flight_sent_tick is not None and l.in_flight_sent_tick <= last_tick,
+                         "in_flight_sent_tick exceeds last_tick")
+                _require(bool(l.pending_ack_units), "in-flight lease must have non-empty pending_ack_units")
+                _require(set(l.in_flight_orders.keys()) == set(l.unit_ids),
+                         "in_flight_orders must cover exact lease unit_ids")
+                _validate_orders_for_lease(tuple(l.in_flight_orders.values()), l.kind, l.unit_ids)
+                if l.in_flight_action_id and l.in_flight_action_id.startswith("act-"):
+                    suffix = l.in_flight_action_id[4:]
+                    if suffix.isdigit():
+                        _require(1 <= int(suffix) < machine._next_action_id,
+                                 "in_flight_action_id exceeds next_action_id")
+            else:
+                _require(not l.pending_ack_units and not l.in_flight_orders and not l.cancel_snapshot_queue,
+                         "non-in-flight lease cannot retain pending ack/order state")
+
+            if l.kind == LeaseKind.QUEUE:
+                _require(not l.expected_orders, "queue lease cannot have expected_orders")
+            else:
+                _require(not l.expected_queues, "squad lease cannot have expected_queues")
+
+            total_cmd_seqs += l.last_command_seq
+            leases_by_task.setdefault(l.task_id, []).append(l)
+
+            if l.state in OWNING_LEASE_STATES:
+                owning_lease_ids.add(l.lease_id)
+                for u in l.unit_ids:
+                    _require(u not in expected_owners, f"duplicate unit owner in snapshot: {u}")
+                    expected_owners[u] = l.lease_id
+
+        _require(machine._unit_owners == expected_owners, "unit_owners inconsistent with owning leases")
+        _require(total_cmd_seqs <= machine._next_proposal_id - 1,
+                 "lease command sequences exceed next_proposal_id")
+        _require(total_cmd_seqs <= machine._next_action_id - 1,
+                 "lease command sequences exceed next_action_id")
+
+        # 3. Tasks bidirectional references, state legality, generation monotonicity, and capacity
+        referenced_active_leases: set[int] = set()
+        for t in sorted(machine._tasks.values(), key=lambda x: x.task_id):
+            _require(t.match_id == machine._match_id and t.seat == machine._seat,
+                     "task seat/match mismatch")
+            if t.task_id.startswith("task-"):
+                suffix = t.task_id[5:]
+                if suffix.isdigit():
+                    _require(1 <= int(suffix) < machine._next_task_id, "task_id exceeds next_task_id")
+            _require(t.goal_id in machine._goals, f"task {t.task_id} references unknown goal {t.goal_id}")
+            g = machine._goals[t.goal_id]
+            _require(g.lease_kind == t.lease_kind, "task lease_kind mismatches goal lease_kind")
+            _require(len(t.unit_ids) <= cfg.max_units_per_task, "task unit count exceeds capacity")
+            if t.lease_kind == LeaseKind.QUEUE:
+                _require(len(t.unit_ids) == 1, "queue task must cover exactly one producer")
+            _require(t.resume_count <= cfg.max_resumes_per_task, "resume_count exceeds max_resumes_per_task")
+            _require(last_tick is not None and t.created_tick <= last_tick and t.updated_tick <= last_tick,
+                     "task ticks exceed last_tick")
+            _require(t.created_tick <= t.progress.last_progress_tick <= last_tick,
+                     "task progress tick out of bounds")
+            _require(t.deadline_tick > t.created_tick
+                     and t.deadline_tick - t.created_tick <= cfg.max_task_duration_ticks,
+                     "task deadline_tick out of bounds")
+            _require(t.commitment_until_tick >= t.created_tick
+                     and t.commitment_until_tick <= last_tick + cfg.max_commitment_ticks,
+                     "task commitment_until_tick out of bounds")
+            if t.paused_tick is not None:
+                _require(t.created_tick <= t.paused_tick <= t.updated_tick, "task paused_tick out of bounds")
+            if t.resume_count > 0:
+                _require(bool(t.last_recomparison_candidates),
+                         "resumed task must record last_recomparison_candidates")
+
+            task_leases = leases_by_task.get(t.task_id, [])
+            _require(len(task_leases) == t.resume_count + 1,
+                     f"task {t.task_id} lease count {len(task_leases)} inconsistent with resume_count {t.resume_count}")
+            for idx in range(len(task_leases) - 1):
+                older = task_leases[idx]
+                newer = task_leases[idx + 1]
+                _require(older.state in CLOSED_LEASE_STATES,
+                         "historical superseded lease must be closed")
+                _require(older.revoke_seq is not None and older.revoke_seq < newer.grant_seq,
+                         "superseded lease revoke_seq must precede newer lease grant_seq")
+                _require(older.granted_tick <= newer.granted_tick,
+                         "historical lease granted_tick must be monotonic")
+
+            if t.current_action is not None:
+                _validate_orders_for_lease(t.current_action.orders, t.lease_kind, t.unit_ids)
+                _require(t.created_tick <= t.current_action.proposed_tick <= last_tick,
+                         "current_action proposed_tick out of bounds")
+                if t.current_action.confirmed_tick is not None:
+                    _require(t.current_action.proposed_tick <= t.current_action.confirmed_tick <= last_tick,
+                             "current_action confirmed_tick out of bounds")
+                if t.current_action.action_id.startswith("act-"):
+                    suffix = t.current_action.action_id[4:]
+                    if suffix.isdigit():
+                        _require(1 <= int(suffix) < machine._next_action_id,
+                                 "current_action action_id exceeds next_action_id")
+
+            if t.interrupt_cause is not None:
+                _require(t.interrupt_cause.detected_tick <= last_tick,
+                         "interrupt_cause detected_tick exceeds last_tick")
+                if t.interrupt_cause.cleared_tick is not None:
+                    _require(t.interrupt_cause.cleared_tick <= last_tick,
+                             "interrupt_cause cleared_tick exceeds last_tick")
+
+            # Bidirectional active_lease_id <-> lease validation
+            if t.active_lease_id is not None:
+                _require(t.active_lease_id in machine._leases,
+                         f"task {t.task_id} references unknown lease {t.active_lease_id}")
+                _require(t.active_lease_id not in referenced_active_leases,
+                         f"lease {t.active_lease_id} referenced by multiple tasks")
+                referenced_active_leases.add(t.active_lease_id)
+                lease = machine._leases[t.active_lease_id]
+                _require(lease.task_id == t.task_id,
+                         f"task {t.task_id} active_lease_id {lease.lease_id} belongs to task {lease.task_id}")
+                _require(lease.grant_seq == t.active_lease_grant_seq,
+                         f"task {t.task_id} active_lease_grant_seq mismatch")
+                _require(lease.state in OWNING_LEASE_STATES,
+                         f"task {t.task_id} active_lease_id points to closed lease {lease.lease_id}")
+                _require(lease.lease_id == task_leases[-1].lease_id,
+                         f"task {t.task_id} active_lease_id must reference its latest lease")
+            else:
+                _require(t.state not in ACTIVE_TASK_STATES,
+                         f"active task {t.task_id} ({t.state.value}) requires an active lease")
+
+            # State-specific consistency
+            if machine._clock_fault:
+                _require(t.state in TERMINAL_TASK_STATES, "non-terminal task forbidden under clock_fault")
+
+            if t.state in (TaskState.PROPOSED, TaskState.ADJUSTING, TaskState.RESUMING):
+                lease = machine._leases[t.active_lease_id]
+                _require(lease.state == LeaseState.ACTIVE, "in-flight task requires ACTIVE lease")
+                _require(lease.in_flight_seq is not None, "in-flight task requires in-flight lease seq")
+                _require(t.current_action is not None
+                         and t.current_action.status == ActionStatus.PROPOSED
+                         and t.current_action.action_id == lease.in_flight_action_id,
+                         "in-flight task requires matching PROPOSED current_action")
+                _require(t.paused_tick is None and t.interrupt_cause is None,
+                         "active task cannot retain paused metadata")
+            elif t.state == TaskState.EXECUTING:
+                lease = machine._leases[t.active_lease_id]
+                _require(lease.state == LeaseState.ACTIVE, "EXECUTING task requires ACTIVE lease")
+                _require(lease.in_flight_seq is None, "EXECUTING task cannot have in-flight lease seq")
+                _require(t.current_action is not None and t.current_action.status == ActionStatus.CONFIRMED,
+                         "EXECUTING task requires CONFIRMED current_action")
+                _require(t.paused_tick is None and t.interrupt_cause is None,
+                         "EXECUTING task cannot retain paused metadata")
+            elif t.state == TaskState.INTERRUPTED:
+                lease = machine._leases[t.active_lease_id]
+                _require(lease.state == LeaseState.ACTIVE, "INTERRUPTED task requires ACTIVE lease")
+            elif t.state == TaskState.PAUSED:
+                _require(t.paused_tick is not None, "PAUSED task requires paused_tick")
+                _require(t.interrupt_cause is not None, "PAUSED task requires interrupt_cause")
+                _require(t.suspended_plan_signature is not None, "PAUSED task requires suspended_plan_signature")
+                if t.active_lease_id is not None:
+                    lease = machine._leases[t.active_lease_id]
+                    _require(lease.state in (LeaseState.REVOKING, LeaseState.UNKNOWN_HOLD),
+                             "PAUSED task cannot hold an ACTIVE lease")
+            elif t.state in TERMINAL_TASK_STATES:
+                if t.active_lease_id is not None:
+                    lease = machine._leases[t.active_lease_id]
+                    _require(lease.state in (LeaseState.REVOKING, LeaseState.UNKNOWN_HOLD),
+                             "terminal task cannot hold an ACTIVE lease")
+
+        _require(referenced_active_leases == owning_lease_ids,
+                 "owning leases must correspond 1-to-1 with task active_lease_id references")
+        _require(machine._active_task_count() <= cfg.max_active_tasks_per_seat,
+                 "active task count exceeds capacity")
+        _require(machine._paused_task_count() <= cfg.max_paused_tasks_per_seat,
+                 "paused task count exceeds capacity")
+
+        # 4. Event/receipt/debounce boundedness & temporal checks
+        _require(len(machine._seen_event_ids) <= cfg.max_seen_event_ids,
+                 "seen_event_ids exceeds max_seen_event_ids")
+        _require(len(machine._seen_event_set) == len(machine._seen_event_ids),
+                 "duplicate entry in seen_event_ids")
+        _require(all(bool(x.strip()) for x in machine._seen_event_ids), "blank seen_event_id")
+
+        _require(len(machine._seen_receipt_ids) <= cfg.max_seen_receipt_ids,
+                 "seen_receipt_ids exceeds max_seen_receipt_ids")
+        _require(len(machine._seen_receipt_set) == len(machine._seen_receipt_ids),
+                 "duplicate entry in seen_receipt_ids")
+        _require(all(bool(x.strip()) for x in machine._seen_receipt_ids), "blank seen_receipt_id")
+
+        for db_key, db_tick in machine._debounce_ticks.items():
+            _require(bool(db_key.strip()), "blank debounce key")
+            _require(last_tick is not None and db_tick <= last_tick,
+                     "debounce tick exceeds last_tick")
+
+        # 5. Transitions seat/match, sequence, temporal, state-domain, reference, and event-id checks
+        _require(len(machine._transitions) == min(machine._transition_seq, cfg.max_history_entries),
+                 "transitions count inconsistent with transition_seq and max_history_entries")
+        has_rollback = machine._clock_fault or any(
+            tr.kind == TransitionKind.TIME_ROLLBACK for tr in machine._transitions
+        )
+        events_complete = len(machine._seen_event_ids) < cfg.max_seen_event_ids
+        prev_tr_seq: int | None = None
+        prev_tr_tick = -1
+        for tr in machine._transitions:
+            _require(tr.match_id == machine._match_id and tr.seat == machine._seat,
+                     "transition record seat/match mismatch")
+            if prev_tr_seq is None:
+                expected_first = max(1, machine._transition_seq - cfg.max_history_entries + 1)
+                _require(tr.seq == expected_first, "transition sequence window mismatch")
+            else:
+                _require(tr.seq == prev_tr_seq + 1, "non-consecutive transition seq")
+            prev_tr_seq = tr.seq
+            if last_tick is not None:
+                _require(tr.tick <= last_tick, "transition tick exceeds last_tick")
+            else:
+                _require(tr.kind in (TransitionKind.NEW_MATCH, TransitionKind.YIELD_TO_BASE,
+                                     TransitionKind.LEASE_DENIED),
+                         "unexpected transition kind when last_tick is None")
+                if tr.kind == TransitionKind.NEW_MATCH:
+                    _require(tr.tick == 0, "NEW_MATCH transition must occur at tick 0")
+            if not has_rollback:
+                _require(tr.tick >= prev_tr_tick, "non-monotonic transition tick without rollback")
+            prev_tr_tick = tr.tick
+
+            cls._validate_transition_states(tr, machine)
+            if tr.lease_id is not None:
+                _require(tr.lease_id in machine._leases, "transition references unknown lease")
+                if tr.kind != TransitionKind.LEASE_DENIED:
+                    _require(tr.task_id == machine._leases[tr.lease_id].task_id,
+                             "transition lease/task mismatch")
+            if tr.task_id is not None and tr.kind != TransitionKind.LEASE_DENIED:
+                _require(tr.task_id in machine._tasks, "transition references unknown task")
+                if not has_rollback and tr.reason != "time_rollback":
+                    _require(tr.tick >= machine._tasks[tr.task_id].created_tick,
+                             "transition tick precedes task created_tick")
+            if events_complete:
+                for ev_id in tr.event_ids:
+                    _require(ev_id in machine._seen_event_set,
+                             f"transition event_id {ev_id!r} missing from seen_event_ids")
+
+        # 6. Authority journal seat/match, sequence, temporal, and lease-generation consistency
+        _require(len(machine._authority_journal) == min(machine._authority_seq, cfg.max_history_entries),
+                 "authority_journal count inconsistent with authority_seq and max_history_entries")
+        prev_a_seq: int | None = None
+        prev_a_tick = -1
+        journal_by_seq: dict[int, AuthorityRecord] = {}
+        for rec in machine._authority_journal:
+            _require(rec.match_id == machine._match_id and rec.seat == machine._seat,
+                     "authority record seat/match mismatch")
+            if prev_a_seq is None:
+                expected_first = max(1, machine._authority_seq - cfg.max_history_entries + 1)
+                _require(rec.seq == expected_first, "authority sequence window mismatch")
+            else:
+                _require(rec.seq == prev_a_seq + 1, "non-consecutive authority seq")
+            prev_a_seq = rec.seq
+            if last_tick is not None:
+                _require(rec.tick <= last_tick, "authority tick exceeds last_tick")
+            else:
+                _require(rec.action == "deny", "non-deny authority record requires non-None last_tick")
+            if not has_rollback:
+                _require(rec.tick >= prev_a_tick, "non-monotonic authority tick without rollback")
+            prev_a_tick = rec.tick
+
+            if rec.action == "deny":
+                if rec.lease_id is not None:
+                    _require(rec.lease_id in machine._leases, "deny authority references unknown lease")
+            else:
+                _require(rec.lease_id is not None and rec.lease_id in machine._leases,
+                         "authority record references unknown lease")
+                _require(rec.task_id in machine._tasks, "authority record references unknown task")
+                l = machine._leases[rec.lease_id]
+                _require(rec.task_id == l.task_id and rec.unit_ids == l.unit_ids,
+                         "authority record task/unit mismatch with lease")
+                if rec.action == "grant":
+                    _require(rec.seq == l.grant_seq and rec.tick == l.granted_tick,
+                             "grant authority record mismatches lease grant metadata")
+                else:
+                    _require(l.revoke_seq is not None and rec.seq >= l.revoke_seq and rec.seq > l.grant_seq,
+                             "non-grant authority record mismatches lease revoke_seq")
+            journal_by_seq[rec.seq] = rec
+
+        if machine._authority_journal:
+            min_j_seq = machine._authority_journal[0].seq
+            for l in machine._leases.values():
+                if l.grant_seq >= min_j_seq:
+                    rec = journal_by_seq.get(l.grant_seq)
+                    _require(rec is not None and rec.action == "grant"
+                             and rec.lease_id == l.lease_id and rec.task_id == l.task_id,
+                             f"missing matching grant journal entry for lease {l.lease_id}")
+                if l.revoke_seq is not None and l.revoke_seq >= min_j_seq:
+                    rec = journal_by_seq.get(l.revoke_seq)
+                    _require(rec is not None and rec.action in ("revoke", "unknown_hold", "release", "expire", "invalidate")
+                             and rec.lease_id == l.lease_id and rec.task_id == l.task_id,
+                             f"missing matching revoke journal entry for lease {l.lease_id}")
+
+    @classmethod
     def from_dict(
         cls,
         data: dict[str, Any],
         *,
         evaluator: TaskEvaluator | None = None,
     ) -> TaskStateMachine:
-        """Restore and verify full state machine integrity (fail-closed on tampering)."""
-        _require(isinstance(data, dict) and set(data) == {"schema", "body", "sha256"},
-                 "invalid serialized envelope")
-        _require(data["schema"] == SCHEMA_VERSION, f"unsupported schema: {data['schema']}")
-        body = data["body"]
-        _require(isinstance(body, dict), "serialized body must be dict")
-        _require(canonical_digest(body) == data["sha256"], "serialized state digest mismatch")
+        """Restore and verify full state machine integrity and semantics (fail-closed).
 
-        config = TaskConfig.from_dict(body["config"])
-        machine = cls(body["match_id"], body["seat"], config=config, evaluator=evaluator)
-        _require(_is_int(body["match_generation"]) and body["match_generation"] >= 1,
-                 "invalid match_generation")
-        machine._match_generation = body["match_generation"]
-        last_tick = body["last_tick"]
-        _require(last_tick is None or (_is_int(last_tick) and last_tick >= 0), "invalid last_tick")
-        machine._last_tick = last_tick
-        _require(isinstance(body["clock_fault"], bool), "invalid clock_fault")
-        machine._clock_fault = body["clock_fault"]
+        Verifies canonical ``sha256`` byte integrity AND independently validates every
+        reference, bidirectional link, unit owner, authorization generation, seat/match
+        boundary, state invariant, and history/event/temporal relation before returning.
+        Invalid snapshots raise ``ValueError`` before any directives or orders can be emitted.
+        """
+        try:
+            _require(isinstance(data, dict) and set(data) == {"schema", "body", "sha256"},
+                     "invalid serialized envelope")
+            _require(data["schema"] == SCHEMA_VERSION, f"unsupported schema: {data['schema']}")
+            body = data["body"]
+            _require(isinstance(body, dict) and set(body) == SNAPSHOT_BODY_KEYS,
+                     "serialized body keys invalid")
+            _require(isinstance(data["sha256"], str) and canonical_digest(body) == data["sha256"],
+                     "serialized state digest mismatch")
 
-        for attr in ("authority_seq", "transition_seq"):
-            val = body[attr]
-            _require(_is_int(val) and val >= 0, f"invalid {attr}")
-            setattr(machine, f"_{attr}", val)
-        for attr in ("next_lease_id", "next_task_id", "next_proposal_id", "next_action_id"):
-            val = body[attr]
-            _require(_is_int(val) and val >= 1, f"invalid {attr}")
-            setattr(machine, f"_{attr}", val)
+            config = TaskConfig.from_dict(body["config"])
+            machine = cls(body["match_id"], body["seat"], config=config, evaluator=evaluator)
+            _require(_is_int(body["match_generation"]) and body["match_generation"] >= 1,
+                     "invalid match_generation")
+            machine._match_generation = body["match_generation"]
+            last_tick = body["last_tick"]
+            _require(last_tick is None or (_is_int(last_tick) and last_tick >= 0), "invalid last_tick")
+            machine._last_tick = last_tick
+            _require(isinstance(body["clock_fault"], bool), "invalid clock_fault")
+            machine._clock_fault = body["clock_fault"]
 
-        for gd in body["goals"]:
-            g = Goal.from_dict(gd)
-            _require(g.match_id == machine._match_id and g.seat == machine._seat,
-                     "goal seat/match mismatch")
-            _require(g.goal_id not in machine._goals, "duplicate goal_id")
-            machine._goals[g.goal_id] = g
+            for attr in ("authority_seq", "transition_seq"):
+                val = body[attr]
+                _require(_is_int(val) and val >= 0, f"invalid {attr}")
+                setattr(machine, f"_{attr}", val)
+            for attr in ("next_lease_id", "next_task_id", "next_proposal_id", "next_action_id"):
+                val = body[attr]
+                _require(_is_int(val) and val >= 1, f"invalid {attr}")
+                setattr(machine, f"_{attr}", val)
 
-        for td in body["tasks"]:
-            t = TaskInstance.from_dict(td)
-            _require(t.match_id == machine._match_id and t.seat == machine._seat,
-                     "task seat/match mismatch")
-            _require(t.task_id not in machine._tasks, "duplicate task_id")
-            machine._tasks[t.task_id] = t
+            for seq_key in ("goals", "tasks", "leases", "unit_owners", "seen_event_ids",
+                            "seen_receipt_ids", "authority_journal", "transitions"):
+                _require(isinstance(body[seq_key], list), f"{seq_key} must be list")
 
-        expected_owners: dict[int, int] = {}
-        for ld in body["leases"]:
-            l = UnitLease.from_dict(ld)
-            _require(l.match_id == machine._match_id and l.seat == machine._seat,
-                     "lease seat/match mismatch")
-            _require(l.lease_id not in machine._leases, "duplicate lease_id")
-            _require(l.lease_id < machine._next_lease_id, "lease_id exceeds next_lease_id")
-            _require(l.grant_seq <= machine._authority_seq, "grant_seq exceeds authority_seq")
-            if l.revoke_seq is not None:
-                _require(l.revoke_seq <= machine._authority_seq, "revoke_seq exceeds authority_seq")
-            machine._leases[l.lease_id] = l
-            if l.state in OWNING_LEASE_STATES:
-                for u in l.unit_ids:
-                    _require(u not in expected_owners, f"duplicate unit owner in snapshot: {u}")
-                    expected_owners[u] = l.lease_id
+            for gd in body["goals"]:
+                g = Goal.from_dict(gd)
+                _require(g.match_id == machine._match_id and g.seat == machine._seat,
+                         "goal seat/match mismatch")
+                _require(g.goal_id not in machine._goals, "duplicate goal_id")
+                machine._goals[g.goal_id] = g
 
-        raw_owners = body["unit_owners"]
-        _require(isinstance(raw_owners, list), "unit_owners must be list")
-        loaded_owners: dict[int, int] = {}
-        for pair in raw_owners:
-            _require(isinstance(pair, list) and len(pair) == 2
-                     and _is_int(pair[0]) and _is_int(pair[1]), "invalid unit_owners entry")
-            _require(pair[0] not in loaded_owners, "duplicate unit_owners key")
-            loaded_owners[pair[0]] = pair[1]
-        _require(loaded_owners == expected_owners, "unit_owners inconsistent with owning leases")
-        machine._unit_owners = loaded_owners
+            for td in body["tasks"]:
+                t = TaskInstance.from_dict(td)
+                _require(t.match_id == machine._match_id and t.seat == machine._seat,
+                         "task seat/match mismatch")
+                _require(t.task_id not in machine._tasks, "duplicate task_id")
+                machine._tasks[t.task_id] = t
 
-        seen_ev = body["seen_event_ids"]
-        _require(isinstance(seen_ev, list) and all(isinstance(x, str) for x in seen_ev),
-                 "invalid seen_event_ids")
-        machine._seen_event_ids = list(seen_ev)
-        machine._seen_event_set = set(seen_ev)
+            for ld in body["leases"]:
+                l = UnitLease.from_dict(ld)
+                _require(l.match_id == machine._match_id and l.seat == machine._seat,
+                         "lease seat/match mismatch")
+                _require(l.lease_id not in machine._leases, "duplicate lease_id")
+                machine._leases[l.lease_id] = l
 
-        seen_rc = body["seen_receipt_ids"]
-        _require(isinstance(seen_rc, list) and all(isinstance(x, str) for x in seen_rc),
-                 "invalid seen_receipt_ids")
-        machine._seen_receipt_ids = list(seen_rc)
-        machine._seen_receipt_set = set(seen_rc)
+            loaded_owners: dict[int, int] = {}
+            for pair in body["unit_owners"]:
+                _require(isinstance(pair, list) and len(pair) == 2
+                         and _is_int(pair[0]) and pair[0] >= 0 and _is_int(pair[1]) and pair[1] > 0,
+                         "invalid unit_owners entry")
+                _require(pair[0] not in loaded_owners, "duplicate unit_owners key")
+                loaded_owners[pair[0]] = pair[1]
+            machine._unit_owners = loaded_owners
 
-        db = body["debounce_ticks"]
-        _require(isinstance(db, dict) and all(isinstance(k, str) and _is_int(v) and v >= 0
-                                            for k, v in db.items()), "invalid debounce_ticks")
-        machine._debounce_ticks = dict(db)
+            seen_ev = body["seen_event_ids"]
+            _require(all(isinstance(x, str) for x in seen_ev), "invalid seen_event_ids")
+            machine._seen_event_ids = list(seen_ev)
+            machine._seen_event_set = set(seen_ev)
 
-        machine._authority_journal = [AuthorityRecord.from_dict(x) for x in body["authority_journal"]]
-        machine._transitions = [TransitionRecord.from_dict(x) for x in body["transitions"]]
-        return machine
+            seen_rc = body["seen_receipt_ids"]
+            _require(all(isinstance(x, str) for x in seen_rc), "invalid seen_receipt_ids")
+            machine._seen_receipt_ids = list(seen_rc)
+            machine._seen_receipt_set = set(seen_rc)
+
+            db = body["debounce_ticks"]
+            _require(isinstance(db, dict) and all(isinstance(k, str) and _is_int(v) and v >= 0
+                                                for k, v in db.items()), "invalid debounce_ticks")
+            machine._debounce_ticks = dict(db)
+
+            machine._authority_journal = [AuthorityRecord.from_dict(x) for x in body["authority_journal"]]
+            machine._transitions = [TransitionRecord.from_dict(x) for x in body["transitions"]]
+
+            cls._validate_loaded_machine(machine)
+            return machine
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"malformed snapshot structure: {exc}") from exc
 
     @classmethod
     def from_json(

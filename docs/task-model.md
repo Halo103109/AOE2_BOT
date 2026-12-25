@@ -87,19 +87,23 @@ stateDiagram-v2
    - 必须提供非空 `compared_plan_ids`（证明已重新比较候选，而非盲目重放）且候选 `route_safe=True`。
    - 若中断原因 `interrupt_cause` 尚未消除（`cause_cleared=False` 或 `cause_key` 仍在 `active_hazards`），**禁止**复用暂停前的 `suspended_plan_signature`、`suspended_action_signature` 或 `suspended_route_tag`（拦截并记为 `resume_blocked:cause_not_cleared_old_plan_forbidden`）；仅允许规划真正不同的安全替代路线，或在阻塞未解除时转入 `abandoned` 并归还原底座。
    - 恢复必须重新获取新的有效授权（`new_lease_id > old_lease_id`、`new_grant_seq > old_revoke_seq`），且若旧授权仍在 `revoking` 或 `unknown_hold`，拒绝恢复并保持等待。
-4. **单位唯一身份、单拥有者与非抢占语义。**
-   - 授权状态在 `{active, revoking, unknown_hold}` 期间均持有 `_unit_owners` 独占锁。
+4. **单位唯一身份、单拥有者、精确归还与非抢占语义。**
+   - 授权状态在 `{active, revoking, unknown_hold}` 期间均持有 `_unit_owners` 独占锁；仅当任务与授权满足精确绑定（`task.active_lease_id == lease.lease_id` 且 `task.active_lease_grant_seq == lease.grant_seq`）且授权未关闭时，授权事件或 `request_revoke` 才作用于当前活动任务。已关闭旧授权（`released`/`expired`/`invalidated`）的迟到/重复回执（含迟到 `REVOKED`）、旧授权生命周期事件及重复/错代/过时 `request_revoke` 均被隔离拒收或空操作，绝不覆盖或撤销恢复后的新授权与宿主控制权。
    - 竞争授权一律原子拒绝（`lease_denied:unit_already_owned`），绝不静默抢占。
-   - 回执返回 `unknown`（`missing_reply` / `reply_timeout` / `duplicate_reply` / `inconsistent_reply`）或超出 `receipt_timeout_ticks` 时，授权进入 `unknown_hold`、任务转入 `out_of_control`、发出 `BaseYield(ownership_settled=False)`；在宿主明确回执 `released` 之前，**禁止重播已付款/未知命令，也禁止任何竞争任务抢占该单位**。
-5. **有限承诺、期限、进度、防抖与容量边界。**
+   - 回执返回 `unknown`（`missing_reply` / `reply_timeout` / `duplicate_reply` / `inconsistent_reply`）或超出 `receipt_timeout_ticks` 时，授权进入 `unknown_hold`、任务转入 `out_of_control`、发出 `BaseYield(unit_ids=(), pending_handover_unit_ids=..., ownership_settled=False)`；在宿主明确回执 `released` 之前，**禁止重播已付款/未知命令，也禁止任何竞争任务抢占该单位**。
+   - **`BaseYield` 仅归还实际已释放且可归还的单位**：`unit_ids` 严格只包含当前无任何授权持有且在观测中有效的单位；其余单位按互斥分区分别记录在 `pending_handover_unit_ids`（本授权未完成交接）、`contended_unit_ids`（仍由竞争任务合法持有）与 `invalid_unit_ids`（消失/死亡/进驻/未完工/种类不符）。凡存在未完成交接或竞争归属单位时，`ownership_settled` 必为 `False`，严禁对竞争任务持有单位宣布归还底座导致双重控制。
+5. **回执相关性与旧格式保守边界。**
+   - 确认 `ACCEPTED`（`command_seq > 0`）必须同时通过本席/本局、确切 `(lease_id, lease_grant_seq)`、非关闭授权、确切 `command_seq == in_flight_seq`、合法时间窗（`granted_tick <= in_flight_sent_tick <= rc.tick <= observation.tick` 且 `rc.tick < expires_tick`）、明确 `unit_id ∈ in_flight_orders` 及非空 `order_verb`（或显式匹配的 `action_id`）相关性核对；兼容 `CommandControl` 既有逐单回执格式与合法延迟/乱序送达（如多单位分拍确认）。
+   - 无法证明执行关联的旧格式或残缺回执（例如缺少 `unit_id`、同时缺少非空 `order_verb` 与 `action_id`、早于发令拍或 `verb`/`action_id` 不符）一律保守拒收并记入 `rejected_receipts`，**绝不虚报 `executing`/`confirmed`**，也不释放当前单位归属或允许竞争抢占；若超时仍无合法证明则按 `receipt_timeout_ticks` 失败关闭转入 `unknown_hold` / `out_of_control`。
+6. **有限承诺、期限、进度、防抖与容量边界。**
    全部由 `TaskConfig` 显式校验并封顶：
    - 有限承诺：`default_commitment_ticks` / `max_commitment_ticks`
    - 期限：`default_lease_ttl_ticks` / `max_lease_ttl_ticks`、`default_task_deadline_ticks` / `max_task_duration_ticks`、`max_pause_duration_ticks`
    - 进度与停滞：`default_stall_limit_ticks`、`progress_epsilon`
-   - 事件去重与防抖：按 `event_id` 精确去重（有界 FIFO `max_seen_event_ids`），按语义键在 `event_debounce_ticks` 内防抖（完整性/清除事件豁免防抖但仍精确去重），并拒收未来拍或超滞后 `max_event_lag_ticks` 事件
+   - 事件去重与防抖：按 `event_id` 精确去重（有界 FIFO `max_seen_event_ids`），按语义键在 `event_debounce_ticks` 内防抖（完整性/清除事件豁免防抖但仍精确去重），并拒收未来拍、超滞后 `max_event_lag_ticks` 或过时旧授权生命周期事件
    - 容量边界：`max_goals_per_seat`、`max_active_tasks_per_seat`、`max_paused_tasks_per_seat`、`max_units_per_task`（`queue` 固定为 1）、`max_events_per_tick`（超限时优先保留完整性事件并记录 `capacity_exceeded`）、`max_resumes_per_task`、`max_history_entries`
-6. **同席隔离与可见信息边界。**
-   每个 `TaskStateMachine(match_id, seat)` 绑定单一席位，跨席位目标、观测、事件与回执一律抛 `ValueError` 拒绝。输入 `SeatObservation` 仅包含本席单位、本席视野接触与记忆、库存/人口及本席可见危害标记；隐藏对手驻军、迷雾兵力/生产或未共享视野的盟友所见均不改变本席输出。
+7. **同席隔离与可见信息边界。**
+   每个 `TaskStateMachine(match_id, seat)` 绑定单一席位，跨席位目标、观测、事件、回执与快照日志一律抛 `ValueError` 拒绝。输入 `SeatObservation` 仅包含本席单位、本席视野接触与记忆、库存/人口及本席可见危害标记；隐藏对手驻军、迷雾兵力/生产或未共享视野的盟友所见均不改变本席输出。
 
 ---
 
@@ -111,12 +115,12 @@ stateDiagram-v2
 | **新局** | `obs.match_id != self.match_id` 或显式 `reset_for_new_match` 立即失效旧局任务与授权、清空归属与事件窗口、递增 `match_generation`，旧局回执与事件一律拒收 | `test_task_model.py` |
 | **单位失效** | 单位缺失、`hp <= 0`、`inside=True`、`finished=False` 或种类不符时整组原子失效（`invalidated`）并撤权归还原底座 | `test_task_model.py` |
 | **目标消失与不可见** | 目标离开 `visible_contacts` 自动触发 `TARGET_NOT_VISIBLE` 重评估（绝不偷看隐藏坐标）；确认消失事件 `TARGET_VANISHED` 将目标置为 `vanished` 并交评估器判定完成或放弃 | `test_task_model.py` / `test_task_surrogate.py` |
-| **重复事件与异常回执** | 重复 `event_id` / `receipt_id` 忽略记账；同因高频事件防抖合并；错 `grant_seq` / 未来拍回执拒收；重复单位 `accepted` 或错序 `accepted` 触发 `unknown_hold` | `test_task_model.py` |
+| **重复事件、旧授权迟到与异常回执** | 重复 `event_id` / `receipt_id` 忽略记账；同因高频事件防抖合并；已关闭旧授权迟到回执（含迟到 `REVOKED`）与旧授权事件/重复 `request_revoke` 隔离拒收，不影响新授权活动任务；错 `grant_seq`、早于发令拍/晚于到期拍、错 `verb`/`action_id`、缺 `unit_id` 或无法证明的空 `verb` 旧格式回执保守拒收而不虚报 `confirmed`；重复单位 `accepted` 或错序 `accepted` 触发 `unknown_hold` | `test_task_model.py` / `test_task_surrogate.py` |
 | **冲突与抢占** | 同拍/跨拍竞争、`revoking` 期间、`unknown_hold` 期间均拒绝抢占，记入可核实 `AuthorityRecord(action="deny")` | `test_task_model.py` / `test_task_surrogate.py` |
 | **授权过期** | 达 `expires_tick` 时空闲授权转 `expired`/`invalidated` 并归还原底座；若仍有在途未回执命令则转 `unknown_hold` + `out_of_control` | `test_task_model.py` |
-| **恢复合法性** | 检查状态、目标、期限、恢复次数上限、重比较清单、路线安全、中断原因是否消除、单位可用性与无冲突归属 | `test_task_model.py` / `test_task_surrogate.py` |
-| **序列化恢复** | `to_dict`/`from_dict`、`to_json`/`from_json` 带 `schema` 与 canonical `sha256` 封签；恢复后继续执行与未中断路径逐位一致；篡改摘要、版本、跨席记录或重复归属一律拒收 | `test_task_model.py` / `test_task_surrogate.py` |
-| **无合适候选/回执未知归还原底座** | `candidate=None`、评估器 `YIELD_TO_BASE`、拒单、失控、回执未知或放弃均显式产出 `BaseYield`，并标明 `ownership_settled` 防止与底座双控 | `test_task_model.py` / `test_task_surrogate.py` |
+| **恢复合法性** | 检查状态、目标、期限、恢复次数上限、重比较清单、路线安全、中断原因是否消除、单位可用性与无冲突归属；部分单位失效且另有单位已被竞争任务接手时，仅归还实际已释放且有效的单位，绝不归还竞争持有单位 | `test_task_model.py` / `test_task_surrogate.py` |
+| **序列化恢复与语义契约** | `to_dict`/`from_dict`、`to_json`/`from_json` 附带 `schema` 与 canonical `sha256` 字节摘要（**注意：`sha256` 仅校验规范字节完整性，不构成密码学来源认证；纯参考模型不包含密钥或签名认证，跨信任边界的快照来源认证由外部宿主/存储层负责**）。`from_dict` 在返回实例前独立核验完整语义：所有引用、任务↔授权双向关系、1-to-1 持有映射、单拥有者、授权代数单调性、同席/同局约束（含 `transitions` 与 `authority_journal`）、合法状态枚举与历史/事件/时序关联；即使重算 `sha256` 的非法邻接或跨席快照也会在产生任何指令前直接拒收 | `test_task_model.py` / `test_task_surrogate.py` |
+| **无合适候选/回执未知归还原底座** | `candidate=None`、评估器 `YIELD_TO_BASE`、拒单、失控、回执未知或放弃均显式产出 `BaseYield`，严格区分 `unit_ids`（已释放可归还）、`pending_handover_unit_ids`（未完成交接）、`contended_unit_ids`（竞争归属）与 `invalid_unit_ids`（失效），并标明 `ownership_settled` 防止与底座双控 | `test_task_model.py` / `test_task_surrogate.py` |
 
 ---
 
@@ -169,4 +173,5 @@ python3 -m tools.task_surrogate --json
 # 3. 既有控制层回归核对（未改动）
 python3 -m unittest discover -s tests -p "test_command_control.py" -v
 python3 -m unittest discover -s tests -p "test_sim_control_swap.py" -v
+python3 -m unittest discover -s tests -p "test_control_swap_boundaries.py" -v
 ```

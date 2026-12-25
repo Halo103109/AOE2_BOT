@@ -198,6 +198,439 @@ class TaskSurrogateTests(unittest.TestCase):
         self.assertEqual(len(rows), 5)
         self.assertTrue(all(r["passed"] for r in rows))
 
+    def test_real_host_delayed_vs_normal_old_lease_revoked_and_repeat_revoke(self):
+        from sim import Order, Slot, World
+        from sim.economy import audit
+        from sim.map import Grid
+        from tools.command_control import CommandControl
+        from tools.task_model import (
+            ActionStatus,
+            DecisionKind,
+            EvaluationDecision,
+            EventKind,
+            Goal,
+            InterruptCause,
+            LeaseKind,
+            LeaseState,
+            PlanCandidate,
+            ReceiptStatus,
+            TaskConfig,
+            TaskEvent,
+            TaskProposalRequest,
+            TaskState,
+            TaskStateMachine,
+            UnitOrderSpec,
+        )
+
+        def run_case(delay_old_revoked: bool) -> dict:
+            match_id = "surrogate-order-control"
+            world = World(
+                Grid.plain(44, 24),
+                [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+                seed=11,
+                rules=self.rules,
+                hz=4,
+                limit_s=20.0,
+            )
+            knight = world.spawn(2, "knight", (12.0, 12.0))
+            world.spawn(7, "villager", (28.0, 12.0))
+            bus = CommandControl(world)
+            bridge = self.sur.CommandControlHostBridge(match_id, 2, bus)
+            machine = TaskStateMachine(match_id, 2, config=TaskConfig(event_debounce_ticks=0))
+            machine.register_goal(Goal("g1", match_id, 2, "move", preferred_units=(knight,)))
+
+            obs0 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+            out = machine.propose_task(
+                TaskProposalRequest(
+                    "g1", "surrogate", (knight,), LeaseKind.SQUAD,
+                    PlanCandidate("move_1", (UnitOrderSpec(knight, "move", point=(18.0, 12.0)),), route_tag="r1"),
+                    lease_ttl_ticks=60,
+                ),
+                obs0,
+            )
+            assert out.accepted and out.lease_directive and out.order_proposal
+            tid = out.task.task_id
+            old_lease_id = out.lease.lease_id
+            old_grant_seq = out.lease.grant_seq
+            bridge.apply_directives((out.lease_directive,))
+            bridge.submit_proposals((out.order_proposal,))
+
+            # Tick 1: confirm initial move
+            rc1 = bridge.translate_receipts(bus.step())
+            obs1 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+            machine.step(obs1, receipts=rc1)
+            self.assertEqual(machine.get_task(tid).state, TaskState.EXECUTING)
+
+            # Tick 2: pause task -> revoke old lease 1 (grant_seq=1)
+            rc2 = bridge.translate_receipts(bus.step())
+            obs2 = self.sur.observe_seat(match_id, world.observe(2), self.rules, active_hazards=("haz:1",))
+
+            class _PauseEval:
+                def evaluate(self, ctx):
+                    return EvaluationDecision(
+                        kind=DecisionKind.INTERRUPT_PAUSE,
+                        interrupt_cause=InterruptCause("haz:1", EventKind.HAZARD_DETECTED, "eh1", ctx.observation.tick,
+                                                       hazardous_route_tag="r1"),
+                    )
+
+            res_p = machine.step(
+                obs2,
+                events=(TaskEvent("eh1", match_id, 2, obs2.tick, EventKind.HAZARD_DETECTED, "haz:1", (knight,), task_id=tid),),
+                receipts=rc2,
+                evaluator=_PauseEval(),
+            )
+            bridge.apply_directives(res_p.lease_directives)
+            self.assertEqual(machine.get_task(tid).state, TaskState.PAUSED)
+
+            # Tick 3: real CommandControl revokes old lease, issues real guard, emits REVOKED + ACCEPTED(guard) + RELEASED!
+            rc3 = bridge.translate_receipts(bus.step())
+            self.assertEqual(world.units[knight].order.verb, "guard")
+            self.assertIsNone(bus.owner(2, knight))
+            held_revoked = tuple(r for r in rc3 if r.status == ReceiptStatus.REVOKED)
+            self.assertEqual(len(held_revoked), 1)
+            self.assertEqual((held_revoked[0].lease_id, held_revoked[0].lease_grant_seq), (old_lease_id, old_grant_seq))
+            deliver_rc3 = tuple(r for r in rc3 if r.status != ReceiptStatus.REVOKED) if delay_old_revoked else rc3
+            obs3 = self.sur.observe_seat(match_id, world.observe(2), self.rules, active_hazards=("haz:1",))
+            machine.step(obs3, receipts=deliver_rc3)
+            self.assertEqual(machine.get_lease(old_lease_id).state, LeaseState.RELEASED)
+
+            # Tick 4: resume on new lease 2 (grant_seq=4) with fresh move order
+            rc4 = bridge.translate_receipts(bus.step())
+            obs4 = self.sur.observe_seat(match_id, world.observe(2), self.rules, cleared_causes=("haz:1",))
+
+            class _ResumeEval:
+                def evaluate(self, ctx):
+                    return EvaluationDecision(
+                        kind=DecisionKind.RESUME,
+                        candidate=PlanCandidate("move_2", (UnitOrderSpec(knight, "move", point=(22.0, 12.0)),),
+                                                route_tag="r2", route_safe=True),
+                        compared_plan_ids=("move_1", "move_2", "abandon"),
+                    )
+
+            res_res = machine.step(
+                obs4,
+                events=(TaskEvent("ec1", match_id, 2, obs4.tick, EventKind.HAZARD_CLEARED, "haz:1", (knight,), task_id=tid),),
+                receipts=rc4,
+                evaluator=_ResumeEval(),
+            )
+            bridge.apply_directives(res_res.lease_directives)
+            bridge.submit_proposals(res_res.order_proposals)
+            new_lease_id = machine.get_task(tid).active_lease_id
+            new_grant_seq = machine.get_task(tid).active_lease_grant_seq
+            self.assertEqual((new_lease_id, new_grant_seq), (2, 4))
+
+            # Tick 5: real CommandControl confirms new move on lease 2!
+            rc5 = bridge.translate_receipts(bus.step())
+            obs5 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+            machine.step(obs5, receipts=rc5)
+            self.assertEqual(machine.get_task(tid).state, TaskState.EXECUTING)
+            self.assertEqual(machine.get_task(tid).current_action.status, ActionStatus.CONFIRMED)
+
+            # Tick 6: in delayed branch, deliver the late real REVOKED receipt for lease 1 + repeat request_revoke(lease 1)!
+            rc6 = bridge.translate_receipts(bus.step())
+            obs6 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+            res6 = machine.step(obs6, receipts=(rc6 + held_revoked) if delay_old_revoked else rc6)
+            if delay_old_revoked:
+                self.assertEqual(res6.rejected_receipts, ((held_revoked[0].receipt_id, "stale_closed_lease"),))
+                self.assertEqual(machine.request_revoke(old_lease_id, tick=obs6.tick, reason="repeat_old"), ((), ()))
+            bridge.apply_directives(res6.lease_directives)
+            bridge.submit_proposals(res6.order_proposals)
+
+            # Tick 7: verify real host and state machine continue executing cleanly
+            rc7 = bridge.translate_receipts(bus.step())
+            obs7 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+            machine.step(obs7, receipts=rc7)
+            audit(world)
+            return {
+                "task_state": machine.get_task(tid).state,
+                "action_status": machine.get_task(tid).current_action.status,
+                "active_lease_id": machine.get_task(tid).active_lease_id,
+                "active_lease_state": machine.get_lease(new_lease_id).state,
+                "host_owner_active": bus.owner(2, knight) is not None,
+                "knight_pos": world.units[knight].pos,
+                "knight_order_verb": world.units[knight].order.verb,
+            }
+
+        normal = run_case(delay_old_revoked=False)
+        delayed = run_case(delay_old_revoked=True)
+        self.assertEqual(normal["task_state"], TaskState.EXECUTING)
+        self.assertEqual(delayed, normal)
+
+    def test_real_host_two_unit_competing_resume_no_double_control(self):
+        from sim import Slot, World
+        from sim.economy import audit
+        from sim.map import Grid
+        from tools.command_control import CommandControl
+        from tools.task_model import (
+            DecisionKind,
+            EvaluationDecision,
+            EventKind,
+            Goal,
+            InterruptCause,
+            LeaseKind,
+            PlanCandidate,
+            TaskConfig,
+            TaskEvent,
+            TaskProposalRequest,
+            TaskState,
+            TaskStateMachine,
+            UnitOrderSpec,
+        )
+
+        match_id = "surrogate-two-unit-rival"
+        world = World(
+            Grid.plain(44, 24),
+            [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+            seed=11,
+            rules=self.rules,
+            hz=4,
+            limit_s=20.0,
+        )
+        k1 = world.spawn(2, "knight", (10.0, 12.0))
+        k2 = world.spawn(2, "knight", (11.0, 14.0))
+        world.spawn(7, "villager", (30.0, 12.0))
+        bus = CommandControl(world)
+        bridge = self.sur.CommandControlHostBridge(match_id, 2, bus)
+        machine = TaskStateMachine(match_id, 2, config=TaskConfig(event_debounce_ticks=0))
+        machine.register_goal(Goal("g-orig", match_id, 2, "raid", preferred_units=(k1, k2)))
+        machine.register_goal(Goal("g-rival", match_id, 2, "flank", preferred_units=(k2,)))
+
+        obs0 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+        out1 = machine.propose_task(
+            TaskProposalRequest(
+                "g-orig", "orig", (k1, k2), LeaseKind.SQUAD,
+                PlanCandidate("p1", (UnitOrderSpec(k1, "move", point=(16.0, 12.0)),
+                                     UnitOrderSpec(k2, "move", point=(16.0, 14.0))), route_tag="r1"),
+                lease_ttl_ticks=60,
+            ),
+            obs0,
+        )
+        bridge.apply_directives((out1.lease_directive,))
+        bridge.submit_proposals((out1.order_proposal,))
+
+        # Confirm then pause & release on real CommandControl
+        rc1 = bridge.translate_receipts(bus.step())
+        obs1 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+        machine.step(obs1, receipts=rc1)
+        self.assertEqual(machine.get_task(out1.task.task_id).state, TaskState.EXECUTING)
+
+        rc2 = bridge.translate_receipts(bus.step())
+        obs2 = self.sur.observe_seat(match_id, world.observe(2), self.rules, active_hazards=("haz:1",))
+
+        class _PauseEval:
+            def evaluate(self, ctx):
+                return EvaluationDecision(
+                    kind=DecisionKind.INTERRUPT_PAUSE,
+                    interrupt_cause=InterruptCause("haz:1", EventKind.HAZARD_DETECTED, "eh1", ctx.observation.tick,
+                                                   hazardous_route_tag="r1"),
+                )
+
+        res_p = machine.step(
+            obs2,
+            events=(TaskEvent("eh1", match_id, 2, obs2.tick, EventKind.HAZARD_DETECTED, "haz:1", (k1, k2)),),
+            receipts=rc2,
+            evaluator=_PauseEval(),
+        )
+        bridge.apply_directives(res_p.lease_directives)
+
+        rc3 = bridge.translate_receipts(bus.step())
+        obs3 = self.sur.observe_seat(match_id, world.observe(2), self.rules, active_hazards=("haz:1",))
+        machine.step(obs3, receipts=rc3)
+        self.assertIsNone(machine.owner_of(k1))
+        self.assertIsNone(machine.owner_of(k2))
+        self.assertIsNone(bus.owner(2, k2))
+
+        # Competing task legitimately acquires k2 on both TaskStateMachine and CommandControl!
+        out2 = machine.propose_task(
+            TaskProposalRequest(
+                "g-rival", "rival", (k2,), LeaseKind.SQUAD,
+                PlanCandidate("p_rival", (UnitOrderSpec(k2, "move", point=(24.0, 14.0)),)),
+                lease_ttl_ticks=60,
+            ),
+            obs3,
+        )
+        self.assertTrue(out2.accepted)
+        bridge.apply_directives((out2.lease_directive,))
+        bridge.submit_proposals((out2.order_proposal,))
+        rival_host_lease = bus.owner(2, k2)
+        self.assertIsNotNone(rival_host_lease)
+
+        rc4 = bridge.translate_receipts(bus.step())
+        # Unit k1 disappears before T1 attempts resume!
+        world.kill(world.units[k1], 0)
+        obs4 = self.sur.observe_seat(match_id, world.observe(2), self.rules, cleared_causes=("haz:1",))
+
+        class _ResumeEval:
+            def evaluate(self, ctx):
+                if ctx.task.task_id == out1.task.task_id:
+                    return EvaluationDecision(
+                        kind=DecisionKind.RESUME,
+                        candidate=PlanCandidate("p_res", (UnitOrderSpec(k1, "guard"), UnitOrderSpec(k2, "guard")),
+                                                route_tag="r2", route_safe=True),
+                        compared_plan_ids=("p1", "p_res"),
+                    )
+                return EvaluationDecision(kind=DecisionKind.CONTINUE)
+
+        res4 = machine.step(
+            obs4,
+            events=(TaskEvent("ec1", match_id, 2, obs4.tick, EventKind.HAZARD_CLEARED, "haz:1", (k1, k2)),),
+            receipts=rc4,
+            evaluator=_ResumeEval(),
+        )
+        self.assertEqual(machine.get_task(out1.task.task_id).state, TaskState.INVALIDATED)
+        self.assertEqual(machine.get_task(out2.task.task_id).state, TaskState.EXECUTING)
+        self.assertEqual(len(res4.base_yields), 1)
+        by = res4.base_yields[0]
+        self.assertEqual(by.unit_ids, ())
+        self.assertEqual(by.contended_unit_ids, (k2,))
+        self.assertEqual(by.invalid_unit_ids, (k1,))
+        self.assertEqual(by.pending_handover_unit_ids, ())
+        self.assertFalse(by.ownership_settled)
+        # Rival keeps exclusive control in both TaskStateMachine and real CommandControl!
+        self.assertEqual(machine.owner_of(k2).lease_id, out2.lease.lease_id)
+        self.assertIs(bus.owner(2, k2), rival_host_lease)
+        x_before = world.units[k2].pos[0]
+        bus.step()
+        self.assertGreater(world.units[k2].pos[0], x_before)
+        audit(world)
+
+    def test_real_host_receipt_correlation_and_snapshot_tamper_negatives(self):
+        import copy
+        from sim import Slot, World
+        from sim.economy import audit
+        from sim.map import Grid
+        from tools.command_control import CommandControl
+        from tools.task_model import (
+            ActionStatus,
+            DecisionKind,
+            EvaluationDecision,
+            Goal,
+            HostReceipt,
+            LeaseKind,
+            PlanCandidate,
+            ReceiptStatus,
+            TaskConfig,
+            TaskProposalRequest,
+            TaskState,
+            TaskStateMachine,
+            UnitOrderSpec,
+            canonical_digest,
+        )
+
+        match_id = "surrogate-rcpt-snap"
+        world = World(
+            Grid.plain(44, 24),
+            [Slot(2, team=1, age=3), Slot(6, team=1, age=3), Slot(7, team=2, age=3)],
+            seed=11,
+            rules=self.rules,
+            hz=4,
+            limit_s=20.0,
+        )
+        k1 = world.spawn(2, "knight", (10.0, 12.0))
+        k2 = world.spawn(2, "knight", (12.0, 14.0))
+        k6 = world.spawn(6, "knight", (15.0, 18.0))
+        world.spawn(7, "villager", (32.0, 12.0))
+        bus = CommandControl(world)
+        bridge2 = self.sur.CommandControlHostBridge(match_id, 2, bus)
+        bridge6 = self.sur.CommandControlHostBridge(match_id, 6, bus)
+
+        # Advance world to tick 5 before proposing guard!
+        for _ in range(5):
+            bus.step()
+        self.assertEqual(world.tick, 5)
+
+        m2 = TaskStateMachine(match_id, 2, config=TaskConfig(receipt_timeout_ticks=3))
+        m6 = TaskStateMachine(match_id, 6, config=TaskConfig(receipt_timeout_ticks=3))
+        m2.register_goal(Goal("ga", match_id, 2, "hold_a", preferred_units=(k1,)))
+        m2.register_goal(Goal("gb", match_id, 2, "hold_b", preferred_units=(k2,)))
+        m6.register_goal(Goal("g6", match_id, 6, "hold_6", preferred_units=(k6,)))
+
+        obs2_t5 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+        obs6_t5 = self.sur.observe_seat(match_id, world.observe(6), self.rules)
+        oa = m2.propose_task(
+            TaskProposalRequest("ga", "ca", (k1,), LeaseKind.SQUAD,
+                                PlanCandidate("pa", (UnitOrderSpec(k1, "guard"),)), deadline_ticks=10),
+            obs2_t5,
+        )
+        ob = m2.propose_task(
+            TaskProposalRequest("gb", "cb", (k2,), LeaseKind.SQUAD,
+                                PlanCandidate("pb", (UnitOrderSpec(k2, "guard"),)), deadline_ticks=30),
+            obs2_t5,
+        )
+        o6 = m6.propose_task(
+            TaskProposalRequest("g6", "c6", (k6,), LeaseKind.SQUAD,
+                                PlanCandidate("p6", (UnitOrderSpec(k6, "guard"),))),
+            obs6_t5,
+        )
+        bridge2.apply_directives((oa.lease_directive, ob.lease_directive))
+        bridge2.submit_proposals((oa.order_proposal, ob.order_proposal))
+        bridge6.apply_directives((o6.lease_directive,))
+        bridge6.submit_proposals((o6.order_proposal,))
+
+        # Real host executes tick 5 -> save authentic receipts to deliver 1 tick delayed at tick 6!
+        cc_r5 = bus.step()
+        real_rc2_t5 = bridge2.translate_receipts(cc_r5)
+        real_rc6_t5 = bridge6.translate_receipts(cc_r5)
+
+        obs2_t6 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+        obs6_t6 = self.sur.observe_seat(match_id, world.observe(6), self.rules)
+        # First inject tick-4 wrong-verb receipt and legacy empty-verb receipt for Task A -> both rejected!
+        res_bad = m2.step(
+            obs2_t6,
+            receipts=(
+                HostReceipt("bad-t4-move", match_id, 2, 4, oa.lease.lease_id, oa.lease.grant_seq, 1,
+                            ReceiptStatus.ACCEPTED, unit_id=k1, order_verb="move"),
+                HostReceipt("bad-legacy", match_id, 2, 5, oa.lease.lease_id, oa.lease.grant_seq, 1,
+                            ReceiptStatus.ACCEPTED, unit_id=k1, order_verb=""),
+            ),
+        )
+        self.assertEqual(res_bad.rejected_receipts, (
+            ("bad-t4-move", "receipt_tick_before_lease_grant"),
+            ("bad-legacy", "unproven_receipt_missing_verb"),
+        ))
+        self.assertEqual(m2.get_task(oa.task.task_id).state, TaskState.PROPOSED)
+        self.assertEqual(m2.get_task(oa.task.task_id).current_action.status, ActionStatus.PROPOSED)
+
+        # Now deliver authentic real CommandControl receipts (1 tick delayed) -> cleanly confirm EXECUTING!
+        bus.step()
+        obs2_t7 = self.sur.observe_seat(match_id, world.observe(2), self.rules)
+        obs6_t7 = self.sur.observe_seat(match_id, world.observe(6), self.rules)
+        m2.step(obs2_t7, receipts=real_rc2_t5)
+        m6.step(obs6_t7, receipts=real_rc6_t5)
+        self.assertEqual(m2.get_task(oa.task.task_id).state, TaskState.EXECUTING)
+        self.assertEqual(m2.get_task(ob.task.task_id).state, TaskState.EXECUTING)
+
+        # Legitimate snapshot round-trip succeeds with identical digest!
+        snap2 = m2.to_dict()
+        snap6 = m6.to_dict()
+        restored2 = TaskStateMachine.from_dict(snap2)
+        self.assertEqual(restored2.state_digest(), m2.state_digest())
+
+        # Recomputed-SHA tamper #1: Task A points to Task B's lease -> rejected BEFORE any directive can be emitted!
+        tampered_xref = copy.deepcopy(snap2)
+        tampered_xref["body"]["tasks"][0]["active_lease_id"] = ob.lease.lease_id
+        tampered_xref["body"]["tasks"][0]["active_lease_grant_seq"] = ob.lease.grant_seq
+        tampered_xref["sha256"] = canonical_digest(tampered_xref["body"])
+        self.assertRaises(ValueError, TaskStateMachine.from_dict, tampered_xref)
+
+        # Recomputed-SHA tamper #2: legal seat 6 history spliced into seat 2 snapshot -> rejected, evaluator never sees it!
+        tampered_cross_seat = copy.deepcopy(snap2)
+        foreign_tr = copy.deepcopy(snap6["body"]["transitions"][-1])
+        foreign_tr["seq"] = tampered_cross_seat["body"]["transition_seq"] + 1
+        tampered_cross_seat["body"]["transitions"].append(foreign_tr)
+        tampered_cross_seat["body"]["transition_seq"] += 1
+        tampered_cross_seat["sha256"] = canonical_digest(tampered_cross_seat["body"])
+        seen_history_seats: list[int] = []
+
+        class _ProbeEval:
+            def evaluate(self, ctx):
+                seen_history_seats.extend(tr.seat for tr in ctx.own_history)
+                return EvaluationDecision(kind=DecisionKind.CONTINUE)
+
+        self.assertRaises(ValueError, TaskStateMachine.from_dict, tampered_cross_seat, evaluator=_ProbeEval())
+        self.assertEqual(seen_history_seats, [])
+        audit(world)
+
 
 if __name__ == "__main__":
     unittest.main()
