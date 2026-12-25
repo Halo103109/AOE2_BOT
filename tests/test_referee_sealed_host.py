@@ -787,10 +787,12 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(len(store.code_id()), 64)
 
     def test_the_build_of_this_checkout_is_known_without_the_simulator(self):
-        self.assertEqual(readiness.build(schema.V2), schema.V2.build)
-        self.assertNotEqual(readiness.build(schema.V1), schema.V2.build)
+        self.assertEqual(readiness.build(schema.V3), schema.V3.build)
+        # Games of v2 have the same engine, but this code has another training/loop and can record no more of them.
+        self.assertNotEqual(readiness.build(schema.V2), schema.V2.build)
+        self.assertNotEqual(readiness.build(schema.V1), schema.V3.build)
         with patch.object(readiness.siege, 'micro_id', lambda: '0'*64):
-            self.assertNotEqual(readiness.build(schema.V2), schema.V2.build)
+            self.assertNotEqual(readiness.build(schema.V3), schema.V3.build)
 
     def test_the_host_neither_trains_nor_authorizes(self):
         for path in (ROOT/'training/referee_data/sealed_host').glob('*.py'):
@@ -809,7 +811,7 @@ class ConstructionTests(unittest.TestCase):
         from training.loop import engines
         from training.loop.pool import build_id
         real, orders = replay.extract, set()
-        version = 'v2' if engines.kernel() == schema.PIN_V2['kernel'] else 'v1'
+        version = 'v3' if engines.kernel() == schema.PIN_V2['kernel'] else 'v1'
 
         def isolated(engine, job, *, timeout, version, lock=None):
             if job['task'] == 'configs':
@@ -841,7 +843,7 @@ class ConstructionTests(unittest.TestCase):
             with self.subTest(row['check']):
                 self.assertTrue(row['ok'], row.get('detail'))
         self.assertEqual((report['status'], len(seen), len(orders)), ('PASSED', 4, 1))
-        if version == 'v2':     # the authored order, which the sorted protocol no longer has
+        if version == 'v3':     # the authored order, which the sorted protocol no longer has
             settings = json.loads(orders.pop())
             self.assertEqual(json.dumps(settings), json.dumps(pilot.written_out()))
             self.assertNotEqual(json.dumps(settings), json.dumps(settings, sort_keys=True))

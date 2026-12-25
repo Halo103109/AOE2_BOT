@@ -14,9 +14,9 @@
 - 985 项特征、输入 schema、趋势窗口、掩码、规则和默认开局表三版相同。**引擎内核或 producer 不同，所以包、缓存、模型和授权互不通用。**
 - `v3` 与 `v2` 的对局规则相同，只多了[正式研究的准入检查](rl-open-study.md#执行入口的准入)。`v2` 的包仍可读取和核对，但重放 `v2` 录制要用 `52e5426e` 的代码，本版会报 `producer_not_registered`。
 - 登记值在 [`schema.py`](../training/referee_data/schema.py) 的 `V2`、`V3`。改动 `training/loop` 后必须有意新增一版，否则测试失败，研究报 `study_of_an_unregistered_producer`。
-- `accept`、`pilot` 用 `--version v3` 选择当前版。Dot 已在真实对局上运行 `v2`：`accept` 37/37，`pilot` 52/52，见 [PR83 验收](https://github.com/Halo103109/AOE2_BOT/pull/83#issuecomment-8048949937)。**`v3` 还没有在真实对局上运行。**
+- `accept`、`pilot` 用 `--version v3` 选择当前版。Dot 已在真实对局上运行 `v2`：`accept` 37/37，`pilot` 52/52，见 [PR83 验收](https://github.com/Halo103109/AOE2_BOT/pull/83#issuecomment-8048949937)。`v3` 的 `pilot` 已在 `66c0c2be` 上通过 52/52，见 [PR88 验收](https://github.com/Halo103109/AOE2_BOT/pull/88#issuecomment-8050503669)。**与封存宿主组合后的版本还没有在真实对局上运行。**
 
-**当前状态：** 逐局身份、重复诊断、可复核证明和封存绑定已由 Dot 在 PR79 的提交上用真实对局核对，两版 `accept` 各 37/37，见 [PR79 实证](https://github.com/Halo103109/AOE2_BOT/pull/79#issuecomment-8047772277)。之后新增的 [Q 正控](#v2-联合试点)也已在 `v2` 上通过。`v3` 需要重跑 `pilot --version v3`。
+**当前状态：** 逐局身份、重复诊断、可复核证明和封存绑定已由 Dot 在 PR79 的提交上用真实对局核对，两版 `accept` 各 37/37，见 [PR79 实证](https://github.com/Halo103109/AOE2_BOT/pull/79#issuecomment-8047772277)。之后新增的 [Q 正控](#v2-联合试点)也已在 `v2` 上通过。组合版的导出代码又有变化，需要重跑 `pilot --version v3`。
 
 清单比初版多了 `input_schema`、`seal` 和每局的 `end_tick`，**初版导出的包要重新导出**。录制本身和 985 项特征没有变，已有录制可以直接再用。
 

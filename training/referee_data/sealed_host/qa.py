@@ -31,7 +31,7 @@ _watched, _seen = [], []
 
 
 def plan(version):
-    return dict(pilot.plan('joint' if version == 'v2' else 'single'), **NAME)
+    return dict(pilot.plan('single' if version == 'v1' else 'joint'), **NAME)
 
 
 # --- worker, inside the isolated process ---
@@ -50,7 +50,7 @@ def work(job):
 def _study(folder, build, version):
     """Freeze the public study and play its first training opening, with both mirrors."""
     from training.loop.experiment import Experiment
-    frozen = study.Study(plan(version), **(pilot.written_out() if version == 'v2' else {}))
+    frozen = study.Study(plan(version), **({} if version == 'v1' else pilot.written_out()))
     require(frozen.engine == build, 'the study runs on another build')
     run = Experiment(frozen, folder)
     return dict(home=str(run.home), games=len(run.preview()['games']))

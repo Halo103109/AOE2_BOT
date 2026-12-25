@@ -193,11 +193,13 @@ class EntryTests(base.World):
         frozen, folder = run.study.frozen, self.root/'g'
 
         def fit(home, plan=frozen['plan']):
-            return lambda: referee.Study.fit(NS(
+            run = NS(
                 collection=dict(plan=plan, study=digest(frozen)), _behind=(folder, home), root=self.root/'out',
                 manifest=NS(synthetic=False, id='m'), plan=referee.load_plan(), proof='p', binding=lambda train: {},
                 prepare=lambda: ([], {}, []), describe=lambda: dict(formal=dict(reasons=[])), _folder=lambda *a: self.root/'out',
-                settings=lambda *a: None))
+                settings=lambda *a: None, outdated=lambda: [])
+            run.admitted = lambda: referee.Study.admitted(run)
+            return lambda: referee.Study.fit(run)
         def reports(home, folder):
             return tool.pilot.report(home), joint.report(home), tool.pilot.support.report(home), ['too-few-openings/train']
         with patch.object(gate._tool(), '_reports', reports):

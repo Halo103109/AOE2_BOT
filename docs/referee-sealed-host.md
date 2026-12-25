@@ -2,7 +2,7 @@
 
 由可信宿主按冻结日程录制 G 自己的封存局，再交给现有的[封存请求与授权](referee-export-v1.md#g-自己的封存日程)。实现在 [`sealed_host/`](../training/referee_data/sealed_host/)，入口是 [`tools/referee_sealed_host.py`](../tools/referee_sealed_host.py)。
 
-**当前状态：只有软件。** 没有录制过任何真实封存局，也没有批准任何录制。Dot 已在 `2e0e8a3` 上用真实引擎跑过[公开演练](#在-dot-上做公开演练) 21/21。之后加入的[版本预检](#开放包须与当前代码配套)只通过了轻量测试，演练不经过它。
+**当前状态：只有软件。** 没有录制过任何真实封存局，也没有批准任何录制。Dot 已在 `2e0e8a3` 上用真实引擎跑过[公开演练](#在-dot-上做公开演练) 21/21。之后加入的[版本预检](#开放包须与当前代码配套)和[正式研究准入](#正式开放研究还须获准)只通过了轻量测试，演练不经过它们。与正式开放研究组合后的 `v3` 演练尚未运行。
 
 G 的封存局是**已见控制器加全新开局族**，与 π/V/Q 用未见对手的 `test` 分区无关，两者不能互换。
 
@@ -99,6 +99,14 @@ python tools/referee_export.py sealed-request $STUDY --sealed-schedule runs/g-se
 - `authorize`、导出和 `final` 的核对没有放宽，仍各自重新比较。
 - **从拟合到 `final` 请固定同一个 checkout。** 许可发出后再改 `training/referee_data/*.py` 或 `training/referee_value/*.py`，研究编号会变，许可仍只属于原代码。须回到原提交继续，工具不会退还日程。
 
+### 正式开放研究还须获准
+
+[正式开放研究](rl-open-study.md)的开局写在冻结表里。worker 直接调用 `games.play`，不经过执行层的检查，因此 `approve`（包括只显示许可时）、每次 `record` 和 `authorize` 都自己问[同一个准入检查](rl-open-study.md#执行入口的准入)：选格、注册、诊断的重放证明和 G 的判定现在是否仍成立。不成立时返回 `formal_study_not_admitted: 原因`，退出码 3，登记处和宿主根不变。
+
+- `STUDY` 须是原数据根里的研究目录，旁边要有诊断单元。
+- 每次 `record` 会重读一遍开放数据，用时与 `quality` 相近。请用较大的 `--limit`，不要一局一批。
+- 冻结表以外的研究不受影响。
+
 ## 录制与恢复
 
 每个任务一局，由单独的隔离进程调用 `training.loop.games.play`，不带探测、分叉或训练数据。只保存该局真实的 `evidence.snapshot`，再从写好的文件重新读出摘要和身份。
@@ -131,10 +139,10 @@ python tools/referee_export.py sealed-request $STUDY --sealed-schedule runs/g-se
 
 ## 与其他部分的关系
 
-- **正式开放研究（#80）：** 只依赖冻结的研究目录、`sealed-schedule` 文件和登记处，不读取也不修改它的计划或工具。两边约定相同：同一研究目录、拟合前冻结的同一份日程、同一个长期登记处。
+- **正式开放研究（#80）：** 许可、录制和授权都要求它[已获准](#正式开放研究还须获准)，但不修改它的计划或记录。两边约定相同：同一研究目录、拟合前冻结的同一份日程、同一个长期登记处。
 - 带 `purpose: reference-pilot` 的试点计划只能演练，不能申请正式许可。其他计划只能走正式路径。
 - 对手池须全部是内置控制器。含网络、外部脚本或 `bottom` 时返回 `controller_binding_required`。
-- 没有改动 `training/loop` 或任何门槛，已登记的引擎和 producer 摘要不变。
+- 没有改动任何门槛。当前 `training/loop` 是已登记的 [`v3`](referee-export-v1.md#三个版本)。
 
 ## 版本与历史证明
 
@@ -154,6 +162,17 @@ python tools/referee_export.py sealed-request $STUDY --sealed-schedule runs/g-se
 - 导出代码的摘要不变，因此用 `2e0e8a3` 导出的包和重放缓存仍是当前版本。`22a7108` 及更早的包须重新导出。
 - 模型代码的摘要改变，研究、模型和选择的编号随之改变，须重新拟合。旧代码下的许可不能沿用。
 
+**与正式开放研究组合后（与 `d3bdce8` 相比）：** 两边的改动合在一起，摘要都要重算。
+
+| 对象 | 组合前 | 组合后 |
+|---|---|---|
+| 对局 build | `v2`，`4670755b…` | `v3`，`73461dd4…`，与 `66c0c2be` 相同 |
+| 导出代码 | `2432c4b6…`，另一侧为 `86492015…` | `e464e46f…` |
+| 模型代码 | `27a97338…`，另一侧为 `3559c28a…` | `63fb3b87…` |
+
+- 用 `66c0c2be` 录的对局可以直接使用，但它导出的包须[重新导出](referee-export-v1.md#代码更新后重新导出)。
+- `v2` 的包仍可读取和核对。它的对局出自旧 `training/loop`，不能再拟合或申请许可，会报 `engine`。
+
 合成的公开测试数据没有许可，流程与以前相同，也永远不能打开真实封存局。
 
 ## 在 Dot 上做公开演练
@@ -162,7 +181,7 @@ python tools/referee_export.py sealed-request $STUDY --sealed-schedule runs/g-se
 
 ```sh
 unset GIT_EDITOR
-python tools/referee_sealed_host.py qa --engine "$NEW" --version v2 --output runs/sealed-host-qa
+python tools/referee_sealed_host.py qa --engine "$NEW" --version v3 --output runs/sealed-host-qa
 ```
 
 它先打 2 局四分钟开放对局，再录 4 局四分钟 `synthetic` 对局，其中两局为检验恢复各重打一次。共 21 项，`PASSED` 才算通过。内容包括许可前拒绝、分批、恢复后逐字节相同、严格重放、截断检测、普通流程零访问，以及这些录制不能进入封存请求。

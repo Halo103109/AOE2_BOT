@@ -9,10 +9,11 @@
                                         --limit GAMES --max-minutes N [--retry-failed]
     python tools/referee_sealed_host.py status STUDY --sealed-schedule FILE --registry ROOT --root HOST
     python tools/referee_sealed_host.py mapping STUDY --sealed-schedule FILE --registry ROOT --root HOST --output NEW_FILE
-    python tools/referee_sealed_host.py qa --engine ENGINE --output NEW_FOLDER [--version v2]
+    python tools/referee_sealed_host.py qa --engine ENGINE --output NEW_FOLDER [--version v3]
 
 record and qa play real games on the pinned simulator. Run them on Dot. record needs the written approval of a
-person for this very schedule and selection. preview, status and mapping only read files. No command prints a
+person for this very schedule and selection. A preregistered study must also still be registered, proved and
+admitted, for approve and for every record. preview, status and mapping only read files. No command prints a
 result. See docs/referee-sealed-host.md.
 """
 from __future__ import annotations

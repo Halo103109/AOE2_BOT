@@ -103,6 +103,15 @@ class Study:
 
     advice = staticmethod(readiness.advice)     # for the host, which imports no model code
 
+    def admitted(self, home=None):
+        """Raise unless a preregistered study has its registration, its diagnosis and the admission of this head.
+
+        The fit, the recording permit, every recording batch and the final authorization ask this one question.
+        home is the recorded study, by default the one named as sources. Other studies are asked nothing.
+        """
+        folder, sources = self._behind
+        gate.permit_referee(self.collection['plan'], self.collection['study'], home or sources, folder)
+
     def data(self):
         """Usable frames of the three open splits, unresolved games included."""
         if self._data is None:
@@ -197,8 +206,7 @@ class Study:
         hint = None if self.manifest.synthetic else readiness.advice(self.outdated())
         require(not reasons, 'fit held: '+', '.join(reasons)+(f'. {hint}' if hint else ''))
         if not self.manifest.synthetic:
-            # A preregistered study also needs its registration, its diagnosis and the admission of this head.
-            gate.permit_referee(self.collection['plan'], self.collection['study'], self._behind[1], self._behind[0])
+            self.admitted()
         from .learner import fit
         store.write(self.root/'plan.json.gz', dict(plan=self.plan, package=self.manifest.id, code=store.code_id(),
                                                     proof=self.proof))
@@ -388,6 +396,7 @@ class Study:
         if not self.manifest.synthetic:
             require(self.collection, 'the frozen sealed schedule is needed, name the collection')
             require(not self.collection['holds'], 'collection held: '+', '.join(self.collection['holds']))
+            self.admitted()
         games, tasks = self._declared(holdout)
         if self.manifest.synthetic:
             return self.registry().authorize(**self._receipt(chosen, games, tasks, None))

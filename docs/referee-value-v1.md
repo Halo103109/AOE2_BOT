@@ -123,7 +123,7 @@ python -m tools.referee_value predict PACKAGE --collection COLLECTION --plan PLA
 | `no-frozen-sealed-schedule`、`too-few-planned-openings/test` | 没有预先冻结 G 的封存日程，或族数不够 |
 | `pilot-plan-never-fits` | 采集自诊断计划（`purpose: reference-pilot`）。无论规模多大都不能拟合 |
 
-**[正式开放研究](rl-open-study.md)还多一层检查。** `fit` 在第一次更新前核对注册、诊断选格和 G 自己的准入判定，不通过就报 `never selected`、`not registered` 或 `fit held: referee`。`STUDY` 须是原数据根里的研究目录，旁边要有诊断单元，单独的副本不够。其他研究不受影响。
+**[正式开放研究](rl-open-study.md)还多一层检查。** `fit` 在第一次更新前核对注册、诊断选格和 G 自己的准入判定，不通过就报 `never selected`、`not registered` 或 `fit held: referee`。`STUDY` 须是原数据根里的研究目录，旁边要有诊断单元，单独的副本不够。其他研究不受影响。`authorize` 和[录制许可](referee-sealed-host.md#正式开放研究还须获准)也做同样的核对，完整顺序见[唯一路径](rl-open-study.md#从诊断到封存的唯一路径)。
 
 `formal.versions` 列出包与当前代码的 producer 摘要、改动过的文件、两边的 build，以及模型代码摘要。旧包仍可 `inspect`，只是不能开始新的正式拟合。
 

@@ -221,6 +221,12 @@ def _selected(s, run):
     need(chosen['gate']['eligible'] is True, 'selection_failed_on_dev', 'BLOCKED')
     need(run.proof and (run.proof['study'], run.proof['schedule']) == (s.frozen.id, s.id),
          'selection_of_another_study_or_schedule', 'MISMATCH')
+    # A preregistered study plays its sealed games by the same rules as its open ones and its fits. The worker
+    # calls games.play itself, so no other entry would ask for them.
+    try:
+        run.admitted(s.home)
+    except batches.DAMAGE as exc:
+        raise Refused(f'formal_study_not_admitted: {exc}', 'BLOCKED') from exc
     return dict(study=run.id, selection=digest(chosen), selected=chosen['selected'], package=run.manifest.id, proof=run.proof)
 
 
