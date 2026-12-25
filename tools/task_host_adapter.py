@@ -53,6 +53,7 @@ from tools.task_model import (
     TaskProposalRequest,
     TaskState,
     TaskStateMachine,
+    TransitionKind,
     TransitionRecord,
     UnitOrderSpec,
     canonical_digest,
@@ -68,6 +69,7 @@ SHADOW_SNAPSHOT_BODY_KEYS = frozenset((
     "machine",
     "journal",
     "last_frame",
+    "awaiting_post_recovery_frame",
     "cand_seq",
     "base_order_seq",
     "cmd_seq",
@@ -1186,6 +1188,32 @@ def _tokenize_xs(xs_text: str) -> tuple[list[tuple[str, str]], list[str]]:
     return tokens, errors
 
 
+def _join_xs_vals(a: set[int] | None, b: set[int] | None) -> set[int] | None:
+    if a is None or b is None:
+        return None
+    merged = a | b
+    return merged if len(merged) <= 32 else None
+
+
+def _combine_xs_vals(lhs: set[int] | None, rhs: set[int] | None, op: str) -> set[int] | None:
+    if lhs is None or rhs is None:
+        return None
+    res: set[int] = set()
+    for a in lhs:
+        for b in rhs:
+            if op == "+":
+                res.add(a + b)
+            elif op == "-":
+                res.add(a - b)
+            elif op == "*":
+                res.add(a * b)
+            else:
+                return None
+            if len(res) > 32:
+                return None
+    return res if res else None
+
+
 def _eval_xs_int_expr(
     expr_tokens: Sequence[tuple[str, str]],
     var_vals: dict[str, set[int] | None],
@@ -1200,39 +1228,22 @@ def _eval_xs_int_expr(
     pos = [0]
     n = len(expr_tokens)
 
-    def _combine(lhs: set[int] | None, rhs: set[int] | None, op: str) -> set[int] | None:
-        if lhs is None or rhs is None:
-            return None
-        res: set[int] = set()
-        for a in lhs:
-            for b in rhs:
-                if op == "+":
-                    res.add(a + b)
-                elif op == "-":
-                    res.add(a - b)
-                elif op == "*":
-                    res.add(a * b)
-                else:
-                    return None
-                if len(res) > 32:
-                    return None
-        return res if res else None
-
     def _parse_add() -> set[int] | None:
         val = _parse_mul()
         while pos[0] < n and expr_tokens[pos[0]][0] == "OP" and expr_tokens[pos[0]][1] in ("+", "-"):
             op = expr_tokens[pos[0]][1]
             pos[0] += 1
             rhs = _parse_mul()
-            val = _combine(val, rhs, op)
+            val = _combine_xs_vals(val, rhs, op)
         return val
 
     def _parse_mul() -> set[int] | None:
         val = _parse_unary()
         while pos[0] < n and expr_tokens[pos[0]][0] == "OP" and expr_tokens[pos[0]][1] == "*":
+            op = expr_tokens[pos[0]][1]
             pos[0] += 1
             rhs = _parse_unary()
-            val = _combine(val, rhs, "*")
+            val = _combine_xs_vals(val, rhs, op)
         return val
 
     def _parse_unary() -> set[int] | None:
@@ -1277,6 +1288,17 @@ def _eval_xs_int_expr(
 
 
 def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
+    """Order-independent interprocedural static analysis for read-only XS fragments.
+
+    Does NOT conflate textual definition order with runtime call order:
+    1. Parses top-level globals, statements, and function definitions into structured blocks.
+    2. Computes an order-independent whole-program fixpoint over all global variables and
+       persistent static locals across every function body (weak updates on globals/statics,
+       lexical scoping for locals/parameters, branch joins, and loop fixpoints).
+    3. Audits all calls against the converged abstract environments; conservatively rejects
+       any goal argument that is unknown, non-positive, or not uniquely resolved to a single
+       safe static goal ID while still recording all statically reachable goal IDs.
+    """
     tokens, tok_errors = _tokenize_xs(xs_text)
     unsupported: list[str] = list(tok_errors)
     mutating_ops: set[str] = set()
@@ -1285,22 +1307,19 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
     read_goals: set[int] = set()
     written_goals: set[int] = set()
     defined_funcs: set[str] = set()
-    func_decl_name_indices: set[int] = set()
-    var_vals: dict[str, set[int] | None] = {}
-    param_names: set[str] = set()
 
-    def _find_matching(start_idx: int, open_ch: str, close_ch: str) -> int:
+    def _find_matching_in(seq: Sequence[tuple[str, str]], start_idx: int, open_ch: str, close_ch: str) -> int:
         depth = 0
-        for j in range(start_idx, len(tokens)):
-            if tokens[j] == ("PUNCT", open_ch):
+        for j in range(start_idx, len(seq)):
+            if seq[j] == ("PUNCT", open_ch):
                 depth += 1
-            elif tokens[j] == ("PUNCT", close_ch):
+            elif seq[j] == ("PUNCT", close_ch):
                 depth -= 1
                 if depth == 0:
                     return j
         return -1
 
-    def _split_top_level_commas(seq: Sequence[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+    def _split_top_level(seq: Sequence[tuple[str, str]], sep: str) -> list[list[tuple[str, str]]]:
         if not seq:
             return []
         parts: list[list[tuple[str, str]]] = [[]]
@@ -1310,108 +1329,448 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                 depth += 1
             elif tok[0] == "PUNCT" and tok[1] in ")]}":
                 depth -= 1
-            elif tok == ("PUNCT", ",") and depth == 0:
+            elif tok == ("PUNCT", sep) and depth == 0:
                 parts.append([])
                 continue
             parts[-1].append(tok)
         return parts
 
-    # Pass 1: detect forbidden keywords (include/rule) and declared function headers + params
-    n = len(tokens)
-    i = 0
-    while i < n:
-        kind, val = tokens[i]
+    # Scan for forbidden top-level/embedded keywords anywhere in tokens
+    for kind, val in tokens:
         if kind == "IDENT" and val == "include":
             unsupported.append("xs_include_not_allowed")
         elif kind == "IDENT" and val == "rule":
             unsupported.append("xs_rule_declaration_not_allowed")
-        if kind == "IDENT" and val in _XS_TYPE_KEYWORDS and i + 2 < n:
-            if tokens[i + 1][0] == "IDENT" and tokens[i + 2] == ("PUNCT", "("):
-                close_p = _find_matching(i + 2, "(", ")")
-                if close_p != -1 and close_p + 1 < n and tokens[close_p + 1] == ("PUNCT", "{"):
-                    fname = tokens[i + 1][1]
+
+    def _classify_simple_stmt(stmt: list[tuple[str, str]]) -> tuple[Any, ...]:
+        if not stmt:
+            return ("empty",)
+        # 1) Variable declaration: [qualifiers...] <type> <name> [= expr] [, ...]
+        s_idx = 0
+        is_static = False
+        while s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_QUALIFIER_KEYWORDS:
+            if stmt[s_idx][1] == "static":
+                is_static = True
+            s_idx += 1
+        if s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_TYPE_KEYWORDS:
+            vtype = stmt[s_idx][1]
+            s_idx += 1
+            decls_raw = _split_top_level(stmt[s_idx:], ",")
+            parsed_decls: list[tuple[str, list[tuple[str, str]] | None, list[tuple[str, str]] | None]] = []
+            for decl in decls_raw:
+                if not decl or decl[0][0] != "IDENT":
+                    unsupported.append("xs_unsupported_declaration")
+                    continue
+                vname = decl[0][1]
+                if len(decl) == 1:
+                    parsed_decls.append((vname, None, None))
+                elif len(decl) >= 3 and decl[1] == ("OP", "="):
+                    parsed_decls.append((vname, decl[2:], None))
+                else:
+                    parsed_decls.append((vname, None, decl[1:]))
+                    unsupported.append(f"xs_unsupported_declaration:{vname}")
+            return ("decl", is_static, vtype, parsed_decls)
+
+        # 2) Assignment statement: <ident> (=|+=|-=|*=|/=|%=) <expr>
+        if (
+            len(stmt) >= 3
+            and stmt[0][0] == "IDENT"
+            and stmt[1][0] == "OP"
+            and stmt[1][1] in ("=", "+=", "-=", "*=", "/=", "%=")
+        ):
+            return ("assign", stmt[0][1], stmt[1][1], stmt[2:])
+
+        # 3) Prefix/postfix increment/decrement
+        if len(stmt) == 2 and (
+            (stmt[0][0] == "IDENT" and stmt[1][0] == "OP" and stmt[1][1] in ("++", "--"))
+            or (stmt[1][0] == "IDENT" and stmt[0][0] == "OP" and stmt[0][1] in ("++", "--"))
+        ):
+            vname = stmt[0][1] if stmt[0][0] == "IDENT" else stmt[1][1]
+            op = stmt[1][1] if stmt[0][0] == "IDENT" else stmt[0][1]
+            return ("incdec", vname, op)
+
+        # 4) Return / break / continue
+        if stmt[0][0] == "IDENT" and stmt[0][1] == "return":
+            return ("return", stmt[1:])
+        if len(stmt) == 1 and stmt[0][0] == "IDENT" and stmt[0][1] in ("break", "continue"):
+            return ("jump", stmt[0][1])
+
+        # 5) Well-formed function call statement
+        if len(stmt) >= 3 and stmt[0][0] == "IDENT" and stmt[1] == ("PUNCT", "("):
+            close_idx = _find_matching_in(stmt, 1, "(", ")")
+            if close_idx == len(stmt) - 1:
+                return ("call", stmt)
+
+        return ("unsupported", stmt[0][1], stmt)
+
+    def _parse_stmt_at(seq: Sequence[tuple[str, str]], idx: int) -> tuple[tuple[Any, ...], int]:
+        m = len(seq)
+        while idx < m and seq[idx] == ("PUNCT", ";"):
+            idx += 1
+        if idx >= m:
+            return ("empty",), idx
+        kind, val = seq[idx]
+
+        # Compound block { ... }
+        if kind == "PUNCT" and val == "{":
+            close_b = _find_matching_in(seq, idx, "{", "}")
+            if close_b == -1:
+                unsupported.append("xs_unclosed_block")
+                return ("empty",), m
+            inner = _parse_stmts(seq[idx + 1:close_b])
+            return ("block", inner), close_b + 1
+
+        # switch labels: case <expr>: / default:
+        if kind == "IDENT" and val in ("case", "default"):
+            colon = idx + 1
+            depth = 0
+            while colon < m:
+                tk, tv = seq[colon]
+                if tk == "PUNCT" and tv in "([":
+                    depth += 1
+                elif tk == "PUNCT" and tv in ")]":
+                    depth -= 1
+                elif depth == 0 and tk == "OP" and tv == ":":
+                    break
+                colon += 1
+            if colon < m and seq[colon] == ("OP", ":"):
+                return ("label", list(seq[idx + 1:colon])), colon + 1
+            unsupported.append(f"xs_malformed_switch_label:{val}")
+            return ("empty",), colon
+
+        # if (cond) then_stmt [else else_stmt]
+        if kind == "IDENT" and val == "if":
+            if idx + 1 < m and seq[idx + 1] == ("PUNCT", "("):
+                close_p = _find_matching_in(seq, idx + 1, "(", ")")
+                if close_p != -1:
+                    cond_toks = list(seq[idx + 2:close_p])
+                    then_stmt, next_idx = _parse_stmt_at(seq, close_p + 1)
+                    else_stmt: tuple[Any, ...] | None = None
+                    if next_idx < m and seq[next_idx] == ("IDENT", "else"):
+                        else_stmt, next_idx = _parse_stmt_at(seq, next_idx + 1)
+                    return ("if", cond_toks, then_stmt, else_stmt), next_idx
+            unsupported.append("xs_malformed_if")
+            return ("empty",), idx + 1
+
+        # while (cond) body_stmt
+        if kind == "IDENT" and val == "while":
+            if idx + 1 < m and seq[idx + 1] == ("PUNCT", "("):
+                close_p = _find_matching_in(seq, idx + 1, "(", ")")
+                if close_p != -1:
+                    cond_toks = list(seq[idx + 2:close_p])
+                    body_stmt, next_idx = _parse_stmt_at(seq, close_p + 1)
+                    return ("while", cond_toks, body_stmt), next_idx
+            unsupported.append("xs_malformed_while")
+            return ("empty",), idx + 1
+
+        # do body_stmt while (cond);
+        if kind == "IDENT" and val == "do":
+            body_stmt, next_idx = _parse_stmt_at(seq, idx + 1)
+            if next_idx + 1 < m and seq[next_idx] == ("IDENT", "while") and seq[next_idx + 1] == ("PUNCT", "("):
+                close_p = _find_matching_in(seq, next_idx + 1, "(", ")")
+                if close_p != -1:
+                    cond_toks = list(seq[next_idx + 2:close_p])
+                    end_idx = close_p + 1
+                    if end_idx < m and seq[end_idx] == ("PUNCT", ";"):
+                        end_idx += 1
+                    return ("do_while", body_stmt, cond_toks), end_idx
+            unsupported.append("xs_malformed_do_while")
+            return ("empty",), next_idx
+
+        # for (init; cond; step) body_stmt
+        if kind == "IDENT" and val == "for":
+            if idx + 1 < m and seq[idx + 1] == ("PUNCT", "("):
+                close_p = _find_matching_in(seq, idx + 1, "(", ")")
+                if close_p != -1:
+                    header_parts = _split_top_level(seq[idx + 2:close_p], ";")
+                    body_stmt, next_idx = _parse_stmt_at(seq, close_p + 1)
+                    if len(header_parts) != 3:
+                        unsupported.append("xs_malformed_for")
+                        return ("for", [], list(seq[idx + 2:close_p]), [], body_stmt), next_idx
+                    return ("for", header_parts[0], header_parts[1], header_parts[2], body_stmt), next_idx
+            unsupported.append("xs_malformed_for")
+            return ("empty",), idx + 1
+
+        # switch (cond) body_stmt
+        if kind == "IDENT" and val == "switch":
+            if idx + 1 < m and seq[idx + 1] == ("PUNCT", "("):
+                close_p = _find_matching_in(seq, idx + 1, "(", ")")
+                if close_p != -1:
+                    cond_toks = list(seq[idx + 2:close_p])
+                    body_stmt, next_idx = _parse_stmt_at(seq, close_p + 1)
+                    return ("switch", cond_toks, body_stmt), next_idx
+            unsupported.append("xs_malformed_switch")
+            return ("empty",), idx + 1
+
+        # Simple statement up to ';' or '{' or '}'
+        stmt_start = idx
+        depth = 0
+        while idx < m:
+            tk, tv = seq[idx]
+            if tk == "PUNCT" and tv in "([":
+                depth += 1
+            elif tk == "PUNCT" and tv in ")]":
+                depth -= 1
+            elif depth == 0 and tk == "PUNCT" and tv in (";", "{", "}"):
+                break
+            idx += 1
+        raw_stmt = list(seq[stmt_start:idx])
+        if idx < m and seq[idx] == ("PUNCT", ";"):
+            idx += 1
+        elif idx == stmt_start:
+            # Unexpected stray token (e.g. '}')
+            unsupported.append(f"xs_unexpected_token:{seq[idx][1]}")
+            idx += 1
+        return _classify_simple_stmt(raw_stmt), idx
+
+    def _parse_stmts(seq: Sequence[tuple[str, str]]) -> list[tuple[Any, ...]]:
+        out: list[tuple[Any, ...]] = []
+        idx = 0
+        m = len(seq)
+        while idx < m:
+            if seq[idx] == ("PUNCT", ";"):
+                idx += 1
+                continue
+            node, next_idx = _parse_stmt_at(seq, idx)
+            if node[0] != "empty":
+                out.append(node)
+            idx = next_idx if next_idx > idx else idx + 1
+        return out
+
+    # Phase 1: Parse top-level items (function definitions + top-level decls/statements)
+    func_defs: list[tuple[str, list[str], list[list[tuple[str, str]]], list[tuple[Any, ...]]]] = []
+    top_stmts: list[tuple[Any, ...]] = []
+    n = len(tokens)
+    i = 0
+    while i < n:
+        if tokens[i] == ("PUNCT", ";"):
+            i += 1
+            continue
+        # Check for function definition: [qualifiers...] <type> <name> ( ... ) { ... }
+        q_idx = i
+        while q_idx < n and tokens[q_idx][0] == "IDENT" and tokens[q_idx][1] in _XS_QUALIFIER_KEYWORDS:
+            q_idx += 1
+        is_func_def = False
+        if (
+            q_idx + 2 < n
+            and tokens[q_idx][0] == "IDENT"
+            and tokens[q_idx][1] in _XS_TYPE_KEYWORDS
+            and tokens[q_idx + 1][0] == "IDENT"
+            and tokens[q_idx + 2] == ("PUNCT", "(")
+        ):
+            close_p = _find_matching_in(tokens, q_idx + 2, "(", ")")
+            if close_p != -1 and close_p + 1 < n and tokens[close_p + 1] == ("PUNCT", "{"):
+                close_b = _find_matching_in(tokens, close_p + 1, "{", "}")
+                if close_b != -1:
+                    is_func_def = True
+                    fname = tokens[q_idx + 1][1]
+                    if fname in _READONLY_XS_BUILTINS or fname in MUTATING_XS_FUNCTIONS:
+                        unsupported.append(f"xs_reserved_function_name:{fname}")
+                    if fname in defined_funcs:
+                        unsupported.append(f"xs_duplicate_function:{fname}")
                     defined_funcs.add(fname)
-                    func_decl_name_indices.add(i + 1)
-                    param_parts = _split_top_level_commas(tokens[i + 3:close_p])
+                    param_parts = _split_top_level(tokens[q_idx + 3:close_p], ",")
+                    f_params: list[str] = []
+                    f_param_defaults: list[list[tuple[str, str]]] = []
                     for part in param_parts:
-                        # Parameter declaration: [qualifiers] <type> <name> [= default]
                         p_idx = 0
                         while p_idx < len(part) and part[p_idx][0] == "IDENT" and part[p_idx][1] in _XS_QUALIFIER_KEYWORDS:
                             p_idx += 1
-                        if p_idx + 1 < len(part) and part[p_idx][0] == "IDENT" and part[p_idx][1] in _XS_TYPE_KEYWORDS and part[p_idx + 1][0] == "IDENT":
-                            pname = part[p_idx + 1][1]
-                            param_names.add(pname)
-                            var_vals[pname] = None
-        i += 1
+                        if (
+                            p_idx + 1 < len(part)
+                            and part[p_idx][0] == "IDENT"
+                            and part[p_idx][1] in _XS_TYPE_KEYWORDS
+                            and part[p_idx + 1][0] == "IDENT"
+                        ):
+                            f_params.append(part[p_idx + 1][1])
+                            if p_idx + 2 < len(part) and part[p_idx + 2] == ("OP", "="):
+                                f_param_defaults.append(part[p_idx + 3:])
+                        elif part:
+                            unsupported.append(f"xs_unsupported_param:{fname}")
+                    body_ast = _parse_stmts(tokens[close_p + 2:close_b])
+                    func_defs.append((fname, f_params, f_param_defaults, body_ast))
+                    i = close_b + 1
+        if not is_func_def:
+            node, next_i = _parse_stmt_at(tokens, i)
+            if node[0] != "empty":
+                top_stmts.append(node)
+            i = next_i if next_i > i else i + 1
 
-    def _merge_var(name: str, new_vals: set[int] | None, *, in_branch: bool) -> None:
-        if name in param_names:
-            var_vals[name] = None
-            return
-        if name not in var_vals:
-            var_vals[name] = None if (in_branch or new_vals is None) else set(new_vals)
-            return
-        old_vals = var_vals[name]
-        if old_vals is None or new_vals is None:
-            var_vals[name] = None
-            return
-        merged = old_vals | new_vals
-        var_vals[name] = merged if len(merged) <= 32 else None
+    # Abstract state across the whole program
+    global_vals: dict[str, set[int] | None] = {}
+    static_locals: dict[tuple[str, str], set[int] | None] = {}
 
-    def _inspect_calls_in_slice(slice_tokens: Sequence[tuple[str, str]], start_offset: int) -> None:
+    def _copy_scopes(scopes: list[dict[str, set[int] | None]]) -> list[dict[str, set[int] | None]]:
+        return [{k: (None if v is None else set(v)) for k, v in sc.items()} for sc in scopes]
+
+    def _build_env(
+        func_name: str | None,
+        local_scopes: list[dict[str, set[int] | None]],
+        static_scopes: list[set[str]],
+    ) -> dict[str, set[int] | None]:
+        env: dict[str, set[int] | None] = {
+            k: (None if v is None else set(v)) for k, v in global_vals.items()
+        }
+        for sc, st_set in zip(local_scopes, static_scopes):
+            for k, v in sc.items():
+                if func_name is not None and k in st_set:
+                    sv = static_locals.get((func_name, k))
+                    env[k] = None if sv is None else set(sv)
+                else:
+                    env[k] = None if v is None else set(v)
+        return env
+
+    def _weak_update_global(name: str, new_vals: set[int] | None, *, allow_create: bool) -> bool:
+        if name not in global_vals:
+            if allow_create:
+                global_vals[name] = None if new_vals is None else set(new_vals)
+            else:
+                # Undeclared global mutated inside a function -> conservatively unknown
+                global_vals[name] = None
+            return True
+        old_vals = global_vals[name]
+        merged = _join_xs_vals(old_vals, new_vals)
+        if merged != old_vals:
+            global_vals[name] = merged
+            return True
+        return False
+
+    def _weak_update_static(func_name: str, name: str, new_vals: set[int] | None) -> bool:
+        key = (func_name, name)
+        if key not in static_locals:
+            static_locals[key] = None if new_vals is None else set(new_vals)
+            return True
+        old_vals = static_locals[key]
+        merged = _join_xs_vals(old_vals, new_vals)
+        if merged != old_vals:
+            static_locals[key] = merged
+            return True
+        return False
+
+    def _assign_var(
+        name: str,
+        op: str,
+        rhs_tokens: Sequence[tuple[str, str]] | None,
+        *,
+        func_name: str | None,
+        local_scopes: list[dict[str, set[int] | None]],
+        static_scopes: list[set[str]],
+        weak_local: bool,
+        top_level: bool,
+        freeze_globals: bool = False,
+    ) -> bool:
+        env = _build_env(func_name, local_scopes, static_scopes)
+        cur_val = env.get(name)
+        if op == "=":
+            new_vals = _eval_xs_int_expr(rhs_tokens or (), env)
+        elif op in ("+=", "-=", "*="):
+            rhs_vals = _eval_xs_int_expr(rhs_tokens or (), env)
+            new_vals = _combine_xs_vals(cur_val, rhs_vals, op[0])
+        elif op in ("++", "--"):
+            delta = 1 if op == "++" else -1
+            new_vals = None if cur_val is None else {v + delta for v in cur_val}
+        else:
+            new_vals = None
+
+        # Resolve owning scope (innermost local first, then global)
+        for d in range(len(local_scopes) - 1, -1, -1):
+            if name in local_scopes[d]:
+                if func_name is not None and name in static_scopes[d]:
+                    if freeze_globals:
+                        return False
+                    return _weak_update_static(func_name, name, new_vals)
+                if weak_local:
+                    local_scopes[d][name] = _join_xs_vals(local_scopes[d][name], new_vals)
+                else:
+                    local_scopes[d][name] = None if new_vals is None else set(new_vals)
+                return False
+
+        # Global variable: ALWAYS weak-update during fixpoint; frozen during final audit pass
+        if freeze_globals:
+            return False
+        return _weak_update_global(name, new_vals, allow_create=top_level)
+
+    def _scan_expr_side_effects(
+        expr_tokens: Sequence[tuple[str, str]],
+        *,
+        func_name: str | None,
+        local_scopes: list[dict[str, set[int] | None]],
+        static_scopes: list[set[str]],
+        top_level: bool,
+        freeze_globals: bool = False,
+    ) -> bool:
+        """Conservatively widen any variable mutated inline inside an expression."""
+        changed = False
+        assign_ops = frozenset(("=", "+=", "-=", "*=", "/=", "%=", "++", "--"))
+        m = len(expr_tokens)
+        for k in range(m):
+            tok = expr_tokens[k]
+            if tok[0] != "IDENT":
+                continue
+            vname = tok[1]
+            has_mut = (
+                (k + 1 < m and expr_tokens[k + 1][0] == "OP" and expr_tokens[k + 1][1] in assign_ops)
+                or (k > 0 and expr_tokens[k - 1][0] == "OP" and expr_tokens[k - 1][1] in ("++", "--"))
+            )
+            if has_mut:
+                changed = _assign_var(
+                    vname,
+                    "=",
+                    None,
+                    func_name=func_name,
+                    local_scopes=local_scopes,
+                    static_scopes=static_scopes,
+                    weak_local=True,
+                    top_level=top_level,
+                    freeze_globals=freeze_globals,
+                ) or changed
+        return changed
+
+    def _inspect_calls_in_slice(
+        slice_tokens: Sequence[tuple[str, str]],
+        env: dict[str, set[int] | None],
+    ) -> None:
         j = 0
         m = len(slice_tokens)
         while j < m:
             tok = slice_tokens[j]
             if (
                 tok[0] == "IDENT"
-                and (start_offset + j) not in func_decl_name_indices
                 and tok[1] not in _XS_CONTROL_KEYWORDS
                 and tok[1] not in _XS_TYPE_KEYWORDS
                 and tok[1] not in _XS_QUALIFIER_KEYWORDS
                 and j + 1 < m
                 and slice_tokens[j + 1] == ("PUNCT", "(")
             ):
-                # Find matching ')' inside slice_tokens
-                depth = 0
-                close_rel = -1
-                for k in range(j + 1, m):
-                    if slice_tokens[k] == ("PUNCT", "("):
-                        depth += 1
-                    elif slice_tokens[k] == ("PUNCT", ")"):
-                        depth -= 1
-                        if depth == 0:
-                            close_rel = k
-                            break
+                close_rel = _find_matching_in(slice_tokens, j + 1, "(", ")")
                 if close_rel == -1:
                     unsupported.append(f"xs_unclosed_call:{tok[1]}")
                     break
                 fname = tok[1]
                 arg_tokens = slice_tokens[j + 2:close_rel]
-                args = _split_top_level_commas(arg_tokens)
+                args = _split_top_level(arg_tokens, ",")
                 # Inspect nested calls inside arguments first
-                _inspect_calls_in_slice(arg_tokens, start_offset + j + 2)
+                _inspect_calls_in_slice(arg_tokens, env)
 
-                if fname == "xsGetGoal":
-                    if len(args) != 1:
-                        unsupported.append("xs_arity_mismatch:xsGetGoal")
+                if fname in ("xsGetGoal", "xsSetGoal"):
+                    expected_arity = 1 if fname == "xsGetGoal" else 2
+                    if len(args) != expected_arity:
+                        unsupported.append(f"xs_arity_mismatch:{fname}")
                     else:
-                        gvals = _eval_xs_int_expr(args[0], var_vals)
-                        if gvals is None or not gvals or any(v <= 0 for v in gvals):
-                            expr_repr = "".join(t[1] for t in args[0])
-                            uncertain_goals.append(f"xs_unresolved_goal:xsGetGoal:{expr_repr}")
+                        gvals = _eval_xs_int_expr(args[0], env)
+                        expr_repr = "".join(t[1] for t in args[0])
+                        if gvals is None or not gvals:
+                            uncertain_goals.append(f"xs_unresolved_goal:{fname}:{expr_repr}")
                         else:
-                            read_goals.update(gvals)
-                elif fname == "xsSetGoal":
-                    if len(args) != 2:
-                        unsupported.append("xs_arity_mismatch:xsSetGoal")
-                    else:
-                        gvals = _eval_xs_int_expr(args[0], var_vals)
-                        if gvals is None or not gvals or any(v <= 0 for v in gvals):
-                            expr_repr = "".join(t[1] for t in args[0])
-                            uncertain_goals.append(f"xs_unresolved_goal:xsSetGoal:{expr_repr}")
-                        else:
-                            written_goals.update(gvals)
+                            positive_vals = {v for v in gvals if v > 0}
+                            if fname == "xsGetGoal":
+                                read_goals.update(positive_vals)
+                            else:
+                                written_goals.update(positive_vals)
+                            if any(v <= 0 for v in gvals):
+                                uncertain_goals.append(f"xs_unresolved_goal:{fname}:{expr_repr}")
+                            elif len(gvals) > 1:
+                                uncertain_goals.append(f"xs_non_unique_goal:{fname}:{expr_repr}")
                 elif fname in _READONLY_XS_BUILTINS:
                     if len(args) != _READONLY_XS_BUILTINS[fname]:
                         unsupported.append(f"xs_arity_mismatch:{fname}")
@@ -1425,162 +1784,339 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                 continue
             j += 1
 
-    # Pass 2: walk statements in order, tracking variable values, branches/loops, and calls
-    brace_modes: list[str] = []  # "func" | "branch" | "loop"
-    pending_block_mode: str | None = None
-    i = 0
-    while i < n:
-        kind, val = tokens[i]
-        in_branch = any(m in ("branch", "loop") for m in brace_modes)
-        in_loop = any(m == "loop" for m in brace_modes)
+    def _exec_stmt(
+        node: tuple[Any, ...],
+        *,
+        func_name: str | None,
+        local_scopes: list[dict[str, set[int] | None]],
+        static_scopes: list[set[str]],
+        weak_local: bool,
+        top_level: bool,
+        collect_calls: bool,
+        freeze_globals: bool = False,
+    ) -> bool:
+        """Abstractly execute one statement; returns True if global/static state grew."""
+        kind = node[0]
+        changed = False
+        eff_freeze = freeze_globals or collect_calls
 
-        if kind == "PUNCT" and val == "{":
-            brace_modes.append(pending_block_mode or "func")
-            pending_block_mode = None
-            i += 1
-            continue
-        if kind == "PUNCT" and val == "}":
-            if brace_modes:
-                brace_modes.pop()
-            i += 1
-            continue
-        if kind == "PUNCT" and val == ";":
-            i += 1
-            continue
+        if kind == "empty":
+            return False
 
-        # Control headers: if (...) / while (...) / for (...) / switch (...) / else
-        if kind == "IDENT" and val in ("if", "while", "for", "switch"):
-            mode = "loop" if val in ("while", "for") else "branch"
-            if i + 1 < n and tokens[i + 1] == ("PUNCT", "("):
-                close_p = _find_matching(i + 1, "(", ")")
-                if close_p != -1:
-                    _inspect_calls_in_slice(tokens[i + 2:close_p], i + 2)
-                    # Mark any loop-header mutated variable as unknown
-                    for k in range(i + 2, close_p):
-                        if tokens[k][0] == "IDENT" and k + 1 < close_p and tokens[k + 1][0] == "OP" and tokens[k + 1][1] in ("=", "+=", "-=", "++", "--"):
-                            var_vals[tokens[k][1]] = None
-                    pending_block_mode = mode
-                    i = close_p + 1
-                    continue
-            i += 1
-            continue
-        if kind == "IDENT" and val == "else":
-            pending_block_mode = "branch"
-            i += 1
-            continue
+        if kind == "label":
+            expr_toks = node[1]
+            changed = _scan_expr_side_effects(
+                expr_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+            ) or changed
+            if collect_calls:
+                _inspect_calls_in_slice(expr_toks, _build_env(func_name, local_scopes, static_scopes))
+            return changed
 
-        # Skip function header (already registered in Pass 1)
-        if kind == "IDENT" and val in _XS_TYPE_KEYWORDS and (i + 1) in func_decl_name_indices:
-            close_p = _find_matching(i + 2, "(", ")")
-            if close_p != -1:
-                pending_block_mode = "func"
-                i = close_p + 1
-                continue
+        if kind == "block":
+            local_scopes.append({})
+            static_scopes.append(set())
+            try:
+                for sub in node[1]:
+                    changed = _exec_stmt(
+                        sub, func_name=func_name, local_scopes=local_scopes,
+                        static_scopes=static_scopes, weak_local=weak_local,
+                        top_level=top_level, collect_calls=collect_calls,
+                        freeze_globals=eff_freeze,
+                    ) or changed
+            finally:
+                local_scopes.pop()
+                static_scopes.pop()
+            return changed
 
-        # Collect one statement up to ';' or '}' or next top-level block boundary
-        stmt_start = i
-        depth = 0
-        while i < n:
-            tk, tv = tokens[i]
-            if tk == "PUNCT" and tv in "([":
-                depth += 1
-            elif tk == "PUNCT" and tv in ")]":
-                depth -= 1
-            elif depth == 0 and tk == "PUNCT" and tv in (";", "{", "}"):
-                break
-            i += 1
-        stmt = tokens[stmt_start:i]
-        if i < n and tokens[i] == ("PUNCT", ";"):
-            i += 1
-        if stmt:
-            eff_in_branch = in_branch or (pending_block_mode in ("branch", "loop"))
-            eff_in_loop = in_loop or (pending_block_mode == "loop")
-            pending_block_mode = None
-        else:
-            continue
-
-        # 1) Variable declaration: [qualifiers...] <type> <name> [= expr] [, <name2> [= expr2] ...]
-        s_idx = 0
-        while s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_QUALIFIER_KEYWORDS:
-            s_idx += 1
-        if s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_TYPE_KEYWORDS:
-            s_idx += 1
-            decls = _split_top_level_commas(stmt[s_idx:])
-            for decl in decls:
-                if not decl or decl[0][0] != "IDENT":
-                    continue
-                vname = decl[0][1]
-                if len(decl) == 1:
-                    _merge_var(vname, None, in_branch=eff_in_branch)
-                elif len(decl) >= 3 and decl[1] == ("OP", "="):
-                    rhs = decl[2:]
-                    _inspect_calls_in_slice(rhs, -len(rhs) - 1)
-                    rhs_vals = _eval_xs_int_expr(rhs, var_vals)
-                    _merge_var(vname, rhs_vals, in_branch=eff_in_branch)
+        if kind == "decl":
+            _, is_static, _vtype, decls = node
+            for vname, init_toks, err_toks in decls:
+                if init_toks is not None:
+                    changed = _scan_expr_side_effects(
+                        init_toks, func_name=func_name, local_scopes=local_scopes,
+                        static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                    ) or changed
+                    env = _build_env(func_name, local_scopes, static_scopes)
+                    if collect_calls:
+                        _inspect_calls_in_slice(init_toks, env)
+                    init_vals = _eval_xs_int_expr(init_toks, env)
                 else:
-                    _inspect_calls_in_slice(decl[1:], -len(decl) - 1)
-                    _merge_var(vname, None, in_branch=eff_in_branch)
-                    unsupported.append(f"xs_unsupported_declaration:{vname}")
-            continue
+                    if err_toks is not None:
+                        changed = _scan_expr_side_effects(
+                            err_toks, func_name=func_name, local_scopes=local_scopes,
+                            static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                        ) or changed
+                        if collect_calls:
+                            _inspect_calls_in_slice(err_toks, _build_env(func_name, local_scopes, static_scopes))
+                    init_vals = None
 
-        # 2) Assignment statement: <ident> (=|+=|-=|*=|/=|%=) <expr>
-        if len(stmt) >= 3 and stmt[0][0] == "IDENT" and stmt[1][0] == "OP" and stmt[1][1] in ("=", "+=", "-=", "*=", "/=", "%="):
-            vname = stmt[0][1]
-            op = stmt[1][1]
-            rhs = stmt[2:]
-            _inspect_calls_in_slice(rhs, stmt_start + 2)
-            if op == "=":
-                rhs_vals = _eval_xs_int_expr(rhs, var_vals)
-                _merge_var(vname, rhs_vals, in_branch=eff_in_branch)
-            elif eff_in_loop:
-                var_vals[vname] = None
+                if top_level and not local_scopes:
+                    if not eff_freeze:
+                        changed = _weak_update_global(vname, init_vals, allow_create=True) or changed
+                elif func_name is not None and is_static:
+                    local_scopes[-1][vname] = None
+                    static_scopes[-1].add(vname)
+                    if not eff_freeze:
+                        changed = _weak_update_static(func_name, vname, init_vals) or changed
+                else:
+                    if weak_local and vname in local_scopes[-1]:
+                        local_scopes[-1][vname] = _join_xs_vals(local_scopes[-1][vname], init_vals)
+                    else:
+                        local_scopes[-1][vname] = None if init_vals is None else set(init_vals)
+            return changed
+
+        if kind == "assign":
+            _, vname, op, rhs_toks = node
+            changed = _scan_expr_side_effects(
+                rhs_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+            ) or changed
+            if collect_calls:
+                _inspect_calls_in_slice(rhs_toks, _build_env(func_name, local_scopes, static_scopes))
+            changed = _assign_var(
+                vname, op, rhs_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, weak_local=weak_local, top_level=top_level,
+                freeze_globals=eff_freeze,
+            ) or changed
+            return changed
+
+        if kind == "incdec":
+            _, vname, op = node
+            return _assign_var(
+                vname, op, None, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, weak_local=weak_local, top_level=top_level,
+                freeze_globals=eff_freeze,
+            )
+
+        if kind == "return":
+            expr_toks = node[1]
+            changed = _scan_expr_side_effects(
+                expr_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+            ) or changed
+            if collect_calls:
+                _inspect_calls_in_slice(expr_toks, _build_env(func_name, local_scopes, static_scopes))
+            return changed
+
+        if kind == "jump":
+            return False
+
+        if kind == "call":
+            expr_toks = node[1]
+            changed = _scan_expr_side_effects(
+                expr_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+            ) or changed
+            if collect_calls:
+                _inspect_calls_in_slice(expr_toks, _build_env(func_name, local_scopes, static_scopes))
+            return changed
+
+        if kind == "unsupported":
+            _, label, raw_toks = node
+            if collect_calls:
+                unsupported.append(f"xs_unsupported_statement:{label}")
+            changed = _scan_expr_side_effects(
+                raw_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+            ) or changed
+            if collect_calls:
+                _inspect_calls_in_slice(raw_toks, _build_env(func_name, local_scopes, static_scopes))
+            return changed
+
+        if kind == "if":
+            _, cond_toks, then_stmt, else_stmt = node
+            changed = _scan_expr_side_effects(
+                cond_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+            ) or changed
+            if collect_calls:
+                _inspect_calls_in_slice(cond_toks, _build_env(func_name, local_scopes, static_scopes))
+            before = _copy_scopes(local_scopes)
+            then_sc = _copy_scopes(before)
+            then_st = [set(s) for s in static_scopes]
+            changed = _exec_stmt(
+                then_stmt, func_name=func_name, local_scopes=then_sc,
+                static_scopes=then_st, weak_local=weak_local,
+                top_level=top_level, collect_calls=collect_calls,
+                freeze_globals=eff_freeze,
+            ) or changed
+            else_sc = _copy_scopes(before)
+            else_st = [set(s) for s in static_scopes]
+            if else_stmt is not None:
+                changed = _exec_stmt(
+                    else_stmt, func_name=func_name, local_scopes=else_sc,
+                    static_scopes=else_st, weak_local=weak_local,
+                    top_level=top_level, collect_calls=collect_calls,
+                    freeze_globals=eff_freeze,
+                ) or changed
+            for d in range(len(local_scopes)):
+                for k in list(local_scopes[d].keys()):
+                    local_scopes[d][k] = _join_xs_vals(then_sc[d].get(k), else_sc[d].get(k))
+            return changed
+
+        if kind == "switch":
+            _, cond_toks, body_stmt = node
+            changed = _scan_expr_side_effects(
+                cond_toks, func_name=func_name, local_scopes=local_scopes,
+                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+            ) or changed
+            if collect_calls:
+                _inspect_calls_in_slice(cond_toks, _build_env(func_name, local_scopes, static_scopes))
+            before = _copy_scopes(local_scopes)
+            body_sc = _copy_scopes(before)
+            body_st = [set(s) for s in static_scopes]
+            changed = _exec_stmt(
+                body_stmt, func_name=func_name, local_scopes=body_sc,
+                static_scopes=body_st, weak_local=True,
+                top_level=top_level, collect_calls=collect_calls,
+                freeze_globals=eff_freeze,
+            ) or changed
+            for d in range(len(local_scopes)):
+                for k in list(local_scopes[d].keys()):
+                    local_scopes[d][k] = _join_xs_vals(before[d].get(k), body_sc[d].get(k))
+            return changed
+
+        if kind in ("while", "do_while", "for"):
+            pushed_for = False
+            if kind == "for":
+                _, init_toks, cond_toks, step_toks, body_stmt = node
+                local_scopes.append({})
+                static_scopes.append(set())
+                pushed_for = True
+                if init_toks:
+                    init_node = _classify_simple_stmt(init_toks)
+                    changed = _exec_stmt(
+                        init_node, func_name=func_name, local_scopes=local_scopes,
+                        static_scopes=static_scopes, weak_local=weak_local,
+                        top_level=top_level, collect_calls=collect_calls,
+                        freeze_globals=eff_freeze,
+                    ) or changed
+                step_node = _classify_simple_stmt(step_toks) if step_toks else ("empty",)
+            elif kind == "while":
+                _, cond_toks, body_stmt = node
+                step_node = ("empty",)
             else:
-                cur = var_vals.get(vname)
-                rhs_vals = _eval_xs_int_expr(rhs, var_vals)
-                if cur is not None and rhs_vals is not None and op in ("+=", "-=", "*="):
-                    bin_op = op[0]
-                    updated = _eval_xs_int_expr(
-                        [("IDENT", vname), ("OP", bin_op), ("PUNCT", "("), *rhs, ("PUNCT", ")")],
-                        var_vals,
+                _, body_stmt, cond_toks = node
+                step_node = ("empty",)
+
+            try:
+                # Local fixpoint over loop body so loop-carried variables converge or widen to None
+                for _iter in range(40):
+                    before_loop = _copy_scopes(local_scopes)
+                    iter_sc = _copy_scopes(before_loop)
+                    iter_st = [set(s) for s in static_scopes]
+                    g_changed = _scan_expr_side_effects(
+                        cond_toks, func_name=func_name, local_scopes=iter_sc,
+                        static_scopes=iter_st, top_level=top_level, freeze_globals=eff_freeze,
                     )
-                    _merge_var(vname, updated, in_branch=eff_in_branch)
-                else:
-                    var_vals[vname] = None
-            continue
-
-        # 3) Prefix/postfix increment/decrement: x++ / ++x / x-- / --x
-        if len(stmt) == 2 and (
-            (stmt[0][0] == "IDENT" and stmt[1][0] == "OP" and stmt[1][1] in ("++", "--"))
-            or (stmt[1][0] == "IDENT" and stmt[0][0] == "OP" and stmt[0][1] in ("++", "--"))
-        ):
-            vname = stmt[0][1] if stmt[0][0] == "IDENT" else stmt[1][1]
-            op = stmt[1][1] if stmt[0][0] == "IDENT" else stmt[0][1]
-            cur = var_vals.get(vname)
-            if eff_in_loop or cur is None:
-                var_vals[vname] = None
-            else:
-                delta = 1 if op == "++" else -1
-                _merge_var(vname, {v + delta for v in cur}, in_branch=eff_in_branch)
-            continue
-
-        # 4) General statement: must be return/break/continue or a single well-formed function call
-        _inspect_calls_in_slice(stmt, stmt_start)
-        is_control_stmt = stmt[0][0] == "IDENT" and stmt[0][1] in ("return", "break", "continue")
-        is_call_stmt = False
-        if len(stmt) >= 3 and stmt[0][0] == "IDENT" and stmt[1] == ("PUNCT", "("):
-            call_depth = 0
-            close_idx = -1
-            for s_k in range(1, len(stmt)):
-                if stmt[s_k] == ("PUNCT", "("):
-                    call_depth += 1
-                elif stmt[s_k] == ("PUNCT", ")"):
-                    call_depth -= 1
-                    if call_depth == 0:
-                        close_idx = s_k
+                    g_changed = _exec_stmt(
+                        body_stmt, func_name=func_name, local_scopes=iter_sc,
+                        static_scopes=iter_st, weak_local=True,
+                        top_level=top_level, collect_calls=False,
+                        freeze_globals=eff_freeze,
+                    ) or g_changed
+                    if step_node[0] != "empty":
+                        g_changed = _exec_stmt(
+                            step_node, func_name=func_name, local_scopes=iter_sc,
+                            static_scopes=iter_st, weak_local=True,
+                            top_level=top_level, collect_calls=False,
+                            freeze_globals=eff_freeze,
+                        ) or g_changed
+                    local_changed = False
+                    for d in range(len(local_scopes)):
+                        for k in list(local_scopes[d].keys()):
+                            joined = _join_xs_vals(before_loop[d].get(k), iter_sc[d].get(k))
+                            if joined != local_scopes[d][k]:
+                                local_scopes[d][k] = joined
+                                local_changed = True
+                    changed = changed or g_changed
+                    if not local_changed and not g_changed:
                         break
-            is_call_stmt = close_idx == len(stmt) - 1
-        if not is_control_stmt and not is_call_stmt:
-            unsupported.append(f"xs_unsupported_statement:{stmt[0][1]}")
+                else:
+                    # Conservative widening if loop did not converge within bound
+                    for d in range(len(local_scopes)):
+                        for k in list(local_scopes[d].keys()):
+                            local_scopes[d][k] = None
+
+                if collect_calls:
+                    _inspect_calls_in_slice(cond_toks, _build_env(func_name, local_scopes, static_scopes))
+                    audit_sc = _copy_scopes(local_scopes)
+                    audit_st = [set(s) for s in static_scopes]
+                    _exec_stmt(
+                        body_stmt, func_name=func_name, local_scopes=audit_sc,
+                        static_scopes=audit_st, weak_local=True,
+                        top_level=top_level, collect_calls=True,
+                        freeze_globals=True,
+                    )
+                    if step_node[0] != "empty":
+                        _exec_stmt(
+                            step_node, func_name=func_name, local_scopes=audit_sc,
+                            static_scopes=audit_st, weak_local=True,
+                            top_level=top_level, collect_calls=True,
+                            freeze_globals=True,
+                        )
+            finally:
+                if pushed_for:
+                    local_scopes.pop()
+                    static_scopes.pop()
+            return changed
+
+        return changed
+
+    # Phase 2: Order-independent whole-program fixpoint for globals and persistent static locals
+    # Step 2a: Seed initial global bindings from top-level declarations/statements
+    for stmt in top_stmts:
+        _exec_stmt(
+            stmt, func_name=None, local_scopes=[], static_scopes=[],
+            weak_local=False, top_level=True, collect_calls=False,
+        )
+    # Step 2b: Iterate all function bodies to fixpoint regardless of textual definition order
+    max_fp_iters = max(40, 35 * (len(global_vals) + len(func_defs) + 1))
+    for _fp in range(max_fp_iters):
+        fp_changed = False
+        for fname, f_params, f_param_defaults, body_ast in func_defs:
+            param_scope: dict[str, set[int] | None] = {p: None for p in f_params}
+            l_scopes: list[dict[str, set[int] | None]] = [param_scope]
+            s_scopes: list[set[str]] = [set()]
+            for def_toks in f_param_defaults:
+                fp_changed = _scan_expr_side_effects(
+                    def_toks, func_name=fname, local_scopes=l_scopes,
+                    static_scopes=s_scopes, top_level=False,
+                ) or fp_changed
+            for stmt in body_ast:
+                fp_changed = _exec_stmt(
+                    stmt, func_name=fname, local_scopes=l_scopes,
+                    static_scopes=s_scopes, weak_local=False,
+                    top_level=False, collect_calls=False,
+                ) or fp_changed
+        if not fp_changed:
+            break
+    else:
+        for k in list(global_vals.keys()):
+            global_vals[k] = None
+        for k in list(static_locals.keys()):
+            static_locals[k] = None
+
+    # Phase 3: Audit all calls & Goal accesses using the converged whole-program abstract state
+    for stmt in top_stmts:
+        _exec_stmt(
+            stmt, func_name=None, local_scopes=[], static_scopes=[],
+            weak_local=False, top_level=True, collect_calls=True,
+        )
+    for fname, f_params, f_param_defaults, body_ast in func_defs:
+        param_scope = {p: None for p in f_params}
+        l_scopes = [param_scope]
+        s_scopes = [set()]
+        env0 = _build_env(fname, l_scopes, s_scopes)
+        for def_toks in f_param_defaults:
+            _inspect_calls_in_slice(def_toks, env0)
+        for stmt in body_ast:
+            _exec_stmt(
+                stmt, func_name=fname, local_scopes=l_scopes,
+                static_scopes=s_scopes, weak_local=False,
+                top_level=False, collect_calls=True,
+            )
 
     return {
         "defined_funcs": defined_funcs,
@@ -2365,6 +2901,8 @@ class IdentityTracker:
             _require(self._last_time_ms is None or time_ms >= self._last_time_ms,
                      "recovery time_ms cannot move backwards")
             self._last_time_ms = time_ms
+        elif self._last_time_ms is None:
+            self._last_time_ms = tick * 250
         self._last_tick = tick
         self._clock_fault = False
 
@@ -4189,13 +4727,21 @@ class ReadbackCorrelator:
         receipts: list[HostReceipt] = []
 
         # Pre-scan BEFORE processing any record so conflicting duplicate groups (whether sharing
-        # the same readback_id with divergent payloads OR using distinct readback_ids against the
-        # same command/lease) are detected first and the first item can NEVER prematurely confirm.
+        # the same readback_id with divergent payloads — same-batch OR cross-batch across
+        # different commands — or using distinct readback_ids against the same command/lease)
+        # are detected first and no command can prematurely confirm or stay PROVEN_EFFECTIVE.
         batch_digests_by_id: dict[str, set[str]] = {}
         batch_cmds_by_id: dict[str, set[str]] = {}
         batch_real_ids_by_cmd: dict[str, set[str]] = {}
         batch_release_digests_by_lease: dict[tuple[int, int], set[str]] = {}
         ev_digests: list[str] = []
+
+        proven_cmds_by_rid: dict[str, set[str]] = {}
+        for existing_cmd in self._commands.values():
+            if existing_cmd.proven_readback_id is not None:
+                proven_cmds_by_rid.setdefault(existing_cmd.proven_readback_id, set()).add(
+                    existing_cmd.command_id
+                )
 
         for ev in evidence_list:
             dig = _readback_payload_digest(ev)
@@ -4230,22 +4776,64 @@ class ReadbackCorrelator:
         conflicting_readback_ids: set[str] = set()
         for rid, digs in batch_digests_by_id.items():
             prev_dig = self._seen_readback_digests.get(rid)
-            if len(digs) > 1 or (prev_dig is not None and (prev_dig == _CONFLICTED_READBACK_DIGEST or prev_dig not in digs)):
+            evicted_proven_conflict = (
+                rid in proven_cmds_by_rid
+                and (
+                    prev_dig is None
+                    or any(cid not in proven_cmds_by_rid[rid] for cid in batch_cmds_by_id.get(rid, ()))
+                )
+            )
+            if (
+                len(digs) > 1
+                or (prev_dig is not None and (prev_dig == _CONFLICTED_READBACK_DIGEST or prev_dig not in digs))
+                or evicted_proven_conflict
+            ):
                 conflicting_readback_ids.add(rid)
+
+        related_cmds_by_conflict_rid: dict[str, set[str]] = {}
+        for rid in conflicting_readback_ids:
+            rel: set[str] = set(batch_cmds_by_id.get(rid, ()))
+            prev_cid = self._seen_readback_cmds.get(rid)
+            if prev_cid is not None and prev_cid in self._commands:
+                rel.add(prev_cid)
+            rel.update(proven_cmds_by_rid.get(rid, ()))
+            related_cmds_by_conflict_rid[rid] = rel
 
         conflicting_cmd_ids: set[str] = {
             cid for cid, rids in batch_real_ids_by_cmd.items() if len(rids) > 1
         }
-        for rid in conflicting_readback_ids:
-            conflicting_cmd_ids.update(batch_cmds_by_id.get(rid, ()))
-            prev_cid = self._seen_readback_cmds.get(rid)
-            if prev_cid is not None:
-                conflicting_cmd_ids.add(prev_cid)
+        for rel in related_cmds_by_conflict_rid.values():
+            conflicting_cmd_ids.update(rel)
 
         conflicting_release_leases: set[tuple[int, int]] = {
             lkey for lkey, digs in batch_release_digests_by_lease.items() if len(digs) > 1
         }
         conflict_receipt_emitted: set[str] = set()
+        handled_cross_batch_conflict_cmds: set[tuple[str, str]] = set()
+
+        def _apply_readback_id_conflict(
+            target_cmd: TrackedCommand,
+            ev_ref: ReadbackEvidence,
+        ) -> HostReceipt | None:
+            was_already_proven = target_cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
+            target_cmd.status = CorrelationStatus.UNKNOWN
+            target_cmd.status_reason = "conflicting_duplicate_readback_id"
+            target_cmd.proven_tick = None
+            target_cmd.proven_readback_id = None
+            if target_cmd.command_id in conflict_receipt_emitted:
+                return None
+            conflict_receipt_emitted.add(target_cmd.command_id)
+            rc_status = ReceiptStatus.REVOKED if was_already_proven else ReceiptStatus.UNKNOWN
+            rc_tick = min(obs_tick, max(target_cmd.sent_tick, min(ev_ref.tick, obs_tick)))
+            emitted = self._emit_receipt(
+                target_cmd,
+                tick=rc_tick,
+                status=rc_status,
+                reason="conflicting_duplicate_readback_id",
+            )
+            if emitted is not None:
+                receipts.append(emitted)
+            return emitted
 
         for ev, ev_dig in zip(evidence_list, ev_digests):
             if ev.match_id != self._match_id or ev.match_generation != self._match_generation:
@@ -4272,13 +4860,14 @@ class ReadbackCorrelator:
                 ))
                 continue
 
-            # Rule 0: Conflicting reuse of same readback_id (same-batch or cross-batch) -> NEVER confirm!
+            # Rule 0: Conflicting reuse of same readback_id (same-batch or cross-batch across
+            # same OR different commands) -> NEVER confirm, downgrade & revoke ALL related commands!
             if ev.readback_id in conflicting_readback_ids:
                 matched_cmd, _ = self._match_command(ev)
-                if matched_cmd is None:
-                    prev_cid = self._seen_readback_cmds.get(ev.readback_id)
-                    if prev_cid is not None:
-                        matched_cmd = self._commands.get(prev_cid)
+                other_cids = sorted(
+                    related_cmds_by_conflict_rid.get(ev.readback_id, set())
+                    - batch_cmds_by_id.get(ev.readback_id, set())
+                )
                 self._remember_readback_id(
                     ev.readback_id,
                     _CONFLICTED_READBACK_DIGEST,
@@ -4286,24 +4875,7 @@ class ReadbackCorrelator:
                 )
                 rc: HostReceipt | None = None
                 if matched_cmd is not None and matched_cmd.dispatched_to_host:
-                    was_already_proven = matched_cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
-                    matched_cmd.status = CorrelationStatus.UNKNOWN
-                    matched_cmd.status_reason = "conflicting_duplicate_readback_id"
-                    matched_cmd.proven_tick = None
-                    matched_cmd.proven_readback_id = None
-                    if matched_cmd.command_id not in conflict_receipt_emitted:
-                        conflict_receipt_emitted.add(matched_cmd.command_id)
-                        rc_status = (
-                            ReceiptStatus.REVOKED if was_already_proven else ReceiptStatus.UNKNOWN
-                        )
-                        rc = self._emit_receipt(
-                            matched_cmd,
-                            tick=min(ev.tick, obs_tick),
-                            status=rc_status,
-                            reason="conflicting_duplicate_readback_id",
-                        )
-                        if rc is not None:
-                            receipts.append(rc)
+                    rc = _apply_readback_id_conflict(matched_cmd, ev)
                 records.append(ReadbackCorrelationRecord(
                     correlation_id=self._next_corr_id(),
                     match_id=self._match_id,
@@ -4326,6 +4898,42 @@ class ReadbackCorrelator:
                     emitted_host_receipt=rc is not None,
                     host_receipt_status=rc.status.value if rc is not None else None,
                 ))
+                for other_cid in other_cids:
+                    if (ev.readback_id, other_cid) in handled_cross_batch_conflict_cmds:
+                        continue
+                    handled_cross_batch_conflict_cmds.add((ev.readback_id, other_cid))
+                    other_cmd = self._commands.get(other_cid)
+                    if other_cmd is None or not other_cmd.dispatched_to_host:
+                        continue
+                    if (
+                        other_cmd.status == CorrelationStatus.UNKNOWN
+                        and other_cmd.proven_tick is None
+                        and other_cmd.proven_readback_id is None
+                    ):
+                        continue
+                    other_rc = _apply_readback_id_conflict(other_cmd, ev)
+                    records.append(ReadbackCorrelationRecord(
+                        correlation_id=self._next_corr_id(),
+                        match_id=self._match_id,
+                        match_generation=self._match_generation,
+                        seat=self._seat,
+                        tick=obs_tick,
+                        command_id=other_cmd.command_id,
+                        command_origin=other_cmd.origin,
+                        readback_id=ev.readback_id,
+                        source_kind=ev.source_kind,
+                        unit_id=other_cmd.unit_id,
+                        unit_generation=other_cmd.unit_generation,
+                        group_slot=other_cmd.group_slot,
+                        group_generation=other_cmd.group_generation,
+                        lease_id=other_cmd.lease_id,
+                        lease_grant_seq=other_cmd.lease_grant_seq,
+                        command_seq=other_cmd.command_seq,
+                        status=CorrelationStatus.UNKNOWN,
+                        reason="conflicting_duplicate_readback_id",
+                        emitted_host_receipt=other_rc is not None,
+                        host_receipt_status=other_rc.status.value if other_rc is not None else None,
+                    ))
                 continue
 
             # Exact idempotent replay of an identical readback payload
@@ -4964,7 +5572,13 @@ class ReadbackCorrelator:
           the pending ``TrackedCommand`` onto a passive frame observation.
         - Only considers strictly post-order ticks (``cmd.sent_tick < frame.observation.tick``).
         """
+        _require(isinstance(frame, ObservedHostFrame), "expected ObservedHostFrame")
         obs = frame.observation
+        _require(obs.seat == self._seat, "cross-seat frame rejected")
+        _require(
+            obs.match_id == self._match_id and frame.match_generation == self._match_generation,
+            "cross-match frame rejected",
+        )
         pending_by_unit: dict[int, list[TrackedCommand]] = {}
         for cmd in self._commands.values():
             if (
@@ -5213,6 +5827,7 @@ class ReadbackCorrelator:
         corr._seen_readback_cmds = dict(raw_cmds)
 
         _require(isinstance(data["commands"], list), "commands must be list")
+        seen_proven_rids: set[str] = set()
         for item in data["commands"]:
             cmd = TrackedCommand.from_dict(item)
             _require(
@@ -5243,11 +5858,26 @@ class ReadbackCorrelator:
                 if corr._last_obs_tick is not None:
                     _require(cmd.proven_tick <= corr._last_obs_tick,
                              "proven_tick exceeds correlator last_obs_tick")
+                assert cmd.proven_readback_id is not None
+                _require(
+                    cmd.proven_readback_id not in seen_proven_rids,
+                    "duplicate proven_readback_id across multiple commands",
+                )
+                seen_proven_rids.add(cmd.proven_readback_id)
+                if cmd.proven_readback_id in corr._seen_readback_digests:
+                    _require(
+                        corr._seen_readback_digests[cmd.proven_readback_id] != _CONFLICTED_READBACK_DIGEST,
+                        "proven_readback_id conflicted in seen_readback_digests",
+                    )
+                if cmd.proven_readback_id in corr._seen_readback_cmds:
+                    _require(
+                        corr._seen_readback_cmds[cmd.proven_readback_id] == cmd.command_id,
+                        "proven_readback_id belongs to a different command in seen_readback_cmds",
+                    )
                 if len(corr._seen_readback_ids) < corr._max_seen:
                     _require(
-                        cmd.proven_readback_id in corr._seen_readback_set
-                        and corr._seen_readback_digests.get(cmd.proven_readback_id) != _CONFLICTED_READBACK_DIGEST,
-                        "proven_readback_id missing or conflicted in seen_readback_ids",
+                        cmd.proven_readback_id in corr._seen_readback_set,
+                        "proven_readback_id missing in seen_readback_ids",
                     )
             corr._commands[cmd.command_id] = cmd
         return corr
@@ -5269,6 +5899,34 @@ class ObservedBaseOrder:
     lease_kind: LeaseKind
     source: str = "base_controller"
     command_id: str = ""
+
+    def __post_init__(self) -> None:
+        _require(isinstance(self.base_order_id, str) and bool(self.base_order_id.strip()),
+                 "invalid base_order_id")
+        _require(isinstance(self.match_id, str) and bool(self.match_id.strip()),
+                 "invalid match_id")
+        _require(_is_int(self.match_generation) and self.match_generation >= 1,
+                 "invalid match_generation")
+        _require(_is_int(self.seat) and self.seat >= 0, "invalid seat")
+        _require(_is_int(self.tick) and self.tick >= 0, "invalid tick")
+        _require(_is_int(self.unit_id) and self.unit_id >= 0, "invalid unit_id")
+        _require(_is_int(self.unit_generation) and self.unit_generation >= 1,
+                 "invalid unit_generation")
+        if self.group_slot is not None:
+            _require(
+                _is_int(self.group_slot)
+                and PER_GROUP_SLOT_MIN <= self.group_slot <= PER_GROUP_SLOT_MAX,
+                "invalid group_slot",
+            )
+            _require(_is_int(self.group_generation) and self.group_generation >= 1,
+                     "invalid group_generation")
+        else:
+            _require(self.group_generation is None, "group_generation without group_slot")
+        _require(isinstance(self.order, UnitOrderSpec), "invalid order")
+        _require(self.order.unit_id == self.unit_id, "ObservedBaseOrder order.unit_id mismatch")
+        _require(isinstance(self.lease_kind, LeaseKind), "invalid lease_kind")
+        _require(isinstance(self.source, str) and bool(self.source.strip()), "invalid source")
+        _require(isinstance(self.command_id, str), "invalid command_id")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -5718,6 +6376,7 @@ class ShadowBypassSession:
         self._base_order_seq = 0
         self._cmd_seq = 0
         self._last_frame: ObservedHostFrame | None = None
+        self._awaiting_post_recovery_frame: bool = False
 
     @property
     def match_id(self) -> str:
@@ -5754,6 +6413,72 @@ class ShadowBypassSession:
     @property
     def last_frame(self) -> ObservedHostFrame | None:
         return self._last_frame
+
+    @property
+    def awaiting_post_recovery_frame(self) -> bool:
+        return self._awaiting_post_recovery_frame
+
+    def _validate_session_frame(
+        self,
+        frame: ObservedHostFrame,
+        *,
+        allow_rollback_frame: bool = False,
+    ) -> None:
+        _require(isinstance(frame, ObservedHostFrame), "expected ObservedHostFrame")
+        _require(frame.observation.seat == self.seat, "cross-seat observation frame rejected")
+        _require(frame.observation.match_id == self.match_id, "cross-match observation frame rejected")
+        _require(
+            frame.match_generation == self.match_generation,
+            "stale or mismatched match_generation frame rejected",
+        )
+        _require(
+            self._last_frame is not None,
+            "no active observed frame in session (observe_step required first)",
+        )
+        _require(
+            frame == self._last_frame,
+            "observation frame does not match current session frame",
+        )
+        if not allow_rollback_frame:
+            _require(
+                not frame.clock_rollback
+                and not self._obs_adapter.tracker.clock_fault
+                and not self._machine.clock_fault,
+                "cannot record base order during clock_rollback fault",
+            )
+
+    def _require_live_unit_track(
+        self,
+        unit_id: int,
+        frame: ObservedHostFrame,
+    ) -> tuple[ObservedOwnUnit, UnitIdentityTrack]:
+        u_obs = frame.observation.own_unit(unit_id)
+        _require(
+            u_obs is not None and u_obs.hp > 0.0,
+            f"unit {unit_id} is not a live own unit in current seat frame",
+        )
+        tr = frame.unit_tracks.get(unit_id)
+        tracker_tr = self._obs_adapter.tracker.unit_track(unit_id)
+        _require(
+            tr is not None
+            and tr.alive
+            and tr == tracker_tr
+            and tr.match_id == self.match_id
+            and tr.match_generation == self.match_generation
+            and tr.seat == self.seat,
+            f"unit {unit_id} identity track missing or mismatched in seat tracker",
+        )
+        if tr.group_slot is not None:
+            gtr = frame.group_tracks.get(tr.group_slot)
+            _require(
+                gtr is not None
+                and gtr.active
+                and gtr.group_generation == tr.group_generation
+                and unit_id in gtr.member_unit_ids
+                and gtr == self._obs_adapter.tracker.group_track(tr.group_slot),
+                f"unit {unit_id} group slot binding inconsistent with seat tracker",
+            )
+        return u_obs, tr
 
     def _next_cand_id(self) -> str:
         self._cand_seq += 1
@@ -5793,12 +6518,23 @@ class ShadowBypassSession:
         self._event_extractor.reset()
         self._correlator.reset_for_new_match(new_match_id, self._obs_adapter.tracker.match_generation)
         self._last_frame = None
+        self._awaiting_post_recovery_frame = False
         return self._machine.reset_for_new_match(new_match_id, reason=reason)
 
     def recover_clock(self, tick: int, *, time_ms: int | None = None) -> None:
+        was_fault = self._obs_adapter.tracker.clock_fault or self._machine.clock_fault
+        prev_tick = self._obs_adapter.tracker.last_tick
+        prev_time_ms = self._obs_adapter.tracker.last_time_ms
         self._obs_adapter.recover_clock(tick, time_ms=time_ms)
         self._machine.recover_clock(tick)
-        self._last_frame = None
+        clock_advanced = (
+            prev_tick is None
+            or tick > prev_tick
+            or (time_ms is not None and prev_time_ms is not None and time_ms > prev_time_ms)
+        )
+        if was_fault or clock_advanced:
+            self._last_frame = None
+            self._awaiting_post_recovery_frame = True
 
     def _log_proposal_outcome(
         self,
@@ -5929,6 +6665,7 @@ class ShadowBypassSession:
         so it is permanently logged as ``UNKNOWN`` (``shadow_candidate_not_executed_on_host``)
         and NEVER falsely promoted to ``PROVEN_EFFECTIVE``.
         """
+        self._validate_session_frame(frame, allow_rollback_frame=True)
         if self._obs_adapter.tracker.clock_fault and not self._machine.clock_fault:
             outcome = ProposalOutcome(accepted=False, reason="clock_rollback_fault")
         else:
@@ -5944,11 +6681,7 @@ class ShadowBypassSession:
             prop = outcome.order_proposal
             lease = outcome.lease
             for order in prop.orders:
-                tr = frame.unit_tracks.get(order.unit_id)
-                u_gen = tr.unit_generation if tr is not None else 1
-                g_slot = tr.group_slot if tr is not None else None
-                g_gen = tr.group_generation if tr is not None else None
-                u_obs = frame.observation.own_unit(order.unit_id)
+                u_obs, tr = self._require_live_unit_track(order.unit_id, frame)
                 cmd = TrackedCommand(
                     command_id=self._next_cmd_id("scmd"),
                     origin="shadow_candidate",
@@ -5959,16 +6692,16 @@ class ShadowBypassSession:
                     sent_tick=frame.observation.tick,
                     expires_tick=lease.expires_tick,
                     unit_id=order.unit_id,
-                    unit_generation=u_gen,
+                    unit_generation=tr.unit_generation,
                     lease_kind=lease.kind,
                     expected_order=order,
-                    group_slot=g_slot,
-                    group_generation=g_gen,
+                    group_slot=tr.group_slot,
+                    group_generation=tr.group_generation,
                     lease_id=lease.lease_id,
                     lease_grant_seq=lease.grant_seq,
                     command_seq=prop.command_seq,
                     action_id=prop.action_id,
-                    pre_order_queue=u_obs.queue if u_obs is not None else (),
+                    pre_order_queue=u_obs.queue,
                 )
                 corr = self._correlator.register_command(cmd)
                 if corr is not None:
@@ -5990,8 +6723,19 @@ class ShadowBypassSession:
         ``EXECUTING``. On offline/unverified host profiles where real execution proof is
         unavailable, correlation remains ``UNKNOWN`` and T0 tasks never falsely enter ``EXECUTING``.
         """
+        self._validate_session_frame(frame, allow_rollback_frame=True)
         _require(request.candidate is not None, "observed base task requires candidate matching base_orders")
-        base_map = {o.unit_id: o for o in base_orders}
+        _require(
+            isinstance(base_orders, Sequence) and not isinstance(base_orders, (str, bytes)),
+            "base_orders must be sequence of UnitOrderSpec",
+        )
+        base_map: dict[int, UnitOrderSpec] = {}
+        for bo in base_orders:
+            _require(isinstance(bo, UnitOrderSpec), "base_orders entries must be UnitOrderSpec")
+            _require(bo.unit_id not in base_map, f"duplicate unit_id {bo.unit_id} in base_orders")
+            if not frame.clock_rollback:
+                self._require_live_unit_track(bo.unit_id, frame)
+            base_map[bo.unit_id] = bo
         for o in request.candidate.orders:
             _require(
                 o.unit_id in base_map and _orders_match(o, base_map[o.unit_id]),
@@ -6012,11 +6756,7 @@ class ShadowBypassSession:
             prop = outcome.order_proposal
             lease = outcome.lease
             for order in prop.orders:
-                tr = frame.unit_tracks.get(order.unit_id)
-                u_gen = tr.unit_generation if tr is not None else 1
-                g_slot = tr.group_slot if tr is not None else None
-                g_gen = tr.group_generation if tr is not None else None
-                u_obs = frame.observation.own_unit(order.unit_id)
+                u_obs, tr = self._require_live_unit_track(order.unit_id, frame)
                 cmd_id = self._next_cmd_id("bcmd")
                 cmd = TrackedCommand(
                     command_id=cmd_id,
@@ -6028,16 +6768,16 @@ class ShadowBypassSession:
                     sent_tick=frame.observation.tick,
                     expires_tick=lease.expires_tick,
                     unit_id=order.unit_id,
-                    unit_generation=u_gen,
+                    unit_generation=tr.unit_generation,
                     lease_kind=lease.kind,
                     expected_order=order,
-                    group_slot=g_slot,
-                    group_generation=g_gen,
+                    group_slot=tr.group_slot,
+                    group_generation=tr.group_generation,
                     lease_id=lease.lease_id,
                     lease_grant_seq=lease.grant_seq,
                     command_seq=prop.command_seq,
                     action_id=prop.action_id,
-                    pre_order_queue=u_obs.queue if u_obs is not None else (),
+                    pre_order_queue=u_obs.queue,
                 )
                 self._correlator.register_command(cmd)
                 self._journal.add_base_order(ObservedBaseOrder(
@@ -6047,9 +6787,9 @@ class ShadowBypassSession:
                     seat=self.seat,
                     tick=frame.observation.tick,
                     unit_id=order.unit_id,
-                    unit_generation=u_gen,
-                    group_slot=g_slot,
-                    group_generation=g_gen,
+                    unit_generation=tr.unit_generation,
+                    group_slot=tr.group_slot,
+                    group_generation=tr.group_generation,
                     order=order,
                     lease_kind=lease.kind,
                     source="base_controller",
@@ -6067,11 +6807,10 @@ class ShadowBypassSession:
         expires_tick: int | None = None,
     ) -> ObservedBaseOrder:
         """Record an actual base-controller order separately for readback correlation."""
-        tr = frame.unit_tracks.get(order.unit_id)
-        u_gen = tr.unit_generation if tr is not None else 1
-        g_slot = tr.group_slot if tr is not None else None
-        g_gen = tr.group_generation if tr is not None else None
-        u_obs = frame.observation.own_unit(order.unit_id)
+        _require(isinstance(order, UnitOrderSpec), "expected UnitOrderSpec")
+        _require(isinstance(lease_kind, LeaseKind), "invalid lease_kind")
+        self._validate_session_frame(frame, allow_rollback_frame=False)
+        u_obs, tr = self._require_live_unit_track(order.unit_id, frame)
         cmd_id = self._next_cmd_id("bcmd")
         cmd = TrackedCommand(
             command_id=cmd_id,
@@ -6083,12 +6822,12 @@ class ShadowBypassSession:
             sent_tick=frame.observation.tick,
             expires_tick=expires_tick,
             unit_id=order.unit_id,
-            unit_generation=u_gen,
+            unit_generation=tr.unit_generation,
             lease_kind=lease_kind,
             expected_order=order,
-            group_slot=g_slot,
-            group_generation=g_gen,
-            pre_order_queue=u_obs.queue if u_obs is not None else (),
+            group_slot=tr.group_slot,
+            group_generation=tr.group_generation,
+            pre_order_queue=u_obs.queue,
         )
         self._correlator.register_command(cmd)
         rec = ObservedBaseOrder(
@@ -6098,9 +6837,9 @@ class ShadowBypassSession:
             seat=self.seat,
             tick=frame.observation.tick,
             unit_id=order.unit_id,
-            unit_generation=u_gen,
-            group_slot=g_slot,
-            group_generation=g_gen,
+            unit_generation=tr.unit_generation,
+            group_slot=tr.group_slot,
+            group_generation=tr.group_generation,
             order=order,
             lease_kind=lease_kind,
             source=source,
@@ -6123,6 +6862,7 @@ class ShadowBypassSession:
         """Advance the read-only shadow bypass session by one seat-local host snapshot."""
         frame = self._obs_adapter.adapt(snapshot)
         self._last_frame = frame
+        self._awaiting_post_recovery_frame = False
         obs = frame.observation
 
         if frame.new_match_reset:
@@ -6178,7 +6918,19 @@ class ShadowBypassSession:
                     tracked_goals=tuple(self._machine.goals().values()),
                 )
             )
-            extracted_events.extend(extra_events)
+            for ex_ev in extra_events:
+                _require(isinstance(ex_ev, AnnotatedEvent), "expected AnnotatedEvent")
+                _require(
+                    ex_ev.seat == self.seat and ex_ev.event.seat == self.seat,
+                    "cross-seat event rejected",
+                )
+                _require(
+                    ex_ev.match_id == self.match_id
+                    and ex_ev.event.match_id == self.match_id
+                    and ex_ev.match_generation == self.match_generation,
+                    "cross-match event rejected",
+                )
+                extracted_events.append(ex_ev)
 
             for ev in extracted_events:
                 self._journal.add_event(ev)
@@ -6398,6 +7150,7 @@ class ShadowBypassSession:
             "machine": self._machine.to_dict(),
             "journal": self._journal.to_dict(),
             "last_frame": self._last_frame.to_dict() if self._last_frame is not None else None,
+            "awaiting_post_recovery_frame": self._awaiting_post_recovery_frame,
             "cand_seq": self._cand_seq,
             "base_order_seq": self._base_order_seq,
             "cmd_seq": self._cmd_seq,
@@ -6448,6 +7201,8 @@ class ShadowBypassSession:
                 if raw_last_frame is not None
                 else None
             )
+            awaiting_post_recovery = body["awaiting_post_recovery_frame"]
+            _require(isinstance(awaiting_post_recovery, bool), "invalid awaiting_post_recovery_frame")
 
             tracker = obs_adapter.tracker
 
@@ -6478,6 +7233,13 @@ class ShadowBypassSession:
                 tracker.last_tick == machine.last_tick,
                 "tracker and machine last_tick misalignment in shadow snapshot",
             )
+            cur_match_obs = [
+                row for row in journal.observations
+                if row["match_id"] == machine.match_id
+                and row["match_generation"] == machine.match_generation
+            ]
+            latest_cur_obs = cur_match_obs[-1] if cur_match_obs else None
+
             if machine.clock_fault:
                 _require(tracker.clock_fault, "clock_fault inconsistency in shadow snapshot")
             elif tracker.clock_fault:
@@ -6485,52 +7247,94 @@ class ShadowBypassSession:
                     last_frame is not None
                     and last_frame.clock_rollback
                     and tracker.last_time_ms is not None
-                    and last_frame.time_ms < tracker.last_time_ms,
+                    and (
+                        last_frame.time_ms < tracker.last_time_ms
+                        or any(
+                            row["clock_rollback"] and row["time_ms"] < tracker.last_time_ms
+                            for row in cur_match_obs
+                        )
+                    ),
                     "clock_fault inconsistency in shadow snapshot",
                 )
 
-            # 3. Current observation (last_frame) completeness & cross-component consistency
-            cur_match_non_rb_obs = [
-                row for row in journal.observations
-                if row["match_id"] == machine.match_id
-                and row["match_generation"] == machine.match_generation
-                and not row["clock_rollback"]
-            ]
-            if last_frame is None:
+            # 3. Current observation (last_frame) and explicit post-recovery intermediate state
+            if awaiting_post_recovery:
                 _require(
-                    tracker.last_tick is None
-                    or all(row["tick"] != tracker.last_tick for row in cur_match_non_rb_obs),
-                    "missing last_frame for observed shadow session tick",
-                )
-            else:
-                _require(
-                    last_frame.observation.seat == machine.seat
-                    and last_frame.observation.match_id == machine.match_id
-                    and last_frame.match_generation == machine.match_generation,
-                    "last_frame seat/match/generation mismatch",
+                    last_frame is None,
+                    "awaiting_post_recovery_frame requires last_frame=None",
                 )
                 _require(
-                    last_frame.clock_rollback == tracker.clock_fault,
-                    "last_frame clock_rollback disagrees with tracker clock_fault",
+                    not tracker.clock_fault and not machine.clock_fault,
+                    "awaiting_post_recovery_frame requires cleared clock_fault",
                 )
                 _require(
-                    last_frame.unit_tracks == tracker.all_unit_tracks()
-                    and last_frame.group_tracks == tracker.all_group_tracks(),
-                    "last_frame identity tracks disagree with tracker",
+                    tracker.last_tick is not None and tracker.last_time_ms is not None,
+                    "awaiting_post_recovery_frame requires recovered tracker clock",
                 )
-                if not last_frame.clock_rollback:
+                if latest_cur_obs is None:
                     _require(
-                        tracker.last_tick == last_frame.observation.tick
-                        and tracker.last_time_ms == last_frame.time_ms,
-                        "last_frame tick/time_ms disagrees with tracker",
+                        not tracker.all_unit_tracks() and not tracker.all_group_tracks(),
+                        "awaiting_post_recovery_frame without observations cannot hold tracked identities",
+                    )
+                elif latest_cur_obs["clock_rollback"]:
+                    has_real_rollback = (
+                        any(t.kind == TransitionKind.TIME_ROLLBACK for t in machine.transitions())
+                        or any(
+                            row["clock_rollback"] and row["time_ms"] < tracker.last_time_ms
+                            for row in cur_match_obs
+                        )
+                    )
+                    _require(
+                        has_real_rollback,
+                        "awaiting_post_recovery_frame requires verified prior clock_rollback evidence",
                     )
                 else:
-                    _require(tracker.last_tick is not None, "rollback last_frame requires tracker last_tick")
-                if journal.observations:
-                    _require(
-                        journal.observations[-1] == last_frame.summary_dict(),
-                        "last_frame summary disagrees with latest journal observation",
+                    clock_strictly_advanced = (
+                        tracker.last_tick > latest_cur_obs["tick"]
+                        or (
+                            tracker.last_tick == latest_cur_obs["tick"]
+                            and tracker.last_time_ms > latest_cur_obs["time_ms"]
+                        )
                     )
+                    _require(
+                        clock_strictly_advanced,
+                        "missing last_frame for observed shadow session tick",
+                    )
+            else:
+                if last_frame is None:
+                    _require(
+                        tracker.last_tick is None and latest_cur_obs is None,
+                        "missing last_frame for observed shadow session tick",
+                    )
+                else:
+                    _require(
+                        last_frame.observation.seat == machine.seat
+                        and last_frame.observation.match_id == machine.match_id
+                        and last_frame.match_generation == machine.match_generation,
+                        "last_frame seat/match/generation mismatch",
+                    )
+                    _require(
+                        last_frame.clock_rollback == tracker.clock_fault,
+                        "last_frame clock_rollback disagrees with tracker clock_fault",
+                    )
+                    _require(
+                        last_frame.unit_tracks == tracker.all_unit_tracks()
+                        and last_frame.group_tracks == tracker.all_group_tracks(),
+                        "last_frame identity tracks disagree with tracker",
+                    )
+                    if not last_frame.clock_rollback:
+                        _require(
+                            tracker.last_tick == last_frame.observation.tick
+                            and tracker.last_time_ms == last_frame.time_ms,
+                            "last_frame tick/time_ms disagrees with tracker",
+                        )
+                    else:
+                        _require(tracker.last_tick is not None, "rollback last_frame requires tracker last_tick")
+                    if journal.observations:
+                        _require(
+                            journal.observations[-1] == last_frame.summary_dict(),
+                            "last_frame summary disagrees with latest journal observation",
+                        )
 
             if tracker.last_tick is not None:
                 if correlator.last_obs_tick is not None:
@@ -6560,9 +7364,10 @@ class ShadowBypassSession:
                             "offline unverified session snapshot cannot contain confirmed action",
                         )
 
-            # 5. Correlator <-> Tracker <-> Machine (leases/tasks/actions) consistency
+            # 5. Correlator <-> Tracker <-> Machine (leases/tasks/actions/orders/groups) consistency
             all_cmds = correlator.commands()
             all_utr = tracker.all_unit_tracks()
+            all_gtr = tracker.all_group_tracks()
             for cmd in all_cmds.values():
                 if tracker.last_tick is not None:
                     _require(cmd.sent_tick <= tracker.last_tick,
@@ -6570,10 +7375,33 @@ class ShadowBypassSession:
                     if cmd.proven_tick is not None:
                         _require(cmd.proven_tick <= tracker.last_tick,
                                  "tracked command proven_tick exceeds session last_tick")
-                if cmd.unit_id in all_utr:
+                _require(cmd.unit_id in all_utr, "tracked command references unit absent from tracker")
+                _require(
+                    cmd.unit_generation <= all_utr[cmd.unit_id].unit_generation,
+                    "tracked command unit_generation exceeds tracker generation",
+                )
+                if cmd.group_slot is not None:
                     _require(
-                        cmd.unit_generation <= all_utr[cmd.unit_id].unit_generation,
-                        "tracked command unit_generation exceeds tracker generation",
+                        cmd.group_slot in all_gtr,
+                        "tracked command references group_slot absent from tracker",
+                    )
+                    _require(
+                        cmd.group_generation is not None
+                        and cmd.group_generation <= all_gtr[cmd.group_slot].group_generation,
+                        "tracked command group_generation exceeds tracker generation",
+                    )
+                if (
+                    tracker.last_tick is not None
+                    and not tracker.clock_fault
+                    and not awaiting_post_recovery
+                    and cmd.sent_tick == tracker.last_tick
+                ):
+                    cur_utr = all_utr[cmd.unit_id]
+                    _require(
+                        cmd.unit_generation == cur_utr.unit_generation
+                        and cmd.group_slot == cur_utr.group_slot
+                        and cmd.group_generation == cur_utr.group_generation,
+                        "current-tick tracked command identity disagrees with tracker",
                     )
                 if not cmd.dispatched_to_host:
                     _require(
@@ -6610,16 +7438,36 @@ class ShadowBypassSession:
                             cmd.command_seq <= lease.last_command_seq,
                             "tracked command_seq exceeds machine lease last_command_seq",
                         )
-                    if not cmd.dispatched_to_host and cmd.action_id is not None:
-                        bound_task = machine.get_task(lease.task_id) if lease.task_id is not None else None
-                        if bound_task is not None and bound_task.current_action is not None:
-                            if bound_task.current_action.action_id == cmd.action_id:
-                                _require(
-                                    bound_task.current_action.status != ActionStatus.CONFIRMED,
-                                    "undispatched shadow candidate action cannot be CONFIRMED in machine",
-                                )
+                    if (
+                        lease.in_flight_seq is not None
+                        and lease.in_flight_seq == cmd.command_seq
+                        and lease.in_flight_action_id == cmd.action_id
+                    ):
+                        _require(
+                            cmd.unit_id in lease.in_flight_orders
+                            and lease.in_flight_orders[cmd.unit_id] == cmd.expected_order,
+                            "tracked command expected_order disagrees with machine lease in_flight_orders",
+                        )
+                    bound_task = machine.get_task(lease.task_id) if lease.task_id is not None else None
+                    if (
+                        bound_task is not None
+                        and bound_task.current_action is not None
+                        and cmd.action_id is not None
+                        and bound_task.current_action.action_id == cmd.action_id
+                    ):
+                        act_orders = {o.unit_id: o for o in bound_task.current_action.orders}
+                        _require(
+                            cmd.unit_id in act_orders
+                            and act_orders[cmd.unit_id] == cmd.expected_order,
+                            "tracked command expected_order disagrees with machine task current_action",
+                        )
+                        if not cmd.dispatched_to_host:
+                            _require(
+                                bound_task.current_action.status != ActionStatus.CONFIRMED,
+                                "undispatched shadow candidate action cannot be CONFIRMED in machine",
+                            )
 
-            # 6. Journal <-> Machine <-> Correlator cross-component consistency
+            # 6. Journal <-> Machine <-> Correlator <-> Tracker cross-component consistency
             for stream_name in (
                 "observations",
                 "events",
@@ -6637,6 +7485,11 @@ class ShadowBypassSession:
                         and 1 <= row["match_generation"] <= machine.match_generation,
                         f"out-of-range match_generation in journal.{stream_name}",
                     )
+                    if row["match_generation"] == machine.match_generation:
+                        _require(
+                            row.get("match_id") == machine.match_id,
+                            f"match_id mismatch for current match_generation in journal.{stream_name}",
+                        )
                     if (
                         row.get("match_id") == machine.match_id
                         and row.get("match_generation") == machine.match_generation
@@ -6648,11 +7501,33 @@ class ShadowBypassSession:
                             f"future tick in journal.{stream_name}",
                         )
 
+            matched_proposal_cmd_ids: set[str] = set()
             for row in journal.shadow_candidates:
                 if (
                     row["match_id"] == machine.match_id
                     and row["match_generation"] == machine.match_generation
                 ):
+                    for uid_str, ugen in row["unit_generations"].items():
+                        uid = int(uid_str)
+                        _require(uid in all_utr, "shadow candidate references unit absent from tracker")
+                        _require(
+                            _is_int(ugen) and 1 <= ugen <= all_utr[uid].unit_generation,
+                            "shadow candidate unit_generation out of tracker bounds",
+                        )
+                    slot_set = set(row["group_slots"])
+                    gen_slot_map = {int(k): v for k, v in row["group_generations"].items()}
+                    _require(
+                        slot_set == set(gen_slot_map.keys()),
+                        "shadow candidate group_slots and group_generations keys mismatch",
+                    )
+                    for gslot, ggen in gen_slot_map.items():
+                        _require(
+                            PER_GROUP_SLOT_MIN <= gslot <= PER_GROUP_SLOT_MAX
+                            and gslot in all_gtr
+                            and _is_int(ggen)
+                            and 1 <= ggen <= all_gtr[gslot].group_generation,
+                            "shadow candidate group slot/generation disagrees with tracker",
+                        )
                     lid = row.get("lease_id")
                     if lid is not None:
                         lease = machine.get_lease(lid)
@@ -6662,27 +7537,138 @@ class ShadowBypassSession:
                                      "shadow candidate lease grant_seq mismatch")
                     tid = row.get("task_id")
                     if tid is not None:
-                        _require(machine.get_task(tid) is not None,
-                                 "shadow candidate references unknown task")
+                        task_obj = machine.get_task(tid)
+                        _require(task_obj is not None, "shadow candidate references unknown task")
+                        if row.get("goal_id") is not None:
+                            _require(
+                                task_obj.goal_id == row["goal_id"],
+                                "shadow candidate goal_id disagrees with machine task",
+                            )
+                    if row["candidate_kind"] == "order_proposal":
+                        detail = row["detail"]
+                        raw_orders = detail.get("orders")
+                        act_id = detail.get("action_id")
+                        _require(
+                            isinstance(raw_orders, list) and bool(raw_orders)
+                            and isinstance(act_id, str) and bool(act_id.strip()),
+                            "order_proposal shadow candidate missing orders or action_id",
+                        )
+                        parsed_orders = [UnitOrderSpec.from_dict(od) for od in raw_orders]
+                        _require(
+                            [o.unit_id for o in parsed_orders] == row["unit_ids"],
+                            "order_proposal unit_ids disagree with detail.orders",
+                        )
+                        expected_prop_groups: set[tuple[int, int]] = set()
+                        prop_origin = detail.get("origin")
+                        for o in parsed_orders:
+                            matches = [
+                                c for c in all_cmds.values()
+                                if c.lease_id == row["lease_id"]
+                                and c.lease_grant_seq == row["grant_seq"]
+                                and c.command_seq == row["command_seq"]
+                                and c.action_id == act_id
+                                and c.unit_id == o.unit_id
+                            ]
+                            _require(
+                                len(matches) == 1,
+                                "order_proposal shadow candidate missing unique correlator command",
+                            )
+                            cmd = matches[0]
+                            matched_proposal_cmd_ids.add(cmd.command_id)
+                            _require(
+                                cmd.expected_order == o,
+                                "order_proposal order content disagrees with correlator command",
+                            )
+                            _require(
+                                cmd.sent_tick == row["tick"],
+                                "order_proposal tick disagrees with correlator command",
+                            )
+                            _require(
+                                row["unit_generations"].get(str(cmd.unit_id)) == cmd.unit_generation,
+                                "order_proposal unit_generation disagrees with correlator command",
+                            )
+                            if prop_origin == "shadow_candidate":
+                                _require(
+                                    not cmd.dispatched_to_host and cmd.origin == "shadow_candidate",
+                                    "order_proposal origin disagrees with correlator command",
+                                )
+                            elif prop_origin == "observed_base_task_shadow":
+                                _require(
+                                    cmd.dispatched_to_host and cmd.origin == "base_controller",
+                                    "order_proposal origin disagrees with correlator command",
+                                )
+                            if cmd.group_slot is not None:
+                                assert cmd.group_generation is not None
+                                expected_prop_groups.add((cmd.group_slot, cmd.group_generation))
+                        actual_prop_groups = {(gs, gg) for gs, gg in gen_slot_map.items()}
+                        _require(
+                            expected_prop_groups == actual_prop_groups,
+                            "order_proposal group slots/generations disagree with correlator commands",
+                        )
 
+            if len(journal.shadow_candidates) < journal.max_entries:
+                for cmd in all_cmds.values():
+                    if cmd.lease_id is not None and cmd.action_id is not None:
+                        _require(
+                            cmd.command_id in matched_proposal_cmd_ids,
+                            "leased correlator command missing matching order_proposal in journal",
+                        )
+
+            seen_base_order_ids: set[str] = set()
+            seen_cur_base_cmd_ids: set[str] = set()
             for row in journal.base_actual_orders:
+                _require(
+                    row["base_order_id"] not in seen_base_order_ids,
+                    "duplicate base_order_id in journal.base_actual_orders",
+                )
+                seen_base_order_ids.add(row["base_order_id"])
                 if (
                     row["match_id"] == machine.match_id
                     and row["match_generation"] == machine.match_generation
-                    and row.get("command_id")
                 ):
-                    cmd = all_cmds.get(row["command_id"])
+                    cid = row.get("command_id")
+                    _require(
+                        isinstance(cid, str) and bool(cid.strip()),
+                        "journal base_actual_order missing command_id",
+                    )
+                    _require(
+                        cid not in seen_cur_base_cmd_ids,
+                        "duplicate command_id in journal.base_actual_orders",
+                    )
+                    seen_cur_base_cmd_ids.add(cid)
+                    cmd = all_cmds.get(cid)
                     _require(cmd is not None, "journal base_actual_order missing from correlator")
                     _require(
                         cmd.dispatched_to_host
                         and cmd.origin != "shadow_candidate"
+                        and cmd.match_id == row["match_id"]
+                        and cmd.match_generation == row["match_generation"]
+                        and cmd.seat == row["seat"]
                         and cmd.unit_id == row["unit_id"]
                         and cmd.unit_generation == row["unit_generation"]
-                        and cmd.sent_tick == row["tick"],
+                        and cmd.group_slot == row["group_slot"]
+                        and cmd.group_generation == row["group_generation"]
+                        and cmd.lease_kind.value == row["lease_kind"]
+                        and cmd.sent_tick == row["tick"]
+                        and cmd.expected_order.to_dict() == row["order"],
                         "journal base_actual_order disagrees with correlator command",
                     )
 
+            if len(journal.base_actual_orders) < journal.max_entries:
+                for cmd in all_cmds.values():
+                    if cmd.origin == "base_controller":
+                        _require(
+                            cmd.command_id in seen_cur_base_cmd_ids,
+                            "correlator base_controller command missing from journal.base_actual_orders",
+                        )
+
             corr_rows_by_cmd: dict[str, list[dict[str, Any]]] = {}
+            strict_identity_corr_reasons = frozenset((
+                "shadow_candidate_not_executed_on_host",
+                "readback_timeout_missing",
+                "readback_lease_expired",
+                "ambiguous_multi_command_match",
+            ))
             for row in journal.readback_correlations:
                 if not expected_can_prove:
                     _require(
@@ -6729,11 +7715,30 @@ class ShadowBypassSession:
                                 and cmd.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.UNKNOWN),
                                 "journal PROVEN_EFFECTIVE disagrees with correlator command state",
                             )
-                        if row.get("lease_id") is not None and cmd.lease_id is not None:
+                        _require(
+                            row.get("lease_id") == cmd.lease_id
+                            and row.get("lease_grant_seq") == cmd.lease_grant_seq
+                            and row.get("command_seq") == cmd.command_seq,
+                            "journal correlation lease/command_seq mismatch with correlator command",
+                        )
+                        if (
+                            row["reason"] in strict_identity_corr_reasons
+                            or row["status"] in (
+                                CorrelationStatus.PROVEN_EFFECTIVE.value,
+                                CorrelationStatus.PROVEN_REJECTED.value,
+                            )
+                        ):
                             _require(
-                                row["lease_id"] == cmd.lease_id
-                                and row.get("lease_grant_seq") == cmd.lease_grant_seq,
-                                "journal correlation lease mismatch with correlator command",
+                                row.get("unit_id") == cmd.unit_id
+                                and row.get("unit_generation") == cmd.unit_generation
+                                and row.get("group_slot") == cmd.group_slot
+                                and row.get("group_generation") == cmd.group_generation,
+                                "journal correlation unit/group identity disagrees with correlator command",
+                            )
+                        if row["reason"] == "shadow_candidate_not_executed_on_host":
+                            _require(
+                                not cmd.dispatched_to_host and row["tick"] == cmd.sent_tick,
+                                "shadow_candidate_not_executed_on_host correlation disagrees with command",
                             )
 
             corr_stream_complete = len(journal.readback_correlations) < journal.max_entries
@@ -6783,6 +7788,7 @@ class ShadowBypassSession:
             session._machine = machine
             session._journal = journal
             session._last_frame = last_frame
+            session._awaiting_post_recovery_frame = awaiting_post_recovery
             session._cand_seq = body["cand_seq"]
             session._base_order_seq = body["base_order_seq"]
             session._cmd_seq = body["cmd_seq"]

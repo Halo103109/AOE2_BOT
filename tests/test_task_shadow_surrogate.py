@@ -266,6 +266,128 @@ class TaskShadowSurrogateTests(unittest.TestCase):
         self.assertTrue(cap["readonly_fragment_self_check"]["passes_readonly_contract"])
         self.assertFalse(cap["readonly_fragment_self_check"]["live_verified"])
 
+    def test_surrogate_cross_seat_frame_rejection_post_recovery_restore_and_order_target_tamper(self):
+        from sim import Order, Slot, World
+        from sim.economy import audit
+        from sim.map import Grid
+        from tools import task_host_adapter as ha
+        from tools.task_model import Goal, LeaseKind, PlanCandidate, TaskProposalRequest, UnitOrderSpec, canonical_digest
+
+        def _run_world(shadow_enabled: bool):
+            world = World(
+                Grid.plain(32, 20),
+                [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+                seed=11,
+                rules=self.rules,
+                hz=4,
+            )
+            k2 = world.spawn(2, "knight", (10.0, 10.0))
+            k7 = world.spawn(7, "knight", (20.0, 10.0))
+            o2 = Order(k2, "move", point=(14.0, 10.0))
+            o7 = Order(k7, "move", point=(16.0, 10.0))
+            world.issue({2: [o2], 7: [o7]})
+            traj = [world.checksum()]
+            orders_log = [
+                {"seat": 2, "unit": k2, "verb": "move", "point": [14.0, 10.0]},
+                {"seat": 7, "unit": k7, "verb": "move", "point": [16.0, 10.0]},
+            ]
+            meta = {}
+            if shadow_enabled:
+                s2 = ha.ShadowBypassSession("sur-149", 2)
+                s7 = ha.ShadowBypassSession("sur-149", 7)
+                rep2_0 = s2.observe_step(
+                    self.sur.snapshot_from_view("sur-149", world.observe(2), self.rules, unit_group_map={k2: 6}),
+                    auto_correlate_frame=False,
+                )
+                rep7_0 = s7.observe_step(
+                    self.sur.snapshot_from_view("sur-149", world.observe(7), self.rules, unit_group_map={k7: 3}),
+                    auto_correlate_frame=False,
+                )
+                # Seat 2 MUST reject Seat 7's frame and unit
+                with self.assertRaises(ValueError):
+                    s2.record_base_order(UnitOrderSpec(k7, "move", point=(16.0, 10.0)), rep7_0.frame)
+                with self.assertRaises(ValueError):
+                    s2.record_base_order(UnitOrderSpec(k7, "move", point=(16.0, 10.0)), rep2_0.frame)
+                self.assertEqual(s2.journal.base_actual_orders, [])
+
+                s2.register_goal(Goal("g-s2", "sur-149", 2, "move", preferred_units=(k2,)))
+                spec2 = UnitOrderSpec(k2, "move", point=(14.0, 10.0))
+                out = s2.propose_observed_base_task(
+                    TaskProposalRequest("g-s2", "sh-s2", (k2,), LeaseKind.SQUAD, PlanCandidate("p-s2", (spec2,))),
+                    rep2_0.frame,
+                    base_orders=(spec2,),
+                )
+                self.assertTrue(out.accepted)
+
+                # Re-sealed order target tamper on base_actual_orders MUST be rejected!
+                raw0 = s2.to_dict()
+                tampered = json.loads(json.dumps(raw0))
+                tampered["body"]["journal"]["base_actual_orders"][0]["order"]["point"] = [25.0, 10.0]
+                tampered["sha256"] = canonical_digest(tampered["body"])
+                with self.assertRaises(ValueError):
+                    ha.ShadowBypassSession.from_dict(tampered)
+
+                for step_i in range(1, 4):
+                    world.step()
+                    traj.append(world.checksum())
+                    s2.observe_step(
+                        self.sur.snapshot_from_view(
+                            "sur-149", world.observe(2), self.rules,
+                            unit_group_map={k2: 6}, tick_override=step_i,
+                        )
+                    )
+                # Inject rollback 3 -> 1, then recover_clock(3, time_ms=3000) and immediately save/restore!
+                rb_snap = self.sur.snapshot_from_view(
+                    "sur-149", world.observe(2), self.rules, unit_group_map={k2: 6}, tick_override=1
+                )
+                rb_rep = s2.observe_step(rb_snap)
+                self.assertTrue(rb_rep.frame.clock_rollback)
+                s2.recover_clock(3, time_ms=3000)
+                self.assertTrue(s2.awaiting_post_recovery_frame)
+                self.assertIsNone(s2.last_frame)
+                restored_s2 = ha.ShadowBypassSession.from_json(s2.to_json())
+                self.assertEqual(restored_s2.state_digest(), s2.state_digest())
+                self.assertTrue(restored_s2.awaiting_post_recovery_frame)
+
+                world.step()
+                traj.append(world.checksum())
+                next_snap = self.sur.snapshot_from_view(
+                    "sur-149", world.observe(2), self.rules, unit_group_map={k2: 6}, tick_override=4
+                )
+                next_snap = ha.HostRawSnapshot(
+                    next_snap.match_id, next_snap.seat, next_snap.tick, time_ms=4000,
+                    hz=next_snap.hz, own_units=next_snap.own_units, contacts=next_snap.contacts,
+                    group_slots=next_snap.group_slots, threats=next_snap.threats,
+                    source=next_snap.source, unknown_fields=next_snap.unknown_fields,
+                )
+                s2.observe_step(next_snap)
+                restored_s2.observe_step(next_snap)
+                self.assertFalse(s2.awaiting_post_recovery_frame)
+                self.assertEqual(s2.state_digest(), restored_s2.state_digest())
+                self.assertEqual(s2.journal.digest(), restored_s2.journal.digest())
+                self.assertEqual(s2.last_frame, restored_s2.last_frame)
+                self.assertEqual(
+                    sum(1 for r in s2.journal.readback_correlations if r["status"] == "proven_effective"),
+                    0,
+                )
+                meta = {"digest": s2.state_digest()}
+            else:
+                for _ in range(4):
+                    world.step()
+                    traj.append(world.checksum())
+
+            audit(world)
+            return {
+                "world": self.sur.world_state_fingerprint(world),
+                "orders": orders_log,
+                "trajectory": traj,
+            }, meta
+
+        off_trace, _ = _run_world(False)
+        on_trace, meta = _run_world(True)
+        self.assertEqual(off_trace, on_trace)
+        self.assertTrue(meta["digest"])
+
 
 if __name__ == "__main__":
     unittest.main()

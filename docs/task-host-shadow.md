@@ -19,7 +19,7 @@
 | **真实 AoE2 DE PER/XS 宿主（未实测）** | 无（严禁未经许可接入或启动实机） | 仅静态 AIREF 接口文档与本阶段只读检测契约 | 1) 真实扫描时序、`game-time`/`timeMilli` 漂移与存档读档时钟行为；2) 对象 `unique-id` 跨进驻/升级/读档稳定性与 `0..19` 组槽复用/争抢；3) 发令到 `object_data-action/order/target/train-count` 可观测生效的异步时延、引擎自动接敌/寻路覆盖与静默丢单；4) 2..8 人多 AI Goal/XS 隔离与实机零干扰加载 |
 
 > [!IMPORTANT]
-> 本阶段不虚构任何实机回读接口。`tools/task_host_adapter.py` 内置 5 份能力与缺口报告（`build_host_capability_report`），全部强制 `live_verified=False`、`can_prove_real_execution=False`，并提供词法级只读静态片段检测契约 `inspect_readonly_per_xs_fragment`（单遍解析引号/注释/嵌套/常量与变量别名、严格白名单拦截未知操作与不支持语法、识别所有 Goal 写/读及多槽位跨度与间接参数、核查 0 写操作/0 已占 Goal 冲突/10,000 规则预算余量，绝不执行或改写任何生产包）。
+> 本阶段不虚构任何实机回读接口。`tools/task_host_adapter.py` 内置 5 份能力与缺口报告（`build_host_capability_report`），全部强制 `live_verified=False`、`can_prove_real_execution=False`，并提供词法与跨函数静态只读片段检测契约 `inspect_readonly_per_xs_fragment`（单遍解析引号/注释/嵌套/常量与变量别名、按与文本定义顺序无关的全局/静态变量不动点分析跨函数 Goal 读写、无法证明目标唯一安全时保守拒绝、严格白名单拦截未知操作与不支持语法、识别所有 Goal 写/读及多槽位跨度与间接参数、核查 0 写操作/0 已占 Goal 冲突/10,000 规则预算余量，绝不执行或改写任何生产包）。
 
 ---
 
@@ -44,7 +44,7 @@
    - **九重门禁全部通过才允许记录 `proven_effective`**（仅适用于具备真实宿主证明能力的独立回读契约验证）：
      1. 必须为真实已派发宿主命令（`dispatched_to_host=True`；未执行的 `shadow_candidate` 永不得标为生效，直接记 `unknown:shadow_candidate_not_executed_on_host`）。
      2. 回读来源必须为 `real_host_readback`；凡仅来自下令调用、PER 规则命中、XS `ack=2`、同步替身或离线模拟观测一律记 `unknown:unproven_source:<kind>`。
-     3. **先扫描冲突重复组**：同批相同 `readback_id` 携带矛盾状态（如 `move`/`idle`）、跨批复用同 `readback_id` 携带不同载荷、或同批多条不同回读指向同一命令/租约时，先整体识别冲突组，绝不让首条抢先确认；已确认命令遭冲突回读时转 `unknown` 并触发 `REVOKED`。
+     3. **先扫描冲突重复组**：同批相同 `readback_id` 携带矛盾状态（如 `move`/`idle`）、同批或跨批由同一或不同命令复用同 `readback_id` 携带不同载荷、或同批多条不同回读指向同一命令/租约时，先整体识别冲突组，绝不让首条抢先确认；相关旧确认命令一律撤销转 `unknown` 并触发 `REVOKED`，新冲突命令亦转 `unknown` 并保证自生成状态可严格序列化恢复。
      4. 宿主必须具备真实执行证明能力（`host_can_prove_real_execution=True`）且 `unknown_fields` 不含真实执行回执缺口；被动帧关联绝不从待确认命令自填 `lease_id`/`lease_grant_seq`/`command_seq`/`action_id`。
      5. **全量身份字段精确匹配**：命令已绑定的 `unit_id`/`unit_generation`、`group_slot`/`group_generation`、`lease_id`、`lease_grant_seq`、`command_seq`、`action_id` 缺一不可（缺失即 `missing_required_field:*` 判 `unknown`），且须与当前存活追踪一致。
      6. **严格业务时序、接收时间与授权窗口**：必须满足严格步后 `cmd.sent_tick < ev.tick <= obs_tick`（同拍回显 `ev.tick == sent_tick` 判 `same_tick_command_echo_not_proof`）、接收时间 `obs_tick` 单调不回拨、业务时间与接收时间均早于租约到期拍（`ev.tick < expires_tick` 且 `obs_tick < expires_tick`）且在最大延迟窗内（`obs_tick - sent_tick <= max_readback_delay_ticks`），既拦截过期旧回读，也保留合法迟到回读窗口。
@@ -52,9 +52,9 @@
      8. 严格状态证明：编队须观测到确切命令匹配（期望 `attack` 却看到 `idle` 判 `unknown`）；生产 `cancel` 无退款证明区分自然完工时判 `unknown`。
      9. 同单位存在多笔重叠未决命令导致归因歧义时一律判 `unknown`（`ambiguous_multi_command_match`）。
 5. **只读旁路会话、日志分离与完整保存恢复（`ShadowBypassSession` & `ShadowJournal`）**：
-   - `ShadowBypassSession` 不持有 `World`、`CommandControl` 或底座控制器引用，输出 `ShadowStepReport(host_control_modified=False)`。
+   - `ShadowBypassSession` 不持有 `World`、`CommandControl` 或底座控制器引用，输出 `ShadowStepReport(host_control_modified=False)`；记录底座订单与提案时严格校验当前会话的 `match_id`、`match_generation`、`seat`、当前观测帧与存活本席单位及组槽身份，拒收跨席位帧或其他席位单位。
    - `ShadowJournal` 将 5 条日志流严格分离：`observations`、`events`、`base_actual_orders`、`shadow_candidates`（每条强制 `executed_on_host=False`、`execution_stage="shadow_candidate_only"`、`control_authority="base_only"`）、`readback_correlations`，并提供关联检索与 `verify_separation_invariants()` 不变量校验。
-   - `to_dict`/`from_dict` 与 `to_json`/`from_json` 完整保存并恢复当前观测帧 `last_frame` 及全部追踪/事件/相关器/状态机/日志状态，正常读写严格幂等；反序列化不以自封 SHA-256 摘要作为语义可信依据，逐项跨组件核查宿主能力、未派发候选、来源、回执、T0 授权/任务状态、时钟与日志一致性，任何重封伪造或 time/seat/match/lease 错位均失败关闭拒收。
+   - `to_dict`/`from_dict` 与 `to_json`/`from_json` 完整保存并恢复当前观测帧 `last_frame`、显式时钟恢复后待观测下一帧的中间状态 `awaiting_post_recovery_frame` 及全部追踪/事件/相关器/状态机/日志状态，正常读写及 `recover_clock` 后立即保存恢复严格幂等；反序列化不以自封 SHA-256 摘要作为语义可信依据，逐项跨组件核查宿主能力、未派发候选、来源、回执、T0 授权/任务/订单内容、组槽及关联身份、时钟与 `last_frame` 合法性，任何非法删除 `last_frame`、仅改订单目标并重封摘要或 time/seat/match/lease 错位均失败关闭拒收。
 
 ---
 
