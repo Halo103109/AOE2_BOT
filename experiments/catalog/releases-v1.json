@@ -1,0 +1,94 @@
+{
+  "schema": "ab.releases.v1",
+  "checked_on": "2026-12-25",
+  "latest": 188329,
+  "checked_with": [
+    "https://www.ageofempires.com/news/",
+    "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=813780"
+  ],
+  "previews_not_used": [
+    {"date": "2026-12-07", "title": "Age of Empires Franchise 2026 Update: A Look Back, and A Look Forward"}
+  ],
+  "releases": {
+    "188329": {
+      "date": "2026-10-27",
+      "url": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-188329/",
+      "binding": {
+        "sources": "experiments/sim-data/sources.json",
+        "baseline": "experiments/sim-data/verification.json"
+      },
+      "changes": [
+        {"id": "champi-scout-bonus", "kind": "adjusted", "summary": "Champi Scout 对侦察骑兵线和骆驼侦察的额外伤害 +1 改为 +2", "checks": [], "needs": "damage_class_id"},
+        {"id": "elephant-archer-cost", "kind": "adjusted", "summary": "象弓手（含精锐）费用改为 70 食物 80 黄金", "checks": [{"type": "unit", "names": ["Elephant Archer", "Elite Elephant Archer"], "fields": {"cost.food": 70, "cost.gold": 80}}]},
+        {"id": "elephant-archer-hp", "kind": "adjusted", "summary": "象弓手生命 220，精锐 270", "checks": [{"type": "unit", "names": ["Elephant Archer"], "fields": {"hp": 220}}, {"type": "unit", "names": ["Elite Elephant Archer"], "fields": {"hp": 270}}]},
+        {"id": "gaia-snake", "kind": "adjusted", "summary": "蛇攻击 2", "checks": [{"type": "object", "names": ["Snake"], "fields": {"displayed_attack": 2}}]},
+        {"id": "gaia-komodo", "kind": "adjusted", "summary": "科莫多巨蜥攻击 2", "checks": [{"type": "object", "names": ["Komodo Dragon"], "fields": {"displayed_attack": 2}}]},
+        {"id": "gaia-elk", "kind": "adjusted", "summary": "麋鹿对骑兵和骆驼的额外伤害改为 +3 和 +8", "checks": [], "needs": "damage_class_id"},
+        {"id": "gaia-walrus", "kind": "adjusted", "summary": "海象攻击 7、攻击间隔 2.3、食物 400", "checks": [{"type": "object", "names": ["Walrus"], "fields": {"displayed_attack": 7, "reload_s": 2.3}}]},
+        {"id": "bolas-rider-speed", "kind": "adjusted", "summary": "Bolas Rider 移速 1.45，精锐不变", "checks": [{"type": "unit", "names": ["Bolas Rider"], "fields": {"speed": 1.45}}]},
+        {"id": "ungarrison-on-destroy", "kind": "fixed", "summary": "建筑被毁且没有空位时，驻军不再被删除", "checks": [], "needs": "garrison_ejection"},
+        {"id": "converted-blast-shot", "kind": "fixed", "summary": "被招降的范围伤害单位死亡后，在途弹丸仍造成伤害", "checks": [], "needs": "unit_conversion"},
+        {"id": "varangian-fake-attack", "kind": "fixed", "summary": "Gothikon 的 Varangian Guard 不能再靠取消攻击刷金", "checks": [], "needs": "resource_from_combat"},
+        {"id": "castle-foundation-area", "kind": "fixed", "summary": "城堡地基不再被范围伤害单位一击摧毁", "checks": [], "needs": "foundation_damage"},
+        {"id": "danes-destroyed-buildings", "kind": "fixed", "summary": "Danes 摧毁建筑奖励计入被删除的受袭建筑、城墙和城门", "checks": [], "needs": "resource_from_combat"},
+        {"id": "mixed-food-bonus", "kind": "fixed", "summary": "Varangians 与 Portuguese 的食物附带收益不再混算不同食物", "checks": [], "needs": "secondary_gather_income"},
+        {"id": "tupi-refund", "kind": "fixed", "summary": "Tupi 单位阵亡返还费用恢复生效", "checks": [], "needs": "refund_on_death"},
+        {"id": "saxon-infantry-discount", "kind": "adjusted", "summary": "Saxons 步兵折扣的内部数值微调，公告没有给出数值", "checks": [], "needs": "official_value"},
+        {"id": "sn-disable-transport", "kind": "added", "summary": "新增策略号 sn-disable-attack-group-transporting", "checks": [], "needs": "script_host"},
+        {"id": "xs-net-data", "kind": "added", "summary": "新增 XS 跨玩家同步函数", "checks": [], "needs": "script_host"}
+      ]
+    },
+    "185872": {
+      "date": "2026-09-22",
+      "url": "https://www.ageofempires.com/news/age-of-empires-ii-definitive-edition-update-185872/",
+      "binding": null,
+      "changes": [
+        {"id": "mounted-crossbowman", "kind": "added", "summary": "新增 Mounted Crossbowman 线", "checks": [{"type": "unit", "names": ["Mounted Crossbowman"], "fields": {}}, {"type": "unit", "names": ["Heavy Mounted Crossbowman"], "fields": {}}]},
+        {"id": "cranequins", "kind": "added", "summary": "新增科技 Cranequins：Mounted Crossbowman 射程 +1，对步兵 +2", "checks": [{"type": "tech", "names": ["Cranequins"], "fields": {}}], "needs": "damage_class_id"},
+        {"id": "varangian-guard", "kind": "added", "summary": "新增 Varangian Guard，战斗时产生黄金", "checks": [{"type": "unit", "names": ["Varangian Guard"], "fields": {}}, {"type": "unit", "names": ["Elite Varangian Guard"], "fields": {}}], "needs": "resource_from_combat"},
+        {"id": "longship-rename", "kind": "renamed", "summary": "Longboat 改名为 Longship", "checks": [{"type": "unit", "names": ["Longship"], "fields": {}}, {"type": "removed", "names": ["Longboat"]}]},
+        {"id": "new-civilizations", "kind": "added", "summary": "新增 Danes、Saxons、Varangians 三个文明", "checks": [{"type": "civilization", "names": ["Danes"]}, {"type": "civilization", "names": ["Saxons"]}, {"type": "civilization", "names": ["Varangians"]}]},
+        {"id": "militia-shock-bonus", "kind": "adjusted", "summary": "民兵线对冲击步兵的额外伤害提高", "checks": [], "needs": "damage_class_id"},
+        {"id": "eagle-scout-time", "kind": "adjusted", "summary": "Eagle Scout 训练 46 秒", "checks": [{"type": "unit", "names": ["Eagle Scout"], "fields": {"time_s": 46}}]},
+        {"id": "ram-sight", "kind": "adjusted", "summary": "冲车线视野 5", "checks": [{"type": "unit", "names": ["Battering Ram", "Capped Ram", "Siege Ram"], "fields": {"los": 5}}]},
+        {"id": "armored-elephant-sight", "kind": "adjusted", "summary": "Armored Elephant 视野 6", "checks": [{"type": "unit", "names": ["Armored Elephant"], "fields": {"los": 6}}]},
+        {"id": "siege-tower-sight", "kind": "adjusted", "summary": "Siege Tower 视野 6", "checks": [{"type": "unit", "names": ["Siege Tower"], "fields": {"los": 6}}]},
+        {"id": "onager", "kind": "adjusted", "summary": "Onager 攻击 55，远程护甲 8", "checks": [{"type": "unit", "names": ["Onager"], "fields": {"displayed_attack": 55, "armors.3": 8}}]},
+        {"id": "demolition-upgrade", "kind": "adjusted", "summary": "Demolition Ship 升级 25 木 75 金，20 秒", "checks": [{"type": "tech", "names": ["Demolition Ship"], "fields": {"cost.wood": 25, "cost.gold": 75, "time_s": 20}}]},
+        {"id": "hulk", "kind": "adjusted", "summary": "Hulk 线近战护甲 3/4，生命 85/110", "checks": [{"type": "unit", "names": ["Hulk"], "fields": {"armors.4": 3, "hp": 85}}, {"type": "unit", "names": ["War Hulk"], "fields": {"armors.4": 4, "hp": 110}}]},
+        {"id": "lou-chuan-bonus", "kind": "adjusted", "summary": "Lou Chuan 对建筑额外伤害 +180", "checks": [], "needs": "damage_class_id"},
+        {"id": "fire-galley-bonus", "kind": "adjusted", "summary": "Fire Galley 对建筑额外伤害 0", "checks": [], "needs": "damage_class_id"},
+        {"id": "fortified-church-time", "kind": "adjusted", "summary": "Fortified Church 建造 50 秒", "checks": [{"type": "unit", "names": ["Fortified Church"], "fields": {"time_s": 50}}]},
+        {"id": "access-armenians", "kind": "adjusted", "summary": "Armenians 获得 Treadmill Crane", "checks": [{"type": "access", "civ": "Armenians", "present": true, "names": ["Treadmill Crane"]}]},
+        {"id": "bengalis", "kind": "adjusted", "summary": "Ratha 训练 24 秒，失去 Treadmill Crane", "checks": [{"type": "unit", "names": ["Ratha"], "fields": {"time_s": 24}}, {"type": "access", "civ": "Bengalis", "present": false, "names": ["Treadmill Crane"]}]},
+        {"id": "bohemians", "kind": "adjusted", "summary": "Hussite Wagon 110 木 80 金，兵种和科技调整", "checks": [{"type": "unit", "names": ["Hussite Wagon", "Elite Hussite Wagon"], "fields": {"cost.wood": 110, "cost.gold": 80}}, {"type": "access", "civ": "Bohemians", "present": true, "names": ["Mounted Crossbowman"]}, {"type": "access", "civ": "Bohemians", "present": false, "names": ["Treadmill Crane"]}], "needs": "unique_technology_value"},
+        {"id": "britons", "kind": "adjusted", "summary": "Britons 换用 Mounted Crossbowman 线", "checks": [{"type": "access", "civ": "Britons", "present": true, "names": ["Mounted Crossbowman", "Heavy Mounted Crossbowman", "Cranequins"]}, {"type": "access", "civ": "Britons", "present": false, "names": ["Cavalry Archer", "Heavy Cavalry Archer"]}]},
+        {"id": "burgundians", "kind": "adjusted", "summary": "Flemish Militia 35 食 25 金，换用 Mounted Crossbowman", "checks": [{"type": "unit", "names": ["Flemish Militia"], "fields": {"cost.food": 35, "cost.gold": 25}}, {"type": "access", "civ": "Burgundians", "present": true, "names": ["Mounted Crossbowman"]}, {"type": "access", "civ": "Burgundians", "present": false, "names": ["Cavalry Archer"]}]},
+        {"id": "byzantines", "kind": "adjusted", "summary": "获得 Varangian Guard。Cataphract 对步兵加伤和 Logistica 调整", "checks": [{"type": "access", "civ": "Byzantines", "present": true, "names": ["Varangian Guard", "Elite Varangian Guard"]}], "needs": "damage_class_id"},
+        {"id": "celts", "kind": "adjusted", "summary": "Celts 换用 Mounted Crossbowman 线，失去 Treadmill Crane", "checks": [{"type": "access", "civ": "Celts", "present": true, "names": ["Mounted Crossbowman", "Heavy Mounted Crossbowman"]}, {"type": "access", "civ": "Celts", "present": false, "names": ["Cavalry Archer", "Heavy Cavalry Archer", "Treadmill Crane"]}]},
+        {"id": "chinese", "kind": "adjusted", "summary": "Chinese 失去 Heavy Cavalry Archer", "checks": [{"type": "access", "civ": "Chinese", "present": false, "names": ["Heavy Cavalry Archer"]}]},
+        {"id": "franks", "kind": "replaced", "summary": "Throwing Axeman 射程 5/6。Bearded Axe 由 Ordonnance Companies 取代，400 食 250 金 40 秒", "checks": [{"type": "unit", "names": ["Throwing Axeman"], "fields": {"range": 5}}, {"type": "unit", "names": ["Elite Throwing Axeman"], "fields": {"range": 6}}, {"type": "tech", "names": ["Ordonnance Companies"], "fields": {"cost.food": 400, "cost.gold": 250, "time_s": 40}}, {"type": "removed", "names": ["Bearded Axe"]}, {"type": "access", "civ": "Franks", "present": true, "names": ["Mounted Crossbowman", "Heavy Mounted Crossbowman", "Cranequins", "Treadmill Crane"]}, {"type": "access", "civ": "Franks", "present": false, "names": ["Cavalry Archer", "Heavy Cavalry Archer"]}]},
+        {"id": "goths", "kind": "adjusted", "summary": "Goths 获得 Treadmill Crane", "checks": [{"type": "access", "civ": "Goths", "present": true, "names": ["Treadmill Crane"]}]},
+        {"id": "gurjaras-dock", "kind": "removed", "summary": "Gurjaras 失去码头驻军 +5 加成", "checks": [], "needs": "civilization_bonus_value"},
+        {"id": "huns-atheism", "kind": "adjusted", "summary": "Atheism 只影响敌对和中立玩家，可叠加", "checks": [], "needs": "victory_timer_scope"},
+        {"id": "italians", "kind": "adjusted", "summary": "Italians 换用 Mounted Crossbowman", "checks": [{"type": "access", "civ": "Italians", "present": true, "names": ["Mounted Crossbowman"]}, {"type": "access", "civ": "Italians", "present": false, "names": ["Cavalry Archer"]}]},
+        {"id": "grenadier-cost", "kind": "adjusted", "summary": "Grenadier 55 食 50 金", "checks": [{"type": "unit", "names": ["Grenadier"], "fields": {"cost.food": 55, "cost.gold": 50}}]},
+        {"id": "koreans", "kind": "adjusted", "summary": "Turtle Ship 生命 260，失去 Gambesons", "checks": [{"type": "unit", "names": ["Turtle Ship"], "fields": {"hp": 260}}, {"type": "access", "civ": "Koreans", "present": false, "names": ["Gambesons"]}]},
+        {"id": "magyar-huszar-time", "kind": "adjusted", "summary": "Magyar Huszar 训练 18 秒", "checks": [{"type": "unit", "names": ["Magyar Huszar"], "fields": {"time_s": 18}}]},
+        {"id": "bolas-rider-cost", "kind": "adjusted", "summary": "Bolas Rider 50 木 55 金", "checks": [{"type": "unit", "names": ["Bolas Rider", "Elite Bolas Rider"], "fields": {"cost.wood": 50, "cost.gold": 55}}]},
+        {"id": "temple-guard-attack", "kind": "adjusted", "summary": "Temple Guard 攻击 11", "checks": [{"type": "unit", "names": ["Temple Guard"], "fields": {"displayed_attack": 11}}]},
+        {"id": "poles", "kind": "adjusted", "summary": "Poles 换用 Mounted Crossbowman 线", "checks": [{"type": "access", "civ": "Poles", "present": true, "names": ["Mounted Crossbowman", "Heavy Mounted Crossbowman"]}, {"type": "access", "civ": "Poles", "present": false, "names": ["Cavalry Archer", "Heavy Cavalry Archer"]}]},
+        {"id": "portuguese", "kind": "adjusted", "summary": "Organ Gun 训练 28 秒，失去 Redemption，换用 Mounted Crossbowman", "checks": [{"type": "unit", "names": ["Organ Gun"], "fields": {"time_s": 28}}, {"type": "access", "civ": "Portuguese", "present": true, "names": ["Mounted Crossbowman"]}, {"type": "access", "civ": "Portuguese", "present": false, "names": ["Cavalry Archer", "Redemption"]}]},
+        {"id": "saracens", "kind": "adjusted", "summary": "Saracens 失去 Treadmill Crane", "checks": [{"type": "access", "civ": "Saracens", "present": false, "names": ["Treadmill Crane"]}]},
+        {"id": "shu", "kind": "adjusted", "summary": "War Chariot 75 食 90 金，训练 32 秒，获得 Treadmill Crane", "checks": [{"type": "unit", "names": ["War Chariot"], "fields": {"cost.food": 75, "cost.gold": 90, "time_s": 32}}, {"type": "access", "civ": "Shu", "present": true, "names": ["Treadmill Crane"]}]},
+        {"id": "sicilians", "kind": "adjusted", "summary": "Sicilians 换用 Mounted Crossbowman 线", "checks": [{"type": "access", "civ": "Sicilians", "present": true, "names": ["Mounted Crossbowman", "Heavy Mounted Crossbowman", "Cranequins"]}, {"type": "access", "civ": "Sicilians", "present": false, "names": ["Cavalry Archer"]}]},
+        {"id": "spanish", "kind": "adjusted", "summary": "Conquistador 75 食 60 金，训练 26 秒。Missionary 30 食 100 金。换用 Mounted Crossbowman 线", "checks": [{"type": "unit", "names": ["Conquistador", "Elite Conquistador"], "fields": {"cost.food": 75, "cost.gold": 60}}, {"type": "unit", "names": ["Conquistador"], "fields": {"time_s": 26}}, {"type": "unit", "names": ["Missionary"], "fields": {"cost.food": 30, "cost.gold": 100}}, {"type": "access", "civ": "Spanish", "present": true, "names": ["Mounted Crossbowman", "Heavy Mounted Crossbowman"]}, {"type": "access", "civ": "Spanish", "present": false, "names": ["Cavalry Archer", "Heavy Cavalry Archer"]}]},
+        {"id": "teutons", "kind": "adjusted", "summary": "Elite Teutonic Knight 近战护甲 8，护甲加成改为步兵和骑乘单位", "checks": [{"type": "unit", "names": ["Elite Teutonic Knight"], "fields": {"armors.4": 8}}, {"type": "access", "civ": "Teutons", "present": true, "names": ["Mounted Crossbowman", "Heavy Mounted Crossbowman"]}, {"type": "access", "civ": "Teutons", "present": false, "names": ["Cavalry Archer"]}], "needs": "civilization_bonus_value"},
+        {"id": "blackwood-archer-cost", "kind": "adjusted", "summary": "Blackwood Archer 40 木 45 金", "checks": [{"type": "unit", "names": ["Blackwood Archer", "Elite Blackwood Archer"], "fields": {"cost.wood": 40, "cost.gold": 45}}]},
+        {"id": "vietnamese", "kind": "adjusted", "summary": "Rattan Archer 生命 35/40，精锐升级 800 食 750 金，获得 Masonry，生命加成范围改变", "checks": [{"type": "unit", "names": ["Rattan Archer"], "fields": {"hp": 35}}, {"type": "unit", "names": ["Elite Rattan Archer"], "fields": {"hp": 40}}, {"type": "tech", "names": ["Elite Rattan Archer"], "fields": {"cost.food": 800, "cost.gold": 750}}, {"type": "access", "civ": "Vietnamese", "present": true, "names": ["Masonry"]}], "needs": "civilization_bonus_value"},
+        {"id": "vikings", "kind": "adjusted", "summary": "Vikings 获得 Varangian Guard、Mounted Crossbowman 和 Catapult Galleon，失去 Gambesons、Cavalry Archer 和 Cannon Galleon。Chieftains 收益条件缩小", "checks": [{"type": "access", "civ": "Vikings", "present": true, "names": ["Varangian Guard", "Mounted Crossbowman", "Catapult Galleon"]}, {"type": "access", "civ": "Vikings", "present": false, "names": ["Gambesons", "Cavalry Archer", "Cannon Galleon", "Elite Cannon Galleon"]}], "needs": "resource_from_combat"},
+        {"id": "xianbei-raider-cost", "kind": "adjusted", "summary": "Xianbei Raider 65 木 35 金", "checks": [{"type": "unit", "names": ["Xianbei Raider"], "fields": {"cost.wood": 65, "cost.gold": 35}}]}
+      ]
+    }
+  }
+}

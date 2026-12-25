@@ -1,6 +1,6 @@
 # 在 AOE2 Sim Studio 里使用本机转换档
 
-[模拟器的启动和操作说明](https://github.com/Halo103109/AOE2_sim/blob/main/docs/studio.md) · [联合档合并依据](host-battle.md) · [本地转换来源](sim-data.md)
+[模拟器的启动和操作说明](https://github.com/Halo103109/AOE2_sim/blob/main/docs/studio.md) · [联合档合并依据](host-battle.md) · [本地转换来源](sim-data.md) · [全量覆盖核对](conversion-coverage.md)
 
 实用入口在独立模拟器仓库的 `Studio.cmd`。在当前机器完成一次导出后，模拟器只读取自己的 `data/profiles/`。不需要同时启动 Bot 仓库、游戏、Steam 或训练服务。
 

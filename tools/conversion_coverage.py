@@ -1,0 +1,602 @@
+"""Account for every object, technology, civilization and effect of one build, row by row.
+
+``public`` derives the known denominators from the published counts, without game data.
+``report`` audits local files, ``local`` runs the whole chain on an authorised installation.
+A converted name never counts as correct behaviour: ``native_verified`` needs a measurement.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+
+from sim import Rules
+from tools import conversion_release as release
+from tools import sim_catalog as catalog
+from tools import sim_catalog_effects as fx
+from tools import sim_data as data
+from tools import sim_mechanism_audit as mechanisms
+from tools import sim_profile as base
+from tools.conversion_ledger import Ledger, reached
+from tools.sim_catalog import require
+from tools.sim_work import SOURCES
+
+SCHEMA, SUMMARY = "ab.conversion.coverage.v1", "ab.conversion.summary.v1"
+RECORDS = data.ROOT / "experiments/catalog"
+# fields_exact: every compared value equals the source and no gap is known. Never "verified".
+STATUSES = ("fields_exact", "approximate", "unconverted", "input_missing", "not_applicable")
+SCOPES = ("regular", "undetermined", "outside")
+KINDS = ("unit", "ship", "building", "unlisted_object", "technology", "civilization_bonus", "hidden_technology",
+         "civilization", "team_bonus", "resource_node", "worker_role", "drop_site")
+# Mechanisms that no source field settles, and the one that the rules format cannot hold.
+MECHANISM_OWNERS = {"team_effects": "simulator", **dict.fromkeys(
+    ("attack_delay", "projectile_flight", "burst_timing", "continuous_fire", "garrison_fire"), "measurement")}
+# Who has to act before a reason can disappear. An unlisted reason is refused, not dropped.
+OWNERS = {
+    "converter": {
+        "area damage", "projectile hitting multiple targets", "continuous fire", "rectangular footprint",
+        "conditional_unlock_or_alternate_site", "construction head or stacked object", "unresolved base range",
+        "unsupported_producer", "special mechanics or unreviewed form", "canonical_form", "not_in_index",
+        "effect_not_exported", "effect_value_differs", "upgrade_not_exported", "unlock_not_exported",
+        "disable_not_exported", "prerequisite_not_exported", "age_gate_from_reviewed_list",
+        "farm_supply_not_exported", "ranks_merged_into_one_type", "alias_form_only",
+        "projectile_technology_not_exported", "worker_role_change", "worker_role_unmapped", "work_rate",
+        "research_not_exported", "civilization_not_exported", "visible_but_disabled", "enabled_but_not_visible",
+        "alias_differs", "age_form_as_differences", "research_cost_set", "research_time_set",
+        "target_unconverted", "research_unconverted", "negative_or_large_change", "no_harvest_source",
+        "site_unconverted", "other_production_sites", "unlisted_regular_object", "form_of_a_regular_object"},
+    "simulator": {
+        "healing, conversion or relic interaction", "packing or alternate attack mode", "self-destruct",
+        "armor bypass or armor modification", "nonstandard resource cost", "team_scope_not_supported",
+        "damage_class_change", "negative_or_scaled_damage_class", "flat_cost_change", "starting_resource",
+        "spawned_unit", "modified_technology"},
+    "measurement": {"multiple or unresolved projectiles", "supply_set_by_map_profile",
+                    "rate_needs_player_multiplier"},
+    "input": {"mechanisms_not_audited", "target_outside_cache", "prerequisite_count_unresolved",
+              "hidden_without_prerequisite", "prerequisite_path_unresolved", "researchable_but_not_in_tree"},
+}
+PREFIXES = {"field_": "converter", "note_": "converter", "attribute_": "simulator",
+            "set_attribute_": "simulator", "player_resource_": "simulator", "worker_attribute_": "simulator",
+            "unsupported_operation_": "simulator"}
+INFORMATIVE = {"no_effect_on_converted_types", "no_effect_commands", "other_era_or_reserved_civilization", "empty_slot",
+               "disabled_in_every_tree", "projectile_or_effect_object", "decoration_or_terrain_object",
+               "no_regular_path_found"}
+# DAT object types: eye candy, trees, flags, corpses, birds and projectiles are never trained.
+DECORATION, PROJECTILE = {10, 15, 20, 25, 30, 40, 90}, {60}
+
+
+def owner(reason):
+    for who, reasons in OWNERS.items():
+        if reason in reasons:
+            return who
+    if reason.startswith("mechanism_"):
+        return next((who for name, who in MECHANISM_OWNERS.items() if name in reason), "converter")
+    found = [who for prefix, who in PREFIXES.items() if reason.startswith(prefix)]
+    require(found or reason in INFORMATIVE, f"reason without an owner: {reason}")
+    return found[0] if found else None
+
+
+def row(kind, uid, name, scope, status, reasons=(), **extra):
+    reasons = sorted(set(reasons))
+    require(kind in KINDS and scope in SCOPES and status in STATUSES, "invalid coverage row")
+    require(reasons or status == "fields_exact", f"{kind} {uid} is {status} without a reason")
+    for reason in reasons:
+        owner(reason)
+    return dict(kind=kind, id=uid, name=name, scope=scope, status=status, reasons=reasons, **extra)
+
+
+# Objects
+
+def compare_type(spec, unit, units, forms):
+    """Names of the exported fields that differ from this source record."""
+    paid = units[str(unit["head_id"])] if unit["head_id"] >= 0 else unit
+    price = tuple(paid["cost"][k] for k in ("food", "wood", "gold", "stone"))
+    building = unit["kind"] == "building"
+    expected = dict(hp=unit["hp"], speed=unit["speed"], sight=unit["los"], age=unit["age"], cost=price,
+                    seconds=paid["time_s"], pop=unit["population"],
+                    attacks={int(k): v for k, v in unit["attacks"].items()},
+                    armors={int(k): v for k, v in unit["armors"].items()})
+    if building:
+        expected.update(footprint=2 * unit["collision"][0], housing=unit["population_space"])
+        if unit["attacks"]:
+            expected["garrison"] = unit["garrison"]
+    else:
+        expected.update(radius=unit["collision"][0], producer=forms.get(unit["producer_id"], ""))
+    if spec.gathers:
+        expected["capacity"] = unit["capacity"]
+    if unit["attacks"]:
+        expected.update(reach=unit["range"], minimum=unit["min_range"], reload=unit["reload_s"],
+                        accuracy=unit["accuracy"] / 100, shots=unit["projectiles"])
+        if unit["attack_delay_s"] is not None:
+            expected["windup"] = unit["attack_delay_s"]
+        if unit["projectile_id"] >= 0:
+            expected["projectile"] = unit["projectile_speed"]
+
+    def same(a, b):
+        if type(a) in (int, float) and type(b) in (int, float):
+            return abs(a - b) < 1e-5
+        return a == b
+
+    actual = {k: dict(v) if k in ("attacks", "armors") else tuple(v) if k == "cost" else v
+              for k, v in ((k, getattr(spec, k)) for k in expected)}
+    return sorted(k for k in expected if not same(actual[k], expected[k]))
+
+
+def _mechanism_reasons(audit, uid):
+    if audit is None:
+        return ["mechanisms_not_audited"], []
+    found = audit["forms"][str(uid)]["mechanisms"]
+    gaps = [f"mechanism_{name}_{item['status']}" for name, item in found.items() if item["status"] in mechanisms.GAPS]
+    return gaps, sorted(name for name, item in found.items() if item["status"] == "unknown")
+
+
+def object_rows(cache, rules, lookup, audit, visible):
+    units, forms = cache["units"], {int(k[2:]): n for k, n in lookup["unit_keys"].items()}
+    own = {r["id"]: n for n, r in lookup["types"].items()}
+    aged = {v: int(k) for k, u in units.items() for v in u.get("age_variants", {}).values()}
+    for key, unit in units.items():
+        uid, reasons, extra = int(key), [], {}
+        name = forms.get(uid)
+        civs = sorted(visible["units"].get(uid, ()))
+        if name is None:
+            known = lookup["excluded_units"].get(key)
+            reasons = [*base.exclusions(unit), *([known] if known else ["not_in_index"])]
+            yield row(unit["kind"], uid, unit["name"], "regular", "unconverted", reasons, key=None,
+                      link=None, civs=civs, form_of=aged.get(uid, unit.get("other_form_of")))
+            continue
+        spec = rules.types[name]
+        link = "own" if uid in own else "age_form" if uid in aged else "alias"
+        if link == "age_form":
+            reasons.append("age_form_as_differences")
+        else:
+            differs = compare_type(spec, unit, units, forms)
+            reasons += [f"field_{f}" for f in differs] if link == "own" else ["alias_differs"] if differs else []
+            extra["differs"] = differs
+        gaps, unknown = _mechanism_reasons(audit if audit and key in audit["forms"] else None, uid)
+        if audit and audit["forms"].get(key, {}).get("key") != name:
+            gaps, unknown = ["mechanisms_not_audited"], []  # added after the audited profile
+        reasons += gaps
+        reasons += [f"note_{n}" for n in lookup["types"][name].get("notes", ())] if link == "own" else []
+        if len(unit["train_locations"]) > 1 and unit["kind"] != "building":
+            reasons.append("other_production_sites")
+        yield row(unit["kind"], uid, unit["name"], "regular", "approximate" if reasons else "fields_exact", reasons,
+                  key=name, link=link, civs=civs, open_questions=unknown,
+                  form_of=aged.get(uid, unit.get("other_form_of")), **extra)
+
+
+def unlisted_rows(cache, objects, live):
+    """Objects outside the tech trees. Regular only with a start flag plus site, or an effect."""
+    units, economy = cache["units"], cache["economy"]
+    made, listed = set(), {int(k) for k in units}
+    for tid in live["all"]:
+        for op, a, b, *_ in fx.commands(cache, tid):
+            made |= {a} if op == 7 or op == 2 and b == 1 else {b} if op == 3 else set()
+    for civ in cache["civs"].values():
+        for field in ("tree_effect_id", "team_effect_id"):
+            for op, a, b, *_ in cache["effects"].get(str(civ[field]), ()):
+                made |= {a} if op == 7 or op == 2 and b == 1 else {b} if op == 3 else set()
+    regular = {uid for uid, o in ((int(k), o) for k, o in objects["objects"].items())
+               if uid in made or o["start_civs"] and set(o["sites"]) & listed}
+    linked = {v for k, o in objects["objects"].items() if int(k) in listed | regular for v in o["links"].values()}
+    for key, item in objects["objects"].items():
+        uid = int(key)
+        if key in units or key in economy["nodes"] or key in economy["workers"]:
+            continue
+        extra = dict(key=None, dat_type=item["type"], hidden=item["hidden"])
+        if item["type"] in PROJECTILE:
+            scope, status, reason = "outside", "not_applicable", "projectile_or_effect_object"
+        elif item["type"] in DECORATION:
+            scope, status, reason = "outside", "not_applicable", "decoration_or_terrain_object"
+        elif uid in regular:
+            scope, status, reason = "regular", "unconverted", "unlisted_regular_object"
+        elif uid in linked:
+            scope, status, reason = "regular", "unconverted", "form_of_a_regular_object"
+        else:  # campaign, editor, hero and leftover records
+            scope, status, reason = "outside", "not_applicable", "no_regular_path_found"
+        yield row("unlisted_object", uid, item["name"], scope, status, [reason], **extra)
+
+
+# Technologies and bonuses
+
+def _verdict(judged):
+    """Fold command verdicts into a status. Nothing applicable is reported as such."""
+    flags = Counter(flag for flag, _ in judged)
+    reasons = {r for _, found in judged for r in found}
+    if not flags["carried"] + flags["partial"] + flags["gap"]:
+        return "moot", reasons, dict(flags)
+    if not flags["gap"] + flags["partial"]:
+        return "carried", reasons, dict(flags)
+    return ("partial" if flags["carried"] + flags["partial"] else "gap"), reasons, dict(flags)
+
+
+def compare_research(tech, record, lookup, techs):
+    """Differences of an exported research, with prerequisites. Age gates come from a reviewed list."""
+    price = tuple(record["cost"][k] for k in ("food", "wood", "gold", "stone"))
+    pairs = dict(cost=(tuple(tech.cost), price), seconds=(tech.seconds, record["time_s"]),
+                 age=(tech.age, record["age"]),
+                 producer=(tech.producer, lookup["unit_keys"].get(f"id{record['producer_id']}")))
+    found = [f"field_{k}" for k, (a, b) in pairs.items() if a != b]
+    if tech.new_age:
+        return [*found, "age_gate_from_reviewed_list"]
+    needed = [r for r in record["required"] if r not in catalog.AGE_TECHS and r != 104]
+    if ({techs.get(r) for r in needed} != set(tech.requires) or record["required_count"] != len(record["required"])
+            or any(catalog.AGE_TECHS[r] > tech.age for r in record["required"] if r in catalog.AGE_TECHS)):
+        found.append("prerequisite_not_exported")
+    return found
+
+
+def _outside_tree(tech, civs, off, commands):
+    """(scope, status, reason) of a record that no civilization reaches."""
+    if tech["civ_id"] != -1 and tech["civ_id"] not in civs:
+        return "outside", "not_applicable", "other_era_or_reserved_civilization"
+    placed = tech["producer_id"] not in (None, -1)
+    if not commands and not placed and not tech["required"]:
+        return "outside", "not_applicable", "empty_slot"
+    if tech["id"] in off:
+        return "outside", "not_applicable", "disabled_in_every_tree"
+    if tech["required_count"] > len(tech["required"]):
+        reason = "prerequisite_count_unresolved"
+    elif placed:
+        reason = "researchable_but_not_in_tree"
+    else:
+        reason = "prerequisite_path_unresolved" if tech["required"] else "hidden_without_prerequisite"
+    return "undetermined", "input_missing", reason
+
+
+def technology_rows(cache, ledger, lookup, visible, live):
+    civs = {c["id"]: c["tree"].lower() for c in cache["civs"].values()}
+    off = set.intersection(*({int(c[4]) for c in cache["effects"].get(str(v["tree_effect_id"]), ()) if c[0] == 102}
+                             for v in cache["civs"].values()))
+    # All automatic bonuses that feed one container of one civilization.
+    feeds = defaultdict(list)
+    for tech in cache["techs"].values():
+        if stage := _stage(tech, civs):
+            feeds[tech["civ_id"], stage].append(tech["id"])
+    for key, tech in cache["techs"].items():
+        tid, commands = int(key), fx.commands(cache, int(key))
+        name, users = ledger.techs.get(tid), sorted(live["by_tech"].get(tid, ()))
+        common = dict(key=name, civs=users, commands=len(commands))
+        placed = tech["producer_id"] not in (None, -1)
+        if not users and name is None:
+            scope, status, reason = _outside_tree(tech, civs, off, commands)
+            yield row("technology" if placed else "hidden_technology", tid, tech["name"], scope, status, [reason],
+                      **common)
+            continue
+        if stage := _stage(tech, civs):
+            civ = civs[tech["civ_id"]]
+            others = [w for t in feeds[tech["civ_id"], stage] if t != tid
+                      for w in ledger.wanted(fx.commands(cache, t))]
+            if stage == "start":
+                tree = cache["civs"][str(tech["civ_id"])]["tree_effect_id"]
+                others += ledger.wanted(cache["effects"].get(str(tree), ()))
+            judged = ledger.judge(commands, tid=tid, civ=civ, stage=None if stage == "start" else stage, siblings=others)
+            kind = "civilization_bonus"
+        else:
+            judged = ledger.judge(commands, tid=tid)
+            kind = "technology" if placed or tid in visible["techs"] else "hidden_technology"
+        folded, reasons, flags = _verdict(judged)
+        common["verdicts"] = flags
+        if name is not None:
+            reasons |= set(compare_research(ledger.rules.techs[name], tech, lookup, ledger.techs))
+            status = "approximate" if reasons else "fields_exact"
+        elif placed:
+            status, reasons = "unconverted", reasons | {"research_not_exported"}
+        elif folded == "moot":
+            status = "not_applicable"
+            reasons = {"no_effect_on_converted_types" if commands else "no_effect_commands"}
+        else:
+            status = {"carried": "fields_exact", "partial": "approximate", "gap": "unconverted"}[folded]
+        yield row(kind, tid, tech["name"], "regular", status, reasons, **common)
+
+
+def _stage(tech, civs):
+    """The container of an automatic civilization record: "start", an age key, or None."""
+    if tech["civ_id"] not in civs or tech["producer_id"] not in (None, -1):
+        return None
+    if not tech["required"] and not tech["required_count"]:
+        return "start"
+    if len(tech["required"]) == tech["required_count"] == 1 and tech["required"][0] in release.STAGES:
+        return release.STAGES[tech["required"][0]] or "start"
+    return "unsupported_condition"
+
+
+def civilization_rows(cache, ledger, lookup):
+    rules, aliases = ledger.rules, defaultdict(set)
+    aged = {v for u in cache["units"].values() for v in u.get("age_variants", {}).values()}
+    for uid, name in ledger.forms.items():
+        if uid not in aged:
+            aliases[name].add(uid)
+    upgrades = {n for n, t in rules.techs.items() if t.upgrades}
+    civs = {c["id"]: c["tree"].lower() for c in cache["civs"].values()}
+    for key, civ in cache["civs"].items():
+        name, faction = civs[civ["id"]], rules.civilizations.get(civs[civ["id"]])
+        tree = cache["effects"].get(str(civ["tree_effect_id"]), ())
+        team = cache["effects"].get(str(civ["team_effect_id"]), ())
+        if faction is None:
+            yield row("civilization", civ["id"], civ["name"], "regular", "unconverted",
+                      ["civilization_not_exported"], key=None)
+        else:
+            entries = {k: {e["id"] for e in civ["entries"] if (e["kind"] == "tech") == (k == "tech")}
+                       for k in ("tech", "unit")}
+            shown = {n for n, ids in aliases.items() if ids & entries["unit"]}
+            shown |= {ledger.techs[t] for t in entries["tech"] if t in ledger.techs}
+            present = (rules.types.keys() | rules.techs.keys()) - set(faction.disabled) - upgrades
+            hidden, extra = sorted(shown - present - upgrades), sorted(present - shown)
+            others = [w for t in cache["techs"].values() if _stage(t, civs) == "start" and t["civ_id"] == civ["id"]
+                      for w in ledger.wanted(fx.commands(cache, t["id"]))]
+            _, reasons, flags = _verdict(ledger.judge(tree, civ=name, siblings=others))
+            reasons |= ({"visible_but_disabled"} if hidden else set()) | ({"enabled_but_not_visible"} if extra else set())
+            yield row("civilization", civ["id"], civ["name"], "regular", "approximate" if reasons else "fields_exact",
+                      reasons, key=name, commands=len(tree), verdicts=flags, hidden=hidden, extra=extra)
+        flags = Counter(flag for flag, _ in ledger.judge(team, civ=name)) if faction else Counter()
+        if team and (faction is None or flags["moot"] < len(team)):
+            # The rules document has no team container, so nothing can be carried.
+            yield row("team_bonus", civ["id"], civ["name"], "regular", "unconverted", ["team_scope_not_supported"],
+                      key=None, commands=len(team))
+        else:
+            yield row("team_bonus", civ["id"], civ["name"], "regular", "not_applicable",
+                      ["no_effect_on_converted_types"], key=None, commands=len(team))
+
+
+def economy_rows(cache, ledger, objects):
+    economy, forms = cache["economy"], ledger.forms
+    for key, node in economy["nodes"].items():
+        found = sorted(s for s, kinds in SOURCES.items() for _, cls, uid, _ in kinds.values()
+                       if uid == node["id"] or uid == -1 and cls == node["class_id"])
+        held = [s for s in found if s in ledger.harvest]
+        yield row("resource_node", node["id"], node["name"], "regular", "approximate" if held else "unconverted",
+                  ["supply_set_by_map_profile" if held else "no_harvest_source"], key=held[0] if held else None)
+    for key, worker in economy["workers"].items():
+        held = [s for s, _ in ledger.roles.get(int(key), ()) if s in ledger.harvest]
+        yield row("worker_role", worker["id"], worker["role"], "regular", "approximate" if held else "unconverted",
+                  ["rate_needs_player_multiplier" if held else "worker_role_unmapped"], key=held[0] if held else None)
+    for key, drops in economy["drops"].items():
+        name = forms.get(int(key))
+        held = name is not None and bool(ledger.rules.types[name].accepts)
+        yield row("drop_site", int(key), name or f"id{key}", "regular", "approximate" if held else "unconverted",
+                  ["supply_set_by_map_profile" if held else "site_unconverted"], key=name, rules=len(drops))
+
+
+# Mapping integrity
+
+def integrity(cache, rules, lookup):
+    """Duplicates, wrong merges and dangling references. ``errors`` must be empty."""
+    units, techs = cache["units"], cache["techs"]
+    forms = {int(k[2:]): n for k, n in lookup["unit_keys"].items()}
+    own = defaultdict(list)
+    for name, entry in lookup["types"].items():
+        own[entry["id"]].append(name)
+    owners = {names[0]: uid for uid, names in own.items()}
+    aged = {v: int(k) for k, u in units.items() for v in u.get("age_variants", {}).values()}
+    errors = dict(
+        one_form_in_several_types=sorted(uid for uid, names in own.items() if len(names) > 1),
+        type_without_source=sorted(rules.types.keys() ^ lookup["types"].keys()),
+        technology_without_source=sorted(rules.techs.keys() ^ lookup["techs"].keys()),
+        alias_to_missing_type=sorted(k for k, n in forms.items() if n not in rules.types),
+        alias_of_missing_object=sorted(k for k in forms if str(k) not in units),
+        source_missing_in_cache=sorted([n for n, e in lookup["types"].items() if str(e["id"]) not in units]
+                                       + [n for n, e in lookup["techs"].items() if str(e["id"]) not in techs]),
+        technology_bound_twice=sorted(i for i, n in Counter(e["id"] for e in lookup["techs"].values()).items() if n > 1),
+        age_form_in_another_type=sorted(k for k, b in aged.items()
+                                        if k in forms and forms.get(b) not in (None, forms[k])),
+        missing_effect_record=sorted(int(k) for k, t in techs.items()
+                                     if t["effect_id"] != -1 and str(t["effect_id"]) not in cache["effects"]),
+        missing_prerequisite=sorted(int(k) for k, t in techs.items() if any(str(r) not in techs for r in t["required"])))
+    aliases = {k: n for k, n in forms.items() if n in owners and owners[n] != k and k not in aged and str(k) in units}
+    edges = {(a, b) for rows in cache["effects"].values() for op, a, b, *_ in rows if op == 3}
+    chains = [set(v) for v in cache["lines"].values()]
+    names = defaultdict(list)
+    for key, unit in units.items():
+        if int(key) not in aged:
+            names[unit["name"]].append(int(key))
+    notices = dict(
+        # An upgrade edge or a shared line between two IDs of one type means different ranks were merged.
+        merged_ranks=sorted(k for k, n in aliases.items() if (k, owners[n]) in edges or (owners[n], k) in edges
+                            or any({k, owners[n]} <= chain for chain in chains)),
+        alias_with_other_values=sorted(
+            k for k, n in aliases.items()
+            if compare_type(rules.types[n], units[str(k)], units, forms)
+            != compare_type(rules.types[n], units[str(owners[n])], units, forms)),
+        line_reference_outside_cache=sorted({i for c in chains for i in c if str(i) not in units}),
+        unresolved_unit_triggers=sorted(int(k) for k, v in cache["triggers"].items() if v["relation"] == "unresolved"),
+        upgrade_to_unlisted_object=sorted({v for e in edges for v in e if str(v) not in units}),
+        same_name_different_objects=sorted(sorted(ids) for ids in names.values() if len(ids) > 1))
+    return dict(ok=not any(errors.values()), errors=errors, notices=notices)
+
+
+# Report
+
+def build(cache, rules_doc, lookup, *, options=None, audit=None, objects=None, profile="unnamed", verified=()):
+    """Return the local row-by-row report. No input is modified."""
+    require(lookup["build"] == cache["build"] and lookup["source_sha256"] == base.checksum(cache),
+            "profile belongs to another build or source")
+    rules = Rules.from_dict(rules_doc)
+    require(lookup["rules_sha256"] in (rules.fingerprint, base.checksum(rules_doc)), "lookup belongs to other rules")
+    require(audit is None or audit["build"] == cache["build"] and audit["source_sha256"] == base.checksum(cache),
+            "mechanism audit belongs to another source")
+    require(objects is None or objects["schema"] == "ab.census.v1" and objects["build"] == cache["build"]
+            and objects["civs"] == sorted(int(k) for k in cache["civs"])
+            and cache["units"].keys() <= objects["objects"].keys(), "census belongs to another source")
+    check = integrity(cache, rules, lookup)
+    require(check["ok"], f"broken mapping: {sorted(k for k, v in check['errors'].items() if v)}")
+    visible = dict(units=defaultdict(set), techs=defaultdict(set))
+    live = dict(by_tech=defaultdict(set))
+    for civ in cache["civs"].values():
+        for entry in civ["entries"]:
+            visible["techs" if entry["kind"] == "tech" else "units"][entry["id"]].add(civ["id"])
+        for tid in reached(cache, civ):
+            live["by_tech"][tid].add(civ["id"])
+    live["all"] = set(live["by_tech"]) & {int(k) for k in cache["techs"]}
+    ledger = Ledger(cache, rules, lookup, options)
+    rows = [*object_rows(cache, rules, lookup, audit, visible),
+            *(unlisted_rows(cache, objects, live) if objects else ()),
+            *technology_rows(cache, ledger, lookup, visible, live),
+            *civilization_rows(cache, ledger, lookup), *economy_rows(cache, ledger, objects)]
+    # The digest must not depend on the key order of the input files.
+    rows.sort(key=lambda r: (KINDS.index(r["kind"]), r["id"]))
+    found = Counter((r["kind"] in ("unit", "ship", "building"), r["kind"], r["id"]) for r in rows)
+    require(max(found.values()) == 1, "one source record has two rows")
+    count = Counter(r["kind"] for r in rows)
+    require(sum(count[k] for k in ("unit", "ship", "building")) == len(cache["units"])
+            and sum(count[k] for k in ("technology", "civilization_bonus", "hidden_technology")) == len(cache["techs"])
+            and count["civilization"] == count["team_bonus"] == len(cache["civs"]), "a source record has no row")
+    known = {f"{r['kind']}:{r['id']}" for r in rows if r["status"] == "fields_exact"}
+    require(set(verified) <= known, "native evidence for a record that is not exact")
+    for item in rows:
+        item["native_verified"] = f"{item['kind']}:{item['id']}" in verified
+    return json.loads(data.encode(dict(
+        schema=SCHEMA, build=cache["build"], profile=profile, calibrated=False, training_eligible=False,
+        source_sha256=base.checksum(cache), rules_sha256=lookup["rules_sha256"],
+        census_sha256=base.checksum(objects) if objects else None,
+        # An unregistered build may already replace the values that older notes state.
+        missing_inputs=sorted([*(["official_notes"] if str(cache["build"]) not in release.registry()["releases"] else []),
+                               *(["object_census"] if not objects else []),
+                               *(["mechanism_audit"] if not audit else []),
+                               *(["harvest_and_projectile_settings"] if not options else [])]),
+        integrity=check, notes=release.compare_notes(cache, objects), rows=rows)))
+
+
+def summarize(report):
+    """Counts only, recomputed from the rows. No IDs, names, values or paths."""
+    require(report["schema"] == SCHEMA, "unexpected report")
+    table, reasons, work = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
+    for item in report["rows"]:
+        table[item["kind"]][item["scope"], item["status"]] += 1
+        for reason in item["reasons"]:
+            reasons[item["kind"]][reason] += 1
+            if item["scope"] != "outside" and (who := owner(reason)):
+                work[who][reason] += 1
+    kinds = {}
+    for kind, cells in sorted(table.items()):
+        regular = {s: cells["regular", s] for s in STATUSES}
+        kinds[kind] = dict(
+            records=sum(cells.values()), regular=sum(regular.values()),
+            undetermined=sum(v for (scope, _), v in cells.items() if scope == "undetermined"),
+            outside=sum(v for (scope, _), v in cells.items() if scope == "outside"),
+            converted=regular["fields_exact"] + regular["approximate"], **regular)
+        require(kinds[kind]["records"] == sum(kinds[kind][k] for k in ("regular", "undetermined", "outside")),
+                "lost coverage row")
+    notes = Counter(r for change in report["notes"] for r in change["results"])
+    return dict(
+        schema=SUMMARY, **{k: report[k] for k in ("build", "profile", "calibrated", "training_eligible", "source_sha256",
+                                                  "rules_sha256", "census_sha256", "missing_inputs")},
+        report_sha256=base.checksum(report), denominator_complete="object_census" not in report["missing_inputs"],
+        native_verified=sum(r["native_verified"] for r in report["rows"]), kinds=kinds,
+        reasons={k: dict(v) for k, v in sorted(reasons.items())}, remaining={k: dict(v) for k, v in sorted(work.items())},
+        integrity=dict(ok=report["integrity"]["ok"],
+                       notices={k: len(v) for k, v in report["integrity"]["notices"].items()}),
+        official_notes=dict(changes=len(report["notes"]), results=dict(notes),
+                            needs_mechanism=sum(bool(c["needs"]) for c in report["notes"])))
+
+
+def public():
+    """What the published 188329 counts already prove. Every total is reconciled, none is assumed."""
+    source, plain, fight, labor = (data.load(p) for p in (
+        data.BASELINE, RECORDS / "coverage-v1.json", RECORDS / "combat-v1.json", RECORDS / "work-v1.json"))
+    build = source["build"]
+    require(plain["source_build"] == fight["build"] == labor["build"] == build, "published counts mix builds")
+    require(plain["source_sha256"] == fight["source_sha256"] == source["rules_sha256"], "published counts mix sources")
+    objects, research = plain["objects"], plain["research"]
+    skipped = dict(objects["indexed_exclusions"])
+    merged = skipped.pop("canonical_form")           # the two IDs that resolve to another entry
+    siege, trap = fight["types"] - objects["runtime"], labor["included_types"] - objects["runtime"]
+    types = objects["runtime"] + siege + trap
+    require(fight["excluded"] == sum(skipped.values()) + merged - siege, "excluded objects do not reconcile")
+    listed, forms = source["tree_units"], objects["source_forms"]
+    unconverted = sum(skipped.values()) - siege - trap
+    resolved = objects["id_aliases"] + siege + trap
+    require(forms == sum(source["catalog_by_kind"].values()) and listed == (types - 1) + merged + unconverted,
+            "tree objects do not reconcile")  # one type (ID 35) has no tree node of its own
+    require(research["source_including_hidden"] == source["tech_slots"], "technology slots do not reconcile")
+    techs, civs = fight["techs"], plain["civilizations"]
+    return dict(
+        schema="ab.conversion.public.v1", build=build, latest_official=release.registry()["latest"],
+        calibrated=False, native_verified=0,
+        objects=dict(source_forms=forms, resolved=resolved, unresolved=forms - resolved, tree_objects=listed,
+                     tree_resolved=listed - unconverted, tree_unconverted=unconverted, types=types,
+                     unlisted_objects="input_missing"),
+        unconverted_reasons_before_combat_and_work=skipped,
+        added_later=dict(combat=siege, work=trap),
+        technologies=dict(slots=source["tech_slots"], converted=techs, visible_in_trees="input_missing",
+                          hidden_and_empty="input_missing"),
+        civilizations=dict(total=source["civs"], with_availability=civs["indexed"],
+                           with_some_bonus_in_catalog=civs["with_partial_modifiers"], complete_bonuses=0,
+                           team_bonuses=0),
+        economy=dict(resource_nodes=source["resource_nodes"], worker_roles=source["worker_roles"],
+                     drop_rules=source["drop_rules"], harvest_sources=labor["sources"],
+                     worker_commands={k: labor["worker_commands"][k]
+                                      for k in ("total", "selected", "neutral", "deferred")}))
+
+
+def _json(path):
+    return release.parse(Path(path).read_bytes())
+
+
+def joint(folder):
+    """Read a Studio profile (live-v1). Its receipt values stay with the exporter."""
+    return dict(rules=_json(folder / "rules.json"), lookup=_json(folder / "lookup.json"),
+                options=_json(folder / "openings.json"))
+
+
+def audited(cache, files, reference, combat=True):
+    """The mechanism audit of the same source. It never credits the later age bonuses."""
+    names = ("combat.rules.json", "systems.json", "combat.audit.json")
+    if "lookup.json" not in files or combat and not set(names) <= files.keys():
+        return None
+    return mechanisms.build(cache, files["match.rules.json"], files["lookup.json"], reference,
+                            tuple(files[k] for k in names) if combat else None)
+
+
+def assess(build_number, *, root=None, profile="extended", studio=None, reference=None):
+    """Audit an ingested build. 188329 may be checked against its existing Studio profile."""
+    source, _ = release.load(release.home(build_number, root) / "source", build_number, release.SOURCE)
+    files, meta = release.load(release.home(build_number, root) / "converted", build_number, release.CONVERTED)
+    cache = source["rules.json"]
+    audit = audited(cache, files, reference or data.load(base.REFERENCE), profile != "catalog" or studio is not None)
+    if studio is not None:
+        profile, chosen = "studio", joint(Path(studio))
+    else:
+        names = dict(catalog=("match.rules.json", "lookup.json"),
+                     extended=("extended.rules.json", "extended.lookup.json"))[profile]
+        require(set(names) <= files.keys(), f"the {profile} conversion was refused: {meta['stages']}")
+        chosen = dict(rules=files[names[0]], lookup=files[names[1]],
+                      options=files["systems.json"] if profile == "extended" else None)
+    return build(cache, chosen["rules"], chosen["lookup"], options=chosen["options"], audit=audit,
+                 objects=source["census.json"], profile=profile)
+
+
+def main(argv=None):
+    cli = argparse.ArgumentParser(description=__doc__)
+    sub = cli.add_subparsers(dest="action", required=True)
+    sub.add_parser("public", help="denominators from the published counts, no game data needed")
+    for name, text in (("report", "audit an ingested and converted build"),
+                       ("local", "ingest, convert and audit an authorised installation in one step")):
+        cmd = sub.add_parser(name, help=text)
+        cmd.add_argument("--build", type=int, required=True, help="Build number shown on the title screen")
+        cmd.add_argument("--root", type=Path, help="defaults to build/sim-data/releases")
+        cmd.add_argument("--profile", choices=("catalog", "extended"), default="extended")
+        cmd.add_argument("--studio", type=Path, help="audit this existing live-v1 folder instead")
+        if name == "local":
+            cmd.add_argument("--game", type=Path, required=True)
+            cmd.add_argument("--wheel", type=Path)
+    args = cli.parse_args(argv)
+    try:
+        if args.action == "public":
+            print(json.dumps(public(), indent=2, sort_keys=True))
+            return
+        if args.action == "local":
+            release.ingest(args.game, args.build, wheel=args.wheel, root=args.root)
+            release.compile_release(args.build, root=args.root)
+        report = assess(args.build, root=args.root, profile=args.profile, studio=args.studio)
+        summary = summarize(report)
+        release.install(release.home(args.build, args.root) / f"coverage-{report['profile']}",
+                        {"coverage.json": report, "summary.json": summary},
+                        dict(schema="ab.release.coverage.v1", build=args.build))
+        print(json.dumps(summary, indent=2, sort_keys=True))
+    except (KeyError, OSError, ValueError, IndexError, ImportError, AttributeError, TypeError) as exc:
+        cli.error(f"{type(exc).__name__}: {exc}")
+
+
+if __name__ == "__main__":
+    main()
