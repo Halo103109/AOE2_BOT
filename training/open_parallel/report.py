@@ -1,0 +1,47 @@
+"""Read-only views: every attempt with its state, and the byte comparison of two studies."""
+from __future__ import annotations
+
+from collections import Counter
+from pathlib import Path
+
+from . import guard, ledger, source
+
+
+def status(part):
+    """What became of every start. States come from files and locks, the events only explain them."""
+    desk = ledger.Desk(part.base, part.home)
+    rows, torn = ledger.events(desk.folder)
+    last = {r['attempt']: r for r in rows if r['event'] in ('lost', 'refused', 'superseded', 'outside')}
+    decided, attempts = part.finished(), []
+    for a in desk.attempts():
+        note = last.get(a.folder.name, {})
+        if a.result is None:
+            state = 'running' if guard.held(a.task['claim']) else 'lost'
+        elif a.installed(part.home):
+            state = 'published'
+        elif note.get('event') in ('refused', 'superseded'):
+            state = note['event']
+        else:
+            state = 'outside' if decided and a.task['kind'] == source.GAME else 'waiting'
+        attempts.append(dict(attempt=a.folder.name, kind=a.task['kind'], position=a.task['position'], job=a.task['job'],
+                             state=state, **{k: note[k] for k in ('why', 'reason', 'exit', 'ending') if k in note},
+                             **({'files': a.result['files']} if state in ('outside', 'waiting') else {})))
+    return dict(status='read-only', home=str(part.home), staging=str(desk.folder), **part.binding(),
+                coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided, verdict=part.verdict(),
+                counts=dict(Counter(a['state'] for a in attempts)), attempts=attempts, torn_events=torn,
+                calls=[{k: v for k, v in r.items() if k != 'event'} for r in rows if r['event'] == 'end'])
+
+
+def compare(archive, first, second):
+    """Every file of two folders of one study, byte by byte. Names, order, labels, forks and proofs are in them."""
+    homes = [Path(p).resolve() for p in (first, second)]
+    files = [{p.relative_to(h).as_posix(): p for p in h.rglob('*') if p.is_file()} for h in homes]
+    source.require(homes[0] != homes[1] and all('protocol.json.gz' in f for f in files), 'need two study folders')
+    other = sorted(k for k in files[0].keys() & files[1].keys()
+                   if ledger.describe(files[0][k]) != ledger.describe(files[1][k]))
+    games = [archive.read(p) for k, p in sorted(files[0].items()) if k.endswith('/summary.json.gz')]
+    return dict(identical=not other and files[0].keys() == files[1].keys(), files=len(files[0]), different=other,
+                only_first=sorted(files[0].keys()-files[1].keys()), only_second=sorted(files[1].keys()-files[0].keys()),
+                games=len(games), endings=dict(Counter(f'{g["status"]}/{g["ending"]}' for g in games)),
+                forks=sum(len(p['choices']) for g in games for p in g['probes'] if p['status'] == 'branched'),
+                proofs=sum(k.startswith('pilot/replayed') for k in files[0]))
