@@ -2936,6 +2936,678 @@ class TaskHostAdapterStdlibTests(unittest.TestCase):
                 self.assertEqual(res["uncertain_goal_refs"], [])
                 self.assertEqual(res["unsupported_syntax"], [])
 
+    def test_counterexample1_revoked_prior_proven_id_other_never_resurrects(self):
+        """Counterexample 1 (#154): A proven by 'shared', B proven by 'other', then B reuses 'shared'.
+
+        Both A and B confirmations are revoked, ALL prior proven IDs (including 'other') stay
+        permanently revoked and auditable across bounded cache eviction (max_seen=1/2) and
+        consecutive save/restore, and reusing 'other' for new C MUST reject (never ACCEPTED /
+        PROVEN_EFFECTIVE). Unrelated legal readbacks, idempotent replays, explicit release,
+        and new-match resets continue to work cleanly.
+        """
+        tracker = ha.IdentityTracker("m-ce1", 2)
+        tracker.update(ha.HostRawSnapshot(
+            "m-ce1", 2, 0,
+            own_units=tuple(_u(10 + i) for i in range(14)),
+        ))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+
+        def _reg(corr_obj: ha.ReadbackCorrelator, idx: int, cid: str, verb: str = "move") -> UnitOrderSpec:
+            uid = 10 + idx
+            spec = (
+                UnitOrderSpec(uid, "move", point=(12.0 + idx, 10.0))
+                if verb == "move"
+                else UnitOrderSpec(uid, "attack", target_id=90 + idx)
+            )
+            corr_obj.register_command(ha.TrackedCommand(
+                cid, "base_controller", True, corr_obj.match_id, corr_obj.match_generation,
+                2, 0, 30, uid, 1, LeaseKind.SQUAD, spec,
+                lease_id=idx + 1, lease_grant_seq=idx + 1, command_seq=1, action_id=f"act-{cid}",
+            ))
+            return spec
+
+        def _double_roundtrip(corr_obj: ha.ReadbackCorrelator) -> ha.ReadbackCorrelator:
+            snap1 = corr_obj.to_dict()
+            r1 = ha.ReadbackCorrelator.from_dict(snap1)
+            self.assertEqual(r1.to_dict(), snap1)
+            r2 = ha.ReadbackCorrelator.from_dict(r1.to_dict())
+            self.assertEqual(r2.to_dict(), snap1)
+            return r2
+
+        for max_seen in (2, 1):
+            for match_b_by_lease_only in (False, True):
+                with self.subTest(max_seen=max_seen, lease_only=match_b_by_lease_only):
+                    corr = ha.ReadbackCorrelator(
+                        "m-ce1", 2, max_readback_delay_ticks=20, max_seen_readback_ids=max_seen
+                    )
+                    ord_a = _reg(corr, 0, "cmd-a", "move")
+                    ord_b = _reg(corr, 1, "cmd-b", "attack")
+                    ord_l1 = _reg(corr, 2, "cmd-l1", "move")
+                    ord_l2 = _reg(corr, 3, "cmd-l2", "move")
+                    ord_l3 = _reg(corr, 4, "cmd-l3", "move")
+                    ord_c = _reg(corr, 5, "cmd-c", "attack")
+                    ord_d = _reg(corr, 6, "cmd-d", "move")
+                    ord_ok = _reg(corr, 7, "cmd-legal-ok", "move")
+
+                    # Step 1: A legally confirmed by "shared"
+                    ra, rca = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 1,
+                        unit_id=10, unit_generation=1, command_id="cmd-a",
+                        lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-cmd-a",
+                        observed_order=ord_a,
+                    ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(ra[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                    self.assertEqual([rc.status for rc in rca], [ReceiptStatus.ACCEPTED])
+
+                    # Step 2: B legally confirmed by "other"
+                    rb, rcb = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "other", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 2,
+                        unit_id=11, unit_generation=1, command_id="cmd-b",
+                        lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-cmd-b",
+                        observed_order=ord_b,
+                    ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(rb[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                    self.assertEqual([rc.status for rc in rcb], [ReceiptStatus.ACCEPTED])
+                    corr = _double_roundtrip(corr)
+
+                    # Step 3: B reuses "shared" -> BOTH A and B confirmations are revoked AND "other" is permanently revoked!
+                    r_conf, rc_conf = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 3,
+                        unit_id=11, unit_generation=1,
+                        command_id=None if match_b_by_lease_only else "cmd-b",
+                        lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-cmd-b",
+                        observed_order=ord_b,
+                    ),), obs_tick=3, unit_tracks=utr, group_tracks=gtr)
+                    self.assertTrue(all(r.status == ha.CorrelationStatus.UNKNOWN for r in r_conf))
+                    self.assertEqual({rc.lease_id: rc.status for rc in rc_conf}, {
+                        1: ReceiptStatus.REVOKED,
+                        2: ReceiptStatus.REVOKED,
+                    })
+                    cmd_a = corr.get_command("cmd-a")
+                    cmd_b = corr.get_command("cmd-b")
+                    assert cmd_a is not None and cmd_b is not None
+                    self.assertEqual(cmd_a.status, ha.CorrelationStatus.UNKNOWN)
+                    self.assertIsNone(cmd_a.proven_readback_id)
+                    self.assertEqual(cmd_a.revoked_proven_readback_ids, ("shared",))
+                    self.assertEqual(cmd_a.revoked_readback_ids, ("shared",))
+                    self.assertEqual(cmd_b.status, ha.CorrelationStatus.UNKNOWN)
+                    self.assertIsNone(cmd_b.proven_readback_id)
+                    self.assertEqual(cmd_b.revoked_proven_readback_ids, ("other",))
+                    self.assertEqual(cmd_b.revoked_readback_ids, ("other", "shared"))
+                    self.assertEqual(corr.revoked_readback_ids, frozenset({"shared", "other"}))
+                    self.assertEqual(corr.revoked_readback_links, {
+                        "other": {
+                            "command_ids": ["cmd-b"],
+                            "proven_command_id": "cmd-b",
+                            "reasons": ["conflicting_duplicate_readback_id"],
+                        },
+                        "shared": {
+                            "command_ids": ["cmd-a", "cmd-b"],
+                            "proven_command_id": "cmd-a",
+                            "reasons": ["conflicting_duplicate_readback_id"],
+                        },
+                    })
+                    corr = _double_roundtrip(corr)
+
+                    # Step 4: Bounded cache evicts BOTH "other" and "shared" via legal confirmations
+                    for t, rid, cid, uid, lid, sp in (
+                        (4, "rb-l1", "cmd-l1", 12, 3, ord_l1),
+                        (5, "rb-l2", "cmd-l2", 13, 4, ord_l2),
+                        (6, "rb-l3", "cmd-l3", 14, 5, ord_l3),
+                    ):
+                        rl, rcl = corr.ingest_evidence((ha.ReadbackEvidence(
+                            rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, t,
+                            unit_id=uid, unit_generation=1, command_id=cid,
+                            lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=f"act-{cid}",
+                            observed_order=sp,
+                        ),), obs_tick=t, unit_tracks=utr, group_tracks=gtr)
+                        self.assertEqual(rl[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                        self.assertEqual([rc.status for rc in rcl], [ReceiptStatus.ACCEPTED])
+
+                    snap_evicted = corr.to_dict()
+                    self.assertNotIn("other", snap_evicted["seen_readback_ids"])
+                    self.assertNotIn("shared", snap_evicted["seen_readback_ids"])
+                    self.assertIn("other", snap_evicted["revoked_readback_ids"])
+                    self.assertIn("shared", snap_evicted["revoked_readback_ids"])
+
+                    # Exact save/restore as-is, then consecutive restore
+                    corr = _double_roundtrip(corr)
+
+                    # Step 5: Brand-new pending Command C reuses evicted "other" -> MUST REJECT!
+                    rc_c_recs, rc_c_rcpts = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "other", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 7,
+                        unit_id=15, unit_generation=1, command_id="cmd-c",
+                        lease_id=6, lease_grant_seq=6, command_seq=1, action_id="act-cmd-c",
+                        observed_order=ord_c,
+                    ),), obs_tick=7, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(len(rc_c_recs), 1)
+                    self.assertEqual(rc_c_recs[0].status, ha.CorrelationStatus.UNKNOWN)
+                    self.assertEqual(rc_c_recs[0].reason, "conflicting_duplicate_readback_id")
+                    cmd_c = corr.get_command("cmd-c")
+                    assert cmd_c is not None
+                    self.assertEqual(cmd_c.status, ha.CorrelationStatus.UNKNOWN)
+                    self.assertIsNone(cmd_c.proven_tick)
+                    self.assertIsNone(cmd_c.proven_readback_id)
+                    self.assertEqual(cmd_c.revoked_readback_ids, ("other",))
+                    self.assertEqual(cmd_c.revoked_proven_readback_ids, ())
+                    self.assertTrue(all(rc.status != ReceiptStatus.ACCEPTED for rc in rc_c_rcpts))
+                    self.assertEqual([(rc.lease_id, rc.status) for rc in rc_c_rcpts], [(6, ReceiptStatus.UNKNOWN)])
+
+                    # Lease-key-only D using "other" and explicit release using "other" also rejected
+                    rd_recs, rd_rcpts = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "other", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 8,
+                        unit_id=16, unit_generation=1, command_id=None,
+                        lease_id=7, lease_grant_seq=7, command_seq=1, action_id="act-cmd-d",
+                        observed_order=ord_d,
+                    ),), obs_tick=8, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(rd_recs[0].status, ha.CorrelationStatus.UNKNOWN)
+                    self.assertTrue(all(rc.status != ReceiptStatus.ACCEPTED for rc in rd_rcpts))
+
+                    r_rel_bad, rc_rel_bad = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "other", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 8,
+                        lease_id=3, lease_grant_seq=3, explicit_release_reason="base_released",
+                    ),), obs_tick=8, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(r_rel_bad[0].status, ha.CorrelationStatus.UNKNOWN)
+                    self.assertEqual(rc_rel_bad, ())
+
+                    # Positive: unrelated fresh legal readback + exact duplicate replay + fresh explicit release succeed!
+                    r_ok, rc_ok = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "rb-legal-ok", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 9,
+                        unit_id=17, unit_generation=1, command_id="cmd-legal-ok",
+                        lease_id=8, lease_grant_seq=8, command_seq=1, action_id="act-cmd-legal-ok",
+                        observed_order=ord_ok,
+                    ),), obs_tick=9, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(r_ok[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                    self.assertEqual([rc.status for rc in rc_ok], [ReceiptStatus.ACCEPTED])
+
+                    # Exact idempotent duplicate delivery of non-revoked "rb-legal-ok" (still in cache) is ignored without revoking
+                    r_dup, rc_dup = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "rb-legal-ok", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 9,
+                        unit_id=17, unit_generation=1, command_id="cmd-legal-ok",
+                        lease_id=8, lease_grant_seq=8, command_seq=1, action_id="act-cmd-legal-ok",
+                        observed_order=ord_ok,
+                    ),), obs_tick=10, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(r_dup[0].reason, "duplicate_readback_id_ignored")
+                    self.assertEqual(rc_dup, ())
+                    self.assertEqual(corr.get_command("cmd-legal-ok").status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+
+                    r_rel_ok, rc_rel_ok = corr.ingest_evidence((ha.ReadbackEvidence(
+                        "rb-release-fresh", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 10,
+                        lease_id=8, lease_grant_seq=8, explicit_release_reason="base_released",
+                    ),), obs_tick=10, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(r_rel_ok[0].status, ha.CorrelationStatus.PROVEN_RELEASED)
+                    self.assertEqual([rc.status for rc in rc_rel_ok], [ReceiptStatus.RELEASED])
+                    corr = _double_roundtrip(corr)
+
+                    # Positive: new match clears old revocations so "shared" and "other" work cleanly in the new match!
+                    corr.reset_for_new_match("m-ce1-new", 2)
+                    self.assertEqual(corr.revoked_readback_ids, frozenset())
+                    self.assertEqual(corr.revoked_readback_links, {})
+                    ord_new_s = _reg(corr, 0, "new-a", "move")
+                    ord_new_o = _reg(corr, 1, "new-b", "attack")
+                    rn, rcn = corr.ingest_evidence((
+                        ha.ReadbackEvidence(
+                            "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1-new", 2, 2, 1,
+                            unit_id=10, unit_generation=1, command_id="new-a",
+                            lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-new-a",
+                            observed_order=ord_new_s,
+                        ),
+                        ha.ReadbackEvidence(
+                            "other", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1-new", 2, 2, 1,
+                            unit_id=11, unit_generation=1, command_id="new-b",
+                            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-new-b",
+                            observed_order=ord_new_o,
+                        ),
+                    ), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual([r.status for r in rn], [
+                        ha.CorrelationStatus.PROVEN_EFFECTIVE,
+                        ha.CorrelationStatus.PROVEN_EFFECTIVE,
+                    ])
+                    self.assertEqual([rc.status for rc in rcn], [ReceiptStatus.ACCEPTED, ReceiptStatus.ACCEPTED])
+                    _double_roundtrip(corr)
+
+        # Same-batch order independence: 3-way transitive revocation chain in forward & reverse order
+        for reverse_order in (False, True):
+            with self.subTest(same_batch_chain_reverse=reverse_order):
+                c_chain = ha.ReadbackCorrelator("m-ce1", 2, max_readback_delay_ticks=20, max_seen_readback_ids=2)
+                oa = _reg(c_chain, 0, "ca", "move")
+                ob = _reg(c_chain, 1, "cb", "attack")
+                oc = _reg(c_chain, 2, "cc", "move")
+                c_chain.ingest_evidence((
+                    ha.ReadbackEvidence(
+                        "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 1,
+                        unit_id=10, unit_generation=1, command_id="ca",
+                        lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-ca",
+                        observed_order=oa,
+                    ),
+                    ha.ReadbackEvidence(
+                        "other", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 1,
+                        unit_id=11, unit_generation=1, command_id="cb",
+                        lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-cb",
+                        observed_order=ob,
+                    ),
+                    ha.ReadbackEvidence(
+                        "third", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 1,
+                        unit_id=12, unit_generation=1, command_id="cc",
+                        lease_id=3, lease_grant_seq=3, command_seq=1, action_id="act-cc",
+                        observed_order=oc,
+                    ),
+                ), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+                batch = [
+                    ha.ReadbackEvidence(
+                        "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 2,
+                        unit_id=11, unit_generation=1, command_id="cb",
+                        lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-cb",
+                        observed_order=ob,
+                    ),
+                    ha.ReadbackEvidence(
+                        "other", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 2,
+                        unit_id=12, unit_generation=1, command_id="cc",
+                        lease_id=3, lease_grant_seq=3, command_seq=1, action_id="act-cc",
+                        observed_order=oc,
+                    ),
+                ]
+                if reverse_order:
+                    batch.reverse()
+                _, rc_chain = c_chain.ingest_evidence(tuple(batch), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(c_chain.revoked_readback_ids, frozenset({"shared", "other", "third"}))
+                self.assertEqual({rc.lease_id: rc.status for rc in rc_chain}, {
+                    1: ReceiptStatus.REVOKED,
+                    2: ReceiptStatus.REVOKED,
+                    3: ReceiptStatus.REVOKED,
+                })
+                self.assertEqual(c_chain.get_command("ca").revoked_proven_readback_ids, ("shared",))
+                self.assertEqual(c_chain.get_command("cb").revoked_proven_readback_ids, ("other",))
+                self.assertEqual(c_chain.get_command("cc").revoked_proven_readback_ids, ("third",))
+                _double_roundtrip(c_chain)
+
+        # PROVEN_REJECTED command B ("other-r") reusing "shared-r" ALSO permanently revokes "other-r"
+        c_rej = ha.ReadbackCorrelator("m-ce1", 2, max_readback_delay_ticks=20, max_seen_readback_ids=1)
+        oa_r = _reg(c_rej, 0, "ra", "move")
+        ob_r = _reg(c_rej, 1, "rb", "attack")
+        ol_r = _reg(c_rej, 2, "rl", "move")
+        oc_r = _reg(c_rej, 3, "rc", "move")
+        c_rej.ingest_evidence((ha.ReadbackEvidence(
+            "shared-r", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 1,
+            unit_id=10, unit_generation=1, command_id="ra",
+            lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-ra",
+            observed_order=oa_r,
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        r_brej, rc_brej = c_rej.ingest_evidence((ha.ReadbackEvidence(
+            "other-r", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 2,
+            unit_id=11, unit_generation=1, command_id="rb",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-rb",
+            explicit_rejection_reason="engine_rejected",
+        ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_brej[0].status, ha.CorrelationStatus.PROVEN_REJECTED)
+        self.assertEqual([rc.status for rc in rc_brej], [ReceiptStatus.REJECTED])
+        c_rej.ingest_evidence((ha.ReadbackEvidence(
+            "shared-r", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 3,
+            unit_id=11, unit_generation=1, command_id="rb",
+            lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-rb",
+            observed_order=ob_r,
+        ),), obs_tick=3, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(c_rej.revoked_readback_ids, frozenset({"shared-r", "other-r"}))
+        self.assertEqual(c_rej.get_command("rb").revoked_proven_readback_ids, ("other-r",))
+        c_rej.ingest_evidence((ha.ReadbackEvidence(
+            "rb-evict-r", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 4,
+            unit_id=12, unit_generation=1, command_id="rl",
+            lease_id=3, lease_grant_seq=3, command_seq=1, action_id="act-rl",
+            observed_order=ol_r,
+        ),), obs_tick=4, unit_tracks=utr, group_tracks=gtr)
+        c_rej = _double_roundtrip(c_rej)
+        r_cr, rc_cr = c_rej.ingest_evidence((ha.ReadbackEvidence(
+            "other-r", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce1", 1, 2, 5,
+            unit_id=13, unit_generation=1, command_id="rc",
+            lease_id=4, lease_grant_seq=4, command_seq=1, action_id="act-rc",
+            observed_order=oc_r,
+        ),), obs_tick=5, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_cr[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertTrue(all(rc.status != ReceiptStatus.ACCEPTED for rc in rc_cr))
+
+    def test_counterexample2_partial_revoked_snapshot_tamper_and_legacy_rejection(self):
+        """Counterexample 2 (#154): Two independent conflicts evicted from cache, partial deletion rejected.
+
+        Deleting ANY single revoked_readback_ids entry while keeping all other commands & the
+        other revocation record (including re-sealing the outer SHA-256) MUST fail restore;
+        legacy snapshots lacking per-item revocation associations MUST also be explicitly rejected.
+        """
+        tracker = ha.IdentityTracker("m-ce2", 2)
+        tracker.update(ha.HostRawSnapshot(
+            "m-ce2", 2, 0,
+            own_units=tuple(_u(10 + i) for i in range(12)),
+        ))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+
+        def _reg(corr_obj: ha.ReadbackCorrelator, idx: int, cid: str, verb: str = "move") -> UnitOrderSpec:
+            uid = 10 + idx
+            spec = (
+                UnitOrderSpec(uid, "move", point=(12.0 + idx, 10.0))
+                if verb == "move"
+                else UnitOrderSpec(uid, "attack", target_id=90 + idx)
+            )
+            corr_obj.register_command(ha.TrackedCommand(
+                cid, "base_controller", True, "m-ce2", 1, 2, 0, 30, uid, 1,
+                LeaseKind.SQUAD, spec,
+                lease_id=idx + 1, lease_grant_seq=idx + 1, command_seq=1, action_id=f"act-{cid}",
+            ))
+            return spec
+
+        for max_seen in (2, 1):
+            with self.subTest(correlator_max_seen=max_seen):
+                corr = ha.ReadbackCorrelator(
+                    "m-ce2", 2, max_readback_delay_ticks=20, max_seen_readback_ids=max_seen
+                )
+                oa1 = _reg(corr, 0, "a1", "move")
+                ob1 = _reg(corr, 1, "b1", "attack")
+                oa2 = _reg(corr, 2, "a2", "move")
+                ob2 = _reg(corr, 3, "b2", "attack")
+                ol1 = _reg(corr, 4, "l1", "move")
+                ol2 = _reg(corr, 5, "l2", "move")
+                ol3 = _reg(corr, 6, "l3", "move")
+
+                # Independent Conflict 1: a1 confirmed by "rb-c1", then b1 reuses "rb-c1"
+                corr.ingest_evidence((ha.ReadbackEvidence(
+                    "rb-c1", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, 1,
+                    unit_id=10, unit_generation=1, command_id="a1",
+                    lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-a1",
+                    observed_order=oa1,
+                ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+                corr.ingest_evidence((ha.ReadbackEvidence(
+                    "rb-c1", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, 2,
+                    unit_id=11, unit_generation=1, command_id="b1",
+                    lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-b1",
+                    observed_order=ob1,
+                ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+
+                # Independent Conflict 2: a2 confirmed by "rb-c2", then b2 reuses "rb-c2"
+                corr.ingest_evidence((ha.ReadbackEvidence(
+                    "rb-c2", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, 3,
+                    unit_id=12, unit_generation=1, command_id="a2",
+                    lease_id=3, lease_grant_seq=3, command_seq=1, action_id="act-a2",
+                    observed_order=oa2,
+                ),), obs_tick=3, unit_tracks=utr, group_tracks=gtr)
+                corr.ingest_evidence((ha.ReadbackEvidence(
+                    "rb-c2", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, 4,
+                    unit_id=13, unit_generation=1, command_id="b2",
+                    lease_id=4, lease_grant_seq=4, command_seq=1, action_id="act-b2",
+                    observed_order=ob2,
+                ),), obs_tick=4, unit_tracks=utr, group_tracks=gtr)
+
+                # Evict BOTH "rb-c1" and "rb-c2" from bounded cache using legal readbacks
+                for t, rid, cid, uid, lid, sp in (
+                    (5, "rb-l1", "l1", 14, 5, ol1),
+                    (6, "rb-l2", "l2", 15, 6, ol2),
+                    (7, "rb-l3", "l3", 16, 7, ol3),
+                ):
+                    rl, rcl = corr.ingest_evidence((ha.ReadbackEvidence(
+                        rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, t,
+                        unit_id=uid, unit_generation=1, command_id=cid,
+                        lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=f"act-{cid}",
+                        observed_order=sp,
+                    ),), obs_tick=t, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(rl[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                    self.assertEqual([rc.status for rc in rcl], [ReceiptStatus.ACCEPTED])
+
+                snap = corr.to_dict()
+                self.assertNotIn("rb-c1", snap["seen_readback_ids"])
+                self.assertNotIn("rb-c2", snap["seen_readback_ids"])
+                self.assertEqual(set(snap["revoked_readback_ids"]), {"rb-c1", "rb-c2"})
+                self.assertEqual(ha.ReadbackCorrelator.from_dict(snap).to_dict(), snap)
+
+                # Tamper 1 (exact counterexample): delete ONLY "rb-c1" from revoked_readback_ids
+                t1 = json.loads(json.dumps(snap))
+                t1["revoked_readback_ids"] = ["rb-c2"]
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(t1)
+
+                # Tamper 2: delete "rb-c1" from BOTH revoked_readback_ids AND revoked_readback_links, keep commands
+                t2 = json.loads(json.dumps(snap))
+                t2["revoked_readback_ids"] = ["rb-c2"]
+                del t2["revoked_readback_links"]["rb-c1"]
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(t2)
+
+                # Tamper 3: ALSO erase a1/b1 revoked_readback_ids while keeping conflict status_reason
+                t3 = json.loads(json.dumps(t2))
+                for c in t3["commands"]:
+                    if c["command_id"] in ("a1", "b1"):
+                        c["revoked_readback_ids"] = []
+                        c["revoked_proven_readback_ids"] = []
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(t3)
+
+                # Tamper 4: try redirecting a1/b1 to "rb-c2" (collides with a2's proven_command_id)
+                t4 = json.loads(json.dumps(t2))
+                for c in t4["commands"]:
+                    if c["command_id"] == "a1":
+                        c["revoked_readback_ids"] = ["rb-c2"]
+                        c["revoked_proven_readback_ids"] = ["rb-c2"]
+                    elif c["command_id"] == "b1":
+                        c["revoked_readback_ids"] = ["rb-c2"]
+                t4["revoked_readback_links"]["rb-c2"]["command_ids"] = ["a1", "a2", "b1", "b2"]
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(t4)
+
+                # Tamper 5: Legacy PR #153 snapshot missing revoked_readback_links & command revocation fields
+                legacy_full = json.loads(json.dumps(snap))
+                del legacy_full["revoked_readback_links"]
+                for c in legacy_full["commands"]:
+                    del c["revoked_readback_ids"]
+                    del c["revoked_proven_readback_ids"]
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(legacy_full)
+
+                # Tamper 6: Legacy PR #153 snapshot even with ZERO conflicts MUST still be rejected
+                empty_legacy = ha.ReadbackCorrelator("m-ce2", 2, max_seen_readback_ids=max_seen).to_dict()
+                del empty_legacy["revoked_readback_links"]
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(empty_legacy)
+
+        # Also verify distinct-readback revocation (duplicate_or_conflicting_readback) partial strip rejection
+        corr_mix = ha.ReadbackCorrelator("m-ce2", 2, max_readback_delay_ticks=20, max_seen_readback_ids=2)
+        om0 = _reg(corr_mix, 0, "m0", "move")
+        om1 = _reg(corr_mix, 1, "m1", "move")
+        om2 = _reg(corr_mix, 2, "m2", "move")
+        om3 = _reg(corr_mix, 3, "m3", "move")
+        corr_mix.ingest_evidence((ha.ReadbackEvidence(
+            "rb-orig-m", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, 1,
+            unit_id=10, unit_generation=1, command_id="m0",
+            lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-m0",
+            observed_order=om0,
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        corr_mix.ingest_evidence((ha.ReadbackEvidence(
+            "rb-second-m", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, 2,
+            unit_id=10, unit_generation=1, command_id="m0",
+            lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-m0",
+            observed_order=UnitOrderSpec(10, "guard"),
+        ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+        for t, rid, cid, uid, lid, sp in (
+            (3, "rb-m1", "m1", 11, 2, om1),
+            (4, "rb-m2", "m2", 12, 3, om2),
+            (5, "rb-m3", "m3", 13, 4, om3),
+        ):
+            corr_mix.ingest_evidence((ha.ReadbackEvidence(
+                rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-ce2", 1, 2, t,
+                unit_id=uid, unit_generation=1, command_id=cid,
+                lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=f"act-{cid}",
+                observed_order=sp,
+            ),), obs_tick=t, unit_tracks=utr, group_tracks=gtr)
+        snap_mix = corr_mix.to_dict()
+        self.assertNotIn("rb-orig-m", snap_mix["seen_readback_ids"])
+        self.assertNotIn("rb-second-m", snap_mix["seen_readback_ids"])
+        self.assertEqual(set(snap_mix["revoked_readback_ids"]), {"rb-orig-m", "rb-second-m"})
+        for drop_rid in ("rb-orig-m", "rb-second-m"):
+            tm = json.loads(json.dumps(snap_mix))
+            tm["revoked_readback_ids"].remove(drop_rid)
+            with self.assertRaises(ValueError):
+                ha.ReadbackCorrelator.from_dict(tm)
+            del tm["revoked_readback_links"][drop_rid]
+            with self.assertRaises(ValueError):
+                ha.ReadbackCorrelator.from_dict(tm)
+
+        # Full ShadowBypassSession snapshot tamper tests (with outer SHA-256 re-sealed!)
+        for max_seen in (2, 1):
+            with self.subTest(session_max_seen=max_seen):
+                sess = ha.ShadowBypassSession("m-sess-ce2", 2, max_seen_readback_ids=max_seen)
+                r0 = sess.observe_step(
+                    ha.HostRawSnapshot("m-sess-ce2", 2, 0, own_units=(_u(10), _u(11), _u(12))),
+                    auto_correlate_frame=False,
+                )
+                bo1 = sess.record_base_order(UnitOrderSpec(10, "move", point=(12.0, 10.0)), r0.frame)
+                bo2 = sess.record_base_order(UnitOrderSpec(11, "attack", target_id=99), r0.frame)
+
+                # Conflict 1 on bo1 ("rb-s1")
+                sess.observe_step(
+                    ha.HostRawSnapshot("m-sess-ce2", 2, 1, own_units=(_u(10), _u(11), _u(12))),
+                    extra_readbacks=(
+                        ha.ReadbackEvidence(
+                            "rb-s1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-ce2", 1, 2, 1,
+                            unit_id=10, unit_generation=1, command_id=bo1.command_id,
+                            observed_order=UnitOrderSpec(10, "move", point=(12.0, 10.0)),
+                        ),
+                        ha.ReadbackEvidence(
+                            "rb-s1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-ce2", 1, 2, 1,
+                            unit_id=10, unit_generation=1, command_id=bo1.command_id,
+                            observed_order=UnitOrderSpec(10, "idle"),
+                        ),
+                    ),
+                    auto_correlate_frame=False,
+                )
+                # Conflict 2 on bo2 ("rb-s2")
+                sess.observe_step(
+                    ha.HostRawSnapshot("m-sess-ce2", 2, 2, own_units=(_u(10), _u(11), _u(12))),
+                    extra_readbacks=(
+                        ha.ReadbackEvidence(
+                            "rb-s2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-ce2", 1, 2, 2,
+                            unit_id=11, unit_generation=1, command_id=bo2.command_id,
+                            observed_order=UnitOrderSpec(11, "attack", target_id=99),
+                        ),
+                        ha.ReadbackEvidence(
+                            "rb-s2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-ce2", 1, 2, 2,
+                            unit_id=11, unit_generation=1, command_id=bo2.command_id,
+                            observed_order=UnitOrderSpec(11, "idle"),
+                        ),
+                    ),
+                    auto_correlate_frame=False,
+                )
+                # Evict both "rb-s1" and "rb-s2" from bounded seen cache
+                sess.observe_step(
+                    ha.HostRawSnapshot("m-sess-ce2", 2, 3, own_units=(_u(10), _u(11), _u(12))),
+                    extra_readbacks=(
+                        ha.ReadbackEvidence(
+                            "rb-ev-1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-ce2", 1, 2, 3,
+                            unit_id=12, unit_generation=1, observed_order=UnitOrderSpec(12, "idle"),
+                        ),
+                        ha.ReadbackEvidence(
+                            "rb-ev-2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-ce2", 1, 2, 3,
+                            unit_id=12, unit_generation=1, observed_order=UnitOrderSpec(12, "idle"),
+                        ),
+                    ),
+                    auto_correlate_frame=False,
+                )
+                s_raw = sess.to_dict()
+                self.assertNotIn("rb-s1", s_raw["body"]["correlator"]["seen_readback_ids"])
+                self.assertNotIn("rb-s2", s_raw["body"]["correlator"]["seen_readback_ids"])
+                self.assertEqual(set(s_raw["body"]["correlator"]["revoked_readback_ids"]), {"rb-s1", "rb-s2"})
+                # Consecutive save/restore passes identically
+                s_rest = ha.ShadowBypassSession.from_dict(s_raw)
+                self.assertEqual(s_rest.to_dict(), s_raw)
+                self.assertEqual(ha.ShadowBypassSession.from_json(s_rest.to_json()).to_dict(), s_raw)
+
+                # Re-sealed tamper 1: remove ONLY "rb-s1" from revoked_readback_ids
+                st1 = json.loads(json.dumps(s_raw))
+                st1["body"]["correlator"]["revoked_readback_ids"] = ["rb-s2"]
+                st1["sha256"] = canonical_digest(st1["body"])
+                with self.assertRaises(ValueError):
+                    ha.ShadowBypassSession.from_dict(st1)
+
+                # Re-sealed tamper 2: remove "rb-s1" from revoked_readback_ids AND revoked_readback_links
+                st2 = json.loads(json.dumps(st1))
+                del st2["body"]["correlator"]["revoked_readback_links"]["rb-s1"]
+                st2["sha256"] = canonical_digest(st2["body"])
+                with self.assertRaises(ValueError):
+                    ha.ShadowBypassSession.from_dict(st2)
+
+                # Re-sealed tamper 3: ALSO strip bo1 command's revoked_readback_ids (journal & cmd status catch it!)
+                st3 = json.loads(json.dumps(st2))
+                for c in st3["body"]["correlator"]["commands"]:
+                    if c["command_id"] == bo1.command_id:
+                        c["revoked_readback_ids"] = []
+                st3["sha256"] = canonical_digest(st3["body"])
+                with self.assertRaises(ValueError):
+                    ha.ShadowBypassSession.from_dict(st3)
+
+                # Re-sealed tamper 4: Legacy PR #153 ShadowBypassSession format MUST be rejected even if re-sealed!
+                st_leg = json.loads(json.dumps(s_raw))
+                del st_leg["body"]["correlator"]["revoked_readback_links"]
+                for c in st_leg["body"]["correlator"]["commands"]:
+                    del c["revoked_readback_ids"]
+                    del c["revoked_proven_readback_ids"]
+                st_leg["sha256"] = canonical_digest(st_leg["body"])
+                with self.assertRaises(ValueError):
+                    ha.ShadowBypassSession.from_dict(st_leg)
+
+                # Re-sealed commandless two-conflict tamper: delete one revoked ID from BOTH set & links -> journal catches it!
+                sess_cl = ha.ShadowBypassSession("m-sess-cl", 2, max_seen_readback_ids=max_seen)
+                sess_cl.observe_step(
+                    ha.HostRawSnapshot("m-sess-cl", 2, 0, own_units=(_u(10),)),
+                    extra_readbacks=(
+                        ha.ReadbackEvidence(
+                            "rb-cl1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-cl", 1, 2, 0,
+                            unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "move", point=(12.0, 10.0)),
+                        ),
+                        ha.ReadbackEvidence(
+                            "rb-cl1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-cl", 1, 2, 0,
+                            unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                        ),
+                        ha.ReadbackEvidence(
+                            "rb-cl2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-cl", 1, 2, 0,
+                            unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "move", point=(13.0, 10.0)),
+                        ),
+                        ha.ReadbackEvidence(
+                            "rb-cl2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-cl", 1, 2, 0,
+                            unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                        ),
+                    ),
+                    auto_correlate_frame=False,
+                )
+                sess_cl.observe_step(
+                    ha.HostRawSnapshot("m-sess-cl", 2, 1, own_units=(_u(10),)),
+                    extra_readbacks=(
+                        ha.ReadbackEvidence(
+                            "rb-cl-ev1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-cl", 1, 2, 1,
+                            unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                        ),
+                        ha.ReadbackEvidence(
+                            "rb-cl-ev2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-cl", 1, 2, 1,
+                            unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                        ),
+                    ),
+                    auto_correlate_frame=False,
+                )
+                cl_raw = sess_cl.to_dict()
+                self.assertNotIn("rb-cl1", cl_raw["body"]["correlator"]["seen_readback_ids"])
+                self.assertNotIn("rb-cl2", cl_raw["body"]["correlator"]["seen_readback_ids"])
+                self.assertEqual(ha.ShadowBypassSession.from_dict(cl_raw).to_dict(), cl_raw)
+                cl_t = json.loads(json.dumps(cl_raw))
+                cl_t["body"]["correlator"]["revoked_readback_ids"] = ["rb-cl2"]
+                del cl_t["body"]["correlator"]["revoked_readback_links"]["rb-cl1"]
+                cl_t["sha256"] = canonical_digest(cl_t["body"])
+                with self.assertRaises(ValueError):
+                    ha.ShadowBypassSession.from_dict(cl_t)
+
+                # New-match reset on ShadowBypassSession cleanly clears old-match revocations and roundtrips
+                s_rest.reset_for_new_match("m-sess-ce2-next")
+                self.assertEqual(s_rest.correlator.revoked_readback_ids, frozenset())
+                self.assertEqual(s_rest.correlator.revoked_readback_links, {})
+                self.assertEqual(
+                    ha.ShadowBypassSession.from_dict(s_rest.to_dict()).to_dict(),
+                    s_rest.to_dict(),
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

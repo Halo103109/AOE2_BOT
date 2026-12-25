@@ -518,6 +518,218 @@ class TaskShadowSurrogateTests(unittest.TestCase):
             self.assertIn(12816, audit_res["written_goals"])
             self.assertIn(12816, {c["goal"] for c in audit_res["goal_collisions"]})
 
+    def test_surrogate_two_independent_conflicts_partial_strip_legacy_and_parity(self):
+        """Short public surrogate (#154): two evicted conflicts, partial tamper & legacy rejection, zero proven, exact Off/Shadow parity."""
+        from sim import Order, Slot, World
+        from sim.economy import audit
+        from sim.map import Grid
+        from tools import task_host_adapter as ha
+        from tools.task_model import ReceiptStatus, UnitOrderSpec, canonical_digest
+
+        for max_seen in (2, 1):
+            with self.subTest(max_seen=max_seen):
+                def _run_world(shadow_enabled: bool):
+                    world = World(
+                        Grid.plain(32, 20),
+                        [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+                        seed=42,
+                        rules=self.rules,
+                        hz=4,
+                    )
+                    k1 = world.spawn(2, "knight", (10.0, 8.0))
+                    k2 = world.spawn(2, "knight", (10.0, 12.0))
+                    world.spawn(7, "knight", (24.0, 10.0))
+                    orders_log = [
+                        (0, k1, "move", (14.0, 8.0)),
+                        (0, k2, "move", (14.0, 12.0)),
+                    ]
+                    world.issue({2: [
+                        Order(k1, "move", point=(14.0, 8.0)),
+                        Order(k2, "move", point=(14.0, 12.0)),
+                    ]})
+                    traj = [world.checksum()]
+                    if shadow_enabled:
+                        sess = ha.ShadowBypassSession(
+                            "sur-154", 2, max_seen_readback_ids=max_seen
+                        )
+                        s0 = self.sur.snapshot_from_view(
+                            "sur-154", world.observe(2), self.rules, unit_group_map={k1: 6, k2: 7}
+                        )
+                        r0 = sess.observe_step(s0, auto_correlate_frame=False)
+                        bo1 = sess.record_base_order(UnitOrderSpec(k1, "move", point=(14.0, 8.0)), r0.frame)
+                        bo2 = sess.record_base_order(UnitOrderSpec(k2, "move", point=(14.0, 12.0)), r0.frame)
+
+                        # Tick 1: Independent conflict 1 on bo1 ("rb-sur-c1")
+                        world.step()
+                        traj.append(world.checksum())
+                        s1 = self.sur.snapshot_from_view(
+                            "sur-154", world.observe(2), self.rules,
+                            unit_group_map={k1: 6, k2: 7}, tick_override=1,
+                        )
+                        sess.observe_step(
+                            s1,
+                            extra_readbacks=(
+                                ha.ReadbackEvidence(
+                                    "rb-sur-c1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                                    "sur-154", 1, 2, 1,
+                                    unit_id=k1, unit_generation=1, group_slot=6, group_generation=1,
+                                    command_id=bo1.command_id,
+                                    observed_order=UnitOrderSpec(k1, "move", point=(14.0, 8.0)),
+                                ),
+                                ha.ReadbackEvidence(
+                                    "rb-sur-c1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                                    "sur-154", 1, 2, 1,
+                                    unit_id=k1, unit_generation=1, group_slot=6, group_generation=1,
+                                    command_id=bo1.command_id,
+                                    observed_order=UnitOrderSpec(k1, "idle"),
+                                ),
+                            ),
+                            auto_correlate_frame=False,
+                        )
+
+                        # Tick 2: Independent conflict 2 on bo2 ("rb-sur-c2")
+                        world.step()
+                        traj.append(world.checksum())
+                        s2 = self.sur.snapshot_from_view(
+                            "sur-154", world.observe(2), self.rules,
+                            unit_group_map={k1: 6, k2: 7}, tick_override=2,
+                        )
+                        sess.observe_step(
+                            s2,
+                            extra_readbacks=(
+                                ha.ReadbackEvidence(
+                                    "rb-sur-c2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                                    "sur-154", 1, 2, 2,
+                                    unit_id=k2, unit_generation=1, group_slot=7, group_generation=1,
+                                    command_id=bo2.command_id,
+                                    observed_order=UnitOrderSpec(k2, "move", point=(14.0, 12.0)),
+                                ),
+                                ha.ReadbackEvidence(
+                                    "rb-sur-c2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                                    "sur-154", 1, 2, 2,
+                                    unit_id=k2, unit_generation=1, group_slot=7, group_generation=1,
+                                    command_id=bo2.command_id,
+                                    observed_order=UnitOrderSpec(k2, "idle"),
+                                ),
+                            ),
+                            auto_correlate_frame=False,
+                        )
+
+                        # Tick 3: Evict both revoked IDs from bounded seen cache
+                        world.step()
+                        traj.append(world.checksum())
+                        s3 = self.sur.snapshot_from_view(
+                            "sur-154", world.observe(2), self.rules,
+                            unit_group_map={k1: 6, k2: 7}, tick_override=3,
+                        )
+                        sess.observe_step(
+                            s3,
+                            extra_readbacks=(
+                                ha.ReadbackEvidence(
+                                    "rb-sur-ev1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                                    "sur-154", 1, 2, 3,
+                                    unit_id=k1, unit_generation=1, group_slot=6, group_generation=1,
+                                    observed_order=UnitOrderSpec(k1, "idle"),
+                                ),
+                                ha.ReadbackEvidence(
+                                    "rb-sur-ev2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION,
+                                    "sur-154", 1, 2, 3,
+                                    unit_id=k2, unit_generation=1, group_slot=7, group_generation=1,
+                                    observed_order=UnitOrderSpec(k2, "idle"),
+                                ),
+                            ),
+                            auto_correlate_frame=False,
+                        )
+                        saved_dict = sess.to_dict()
+                        self.assertNotIn("rb-sur-c1", saved_dict["body"]["correlator"]["seen_readback_ids"])
+                        self.assertNotIn("rb-sur-c2", saved_dict["body"]["correlator"]["seen_readback_ids"])
+                        self.assertEqual(
+                            set(saved_dict["body"]["correlator"]["revoked_readback_ids"]),
+                            {"rb-sur-c1", "rb-sur-c2"},
+                        )
+
+                        # Consecutive save/restore roundtrip
+                        restored = ha.ShadowBypassSession.from_json(sess.to_json())
+                        restored = ha.ShadowBypassSession.from_json(restored.to_json())
+                        self.assertEqual(restored.state_digest(), sess.state_digest())
+                        self.assertEqual(
+                            restored.correlator.revoked_readback_ids,
+                            frozenset({"rb-sur-c1", "rb-sur-c2"}),
+                        )
+
+                        # Partial deletion tamper (remove ONLY "rb-sur-c1", keep "rb-sur-c2" & commands, re-seal)
+                        tampered_one = json.loads(json.dumps(saved_dict))
+                        tampered_one["body"]["correlator"]["revoked_readback_ids"] = ["rb-sur-c2"]
+                        tampered_one["sha256"] = canonical_digest(tampered_one["body"])
+                        with self.assertRaises(ValueError):
+                            ha.ShadowBypassSession.from_dict(tampered_one)
+
+                        # Also delete link for "rb-sur-c1", re-seal -> STILL rejected via command & journal links
+                        tampered_link = json.loads(json.dumps(tampered_one))
+                        del tampered_link["body"]["correlator"]["revoked_readback_links"]["rb-sur-c1"]
+                        tampered_link["sha256"] = canonical_digest(tampered_link["body"])
+                        with self.assertRaises(ValueError):
+                            ha.ShadowBypassSession.from_dict(tampered_link)
+
+                        # Legacy PR #153 format (re-sealed) -> MUST be rejected!
+                        tampered_legacy = json.loads(json.dumps(saved_dict))
+                        del tampered_legacy["body"]["correlator"]["revoked_readback_links"]
+                        for cmd_item in tampered_legacy["body"]["correlator"]["commands"]:
+                            del cmd_item["revoked_readback_ids"]
+                            del cmd_item["revoked_proven_readback_ids"]
+                        tampered_legacy["sha256"] = canonical_digest(tampered_legacy["body"])
+                        with self.assertRaises(ValueError):
+                            ha.ShadowBypassSession.from_dict(tampered_legacy)
+
+                        # Tick 4: Reusing evicted "rb-sur-c1" after restore MUST still reject, zero proven readbacks
+                        world.step()
+                        traj.append(world.checksum())
+                        s4 = self.sur.snapshot_from_view(
+                            "sur-154", world.observe(2), self.rules,
+                            unit_group_map={k1: 6, k2: 7}, tick_override=4,
+                        )
+                        r4 = restored.observe_step(
+                            s4,
+                            extra_readbacks=(
+                                ha.ReadbackEvidence(
+                                    "rb-sur-c1", ha.ReadbackSourceKind.REAL_HOST_READBACK,
+                                    "sur-154", 1, 2, 4,
+                                    unit_id=k1, unit_generation=1, group_slot=6, group_generation=1,
+                                    command_id=bo1.command_id,
+                                    observed_order=UnitOrderSpec(k1, "move", point=(14.0, 8.0)),
+                                ),
+                            ),
+                            auto_correlate_frame=False,
+                        )
+                        self.assertTrue(any(
+                            c.readback_id == "rb-sur-c1"
+                            and c.status == ha.CorrelationStatus.UNKNOWN
+                            and c.reason == "conflicting_duplicate_readback_id"
+                            and c.host_receipt_status != ReceiptStatus.ACCEPTED.value
+                            for c in r4.readback_correlations
+                        ))
+                        self.assertEqual(
+                            sum(
+                                1 for c in restored.journal.readback_correlations
+                                if c["status"] == "proven_effective"
+                            ),
+                            0,
+                        )
+                        self.assertFalse(restored.capability_report.live_verified)
+                        self.assertFalse(restored.capability_report.can_prove_real_execution)
+                    else:
+                        for _ in range(4):
+                            world.step()
+                            traj.append(world.checksum())
+                    audit(world)
+                    return {
+                        "world": self.sur.world_state_fingerprint(world),
+                        "orders": orders_log,
+                        "trajectory": traj,
+                    }
+
+                self.assertEqual(_run_world(False), _run_world(True))
+
 
 if __name__ == "__main__":
     unittest.main()

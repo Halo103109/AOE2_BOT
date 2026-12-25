@@ -48,7 +48,7 @@
    - **九重门禁全部通过才允许记录 `proven_effective`**（仅适用于具备真实宿主证明能力的独立回读契约验证）：
      1. 必须为真实已派发宿主命令（`dispatched_to_host=True`；未执行的 `shadow_candidate` 永不得标为生效，直接记 `unknown:shadow_candidate_not_executed_on_host`）。
      2. 回读来源必须为 `real_host_readback`；凡仅来自下令调用、PER 规则命中、XS `ack=2`、同步替身或离线模拟观测一律记 `unknown:unproven_source:<kind>`。
-     3. **先扫描冲突重复组与同局长期吊销**：同批相同 `readback_id` 携带矛盾状态（如 `move`/`idle`）、同批或跨批由同一或不同命令复用同 `readback_id` 携带不同载荷、或同批多条不同回读指向同一命令/租约时，先整体识别冲突组，绝不让首条抢先确认；相关旧确认命令一律撤销转 `unknown` 并触发 `REVOKED`，新冲突命令亦转 `unknown`。所有已知冲突/被撤销的 `readback_id` 记入独立于 `max_seen_readback_ids` 有限缓存的同局长期吊销集合 `revoked_readback_ids`（仅在切换新局 `reset_for_new_match` 时随对局生命周期清空），后续无论经过多少次合法回读淘汰缓存或序列化恢复，再次复用已吊销编号均持续拒绝且绝不复活为 `proven_effective` / `ACCEPTED`；反序列化同时核验 `revoked_readback_ids`、已撤销命令与日志的一致性。
+     3. **先扫描冲突重复组与同局长期吊销**：同批相同 `readback_id` 携带矛盾状态（如 `move`/`idle`）、同批或跨批由同一或不同命令复用同 `readback_id` 携带不同载荷、或同批多条不同回读指向同一命令/租约时，先整体识别冲突组并做闭包传导，绝不让首条抢先确认；相关旧确认命令一律撤销转 `unknown` 并触发 `REVOKED`，新冲突命令亦转 `unknown`。清除 `proven_readback_id` 前会完整保存该命令曾被撤销的原有效证明编号（`revoked_proven_readback_ids`）与全部关联吊销编号（`revoked_readback_ids`），并将冲突编号与全部被撤销命令的原有效证明编号（例如 A 曾由 `shared` 确认、B 曾由 `other` 确认、后 B 复用 `shared` 撤销 A/B 时，同时永久吊销 `shared` 与 `other`）写入独立于 `max_seen_readback_ids` 有限缓存的同局长期吊销集合 `revoked_readback_ids` 及双向可审查关联表 `revoked_readback_links`（仅在切换新局 `reset_for_new_match` 时随对局生命周期清空）；后续无论经过多少次合法回读淘汰缓存或连续保存恢复，再次复用已吊销编号均持续拒绝且绝不复活为 `proven_effective` / `ACCEPTED`；反序列化逐项交叉核对具体命令与撤销 ID、原证明关联、缓存及日志的完整一致性，明确拒绝删减任一撤销成员的不完整快照或缺失关联字段而无法验证完整性的历史快照（即使重算外层摘要亦拒绝）。
      4. 宿主必须具备真实执行证明能力（`host_can_prove_real_execution=True`）且 `unknown_fields` 不含真实执行回执缺口；被动帧关联绝不从待确认命令自填 `lease_id`/`lease_grant_seq`/`command_seq`/`action_id`。
      5. **全量身份字段精确匹配**：命令已绑定的 `unit_id`/`unit_generation`、`group_slot`/`group_generation`、`lease_id`、`lease_grant_seq`、`command_seq`、`action_id` 缺一不可（缺失即 `missing_required_field:*` 判 `unknown`），且须与当前存活追踪一致。
      6. **严格业务时序、接收时间与授权窗口**：必须满足严格步后 `cmd.sent_tick < ev.tick <= obs_tick`（同拍回显 `ev.tick == sent_tick` 判 `same_tick_command_echo_not_proof`）、接收时间 `obs_tick` 单调不回拨、业务时间与接收时间均早于租约到期拍（`ev.tick < expires_tick` 且 `obs_tick < expires_tick`）且在最大延迟窗内（`obs_tick - sent_tick <= max_readback_delay_ticks`），既拦截过期旧回读，也保留合法迟到回读窗口。
@@ -58,7 +58,7 @@
 5. **只读旁路会话、日志分离与完整保存恢复（`ShadowBypassSession` & `ShadowJournal`）**：
    - `ShadowBypassSession` 不持有 `World`、`CommandControl` 或底座控制器引用，输出 `ShadowStepReport(host_control_modified=False)`；记录底座订单与提案时严格校验当前会话的 `match_id`、`match_generation`、`seat`、当前观测帧与存活本席单位及组槽身份，拒收跨席位帧或其他席位单位。
    - `ShadowJournal` 将 5 条日志流严格分离：`observations`、`events`、`base_actual_orders`、`shadow_candidates`（每条强制 `executed_on_host=False`、`execution_stage="shadow_candidate_only"`、`control_authority="base_only"`）、`readback_correlations`，并提供关联检索与 `verify_separation_invariants()` 不变量校验。
-   - `to_dict`/`from_dict` 与 `to_json`/`from_json` 完整保存并恢复当前观测帧 `last_frame`、显式时钟恢复后待观测下一帧的中间状态 `awaiting_post_recovery_frame` 及全部追踪/事件/相关器/状态机/日志状态，正常读写及 `recover_clock` 后立即保存恢复严格幂等；反序列化不以自封 SHA-256 摘要作为语义可信依据，逐项跨组件核查宿主能力、未派发候选、来源、回执、T0 授权/任务/订单内容、组槽及关联身份、时钟与 `last_frame` 合法性，任何非法删除 `last_frame`、仅改订单目标并重封摘要或 time/seat/match/lease 错位均失败关闭拒收。
+   - `to_dict`/`from_dict` 与 `to_json`/`from_json` 完整保存并恢复当前观测帧 `last_frame`、显式时钟恢复后待观测下一帧的中间状态 `awaiting_post_recovery_frame` 及全部追踪/事件/相关器/状态机/日志状态，正常读写及 `recover_clock` 后立即保存恢复严格幂等；反序列化不以自封 SHA-256 摘要作为语义可信依据，逐项跨组件核查宿主能力、未派发候选、来源、回执、T0 授权/任务/订单内容、组槽及关联身份、具体命令与吊销编号双向可审查关联（拒绝仅剩部分撤销成员或缺失关联字段的历史快照）、时钟与 `last_frame` 合法性，任何非法删除 `last_frame`、仅改订单目标并重封摘要或 time/seat/match/lease 错位均失败关闭拒收。
 
 ---
 

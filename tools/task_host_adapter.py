@@ -4253,6 +4253,8 @@ class TrackedCommand:
     status_reason: str = "awaiting_real_readback"
     proven_tick: int | None = None
     proven_readback_id: str | None = None
+    revoked_readback_ids: tuple[str, ...] = ()
+    revoked_proven_readback_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _require(isinstance(self.command_id, str) and bool(self.command_id.strip()),
@@ -4299,6 +4301,28 @@ class TrackedCommand:
                      "invalid action_id")
         _require(isinstance(self.status, CorrelationStatus), "invalid correlation status")
         _require(isinstance(self.status_reason, str), "invalid status_reason")
+        rev_rids = tuple(self.revoked_readback_ids)
+        _require(
+            all(isinstance(x, str) and bool(x.strip()) for x in rev_rids)
+            and len(set(rev_rids)) == len(rev_rids),
+            "invalid revoked_readback_ids",
+        )
+        self.revoked_readback_ids = tuple(sorted(rev_rids))
+        rev_proven = tuple(self.revoked_proven_readback_ids)
+        _require(
+            all(isinstance(x, str) and bool(x.strip()) for x in rev_proven)
+            and len(set(rev_proven)) == len(rev_proven),
+            "invalid revoked_proven_readback_ids",
+        )
+        self.revoked_proven_readback_ids = tuple(sorted(rev_proven))
+        _require(
+            set(self.revoked_proven_readback_ids).issubset(set(self.revoked_readback_ids)),
+            "revoked_proven_readback_ids must be subset of revoked_readback_ids",
+        )
+        _require(
+            len(self.revoked_proven_readback_ids) <= 1,
+            "TrackedCommand can hold at most one revoked_proven_readback_id",
+        )
         if not self.dispatched_to_host:
             _require(
                 self.status in (CorrelationStatus.PENDING, CorrelationStatus.UNKNOWN),
@@ -4307,6 +4331,10 @@ class TrackedCommand:
             _require(
                 self.proven_tick is None and self.proven_readback_id is None,
                 "undispatched command MUST NOT carry proven_tick or proven_readback_id",
+            )
+            _require(
+                not self.revoked_readback_ids and not self.revoked_proven_readback_ids,
+                "undispatched command MUST NOT carry revoked_readback_ids",
             )
         if self.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.PROVEN_REJECTED):
             _require(
@@ -4324,6 +4352,10 @@ class TrackedCommand:
                 isinstance(self.proven_readback_id, str) and bool(self.proven_readback_id.strip()),
                 "proven command requires proven_readback_id",
             )
+            _require(
+                not self.revoked_readback_ids and not self.revoked_proven_readback_ids,
+                "proven command cannot carry revoked_readback_ids",
+            )
         elif self.status == CorrelationStatus.PROVEN_RELEASED:
             raise ValueError("TrackedCommand cannot carry PROVEN_RELEASED status")
         elif self.status == CorrelationStatus.PENDING:
@@ -4331,12 +4363,38 @@ class TrackedCommand:
                 self.proven_tick is None and self.proven_readback_id is None,
                 "pending command cannot carry proven_tick or proven_readback_id",
             )
+            _require(
+                not self.revoked_readback_ids and not self.revoked_proven_readback_ids,
+                "pending command cannot carry revoked_readback_ids",
+            )
         else:
-            if self.proven_tick is not None:
-                _require(_is_int(self.proven_tick) and self.proven_tick >= 0, "invalid proven_tick")
-            if self.proven_readback_id is not None:
-                _require(isinstance(self.proven_readback_id, str) and bool(self.proven_readback_id.strip()),
-                         "invalid proven_readback_id")
+            if self.status_reason in _REVOCATION_REASONS:
+                _require(
+                    self.proven_tick is None and self.proven_readback_id is None,
+                    "revoked command cannot retain proven_tick or proven_readback_id",
+                )
+                _require(
+                    bool(self.revoked_readback_ids),
+                    "revoked command requires non-empty revoked_readback_ids",
+                )
+                if (
+                    self.status_reason == "duplicate_or_conflicting_readback"
+                    and self.revoked_proven_readback_ids
+                ):
+                    _require(
+                        len(self.revoked_readback_ids) >= 2,
+                        "duplicate_or_conflicting_readback command with revoked proof requires distinct conflicting readback_id",
+                    )
+            else:
+                _require(
+                    not self.revoked_readback_ids and not self.revoked_proven_readback_ids,
+                    "non-revoked UNKNOWN command cannot carry revoked_readback_ids",
+                )
+                if self.proven_tick is not None:
+                    _require(_is_int(self.proven_tick) and self.proven_tick >= 0, "invalid proven_tick")
+                if self.proven_readback_id is not None:
+                    _require(isinstance(self.proven_readback_id, str) and bool(self.proven_readback_id.strip()),
+                             "invalid proven_readback_id")
         self.pre_order_queue = tuple(self.pre_order_queue)
 
     def to_dict(self) -> dict[str, Any]:
@@ -4364,6 +4422,8 @@ class TrackedCommand:
             "status_reason": self.status_reason,
             "proven_tick": self.proven_tick,
             "proven_readback_id": self.proven_readback_id,
+            "revoked_readback_ids": list(self.revoked_readback_ids),
+            "revoked_proven_readback_ids": list(self.revoked_proven_readback_ids),
         }
 
     @classmethod
@@ -4374,9 +4434,15 @@ class TrackedCommand:
             "seat", "sent_tick", "expires_tick", "unit_id", "unit_generation", "lease_kind",
             "expected_order", "group_slot", "group_generation", "lease_id", "lease_grant_seq",
             "command_seq", "action_id", "pre_order_queue", "status", "status_reason",
-            "proven_tick", "proven_readback_id",
+            "proven_tick", "proven_readback_id", "revoked_readback_ids",
+            "revoked_proven_readback_ids",
         }, "invalid TrackedCommand keys")
         _require(isinstance(data["pre_order_queue"], list), "pre_order_queue must be list")
+        _require(isinstance(data["revoked_readback_ids"], list), "revoked_readback_ids must be list")
+        _require(
+            isinstance(data["revoked_proven_readback_ids"], list),
+            "revoked_proven_readback_ids must be list",
+        )
         return cls(
             command_id=data["command_id"],
             origin=data["origin"],
@@ -4401,6 +4467,8 @@ class TrackedCommand:
             status_reason=data["status_reason"],
             proven_tick=data["proven_tick"],
             proven_readback_id=data["proven_readback_id"],
+            revoked_readback_ids=tuple(data["revoked_readback_ids"]),
+            revoked_proven_readback_ids=tuple(data["revoked_proven_readback_ids"]),
         )
 
 
@@ -4608,6 +4676,10 @@ def _readback_payload_digest(ev: ReadbackEvidence) -> str:
 
 
 _CONFLICTED_READBACK_DIGEST = "<CONFLICTED>"
+_REVOCATION_REASONS = frozenset((
+    "conflicting_duplicate_readback_id",
+    "duplicate_or_conflicting_readback",
+))
 
 
 def _queue_readback_proves_order(
@@ -4719,9 +4791,11 @@ class ReadbackCorrelator:
         self._seen_readback_set: set[str] = set()
         self._seen_readback_digests: dict[str, str] = {}
         self._seen_readback_cmds: dict[str, str] = {}
-        # Match-lifetime set of conflicted/revoked readback IDs: NEVER evicted by
-        # ``max_seen_readback_ids`` cache capacity within the same match/seat lifecycle.
+        # Match-lifetime set of conflicted/revoked readback IDs and per-ID auditable
+        # command/proof associations: NEVER evicted by ``max_seen_readback_ids`` cache
+        # capacity within the same match/seat lifecycle.
         self._revoked_readback_ids: set[str] = set()
+        self._revoked_readback_links: dict[str, dict[str, Any]] = {}
 
     @property
     def match_id(self) -> str:
@@ -4759,6 +4833,17 @@ class ReadbackCorrelator:
     def revoked_readback_ids(self) -> frozenset[str]:
         return frozenset(self._revoked_readback_ids)
 
+    @property
+    def revoked_readback_links(self) -> dict[str, dict[str, Any]]:
+        return {
+            rid: {
+                "command_ids": sorted(link["command_ids"]),
+                "proven_command_id": link["proven_command_id"],
+                "reasons": sorted(link["reasons"]),
+            }
+            for rid, link in sorted(self._revoked_readback_links.items())
+        }
+
     def get_command(self, command_id: str) -> TrackedCommand | None:
         return self._commands.get(command_id)
 
@@ -4778,6 +4863,7 @@ class ReadbackCorrelator:
         self._seen_readback_digests.clear()
         self._seen_readback_cmds.clear()
         self._revoked_readback_ids.clear()
+        self._revoked_readback_links.clear()
 
     def _next_corr_id(self) -> str:
         self._corr_seq += 1
@@ -4787,10 +4873,44 @@ class ReadbackCorrelator:
         self._rcpt_seq += 1
         return f"hrcpt-{self._seat}-{self._rcpt_seq}"
 
-    def _revoke_readback_id(self, readback_id: str) -> None:
+    def _revoke_readback_id(
+        self,
+        readback_id: str,
+        *,
+        reason: str,
+        command: TrackedCommand | None = None,
+        was_proven_id: bool = False,
+    ) -> None:
+        _require(isinstance(readback_id, str) and bool(readback_id.strip()), "invalid readback_id")
+        _require(reason in _REVOCATION_REASONS, f"invalid revocation reason: {reason!r}")
         self._revoked_readback_ids.add(readback_id)
         if readback_id in self._seen_readback_set:
             self._seen_readback_digests[readback_id] = _CONFLICTED_READBACK_DIGEST
+        link = self._revoked_readback_links.get(readback_id)
+        if link is None:
+            link = {
+                "command_ids": set(),
+                "proven_command_id": None,
+                "reasons": set(),
+            }
+            self._revoked_readback_links[readback_id] = link
+        link["reasons"].add(reason)
+        if command is not None and command.dispatched_to_host:
+            link["command_ids"].add(command.command_id)
+            if readback_id not in command.revoked_readback_ids:
+                command.revoked_readback_ids = tuple(
+                    sorted(set(command.revoked_readback_ids) | {readback_id})
+                )
+            if was_proven_id:
+                _require(
+                    link["proven_command_id"] in (None, command.command_id),
+                    "revoked readback_id cannot belong to two proven commands",
+                )
+                link["proven_command_id"] = command.command_id
+                if readback_id not in command.revoked_proven_readback_ids:
+                    command.revoked_proven_readback_ids = tuple(
+                        sorted(set(command.revoked_proven_readback_ids) | {readback_id})
+                    )
 
     def _remember_readback_id(
         self,
@@ -4806,7 +4926,10 @@ class ReadbackCorrelator:
         if command_id is not None:
             self._seen_readback_cmds[readback_id] = command_id
         if payload_digest == _CONFLICTED_READBACK_DIGEST:
-            self._revoked_readback_ids.add(readback_id)
+            self._revoke_readback_id(
+                readback_id,
+                reason="conflicting_duplicate_readback_id",
+            )
         while len(self._seen_readback_ids) > self._max_seen:
             oldest = self._seen_readback_ids.pop(0)
             self._seen_readback_set.discard(oldest)
@@ -4824,6 +4947,10 @@ class ReadbackCorrelator:
         _require(cmd.match_id == self._match_id and cmd.match_generation == self._match_generation,
                  "cross-match command rejected")
         _require(cmd.command_id not in self._commands, f"duplicate command_id {cmd.command_id!r}")
+        _require(
+            not cmd.revoked_readback_ids and not cmd.revoked_proven_readback_ids,
+            "newly registered command cannot carry revoked_readback_ids",
+        )
         if not self._host_can_prove_real_execution:
             _require(
                 cmd.status in (CorrelationStatus.PENDING, CorrelationStatus.UNKNOWN),
@@ -5037,6 +5164,7 @@ class ReadbackCorrelator:
         batch_digests_by_id: dict[str, set[str]] = {}
         batch_cmds_by_id: dict[str, set[str]] = {}
         batch_real_ids_by_cmd: dict[str, set[str]] = {}
+        batch_distinct_decided_cmds: set[str] = set()
         batch_release_digests_by_lease: dict[tuple[int, int], set[str]] = {}
         ev_digests: list[str] = []
 
@@ -5070,6 +5198,13 @@ class ReadbackCorrelator:
                 and matched_cmd.dispatched_to_host
             ):
                 batch_real_ids_by_cmd.setdefault(matched_cmd.command_id, set()).add(ev.readback_id)
+                if (
+                    matched_cmd.status != CorrelationStatus.PENDING
+                    and matched_cmd.proven_readback_id is not None
+                    and ev.readback_id != matched_cmd.proven_readback_id
+                    and not self._check_command_identity(ev, matched_cmd, unit_tracks, group_tracks)
+                ):
+                    batch_distinct_decided_cmds.add(matched_cmd.command_id)
             if (
                 ev.source_kind == ReadbackSourceKind.REAL_HOST_READBACK
                 and ev.explicit_release_reason
@@ -5100,18 +5235,49 @@ class ReadbackCorrelator:
             ):
                 conflicting_readback_ids.add(rid)
 
-        related_cmds_by_conflict_rid: dict[str, set[str]] = {}
-        for rid in conflicting_readback_ids:
-            rel: set[str] = set(batch_cmds_by_id.get(rid, ()))
-            prev_cid = self._seen_readback_cmds.get(rid)
-            if prev_cid is not None and prev_cid in self._commands:
-                rel.add(prev_cid)
-            rel.update(proven_cmds_by_rid.get(rid, ()))
-            related_cmds_by_conflict_rid[rid] = rel
-
-        conflicting_cmd_ids: set[str] = {
+        multi_real_cmd_ids: set[str] = {
             cid for cid, rids in batch_real_ids_by_cmd.items() if len(rids) > 1
         }
+        related_cmds_by_conflict_rid: dict[str, set[str]] = {}
+        # Fixpoint closure: revoking any command ALSO invalidates its prior proven_readback_id
+        # (e.g., A proven by "shared", B proven by "other", then B reuses "shared" -> "other"
+        # is also conflicted/revoked and cannot confirm another command in the same batch).
+        while True:
+            changed = False
+            for rid in list(conflicting_readback_ids):
+                rel = related_cmds_by_conflict_rid.setdefault(rid, set())
+                before = len(rel)
+                rel.update(batch_cmds_by_id.get(rid, ()))
+                prev_cid = self._seen_readback_cmds.get(rid)
+                if prev_cid is not None and prev_cid in self._commands:
+                    rel.add(prev_cid)
+                rel.update(proven_cmds_by_rid.get(rid, ()))
+                if len(rel) != before:
+                    changed = True
+                for cid in list(rel):
+                    c = self._commands.get(cid)
+                    if (
+                        c is not None
+                        and c.dispatched_to_host
+                        and c.proven_readback_id is not None
+                        and c.proven_readback_id not in conflicting_readback_ids
+                    ):
+                        conflicting_readback_ids.add(c.proven_readback_id)
+                        changed = True
+            for cid in multi_real_cmd_ids | batch_distinct_decided_cmds:
+                c = self._commands.get(cid)
+                if (
+                    c is not None
+                    and c.dispatched_to_host
+                    and c.proven_readback_id is not None
+                    and c.proven_readback_id not in conflicting_readback_ids
+                ):
+                    conflicting_readback_ids.add(c.proven_readback_id)
+                    changed = True
+            if not changed:
+                break
+
+        conflicting_cmd_ids: set[str] = set(multi_real_cmd_ids)
         for rel in related_cmds_by_conflict_rid.values():
             conflicting_cmd_ids.update(rel)
 
@@ -5126,10 +5292,24 @@ class ReadbackCorrelator:
             ev_ref: ReadbackEvidence,
         ) -> HostReceipt | None:
             was_already_proven = target_cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
+            old_proven_rid = target_cmd.proven_readback_id
             target_cmd.status = CorrelationStatus.UNKNOWN
             target_cmd.status_reason = "conflicting_duplicate_readback_id"
             target_cmd.proven_tick = None
             target_cmd.proven_readback_id = None
+            if old_proven_rid is not None:
+                self._revoke_readback_id(
+                    old_proven_rid,
+                    reason="conflicting_duplicate_readback_id",
+                    command=target_cmd,
+                    was_proven_id=True,
+                )
+            self._revoke_readback_id(
+                ev_ref.readback_id,
+                reason="conflicting_duplicate_readback_id",
+                command=target_cmd,
+                was_proven_id=(old_proven_rid == ev_ref.readback_id),
+            )
             if target_cmd.command_id in conflict_receipt_emitted:
                 return None
             conflict_receipt_emitted.add(target_cmd.command_id)
@@ -5172,7 +5352,7 @@ class ReadbackCorrelator:
 
             # Rule 0: Conflicting reuse of same readback_id (same-batch or cross-batch across
             # same OR different commands) -> NEVER confirm, downgrade & revoke ALL related commands!
-            if ev.readback_id in conflicting_readback_ids:
+            if ev.readback_id in conflicting_readback_ids or ev.readback_id in self._revoked_readback_ids:
                 matched_cmd, _ = self._match_command(ev)
                 other_cids = sorted(
                     related_cmds_by_conflict_rid.get(ev.readback_id, set())
@@ -5181,7 +5361,11 @@ class ReadbackCorrelator:
                 self._remember_readback_id(
                     ev.readback_id,
                     _CONFLICTED_READBACK_DIGEST,
-                    command_id=matched_cmd.command_id if matched_cmd is not None else None,
+                    command_id=(
+                        matched_cmd.command_id
+                        if matched_cmd is not None and matched_cmd.dispatched_to_host
+                        else None
+                    ),
                 )
                 rc: HostReceipt | None = None
                 if matched_cmd is not None and matched_cmd.dispatched_to_host:
@@ -5448,8 +5632,18 @@ class ReadbackCorrelator:
                 cmd.proven_tick = None
                 cmd.proven_readback_id = None
                 if old_proven_rid is not None:
-                    self._revoke_readback_id(old_proven_rid)
-                self._revoke_readback_id(ev.readback_id)
+                    self._revoke_readback_id(
+                        old_proven_rid,
+                        reason="duplicate_or_conflicting_readback",
+                        command=cmd,
+                        was_proven_id=True,
+                    )
+                self._revoke_readback_id(
+                    ev.readback_id,
+                    reason="duplicate_or_conflicting_readback",
+                    command=cmd,
+                    was_proven_id=(old_proven_rid == ev.readback_id),
+                )
                 rc = None
                 if cmd.command_id not in conflict_receipt_emitted:
                     conflict_receipt_emitted.add(cmd.command_id)
@@ -5521,8 +5715,18 @@ class ReadbackCorrelator:
                 cmd.proven_tick = None
                 cmd.proven_readback_id = None
                 if old_proven_rid is not None:
-                    self._revoke_readback_id(old_proven_rid)
-                self._revoke_readback_id(ev.readback_id)
+                    self._revoke_readback_id(
+                        old_proven_rid,
+                        reason="duplicate_or_conflicting_readback",
+                        command=cmd,
+                        was_proven_id=True,
+                    )
+                self._revoke_readback_id(
+                    ev.readback_id,
+                    reason="duplicate_or_conflicting_readback",
+                    command=cmd,
+                    was_proven_id=(old_proven_rid == ev.readback_id),
+                )
                 rc = None
                 if (was_already_proven or not was_already_unknown) and cmd.command_id not in conflict_receipt_emitted:
                     conflict_receipt_emitted.add(cmd.command_id)
@@ -6088,6 +6292,7 @@ class ReadbackCorrelator:
                 k: v for k, v in sorted(self._seen_readback_cmds.items())
             },
             "revoked_readback_ids": sorted(self._revoked_readback_ids),
+            "revoked_readback_links": self.revoked_readback_links,
         }
 
     @classmethod
@@ -6098,6 +6303,7 @@ class ReadbackCorrelator:
             "host_profile", "host_can_prove_real_execution", "last_obs_tick",
             "corr_seq", "rcpt_seq", "commands", "seen_readback_ids",
             "seen_readback_digests", "seen_readback_cmds", "revoked_readback_ids",
+            "revoked_readback_links",
         }, "invalid ReadbackCorrelator keys")
         hp = data["host_profile"]
         _require(hp is None or isinstance(hp, str), "invalid host_profile")
@@ -6148,6 +6354,62 @@ class ReadbackCorrelator:
             "invalid revoked_readback_ids",
         )
         revoked_set = set(raw_revoked)
+        raw_links = data["revoked_readback_links"]
+        _require(isinstance(raw_links, dict), "revoked_readback_links must be dict")
+        _require(
+            set(raw_links) == revoked_set,
+            "revoked_readback_links keys must exactly match revoked_readback_ids",
+        )
+        parsed_links: dict[str, dict[str, Any]] = {}
+        for rid, ldata in raw_links.items():
+            _require(
+                isinstance(ldata, dict)
+                and set(ldata) == {"command_ids", "proven_command_id", "reasons"},
+                "invalid revoked_readback_links entry",
+            )
+            l_cids = ldata["command_ids"]
+            _require(
+                isinstance(l_cids, list)
+                and all(isinstance(x, str) and bool(x.strip()) for x in l_cids)
+                and len(set(l_cids)) == len(l_cids),
+                "invalid revoked_readback_links command_ids",
+            )
+            l_pcid = ldata["proven_command_id"]
+            _require(
+                l_pcid is None or (isinstance(l_pcid, str) and bool(l_pcid.strip())),
+                "invalid revoked_readback_links proven_command_id",
+            )
+            if l_pcid is not None:
+                _require(
+                    l_pcid in l_cids,
+                    "revoked_readback_links proven_command_id must appear in command_ids",
+                )
+                _require(
+                    corr._host_can_prove_real_execution,
+                    "offline host correlator snapshot cannot contain revoked proven_command_id",
+                )
+            l_reasons = ldata["reasons"]
+            _require(
+                isinstance(l_reasons, list)
+                and bool(l_reasons)
+                and all(isinstance(x, str) and x in _REVOCATION_REASONS for x in l_reasons)
+                and len(set(l_reasons)) == len(l_reasons),
+                "invalid revoked_readback_links reasons",
+            )
+            if not l_cids:
+                _require(
+                    l_pcid is None,
+                    "commandless revoked_readback_links entry cannot carry proven_command_id",
+                )
+                _require(
+                    set(l_reasons) == {"conflicting_duplicate_readback_id"},
+                    "commandless revoked_readback_links entry must only carry conflicting_duplicate_readback_id",
+                )
+            parsed_links[rid] = {
+                "command_ids": set(l_cids),
+                "proven_command_id": l_pcid,
+                "reasons": set(l_reasons),
+            }
         for rid, dig in raw_digs.items():
             if dig == _CONFLICTED_READBACK_DIGEST:
                 _require(
@@ -6164,14 +6426,25 @@ class ReadbackCorrelator:
                 revoked_set.issubset(set(seen)),
                 "revoked_readback_id missing from non-full seen_readback_ids",
             )
+        if seen or revoked_set:
+            _require(
+                corr._last_obs_tick is not None,
+                "seen or revoked readbacks require non-null last_obs_tick",
+            )
+        _require(
+            corr._corr_seq >= len(revoked_set),
+            "corr_seq smaller than revoked_readback_ids count",
+        )
         corr._seen_readback_ids = seen
         corr._seen_readback_set = set(seen)
         corr._seen_readback_digests = dict(raw_digs)
         corr._seen_readback_cmds = dict(raw_cmds)
         corr._revoked_readback_ids = revoked_set
+        corr._revoked_readback_links = parsed_links
 
         _require(isinstance(data["commands"], list), "commands must be list")
         seen_proven_rids: set[str] = set()
+        seen_revoked_proven_rids: set[str] = set()
         for item in data["commands"]:
             cmd = TrackedCommand.from_dict(item)
             _require(
@@ -6185,19 +6458,52 @@ class ReadbackCorrelator:
                 _require(
                     cmd.status == CorrelationStatus.UNKNOWN
                     and cmd.proven_tick is None
-                    and cmd.proven_readback_id is None,
-                    "undispatched command in correlator snapshot MUST be UNKNOWN without proof",
+                    and cmd.proven_readback_id is None
+                    and not cmd.revoked_readback_ids
+                    and not cmd.revoked_proven_readback_ids,
+                    "undispatched command in correlator snapshot MUST be UNKNOWN without proof or revocations",
                 )
             if not corr._host_can_prove_real_execution:
                 _require(
                     cmd.status in (CorrelationStatus.PENDING, CorrelationStatus.UNKNOWN),
                     "offline host correlator snapshot cannot contain proven commands",
                 )
-            if cmd.status_reason == "conflicting_duplicate_readback_id":
                 _require(
-                    bool(corr._revoked_readback_ids),
-                    "conflicting_duplicate_readback_id command requires non-empty revoked_readback_ids",
+                    not cmd.revoked_proven_readback_ids,
+                    "offline host correlator snapshot cannot contain revoked_proven_readback_ids",
                 )
+            if cmd.status_reason in _REVOCATION_REASONS:
+                _require(
+                    cmd.status == CorrelationStatus.UNKNOWN
+                    and bool(cmd.revoked_readback_ids),
+                    "revoked command requires UNKNOWN status and non-empty revoked_readback_ids",
+                )
+                _require(
+                    set(cmd.revoked_readback_ids).issubset(corr._revoked_readback_ids),
+                    "command revoked_readback_ids missing from correlator revoked_readback_ids",
+                )
+                linked_reasons: set[str] = set()
+                for rev_rid in cmd.revoked_readback_ids:
+                    link = corr._revoked_readback_links[rev_rid]
+                    _require(
+                        cmd.command_id in link["command_ids"],
+                        "command missing from correlator revoked_readback_links command_ids",
+                    )
+                    linked_reasons.update(link["reasons"])
+                _require(
+                    cmd.status_reason in linked_reasons,
+                    "command revocation status_reason unsupported by revoked_readback_links",
+                )
+                for rev_prid in cmd.revoked_proven_readback_ids:
+                    _require(
+                        rev_prid not in seen_revoked_proven_rids,
+                        "duplicate revoked_proven_readback_id across multiple commands",
+                    )
+                    seen_revoked_proven_rids.add(rev_prid)
+                    _require(
+                        corr._revoked_readback_links[rev_prid]["proven_command_id"] == cmd.command_id,
+                        "command revoked_proven_readback_id disagrees with revoked_readback_links",
+                    )
             if cmd.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.PROVEN_REJECTED):
                 _require(
                     cmd.proven_tick is not None
@@ -6233,6 +6539,38 @@ class ReadbackCorrelator:
                         "proven_readback_id missing in seen_readback_ids",
                     )
             corr._commands[cmd.command_id] = cmd
+
+        # Reverse cross-check: seen_readback_cmds and every revoked_readback_links entry must
+        # match concrete dispatched commands in corr._commands.
+        for scid in corr._seen_readback_cmds.values():
+            _require(
+                scid in corr._commands,
+                "seen_readback_cmds references unknown command_id",
+            )
+        for rid, link in corr._revoked_readback_links.items():
+            for cid in link["command_ids"]:
+                _require(
+                    cid in corr._commands,
+                    "revoked_readback_links references unknown command_id",
+                )
+                linked_cmd = corr._commands[cid]
+                _require(
+                    linked_cmd.dispatched_to_host
+                    and linked_cmd.status == CorrelationStatus.UNKNOWN
+                    and linked_cmd.status_reason in _REVOCATION_REASONS,
+                    "revoked_readback_links command must be dispatched revoked UNKNOWN command",
+                )
+                _require(
+                    rid in linked_cmd.revoked_readback_ids,
+                    "revoked_readback_links command missing rid in cmd.revoked_readback_ids",
+                )
+            pcid = link["proven_command_id"]
+            if pcid is not None:
+                p_cmd = corr._commands[pcid]
+                _require(
+                    rid in p_cmd.revoked_proven_readback_ids,
+                    "revoked_readback_links proven_command_id missing rid in cmd.revoked_proven_readback_ids",
+                )
         return corr
 
 
@@ -6698,6 +7036,7 @@ class ShadowBypassSession:
         task_config: TaskConfig | None = None,
         evaluator: TaskEvaluator | None = None,
         max_readback_delay_ticks: int = 2,
+        max_seen_readback_ids: int = 512,
         route_blocked_ticks: int = 3,
         progress_stall_ticks: int = 5,
         hazard_margin: float = 1.5,
@@ -6716,6 +7055,7 @@ class ShadowBypassSession:
             match_id,
             seat,
             max_readback_delay_ticks=max_readback_delay_ticks,
+            max_seen_readback_ids=max_seen_readback_ids,
             host_profile=host_profile,
         )
         self._machine = TaskStateMachine(
@@ -8016,6 +8356,8 @@ class ShadowBypassSession:
                         )
 
             corr_rows_by_cmd: dict[str, list[dict[str, Any]]] = {}
+            cur_match_corr_rows: list[dict[str, Any]] = []
+            revoked_links = correlator.revoked_readback_links
             strict_identity_corr_reasons = frozenset((
                 "shadow_candidate_not_executed_on_host",
                 "readback_timeout_missing",
@@ -8044,15 +8386,30 @@ class ShadowBypassSession:
                     row["match_id"] == machine.match_id
                     and row["match_generation"] == machine.match_generation
                 ):
+                    cur_match_corr_rows.append(row)
+                    cid = row.get("command_id")
                     if (
-                        row["reason"] == "conflicting_duplicate_readback_id"
+                        row["reason"] in _REVOCATION_REASONS
                         and row.get("readback_id") is not None
                     ):
+                        row_rid = row["readback_id"]
                         _require(
-                            row["readback_id"] in correlator.revoked_readback_ids,
-                            "conflicting_duplicate_readback_id missing from correlator revoked_readback_ids",
+                            row_rid in correlator.revoked_readback_ids,
+                            "revoked correlation readback_id missing from correlator revoked_readback_ids",
                         )
-                    cid = row.get("command_id")
+                        _require(
+                            row["reason"] in revoked_links[row_rid]["reasons"],
+                            "revoked correlation reason missing from correlator revoked_readback_links",
+                        )
+                        if cid is not None and cid in all_cmds and all_cmds[cid].dispatched_to_host:
+                            _require(
+                                row_rid in all_cmds[cid].revoked_readback_ids,
+                                "revoked correlation readback_id missing from command revoked_readback_ids",
+                            )
+                            _require(
+                                cid in revoked_links[row_rid]["command_ids"],
+                                "revoked correlation command_id missing from correlator revoked_readback_links",
+                            )
                     if cid is not None and row.get("command_origin") is not None:
                         _require(
                             cid in all_cmds,
@@ -8070,12 +8427,47 @@ class ShadowBypassSession:
                                 and row["emitted_host_receipt"] is False,
                                 "journal correlation for undispatched command must be UNKNOWN",
                             )
-                        if row["status"] == CorrelationStatus.PROVEN_EFFECTIVE.value:
+                        if row["status"] in (
+                            CorrelationStatus.PROVEN_EFFECTIVE.value,
+                            CorrelationStatus.PROVEN_REJECTED.value,
+                        ):
                             _require(
                                 cmd.dispatched_to_host
-                                and cmd.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.UNKNOWN),
-                                "journal PROVEN_EFFECTIVE disagrees with correlator command state",
+                                and cmd.status in (
+                                    CorrelationStatus.PROVEN_EFFECTIVE,
+                                    CorrelationStatus.PROVEN_REJECTED,
+                                    CorrelationStatus.UNKNOWN,
+                                ),
+                                "journal proven status disagrees with correlator command state",
                             )
+                            row_rid = row.get("readback_id")
+                            _require(
+                                isinstance(row_rid, str) and bool(row_rid.strip()),
+                                "journal proven correlation missing readback_id",
+                            )
+                            if cmd.status in (
+                                CorrelationStatus.PROVEN_EFFECTIVE,
+                                CorrelationStatus.PROVEN_REJECTED,
+                            ):
+                                _require(
+                                    cmd.proven_readback_id == row_rid,
+                                    "journal proven readback_id disagrees with correlator command",
+                                )
+                            else:
+                                _require(
+                                    cmd.status_reason in _REVOCATION_REASONS,
+                                    "previously proven command in UNKNOWN state must carry revocation reason",
+                                )
+                                _require(
+                                    row_rid in cmd.revoked_proven_readback_ids
+                                    and row_rid in cmd.revoked_readback_ids,
+                                    "revoked previously-proven readback_id missing from command history",
+                                )
+                                _require(
+                                    row_rid in correlator.revoked_readback_ids
+                                    and revoked_links[row_rid]["proven_command_id"] == cid,
+                                    "revoked previously-proven readback_id missing from correlator links",
+                                )
                         _require(
                             row.get("lease_id") == cmd.lease_id
                             and row.get("lease_grant_seq") == cmd.lease_grant_seq
@@ -8121,6 +8513,57 @@ class ShadowBypassSession:
                                 for r in rows_for_cmd
                             ),
                             "correlator PROVEN_EFFECTIVE missing matching real_host_readback journal entry",
+                        )
+                    for rev_prid in cmd.revoked_proven_readback_ids:
+                        _require(
+                            any(
+                                r["status"] in (
+                                    CorrelationStatus.PROVEN_EFFECTIVE.value,
+                                    CorrelationStatus.PROVEN_REJECTED.value,
+                                )
+                                and r["readback_id"] == rev_prid
+                                for r in rows_for_cmd
+                            ),
+                            "command revoked_proven_readback_id missing original proven journal entry",
+                        )
+                    for rev_rid in cmd.revoked_readback_ids:
+                        if rev_rid in cmd.revoked_proven_readback_ids:
+                            _require(
+                                any(r["reason"] in _REVOCATION_REASONS for r in rows_for_cmd),
+                                "revoked proven command missing conflict revocation journal entry",
+                            )
+                        else:
+                            _require(
+                                any(
+                                    r["readback_id"] == rev_rid
+                                    and r["reason"] in _REVOCATION_REASONS
+                                    for r in rows_for_cmd
+                                ),
+                                "command revoked_readback_id missing matching conflict journal entry",
+                            )
+                for rev_rid, link in revoked_links.items():
+                    pcid = link["proven_command_id"]
+                    if pcid is None:
+                        _require(
+                            any(
+                                r["readback_id"] == rev_rid
+                                and r["reason"] in link["reasons"]
+                                for r in cur_match_corr_rows
+                            ),
+                            "correlator revoked_readback_id missing matching conflict journal entry",
+                        )
+                    else:
+                        _require(
+                            any(
+                                r["command_id"] == pcid
+                                and r["readback_id"] == rev_rid
+                                and r["status"] in (
+                                    CorrelationStatus.PROVEN_EFFECTIVE.value,
+                                    CorrelationStatus.PROVEN_REJECTED.value,
+                                )
+                                for r in cur_match_corr_rows
+                            ),
+                            "correlator revoked proven_command_id missing proven journal entry",
                         )
 
             # 7. Sequence counter monotonicity
