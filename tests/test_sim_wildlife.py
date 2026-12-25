@@ -13,6 +13,8 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Obj
 import unittest
@@ -679,6 +681,354 @@ class RmsExtractorTests(unittest.TestCase):
                                rms.parse_rms_file, self.root / "escape.rms",
                                species_by_id=self.sp_by_id, terrain="open", includes_dir=inc_dir)
 
+    def test_rms_weight_aggregation_duplicate_species_and_uniform_cases(self):
+        # Counterexample 2a: 34% sheep + 33% sheep + 33% goat => actual 67/33,
+        # exported uniform ["sheep", "goat"] (50/50) MUST be engine_approximation, never provable_derivation.
+        dup_skew = (
+            "#const SHEEP_ID 9001\n"
+            "#const GOAT_ID 9002\n"
+            "start_random\n"
+            "  percent_chance 34\n"
+            "    #const HERD_PICK SHEEP_ID\n"
+            "  percent_chance 33\n"
+            "    #const HERD_PICK 9001\n"
+            "  percent_chance 33\n"
+            "    #const HERD_PICK GOAT_ID\n"
+            "end_random\n"
+            "<OBJECTS_GENERATION>\n"
+            "create_object HERD_PICK {\n"
+            "  number_of_objects 4\n"
+            "  min_distance_to_players 4\n"
+            "  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n"
+            "  set_gaia_object_only\n"
+            "  set_place_for_every_player\n"
+            "}\n"
+        )
+        res = rms.parse_rms_text(dup_skew, species_by_id=self.sp_by_id, terrain="open")
+        self.assertEqual(res["blockers"], [])
+        g = res["groups"][0]
+        self.assertEqual(g["group"]["species"], ["sheep", "goat"])
+        self.assertEqual(g["field_origins"]["species"], "engine_approximation")
+        self.assertIn("non_uniform_percent_chance", g["unmodeled_conditions"])
+        self.assertIn("non_uniform_start_random:open:HERD_PICK", res["notices"])
+        self.assertIn("duplicate_start_random_species:open:HERD_PICK", res["notices"])
+        w = g["species_weights"]
+        self.assertEqual(w["source_kind"], "start_random")
+        self.assertEqual(w["raw_branches"], [
+            {"unit_id": 9001, "species": "sheep", "percent_chance": 34},
+            {"unit_id": 9001, "species": "sheep", "percent_chance": 33},
+            {"unit_id": 9002, "species": "goat", "percent_chance": 33},
+        ])
+        self.assertEqual(w["aggregated_percent"], {"sheep": 67, "goat": 33})
+        self.assertEqual(w["exported_uniform_percent"], {"sheep": 50.0, "goat": 50.0})
+        self.assertFalse(w["exact_uniform"])
+        self.assertTrue(w["duplicate_species_merged"])
+        self.assertEqual(w["max_abs_diff_percent"], 17.0)
+        self.assertEqual(w["weight_diffs_percent"], {"sheep": 17.0, "goat": -17.0})
+        self.assertEqual(w["sim_limitation"], "sim.wildlife.v1_uniform_species_sampling_only")
+
+        # Positive: duplicate species aggregating to exact uniform 50/50 (25+25 / 50) -> provable_derivation
+        dup_uniform = (
+            "start_random\n"
+            "  percent_chance 25\n    #const H 9001\n"
+            "  percent_chance 25\n    #const H 9001\n"
+            "  percent_chance 50\n    #const H 9002\n"
+            "end_random\n"
+            "<OBJECTS_GENERATION>\n"
+            "create_object H {\n"
+            "  number_of_objects 4\n  min_distance_to_players 4\n  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n  set_gaia_object_only\n  set_place_for_every_player\n"
+            "}\n"
+        )
+        res_u = rms.parse_rms_text(dup_uniform, species_by_id=self.sp_by_id, terrain="open")
+        self.assertEqual(res_u["blockers"], [])
+        gu = res_u["groups"][0]
+        self.assertEqual(gu["group"]["species"], ["sheep", "goat"])
+        self.assertEqual(gu["field_origins"]["species"], "provable_derivation")
+        self.assertNotIn("non_uniform_percent_chance", gu["unmodeled_conditions"])
+        self.assertTrue(gu["species_weights"]["exact_uniform"])
+        self.assertEqual(gu["species_weights"]["aggregated_percent"], {"sheep": 50, "goat": 50})
+        self.assertEqual(len(gu["species_weights"]["raw_branches"]), 3)
+
+        # Positive: duplicate species collapsing to single species 100% -> scalar "sheep", provable_derivation
+        dup_single = (
+            "start_random\n"
+            "  percent_chance 34\n    #const H 9001\n"
+            "  percent_chance 33\n    #const H 9001\n"
+            "  percent_chance 33\n    #const H 9001\n"
+            "end_random\n"
+            "<OBJECTS_GENERATION>\n"
+            "create_object H {\n"
+            "  number_of_objects 4\n  min_distance_to_players 4\n  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n  set_gaia_object_only\n  set_place_for_every_player\n"
+            "}\n"
+        )
+        res_s = rms.parse_rms_text(dup_single, species_by_id=self.sp_by_id, terrain="open")
+        self.assertEqual(res_s["blockers"], [])
+        gs = res_s["groups"][0]
+        self.assertEqual(gs["group"]["species"], "sheep")
+        self.assertEqual(gs["field_origins"]["species"], "provable_derivation")
+        self.assertEqual(gs["species_weights"]["aggregated_percent"], {"sheep": 100})
+        self.assertTrue(gs["species_weights"]["exact_uniform"])
+
+        # 3-way 34/33/33 across distinct species is slightly non-uniform vs 33.333...% -> engine_approximation
+        three_way = (
+            "start_random\n"
+            "  percent_chance 34\n    #const H 9001\n"
+            "  percent_chance 33\n    #const H 9002\n"
+            "  percent_chance 33\n    #const H 9003\n"
+            "end_random\n"
+            "<OBJECTS_GENERATION>\n"
+            "create_object H {\n"
+            "  number_of_objects 4\n  min_distance_to_players 4\n  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n  set_gaia_object_only\n  set_place_for_every_player\n"
+            "}\n"
+        )
+        res_3 = rms.parse_rms_text(three_way, species_by_id=self.sp_by_id, terrain="open")
+        self.assertEqual(res_3["blockers"], [])
+        g3 = res_3["groups"][0]
+        self.assertEqual(g3["field_origins"]["species"], "engine_approximation")
+        self.assertFalse(g3["species_weights"]["exact_uniform"])
+        self.assertAlmostEqual(g3["species_weights"]["max_abs_diff_percent"], 0.666667, places=5)
+
+    def test_rms_scaling_directives_never_claim_direct_source_and_block_unknown_cases(self):
+        # Counterexample 2b: same map combining 34+33/33 start_random + set_scaling_to_map_size + set_scaling_to_player_number
+        scaled_rms = (
+            "start_random\n"
+            "  percent_chance 34\n    #const HERD_PICK 9001\n"
+            "  percent_chance 33\n    #const HERD_PICK 9001\n"
+            "  percent_chance 33\n    #const HERD_PICK 9002\n"
+            "end_random\n"
+            "<OBJECTS_GENERATION>\n"
+            "create_object HERD_PICK {\n"
+            "  number_of_objects 4\n"
+            "  number_of_groups 2\n"
+            "  min_distance_to_players 4\n"
+            "  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n"
+            "  set_gaia_object_only\n"
+            "  set_place_for_every_player\n"
+            "  set_scaling_to_map_size\n"
+            "}\n"
+            "create_object 9010 {\n"
+            "  number_of_objects 3\n"
+            "  min_distance_to_players 11\n"
+            "  max_distance_to_players 15\n"
+            "  group_placement_radius 2\n"
+            "  set_gaia_object_only\n"
+            "  set_place_for_every_player\n"
+            "  set_scaling_to_player_number\n"
+            "}\n"
+            "create_object 9020 {\n"
+            "  number_of_objects 1\n"
+            "  number_of_groups 1\n"
+            "  min_distance_to_players 10\n"
+            "  max_distance_to_players 14\n"
+            "  set_gaia_object_only\n"
+            "  set_place_for_every_player\n"
+            "  set_scaling_to_map_size\n"
+            "}\n"
+        )
+        res = rms.parse_rms_text(scaled_rms, species_by_id=self.sp_by_id, terrain="open")
+        self.assertEqual(res["blockers"], [])
+        # 2 repeated herd groups + 1 deer group + 1 boar group = 4 groups
+        self.assertEqual(len(res["groups"]), 4)
+        herd_g = res["groups"][0]
+        self.assertEqual(herd_g["field_origins"]["species"], "engine_approximation")
+        self.assertEqual(herd_g["field_origins"]["repeats"], "engine_approximation")
+        self.assertEqual(herd_g["field_origins"]["count"], "direct_source")
+        self.assertEqual(herd_g["scaling"]["scaled_field"], "repeats")
+        self.assertEqual(herd_g["scaling"]["directives"], ["set_scaling_to_map_size"])
+        self.assertEqual(herd_g["scaling"]["resolution"], "engine_approximation")
+        self.assertFalse(herd_g["scaling"]["dynamic_scaling_supported_by_sim"])
+        self.assertIn("set_scaling_to_map_size", herd_g["unmodeled_conditions"])
+        self.assertIn("dynamic_repeats_scaling_unmodeled", herd_g["unmodeled_conditions"])
+
+        deer_g = res["groups"][2]
+        self.assertEqual(deer_g["field_origins"]["count"], "engine_approximation")
+        self.assertEqual(deer_g["field_origins"]["repeats"], "provable_derivation")
+        self.assertEqual(deer_g["scaling"]["scaled_field"], "count")
+        self.assertEqual(deer_g["scaling"]["directives"], ["set_scaling_to_player_number"])
+        self.assertIn("set_scaling_to_player_number", deer_g["unmodeled_conditions"])
+        self.assertIn("dynamic_count_scaling_unmodeled", deer_g["unmodeled_conditions"])
+
+        # Explicit number_of_groups 1 + scaling must NOT be forced back to direct_source
+        boar_g = res["groups"][3]
+        self.assertEqual(boar_g["field_origins"]["repeats"], "engine_approximation")
+        self.assertEqual(boar_g["scaling"]["scaled_field"], "repeats")
+
+        # Conflicting scaling directives (both map_size & player_number on one block) -> unknown + blocker
+        conflict_rms = (
+            "<OBJECTS_GENERATION>\n"
+            "create_object 9010 {\n"
+            "  number_of_objects 3\n"
+            "  number_of_groups 2\n"
+            "  min_distance_to_players 10\n"
+            "  max_distance_to_players 14\n"
+            "  group_placement_radius 2\n"
+            "  set_gaia_object_only\n"
+            "  set_place_for_every_player\n"
+            "  set_scaling_to_map_size\n"
+            "  set_scaling_to_player_number\n"
+            "}\n"
+        )
+        res_conf = rms.parse_rms_text(conflict_rms, species_by_id=self.sp_by_id, terrain="open")
+        self.assertIn("rms_conflicting_scaling_directives", [b["code"] for b in res_conf["blockers"]])
+        self.assertEqual(res_conf["groups"][0]["field_origins"]["repeats"], "unknown")
+        self.assertEqual(res_conf["groups"][0]["scaling"]["resolution"], "unknown")
+
+        # Dynamically scaled count=1 without group_placement_radius or grouping_spread -> unknown spread + blocker
+        scaled_no_spread = (
+            "<OBJECTS_GENERATION>\n"
+            "create_object 9020 {\n"
+            "  number_of_objects 1\n"
+            "  min_distance_to_players 10\n"
+            "  max_distance_to_players 14\n"
+            "  set_gaia_object_only\n"
+            "  set_place_for_every_player\n"
+            "  set_scaling_to_map_size\n"
+            "}\n"
+        )
+        res_ns = rms.parse_rms_text(scaled_no_spread, species_by_id=self.sp_by_id, terrain="open")
+        self.assertIn("rms_missing_spread", [b["code"] for b in res_ns["blockers"]])
+        self.assertEqual(res_ns["groups"][0]["field_origins"]["count"], "engine_approximation")
+        self.assertEqual(res_ns["groups"][0]["field_origins"]["spread"], "unknown")
+
+    def test_rms_include_whitespace_variants_unknown_illegal_circular_and_valid_deps(self):
+        inc_dir = self.root / "inc_ws"
+        sub_dir = inc_dir / "nested"
+        sub_dir.mkdir(parents=True)
+        (inc_dir / "valid.inc").write_text("#const SYN_HERD_A 9001\n", encoding="utf-8")
+        (sub_dir / "deep.inc").write_text("#const SYN_PREY 9010\n", encoding="utf-8")
+        (inc_dir / "chain.inc").write_text("#include\tnested/deep.inc\n", encoding="utf-8")
+        body_tail = (
+            "<OBJECTS_GENERATION>\n"
+            "create_object SYN_HERD_A {\n"
+            "  number_of_objects 4\n  min_distance_to_players 4\n  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n  set_gaia_object_only\n  set_place_for_every_player\n"
+            "}\n"
+        )
+
+        # Counterexample 3: missing include with single space, double space, tab, mixed whitespace,
+        # #include_drs tab, uppercase, comment prefix, inline brace -> ALL must refuse.
+        bad_missing_lines = [
+            "#include missing.inc",
+            "#include  missing.inc",
+            "#include\tmissing.inc",
+            " \t #include \t  missing.inc \t ",
+            "#include_drs\tmissing.inc",
+            "#include_drs  \t missing.inc \t 54321",
+            "#INCLUDE\tmissing.inc",
+            "#Include_DRS\tmissing.inc",
+            "/* comment */ #include\tmissing.inc",
+            '#include\t"missing.inc"',
+        ]
+        for idx, line in enumerate(bad_missing_lines):
+            with self.subTest(missing_case=line):
+                p = self.root / f"miss_{idx}.rms"
+                p.write_text(f"{line}\n{body_tail}", encoding="utf-8")
+                self.assertRaisesRegex(
+                    rms.RmsError, "unresolved RMS include",
+                    rms.parse_rms_file, p, species_by_id=self.sp_by_id, terrain="open", includes_dir=inc_dir,
+                )
+                # Also refused when includes_dir is None
+                self.assertRaisesRegex(
+                    rms.RmsError, "unresolved RMS include",
+                    rms.parse_rms_file, p, species_by_id=self.sp_by_id, terrain="open", includes_dir=None,
+                )
+
+        # Unknown, malformed, attached-quote, extra-token, or inline preprocessor directives -> ALL refused.
+        bad_directive_lines = [
+            "#include",
+            "#include_drs",
+            '#include"missing.inc"',
+            '#include_drs"missing.inc"',
+            "#include valid.inc extra.inc",
+            "#include_drs valid.inc not_an_int",
+            "#include_drs valid.inc 123 extra",
+            "#include_xs helper.xs",
+            "#include_rms other.rms",
+            "#import valid.inc",
+            "#undef TINY_MAP",
+            "#ifdef TINY_MAP",
+            '#include ""',
+            '#include "unclosed.inc',
+            "#const A 9001 #include\tmissing.inc",
+            "create_object 9001 {#include\tmissing.inc}",
+        ]
+        for idx, line in enumerate(bad_directive_lines):
+            with self.subTest(bad_directive=line):
+                p = self.root / f"bad_dir_{idx}.rms"
+                p.write_text(f"{line}\n{body_tail}", encoding="utf-8")
+                self.assertRaises(
+                    rms.RmsError,
+                    rms.parse_rms_file, p, species_by_id=self.sp_by_id, terrain="open", includes_dir=inc_dir,
+                )
+
+        # Direct parse_rms_text also refuses unexpanded #include / #include_drs / #include_xs with tabs
+        for bad_text in (
+            "#include\tmissing.inc\n<OBJECTS_GENERATION>\n",
+            "#include_drs\tmissing.inc\n<OBJECTS_GENERATION>\n",
+            "#include_xs\thelper.xs\n<OBJECTS_GENERATION>\n",
+            "\ufeff#include\tmissing.inc\n<OBJECTS_GENERATION>\n",
+        ):
+            self.assertRaises(
+                rms.RmsError, rms.parse_rms_text, bad_text, species_by_id=self.sp_by_id, terrain="open",
+            )
+
+        # Illegal paths: absolute path, traversal with tab, symlink escaping includes_dir
+        outside = self.root / "outside.inc"
+        outside.write_text("#const SYN_HERD_A 9001\n", encoding="utf-8")
+        sym = inc_dir / "escape_link.inc"
+        sym.symlink_to(outside)
+        for idx, line in enumerate((
+            f"#include\t{outside}",
+            "#include\t../outside.inc",
+            "#include\tescape_link.inc",
+        )):
+            p = self.root / f"illegal_{idx}.rms"
+            p.write_text(f"{line}\n{body_tail}", encoding="utf-8")
+            self.assertRaises(
+                rms.RmsError,
+                rms.parse_rms_file, p, species_by_id=self.sp_by_id, terrain="open", includes_dir=inc_dir,
+            )
+
+        # Circular includes using tabs and mixed whitespace
+        (inc_dir / "cyc_a.inc").write_text("#include\tcyc_b.inc\n", encoding="utf-8")
+        (inc_dir / "cyc_b.inc").write_text("  #include  \t cyc_a.inc\n", encoding="utf-8")
+        cyc_p = self.root / "cyc_tab.rms"
+        cyc_p.write_text("#include\tcyc_a.inc\n<OBJECTS_GENERATION>\n", encoding="utf-8")
+        self.assertRaisesRegex(
+            rms.RmsError, "circular",
+            rms.parse_rms_file, cyc_p, species_by_id=self.sp_by_id, terrain="open", includes_dir=inc_dir,
+        )
+
+        # Valid authorized includes across single space, double space, tab, mixed, quoted, #include_drs+id, nested
+        valid_lines = [
+            "#include valid.inc",
+            "#include  valid.inc",
+            "#include\tvalid.inc",
+            " \t #include \t  valid.inc \t ",
+            '#include\t"valid.inc"',
+            "#include_drs\tvalid.inc\t54321",
+            "#include\tvalid.inc\n#include_drs  \t chain.inc",
+        ]
+        for idx, header in enumerate(valid_lines):
+            with self.subTest(valid_case=header):
+                p = self.root / f"valid_{idx}.rms"
+                p.write_text(f"{header}\n{body_tail}", encoding="utf-8")
+                parsed = rms.parse_rms_file(
+                    p, species_by_id=self.sp_by_id, terrain="open", includes_dir=inc_dir,
+                )
+                self.assertEqual(parsed["blockers"], [])
+                self.assertEqual(len(parsed["groups"]), 1)
+                self.assertIn("valid.inc", parsed["file_digests"])
+                self.assertTrue(parsed["resolved_includes"])
+                if "chain.inc" in header:
+                    self.assertIn("chain.inc", parsed["file_digests"])
+                    self.assertIn("nested/deep.inc", parsed["file_digests"])
+
 
 class WildlifeConversionTests(unittest.TestCase):
     def setUp(self):
@@ -1019,6 +1369,291 @@ class WildlifeConversionTests(unittest.TestCase):
             sw.load_published, folder, BUILD, expected_rules_sha256=other_sha,
         )
 
+    def test_supplement_missing_null_empty_invalid_rules_sha_blocked_and_report_only_draft(self):
+        # Counterexample 1: deleting rules_sha256 or setting null/empty/invalid/mismatched
+        # MUST be refused by validate_supplement, convert_wildlife, and real CLI publish.
+        other_rules = deepcopy(self.rules)
+        other_rules["types"]["villager"]["hp"] += 1
+        other_sha, _ = sw.rules_binding(other_rules, sim_root=SIM_ROOT)
+        self.assertNotEqual(other_sha, self.rules_sha)
+
+        b_path = self.root / "bindings.json"
+        s_path = self.root / "source.json"
+        r_path = self.root / "rules_b.json"
+        o_path = self.root / "openings.json"
+        for p, obj in ((b_path, self.bindings), (s_path, self.source), (r_path, other_rules), (o_path, self.opening)):
+            p.write_bytes(data.encode(obj))
+
+        bad_cases = [
+            ("deleted_rules_sha256", lambda s: s.pop("rules_sha256", None), "supplement_rules_sha256_missing"),
+            ("null_rules_sha256", lambda s: s.__setitem__("rules_sha256", None), "supplement_rules_sha256_null"),
+            ("empty_rules_sha256", lambda s: s.__setitem__("rules_sha256", ""), "supplement_rules_sha256_empty"),
+            ("blank_rules_sha256", lambda s: s.__setitem__("rules_sha256", "   "), "supplement_rules_sha256_empty"),
+            ("uppercase_rules_sha256", lambda s: s.__setitem__("rules_sha256", other_sha.upper()), "supplement_rules_sha256_invalid"),
+            ("short_rules_sha256", lambda s: s.__setitem__("rules_sha256", other_sha[:12]), "supplement_rules_sha256_invalid"),
+            ("non_str_rules_sha256", lambda s: s.__setitem__("rules_sha256", 12345), "supplement_rules_sha256_invalid"),
+            ("mismatch_rules_a_vs_b", lambda s: s.__setitem__("rules_sha256", self.rules_sha), "supplement_rules_sha256_mismatch"),
+        ]
+
+        sim_args = ["--sim", str(SIM_ROOT)] if SIM_ROOT is not None else []
+        for label, mutate, expected_code in bad_cases:
+            with self.subTest(case=label):
+                supp = deepcopy(self.supplement)
+                mutate(supp)
+                # 1. Direct validate_supplement refuses
+                self.assertRaises(
+                    ValueError, sw.validate_supplement, supp,
+                    build=BUILD, dat_sha256=DAT_SHA, rules_sha256=other_sha,
+                )
+                # 2. Normal convert_wildlife refuses
+                self.assertRaises(
+                    ValueError, sw.convert_wildlife, self.source, other_rules,
+                    bindings=self.bindings, supplement=supp, sim_root=SIM_ROOT, base_dir=self.root,
+                )
+                # 3. Real CLI publish (subprocess) exits non-zero and writes NOTHING
+                supp_path = self.root / f"supp_{label}.json"
+                supp_path.write_bytes(data.encode(supp))
+                out_dir = self.root / f"out_{label}"
+                proc = subprocess.run(
+                    [sys.executable, "-m", "tools.sim_wildlife", "publish",
+                     "--source", str(s_path), "--build", str(BUILD),
+                     "--bindings", str(b_path), "--rules", str(r_path),
+                     "--openings", str(o_path), "--supplement", str(supp_path),
+                     "--output", str(out_dir), *sim_args],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(proc.returncode, 0, f"{label} unexpectedly exited 0: {proc.stdout}")
+                self.assertFalse(out_dir.exists(), f"{label} must not write release folder")
+                self.assertIn("rules_sha256", proc.stderr)
+
+                # 4. Independent report-only draft is allowed, clearly reports blocker,
+                # NEVER auto-fills target rules_sha256, NEVER claims version-matched or trainable, and exits 3.
+                draft, cov, summ = sw.convert_wildlife(
+                    self.source, other_rules, bindings=self.bindings, supplement=supp,
+                    sim_root=SIM_ROOT, base_dir=self.root, report_only=True,
+                )
+                self.assertFalse(cov["publishable"])
+                self.assertFalse(cov["version_matched"])
+                self.assertFalse(cov["calibrated"])
+                self.assertFalse(cov["training_eligible"])
+                self.assertFalse(summ["publishable"])
+                self.assertFalse(summ["version_matched"])
+                self.assertFalse(summ["calibrated"])
+                self.assertFalse(summ["training_eligible"])
+                self.assertIn(expected_code, [b["code"] for b in cov["blockers"]])
+                self.assertNotEqual(draft["provenance"]["rules_sha256"], other_sha)
+                self.assertNotIn("version-matched", draft["provenance"]["note"].lower())
+                self.assertRaises(
+                    ValueError, sw.publish_wildlife, out_dir, draft, cov, summ, build=BUILD,
+                )
+                self.assertRaises(
+                    ValueError, sw.validate_wildlife_doc, draft, expected_rules_sha256=other_sha,
+                )
+
+                # Real CLI --report-only exits 3 with structured JSON report and writes NOTHING
+                proc_ro = subprocess.run(
+                    [sys.executable, "-m", "tools.sim_wildlife", "publish",
+                     "--source", str(s_path), "--build", str(BUILD),
+                     "--bindings", str(b_path), "--rules", str(r_path),
+                     "--supplement", str(supp_path), "--output", str(out_dir),
+                     "--report-only", *sim_args],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(proc_ro.returncode, data.NOT_PASSED, proc_ro.stderr)
+                self.assertFalse(out_dir.exists())
+                report = json.loads(proc_ro.stdout)
+                self.assertFalse(report["summary"]["publishable"])
+                self.assertFalse(report["summary"]["version_matched"])
+                self.assertFalse(report["summary"]["training_eligible"])
+                self.assertFalse(report["rules_binding"]["matched"])
+                self.assertIn(expected_code, [b["code"] for b in report["blockers"]])
+
+    def test_real_cli_blocks_tab_include_and_audits_weights_scaling_and_table_duplicates(self):
+        b_path = self.root / "cli_bindings.json"
+        s_path = self.root / "cli_source.json"
+        r_path = self.root / "cli_rules.json"
+        o_path = self.root / "cli_openings.json"
+        for p, obj in ((b_path, self.bindings), (s_path, self.source), (r_path, self.rules), (o_path, self.opening)):
+            p.write_bytes(data.encode(obj))
+        sim_args = ["--sim", str(SIM_ROOT)] if SIM_ROOT is not None else []
+
+        # Real CLI Counterexample 3: #include\tmissing.inc MUST block formal publish & report-only
+        tab_rms = self.root / "tab_missing.rms"
+        tab_rms.write_text("#include\tmissing.inc\n" + OPEN_RMS_BODY, encoding="utf-8")
+        supp_tab = deepcopy(self.supplement)
+        supp_tab["maps"]["open"] = {
+            "kind": "rms",
+            "path": tab_rms.name,
+            "sha256": sha256(tab_rms.read_bytes()).hexdigest(),
+        }
+        supp_tab_p = self.root / "supp_tab.json"
+        supp_tab_p.write_bytes(data.encode(supp_tab))
+        out_tab = self.root / "out_tab"
+        proc_tab = subprocess.run(
+            [sys.executable, "-m", "tools.sim_wildlife", "publish",
+             "--source", str(s_path), "--build", str(BUILD),
+             "--bindings", str(b_path), "--rules", str(r_path),
+             "--openings", str(o_path), "--supplement", str(supp_tab_p),
+             "--output", str(out_tab), *sim_args],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(proc_tab.returncode, 0)
+        self.assertFalse(out_tab.exists())
+        proc_tab_ro = subprocess.run(
+            [sys.executable, "-m", "tools.sim_wildlife", "publish",
+             "--source", str(s_path), "--build", str(BUILD),
+             "--bindings", str(b_path), "--rules", str(r_path),
+             "--supplement", str(supp_tab_p), "--report-only", *sim_args],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc_tab_ro.returncode, data.NOT_PASSED)
+        rep_tab = json.loads(proc_tab_ro.stdout)
+        self.assertIn("rms_parse_error", [b["code"] for b in rep_tab["blockers"]])
+
+        # Real CLI Counterexample 2: 34% sheep + 33% sheep + 33% goat + scaling directives audited accurately
+        skew_scale_rms = self.root / "skew_scale.rms"
+        skew_scale_rms.write_text(
+            "start_random\n"
+            "  percent_chance 34\n    #const HERD_PICK 9001\n"
+            "  percent_chance 33\n    #const HERD_PICK 9001\n"
+            "  percent_chance 33\n    #const HERD_PICK 9002\n"
+            "end_random\n"
+            "<OBJECTS_GENERATION>\n"
+            "create_object HERD_PICK {\n"
+            "  number_of_objects 4\n  number_of_groups 2\n"
+            "  min_distance_to_players 4\n  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n"
+            "  set_gaia_object_only\n  set_place_for_every_player\n"
+            "  set_scaling_to_map_size\n"
+            "}\n"
+            "create_object 9010 {\n"
+            "  number_of_objects 3\n"
+            "  min_distance_to_players 11\n  max_distance_to_players 15\n"
+            "  group_placement_radius 2\n"
+            "  set_gaia_object_only\n  set_place_for_every_player\n"
+            "  set_scaling_to_player_number\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        supp_ss = deepcopy(self.supplement)
+        supp_ss["maps"]["open"] = {
+            "kind": "rms",
+            "path": skew_scale_rms.name,
+            "sha256": sha256(skew_scale_rms.read_bytes()).hexdigest(),
+        }
+        supp_ss_p = self.root / "supp_ss.json"
+        supp_ss_p.write_bytes(data.encode(supp_ss))
+        out_ss = self.root / "out_ss"
+        proc_ss = subprocess.run(
+            [sys.executable, "-m", "tools.sim_wildlife", "publish",
+             "--source", str(s_path), "--build", str(BUILD),
+             "--bindings", str(b_path), "--rules", str(r_path),
+             "--openings", str(o_path), "--supplement", str(supp_ss_p),
+             "--output", str(out_ss), *sim_args],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc_ss.returncode, 0, proc_ss.stderr)
+        cov_disk = json.loads((out_ss / "wildlife.coverage.json").read_text(encoding="utf-8"))
+        summ_disk = json.loads((out_ss / "wildlife.summary.json").read_text(encoding="utf-8"))
+        open_groups = cov_disk["maps"]["open"]["groups"]
+        self.assertEqual(open_groups[0]["field_origins"]["species"], "engine_approximation")
+        self.assertEqual(open_groups[0]["field_origins"]["repeats"], "engine_approximation")
+        self.assertEqual(open_groups[0]["species_weights"]["aggregated_percent"], {"sheep": 67, "goat": 33})
+        self.assertEqual(open_groups[2]["field_origins"]["count"], "engine_approximation")
+        self.assertEqual(open_groups[2]["field_origins"]["repeats"], "provable_derivation")
+        self.assertGreaterEqual(summ_disk["map_summary"]["non_uniform_weight_groups"], 2)
+        self.assertGreaterEqual(summ_disk["map_summary"]["scaled_groups"], 3)
+        # Sanitized summary still leaks no names/IDs/paths
+        summ_text = json.dumps(summ_disk, ensure_ascii=False)
+        for secret in ("sheep", "goat", "9001", "skew_scale.rms", "shared_consts.inc"):
+            self.assertNotIn(secret, summ_text)
+
+        # Table map duplicate species blocked (cannot smuggle weights via duplicate names)
+        supp_dup_tbl = deepcopy(self.supplement)
+        supp_dup_tbl["maps"]["islands"]["groups"][0]["species"] = ["sheep", "sheep", "goat"]
+        _, cov_dup_tbl, _ = sw.convert_wildlife(
+            self.source, self.rules, bindings=self.bindings, supplement=supp_dup_tbl,
+            sim_root=SIM_ROOT, base_dir=self.root,
+        )
+        self.assertFalse(cov_dup_tbl["publishable"])
+        self.assertIn("duplicate_group_species", [b["code"] for b in cov_dup_tbl["blockers"]])
+
+        # Real CLI positive: valid tab/mixed-whitespace #include & #include_drs publish + check pass
+        valid_tab_rms = self.root / "coast_tab_valid.rms"
+        valid_tab_rms.write_text(
+            " \t #include_drs \t shared_consts.inc \t 54321\n"
+            "<OBJECTS_GENERATION>\n"
+            "create_object SYN_HERD_A {\n"
+            "  number_of_objects 4\n  min_distance_to_players 4\n  max_distance_to_players 6\n"
+            "  group_placement_radius 2\n  set_gaia_object_only\n  set_place_for_every_player\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        supp_ok_tab = deepcopy(self.supplement)
+        supp_ok_tab["maps"]["coast"] = {
+            "kind": "rms",
+            "path": valid_tab_rms.name,
+            "sha256": sha256(valid_tab_rms.read_bytes()).hexdigest(),
+            "includes_dir": "includes",
+        }
+        supp_ok_tab_p = self.root / "supp_ok_tab.json"
+        supp_ok_tab_p.write_bytes(data.encode(supp_ok_tab))
+        out_ok_tab = self.root / "out_ok_tab"
+        proc_ok = subprocess.run(
+            [sys.executable, "-m", "tools.sim_wildlife", "publish",
+             "--source", str(s_path), "--build", str(BUILD),
+             "--bindings", str(b_path), "--rules", str(r_path),
+             "--openings", str(o_path), "--supplement", str(supp_ok_tab_p),
+             "--output", str(out_ok_tab), *sim_args],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+        cov_ok = json.loads((out_ok_tab / "wildlife.coverage.json").read_text(encoding="utf-8"))
+        self.assertEqual(cov_ok["maps"]["coast"]["resolved_includes"][0]["directive"], "#include_drs")
+        self.assertEqual(cov_ok["maps"]["coast"]["resolved_includes"][0]["resolved"], "shared_consts.inc")
+        self.assertEqual(cov_ok["maps"]["coast"]["resolved_includes"][0]["drs_id"], 54321)
+        proc_chk = subprocess.run(
+            [sys.executable, "-m", "tools.sim_wildlife", "check",
+             "--profile", str(out_ok_tab), "--build", str(BUILD),
+             "--rules", str(r_path), "--openings", str(o_path), *sim_args],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(proc_chk.returncode, 0, proc_chk.stderr)
+        self.assertTrue(json.loads(proc_chk.stdout)["ok"])
+
+        # Real CLI negative: conflicting scaling directives (map_size + player_number) block formal publish
+        conf_rms = self.root / "conf_scale.rms"
+        conf_rms.write_text(
+            "<OBJECTS_GENERATION>\n"
+            "create_object 9010 {\n"
+            "  number_of_objects 3\n  number_of_groups 2\n"
+            "  min_distance_to_players 10\n  max_distance_to_players 14\n"
+            "  group_placement_radius 2\n"
+            "  set_gaia_object_only\n  set_place_for_every_player\n"
+            "  set_scaling_to_map_size\n  set_scaling_to_player_number\n"
+            "}\n",
+            encoding="utf-8",
+        )
+        supp_conf = deepcopy(self.supplement)
+        supp_conf["maps"]["open"] = {
+            "kind": "rms",
+            "path": conf_rms.name,
+            "sha256": sha256(conf_rms.read_bytes()).hexdigest(),
+        }
+        supp_conf_p = self.root / "supp_conf.json"
+        supp_conf_p.write_bytes(data.encode(supp_conf))
+        out_conf = self.root / "out_conf"
+        proc_conf = subprocess.run(
+            [sys.executable, "-m", "tools.sim_wildlife", "publish",
+             "--source", str(s_path), "--build", str(BUILD),
+             "--bindings", str(b_path), "--rules", str(r_path),
+             "--openings", str(o_path), "--supplement", str(supp_conf_p),
+             "--output", str(out_conf), *sim_args],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertNotEqual(proc_conf.returncode, 0)
+        self.assertFalse(out_conf.exists())
+
     def test_write_once_private_profile_never_overwrites_and_rejects_tampering(self):
         doc, cov, summ = sw.convert_wildlife(
             self.source, self.rules, bindings=self.bindings, supplement=self.supplement,
@@ -1226,6 +1861,24 @@ class RealSimReaderAcceptanceTests(unittest.TestCase):
         self.assertFalse(cov["publishable"])
         with self.assertRaises(self.wildlife_mod.UnknownParameter):
             self.wildlife_mod.opening(self.opening_doc, draft, rules=rules)
+
+        # Unbound report-only drafts (deleted/null/mismatched supplement rules_sha256) are ALSO rejected by real SIM
+        for label, mutate in (
+            ("deleted", lambda s: s.pop("rules_sha256", None)),
+            ("null", lambda s: s.__setitem__("rules_sha256", None)),
+            ("mismatch", lambda s: s.__setitem__("rules_sha256", other_rules.fingerprint)),
+        ):
+            with self.subTest(unbound_draft=label):
+                supp_bad = deepcopy(self.supplement)
+                mutate(supp_bad)
+                unbound_draft, ucov, _ = sw.convert_wildlife(
+                    self.source, self.rules_doc, bindings=self.bindings, supplement=supp_bad,
+                    sim_root=SIM_ROOT, base_dir=self.root, report_only=True,
+                )
+                self.assertFalse(ucov["publishable"])
+                self.assertFalse(ucov["version_matched"])
+                with self.assertRaises(ValueError):
+                    self.wildlife_mod.opening(self.opening_doc, unbound_draft, rules=rules)
 
 
 if __name__ == "__main__":

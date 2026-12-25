@@ -330,8 +330,126 @@ def validate_bindings(bindings):
     return dict(schema=BINDINGS_SCHEMA, label=bindings.get("label", ""), species=species, workers=workers)
 
 
-def validate_supplement(supplement, *, build, dat_sha256, rules_sha256):
-    """Validate an authorized version-matched supplement for non-DAT behavior/map inputs."""
+def _check_supplement_rules_sha256(supplement, rules_sha256):
+    """Strictly check supplement.rules_sha256 without ever substituting target rules_sha256."""
+    if "rules_sha256" not in supplement:
+        detail = (
+            "supplement is missing required rules_sha256; cannot substitute target rules "
+            f"{rules_sha256}"
+        )
+        return (
+            False,
+            dict(
+                status="missing",
+                matched=False,
+                supplement_rules_sha256=None,
+                target_rules_sha256=rules_sha256,
+            ),
+            dict(
+                code="supplement_rules_sha256_missing",
+                target="supplement.rules_sha256",
+                detail=detail,
+                owner="input",
+            ),
+        )
+    raw_sha = supplement["rules_sha256"]
+    if raw_sha is None:
+        detail = (
+            "supplement rules_sha256 is null; explicit 64-char lowercase hex rules binding "
+            f"matching {rules_sha256} is required"
+        )
+        return (
+            False,
+            dict(
+                status="null",
+                matched=False,
+                supplement_rules_sha256=None,
+                target_rules_sha256=rules_sha256,
+            ),
+            dict(
+                code="supplement_rules_sha256_null",
+                target="supplement.rules_sha256",
+                detail=detail,
+                owner="input",
+            ),
+        )
+    if isinstance(raw_sha, str) and not raw_sha.strip():
+        detail = (
+            "supplement rules_sha256 is empty; explicit 64-char lowercase hex rules binding "
+            f"matching {rules_sha256} is required"
+        )
+        return (
+            False,
+            dict(
+                status="empty",
+                matched=False,
+                supplement_rules_sha256=raw_sha,
+                target_rules_sha256=rules_sha256,
+            ),
+            dict(
+                code="supplement_rules_sha256_empty",
+                target="supplement.rules_sha256",
+                detail=detail,
+                owner="input",
+            ),
+        )
+    if not _hex64(raw_sha):
+        detail = (
+            f"supplement rules_sha256 {raw_sha!r} is invalid; expected 64-char lowercase hex string"
+        )
+        return (
+            False,
+            dict(
+                status="invalid",
+                matched=False,
+                supplement_rules_sha256=raw_sha,
+                target_rules_sha256=rules_sha256,
+            ),
+            dict(
+                code="supplement_rules_sha256_invalid",
+                target="supplement.rules_sha256",
+                detail=detail,
+                owner="input",
+            ),
+        )
+    if raw_sha != rules_sha256:
+        detail = (
+            f"supplement rules_sha256 {raw_sha!r} does not match bound rules {rules_sha256}"
+        )
+        return (
+            False,
+            dict(
+                status="mismatch",
+                matched=False,
+                supplement_rules_sha256=raw_sha,
+                target_rules_sha256=rules_sha256,
+            ),
+            dict(
+                code="supplement_rules_sha256_mismatch",
+                target="supplement.rules_sha256",
+                detail=detail,
+                owner="input",
+            ),
+        )
+    return (
+        True,
+        dict(
+            status="matched",
+            matched=True,
+            supplement_rules_sha256=raw_sha,
+            target_rules_sha256=rules_sha256,
+        ),
+        None,
+    )
+
+
+def validate_supplement(supplement, *, build, dat_sha256, rules_sha256, allow_unbound_draft=False):
+    """Validate an authorized version-matched supplement for non-DAT behavior/map inputs.
+
+    Strictly requires supplement.rules_sha256 to be a 64-char lowercase hex string matching
+    the bound target rules_sha256. Missing, null, empty, invalid, or mismatched rules_sha256
+    always raises ValueError unless ``allow_unbound_draft=True`` (for report-only diagnostics).
+    """
     require(isinstance(supplement, dict) and supplement.get("schema") == SUPPLEMENT_SCHEMA,
             f"expected supplement schema {SUPPLEMENT_SCHEMA}")
     extra = set(supplement) - _SUPPLEMENT_KEYS
@@ -340,9 +458,9 @@ def validate_supplement(supplement, *, build, dat_sha256, rules_sha256):
             f"supplement build {supplement.get('build')!r} does not match target build {build}")
     require(_hex64(supplement.get("dat_sha256")) and supplement["dat_sha256"] == dat_sha256,
             "supplement dat_sha256 does not match the extracted DAT")
-    if "rules_sha256" in supplement and supplement["rules_sha256"] is not None:
-        require(_hex64(supplement["rules_sha256"]) and supplement["rules_sha256"] == rules_sha256,
-                f"supplement rules_sha256 {supplement['rules_sha256']!r} does not match bound rules {rules_sha256}")
+    ok_sha, binding_info, binding_blocker = _check_supplement_rules_sha256(supplement, rules_sha256)
+    if not ok_sha and not allow_unbound_draft:
+        raise ValueError(binding_blocker["detail"])
     if "note" in supplement:
         require(isinstance(supplement["note"], str), "supplement.note must be a string")
 
@@ -421,6 +539,7 @@ def validate_supplement(supplement, *, build, dat_sha256, rules_sha256):
     if replaces is not None:
         require(isinstance(replaces, list) and all(isinstance(s, str) and s for s in replaces),
                 "supplement.replaces must be a list of harvest source names")
+    return binding_info, binding_blocker
 
 
 # ---------------------------------------------------------------------------
@@ -1626,6 +1745,18 @@ def _extract_maps(
                 continue
             blockers.extend(parsed["blockers"])
             notices.extend(parsed["notices"])
+            existing_targets = {b.get("target") for b in parsed["blockers"]}
+            for idx, item in enumerate(parsed["groups"]):
+                for fname, origin in item.get("field_origins", {}).items():
+                    if origin == "unknown":
+                        target_prefix = f"maps.{terrain}."
+                        if not any(t and t.startswith(target_prefix) and t.endswith(f".{fname}") for t in existing_targets):
+                            blockers.append(dict(
+                                code="unknown_map_field",
+                                target=f"maps.{terrain}.groups[{idx}].{fname}",
+                                detail=f"RMS group field {fname!r} resolved to unknown",
+                                owner="input",
+                            ))
             if not parsed["groups"] and not allow_empty and not parsed["blockers"]:
                 blockers.append(dict(
                     code="empty_terrain_groups",
@@ -1664,6 +1795,14 @@ def _extract_maps(
                         code="unknown_group_species",
                         target=f"maps.{terrain}.groups[{idx}].species",
                         detail=f"unknown species {sp_raw!r}",
+                        owner="input",
+                    ))
+                    continue
+                if len(set(names)) != len(names):
+                    blockers.append(dict(
+                        code="duplicate_group_species",
+                        target=f"maps.{terrain}.groups[{idx}].species",
+                        detail=f"duplicate species entries {names!r} cannot be used to encode weights in sim.wildlife.v1",
                         owner="input",
                     ))
                     continue
@@ -1867,6 +2006,8 @@ def validate_wildlife_doc(doc, *, expected_rules_sha256=None, rules_types=None, 
         names = [sp_entry] if isinstance(sp_entry, str) else sp_entry
         require(isinstance(names, list) and names and all(n in raw_species for n in names),
                 f"group {idx} references unknown species {sp_entry!r}")
+        require(len(set(names)) == len(names),
+                f"group {idx} contains duplicate species names {names!r}")
         band = grow.get("distance")
         require(isinstance(band, list) and len(band) == 2 and all(_is_num(v) for v in band)
                 and 0 < band[0] <= band[1], f"group {idx} invalid distance {band!r}")
@@ -1973,10 +2114,14 @@ def summarize(coverage):
     rms_maps = 0
     table_maps = 0
     unmodeled_count = 0
+    non_uniform_weight_groups = 0
+    scaled_groups = 0
+    resolved_include_files = 0
     for m in coverage["maps"].values():
         kind = m.get("source_kind") or m.get("kind")
         if kind == "rms":
             rms_maps += 1
+            resolved_include_files += len(m.get("resolved_includes", ()))
         elif kind == "table":
             table_maps += 1
         for g in m.get("groups", ()):
@@ -1984,17 +2129,25 @@ def summarize(coverage):
             for o in g.get("field_origins", {}).values():
                 map_origins[o] += 1
             unmodeled_count += len(g.get("unmodeled_conditions", ()))
+            sw_info = g.get("species_weights")
+            if isinstance(sw_info, dict) and sw_info.get("exact_uniform") is False:
+                non_uniform_weight_groups += 1
+            if g.get("scaling"):
+                scaled_groups += 1
 
     by_behavior = Counter(sp["behavior"] for sp in coverage["species"].values())
     aliases = sum(1 for sp in coverage["species"].values() if sp["alias_of"] is not None)
     blocker_counts = Counter(b["code"] for b in coverage["blockers"])
     notice_counts = Counter(n.split(":", 1)[0] for n in coverage["notices"])
     sim_v = coverage.get("sim_verification") or {}
+    binding_info = coverage.get("supplement_rules_binding") or {}
 
     return dict(
         schema=SUMMARY_SCHEMA,
         build=coverage["build"],
         publishable=coverage["publishable"],
+        version_matched=bool(coverage.get("version_matched", False)),
+        rules_binding_status=binding_info.get("status", "unknown"),
         calibrated=False,
         training_eligible=False,
         meaning="exported_wildlife_values_compared_with_source_not_engine_behaviour",
@@ -2022,6 +2175,9 @@ def summarize(coverage):
             table_sources=table_maps,
             total_groups=total_groups,
             unmodeled_condition_entries=unmodeled_count,
+            non_uniform_weight_groups=non_uniform_weight_groups,
+            scaled_groups=scaled_groups,
+            resolved_include_files=resolved_include_files,
         ),
         blocker_count=len(coverage["blockers"]),
         blocker_counts=dict(sorted(blocker_counts.items())),
@@ -2047,6 +2203,7 @@ def convert_wildlife(
     sim_root=None,
     base_dir=None,
     verify_sim=True,
+    report_only=False,
 ):
     """Convert wildlife DAT source + authorized supplement/maps into sim.wildlife.v1 + coverage + summary."""
     require(isinstance(source, dict) and source.get("schema") == SOURCE_SCHEMA,
@@ -2079,16 +2236,41 @@ def convert_wildlife(
         require("wildlife" not in opening_book and "wildlife" not in (opening_book.get("systems") or {}),
                 "opening_book already has wildlife attached")
 
+    blockers = []
+    notices = []
+
     if supplement is not None:
-        validate_supplement(supplement, build=build, dat_sha256=dat_sha, rules_sha256=rules_sha)
+        supplement_rules_binding, binding_blocker = validate_supplement(
+            supplement,
+            build=build,
+            dat_sha256=dat_sha,
+            rules_sha256=rules_sha,
+            allow_unbound_draft=report_only,
+        )
+        if binding_blocker is not None:
+            blockers.append(binding_blocker)
+        version_matched = bool(supplement_rules_binding["matched"])
+        supplement_rules_sha256 = supplement_rules_binding["supplement_rules_sha256"]
         if supplement.get("species_bindings") is not None:
             require(validate_bindings(supplement["species_bindings"]) == checked_bindings,
                     "supplement.species_bindings differs from supplied bindings")
         if supplement.get("required_terrains") is not None:
             required_terrains = tuple(supplement["required_terrains"])
-
-    blockers = []
-    notices = []
+    else:
+        version_matched = False
+        supplement_rules_sha256 = None
+        supplement_rules_binding = dict(
+            status="missing_supplement",
+            matched=False,
+            supplement_rules_sha256=None,
+            target_rules_sha256=rules_sha,
+        )
+        blockers.append(dict(
+            code="missing_supplement",
+            target="supplement",
+            detail="authorized version-matched supplement is required for formal publication",
+            owner="input",
+        ))
 
     hunters_out, hunter_audit, harvest_audit, hunter_attack_class = _extract_hunter_and_harvest(
         source, checked_bindings, rules_meta, opening_book, blockers, notices
@@ -2210,21 +2392,49 @@ def convert_wildlife(
         notices=notices,
     )
 
-    note_parts = [
-        f"Converted from local Build {build} DAT and authorized version-matched inputs; uncalibrated.",
-        "See wildlife.coverage.json for direct_source, provable_derivation, engine_approximation and unknown provenance.",
-        "Does not claim full original-game equivalence.",
-    ]
-    if supplement and supplement.get("note"):
-        note_parts.append(supplement["note"])
+    publishable = (not blockers) and version_matched
+    if supplement is not None and not version_matched:
+        # Never auto-fill target rules_sha256 onto an unbound/mismatched supplement draft.
+        provenance_rules_sha = supplement_rules_sha256
+        label_str = f"Build {build} / wildlife-draft (unpublishable, unbound, uncalibrated)"
+        note_parts = [
+            f"Unpublishable report-only draft for Build {build}: supplement rules_sha256 is "
+            f"{supplement_rules_binding['status']} and unbound to target rules.",
+            "Unmatched, uncalibrated, and not training_eligible.",
+        ]
+    elif supplement is None:
+        # DAT-only draft (explicit null behavior parameters; never publishable or matched).
+        provenance_rules_sha = rules_sha
+        label_str = f"Build {build} / wildlife-draft (unpublishable, no-supplement, uncalibrated)"
+        note_parts = [
+            f"Unpublishable DAT-only draft for Build {build}: no supplement supplied.",
+            "Unmatched, uncalibrated, and not training_eligible.",
+        ]
+    elif not publishable:
+        provenance_rules_sha = supplement_rules_sha256
+        label_str = f"Build {build} / wildlife-draft (unpublishable, uncalibrated)"
+        note_parts = [
+            f"Unpublishable wildlife draft for Build {build}: conversion blockers remain.",
+            "Uncalibrated and not training_eligible.",
+        ]
+    else:
+        provenance_rules_sha = supplement_rules_sha256
+        label_str = f"Build {build} / wildlife-converted (uncalibrated)"
+        note_parts = [
+            f"Converted from local Build {build} DAT and authorized version-matched inputs; uncalibrated.",
+            "See wildlife.coverage.json for direct_source, provable_derivation, engine_approximation and unknown provenance.",
+            "Does not claim full original-game equivalence.",
+        ]
+        if supplement and supplement.get("note"):
+            note_parts.append(supplement["note"])
 
     wildlife_doc = dict(
         schema=SIM_SCHEMA,
-        label=f"Build {build} / wildlife-converted (uncalibrated)",
+        label=label_str,
         provenance=dict(
             kind="converted",
             build=str(build),
-            rules_sha256=rules_sha,
+            rules_sha256=provenance_rules_sha,
             note=" ".join(note_parts),
         ),
         hunters=hunters_out,
@@ -2234,7 +2444,6 @@ def convert_wildlife(
         groups=groups_out,
     )
 
-    publishable = not blockers
     sim_verification = None
     if publishable:
         validate_wildlife_doc(
@@ -2256,12 +2465,15 @@ def convert_wildlife(
         schema=COVERAGE_SCHEMA,
         build=build,
         publishable=publishable,
+        version_matched=version_matched,
         calibrated=False,
         training_eligible=False,
         meaning="exported_wildlife_values_compared_with_source_not_engine_behaviour",
         source_sha256=sim_digest(source),
         dat_sha256=dat_sha,
         rules_sha256=rules_sha,
+        supplement_rules_sha256=supplement_rules_sha256,
+        supplement_rules_binding=supplement_rules_binding,
         bindings_sha256=sim_digest(checked_bindings),
         supplement_sha256=sim_digest(supplement) if supplement is not None else None,
         opening_sha256=sim_digest(opening_book) if opening_book is not None else None,
@@ -2295,6 +2507,15 @@ def publish_wildlife(folder, wildlife_doc, coverage, summary, *, build):
     require(coverage.get("build") == build, f"coverage build {coverage.get('build')!r} != {build}")
     require(coverage.get("publishable") is True and not coverage.get("blockers"),
             f"refusing to publish incomplete wildlife profile: {[b['code'] for b in coverage.get('blockers', ())]}")
+    require(coverage.get("version_matched") is True,
+            "refusing to publish wildlife profile without verified version-matched supplement binding")
+    require(_hex64(coverage.get("supplement_sha256")),
+            "refusing to publish wildlife profile without authorized supplement")
+    require(
+        _hex64(coverage.get("supplement_rules_sha256"))
+        and coverage["supplement_rules_sha256"] == coverage["rules_sha256"],
+        "refusing to publish wildlife profile: supplement_rules_sha256 does not match bound rules_sha256",
+    )
     _unqualified(coverage, "wildlife.coverage.json", required=True)
     _unqualified(summary, "wildlife.summary.json", required=True)
     validate_wildlife_doc(wildlife_doc, expected_rules_sha256=coverage["rules_sha256"])
@@ -2333,8 +2554,15 @@ def load_published(folder, build, *, expected_rules_sha256=None):
     summary = files["wildlife.summary.json"]
     _unqualified(coverage, "wildlife.coverage.json", required=True)
     _unqualified(summary, "wildlife.summary.json", required=True)
-    require(meta["rules_sha256"] == coverage["rules_sha256"] == wildlife_doc["provenance"]["rules_sha256"],
-            "inconsistent rules_sha256 across published wildlife files")
+    require(coverage.get("publishable") is True and coverage.get("version_matched") is True,
+            "published wildlife coverage must be publishable and version_matched")
+    require(
+        meta["rules_sha256"]
+        == coverage["rules_sha256"]
+        == coverage.get("supplement_rules_sha256")
+        == wildlife_doc["provenance"]["rules_sha256"],
+        "inconsistent rules_sha256 across published wildlife files",
+    )
     if expected_rules_sha256 is not None:
         require(meta["rules_sha256"] == expected_rules_sha256,
                 f"published wildlife binds rules {meta['rules_sha256']}, expected {expected_rules_sha256}")
@@ -2457,10 +2685,17 @@ def main(argv=None):
                 extra_rms=_parse_rms_flags(args.rms),
                 sim_root=args.sim,
                 base_dir=base_dir,
+                report_only=args.report_only,
             )
             if args.report_only:
-                print(json.dumps(dict(summary=summary, blockers=coverage["blockers"]),
-                                 indent=2, sort_keys=True, ensure_ascii=False))
+                print(json.dumps(
+                    dict(
+                        summary=summary,
+                        rules_binding=coverage["supplement_rules_binding"],
+                        blockers=coverage["blockers"],
+                    ),
+                    indent=2, sort_keys=True, ensure_ascii=False,
+                ))
                 if not coverage["publishable"]:
                     sys.exit(data.NOT_PASSED)
                 return

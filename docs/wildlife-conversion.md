@@ -19,19 +19,19 @@
 
 | 分级 | 含义 | 典型字段 |
 | --- | --- | --- |
-| `direct_source` | 合法源文件直接给出的数值 | DAT 的 `hit_points`、`speed`、`line_of_sight`、`reload_time`、`resource_decay`、猎人弓 `max_range`/`reload_time`、无额外攻防类的 `attack`/`armor`、RMS 的 `number_of_objects`/`min_distance_to_players`/`max_distance_to_players`/`group_placement_radius` |
-| `provable_derivation` | 由直接数值可证推导、无启发调参 | 多条食物存储项整数求和 `food`、别名与主物种全字段一致时的 `{"as": "<主物种>"}`、采集有效速率 `work_rate * task.work * player_multiplier`、单只动物 `spread=0`、`number_of_groups` 展开、`rules_sha256` |
-| `engine_approximation` | 源数据信息更细，为适配 `sim.wildlife.v1` 做的有界简化 | 近战 `max_range=0` 折叠碰撞半径为 `reach`、存在额外攻击类或远程攻击映射至近战咬击的 `attack`、近/远程护甲不同或存在其他护甲类折叠为单一 `armor`、猎人省略精度/弹道/前摇、物种腐败率与共享 `harvest` 来源不同、RMS 中 `avoid_forest_zone`/`min_distance_group_placement`/非均匀 `percent_chance` 等未建模约束 |
-| `unknown` | DAT 未提供且缺少版本匹配的合法补充来源 | 缺少补充来源时的 `capture_radius`（驯化）、`flee_distance`（逃跑）、`alarm_radius`（警戒，可选）、`leash`（追击上限），或缺失地图分布、缺失距离/散布参数 |
+| `direct_source` | 合法源文件直接给出的数值 | DAT 的 `hit_points`、`speed`、`line_of_sight`、`reload_time`、`resource_decay`、猎人弓 `max_range`/`reload_time`、无额外攻防类的 `attack`/`armor`、无动态缩放/未建模约束时的 RMS `number_of_objects`/`number_of_groups`/`min_distance_to_players`/`max_distance_to_players`/`group_placement_radius` |
+| `provable_derivation` | 由直接数值可证推导、无启发调参 | 多条食物存储项整数求和 `food`、别名与主物种全字段一致时的 `{"as": "<主物种>"}`、采集有效速率 `work_rate * task.work * player_multiplier`、无动态缩放的单只动物 `spread=0`、省略 `number_of_groups` 时的 `repeats=1`、`start_random` 按分支聚合后与导出均匀抽样完全一致（如 `50/50`、`25+25/50` 或聚合为单物种 `100%`）、`rules_sha256` |
+| `engine_approximation` | 源数据信息更细，为适配 `sim.wildlife.v1` 做的有界简化 | 近战 `max_range=0` 折叠碰撞半径为 `reach`、存在额外攻击类或远程攻击映射至近战咬击的 `attack`、近/远程护甲不同或存在其他护甲类折叠为单一 `armor`、猎人省略精度/弹道/前摇、物种腐败率与共享 `harvest` 来源不同、RMS 中 `avoid_forest_zone`/`min_distance_group_placement`/按分支聚合后非均匀的 `percent_chance`（在审计中完整保留原始分支、聚合权重与均匀抽样偏差）以及单一 `set_scaling_to_map_size`/`set_scaling_to_player_number` 动态规模在 `sim.wildlife.v1` 中固定导出基准 `count`/`repeats` |
+| `unknown` | DAT 未提供、缺少版本匹配补充来源，或缩放/约束冲突无法可证解析 | 缺少补充来源时的 `capture_radius`（驯化）、`flee_distance`（逃跑）、`alarm_radius`（警戒，可选）、`leash`（追击上限），冲突的 `set_scaling_to_map_size`+`set_scaling_to_player_number`、动态缩放 `count` 且缺少散布参数，或缺失地图分布/距离/散布参数 |
 
 ### 硬阻断规则（禁止盲填演示值）
 
-以下任一情况均会阻断 `publish` 发布（`--report-only` 返回退出码 `3` 并完整列出阻断项，草稿中保留 `null`，绝不回填 `sim/wildlife.json` 的演示参数）：
+以下任一情况均会阻断 `publish` 发布（`--report-only` 返回退出码 `3` 并完整列出阻断项，草稿中保留 `null` 且绝不宣称版本匹配或可训练，绝不回填 `sim/wildlife.json` 的演示参数）：
 
 - 物种 ID 重复绑定、与可游玩科技树目录（`lookup.json`）冲突、跨物种别名链（`A -> B -> C`）、别名与主物种行为/采集来源不一致，或别名 DAT 数值与主物种不同却要求合并为 `{"as": ...}`。
 - 必填字段为 `null`/非正数、食物为小数或零、猛兽携带食物存储、被动动物（`herd`/`prey`）具有正攻击力、动物护甲为负（SIM 要求 `armor >= 0`）、碰撞为矩形、猎人男女形态（如 `122`/`216`）参数不一致、工人采集任务缺失或冲突。
-- `supplement` 缺失、Build 不一致、`dat_sha256` 不一致、`rules_sha256` 与目标联合规则不匹配，或来源标记为 `illustrative`。
-- **地图不齐**：任一必需地形（默认 `open`、`coast`、`islands`）缺少合法来源、同一地形重复定义、RMS 含未解析 `#include`/`#include_drs`、未声明 `if` 条件、非零 `resource_delta`、缺失距离上下界、多只分组缺少散布或 `count` 超过整格点容量 `lattice_capacity(spread)`。
+- `supplement` 缺失、Build 不一致、`dat_sha256` 不一致，或 `supplement.rules_sha256` **缺失、`null`、空字符串、非法格式或与目标联合规则不匹配**（绝不以目标规则指纹自动填入替代真实绑定；仅允许 `--report-only` 生成明确标示 `version_matched=false`、`publishable=false`、`calibrated=false`、`training_eligible=false` 的独立未发布草稿报告），或来源标记为 `illustrative`。
+- **地图不齐或依赖/缩放不可信**：任一必需地形（默认 `open`、`coast`、`islands`）缺少合法来源、同一地形重复定义、RMS 含任何按空白/词法解析的未解析/未授权/畸形/循环/未知 `#include`/`#include_drs`/`#include_xs` 等预处理指令（含普通空格、双空格、制表符 `\t` 与混合空白）、未声明 `if` 条件、非零 `resource_delta`、冲突的 `set_scaling_to_map_size`+`set_scaling_to_player_number`、缺失距离上下界、多只或动态缩放 `count` 分组缺少散布、表格组重复物种名，或 `count` 超过整格点容量 `lattice_capacity(spread)`。
 
 ## 从用户合法安装目录运行转换
 
@@ -126,9 +126,9 @@ py -3.11 -E -S -B -m sim match `
 ## 本次验证边界
 
 - **已验证（VPS 共享环境短软件验证）**：
-  - 合成公开数据覆盖羊群（含别名）、鹿、野猪（含别名）、猛兽（含别名）、村民猎人/牧羊人、完整与缺失 RMS（含 `#include_drs`、`if/else`、`start_random`、`avoid_forest_zone`、非每席中立生成、异常指令）。
-  - 覆盖 ID 重复映射、别名链与数值不符、可游玩目录 ID 冲突、错误/缺失字段、禁止演示回填、跨规则版本与跨 Build 拒绝、地图不齐阻断、写一次防覆盖、旧规则/开局不变及脱敏摘要检查。
-  - 真实 `AOE2_sim` PR #106（`3eae0434ddac4658a07382aa0c5f1d00f301847d`）`sim.wildlife` 读者对合法合成输出建局（`open`/`coast`/`islands`）、`preflight`、`Session` 保存/重载/分支、世界与经济审计及食物守恒账本全部通过；对跨规则指纹、空/非法指纹、演示伪造、额外字段与未补全 `null` 草稿全部拒绝。
+  - 合成公开数据覆盖羊群（含别名）、鹿、野猪（含别名）、猛兽（含别名）、村民猎人/牧羊人、完整与缺失 RMS（含普通空格/双空格/制表符/混合空白/嵌套的 `#include` 与 `#include_drs`、未知/畸形/越权/循环依赖阻断、`if/else`、`start_random` 均匀/非均匀与重复物种权重聚合、`set_scaling_to_map_size`/`set_scaling_to_player_number` 动态规模审计与冲突阻断、`avoid_forest_zone`、非每席中立生成、异常指令）。
+  - 覆盖 `supplement.rules_sha256` 缺失/`null`/空字符串/非法格式/跨规则版本全部阻断正式发布与 `--report-only` 未绑定草稿核对、ID 重复映射、别名链与数值不符、可游玩目录 ID 冲突、错误/缺失字段、禁止演示回填、跨 Build 拒绝、地图不齐阻断、写一次防覆盖、旧规则/开局不变及脱敏摘要检查。
+  - 真实 `AOE2_sim` PR #106（`3eae0434ddac4658a07382aa0c5f1d00f301847d`）`sim.wildlife` 读者对合法合成输出建局（`open`/`coast`/`islands`）、`preflight`、`batch`、`Session` 保存/重载/分支、世界与经济审计及食物守恒账本全部通过；对跨规则指纹、空/非法指纹、未绑定草稿、演示伪造、额外字段与未补全 `null` 草稿全部拒绝。
 - **未验证（留由 Dot / 合法本机环境独立核验）**：
   - 真实 AoE2 DE 安装目录（如 Build 188329）的真实 DAT 与真实 `.rms` 解析。
   - 真实原版动物参数与游戏实机行为的数值核对、长局模拟和训练资格评估。

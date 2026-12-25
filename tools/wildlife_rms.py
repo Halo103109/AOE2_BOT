@@ -12,8 +12,13 @@ from math import floor, hypot
 from pathlib import Path
 import re
 
-# Directives that change object count, spacing, or filtering beyond sim.wildlife.v1.
-UNMODELED_DIRECTIVES = frozenset({
+# Directives that change placement/filtering/quantity beyond sim.wildlife.v1.
+SCALING_DIRECTIVES = frozenset({
+    "set_scaling_to_map_size",
+    "set_scaling_to_player_number",
+})
+
+PLACEMENT_UNMODELED_DIRECTIVES = frozenset({
     "actor_area",
     "actor_area_radius",
     "actor_area_to_place_in",
@@ -23,16 +28,17 @@ UNMODELED_DIRECTIVES = frozenset({
     "avoid_forest_zone",
     "find_closest",
     "force_placement",
-    "group_variance",
     "max_distance_to_other_zones",
     "min_distance_group_placement",
     "min_distance_to_map_edge",
     "second_object",
     "set_circular_placement",
-    "set_scaling_to_map_size",
-    "set_scaling_to_player_number",
     "temp_min_distance_group_placement",
     "terrain_to_place_on",
+})
+
+UNMODELED_DIRECTIVES = PLACEMENT_UNMODELED_DIRECTIVES | SCALING_DIRECTIVES | frozenset({
+    "group_variance",
 })
 
 _SECTIONS = frozenset({
@@ -90,21 +96,63 @@ def _sha256_bytes(raw):
     return sha256(raw).hexdigest()
 
 
+def _round6(value):
+    val = round(float(value), 6)
+    return int(val) if val.is_integer() and type(value) is int else val
+
+
+def _parse_include_args(directive, rest, raw_line):
+    """Parse target (and optional integer DRS id for #include_drs) after an include directive."""
+    if not rest or not rest[0].isspace():
+        raise RmsError(f"malformed {directive} directive: {raw_line!r}")
+    tail = rest.strip()
+    if not tail:
+        raise RmsError(f"malformed {directive} directive (missing target): {raw_line!r}")
+    if tail[0] in ('"', "'"):
+        quote = tail[0]
+        end = tail.find(quote, 1)
+        if end < 0:
+            raise RmsError(f"malformed {directive} directive (unclosed quote): {raw_line!r}")
+        target = tail[1:end]
+        after = tail[end + 1:]
+        if after and not after[0].isspace():
+            raise RmsError(f"malformed {directive} directive: {raw_line!r}")
+        extra = after.split()
+    else:
+        parts = tail.split()
+        target = parts[0]
+        extra = parts[1:]
+    if not target or not target.strip():
+        raise RmsError(f"malformed {directive} directive (empty target): {raw_line!r}")
+    if directive == "#include":
+        if extra:
+            raise RmsError(f"malformed #include directive (unexpected extra tokens {extra!r}): {raw_line!r}")
+        return target, None
+    # #include_drs allows an optional integer DRS resource ID as the second argument.
+    if len(extra) > 1 or (len(extra) == 1 and not _INT.match(extra[0])):
+        raise RmsError(f"malformed #include_drs directive: {raw_line!r}")
+    return target, (int(extra[0]) if extra else None)
+
+
 def _resolve_include(target, includes_dir):
     if includes_dir is None:
         raise RmsError(f"unresolved RMS include {target!r}: no authorized includes_dir provided")
     base = Path(includes_dir).resolve(strict=True)
-    name = target.strip().strip('"').strip("'")
-    if not name or Path(name).is_absolute():
+    name = target.strip()
+    if not name or "\x00" in name or Path(name).is_absolute():
         raise RmsError(f"invalid RMS include path {target!r}")
     candidate = (base / name).resolve()
     if base not in candidate.parents or not candidate.is_file():
         raise RmsError(f"unresolved RMS include {target!r} inside {base}")
-    return candidate
+    return candidate, candidate.relative_to(base).as_posix()
 
 
-def load_with_includes(path, *, includes_dir=None, _stack=()):
+def load_with_includes(path, *, includes_dir=None, _stack=(), _display_name=None, _records=None):
     """Read an RMS file and recursively expand explicit authorized includes.
+
+    Parses all `#include`, `#include_drs`, and other `#...` directives by whitespace/tokens
+    (spaces, tabs, mixed whitespace). Never silently skips unexpandable, unauthorized,
+    malformed, unknown, or circular directives.
 
     Returns (expanded_text, file_digests) where file_digests maps display path -> sha256.
     """
@@ -112,23 +160,56 @@ def load_with_includes(path, *, includes_dir=None, _stack=()):
     if resolved in _stack:
         raise RmsError(f"circular RMS include detected: {resolved.name}")
     raw = resolved.read_bytes()
-    digests = {resolved.name: _sha256_bytes(raw)}
+    file_sha = _sha256_bytes(raw)
+    digests = {_display_name or resolved.name: file_sha}
     text = strip_comments(raw.decode("utf-8-sig"))
     out = []
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith("#include_drs ") or stripped.startswith("#include "):
-            parts = stripped.split()
-            if len(parts) < 2:
-                raise RmsError(f"malformed include directive: {stripped!r}")
-            inc_path = _resolve_include(parts[1], includes_dir)
-            inc_text, inc_digests = load_with_includes(
-                inc_path, includes_dir=includes_dir, _stack=(*_stack, resolved)
-            )
-            digests.update(inc_digests)
-            out.append(inc_text)
-        else:
+        if not stripped:
             out.append(line)
+            continue
+        if stripped.startswith("#"):
+            m = re.match(r"^(#[A-Za-z0-9_]*)(.*)$", stripped)
+            directive = m.group(1) if m else "#"
+            rest = m.group(2) if m else stripped[1:]
+            dlow = directive.lower()
+            if dlow in ("#include", "#include_drs"):
+                target, drs_id = _parse_include_args(dlow, rest, stripped)
+                inc_path, inc_rel = _resolve_include(target, includes_dir)
+                inc_text, inc_digests = load_with_includes(
+                    inc_path,
+                    includes_dir=includes_dir,
+                    _stack=(*_stack, resolved),
+                    _display_name=inc_rel,
+                    _records=_records,
+                )
+                digests.update(inc_digests)
+                if _records is not None:
+                    rec = dict(
+                        directive=dlow,
+                        target=target,
+                        resolved=inc_rel,
+                        sha256=inc_digests[inc_rel],
+                    )
+                    if drs_id is not None:
+                        rec["drs_id"] = drs_id
+                    _records.append(rec)
+                out.append(inc_text)
+                continue
+            if directive in ("#const", "#define"):
+                if rest and not rest[0].isspace():
+                    raise RmsError(f"malformed {directive} directive: {stripped!r}")
+                for extra_tok in _tokenize(rest):
+                    if extra_tok.startswith("#") and extra_tok != "#const":
+                        raise RmsError(f"misplaced or unsupported RMS directive {extra_tok!r} in {stripped!r}")
+                out.append(line)
+                continue
+            raise RmsError(f"unsupported or unknown RMS directive {directive!r} in {stripped!r}")
+        for tok in _tokenize(stripped):
+            if tok.startswith("#") and tok != "#const":
+                raise RmsError(f"misplaced or unsupported RMS directive {tok!r} in {stripped!r}")
+        out.append(line)
     return "\n".join(out) + "\n", digests
 
 
@@ -161,6 +242,11 @@ def evaluate_conditionals(text, defines=None):
             continue
         tokens = line.split()
         head = tokens[0]
+        if head.startswith("#") and head not in ("#define", "#const"):
+            raise RmsError(f"unexpanded or unsupported RMS directive {head!r} in {line!r}")
+        for tok in _tokenize(line)[1:]:
+            if tok.startswith("#") and tok != "#const":
+                raise RmsError(f"misplaced or unsupported RMS directive {tok!r} in {line!r}")
         if head == "#define":
             if len(tokens) != 2 or not _IDENT.match(tokens[1]):
                 raise RmsError(f"malformed #define directive: {line!r}")
@@ -223,6 +309,14 @@ def _parse_int(token, label):
     return int(token)
 
 
+def _parse_const_value(token, consts, label):
+    if _INT.match(token):
+        return int(token)
+    if token in consts:
+        return consts[token]
+    raise RmsError(f"{label} expects an integer or defined #const, got {token!r}")
+
+
 def _parse_number(token, label):
     if not _NUM.match(token):
         raise RmsError(f"{label} expects a number, got {token!r}")
@@ -262,7 +356,7 @@ def _parse_start_random(tokens, pos, consts, random_consts, notices):
             if current_pct is None or pos + 2 >= len(tokens):
                 raise RmsError("misplaced or truncated #const inside start_random")
             name = tokens[pos + 1]
-            val = _parse_int(tokens[pos + 2], f"#const {name}")
+            val = _parse_const_value(tokens[pos + 2], consts, f"#const {name}")
             if not _IDENT.match(name):
                 raise RmsError(f"invalid #const name {name!r}")
             if name in current_defs and current_defs[name] != val:
@@ -289,11 +383,9 @@ def _parse_start_random(tokens, pos, consts, random_consts, notices):
             raise RmsError(
                 f"start_random for {name!r} does not cover 100% of branches (total={total_pct})"
             )
+        # Preserve raw per-branch weights verbatim; aggregation by species happens per object.
         weighted = [(defs[name], pct) for pct, defs in branches]
         random_consts[name] = weighted
-        pcts = [pct for _, pct in weighted]
-        if max(pcts) - min(pcts) > 1:
-            notices.append(f"non_uniform_start_random:{name}")
     return pos
 
 
@@ -324,6 +416,8 @@ def _parse_object_directives(body):
         "set_gaia_object_only": False,
         "set_place_for_every_player": False,
         "grouping": None,
+        "scaling": [],
+        "placement_unmodeled": [],
         "unmodeled": [],
     }
     i, n = 0, len(body)
@@ -346,6 +440,8 @@ def _parse_object_directives(body):
     }
     while i < n:
         tok = body[i]
+        if tok.startswith("#"):
+            raise RmsError(f"unsupported or unexpanded RMS directive {tok!r} inside create_object block")
         if tok in single_int:
             if i + 1 >= n:
                 raise RmsError(f"missing argument for {tok}")
@@ -371,18 +467,31 @@ def _parse_object_directives(body):
         elif tok in unmodeled_with_arg:
             if i + 1 >= n:
                 raise RmsError(f"missing argument for {tok}")
-            directives["unmodeled"].append(f"{tok}:{body[i + 1]}")
+            entry = f"{tok}:{body[i + 1]}"
+            directives["unmodeled"].append(entry)
+            if tok in PLACEMENT_UNMODELED_DIRECTIVES:
+                directives["placement_unmodeled"].append(entry)
             i += 2
+        elif tok in SCALING_DIRECTIVES:
+            directives["scaling"].append(tok)
+            directives["unmodeled"].append(tok)
+            i += 1
         elif tok in UNMODELED_DIRECTIVES:
             directives["unmodeled"].append(tok)
+            if tok in PLACEMENT_UNMODELED_DIRECTIVES:
+                directives["placement_unmodeled"].append(tok)
             i += 1
         else:
             # Record unknown directives explicitly instead of silently ignoring them.
             if i + 1 < n and _NUM.match(body[i + 1]):
-                directives["unmodeled"].append(f"unknown_directive:{tok}:{body[i + 1]}")
+                entry = f"unknown_directive:{tok}:{body[i + 1]}"
+                directives["unmodeled"].append(entry)
+                directives["placement_unmodeled"].append(entry)
                 i += 2
             else:
-                directives["unmodeled"].append(f"unknown_directive:{tok}")
+                entry = f"unknown_directive:{tok}"
+                directives["unmodeled"].append(entry)
+                directives["placement_unmodeled"].append(entry)
                 i += 1
     return directives
 
@@ -391,12 +500,49 @@ def _resolve_target(target, consts, random_consts):
     if _INT.match(target):
         return [(int(target), 100)], False
     if target in random_consts:
-        entries = random_consts[target]
-        pcts = [pct for _, pct in entries]
-        return entries, (max(pcts) - min(pcts) > 1)
+        return list(random_consts[target]), True
     if target in consts:
         return [(consts[target], 100)], False
     return None, False
+
+
+def _analyze_species_weights(resolved, species_by_id, *, is_random):
+    """Aggregate start_random branch weights by species and compare against SIM uniform export."""
+    raw_branches = []
+    agg = {}
+    for uid, pct in resolved:
+        sp = species_by_id[uid]
+        raw_branches.append(dict(unit_id=uid, species=sp, percent_chance=pct))
+        agg[sp] = agg.get(sp, 0) + pct
+
+    species_pool = list(agg.keys())
+    k = len(species_pool)
+    uniform_pct = 100.0 / k
+    exported_uniform = {sp: _round6(uniform_pct) for sp in species_pool}
+    exact_uniform = (100 % k == 0) and all(w * k == 100 for w in agg.values())
+    weight_diffs = {sp: _round6(w - uniform_pct) for sp, w in agg.items()}
+    max_abs_diff = _round6(max(abs(w - uniform_pct) for w in agg.values()))
+    duplicate_merged = len(raw_branches) > k
+
+    if not exact_uniform:
+        species_origin = "engine_approximation"
+    elif is_random:
+        species_origin = "provable_derivation"
+    else:
+        species_origin = "direct_source"
+
+    audit = dict(
+        source_kind="start_random" if is_random else "deterministic",
+        raw_branches=raw_branches,
+        aggregated_percent=dict(agg),
+        exported_uniform_percent=exported_uniform,
+        exact_uniform=exact_uniform,
+        duplicate_species_merged=duplicate_merged,
+        max_abs_diff_percent=max_abs_diff,
+        weight_diffs_percent=weight_diffs,
+        sim_limitation="sim.wildlife.v1_uniform_species_sampling_only" if not exact_uniform else None,
+    )
+    return species_pool, species_origin, (not exact_uniform), audit
 
 
 def parse_rms_text(
@@ -409,6 +555,7 @@ def parse_rms_text(
     source_name="<rms>",
     source_sha256=None,
     file_digests=None,
+    resolved_includes=None,
 ):
     """Parse already-expanded RMS text into structured wildlife groups + provenance audit.
 
@@ -417,7 +564,7 @@ def parse_rms_text(
     """
     if not isinstance(terrain, str) or not terrain:
         raise RmsError("terrain must be a non-empty string")
-    cleaned = strip_comments(text)
+    cleaned = strip_comments(text.lstrip("\ufeff"))
     evaluated, resolved_flags = evaluate_conditionals(cleaned, defines=defines)
     tokens = _tokenize(evaluated)
 
@@ -432,6 +579,8 @@ def parse_rms_text(
     pos = 0
     while pos < len(tokens):
         tok = tokens[pos]
+        if tok.startswith("#") and tok != "#const":
+            raise RmsError(f"unexpanded or unsupported RMS directive {tok!r}")
         if tok.startswith("<") and tok.endswith(">"):
             sec = tok[1:-1]
             if sec not in _SECTIONS:
@@ -445,7 +594,7 @@ def parse_rms_text(
             if pos + 2 >= len(tokens):
                 raise RmsError("truncated #const directive")
             name = tokens[pos + 1]
-            val = _parse_int(tokens[pos + 2], f"#const {name}")
+            val = _parse_const_value(tokens[pos + 2], consts, f"#const {name}")
             if not _IDENT.match(name):
                 raise RmsError(f"invalid #const name {name!r}")
             if name in random_consts or (name in consts and consts[name] != val):
@@ -463,7 +612,7 @@ def parse_rms_text(
                 raise RmsError("truncated create_object")
             target = tokens[pos + 1]
             body, pos = _parse_block(tokens, pos + 2)
-            resolved, non_uniform = _resolve_target(target, consts, random_consts)
+            resolved, is_random = _resolve_target(target, consts, random_consts)
             if resolved is None:
                 # Could be a built-in engine constant (e.g. TOWN_CENTER, VILLAGER, GOLD, STONE, TREE).
                 non_wildlife_objects += 1
@@ -477,12 +626,20 @@ def parse_rms_text(
                 blockers.append(dict(
                     code="rms_mixed_species_pool",
                     target=f"maps.{terrain}.{target}",
-                    detail=f"start_random pool mixes wildlife and unmapped unit IDs: {unmatched}",
+                    detail=f"start_random pool mixes wildlife and unmapped unit IDs: {sorted(set(unmatched))}",
                     owner="converter",
                 ))
                 continue
-            species_pool = list(dict.fromkeys(matched))
+            species_pool, species_origin, non_uniform, weight_audit = _analyze_species_weights(
+                resolved, species_by_id, is_random=is_random
+            )
+            if weight_audit["duplicate_species_merged"]:
+                notices.append(f"duplicate_start_random_species:{terrain}:{target}")
+            if non_uniform:
+                notices.append(f"non_uniform_start_random:{terrain}:{target}")
+
             info = _parse_object_directives(body)
+            scaling_directives = sorted(set(info["scaling"]))
             if info["resource_delta"] not in (None, 0):
                 blockers.append(dict(
                     code="rms_resource_delta_unsupported",
@@ -495,16 +652,19 @@ def parse_rms_text(
                 neutral_wildlife.append(dict(
                     target=target,
                     species=species_pool,
+                    species_weights=weight_audit,
                     count=info["number_of_objects"] or 1,
                     groups=info["number_of_groups"] or 1,
-                    unmodeled_conditions=list(info["unmodeled"]),
+                    scaling_directives=scaling_directives,
+                    unmodeled_conditions=sorted(info["unmodeled"]),
                 ))
                 notices.append(f"neutral_map_wildlife_unmodeled:{terrain}:{target}")
                 continue
             if not info["set_gaia_object_only"]:
                 notices.append(f"missing_gaia_only_flag:{terrain}:{target}")
 
-            count = info["number_of_objects"]
+            raw_count = info["number_of_objects"]
+            count = raw_count
             count_origin = "direct_source"
             if count is None:
                 count = 1
@@ -520,7 +680,8 @@ def parse_rms_text(
             if any(item.startswith("group_variance:") for item in info["unmodeled"]):
                 count_origin = "engine_approximation"
 
-            repeats = info["number_of_groups"]
+            raw_repeats = info["number_of_groups"]
+            repeats = raw_repeats
             repeats_origin = "direct_source"
             if repeats is None:
                 repeats = 1
@@ -533,6 +694,64 @@ def parse_rms_text(
                     owner="input",
                 ))
                 continue
+
+            # Scaling directives (set_scaling_to_map_size / set_scaling_to_player_number):
+            # In AoE2 RMS, scaling applies to number_of_groups when explicitly given, else number_of_objects.
+            # sim.wildlife.v1 has no dynamic map-size or player-count scaling (see W7).
+            scaling_audit = None
+            scaling_extra_conditions = []
+            scaled_field = None
+            if scaling_directives:
+                scaled_field = "repeats" if raw_repeats is not None else "count"
+                if len(scaling_directives) > 1:
+                    if scaled_field == "repeats":
+                        repeats_origin = "unknown"
+                    else:
+                        count_origin = "unknown"
+                    blockers.append(dict(
+                        code="rms_conflicting_scaling_directives",
+                        target=f"maps.{terrain}.{target}.{scaled_field}",
+                        detail=(
+                            f"conflicting scaling directives {scaling_directives} cannot be provably "
+                            f"resolved into a fixed {scaled_field}"
+                        ),
+                        owner="input",
+                    ))
+                    scaling_extra_conditions.append(f"conflicting_{scaled_field}_scaling")
+                    scaling_audit = dict(
+                        directives=scaling_directives,
+                        scaled_field=scaled_field,
+                        base_count=count,
+                        base_repeats=repeats,
+                        exported_count=count,
+                        exported_repeats=repeats,
+                        dynamic_scaling_supported_by_sim=False,
+                        resolution="unknown",
+                        constraint="conflicting_map_size_and_player_number_scaling",
+                    )
+                else:
+                    sdir = scaling_directives[0]
+                    if scaled_field == "repeats":
+                        repeats_origin = "engine_approximation"
+                    else:
+                        count_origin = "engine_approximation"
+                    scaling_extra_conditions.append(f"dynamic_{scaled_field}_scaling_unmodeled")
+                    notices.append(f"dynamic_scaling_approximation:{terrain}:{target}:{scaled_field}")
+                    scaling_audit = dict(
+                        directives=scaling_directives,
+                        scaled_field=scaled_field,
+                        base_count=count,
+                        base_repeats=repeats,
+                        exported_count=count,
+                        exported_repeats=repeats,
+                        source_effect=(
+                            f"scales_{'number_of_groups' if scaled_field == 'repeats' else 'number_of_objects'}"
+                            f"_by_{'map_size' if sdir == 'set_scaling_to_map_size' else 'player_number'}"
+                        ),
+                        dynamic_scaling_supported_by_sim=False,
+                        resolution="engine_approximation",
+                        constraint="sim.wildlife.v1_fixed_count_and_repeats_only",
+                    )
 
             near, far = info["min_distance_to_players"], info["max_distance_to_players"]
             if near is None or far is None:
@@ -555,7 +774,9 @@ def parse_rms_text(
                 ))
             else:
                 distance = [near, far]
-                distance_origin = "engine_approximation" if info["unmodeled"] else "direct_source"
+                distance_origin = (
+                    "engine_approximation" if info["placement_unmodeled"] else "direct_source"
+                )
 
             raw_spread = info["group_placement_radius"]
             if raw_spread is not None:
@@ -571,7 +792,7 @@ def parse_rms_text(
                 else:
                     spread = raw_spread
                     spread_origin = "direct_source"
-            elif count == 1:
+            elif count == 1 and scaled_field != "count":
                 spread = 0
                 spread_origin = "provable_derivation"
             elif (
@@ -584,10 +805,15 @@ def parse_rms_text(
             else:
                 spread = None
                 spread_origin = "unknown"
+                detail = (
+                    "group_placement_radius missing for dynamically scaled count without grouping_spread rule"
+                    if scaled_field == "count"
+                    else "group_placement_radius missing for multi-animal group without grouping_spread rule"
+                )
                 blockers.append(dict(
                     code="rms_missing_spread",
                     target=f"maps.{terrain}.{target}.spread",
-                    detail="group_placement_radius missing for multi-animal group without grouping_spread rule",
+                    detail=detail,
                     owner="input",
                 ))
 
@@ -599,13 +825,8 @@ def parse_rms_text(
                     owner="input",
                 ))
 
-            species_origin = (
-                "engine_approximation"
-                if non_uniform
-                else ("direct_source" if len(species_pool) == 1 else "provable_derivation")
-            )
             species_value = species_pool[0] if len(species_pool) == 1 else species_pool
-            unmodeled = sorted(info["unmodeled"])
+            unmodeled = sorted(set(info["unmodeled"]) | set(scaling_extra_conditions))
             if non_uniform:
                 unmodeled.append("non_uniform_percent_chance")
 
@@ -620,13 +841,15 @@ def parse_rms_text(
                     ),
                     source_ref=f"rms:{terrain}:{source_name}:{target}#{group_idx}",
                     source_sha256=source_sha256,
-                    unit_ids=[uid for uid, _ in resolved],
+                    unit_ids=list(dict.fromkeys(uid for uid, _ in resolved)),
+                    species_weights=weight_audit,
+                    scaling=scaling_audit,
                     field_origins=dict(
                         species=species_origin,
                         count=count_origin,
                         distance=distance_origin,
                         spread=spread_origin,
-                        repeats=repeats_origin if repeats > 1 else "direct_source",
+                        repeats=repeats_origin,
                     ),
                     unmodeled_conditions=unmodeled,
                 ))
@@ -642,6 +865,7 @@ def parse_rms_text(
         source_name=source_name,
         source_sha256=source_sha256,
         file_digests=dict(file_digests or ({source_name: source_sha256} if source_sha256 else {})),
+        resolved_includes=list(resolved_includes or ()),
         resolved_defines=resolved_flags,
         groups=raw_groups,
         neutral_wildlife=neutral_wildlife,
@@ -668,7 +892,10 @@ def parse_rms_file(
         raise RmsError(
             f"RMS file {resolved.name} SHA-256 mismatch: expected {expected_sha256}, got {raw_sha}"
         )
-    expanded, digests = load_with_includes(resolved, includes_dir=includes_dir)
+    include_records = []
+    expanded, digests = load_with_includes(
+        resolved, includes_dir=includes_dir, _records=include_records
+    )
     return parse_rms_text(
         expanded,
         species_by_id=species_by_id,
@@ -678,4 +905,5 @@ def parse_rms_file(
         source_name=resolved.name,
         source_sha256=raw_sha,
         file_digests=digests,
+        resolved_includes=include_records,
     )
