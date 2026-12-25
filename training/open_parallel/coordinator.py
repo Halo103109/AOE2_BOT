@@ -128,11 +128,10 @@ class Coordinator:
                          binding=part.binding(), parent=os.getpid())
         self.budget = part.source.tool.Budget(max_games, max_minutes, self._enough)
         self.desk = ledger.Desk(part.base, part.home)
-        self.index = cache.Index(part.base, part.source, own_desk=self.desk.folder)
+        self.session = part.session
         self.stats = dict(checked_cached=0, checked_inspected=0, rows_cached=0, rows_computed=0,
                           inspect_workers=0, closure_workers=0)
-        part.index = self.index
-        part.source.attach_index(self.index, stats=self.stats)
+        part.source.attach_session(self.session, read_cache=part._read_cache, stats=self.stats)
         self.running, self.staged, self.rows, self.settled = {}, {}, {}, set()
         self.published, self.outside, self.lost = [], [], []
         self.halt, self.boundary, self.signals, self._asked = None, False, 0, {}
@@ -177,7 +176,6 @@ class Coordinator:
             t0 = time.monotonic()
             self._survey()
             self.phases['survey'] += time.monotonic()-t0
-            self.index.save(self.desk)
             if self.kind == GAME and not self.repair:
                 t0 = time.monotonic()
                 self.part.allow()
@@ -198,7 +196,6 @@ class Coordinator:
             t0 = time.monotonic()
             done = self._finish(todo)
             self.phases['finish'] += time.monotonic()-t0
-            self.index.save(self.desk)
             seconds = round(time.monotonic()-begun, 3)
             sim_seconds = (round(self.last_publish - self.first_start, 3)
                            if self.first_start is not None and self.last_publish is not None else 0.)
@@ -258,6 +255,7 @@ class Coordinator:
     def _run_helpers(self, prefix, tasks):
         """Run a small batch of isolated helper processes via self.launch and collect their results."""
         launched = []
+        handed_off = False
         try:
             for idx, payload in enumerate(tasks, 1):
                 folder = self.desk.helper_dir(f'{prefix}-{idx}')
@@ -268,9 +266,9 @@ class Coordinator:
                     proc = subprocess.Popen([*self.launch, str(folder/'task.json')], stdin=subprocess.DEVNULL,
                                             stdout=log, stderr=log, env=env, start_new_session=True)
                 helper = _Helper(folder, proc)
-                launched.append(helper)
+                launched.append((helper, payload))
                 self._helpers.append(helper)
-            live = list(launched)
+            live = [h for h, _ in launched]
             while live:
                 if self.signals:
                     for h in live:
@@ -301,21 +299,31 @@ class Coordinator:
                     time.sleep(POLL)
                 live = still
             out = []
-            for h in launched:
+            for h, task_payload in launched:
                 res_path = h.folder/'result.json'
                 if h.process.returncode != 0 or not res_path.is_file():
                     err_path = h.folder/'error.json'
                     detail = ledger.load(err_path).get('reason', 'helper failed') if err_path.is_file() else f'exit {h.process.returncode}'
                     raise ValueError(f'{prefix} helper failed: {detail}')
-                out.append((h.folder, ledger.load(res_path)))
+                try:
+                    result = ledger.load(res_path)
+                except (OSError, ValueError) as e:
+                    raise ValueError(f'{prefix} helper produced unreadable result: {e}') from e
+                require(isinstance(result, dict) and result.get('kind') == prefix
+                        and isinstance(result.get('items'), list),
+                        f'{prefix} helper produced malformed result')
+                out.append((h.folder, result, task_payload['positions']))
+            handed_off = True
             return out
         finally:
-            for h in launched:
+            for h, _ in launched:
                 if h in self._helpers:
                     self._helpers.remove(h)
                 if h.process.poll() is None:
                     h.kill()
                     h.process.wait()
+                if not handed_off:
+                    shutil.rmtree(h.folder, ignore_errors=True)
 
     def _survey(self):
         """Rules 6 to 8 for everything that is already recorded, before any of its results is asked about."""
@@ -385,38 +393,44 @@ class Coordinator:
                 buckets[idx % w].append(pos)
             helper_tasks = [
                 dict(self.task, kind=worker.INSPECT, select=select, binding=part.binding(),
-                     positions=batch, want_row=want_row, check_trusted=check_trusted)
+                     positions=batch)
                 for batch in buckets if batch
             ]
             done = self._run_helpers('inspect', helper_tasks)
             by_pos = {}
-            folders_to_clean = []
-            for h_folder, payload in done:
-                folders_to_clean.append(h_folder)
-                for item in payload['items']:
-                    by_pos[item['position']] = item
+            folders_to_clean = [h_folder for h_folder, _, _ in done]
             try:
+                for _, payload, expected_batch in done:
+                    seen_batch = []
+                    for item in payload['items']:
+                        require(isinstance(item, dict) and type(item.get('position')) is int,
+                                'inspect helper returned malformed item')
+                        pos = item['position']
+                        require(pos in expected_batch and pos not in by_pos,
+                                f'inspect helper returned unexpected position {pos}')
+                        by_pos[pos] = item
+                        seen_batch.append(pos)
+                    require(set(seen_batch) == set(expected_batch),
+                            'inspect helper omitted assigned positions')
                 for pos, folder in unchecked:
                     require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
                     item = by_pos.get(pos)
-                    if item is None or not item.get('ok'):
+                    if item is None or item.get('ok') is not True:
                         err = item.get('error', 'missing inspection result') if item else 'missing inspection result'
                         raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
                                          f'{folder} and move it away first: {err}')
                     cur_files = self.evidence.files(folder)
-                    require(cur_files == item['files'],
+                    require(item.get('artifact') == folder.name and cur_files == item.get('files'),
                             f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
                             f'{folder} and move it away first: files changed during inspection')
+                    if check_trusted:
+                        try:
+                            part.trusted(pos, describe=self.evidence.describe_path)
+                        except Exception as e:
+                            raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
+                                             f'{folder} and move it away first: {e}') from e
                     self.evidence.use(part, pos, folder, cur_files)
                     self.stats['checked_inspected'] += 1
-                    self.index.remember(
-                        part.home.name, part.binding(), pos, part.keys[pos-1],
-                        part.jobs[pos-1]['split'], folder.name, item['inputs'],
-                        row=item.get('row'), has_trajectory=item.get('has_trajectory'),
-                        forks_proof_trusted=item.get('forks_proof_trusted'),
-                    )
-                    if mine and part.watch is not None and item.get('row') is not None:
-                        part.watch.kept[pos] = deepcopy(item['row'])
                     facts = dict(kind=GAME, position=pos, **({} if mine else dict(study=part.home.name)))
                     self.desk.add('checked', check=CHECK, games=cur_files, **facts)
                     self.say(dict(stage='checked', **facts))
@@ -436,7 +450,7 @@ class Coordinator:
                 inputs_before = cache.game_inputs(
                     part.home, part.jobs[pos-1]['split'], part.keys[pos-1], folder,
                     describe=self.evidence.describe_path, study_files=study_files)
-                row, forks_trusted = able.inspect_and_row(
+                row = able.inspect_and_row(
                     pos, part.home, check_trusted=check_trusted, want_row=want_row)
             except Exception as e:
                 raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
@@ -448,14 +462,12 @@ class Coordinator:
                     part.home, part.jobs[pos-1]['split'], part.keys[pos-1], folder, study_files=study_files)
             except OSError:
                 inputs_after = None
-            if inputs_after == inputs_before:
-                self.index.remember(
+            if inputs_after == inputs_before and row is not None:
+                self.session.remember_row(
                     part.home.name, part.binding(), pos, part.keys[pos-1],
-                    part.jobs[pos-1]['split'], folder.name, inputs_before,
-                    row=row, has_trajectory=want_row and row is not None,
-                    forks_proof_trusted=forks_trusted,
+                    part.jobs[pos-1]['split'], folder.name, inputs_before, row,
                 )
-                if mine and part.watch is not None and row is not None:
+                if mine and part.watch is not None:
                     part.watch.kept[pos] = deepcopy(row)
             facts = dict(kind=GAME, position=pos, **({} if mine else dict(study=part.home.name)))
             self.desk.add('checked', check=CHECK, games=files, **facts)
@@ -474,14 +486,15 @@ class Coordinator:
         self.found = {p: self.part.state(p) for p in self.part.scope(self.upto, self.split)}
         if self.kind != GAME:
             played = [p for p, state in self.found.items() if state == 'played']
-            # Batch-hash existing proof + game files once so already-proved games hit the verified index fast.
             to_hash = []
             for p in played:
                 pf = self.part.home/self.part.proof_path(p, self.kind)
                 if pf.is_file():
                     folder = self.part.home/self.part.folder(p)
                     to_hash.append(pf)
-                    to_hash.extend(folder/n for n in source.FILES if (folder/n).is_file())
+                    for n in ('summary.json.gz', 'evidence.json.gz'):
+                        if (folder/n).is_file():
+                            to_hash.append(folder/n)
                     to_hash.append(self.part.home/'reference'/self.part.jobs[p-1]['split']/source.SCHEDULE)
             if to_hash:
                 to_hash.extend([self.part.home/'protocol.json.gz', self.part.home/'pilot/order.json.gz'])
@@ -638,37 +651,25 @@ class Coordinator:
                     except OSError:
                         inputs = None
                     if inputs is not None:
-                        self.index.remember(
-                            self.part.home.name, self.part.binding(), position, self.part.keys[position-1],
-                            self.part.jobs[position-1]['split'], folder.name, inputs,
-                            row=verified_row, has_trajectory=self.part.watch is not None,
-                        )
                         if self.part.watch is not None:
+                            self.session.remember_row(
+                                self.part.home.name, self.part.binding(), position, self.part.keys[position-1],
+                                self.part.jobs[position-1]['split'], folder.name, inputs, verified_row,
+                            )
                             self.part.watch.kept[position] = deepcopy(verified_row)
         elif kind == self.kind and kind in (PARENT, FORKS):
             folder = self.part.home/self.part.folder(position)
             if all((folder/n).is_file() for n in source.FILES):
                 try:
-                    inputs = cache.game_inputs(
+                    p_inputs = cache.proof_inputs(
                         self.part.home, self.part.jobs[position-1]['split'],
-                        self.part.keys[position-1], folder, describe=self.evidence.describe_path)
+                        self.part.keys[position-1], folder, kind, describe=self.evidence.describe_path)
                 except OSError:
-                    inputs = None
-                if inputs is not None:
-                    kw = dict(forks_proof_valid=True, forks_proof_trusted=True) if kind == FORKS else dict(parent_proof_valid=True)
-                    proof_key = 'forks_proof' if kind == FORKS else 'parent_proof'
-                    prev = self.index.lookup_with_other_proof(
+                    p_inputs = None
+                if p_inputs is not None:
+                    self.session.remember_proof(
                         self.part.home.name, self.part.binding(), position, self.part.keys[position-1],
-                        self.part.jobs[position-1]['split'], folder.name, inputs, proof_key)
-                    if prev is not None and prev.get('row') is not None:
-                        updated = deepcopy(prev['row'])
-                        updated['forks_replayed' if kind == FORKS else 'replayed'] = True
-                        if isinstance(updated.get('rejected_proofs'), dict):
-                            updated['rejected_proofs'].pop(kind, None)
-                        kw.update(row=updated, has_trajectory=prev.get('has_trajectory'))
-                    self.index.remember(
-                        self.part.home.name, self.part.binding(), position, self.part.keys[position-1],
-                        self.part.jobs[position-1]['split'], folder.name, inputs, **kw,
+                        self.part.jobs[position-1]['split'], folder.name, kind, p_inputs,
                     )
         self.desk.add('published', kind=kind, position=position, attempt=attempt.folder.name, files=attempt.files, **facts)
         self._drop(attempt)
@@ -828,12 +829,22 @@ class Coordinator:
                     for batch in buckets if batch
                 ]
                 done = self._run_helpers('closure', helper_tasks)
-                for h_folder, payload in done:
-                    folders_to_clean.append(h_folder)
+                folders_to_clean.extend(h_folder for h_folder, _, _ in done)
+                for h_folder, payload, expected_batch in done:
+                    seen_batch = []
                     for item in payload['items']:
+                        require(isinstance(item, dict) and type(item.get('position')) is int,
+                                'closure helper returned malformed item')
                         pos = item['position']
+                        require(pos in expected_batch and pos not in results_by_pos,
+                                f'closure helper returned unexpected position {pos}')
                         results_by_pos[pos] = item
                         shard_roots[pos] = h_folder/'shards'
+                        seen_batch.append(pos)
+                    require(set(seen_batch) == set(expected_batch),
+                            'closure helper omitted assigned positions')
+                closure.publish_partition(
+                    self, part, split, tasks, results_by_pos, shard_roots, trusted_local=False)
             else:
                 stage_dir = self.desk.helper_dir('closure-local')
                 folders_to_clean.append(stage_dir)
@@ -844,7 +855,8 @@ class Coordinator:
                     require(not self.signals, 'stopped by a signal while closing partition')
                     results_by_pos[pos] = closure.build_game_shards(part, split, tasks, pos, shard_root)
                     shard_roots[pos] = shard_root
-            closure.publish_partition(self, part, split, tasks, results_by_pos, shard_roots)
+                closure.publish_partition(
+                    self, part, split, tasks, results_by_pos, shard_roots, trusted_local=True)
         finally:
             for hf in folders_to_clean:
                 shutil.rmtree(hf, ignore_errors=True)
@@ -865,8 +877,8 @@ class Coordinator:
                     self._close_partition(name)
         done = part.progress()
         if part.watch is not None:
-            # Recreate Watch so newly published proofs (for replay) are reflected, hitting the verified index
-            # for all unchanged games rather than re-decompressing historical recordings.
+            # Recreate Watch so newly published proofs (for replay) are reflected, reusing only
+            # this process's in-memory verified rows for games whose real input hashes are unchanged.
             part.watch = part.source.tool.Watch(part.sheet, part.name, part.home)
         why = self.halt or self.budget.why or ('cell-decided' if self.boundary else 'repaired' if self.repair else None)
         verdict = None if broken or unknown else part.verdict()

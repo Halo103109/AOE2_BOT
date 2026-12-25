@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 import time
 
-from . import cache, closure, guard, ledger, source
+from . import closure, guard, ledger, source
 
 HELD = 75
 INSPECT, CLOSURE = 'inspect', 'closure'
@@ -53,40 +53,30 @@ def prove(part, position, role, stage):
 
 
 def _inspect_batch(folder, task):
-    """Read-only batch verification of historical recorded games; reports per-position verdicts."""
+    """Read-only batch verification of historical recorded games; reports only identity verdicts and file digests.
+
+    Never returns derived Watch rows or proof trust claims; the coordinator always computes referee rows,
+    trajectories and proof verdicts directly from the original study files.
+    """
     producer = source.Source(task['producer'])
     source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
     producer.archive.write = fenced(producer.archive, None)
-    want_row = bool(task.get('want_row', False))
-    check_trusted = bool(task.get('check_trusted', False))
     part = source.Part(producer, task['base'], engine=task['engine'], profile=task['profile'],
-                       for_worker=not want_row, **task['select'])
+                       for_worker=True, **task['select'])
     source.require(part.binding() == task['binding'], 'task of another study')
-    study_files = (ledger.describe(part.home/'protocol.json.gz'),
-                   ledger.describe(part.home/'pilot/order.json.gz'))
+    positions = task['positions']
+    source.require(isinstance(positions, list) and positions and len(set(positions)) == len(positions),
+                   'invalid inspection batch')
     results = []
-    for position in task['positions']:
-        job = part.jobs[position-1]
+    for position in positions:
         game_folder = part.home/part.folder(position)
         try:
-            if not all((game_folder/n).is_file() for n in source.FILES):
-                part.inspect(position, part.home)
-            inputs_before = cache.game_inputs(
-                part.home, job['split'], part.keys[position-1], game_folder, study_files=study_files)
-            row, forks_trusted = part.inspect_and_row(
-                position, part.home, check_trusted=check_trusted, want_row=want_row)
-            inputs_after = cache.game_inputs(
-                part.home, job['split'], part.keys[position-1], game_folder, study_files=study_files)
-            source.require(inputs_after == inputs_before, 'files changed during inspection')
-            files = {
-                'evidence.json.gz': inputs_before['evidence'],
-                'recording.json.gz': inputs_before['recording'],
-                'summary.json.gz': inputs_before['summary'],
-            }
+            files_before = {n: ledger.describe(game_folder/n) for n in source.FILES}
+            part.inspect(position, part.home)
+            files_after = {n: ledger.describe(game_folder/n) for n in source.FILES}
+            source.require(files_after == files_before, 'files changed during inspection')
             results.append(dict(
-                position=position, ok=True, artifact=game_folder.name, files=files,
-                inputs=inputs_before, row=row, has_trajectory=want_row and row is not None,
-                forks_proof_trusted=forks_trusted,
+                position=position, ok=True, artifact=game_folder.name, files=files_before,
             ))
         except Exception as e:
             results.append(dict(position=position, ok=False, error=str(e)))
@@ -106,7 +96,10 @@ def _closure_batch(folder, task):
     source.require(part.binding() == task['binding'], 'task of another study')
     split, tasks = task['split'], tuple(task['tasks'])
     part._check_schedule_file(part.home/'reference'/split, split)
-    return [closure.build_game_shards(part, split, tasks, pos, shard_root) for pos in task['positions']]
+    positions = task['positions']
+    source.require(isinstance(positions, list) and positions and len(set(positions)) == len(positions),
+                   'invalid closure batch')
+    return [closure.build_game_shards(part, split, tasks, pos, shard_root) for pos in positions]
 
 
 def work(folder, task):

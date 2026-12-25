@@ -1,12 +1,17 @@
-"""Cryptographically bound caches for verified game reads, proofs and rows.
+"""Strictly in-process verified caches for game reads, rows, trajectories and proof checks.
 
-Every persistent entry lives only beside the study inside rl-loop-parallel/<study>/index.json, is
-written only by the coordinator holding coordinator.lock, and is sealed with SHA-256.
-
-A cached entry is reused ONLY when the real cryptographic SHA-256 of EVERY input file currently on
-disk matches the exact input digests recorded when the producer's own checks succeeded. Never trust
-mtime, file size, inode or an external claim to skip real evidence. Any mismatch, missing file,
-corruption, schema change, binding change or producer change forces full real re-verification.
+Security boundary:
+- A SHA-256 that the same storage or process can recompute is only a content identifier. It NEVER
+  grants authenticity to a derived row, trajectory, outcome, game identity, proof verdict or
+  partition closure result loaded from disk across runs.
+- Therefore NO persistent cross-run index file (such as rl-loop-parallel/<study>/index.json) is
+  ever loaded or trusted to answer referee, routing, stop-rule, registration, admission, proof or
+  closure questions.
+- Within a single trusted process, `SessionCache` and `ReadCache` may reuse results that THIS
+  process itself just computed and verified from the real original study files, keyed strictly by
+  exact real cryptographic file digests ({bytes, sha256}) verified on disk. Any byte change
+  (including same-size, preserved-mtime edits or gzip recompression) misses immediately and falls
+  back to full original verification.
 """
 from __future__ import annotations
 
@@ -20,9 +25,7 @@ from pathlib import Path
 
 from . import guard, ledger, source
 
-SCHEMA = 'ab.open-parallel.index.v1'
-INDEX = 'index.json'
-MAX_INDEX_ENTRIES = 4096
+MAX_SESSION_ENTRIES = 4096
 SMALL_CACHE_LIMIT = 128
 LARGE_CACHE_LIMIT = 2
 LARGE_FILES = frozenset(('evidence.json.gz', 'recording.json.gz'))
@@ -37,10 +40,10 @@ def _digest(value) -> str:
     return sha256(_encode(value)).hexdigest()
 
 
-def producer_tag(prod):
-    """Exact identity of the producer whose rows and proof verdicts are cached."""
-    return dict(revision=prod.revision, loop=prod.loop, changed=bool(prod.changed),
-                has_proofs=prod.proofs is not None)
+def stat_stamp(path):
+    """(size, mtime_ns, ctime_ns, ino) snapshot used only to detect concurrent edits during a read."""
+    s = Path(path).stat()
+    return s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino
 
 
 def describe_many(paths, *, max_workers=4):
@@ -104,216 +107,149 @@ def game_inputs(home, split, key, folder, *, describe=None, study_files=None, sc
     )
 
 
-def _valid_desc(value):
-    return (isinstance(value, dict) and set(value) == {'bytes', 'sha256'}
-            and type(value['bytes']) is int and value['bytes'] >= 0
-            and isinstance(value['sha256'], str) and len(value['sha256']) == 64)
+def proof_inputs(home, split, key, folder, role, *, describe=None, study_files=None, schedule_desc=None):
+    """Exact cryptographic {bytes, sha256} of every file that determines `Part.proved(pos, role)`.
 
-
-def _valid_inputs(inputs):
-    if not isinstance(inputs, dict):
-        return False
-    req = {'protocol', 'order', 'schedule', 'summary', 'recording', 'evidence',
-           'parent_proof', 'forks_proof', 'failed'}
-    if set(inputs) != req:
-        return False
-    for k in ('protocol', 'order', 'schedule', 'summary', 'recording', 'evidence'):
-        if not _valid_desc(inputs[k]):
-            return False
-    for k in ('parent_proof', 'forks_proof'):
-        if inputs[k] is not None and not _valid_desc(inputs[k]):
-            return False
-    failed = inputs['failed']
-    if not isinstance(failed, list):
-        return False
-    return all(isinstance(item, list) and len(item) == 2 and isinstance(item[0], str) and _valid_desc(item[1])
-               for item in failed)
+    Returns None if the proof file itself is absent.
+    """
+    describe = describe or ledger.describe
+    home, folder = Path(home), Path(folder)
+    pf = proof_file(home, key, role)
+    if not pf.is_file():
+        return None
+    if study_files is None:
+        protocol_desc = describe(home/'protocol.json.gz')
+        order_desc = describe(home/'pilot/order.json.gz')
+    else:
+        protocol_desc, order_desc = study_files
+    if schedule_desc is None:
+        schedule_desc = describe(home/'reference'/split/source.SCHEDULE)
+    return dict(
+        protocol=protocol_desc,
+        order=order_desc,
+        schedule=schedule_desc,
+        summary=describe(folder/'summary.json.gz'),
+        evidence=describe(folder/'evidence.json.gz'),
+        proof=describe(pf),
+    )
 
 
 class ReadCache:
     """Bounded in-process LRU cache for archive.read, keyed strictly by (resolved path, bytes, sha256).
 
     Large files (evidence/recording) keep at most 2 entries so coordinator RSS stays flat even on 832 games.
+    Small files return deep copies so callers can never alias-mutate cached documents.
     """
     def __init__(self, small_limit=SMALL_CACHE_LIMIT, large_limit=LARGE_CACHE_LIMIT):
         self._small_limit, self._large_limit = small_limit, large_limit
         self._small = OrderedDict()
         self._large = OrderedDict()
 
-    def read(self, archive_mod, path, expected=None, *, desc=None):
+    def read(self, reader, path, expected=None, *, desc=None, stamp=None):
+        """Read via `reader(path, expected)` with in-process reuse keyed strictly by real SHA-256."""
         path = Path(path)
-        if desc is None:
+        is_large = path.name in LARGE_FILES
+        store, limit = (self._large, self._large_limit) if is_large else (self._small, self._small_limit)
+        before_stamp = stat_stamp(path)
+        if desc is None or stamp != before_stamp:
             desc = ledger.describe(path)
+            before_stamp = stat_stamp(path)
         key = (os.path.abspath(path), desc['bytes'], desc['sha256'])
-        store, limit = ((self._large, self._large_limit) if path.name in LARGE_FILES
-                        else (self._small, self._small_limit))
         hit = store.get(key)
         if hit is not None:
             store.move_to_end(key)
             body, body_sha = hit
-            if expected is not None and body_sha != expected:
-                # Re-run real archive.read so the producer's exact exception is raised.
-                return archive_mod.read(path, expected)
+            if expected is None or body_sha == expected:
+                return body if is_large else deepcopy(body)
+            # Stored without expected (or mismatched expected): run real reader so exact exception is raised.
+            body = reader(path, expected)
+            after_stamp = stat_stamp(path)
+            if after_stamp == before_stamp:
+                store[key] = (body if is_large else deepcopy(body), expected)
+                store.move_to_end(key)
             return body
-        body = archive_mod.read(path, expected)
-        body_sha = expected
-        if body_sha is None:
-            # Small files only or compute from canonical unsealed payload only when needed;
-            # store None when expected wasn't provided (if a later caller passes expected, re-verify once).
-            body_sha = None
-        if expected is None and path.name not in LARGE_FILES:
-            # For small files (summary, schedule, protocol, order), store body_sha cheaply via raw lookup?
-            # We only ever compare expected when expected is not None, so None triggers a single re-check if needed.
-            pass
-        store[key] = (body, body_sha)
-        while len(store) > limit:
-            store.popitem(last=False)
+        body = reader(path, expected)
+        try:
+            after_stamp = stat_stamp(path)
+        except OSError:
+            after_stamp = None
+        if after_stamp == before_stamp:
+            store[key] = (body if is_large else deepcopy(body), expected)
+            while len(store) > limit:
+                store.popitem(last=False)
         return body
 
     def put(self, path, body, *, expected=None, desc=None):
         """Record an already-unsealed object returned by the producer's own archive.read."""
         path = Path(path)
+        is_large = path.name in LARGE_FILES
         if desc is None:
             desc = ledger.describe(path)
         key = (os.path.abspath(path), desc['bytes'], desc['sha256'])
-        store, limit = ((self._large, self._large_limit) if path.name in LARGE_FILES
-                        else (self._small, self._small_limit))
-        store[key] = (body, expected)
+        store, limit = (self._large, self._large_limit) if is_large else (self._small, self._small_limit)
+        store[key] = (body if is_large else deepcopy(body), expected)
         store.move_to_end(key)
         while len(store) > limit:
             store.popitem(last=False)
 
 
-class Index:
-    """Read-all, single-desk-write persistent index of cryptographically verified game rows and proofs."""
-    def __init__(self, base, producer, *, own_desk=None):
-        self.base = Path(base)
-        self.tag = producer_tag(producer)
-        self.own_desk = Path(own_desk) if own_desk is not None else None
-        # (study_name, binding_sha, position) -> list of verified entry dicts
-        self._entries = {}
-        # Entries owned/written by this coordinator desk: (study_name, binding_sha, position) -> entry dict
-        self._owned = OrderedDict()
-        self._dirty = False
-        self._load_all()
+class SessionCache:
+    """Strictly in-process, non-persistent cache of results verified by THIS process from real files.
 
-    def _load_file(self, path, *, is_own=False):
-        try:
-            raw = json.loads(Path(path).read_bytes())
-        except (OSError, ValueError):
-            return
-        if not isinstance(raw, dict) or set(raw) != {'body', 'sha256'}:
-            return
-        body, claimed = raw.get('body'), raw.get('sha256')
-        if not isinstance(body, dict) or not isinstance(claimed, str) or _digest(body) != claimed:
-            return
-        if body.get('schema') != SCHEMA or body.get('producer') != self.tag:
-            return
-        items = body.get('entries')
-        if not isinstance(items, list):
-            return
-        for item in items:
-            if not self._valid_entry(item):
-                continue
-            key = (item['study'], item['binding'], item['position'])
-            bucket = self._entries.setdefault(key, [])
-            if item not in bucket:
-                bucket.append(item)
-            if is_own:
-                self._owned[key] = item
-                self._owned.move_to_end(key)
+    Never reads from or writes to disk. Every entry is keyed by exact real file SHA-256 digests and
+    expires when the process ends.
+    """
+    def __init__(self, max_entries=MAX_SESSION_ENTRIES):
+        self._max = max_entries
+        self._rows = OrderedDict()          # (study, binding_sha, pos, job, split, artifact) -> (inputs, row)
+        self._proofs = OrderedDict()        # (study, binding_sha, pos, job, split, artifact, role) -> proof_inputs
+        self._trajectories = OrderedDict()  # (abspath, bytes, sha256, expected_evidence_sha) -> trajectory
 
-    @staticmethod
-    def _valid_entry(item):
-        if not isinstance(item, dict):
-            return False
-        if not (isinstance(item.get('study'), str) and isinstance(item.get('binding'), str)
-                and len(item['binding']) == 64 and type(item.get('position')) is int and item['position'] > 0
-                and isinstance(item.get('job'), str) and len(item['job']) == 64
-                and isinstance(item.get('split'), str) and isinstance(item.get('artifact'), str)
-                and _valid_inputs(item.get('inputs'))):
-            return False
-        for flag in ('has_trajectory', 'parent_proof_valid', 'forks_proof_valid', 'forks_proof_trusted'):
-            v = item.get(flag)
-            if v is not None and type(v) is not bool:
-                return False
-        row = item.get('row')
-        if row is not None and not isinstance(row, dict):
-            return False
-        return True
+    def _put(self, store, key, value):
+        store[key] = value
+        store.move_to_end(key)
+        while len(store) > self._max:
+            store.popitem(last=False)
 
-    def _load_all(self):
-        root = self.base.parent/ledger.ROOT
-        if not root.is_dir():
-            return
-        own_path = (self.own_desk/INDEX).resolve() if self.own_desk is not None else None
-        for path in sorted(root.glob(f'*/{INDEX}')):
-            is_own = own_path is not None and path.resolve() == own_path
-            self._load_file(path, is_own=is_own)
-
-    def lookup(self, study_name, binding, position, job_key, split, artifact, inputs):
-        """Return matching verified entry ONLY if every cryptographic input digest matches exactly."""
-        b_sha = _digest(binding)
-        for item in reversed(self._entries.get((study_name, b_sha, position), ())):
-            if (item['job'] == job_key and item['split'] == split and item['artifact'] == artifact
-                    and item['inputs'] == inputs):
-                return item
+    def lookup_row(self, study_name, binding, position, job_key, split, artifact, inputs):
+        key = (study_name, _digest(binding), position, job_key, split, artifact)
+        hit = self._rows.get(key)
+        if hit is not None and hit[0] == inputs:
+            self._rows.move_to_end(key)
+            return deepcopy(hit[1])
         return None
 
-    def lookup_with_other_proof(self, study_name, binding, position, job_key, split, artifact, inputs, changed_proof_key):
-        """Return an entry with identical game files and unchanged other proof, when only one proof file was added."""
-        b_sha = _digest(binding)
-        same_keys = ('protocol', 'order', 'schedule', 'summary', 'recording', 'evidence', 'failed',
-                     'parent_proof' if changed_proof_key == 'forks_proof' else 'forks_proof')
-        for item in reversed(self._entries.get((study_name, b_sha, position), ())):
-            if (item['job'] == job_key and item['split'] == split and item['artifact'] == artifact
-                    and item.get('row') is not None
-                    and all(item['inputs'].get(k) == inputs.get(k) for k in same_keys)):
-                return item
-        return None
+    def remember_row(self, study_name, binding, position, job_key, split, artifact, inputs, row):
+        key = (study_name, _digest(binding), position, job_key, split, artifact)
+        self._put(self._rows, key, (deepcopy(inputs), deepcopy(row)))
 
-    def remember(self, study_name, binding, position, job_key, split, artifact, inputs, *,
-                 row=None, has_trajectory=None, parent_proof_valid=None,
-                 forks_proof_valid=None, forks_proof_trusted=None):
-        """Store a newly verified result for exact cryptographic input digests."""
-        b_sha = _digest(binding)
-        existing = self.lookup(study_name, binding, position, job_key, split, artifact, inputs)
-        merged = dict(
-            study=study_name, binding=b_sha, position=position, job=job_key, split=split,
-            artifact=artifact, inputs=deepcopy(inputs),
-            row=deepcopy(existing['row']) if existing and existing.get('row') is not None else None,
-            has_trajectory=existing.get('has_trajectory') if existing else None,
-            parent_proof_valid=existing.get('parent_proof_valid') if existing else None,
-            forks_proof_valid=existing.get('forks_proof_valid') if existing else None,
-            forks_proof_trusted=existing.get('forks_proof_trusted') if existing else None,
-        )
-        if row is not None:
-            merged['row'] = deepcopy(row)
-            merged['has_trajectory'] = bool(has_trajectory)
-        if parent_proof_valid is not None:
-            merged['parent_proof_valid'] = bool(parent_proof_valid)
-        if forks_proof_valid is not None:
-            merged['forks_proof_valid'] = bool(forks_proof_valid)
-        if forks_proof_trusted is not None:
-            merged['forks_proof_trusted'] = bool(forks_proof_trusted)
-        if existing == merged:
-            return
-        key = (study_name, b_sha, position)
-        bucket = self._entries.setdefault(key, [])
-        bucket[:] = [e for e in bucket if e['inputs'] != inputs]
-        bucket.append(merged)
-        if len(bucket) > 4:
-            del bucket[:-4]
-        self._owned[key] = merged
-        self._owned.move_to_end(key)
-        while len(self._owned) > MAX_INDEX_ENTRIES:
-            self._owned.popitem(last=False)
-        self._dirty = True
+    def lookup_proof(self, study_name, binding, position, job_key, split, artifact, role, p_inputs):
+        if p_inputs is None:
+            return False
+        key = (study_name, _digest(binding), position, job_key, split, artifact, role)
+        hit = self._proofs.get(key)
+        if hit is not None and hit == p_inputs:
+            self._proofs.move_to_end(key)
+            return True
+        return False
 
-    def save(self, desk):
-        """Atomically persist owned entries inside this coordinator's desk. Caller must hold coordinator.lock."""
-        if not self._dirty or desk.held is None:
+    def remember_proof(self, study_name, binding, position, job_key, split, artifact, role, p_inputs):
+        if p_inputs is None:
             return
-        body = dict(schema=SCHEMA, producer=self.tag, entries=list(self._owned.values()))
-        ledger.dump(desk.folder/INDEX, dict(body=body, sha256=_digest(body)))
-        self._dirty = False
+        key = (study_name, _digest(binding), position, job_key, split, artifact, role)
+        self._put(self._proofs, key, deepcopy(p_inputs))
+
+    def lookup_trajectory(self, ev_path, ev_desc, expected_sha):
+        if ev_desc is None or not expected_sha:
+            return None
+        key = (os.path.abspath(ev_path), ev_desc['bytes'], ev_desc['sha256'], expected_sha)
+        hit = self._trajectories.get(key)
+        if hit is not None:
+            self._trajectories.move_to_end(key)
+        return hit
+
+    def remember_trajectory(self, ev_path, ev_desc, expected_sha, trajectory):
+        if ev_desc is None or not expected_sha or not isinstance(trajectory, str):
+            return
+        key = (os.path.abspath(ev_path), ev_desc['bytes'], ev_desc['sha256'], expected_sha)
+        self._put(self._trajectories, key, trajectory)

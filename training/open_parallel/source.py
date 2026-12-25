@@ -84,8 +84,10 @@ class Source:
             require(not name.startswith('training.') or self._mine(module), f'{name} is not from {self.root}')
         self.loop = self.pool._tree(self.root/'training/loop')
         require(self.root == OWN or self.loop == EARLIER[self.revision], 'the producer has other files than its revision')
-        self._index = None
-        self._index_stats = None
+        self._raw_archive_read = self.archive.read
+        self._session = None
+        self._read_cache = None
+        self._session_stats = None
         self._watch_patched = set()
 
     def _mine(self, module):
@@ -104,23 +106,37 @@ class Source:
     def describe(self):
         return dict(root=str(self.root), revision=self.revision, changed=self.changed, loop=self.loop)
 
-    def attach_index(self, index, stats=None):
-        """Wire read-only cryptographic index lookup into Watch.rows/Watch._read for this producer.
+    @contextmanager
+    def _read_cache_scope(self, read_cache, *, desc_map=None):
+        """Temporarily serve archive.read / proof.read through a bounded in-process ReadCache."""
+        if read_cache is None or self.archive.read is not self._raw_archive_read:
+            yield
+            return
+        archive_mod, proof_mod = self.archive, self.proof
+        orig_read, orig_proof_read = archive_mod.read, proof_mod.read
 
-        Every hit verifies exact real SHA-256 of ALL 9 input files on disk. Any miss or change runs
-        the producer's original Watch._read unchanged.
+        def cached_read(path, expected=None):
+            return read_cache.read(orig_read, Path(path), expected)
+
+        archive_mod.read = cached_read
+        proof_mod.read = cached_read
+        try:
+            yield
+        finally:
+            archive_mod.read = orig_read
+            proof_mod.read = orig_proof_read
+
+    def attach_session(self, session, *, read_cache=None, stats=None):
+        """Wire strictly in-process verified reuse into tool.Watch (never persistent disk cache, never gate.py).
+
+        Registration and data admission in gate.py remain untouched and always read original files directly.
         """
-        self._index = index
+        self._session = session
+        if read_cache is not None:
+            self._read_cache = read_cache
         if stats is not None:
-            self._index_stats = stats
+            self._session_stats = stats
         self._patch_watch(self.tool.Watch)
-        if self.gate is not None:
-            try:
-                gate_tool = self.gate._tool()
-            except Exception:
-                gate_tool = None
-            if gate_tool is not None and hasattr(gate_tool, 'Watch'):
-                self._patch_watch(gate_tool.Watch)
 
     def _patch_watch(self, watch_cls):
         if watch_cls in self._watch_patched:
@@ -157,16 +173,42 @@ class Source:
             key = (os.path.abspath(sched_path), desc['bytes'], desc['sha256'])
             hit = sched_cache.get(key)
             if hit is None:
-                spec = src.archive.read(sched_path)
+                spec = (src._read_cache.read(src._raw_archive_read, sched_path, desc=desc)
+                        if src._read_cache is not None else src.archive.read(sched_path))
                 require(spec['pool'] == watch.frozen['pool'] and spec['engine'] == watch.frozen['engine']
                         and spec['jobs'] == meta['split_jobs'][split], 'archive of another schedule')
                 hit = (spec, desc)
                 sched_cache[key] = hit
             return hit
 
+        def _compute_row(watch, i, job, desc_map=None):
+            """Compute a row directly from real original study files with in-process decompression reuse."""
+            session, rc = src._session, src._read_cache
+            with src._read_cache_scope(rc, desc_map=desc_map):
+                if src.proofs is None and session is not None:
+                    # Earlier producer (52e5426e): pilot._game does not read evidence.json.gz; reuse
+                    # trajectory ONLY if THIS process already verified this exact evidence file.
+                    row = src.pilot._game(watch.home, watch.frozen, i, job)
+                    if row.get('state') != 'played':
+                        return row
+                    ev_path = watch.home/'reference'/job['split']/'games'/row['source']['artifact']/'evidence.json.gz'
+                    before = cache.stat_stamp(ev_path)
+                    ev_desc = ledger.describe(ev_path)
+                    traj = session.lookup_trajectory(ev_path, ev_desc, row['source']['evidence'])
+                    if traj is None:
+                        ev = src.archive.read(ev_path, row['source']['evidence'])
+                        traj = src.tasks.trajectory(ev['snapshot']['body'])
+                        try:
+                            if cache.stat_stamp(ev_path) == before:
+                                session.remember_trajectory(ev_path, ev_desc, row['source']['evidence'], traj)
+                        except OSError:
+                            pass
+                    return dict(row, trajectory=traj)
+                return orig_read(watch, i, job)
+
         def _lookup_row(watch, meta, i, job, folder, study_files, sched_desc, desc_map=None):
-            index = src._index
-            if index is None:
+            session = src._session
+            if session is None:
                 return None, None
             desc_fn = (lambda p: desc_map[Path(p)]) if desc_map is not None else ledger.describe
             try:
@@ -175,20 +217,17 @@ class Source:
                     describe=desc_fn, study_files=study_files, schedule_desc=sched_desc)
             except OSError:
                 return None, None
-            entry = index.lookup(watch.home.name, meta['binding'], i, meta['keys'][i-1],
-                                 job['split'], folder.name, inputs)
-            if entry is not None and entry.get('row') is not None and entry.get('has_trajectory') is True:
-                return deepcopy(entry['row']), inputs
-            return None, inputs
+            hit = session.lookup_row(watch.home.name, meta['binding'], i, meta['keys'][i-1],
+                                     job['split'], folder.name, inputs)
+            return hit, inputs
 
         def rows(watch):
-            index = src._index
-            if index is None:
+            session = src._session
+            if session is None:
                 return orig_rows(watch)
             meta = _watch_meta(watch)
             if meta is None:
                 return orig_rows(watch)
-            # Only pre-hash games not yet kept as 'played'.
             pending = [(i, job) for i, job in enumerate(watch.jobs, 1)
                        if watch.kept.get(i, {}).get('state') != 'played']
             if not pending:
@@ -223,7 +262,7 @@ class Source:
                 else:
                     watch.kept[i] = orig_read(watch, i, job)
             desc_map = cache.describe_many(paths_to_hash) if paths_to_hash else {}
-            stats = src._index_stats
+            stats = src._session_stats
             for i, job, folder, sched_desc in candidates:
                 hit, inputs = _lookup_row(watch, meta, i, job, folder, study_files, sched_desc, desc_map)
                 if hit is not None:
@@ -231,24 +270,23 @@ class Source:
                     if stats is not None:
                         stats['rows_cached'] = stats.get('rows_cached', 0) + 1
                     continue
-                row = orig_read(watch, i, job)
+                row = _compute_row(watch, i, job, desc_map=desc_map)
                 watch.kept[i] = row
                 if stats is not None:
                     stats['rows_computed'] = stats.get('rows_computed', 0) + 1
-                if row.get('state') == 'played' and inputs is not None:
-                    # Re-check files didn't mutate during orig_read before remembering.
+                if row.get('state') == 'played' and inputs is not None and watch.home.name != 'study':
                     try:
                         after = cache.game_inputs(watch.home, job['split'], meta['keys'][i-1], folder)
                     except OSError:
                         after = None
                     if after == inputs:
-                        index.remember(watch.home.name, meta['binding'], i, meta['keys'][i-1],
-                                       job['split'], folder.name, inputs, row=row, has_trajectory=True)
+                        session.remember_row(watch.home.name, meta['binding'], i, meta['keys'][i-1],
+                                             job['split'], folder.name, inputs, row)
             return [watch.kept[i] for i in range(1, len(watch.jobs)+1)]
 
         def read_one(watch, i, job):
-            index = src._index
-            if index is None:
+            session = src._session
+            if session is None:
                 return orig_read(watch, i, job)
             meta = _watch_meta(watch)
             if meta is None:
@@ -265,20 +303,20 @@ class Source:
                            ledger.describe(watch.home/'pilot/order.json.gz'))
             hit, inputs = _lookup_row(watch, meta, i, job, folder, study_files, sched_desc)
             if hit is not None:
-                if src._index_stats is not None:
-                    src._index_stats['rows_cached'] = src._index_stats.get('rows_cached', 0) + 1
+                if src._session_stats is not None:
+                    src._session_stats['rows_cached'] = src._session_stats.get('rows_cached', 0) + 1
                 return hit
-            row = orig_read(watch, i, job)
-            if src._index_stats is not None:
-                src._index_stats['rows_computed'] = src._index_stats.get('rows_computed', 0) + 1
+            row = _compute_row(watch, i, job)
+            if src._session_stats is not None:
+                src._session_stats['rows_computed'] = src._session_stats.get('rows_computed', 0) + 1
             if row.get('state') == 'played' and inputs is not None and watch.home.name != 'study':
                 try:
                     after = cache.game_inputs(watch.home, job['split'], meta['keys'][i-1], folder)
                 except OSError:
                     after = None
                 if after == inputs:
-                    index.remember(watch.home.name, meta['binding'], i, meta['keys'][i-1],
-                                   job['split'], folder.name, inputs, row=row, has_trajectory=True)
+                    session.remember_row(watch.home.name, meta['binding'], i, meta['keys'][i-1],
+                                         job['split'], folder.name, inputs, row)
             return row
 
         watch_cls.rows = rows
@@ -302,10 +340,11 @@ class Part:
     engine=None gives a view for reports. It can neither play nor check a worker's files.
     """
     def __init__(self, source, base, *, sheet=None, part=None, plan=None, engine=None, profile=None,
-                 index=None, for_worker=False):
+                 session=None, read_cache=None, for_worker=False):
         self.source, self.base, self.name = source, Path(base), part
-        self.index = index if index is not None else cache.Index(self.base, self.source)
-        self.source.attach_index(self.index)
+        self.session = session if session is not None else cache.SessionCache()
+        self._read_cache = read_cache if read_cache is not None else cache.ReadCache()
+        self.source.attach_session(self.session, read_cache=self._read_cache)
         tool, sheets = source.tool, source.sheets
         self.watch = None
         if plan is not None:
@@ -342,7 +381,6 @@ class Part:
         self._schedule_digests = {}
         self._folders = {}
         self._verified_scheds = OrderedDict()
-        self._read_cache = cache.ReadCache()
         self._claimed_order = None
         self._checked_sched_files = OrderedDict()
 
@@ -377,7 +415,8 @@ class Part:
 
     def cell(self, name, **options):
         """Another cell of this sheet, for reading only. With engine and profile its games can be inspected."""
-        options.setdefault('index', self.index)
+        options.setdefault('session', self.session)
+        options.setdefault('read_cache', self._read_cache)
         return Part(self.source, self.base, sheet=self.path, part=name, **options)
 
     def claim(self):
@@ -423,7 +462,7 @@ class Part:
         if hit is not None:
             self._verified_scheds.move_to_end(key)
             return hit
-        spec = self._read_cache.read(self.source.archive, sched_path, desc=desc)
+        spec = self._read_cache.read(self.source._raw_archive_read, sched_path, desc=desc)
         require(spec['pool'] == self.frozen['pool'] and spec['engine'] == self.frozen['engine']
                 and spec['jobs'] == self._split_jobs[split], 'archive of another schedule')
         entry = (spec, desc, {})
@@ -457,11 +496,11 @@ class Part:
                 elif entry.name.startswith('failed-') and entry.name.endswith('.json.gz') and entry.is_file():
                     failed_paths.append(Path(entry.path))
         failed_paths.sort()
-        failed = [self._read_cache.read(self.source.archive, p) for p in failed_paths]
+        failed = [self._read_cache.read(self.source._raw_archive_read, p) for p in failed_paths]
         require(all(f['job'] == job for f in failed), 'failure of another game')
         if not has_summary:
             return None, failed, folder
-        s = self._read_cache.read(self.source.archive, folder/'summary.json.gz')
+        s = self._read_cache.read(self.source._raw_archive_read, folder/'summary.json.gz')
         require(s['job'] == job and s['pool'] == self.frozen['pool'] and s['engine'] == self.frozen['engine']
                 and s['artifact'] == folder.name, 'summary of another game')
         recorded_label = self.source.protocol.recorded
@@ -620,7 +659,7 @@ class Part:
         if hit is not None:
             self._checked_sched_files.move_to_end(key)
             return hit
-        spec = self.source.archive.read(sched_path)
+        spec = self.source._raw_archive_read(sched_path)
         require(self.source.digest(spec) == self.schedule_digest(split), 'recorded under another schedule')
         self._checked_sched_files[key] = (desc, spec)
         while len(self._checked_sched_files) > MAX_SCHED_CACHE:
@@ -634,7 +673,7 @@ class Part:
         in the sealed recording, so that is compared by the producer's own replay setup with the frozen job.
         Then the producer's own reader compares every seat row and fork with the decisions of that recording.
         """
-        archive, proof = self.source.archive, self.source.proof
+        proof = self.source.proof
         home = Path(home)
         job, folder = self.jobs[position-1], self.folder(position)
         root, options, pool = home/'reference'/job['split'], self.options(job['split']), self.pool()
@@ -645,7 +684,7 @@ class Part:
         rec_path = home/folder/'recording.json.gz'
         ev_path = home/folder/'evidence.json.gz'
         rec_desc = ledger.describe(rec_path)
-        stored = archive.read(rec_path, s['recording'])
+        stored = self.source._raw_archive_read(rec_path, s['recording'])
         ev_desc = ledger.describe(ev_path)
         with self._scoped_reads({root/SCHEDULE: (sched_desc, sched_spec, None)}):
             _, evidence = proof.evidence(root, pool, s)
@@ -668,22 +707,19 @@ class Part:
         """Single-pass inspect + optional proof trust + optional Watch row, reading each large file once."""
         home = Path(home) if home is not None else self.home
         preloaded = self.inspect(position, home, return_docs=True)
-        forks_trusted = None
         if check_trusted:
             with self._scoped_reads(preloaded):
                 self.trusted(position)
-            forks_trusted = True if self.source.proofs is None else None
         row = None
         if want_row:
-            # Compute row directly with the producer's Watch._read (bypassing persistent index lookup
-            # so this single pass always produces a freshly computed row from preloaded docs).
-            saved_index = self.source._index
-            self.source._index = None
+            # Always compute row freshly from the verified preloaded docs.
+            saved_session = self.source._session
+            self.source._session = None
             try:
                 row = self.row(position, home, preloaded=preloaded)
             finally:
-                self.source._index = saved_index
-        return row, forks_trusted
+                self.source._session = saved_session
+        return row
 
     def check_game(self, position, stage, files):
         """Accept only the complete recording of exactly this job, or its failure record. Returns its row.
@@ -695,12 +731,12 @@ class Part:
         s, failed, _ = self._state_of(position, stage)
         if s is not None:
             preloaded = self.inspect(position, stage, return_docs=True)
-            saved_index = self.source._index
-            self.source._index = None
+            saved_session = self.source._session
+            self.source._session = None
             try:
                 return self.row(position, stage, preloaded=preloaded)
             finally:
-                self.source._index = saved_index
+                self.source._session = saved_session
         require(digest(archive.read(stage/'reference'/job['split']/SCHEDULE)) == self.schedule_digest(job['split']),
                 'staged under another schedule')
         require(len(failed) == 1 and set(failed[0]) == {'job', 'pool', 'error', 'reason'}
@@ -714,12 +750,27 @@ class Part:
     def proof_path(self, position, role):
         return Path('pilot')/FOLDERS[role]/f'{self.keys[position-1]}.json.gz'
 
-    def proof(self, position, role):
+    def proof(self, position, role, *, describe=None):
         """The only proof this recorded game can have in this role, from its archive."""
+        describe = describe or ledger.describe
         job, s = self.jobs[position-1], self.summary(position)
         require(s is not None, 'no recorded game to prove')
-        archive, digest = self.source.archive, self.source.digest
-        document = archive.read(self.home/'reference'/job['split']/'games'/s['artifact']/'evidence.json.gz', s['evidence'])
+        digest = self.source.digest
+        ev_path = self.home/'reference'/job['split']/'games'/s['artifact']/'evidence.json.gz'
+        before = cache.stat_stamp(ev_path)
+        ev_desc = ledger.describe(ev_path)
+        if self.source.archive.read is not self.source._raw_archive_read:
+            document = self.source.archive.read(ev_path, s['evidence'])
+        else:
+            document = self._read_cache.read(self.source._raw_archive_read, ev_path, s['evidence'],
+                                             desc=ev_desc, stamp=before)
+        if self.session is not None:
+            try:
+                if cache.stat_stamp(ev_path) == before:
+                    traj = self.source.tasks.trajectory(document['snapshot']['body'])
+                    self.session.remember_trajectory(ev_path, ev_desc, s['evidence'], traj)
+            except (OSError, KeyError, TypeError, ValueError):
+                pass
         if self.source.proofs is not None:
             return self.source.proofs.expected(self.frozen, self.order, job, s, role, document)
         return dict(summary=digest(s), match=s['match'], snapshot=document['snapshot']['sha256'], ending=s['ending'],
@@ -734,36 +785,33 @@ class Part:
         path = base/self.proof_path(position, role)
         if not path.is_file():
             return False
-        inputs = None
+        p_inputs = None
         folder = None
-        if home is None and self.index is not None:
+        if home is None and self.session is not None:
             s, _, folder = self._state_of(position)
             if s is not None and all((folder/n).is_file() for n in FILES):
                 try:
-                    inputs = cache.game_inputs(self.home, self.jobs[position-1]['split'],
-                                               self.keys[position-1], folder, describe=describe)
+                    p_inputs = cache.proof_inputs(self.home, self.jobs[position-1]['split'],
+                                                  self.keys[position-1], folder, role, describe=describe)
                 except OSError:
-                    inputs = None
-                if inputs is not None:
-                    entry = self.index.lookup(self.home.name, self._binding, position,
-                                              self.keys[position-1], self.jobs[position-1]['split'],
-                                              folder.name, inputs)
-                    flag = 'forks_proof_valid' if role == FORKS else 'parent_proof_valid'
-                    if entry is not None and (entry.get(flag) is True or (
-                            role == FORKS and entry.get('forks_proof_trusted') is True)):
-                        return True
-        require(self.source.digest(self.source.archive.read(path)) == self.source.digest(self.proof(position, role)),
+                    p_inputs = None
+                if p_inputs is not None and self.session.lookup_proof(
+                        self.home.name, self._binding, position, self.keys[position-1],
+                        self.jobs[position-1]['split'], folder.name, role, p_inputs):
+                    return True
+        found = (self._read_cache.read(self.source._raw_archive_read, path, desc=p_inputs['proof'])
+                 if home is None and p_inputs is not None else self.source.archive.read(path))
+        require(self.source.digest(found) == self.source.digest(self.proof(position, role, describe=describe)),
                 f'{path} is no proof of this game. Look at it and move it away first')
-        if home is None and self.index is not None and inputs is not None and folder is not None:
+        if home is None and self.session is not None and p_inputs is not None and folder is not None:
             try:
-                after = cache.game_inputs(self.home, self.jobs[position-1]['split'],
-                                          self.keys[position-1], folder)
+                after = cache.proof_inputs(self.home, self.jobs[position-1]['split'],
+                                           self.keys[position-1], folder, role)
             except OSError:
                 after = None
-            if after == inputs:
-                kw = dict(forks_proof_valid=True, forks_proof_trusted=True) if role == FORKS else dict(parent_proof_valid=True)
-                self.index.remember(self.home.name, self._binding, position, self.keys[position-1],
-                                    self.jobs[position-1]['split'], folder.name, inputs, **kw)
+            if after == p_inputs:
+                self.session.remember_proof(self.home.name, self._binding, position, self.keys[position-1],
+                                            self.jobs[position-1]['split'], folder.name, role, p_inputs)
         return True
 
     def trusted(self, position, *, describe=None):
