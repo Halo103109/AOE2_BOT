@@ -8,10 +8,15 @@ import re
 import sys
 from tempfile import NamedTemporaryFile
 
+from tools import dat_strict
+
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build' / 'sim-data'
 WHEEL = 'genieutils_py-0.1.2-py3-none-any.whl'
 WHEEL_HASH = '826c03cfa27066292a4db56eee90edf7f2114641a858053a95607b607ad1579e'
+# Reviewed DAT formats by (major, minor), each with the only parser it was reviewed with. A new
+# format is added by hand after a review. The parser supporting it is not enough.
+FORMATS = {(8, 9): WHEEL_HASH}
 PIN = ROOT / 'experiments' / 'sim-data' / 'sources.json'
 BASELINE = PIN.with_name('verification.json')
 LOCAL_RULES = WORK / 'rules.json'
@@ -89,18 +94,73 @@ def check_sources(observed, expected):
         raise ValueError(f'source changed: {changed}. Inspect the installation before assigning a Build.')
 
 
-def read_dat(path, wheel):
+def decode_dat(path, wheel):
+    """Strictly decode one DAT. Returns the parser's object and a receipt without game values."""
     if digest(wheel) != WHEEL_HASH:
         raise ValueError('genieutils-py wheel does not match the pinned PyPI SHA-256')
+    if path.stat().st_size > dat_strict.MAX_STREAM:
+        raise dat_strict.DatError(f'file exceeds {dat_strict.MAX_STREAM} bytes')
     # zipimport works directly with the verified pure-Python wheel. No pip install.
     sys.path.insert(0, str(wheel.resolve()))
     try:
         from genieutils import datfile
         if wheel.resolve() not in Path(datfile.__file__).resolve().parents:
             raise ValueError('a different genieutils was imported, use a clean interpreter')
-        return datfile.DatFile.parse(path)
+        return dat_strict.read(path.read_bytes(), datfile, FORMATS, WHEEL_HASH)
     finally:
         sys.path.pop(0)
+
+
+def read_dat(path, wheel, receipt=None):
+    """Decode one DAT for conversion. ``receipt`` is an optional dict that is filled in.
+
+    An effect operation that nobody has named stops every file except the pinned one, whose
+    converted output is already bound to a reviewed digest.
+    """
+    data, found = decode_dat(path, wheel)
+    if receipt is not None:
+        receipt.update(found)
+    if found['unknown_operations'] and found['file_sha256'] != load(PIN)['inventory']['files'][RULES]:
+        raise dat_strict.DatError(f"unknown effect operations {found['unknown_operations']}. "
+                                  'Review them before this DAT is converted')
+    return data
+
+
+def unit_lines(raw, slots):
+    """([(line, chain)], problems) of unitlines.json, in its own order and with every entry kept."""
+    repeated = []
+
+    def pairs(items):
+        keys = [k for k, _ in items]
+        repeated.extend(k for k in set(keys) if keys.count(k) > 1)
+        return dict(items)
+    rows = json.loads(raw, object_pairs_hook=pairs)['UnitLines']
+    lines, problems, seen = [], [f'repeated key {k}' for k in sorted(repeated)], set()
+    for i, row in enumerate(rows):
+        line, chain = row['LineID'], row['IDChain']
+        lines.append((str(line), chain))
+        if type(line) is not int or type(chain) is not list or not chain:
+            problems.append(f'malformed entry {i}')
+            continue
+        if line in seen:        # as a dictionary, the later entry would silently replace the first
+            problems.append(f'line {line} is listed twice')
+        seen.add(line)
+        if not all(type(uid) is int and 0 <= uid < slots for uid in chain):
+            problems.append(f'line {line} names an object outside the DAT')
+        elif len(set(chain)) != len(chain):
+            problems.append(f'line {line} repeats a member')
+    return lines, problems
+
+
+def checked_lines(path, slots):
+    """Refuse a doubtful line table. The pinned file is only reported, its output has a reviewed digest."""
+    raw = path.read_bytes()
+    lines, problems = unit_lines(raw, slots)
+    if problems:
+        if sha256(raw).hexdigest() != load(PIN)['inventory']['files'][DAT + '/unitlines.json']:
+            raise ValueError(f'invalid unit lines: {problems}')
+        print(f'note: the pinned unitlines.json has {problems}', file=sys.stderr)
+    return lines
 
 
 def labels(path):
@@ -285,8 +345,8 @@ def extract(game, data, source):
         unit_records[str(uid)]['other_form_of'] = base
     effects = {str(uid): [[c.type, c.a, c.b, c.c, c.d] for c in e.effect_commands]
                for uid, e in enumerate(data.effects)}
-    lines = {str(n['LineID']): n['IDChain'] for n in load(folder/'unitlines.json')['UnitLines']
-             if set(n['IDChain']) & set(nodes)}
+    lines = {line: chain for line, chain in checked_lines(folder / 'unitlines.json', len(units))
+             if set(chain) & set(nodes)}
     triggers = defaultdict(list)
     for entries in nodes.values():
         for entry in entries:
@@ -464,6 +524,9 @@ def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest='action', required=True)
     sub.add_parser('inventory', help='show observed fingerprints only').add_argument('game', type=Path)
+    intake = sub.add_parser('dat', help='strictly read a DAT and show its receipt, without converting it')
+    intake.add_argument('file', type=Path)
+    intake.add_argument('--wheel', type=Path, default=WORK / 'wheels' / WHEEL)
     export = sub.add_parser('extract', help='read installed game data and write a verified local cache')
     export.add_argument('game', type=Path)
     export.add_argument('--wheel', type=Path, default=WORK / 'wheels' / WHEEL)
@@ -475,6 +538,9 @@ def main(argv=None):
     try:
         if args.action == 'inventory':
             print(json.dumps(inventory(args.game), indent=2))
+            return
+        if args.action == 'dat':
+            print(json.dumps(decode_dat(args.file, args.wheel)[1], indent=2))
             return
         pin = load(PIN)
         if pin['parser'] != dict(wheel=WHEEL, sha256=WHEEL_HASH):

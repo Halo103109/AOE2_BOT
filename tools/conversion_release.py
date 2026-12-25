@@ -242,6 +242,15 @@ def missing_files(game, wheel):
     return absent + ([] if wheel.is_file() else [f"wheels/{wheel.name}"])
 
 
+def shared_lines(lines):
+    """Objects that more than one line claims. Possibly legitimate, so they are listed for the review."""
+    found = defaultdict(list)
+    for line, chain in sorted(lines.items()):
+        for uid in set(chain):
+            found[uid].append(line)
+    return {str(uid): names for uid, names in sorted(found.items()) if len(names) > 1}
+
+
 def ingest(game, build, *, wheel=None, root=None, doc=None):
     """Decode one installation into releases/<build>/source. A changed 188329 is refused."""
     wheel = wheel or data.WORK / "wheels" / data.WHEEL
@@ -262,7 +271,8 @@ def _ingest(game, build, wheel, root, doc):
                 f"this installation is the pinned Build {other}, not {build}")
     if pinned:
         data.check_sources(observed, pinned[0]["inventory"])
-    raw = data.read_dat(game / data.RULES, wheel)
+    receipt = {}
+    raw = data.read_dat(game / data.RULES, wheel, receipt)
     require(data.inventory(game) == observed, "installation changed while reading")
     pin = pinned[0] if pinned else dict(
         build=build, build_source="title screen, entered by the operator", dat_version=raw.version,
@@ -270,8 +280,10 @@ def _ingest(game, build, wheel, root, doc):
     cache = data.extract(game, raw, pin)
     audit = data.checked(cache, *pinned) if pinned else data.audit(cache, pin)
     objects = census(raw, build, [int(k) for k in cache["civs"]], data.labels(game / data.LABELS.format("en")))
-    return install(home(build, root) / "source",
-                   {"pin.json": pin, "rules.json": cache, "audit.json": audit, "census.json": objects},
+    files = {"pin.json": pin, "rules.json": cache, "audit.json": audit, "census.json": objects}
+    if not pinned:       # the pinned folder keeps its published content
+        files["intake.json"] = dict(receipt, units_in_several_lines=shared_lines(cache["lines"]))
+    return install(home(build, root) / "source", files,
                    dict(schema=SOURCE, build=build, pinned=bool(pinned), official=str(build) in doc["releases"]))
 
 
