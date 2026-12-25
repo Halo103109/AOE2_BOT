@@ -1575,6 +1575,311 @@ class TaskSurrogateTests(unittest.TestCase):
         self.assertLessEqual(len(m2.transitions()), 4)
         audit(world)
 
+    def test_real_host_unmodified_pr131_legacy_rollback_boundary_and_monotonic_continuation(self):
+        import copy
+        import json
+        from pathlib import Path
+        import subprocess
+        import sys
+        import types
+        from sim import Slot, World
+        from sim.economy import audit
+        from sim.map import Grid
+        from tools.command_control import CommandControl
+        from tools.task_model import (
+            DecisionKind,
+            EvaluationDecision,
+            Goal,
+            HostReceipt,
+            LeaseKind,
+            LeaseState,
+            PlanCandidate,
+            ReceiptStatus,
+            SeatObservation,
+            TaskConfig,
+            TaskProposalRequest,
+            TaskState,
+            TaskStateMachine,
+            TransitionKind,
+            UnitOrderSpec,
+        )
+
+        pr131_commit = "a6c499e8ee3efef950d1984bbd9b970cdca48434"
+        repo_root = Path(__file__).resolve().parents[1]
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f"{pr131_commit}:tools/task_model.py"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            self.skipTest(f"PR #131 commit {pr131_commit} not available in local git history")
+
+        mod_name = "_test_surrogate_unmodified_pr131_task_model"
+        tm131 = types.ModuleType(mod_name)
+        sys.modules[mod_name] = tm131
+        try:
+            exec(compile(proc.stdout, f"{pr131_commit}:tools/task_model.py", "exec"), tm131.__dict__)
+
+            class _ContEval:
+                def evaluate(self, ctx):
+                    return EvaluationDecision(
+                        kind=DecisionKind.CONTINUE,
+                        commitment_ticks=1,
+                        progress_metric=float(ctx.observation.tick),
+                    )
+
+            def _to_131_obs(obs_cur: SeatObservation, *, tick: int | None = None):
+                return tm131.SeatObservation(
+                    match_id=obs_cur.match_id,
+                    seat=obs_cur.seat,
+                    tick=obs_cur.tick if tick is None else tick,
+                    hz=obs_cur.hz,
+                    own_units=tuple(
+                        tm131.ObservedOwnUnit(
+                            unit_id=u.unit_id,
+                            kind=u.kind,
+                            pos=u.pos,
+                            hp=u.hp,
+                            max_hp=u.max_hp,
+                            finished=u.finished,
+                            inside=u.inside,
+                            is_producer=u.is_producer,
+                            order_verb=u.order_verb,
+                            order_target=u.order_target,
+                            order_point=u.order_point,
+                            order_item=u.order_item,
+                            queue=u.queue,
+                        )
+                        for u in obs_cur.own_units
+                    ),
+                    visible_contacts=tuple(
+                        tm131.ObservedContact(
+                            contact_id=c.contact_id,
+                            owner=c.owner,
+                            kind=c.kind,
+                            pos=c.pos,
+                            hp=c.hp,
+                            max_hp=c.max_hp,
+                            finished=c.finished,
+                            garrisoned_count=c.garrisoned_count,
+                        )
+                        for c in obs_cur.visible_contacts
+                    ),
+                    memory_contacts=tuple(
+                        tm131.ObservedContact(
+                            contact_id=c.contact_id,
+                            owner=c.owner,
+                            kind=c.kind,
+                            pos=c.pos,
+                            hp=c.hp,
+                            max_hp=c.max_hp,
+                            finished=c.finished,
+                            garrisoned_count=c.garrisoned_count,
+                        )
+                        for c in obs_cur.memory_contacts
+                    ),
+                    allies=obs_cur.allies,
+                    stock=obs_cur.stock,
+                    pop=obs_cur.pop,
+                    pop_limit=obs_cur.pop_limit,
+                )
+
+            def _to_131_receipts(rcs):
+                return tuple(
+                    tm131.HostReceipt(
+                        receipt_id=r.receipt_id,
+                        match_id=r.match_id,
+                        seat=r.seat,
+                        tick=r.tick,
+                        lease_id=r.lease_id,
+                        lease_grant_seq=r.lease_grant_seq,
+                        command_seq=r.command_seq,
+                        status=tm131.ReceiptStatus(r.status.value),
+                        unit_id=r.unit_id,
+                        action_id=r.action_id,
+                        order_verb=r.order_verb,
+                        reason=r.reason,
+                    )
+                    for r in rcs
+                )
+
+            for cap, target_tick in ((4, 10), (256, 261)):
+                # Part 1: Real World + CommandControl + unmodified PR #131 rollback snapshot ->
+                # self-recoverable in PR #131, immediately rejected on first load in current version!
+                match_rb = f"surrogate-pr131-rb-cap-{cap}"
+                world_rb = World(
+                    Grid.plain(44, 24),
+                    [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+                    seed=11,
+                    rules=self.rules,
+                    hz=4,
+                    limit_s=40.0,
+                )
+                k1 = world_rb.spawn(2, "knight", (10.0, 10.0))
+                world_rb.spawn(7, "villager", (34.0, 12.0))
+                bus_rb = CommandControl(world_rb)
+                bridge_rb = self.sur.CommandControlHostBridge(match_rb, 2, bus_rb)
+                m131_rb = tm131.TaskStateMachine(
+                    match_rb, 2, config=tm131.TaskConfig(max_history_entries=cap, event_debounce_ticks=0)
+                )
+                m131_rb.register_goal(tm131.Goal("g1", match_rb, 2, "hold1", preferred_units=(k1,)))
+                for _ in range(5):
+                    bus_rb.step()
+                obs5_rb = self.sur.observe_seat(match_rb, world_rb.observe(2), self.rules)
+                o1_131 = m131_rb.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g1", "c1", (k1,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p1", (tm131.UnitOrderSpec(k1, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _to_131_obs(obs5_rb),
+                )
+                assert o1_131.accepted and o1_131.lease_directive and o1_131.order_proposal
+                bridge_rb.apply_directives((o1_131.lease_directive,))
+                bridge_rb.submit_proposals((o1_131.order_proposal,))
+                res_rb131 = m131_rb.step(_to_131_obs(obs5_rb, tick=2))
+                self.assertTrue(res_rb131.clock_rollback)
+                snap_rb131 = m131_rb.to_dict()
+                self.assertEqual(
+                    tm131.TaskStateMachine.from_dict(snap_rb131).state_digest(),
+                    snap_rb131["sha256"],
+                )
+                snap_rb131_before = copy.deepcopy(snap_rb131)
+                with self.assertRaisesRegex(
+                    ValueError,
+                    r"legacy rollback snapshot without self-contained time_rollback authority record is unsupported",
+                ):
+                    TaskStateMachine.from_dict(snap_rb131)
+                self.assertEqual(snap_rb131, snap_rb131_before)
+                with self.assertRaisesRegex(
+                    ValueError,
+                    r"legacy rollback snapshot without self-contained time_rollback authority record is unsupported",
+                ):
+                    TaskStateMachine.from_json(json.dumps(snap_rb131))
+                audit(world_rb)
+
+                # Part 2: Real World + CommandControl + unmodified PR #131 NORMAL monotonic snapshot ->
+                # accepted with identical digest, seamlessly resumed on the SAME live host past eviction,
+                # followed by a new self-contained rollback + delayed old-lease receipt!
+                match_ok = f"surrogate-pr131-mono-cap-{cap}"
+                world_ok = World(
+                    Grid.plain(44, 24),
+                    [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+                    seed=11,
+                    rules=self.rules,
+                    hz=4,
+                    limit_s=100.0,
+                )
+                u1 = world_ok.spawn(2, "knight", (10.0, 10.0))
+                u2 = world_ok.spawn(2, "knight", (10.0, 14.0))
+                world_ok.spawn(7, "villager", (34.0, 12.0))
+                bus_ok = CommandControl(world_ok)
+                bridge_ok = self.sur.CommandControlHostBridge(match_ok, 2, bus_ok)
+                m131_ok = tm131.TaskStateMachine(
+                    match_ok, 2, config=tm131.TaskConfig(max_history_entries=cap, event_debounce_ticks=0)
+                )
+                m131_ok.register_goal(tm131.Goal("g1", match_ok, 2, "hold1", preferred_units=(u1,)))
+                m131_ok.register_goal(tm131.Goal("g2", match_ok, 2, "hold2", preferred_units=(u2,)))
+                for _ in range(5):
+                    bus_ok.step()
+                obs5_ok = self.sur.observe_seat(match_ok, world_ok.observe(2), self.rules)
+                o_mono = m131_ok.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g1", "c1", (u1,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p1", (tm131.UnitOrderSpec(u1, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _to_131_obs(obs5_ok),
+                )
+                assert o_mono.accepted and o_mono.lease_directive and o_mono.order_proposal
+                bridge_ok.apply_directives((o_mono.lease_directive,))
+                bridge_ok.submit_proposals((o_mono.order_proposal,))
+                rc6_ok = bridge_ok.translate_receipts(bus_ok.step())
+                obs6_ok = self.sur.observe_seat(match_ok, world_ok.observe(2), self.rules)
+                m131_ok.step(_to_131_obs(obs6_ok), receipts=_to_131_receipts(rc6_ok))
+                self.assertEqual(m131_ok.get_task(o_mono.task.task_id).state.value, "executing")
+                snap_mono131 = m131_ok.to_dict()
+
+                # Branching from this real-host EXECUTING PR #131 state into a rollback produces
+                # a non-self-contained action="revoke" legacy rollback snapshot -> rejected on first load!
+                m131_exec_rb = tm131.TaskStateMachine.from_dict(snap_mono131)
+                self.assertTrue(m131_exec_rb.step(_to_131_obs(obs6_ok, tick=2)).clock_rollback)
+                snap_exec_rb131 = m131_exec_rb.to_dict()
+                self.assertEqual(
+                    tm131.TaskStateMachine.from_dict(snap_exec_rb131).state_digest(),
+                    snap_exec_rb131["sha256"],
+                )
+                snap_exec_rb131_before = copy.deepcopy(snap_exec_rb131)
+                with self.assertRaisesRegex(
+                    ValueError,
+                    r"legacy rollback snapshot without self-contained time_rollback authority record is unsupported",
+                ):
+                    TaskStateMachine.from_dict(snap_exec_rb131)
+                self.assertEqual(snap_exec_rb131, snap_exec_rb131_before)
+
+                # Load authentic PR #131 monotonic snapshot into current version with exact digest match
+                m_cur = TaskStateMachine.from_dict(snap_mono131, evaluator=_ContEval())
+                self.assertEqual(m_cur.state_digest(), snap_mono131["sha256"])
+
+                check_ticks = (
+                    set(range(7, target_tick + 1))
+                    if cap <= 8
+                    else {7, 8, 50, 257, 258, 259, 260, target_tick}
+                )
+                for t in range(7, target_tick + 1):
+                    rc_t = bridge_ok.translate_receipts(bus_ok.step())
+                    obs_t = self.sur.observe_seat(match_ok, world_ok.observe(2), self.rules)
+                    self.assertEqual(obs_t.tick, t)
+                    m_cur.step(obs_t, receipts=rc_t)
+                    if t in check_ticks:
+                        m_cur = TaskStateMachine.from_json(m_cur.to_json(), evaluator=_ContEval())
+                self.assertEqual(m_cur.get_task(o_mono.task.task_id).state, TaskState.EXECUTING)
+
+                # Trigger a new self-contained rollback under current version, recover, grant g2, evict!
+                obs_top = self.sur.observe_seat(match_ok, world_ok.observe(2), self.rules)
+                rb_cur = m_cur.step(SeatObservation(match_ok, 2, 3, hz=obs_top.hz, own_units=obs_top.own_units))
+                self.assertTrue(rb_cur.clock_rollback)
+                self.assertTrue(any(a.action == "time_rollback" for a in rb_cur.authority_records))
+                bridge_ok.apply_directives(rb_cur.lease_directives)
+                m_cur = TaskStateMachine.from_json(m_cur.to_json(), evaluator=_ContEval())
+                m_cur.recover_clock(target_tick)
+                rc_rel = bridge_ok.translate_receipts(bus_ok.step())
+                obs_rel = self.sur.observe_seat(match_ok, world_ok.observe(2), self.rules)
+                m_cur.step(obs_rel, receipts=rc_rel)
+                self.assertEqual(m_cur.get_lease(o_mono.lease.lease_id).state, LeaseState.RELEASED)
+
+                o_new = m_cur.propose_task(
+                    TaskProposalRequest(
+                        "g2", "c2", (u2,), LeaseKind.SQUAD,
+                        PlanCandidate("p2", (UnitOrderSpec(u2, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    obs_rel,
+                )
+                assert o_new.accepted and o_new.lease_directive and o_new.order_proposal
+                bridge_ok.apply_directives((o_new.lease_directive,))
+                bridge_ok.submit_proposals((o_new.order_proposal,))
+                for step_idx in range(5):
+                    rc_s = bridge_ok.translate_receipts(bus_ok.step())
+                    obs_s = self.sur.observe_seat(match_ok, world_ok.observe(2), self.rules)
+                    extra = (
+                        (HostReceipt(
+                            "late-pr131", match_ok, 2, target_tick + 1,
+                            o_mono.lease.lease_id, o_mono.lease.grant_seq, 0,
+                            ReceiptStatus.REVOKED, reason="late",
+                        ),)
+                        if step_idx == 1 else ()
+                    )
+                    res_s = m_cur.step(obs_s, receipts=rc_s + extra)
+                    if step_idx == 1:
+                        self.assertEqual(res_s.rejected_receipts, (("late-pr131", "stale_closed_lease"),))
+                    m_cur = TaskStateMachine.from_json(m_cur.to_json(), evaluator=_ContEval())
+                self.assertEqual(m_cur.get_task(o_new.task.task_id).state, TaskState.EXECUTING)
+                audit(world_ok)
+        finally:
+            sys.modules.pop(mod_name, None)
+
 
 if __name__ == "__main__":
     unittest.main()

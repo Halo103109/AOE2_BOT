@@ -14,6 +14,9 @@ import ast
 import copy
 import json
 from pathlib import Path
+import subprocess
+import sys
+import types
 import unittest
 
 from tools import task_model as tm
@@ -2638,8 +2641,10 @@ class TaskModelStateMachineTests(unittest.TestCase):
         self.assertLessEqual(len(m_multi.authority_journal()), 4)
         self.assertLessEqual(len(m_multi.transitions()), 4)
 
-        # 3. Legacy PR #131 recoverable snapshot positive control:
-        # Authentic PR #131 rollback snapshot (no time_rollback authority record, TIME_ROLLBACK still in transitions).
+        # 3. Legacy PR #131 non-self-contained rollback snapshot boundary:
+        # Authentic PR #131 rollback snapshot (backward authority tick without action="time_rollback",
+        # even while TIME_ROLLBACK is still in transitions) MUST be rejected on first load without
+        # mutating the caller's input (never accepted only to fail later after history eviction).
         m_leg_src = TaskStateMachine("m-leg", 2, config=TaskConfig(max_history_entries=8, event_debounce_ticks=0))
         m_leg_src.register_goal(Goal("g1", "m-leg", 2, "hold1", preferred_units=(10,)))
         m_leg_src.register_goal(Goal("g2", "m-leg", 2, "hold2", preferred_units=(11,)))
@@ -2667,8 +2672,54 @@ class TaskModelStateMachineTests(unittest.TestCase):
         legacy_snap["body"]["leases"][1]["grant_seq"] = 3
         legacy_snap["body"]["tasks"][1]["active_lease_grant_seq"] = 3
         _rehash(legacy_snap)
-        restored_leg = TaskStateMachine.from_dict(legacy_snap)
-        self.assertEqual(restored_leg.state_digest(), legacy_snap["sha256"])
+        legacy_snap_before = copy.deepcopy(legacy_snap)
+        with self.assertRaisesRegex(
+            ValueError,
+            r"legacy rollback snapshot without self-contained time_rollback authority record is unsupported",
+        ):
+            TaskStateMachine.from_dict(legacy_snap)
+        self.assertEqual(legacy_snap, legacy_snap_before)
+        with self.assertRaisesRegex(
+            ValueError,
+            r"legacy rollback snapshot without self-contained time_rollback authority record is unsupported",
+        ):
+            TaskStateMachine.from_json(json.dumps(legacy_snap))
+
+        # Tampered variants of legacy rollback snapshot must still fail with their exact tamper errors
+        leg_cross_seat = copy.deepcopy(legacy_snap)
+        leg_cross_seat["body"]["authority_journal"][1]["seat"] = 6
+        with self.assertRaisesRegex(ValueError, r"seat/match mismatch"):
+            TaskStateMachine.from_dict(_rehash(leg_cross_seat))
+
+        leg_cross_task = copy.deepcopy(legacy_snap)
+        leg_cross_task["body"]["authority_journal"][1]["task_id"] = leg_cross_task["body"]["tasks"][1]["task_id"]
+        with self.assertRaisesRegex(ValueError, r"task/unit mismatch"):
+            TaskStateMachine.from_dict(_rehash(leg_cross_task))
+
+        leg_bad_state = copy.deepcopy(legacy_snap)
+        leg_bad_state["body"]["tasks"][0]["state"] = "abandoned"
+        leg_bad_state["body"]["tasks"][0]["last_reason"] = "manual"
+        with self.assertRaisesRegex(ValueError, r"non-monotonic transition tick without rollback"):
+            TaskStateMachine.from_dict(_rehash(leg_bad_state))
+
+        # Simultaneous 4-task rollback with max_history_entries=4 evicts the new time_rollback header
+        # immediately while leaving a monotonic tick-2 journal; current version MUST still recover cleanly!
+        m_burst4 = TaskStateMachine("m-burst4", 2, config=TaskConfig(max_history_entries=4, event_debounce_ticks=0),
+                                    evaluator=cont_eval)
+        units4 = tuple(_unit(10 + i, order_verb="guard") for i in range(4))
+        for i in range(4):
+            m_burst4.register_goal(Goal(f"gb{i}", "m-burst4", 2, f"hold{i}", preferred_units=(10 + i,)))
+            ob = m_burst4.propose_task(
+                TaskProposalRequest(f"gb{i}", f"c{i}", (10 + i,), LeaseKind.SQUAD,
+                                    PlanCandidate(f"p{i}", (UnitOrderSpec(10 + i, "guard"),)), commitment_ticks=1),
+                _obs(5, match_id="m-burst4", own_units=units4),
+            )
+            self.assertTrue(ob.accepted)
+        rb4 = m_burst4.step(_obs(2, match_id="m-burst4", own_units=units4))
+        self.assertTrue(rb4.clock_rollback)
+        self.assertFalse(any(a.action == "time_rollback" for a in m_burst4.authority_journal()))
+        self.assertEqual([a.tick for a in m_burst4.authority_journal()], [2, 2, 2, 2])
+        self.assertEqual(TaskStateMachine.from_json(m_burst4.to_json()).state_digest(), m_burst4.state_digest())
 
         # 4. Strict negative controls (re-sealed tampering & fake rollbacks MUST all be rejected!)
         # Build a clean monotonic snapshot (with revoke + release + second active task) for tampering
@@ -2885,6 +2936,329 @@ class TaskModelStateMachineTests(unittest.TestCase):
             tr["seq"] = i
         bad_l["body"]["transition_seq"] = len(bad_l["body"]["transitions"])
         self.assertRaises(ValueError, TaskStateMachine.from_dict, _rehash(bad_l))
+
+    def test_unmodified_pr131_legacy_rollback_rejection_and_monotonic_continuation(self):
+        pr131_commit = "a6c499e8ee3efef950d1984bbd9b970cdca48434"
+        repo_root = Path(__file__).resolve().parents[1]
+        proc = subprocess.run(
+            ["git", "-C", str(repo_root), "show", f"{pr131_commit}:tools/task_model.py"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            self.skipTest(f"PR #131 commit {pr131_commit} not available in local git history")
+
+        mod_name = "_test_unmodified_pr131_task_model"
+        tm131 = types.ModuleType(mod_name)
+        sys.modules[mod_name] = tm131
+        try:
+            exec(compile(proc.stdout, f"{pr131_commit}:tools/task_model.py", "exec"), tm131.__dict__)
+
+            def _obs131(tick: int, mid: str, units=None):
+                if units is None:
+                    units = (
+                        tm131.ObservedOwnUnit(10, "knight", (10.0, 10.0), 100.0, 100.0, order_verb="guard"),
+                        tm131.ObservedOwnUnit(11, "knight", (11.0, 10.0), 100.0, 100.0, order_verb="guard"),
+                    )
+                return tm131.SeatObservation(match_id=mid, seat=2, tick=tick, own_units=units)
+
+            cont_eval = _FnEvaluator(lambda ctx: EvaluationDecision(
+                kind=DecisionKind.CONTINUE,
+                commitment_ticks=1,
+                progress_metric=float(ctx.observation.tick),
+            ))
+            units_new = (_unit(10, order_verb="guard"), _unit(11, order_verb="guard"))
+
+            for cap, end_tick in ((4, 10), (256, 262)):
+                # A. Real unmodified PR #131 non-self-contained rollback snapshots:
+                # 1) PROPOSED -> rollback (action="unknown_hold")
+                # 2) Post-recover_clock + new proposal while TIME_ROLLBACK is still in transitions
+                # 3) EXECUTING -> rollback (action="revoke")
+                # 4) require_host_release_ack=False -> rollback (action="invalidate")
+                mid_rb = f"pr131-rb-cap-{cap}"
+                m131 = tm131.TaskStateMachine(
+                    mid_rb, 2, config=tm131.TaskConfig(max_history_entries=cap, event_debounce_ticks=0)
+                )
+                m131.register_goal(tm131.Goal("g1", mid_rb, 2, "hold1", preferred_units=(10,)))
+                m131.register_goal(tm131.Goal("g2", mid_rb, 2, "hold2", preferred_units=(11,)))
+                o1 = m131.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g1", "c1", (10,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p1", (tm131.UnitOrderSpec(10, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs131(5, mid_rb),
+                )
+                self.assertTrue(o1.accepted)
+                rb = m131.step(_obs131(2, mid_rb))
+                self.assertTrue(rb.clock_rollback)
+                snap_rb_hold = m131.to_dict()
+                # Verify PR #131 itself recovers this authentic snapshot
+                self.assertEqual(tm131.TaskStateMachine.from_dict(snap_rb_hold).state_digest(), snap_rb_hold["sha256"])
+
+                # Also advance PR #131 past recover_clock + new proposal (TIME_ROLLBACK still present)
+                m131_post = tm131.TaskStateMachine.from_dict(snap_rb_hold)
+                m131_post.recover_clock(5)
+                o2_131 = m131_post.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g2", "c2", (11,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p2", (tm131.UnitOrderSpec(11, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs131(6, mid_rb),
+                )
+                self.assertTrue(o2_131.accepted)
+                snap_rb_post = m131_post.to_dict()
+                self.assertEqual(tm131.TaskStateMachine.from_dict(snap_rb_post).state_digest(), snap_rb_post["sha256"])
+
+                # EXECUTING -> rollback (action="revoke")
+                mid_exec_rb = f"pr131-exec-rb-cap-{cap}"
+                m131_ex = tm131.TaskStateMachine(
+                    mid_exec_rb, 2, config=tm131.TaskConfig(max_history_entries=cap, event_debounce_ticks=0)
+                )
+                m131_ex.register_goal(tm131.Goal("g1", mid_exec_rb, 2, "hold1", preferred_units=(10,)))
+                o_ex = m131_ex.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g1", "c1", (10,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p1", (tm131.UnitOrderSpec(10, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs131(5, mid_exec_rb),
+                )
+                m131_ex.step(
+                    _obs131(5, mid_exec_rb),
+                    receipts=(tm131.HostReceipt(
+                        "acc-ex", mid_exec_rb, 2, 5, o_ex.lease.lease_id, o_ex.lease.grant_seq, 1,
+                        tm131.ReceiptStatus.ACCEPTED, unit_id=10, order_verb="guard",
+                    ),),
+                )
+                m131_ex.step(_obs131(2, mid_exec_rb))
+                snap_rb_revoke = m131_ex.to_dict()
+                self.assertEqual(
+                    tm131.TaskStateMachine.from_dict(snap_rb_revoke).state_digest(),
+                    snap_rb_revoke["sha256"],
+                )
+
+                # require_host_release_ack=False -> rollback (action="invalidate")
+                mid_inv_rb = f"pr131-inv-rb-cap-{cap}"
+                m131_inv = tm131.TaskStateMachine(
+                    mid_inv_rb,
+                    2,
+                    config=tm131.TaskConfig(
+                        max_history_entries=cap,
+                        event_debounce_ticks=0,
+                        require_host_release_ack=False,
+                    ),
+                )
+                m131_inv.register_goal(tm131.Goal("g1", mid_inv_rb, 2, "hold1", preferred_units=(10,)))
+                o_inv = m131_inv.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g1", "c1", (10,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p1", (tm131.UnitOrderSpec(10, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs131(5, mid_inv_rb),
+                )
+                m131_inv.step(
+                    _obs131(5, mid_inv_rb),
+                    receipts=(tm131.HostReceipt(
+                        "acc-inv", mid_inv_rb, 2, 5, o_inv.lease.lease_id, o_inv.lease.grant_seq, 1,
+                        tm131.ReceiptStatus.ACCEPTED, unit_id=10, order_verb="guard",
+                    ),),
+                )
+                m131_inv.step(_obs131(2, mid_inv_rb))
+                snap_rb_inv = m131_inv.to_dict()
+                self.assertEqual(tm131.TaskStateMachine.from_dict(snap_rb_inv).state_digest(), snap_rb_inv["sha256"])
+
+                for snap_legacy in (snap_rb_hold, snap_rb_post, snap_rb_revoke, snap_rb_inv):
+                    snap_copy = copy.deepcopy(snap_legacy)
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        r"legacy rollback snapshot without self-contained time_rollback authority record is unsupported",
+                    ):
+                        TaskStateMachine.from_dict(snap_legacy)
+                    self.assertEqual(snap_legacy, snap_copy)
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        r"legacy rollback snapshot without self-contained time_rollback authority record is unsupported",
+                    ):
+                        TaskStateMachine.from_json(json.dumps(snap_legacy))
+
+                # Also: cap=4 clock_fault_active steps evicting TIME_ROLLBACK(5->2) inside PR #131 itself
+                if cap == 4:
+                    m131_cf = tm131.TaskStateMachine.from_dict(snap_rb_hold)
+                    for _ in range(4):
+                        m131_cf.step(_obs131(6, mid_rb))
+                    snap_cf_evicted = m131_cf.to_dict()
+                    self.assertEqual(
+                        tm131.TaskStateMachine.from_dict(snap_cf_evicted).state_digest(),
+                        snap_cf_evicted["sha256"],
+                    )
+                    cf_copy = copy.deepcopy(snap_cf_evicted)
+                    with self.assertRaises(ValueError):
+                        TaskStateMachine.from_dict(snap_cf_evicted)
+                    self.assertEqual(snap_cf_evicted, cf_copy)
+
+                # B. Real unmodified PR #131 normal monotonic snapshots MUST remain accepted and
+                # continuously recoverable across eviction, new rollbacks, and delayed old receipts!
+                mid_mono = f"pr131-mono-cap-{cap}"
+                m131_ok = tm131.TaskStateMachine(
+                    mid_mono, 2, config=tm131.TaskConfig(max_history_entries=cap, event_debounce_ticks=0)
+                )
+                m131_ok.register_goal(tm131.Goal("g1", mid_mono, 2, "hold1", preferred_units=(10,)))
+                m131_ok.register_goal(tm131.Goal("g2", mid_mono, 2, "hold2", preferred_units=(11,)))
+                o_ok = m131_ok.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g1", "c1", (10,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p1", (tm131.UnitOrderSpec(10, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs131(5, mid_mono),
+                )
+                # Include a competing denial record too (normal monotonic non-rollback history)
+                deny_ok = m131_ok.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g2", "c2", (10,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p2", (tm131.UnitOrderSpec(10, "guard"),)),
+                    ),
+                    _obs131(5, mid_mono),
+                )
+                self.assertFalse(deny_ok.accepted)
+                m131_ok.step(
+                    _obs131(6, mid_mono),
+                    receipts=(tm131.HostReceipt(
+                        "acc-ok", mid_mono, 2, 5, o_ok.lease.lease_id, o_ok.lease.grant_seq, 1,
+                        tm131.ReceiptStatus.ACCEPTED, unit_id=10, order_verb="guard",
+                    ),),
+                )
+                snap_mono = m131_ok.to_dict()
+                restored_mono = TaskStateMachine.from_dict(snap_mono, evaluator=cont_eval)
+                self.assertEqual(restored_mono.state_digest(), snap_mono["sha256"])
+
+                # Continue in current version through eviction AND a new self-contained rollback!
+                check_ticks = set(range(7, end_tick + 1)) if cap <= 8 else {7, 8, 258, 259, end_tick}
+                for t in range(7, end_tick + 1):
+                    restored_mono.step(_obs(t, match_id=mid_mono, own_units=units_new))
+                    if t in check_ticks:
+                        restored_mono = TaskStateMachine.from_json(restored_mono.to_json(), evaluator=cont_eval)
+                rb_new = restored_mono.step(_obs(3, match_id=mid_mono, own_units=units_new))
+                self.assertTrue(rb_new.clock_rollback)
+                self.assertTrue(any(a.action == "time_rollback" for a in rb_new.authority_records))
+                restored_mono = TaskStateMachine.from_json(restored_mono.to_json(), evaluator=cont_eval)
+                restored_mono.recover_clock(end_tick)
+                restored_mono.step(
+                    _obs(end_tick + 1, match_id=mid_mono, own_units=units_new),
+                    receipts=(HostReceipt(
+                        "rel-ok", mid_mono, 2, end_tick + 1, o_ok.lease.lease_id, o_ok.lease.grant_seq, 0,
+                        ReceiptStatus.RELEASED, reason="hold",
+                    ),),
+                )
+                o_after = restored_mono.propose_task(
+                    TaskProposalRequest(
+                        "g2", "c2", (11,), LeaseKind.SQUAD,
+                        PlanCandidate("p2", (UnitOrderSpec(11, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs(end_tick + 1, match_id=mid_mono, own_units=units_new),
+                )
+                self.assertTrue(o_after.accepted)
+                r_after = restored_mono.step(
+                    _obs(end_tick + 2, match_id=mid_mono, own_units=units_new),
+                    receipts=(
+                        HostReceipt("acc-after", mid_mono, 2, end_tick + 1, o_after.lease.lease_id,
+                                    o_after.lease.grant_seq, 1, ReceiptStatus.ACCEPTED,
+                                    unit_id=11, order_verb="guard"),
+                        HostReceipt("late-old", mid_mono, 2, end_tick + 1, o_ok.lease.lease_id,
+                                    o_ok.lease.grant_seq, 0, ReceiptStatus.REVOKED, reason="late"),
+                    ),
+                )
+                self.assertEqual(r_after.rejected_receipts, (("late-old", "stale_closed_lease"),))
+                for t in range(end_tick + 3, end_tick + 8):
+                    restored_mono.step(_obs(t, match_id=mid_mono, own_units=units_new))
+                    restored_mono = TaskStateMachine.from_json(restored_mono.to_json(), evaluator=cont_eval)
+
+                # C. Safe monotonic-journal PR #131 rollback snapshots (e.g. idle rollback OR
+                # grant@1 -> step@5 -> rollback 5->2 where authority ticks [1, 2] are already monotonic)
+                # remain accepted AND continuously recoverable past TIME_ROLLBACK eviction!
+                mid_idle = f"pr131-idle-rb-cap-{cap}"
+                m131_idle = tm131.TaskStateMachine(
+                    mid_idle, 2, config=tm131.TaskConfig(max_history_entries=cap, event_debounce_ticks=0)
+                )
+                m131_idle.register_goal(tm131.Goal("g1", mid_idle, 2, "hold1", preferred_units=(10,)))
+                m131_idle.step(_obs131(5, mid_idle))
+                m131_idle.step(_obs131(2, mid_idle))
+                snap_idle = m131_idle.to_dict()
+                r_idle = TaskStateMachine.from_dict(snap_idle, evaluator=cont_eval)
+                self.assertEqual(r_idle.state_digest(), snap_idle["sha256"])
+                r_idle.recover_clock(5)
+                o_idle = r_idle.propose_task(
+                    TaskProposalRequest(
+                        "g1", "c1", (10,), LeaseKind.SQUAD,
+                        PlanCandidate("p1", (UnitOrderSpec(10, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs(6, match_id=mid_idle, own_units=units_new),
+                )
+                r_idle.step(
+                    _obs(6, match_id=mid_idle, own_units=units_new),
+                    receipts=(HostReceipt("acc-idle", mid_idle, 2, 6, o_idle.lease.lease_id,
+                                          o_idle.lease.grant_seq, 1, ReceiptStatus.ACCEPTED,
+                                          unit_id=10, order_verb="guard"),),
+                )
+                for t in range(7, end_tick + 1):
+                    r_idle.step(_obs(t, match_id=mid_idle, own_units=units_new))
+                    if t in check_ticks:
+                        r_idle = TaskStateMachine.from_json(r_idle.to_json(), evaluator=cont_eval)
+                self.assertFalse(any(tr.kind == TransitionKind.TIME_ROLLBACK for tr in r_idle.transitions()))
+
+                mid_ma = f"pr131-monoauth-rb-cap-{cap}"
+                m131_ma = tm131.TaskStateMachine(
+                    mid_ma, 2, config=tm131.TaskConfig(max_history_entries=cap, event_debounce_ticks=0)
+                )
+                m131_ma.register_goal(tm131.Goal("g1", mid_ma, 2, "hold1", preferred_units=(10,)))
+                m131_ma.register_goal(tm131.Goal("g2", mid_ma, 2, "hold2", preferred_units=(11,)))
+                o_ma1 = m131_ma.propose_task(
+                    tm131.TaskProposalRequest(
+                        "g1", "c1", (10,), tm131.LeaseKind.SQUAD,
+                        tm131.PlanCandidate("p1", (tm131.UnitOrderSpec(10, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs131(1, mid_ma),
+                )
+                m131_ma.step(
+                    _obs131(1, mid_ma),
+                    receipts=(tm131.HostReceipt("acc-ma1", mid_ma, 2, 1, o_ma1.lease.lease_id,
+                                                o_ma1.lease.grant_seq, 1, tm131.ReceiptStatus.ACCEPTED,
+                                                unit_id=10, order_verb="guard"),),
+                )
+                m131_ma.step(_obs131(5, mid_ma))
+                m131_ma.step(_obs131(2, mid_ma))
+                snap_ma = m131_ma.to_dict()
+                r_ma = TaskStateMachine.from_dict(snap_ma, evaluator=cont_eval)
+                self.assertEqual(r_ma.state_digest(), snap_ma["sha256"])
+                r_ma.recover_clock(5)
+                o_ma2 = r_ma.propose_task(
+                    TaskProposalRequest(
+                        "g2", "c2", (11,), LeaseKind.SQUAD,
+                        PlanCandidate("p2", (UnitOrderSpec(11, "guard"),)),
+                        lease_ttl_ticks=350, deadline_ticks=350, commitment_ticks=1,
+                    ),
+                    _obs(6, match_id=mid_ma, own_units=units_new),
+                )
+                r_ma.step(
+                    _obs(6, match_id=mid_ma, own_units=units_new),
+                    receipts=(HostReceipt("acc-ma2", mid_ma, 2, 6, o_ma2.lease.lease_id,
+                                          o_ma2.lease.grant_seq, 1, ReceiptStatus.ACCEPTED,
+                                          unit_id=11, order_verb="guard"),),
+                )
+                for t in range(7, end_tick + 1):
+                    r_ma.step(_obs(t, match_id=mid_ma, own_units=units_new))
+                    if t in check_ticks:
+                        r_ma = TaskStateMachine.from_json(r_ma.to_json(), evaluator=cont_eval)
+                self.assertFalse(any(tr.kind == TransitionKind.TIME_ROLLBACK for tr in r_ma.transitions()))
+        finally:
+            sys.modules.pop(mod_name, None)
 
 
 if __name__ == "__main__":

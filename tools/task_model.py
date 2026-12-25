@@ -5267,25 +5267,17 @@ class TaskStateMachine:
                 and rec.tick < high_water_a_tick
                 and rec.action in ("unknown_hold", "revoke", "invalidate")
                 and rec.reason == "time_rollback"
-            ):
-                matching_rb = [
-                    (rb_from, rb_to)
+                and any(
+                    rb_to == rec.tick and high_water_a_tick <= rb_from <= last_tick
                     for rb_from, rb_to in transition_rollbacks
-                    if rb_to == rec.tick and high_water_a_tick <= rb_from <= last_tick
-                ]
-                if matching_rb:
-                    rb_from = max(rb_f for rb_f, _ in matching_rb)
-                    l_obj, t_obj = _validate_lease_auth_record(rec)
-                    _require(_is_valid_rollback_lease_state(l_obj, t_obj),
-                             "rollback authority record inconsistent with lease/task state")
-                    high_water_a_tick = max(high_water_a_tick, rb_from)
-                    active_rb_seq = rec.seq
-                    active_rb_from_tick = rb_from
-                    active_rb_to_tick = rec.tick
-                    active_rb_end_seq = rec.seq
-                    active_rb_has_lease_rec = True
-                    journal_by_seq[rec.seq] = rec
-                    continue
+                )
+            ):
+                l_obj, t_obj = _validate_lease_auth_record(rec)
+                _require(_is_valid_rollback_lease_state(l_obj, t_obj),
+                         "rollback authority record inconsistent with lease/task state")
+                raise ValueError(
+                    "legacy rollback snapshot without self-contained time_rollback authority record is unsupported"
+                )
 
             _close_active_rb_burst()
             _require(rec.tick >= high_water_a_tick, "non-monotonic authority tick without rollback")
