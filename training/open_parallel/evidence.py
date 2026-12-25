@@ -75,13 +75,40 @@ class Evidence:
         self.used[part.name, position] = folder, files
 
     def lost(self):
-        """Games this call relies on whose files are no longer those that were checked."""
+        """Games this call relies on whose files are no longer those that were checked.
+
+        Always hashes real bytes on disk (never relying on stat/mtime/ctime stamps).
+        """
+        if not self.used:
+            return []
+        paths = []
+        for folder, _ in self.used.values():
+            for n in source.FILES:
+                p = folder/n
+                if p.is_file():
+                    paths.append(p)
+        fresh = {}
+        if paths:
+            try:
+                fresh = cache.describe_many(paths)
+            except OSError:
+                for p in dict.fromkeys(paths):
+                    try:
+                        fresh[p] = ledger.describe(p)
+                    except OSError:
+                        pass
         out = []
         for key, (folder, files) in self.used.items():
-            try:
-                same = self.files(folder) == files
-            except OSError:
-                same = False
+            same = True
+            for n in source.FILES:
+                p = folder/n
+                desc = fresh.get(p)
+                if desc is None:
+                    same = False
+                    break
+                if desc != files.get(n):
+                    same = False
+                    break
             if not same:
                 out.append(key)
         return out

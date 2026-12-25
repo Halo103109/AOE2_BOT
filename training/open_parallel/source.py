@@ -147,20 +147,39 @@ class Source:
         src = self
 
         def _watch_meta(watch):
-            meta = getattr(watch, '_op_meta', None)
-            if meta is not None:
-                return meta
             order_path = watch.home/'pilot/order.json.gz'
             proto_path = watch.home/'protocol.json.gz'
             if not order_path.is_file() or not proto_path.is_file():
                 return None
-            order = src.archive.read(order_path)
+            proto_desc = ledger.describe(proto_path)
+            order_desc = ledger.describe(order_path)
+            meta = getattr(watch, '_op_meta', None)
+            if meta is not None and meta['study_files'] == (proto_desc, order_desc):
+                return meta
+            rc = src._read_cache
+            if rc is not None:
+                frozen, proto_desc = rc.read_with_desc(src._raw_archive_read, proto_path)
+                order, order_desc = rc.read_with_desc(src._raw_archive_read, order_path)
+            else:
+                frozen = src.archive.read(proto_path)
+                proto_desc = ledger.describe(proto_path)
+                order = src.archive.read(order_path)
+                order_desc = ledger.describe(order_path)
+            if meta is None or meta['study_files'][0] != proto_desc:
+                watch.frozen = frozen
+                watch.jobs = src.pilot._jobs(frozen)
+                watch.probes = len(frozen['plan']['settings']['probes'])
+                watch.kept.clear()
+                kept_inputs = getattr(watch, '_op_kept_inputs', None)
+                if kept_inputs is not None:
+                    kept_inputs.clear()
             keys = [src.digest(j) for j in watch.jobs]
             if order.get('jobs') != keys:
                 return None
             binding = dict(study=src.digest(watch.frozen), code=order['code'])
             split_jobs = {s: [j for j in watch.jobs if j['split'] == s] for s in SPLITS}
-            meta = dict(binding=binding, keys=keys, split_jobs=split_jobs)
+            meta = dict(binding=binding, keys=keys, split_jobs=split_jobs,
+                        study_files=(proto_desc, order_desc))
             watch._op_meta = meta
             return meta
 
@@ -169,12 +188,15 @@ class Source:
             sched_path = root/SCHEDULE
             if not sched_path.is_file():
                 return None, None
-            desc = ledger.describe(sched_path)
+            rc = src._read_cache
+            if rc is not None:
+                spec, desc = rc.read_with_desc(src._raw_archive_read, sched_path)
+            else:
+                spec = src.archive.read(sched_path)
+                desc = ledger.describe(sched_path)
             key = (os.path.abspath(sched_path), desc['bytes'], desc['sha256'])
             hit = sched_cache.get(key)
             if hit is None:
-                spec = (src._read_cache.read(src._raw_archive_read, sched_path, desc=desc)
-                        if src._read_cache is not None else src.archive.read(sched_path))
                 require(spec['pool'] == watch.frozen['pool'] and spec['engine'] == watch.frozen['engine']
                         and spec['jobs'] == meta['split_jobs'][split], 'archive of another schedule')
                 hit = (spec, desc)
@@ -192,17 +214,18 @@ class Source:
                     if row.get('state') != 'played':
                         return row
                     ev_path = watch.home/'reference'/job['split']/'games'/row['source']['artifact']/'evidence.json.gz'
-                    before = cache.stat_stamp(ev_path)
                     ev_desc = ledger.describe(ev_path)
                     traj = session.lookup_trajectory(ev_path, ev_desc, row['source']['evidence'])
                     if traj is None:
-                        ev = src.archive.read(ev_path, row['source']['evidence'])
-                        traj = src.tasks.trajectory(ev['snapshot']['body'])
-                        try:
-                            if cache.stat_stamp(ev_path) == before:
-                                session.remember_trajectory(ev_path, ev_desc, row['source']['evidence'], traj)
-                        except OSError:
-                            pass
+                        if rc is not None:
+                            ev, actual_ev_desc = rc.read_with_desc(
+                                src._raw_archive_read, ev_path, row['source']['evidence'])
+                            traj = src.tasks.trajectory(ev['snapshot']['body'])
+                            session.remember_trajectory(
+                                ev_path, actual_ev_desc, row['source']['evidence'], traj)
+                        else:
+                            ev = src.archive.read(ev_path, row['source']['evidence'])
+                            traj = src.tasks.trajectory(ev['snapshot']['body'])
                     return dict(row, trajectory=traj)
                 return orig_read(watch, i, job)
 
@@ -222,24 +245,33 @@ class Source:
             return hit, inputs
 
         def rows(watch):
+            kept_inputs = getattr(watch, '_op_kept_inputs', None)
+            if kept_inputs is None:
+                kept_inputs = {}
+                watch._op_kept_inputs = kept_inputs
             session = src._session
             if session is None:
+                if src.proofs is None:
+                    # 52e5426e's original Watch.rows skips played games without rechecking proofs.
+                    watch.kept.clear()
+                    kept_inputs.clear()
                 return orig_rows(watch)
             meta = _watch_meta(watch)
             if meta is None:
+                if src.proofs is None:
+                    watch.kept.clear()
+                    kept_inputs.clear()
                 return orig_rows(watch)
-            pending = [(i, job) for i, job in enumerate(watch.jobs, 1)
-                       if watch.kept.get(i, {}).get('state') != 'played']
-            if not pending:
-                return [watch.kept[i] for i in range(1, len(watch.jobs)+1)]
             sched_cache = {}
-            study_files = (ledger.describe(watch.home/'protocol.json.gz'),
-                           ledger.describe(watch.home/'pilot/order.json.gz'))
+            study_files = meta['study_files']
             candidates = []     # (i, job, folder, sched_desc)
             paths_to_hash = []
-            for i, job in pending:
+            # Re-verify real input digests for EVERY game (including already-played rows in watch.kept)
+            # so any proof deletion, addition, recompression or file change takes effect immediately.
+            for i, job in enumerate(watch.jobs, 1):
                 spec, sched_desc = _fast_schedule(watch, meta, job['split'], sched_cache)
                 if spec is None:
+                    kept_inputs.pop(i, None)
                     watch.kept[i] = dict(position=i, job=meta['keys'][i-1],
                                          **{k: job[k] for k in ('split', 'family', 'seed', 'opponent', 'reverse', 'seat')},
                                          state='pending', failures=[])
@@ -247,6 +279,7 @@ class Source:
                 art = src.digest(dict(pool=spec['pool'], job=job, options=spec['settings']))
                 folder = watch.home/'reference'/job['split']/'games'/art
                 if not folder.is_dir():
+                    kept_inputs.pop(i, None)
                     watch.kept[i] = dict(position=i, job=meta['keys'][i-1],
                                          **{k: job[k] for k in ('split', 'family', 'seed', 'opponent', 'reverse', 'seat')},
                                          state='pending', failures=[])
@@ -260,29 +293,44 @@ class Source:
                             paths_to_hash.append(pf)
                     paths_to_hash.extend(cache.failed_files(folder))
                 else:
+                    kept_inputs.pop(i, None)
                     watch.kept[i] = orig_read(watch, i, job)
             desc_map = cache.describe_many(paths_to_hash) if paths_to_hash else {}
             stats = src._session_stats
             for i, job, folder, sched_desc in candidates:
                 hit, inputs = _lookup_row(watch, meta, i, job, folder, study_files, sched_desc, desc_map)
+                if (inputs is not None
+                        and watch.kept.get(i, {}).get('state') == 'played'
+                        and kept_inputs.get(i) == inputs):
+                    if stats is not None:
+                        stats['rows_cached'] = stats.get('rows_cached', 0) + 1
+                    continue
                 if hit is not None:
                     watch.kept[i] = hit
+                    if inputs is not None:
+                        kept_inputs[i] = deepcopy(inputs)
                     if stats is not None:
                         stats['rows_cached'] = stats.get('rows_cached', 0) + 1
                     continue
                 row = _compute_row(watch, i, job, desc_map=desc_map)
-                watch.kept[i] = row
+                watch.kept[i] = deepcopy(row)
                 if stats is not None:
                     stats['rows_computed'] = stats.get('rows_computed', 0) + 1
-                if row.get('state') == 'played' and inputs is not None and watch.home.name != 'study':
+                if row.get('state') == 'played' and inputs is not None:
                     try:
                         after = cache.game_inputs(watch.home, job['split'], meta['keys'][i-1], folder)
                     except OSError:
                         after = None
                     if after == inputs:
-                        session.remember_row(watch.home.name, meta['binding'], i, meta['keys'][i-1],
-                                             job['split'], folder.name, inputs, row)
-            return [watch.kept[i] for i in range(1, len(watch.jobs)+1)]
+                        kept_inputs[i] = deepcopy(inputs)
+                        if watch.home.name != 'study':
+                            session.remember_row(watch.home.name, meta['binding'], i, meta['keys'][i-1],
+                                                 job['split'], folder.name, inputs, row)
+                    else:
+                        kept_inputs.pop(i, None)
+                else:
+                    kept_inputs.pop(i, None)
+            return [deepcopy(watch.kept[i]) for i in range(1, len(watch.jobs)+1)]
 
         def read_one(watch, i, job):
             session = src._session
@@ -299,8 +347,7 @@ class Source:
             folder = watch.home/'reference'/job['split']/'games'/art
             if not all((folder/n).is_file() for n in FILES):
                 return orig_read(watch, i, job)
-            study_files = (ledger.describe(watch.home/'protocol.json.gz'),
-                           ledger.describe(watch.home/'pilot/order.json.gz'))
+            study_files = meta['study_files']
             hit, inputs = _lookup_row(watch, meta, i, job, folder, study_files, sched_desc)
             if hit is not None:
                 if src._session_stats is not None:
@@ -349,13 +396,18 @@ class Part:
         self.watch = None
         if plan is not None:
             self.sheet, wanted = None, pilot_plan(source, plan)
+            self.home = tool._home(self.base, wanted)
         else:
             self.path = Path(sheet or sheets.DEFAULT).resolve()
             require(sheets.FOLDER in self.path.parents, 'only a committed sheet may be used')
             self.sheet = sheets.load(self.path)
-            wanted = (tool._formal(self.sheet, self.base, self.step())[0] if part == tool.FORMAL
-                      else sheets.cell(self.sheet, part))
-        self.home = tool._home(self.base, wanted)
+            if part == tool.FORMAL:
+                wanted, self.home = tool._formal(self.sheet, self.base, self.step())
+            else:
+                wanted = sheets.cell(self.sheet, part)
+                self.home = tool._home(self.base, wanted)
+        if engine is not None and self.sheet is not None and part != tool.FORMAL and hasattr(tool, '_own'):
+            tool._own(self.sheet, self.base)
         require(self.home is not None, 'freeze this part first')
         self.run = None
         if engine is None:
@@ -363,7 +415,10 @@ class Part:
         elif self.sheet is None:
             self.run = source.pilot.reference.prepare(self.home, 'train', plan=wanted, engine=engine, profile=profile)
         else:
-            self.run, _ = tool._run(self.sheet, Namespace(part=part, engine=engine, profile=profile), self.base)
+            if part == tool.FORMAL:
+                tool.registered(self.sheet, self.home)
+            self.run = source.pilot.reference.prepare(
+                self.home, 'train', plan=wanted, engine=engine, profile=profile, progress=tool.emit)
         if not for_worker and self.sheet is not None and part != tool.FORMAL:
             self.watch = tool.Watch(self.sheet, part, self.home)
         self.frozen = self.run.study.frozen if self.run is not None else source.archive.read(self.home/'protocol.json.gz')
@@ -427,7 +482,10 @@ class Part:
         if order_desc is None or order_desc != self._claimed_order:
             require(pilot._claim(self.run) == self.jobs, 'the schedule differs from the frozen order')
             self._claimed_order = ledger.describe(order_path)
-        self.run._permit('reference')
+            if self.source.gate is None:
+                self.run._permit('reference')
+        else:
+            self.run._permit('reference')
         require(not pilot._later(self.home), 'a later stage already used this study')
 
     def scope(self, upto, split):
@@ -462,11 +520,12 @@ class Part:
         if hit is not None:
             self._verified_scheds.move_to_end(key)
             return hit
-        spec = self._read_cache.read(self.source._raw_archive_read, sched_path, desc=desc)
+        spec, actual_desc = self._read_cache.read_with_desc(self.source._raw_archive_read, sched_path)
         require(spec['pool'] == self.frozen['pool'] and spec['engine'] == self.frozen['engine']
                 and spec['jobs'] == self._split_jobs[split], 'archive of another schedule')
-        entry = (spec, desc, {})
-        self._verified_scheds[key] = entry
+        actual_key = (os.path.abspath(sched_path), actual_desc['bytes'], actual_desc['sha256'])
+        entry = (spec, actual_desc, {})
+        self._verified_scheds[actual_key] = entry
         while len(self._verified_scheds) > MAX_SCHED_CACHE:
             self._verified_scheds.popitem(last=False)
         return entry
@@ -597,7 +656,7 @@ class Part:
             desc = ledger.describe(p)
             hit = by_key.get((os.path.abspath(p), desc['bytes'], desc['sha256'], expected))
             if hit is not None:
-                return hit
+                return hit if p.name in cache.LARGE_FILES else deepcopy(hit)
             return orig_read(path, expected)
 
         archive_mod.read = fast_read
@@ -659,12 +718,13 @@ class Part:
         if hit is not None:
             self._checked_sched_files.move_to_end(key)
             return hit
-        spec = self.source._raw_archive_read(sched_path)
+        spec, actual_desc = self._read_cache.read_with_desc(self.source._raw_archive_read, sched_path)
         require(self.source.digest(spec) == self.schedule_digest(split), 'recorded under another schedule')
-        self._checked_sched_files[key] = (desc, spec)
+        actual_key = (os.path.abspath(sched_path), actual_desc['bytes'], actual_desc['sha256'])
+        self._checked_sched_files[actual_key] = (actual_desc, spec)
         while len(self._checked_sched_files) > MAX_SCHED_CACHE:
             self._checked_sched_files.popitem(last=False)
-        return desc, spec
+        return actual_desc, spec
 
     def inspect(self, position, home, *, return_docs=False):
         """Prove from the files that this is the frozen game, as far as that is possible without playing it.
@@ -683,10 +743,17 @@ class Part:
         sum_path = home/folder/'summary.json.gz'
         rec_path = home/folder/'recording.json.gz'
         ev_path = home/folder/'evidence.json.gz'
-        rec_desc = ledger.describe(rec_path)
-        stored = self.source._raw_archive_read(rec_path, s['recording'])
-        ev_desc = ledger.describe(ev_path)
-        with self._scoped_reads({root/SCHEDULE: (sched_desc, sched_spec, None)}):
+        s, sum_desc = self._read_cache.read_with_desc(self.source._raw_archive_read, sum_path)
+        require(s['job'] == job and s['pool'] == self.frozen['pool'] and s['engine'] == self.frozen['engine']
+                and s['artifact'] == folder.name, 'summary of another game')
+        for role, seat in (('subject', job['seat']), ('opponent', job['against'])):
+            require(s[role]['target'] == self.source.protocol.recorded(s, seat), 'label without its terminal cause')
+        stored, rec_desc = self._read_cache.read_with_desc(self.source._raw_archive_read, rec_path, s['recording'])
+        evidence_doc, ev_desc = self._read_cache.read_with_desc(self.source._raw_archive_read, ev_path, s['evidence'])
+        with self._scoped_reads({
+                root/SCHEDULE: (sched_desc, sched_spec, None),
+                ev_path: (ev_desc, evidence_doc, s['evidence']),
+        }):
             _, evidence = proof.evidence(root, pool, s)
         proof.reopen(pool, job, options, evidence['snapshot'], s['match'])
         body = evidence['snapshot']['body']
@@ -694,7 +761,6 @@ class Part:
                 and not any(f['forced'] for f in body['tape']), 'not the natural game of this job')
         self.source.seats.check(stored, evidence, s, job, options)
         if return_docs:
-            sum_desc = ledger.describe(sum_path)
             return {
                 root/SCHEDULE: (sched_desc, sched_spec, None),
                 sum_path: (sum_desc, s, None),
@@ -757,18 +823,16 @@ class Part:
         require(s is not None, 'no recorded game to prove')
         digest = self.source.digest
         ev_path = self.home/'reference'/job['split']/'games'/s['artifact']/'evidence.json.gz'
-        before = cache.stat_stamp(ev_path)
-        ev_desc = ledger.describe(ev_path)
         if self.source.archive.read is not self.source._raw_archive_read:
             document = self.source.archive.read(ev_path, s['evidence'])
+            ev_desc = None
         else:
-            document = self._read_cache.read(self.source._raw_archive_read, ev_path, s['evidence'],
-                                             desc=ev_desc, stamp=before)
-        if self.session is not None:
+            document, ev_desc = self._read_cache.read_with_desc(
+                self.source._raw_archive_read, ev_path, s['evidence'])
+        if self.session is not None and ev_desc is not None:
             try:
-                if cache.stat_stamp(ev_path) == before:
-                    traj = self.source.tasks.trajectory(document['snapshot']['body'])
-                    self.session.remember_trajectory(ev_path, ev_desc, s['evidence'], traj)
+                traj = self.source.tasks.trajectory(document['snapshot']['body'])
+                self.session.remember_trajectory(ev_path, ev_desc, s['evidence'], traj)
             except (OSError, KeyError, TypeError, ValueError):
                 pass
         if self.source.proofs is not None:
@@ -799,8 +863,8 @@ class Part:
                         self.home.name, self._binding, position, self.keys[position-1],
                         self.jobs[position-1]['split'], folder.name, role, p_inputs):
                     return True
-        found = (self._read_cache.read(self.source._raw_archive_read, path, desc=p_inputs['proof'])
-                 if home is None and p_inputs is not None else self.source.archive.read(path))
+        found = (self._read_cache.read(self.source._raw_archive_read, path)
+                 if home is None else self.source.archive.read(path))
         require(self.source.digest(found) == self.source.digest(self.proof(position, role, describe=describe)),
                 f'{path} is no proof of this game. Look at it and move it away first')
         if home is None and self.session is not None and p_inputs is not None and folder is not None:

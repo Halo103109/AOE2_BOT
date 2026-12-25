@@ -469,6 +469,11 @@ class Coordinator:
                 )
                 if mine and part.watch is not None:
                     part.watch.kept[pos] = deepcopy(row)
+                    kept_inputs = getattr(part.watch, '_op_kept_inputs', None)
+                    if kept_inputs is None:
+                        kept_inputs = {}
+                        part.watch._op_kept_inputs = kept_inputs
+                    kept_inputs[pos] = deepcopy(inputs_before)
             facts = dict(kind=GAME, position=pos, **({} if mine else dict(study=part.home.name)))
             self.desk.add('checked', check=CHECK, games=files, **facts)
             self.say(dict(stage='checked', **facts))
@@ -657,6 +662,11 @@ class Coordinator:
                                 self.part.jobs[position-1]['split'], folder.name, inputs, verified_row,
                             )
                             self.part.watch.kept[position] = deepcopy(verified_row)
+                            kept_inputs = getattr(self.part.watch, '_op_kept_inputs', None)
+                            if kept_inputs is None:
+                                kept_inputs = {}
+                                self.part.watch._op_kept_inputs = kept_inputs
+                            kept_inputs[position] = deepcopy(inputs)
         elif kind == self.kind and kind in (PARENT, FORKS):
             folder = self.part.home/self.part.folder(position)
             if all((folder/n).is_file() for n in source.FILES):

@@ -21,6 +21,7 @@ from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
+import zlib
 
 from tests.loop_cases import SIM, siege_profile
 from tests.test_open_study import CELLS, PLANS, ROOT, RULES, SHEET, games, small
@@ -1429,6 +1430,514 @@ class ScaleTests(unittest.TestCase):
             self.assertEqual(rec, {})
             self.assertEqual(sum(v['scheduled'] for v in prog['splits'].values()), 832)
             self.assertLess(dt, 10.0)
+
+
+@SIM
+class AtomicReadAndGateDedupTests(Route):
+    checkout = EarlierProducerTests.checkout
+
+    def test_atomic_read_cache_prevents_stale_sha_binding_on_small_and_large_files(self):
+        """Reproduces the exact P2 ReadCache race (18 -> 19 mid-read -> restore 18) on small and large files."""
+        self.record(2)
+        game_dir = self.home('o')/self.folder(1)
+        rc = code.source.cache.ReadCache()
+        cache_mod = code.source.cache
+
+        # --- Small file: isolated copy of real recorded summary.json.gz ---
+        work = self.root/'atomic_small'
+        work.mkdir()
+        sum_path = work/'summary.json.gz'
+        shutil.copyfile(game_dir/'summary.json.gz', sum_path)
+        orig_bytes = sum_path.read_bytes()
+        orig_doc = archive.read(sum_path)
+        self.assertEqual(orig_doc['seconds'], 18)
+        alt_path = work/'alt-summary.json.gz'
+        archive.write(alt_path, dict(orig_doc, seconds=19))
+        alt_bytes = alt_path.read_bytes()
+        alt_path.unlink()
+
+        # 1. Exact race: file replaced right after ledger.describe computes old SHA for 18.
+        orig_describe = ledger.describe
+        triggered = [False]
+
+        def swap_after_describe(p):
+            res = orig_describe(p)
+            if not triggered[0] and Path(p) == sum_path:
+                triggered[0] = True
+                sum_path.write_bytes(alt_bytes)
+            return res
+
+        with patch.object(ledger, 'describe', side_effect=swap_after_describe):
+            seen = rc.read(archive.read, sum_path)
+        self.assertIn(seen['seconds'], (18, 19))
+        # Restore exact original bytes (18): BOTH direct archive.read AND ReadCache MUST return 18!
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(archive.read(sum_path)['seconds'], 18)
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+
+        # 2. Mid-parse replacement on standard archive.read (during _parse_sealed_bytes -> post-check detects & retries).
+        rc2 = code.source.cache.ReadCache()
+        orig_parse = cache_mod._parse_sealed_bytes
+        parse_swapped = [False]
+
+        def swap_during_parse(raw, unseal_fn, expected=None):
+            res = orig_parse(raw, unseal_fn, expected)
+            if not parse_swapped[0]:
+                parse_swapped[0] = True
+                sum_path.write_bytes(alt_bytes)
+            return res
+
+        with patch.object(cache_mod, '_parse_sealed_bytes', side_effect=swap_during_parse):
+            retried = rc2.read(archive.read, sum_path)
+        self.assertEqual(retried['seconds'], 19)
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(archive.read(sum_path)['seconds'], 18)
+        self.assertEqual(rc2.read(archive.read, sum_path)['seconds'], 18)
+
+        # 3. Custom wrapped reader swapping 18 -> 19 mid-read: must NOT bind 19 to SHA(18), must retry & verify 19.
+        rc3 = code.source.cache.ReadCache()
+        reader_swapped = [False]
+
+        def wrapped_reader(p, expected=None):
+            if not reader_swapped[0]:
+                reader_swapped[0] = True
+                Path(p).write_bytes(alt_bytes)
+            return archive.read(p, expected)
+
+        got3 = rc3.read(wrapped_reader, sum_path)
+        self.assertEqual(got3['seconds'], 19)
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(rc3.read(wrapped_reader, sum_path)['seconds'], 18)
+
+        # 4. Continuous concurrent replacement beyond retries must fail closed.
+        rc4 = code.source.cache.ReadCache()
+        flip = [0]
+
+        def always_swap(p, expected=None):
+            flip[0] += 1
+            Path(p).write_bytes(alt_bytes if flip[0] % 2 else orig_bytes)
+            return archive.read(p, expected)
+
+        with self.assertRaisesRegex(ValueError, 'changed concurrently'):
+            rc4.read(always_swap, sum_path)
+        sum_path.write_bytes(orig_bytes)
+
+        # 5. Stale caller-supplied desc/stamp hints are never trusted; normal updates, recompression & same-size mtime work.
+        stale_desc = ledger.describe(sum_path)
+        stale_stamp = cache_mod.stat_stamp(sum_path)
+        sum_path.write_bytes(alt_bytes)
+        self.assertEqual(rc.read(archive.read, sum_path, desc=stale_desc, stamp=stale_stamp)['seconds'], 19)
+        # Recompress with different gzip level and restored mtime.
+        st_alt = sum_path.stat()
+        sum_path.write_bytes(gzip.compress(gzip.decompress(alt_bytes), compresslevel=1))
+        os.utime(sum_path, ns=(st_alt.st_atime_ns, st_alt.st_mtime_ns))
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 19)
+        # Same-size preserved-mtime valid replacement (recompressed to identical size or exact byte-length sealed value).
+        # Also verify 1-byte same-size preserved-mtime tamper is rejected immediately!
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+        st0 = sum_path.stat()
+        corrupt = bytearray(orig_bytes)
+        corrupt[-1] ^= 0xFF
+        sum_path.write_bytes(bytes(corrupt))
+        os.utime(sum_path, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+        with self.assertRaises((OSError, EOFError, ValueError, zlib.error)):
+            rc.read(archive.read, sum_path)
+        # Restore & verify expected digest mismatch on hit AND miss, plus put() poisoning refusal.
+        sum_path.write_bytes(orig_bytes)
+        good_sha = digest(orig_doc)
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+        self.assertEqual(rc.read(archive.read, sum_path, expected=good_sha)['seconds'], 18)
+        with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+            rc.read(archive.read, sum_path, expected='0'*64)
+        with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+            rc.put(sum_path, dict(orig_doc, seconds=99))
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+
+        # --- Large files: evidence.json.gz AND recording.json.gz ---
+        for fname in ('evidence.json.gz', 'recording.json.gz'):
+            with self.subTest(large=fname):
+                lrc = code.source.cache.ReadCache()
+                lpath = work/fname
+                shutil.copyfile(game_dir/fname, lpath)
+                l_orig_bytes = lpath.read_bytes()
+                l_orig_doc = archive.read(lpath)
+                l_orig_sha = digest(l_orig_doc)
+                l_alt_tmp = work/('alt-' + fname)
+                l_alt_doc = dict(l_orig_doc, _marker='v2')
+                archive.write(l_alt_tmp, l_alt_doc)
+                l_alt_bytes = l_alt_tmp.read_bytes()
+                l_alt_tmp.unlink()
+
+                # Mid-parse swap on large file -> retries and binds strictly to new SHA.
+                l_swapped = [False]
+
+                def swap_large(raw, unseal_fn, expected=None):
+                    res = orig_parse(raw, unseal_fn, expected)
+                    if not l_swapped[0]:
+                        l_swapped[0] = True
+                        lpath.write_bytes(l_alt_bytes)
+                    return res
+
+                with patch.object(cache_mod, '_parse_sealed_bytes', side_effect=swap_large):
+                    got_l = lrc.read(archive.read, lpath)
+                self.assertEqual(got_l.get('_marker'), 'v2')
+                lpath.write_bytes(l_orig_bytes)
+                self.assertNotIn('_marker', lrc.read(archive.read, lpath))
+                # Cache hit validates expected digest and refuses mismatch.
+                self.assertNotIn('_marker', lrc.read(archive.read, lpath, expected=l_orig_sha))
+                with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+                    lrc.read(archive.read, lpath, expected='0'*64)
+                # Gzip recompression with preserved mtime -> re-verifies cleanly.
+                st_l = lpath.stat()
+                lpath.write_bytes(gzip.compress(gzip.decompress(l_orig_bytes), compresslevel=1))
+                os.utime(lpath, ns=(st_l.st_atime_ns, st_l.st_mtime_ns))
+                self.assertEqual(digest(lrc.read(archive.read, lpath, expected=l_orig_sha)), l_orig_sha)
+                # Same-size preserved-mtime 1-byte tamper -> rejected immediately.
+                lpath.write_bytes(l_orig_bytes)
+                self.assertEqual(digest(lrc.read(archive.read, lpath)), l_orig_sha)
+                st_l0 = lpath.stat()
+                l_bad = bytearray(l_orig_bytes)
+                l_bad[-1] ^= 0xFF
+                lpath.write_bytes(bytes(l_bad))
+                os.utime(lpath, ns=(st_l0.st_atime_ns, st_l0.st_mtime_ns))
+                with self.assertRaises((OSError, EOFError, ValueError, zlib.error)):
+                    lrc.read(archive.read, lpath)
+
+    def test_watch_rechecks_immediately_on_same_process_proof_and_input_changes(self):
+        """Both native loop_open_study.Watch and open_parallel-patched Watch (current & 52e5426e) re-verify on proof edits."""
+        # 1. Current producer: test BOTH unpatched native Watch AND open_parallel-patched Watch.
+        self.freeze('cur')
+        args = ['--part', self.cell, '--upto', 2]
+        self.call('parallel', 'collect', 'cur', *args)
+        self.call('parallel', 'replay', 'cur', *args)
+        self.call('parallel', 'replay', 'cur', *args, '--branches')
+        home = self.home('cur')
+        pf = sorted((home/'pilot/replayed-forks').iterdir())[0]
+        parent_pf = home/'pilot/replayed'/pf.name
+        kept_proof = pf.read_bytes()
+        parent_bytes = parent_pf.read_bytes()
+
+        probe_cur = r'''
+import gzip, json, os, sys
+from pathlib import Path
+from unittest.mock import patch
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, sheet_path, home_str, cell, pf_str, parent_pf_str = sys.argv[1:7]
+root, home, pf, parent_pf = Path(root), Path(home_str), Path(pf_str), Path(parent_pf_str)
+kept_proof, parent_bytes = pf.read_bytes(), parent_pf.read_bytes()
+
+from training.loop import archive
+from training.open_data import sheet as sheets
+
+def check_watch(w, label):
+    v0 = w.verdict()
+    assert v0['unproved'] == 0 and not v0['rejected_proofs'], (label, 'initial', v0)
+    # 1. Legitimate removal of fork proof in same process -> MUST report unproved == 1!
+    pf.unlink()
+    v_removed = w.verdict()
+    assert v_removed['unproved'] == 1, (label, 'removed', v_removed)
+    # 2. Legitimate re-addition -> immediately unproved == 0!
+    pf.write_bytes(kept_proof)
+    v_restored = w.verdict()
+    assert v_restored['unproved'] == 0, (label, 'restored', v_restored)
+    # 3. Legitimate gzip recompression with restored mtime -> stays valid!
+    st = pf.stat()
+    pf.write_bytes(gzip.compress(gzip.decompress(kept_proof), compresslevel=1))
+    os.utime(pf, ns=(st.st_atime_ns, st.st_mtime_ns))
+    v_recomp = w.verdict()
+    assert v_recomp['unproved'] == 0 and not v_recomp['rejected_proofs'], (label, 'recomp', v_recomp)
+    # 4. Parent proof substituted as fork proof with restored mtime -> MUST be rejected!
+    st2 = pf.stat()
+    pf.write_bytes(parent_bytes)
+    os.utime(pf, ns=(st2.st_atime_ns, st2.st_mtime_ns))
+    v_wrong = w.verdict()
+    assert v_wrong['unproved'] == 1 and len(v_wrong['rejected_proofs']) == 1, (label, 'wrong', v_wrong)
+    # 5. Tampered fork proof (frames+1) with restored mtime -> MUST be rejected!
+    rec = json.loads(gzip.decompress(kept_proof))['body']
+    pf.unlink()
+    archive.write(pf, dict(rec, frames=rec['frames']+1))
+    os.utime(pf, ns=(st2.st_atime_ns, st2.st_mtime_ns))
+    v_tampered = w.verdict()
+    assert v_tampered['unproved'] == 1 and len(v_tampered['rejected_proofs']) == 1, (label, 'tampered', v_tampered)
+    # Restore valid proof.
+    pf.write_bytes(kept_proof)
+    assert w.verdict()['unproved'] == 0, (label, 'final')
+
+sheet = sheets.load(sheet_path)
+# Native unpatched tools/loop_open_study.py Watch
+spec = spec_from_file_location('native_los', root/'tools/loop_open_study.py')
+native = module_from_spec(spec)
+spec.loader.exec_module(native)
+check_watch(native.Watch(sheet, cell, home), 'native-current')
+
+# open_parallel-patched Watch
+spec2 = spec_from_file_location('loop_open_parallel', root/'tools/loop_open_parallel.py')
+cli2 = module_from_spec(spec2)
+spec2.loader.exec_module(cli2)
+pkg = cli2.package()
+with patch.object(sheets, 'FOLDER', Path(sheet_path).parent):
+    prod = pkg.source.Source(root)
+    part = pkg.source.Part(prod, home.parent, sheet=sheet_path, part=cell)
+    check_watch(part.watch, 'open-parallel-current')
+print('OK_CUR')
+'''
+        r1 = subprocess.run(
+            [sys.executable, '-B', '-c', probe_cur, str(ROOT), str(self.path), str(home), self.cell, str(pf), str(parent_pf)],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r1.returncode, 0, r1.stderr[-2000:])
+        self.assertIn('OK_CUR', r1.stdout)
+
+        # 2. Old frozen producer 52e5426e: open_parallel-patched Watch MUST also immediately detect proof removal & restore.
+        old, git, env = self.checkout()
+        self.freeze('old_w')
+        self.call('parallel', 'collect', 'old_w', *args)
+        self.call('parallel', 'replay', 'old_w', *args)
+        self.call('parallel', 'replay', 'old_w', *args, '--branches')
+        old_home = self.home('old_w')
+        old_pf = sorted((old_home/'pilot/replayed-forks').iterdir())[0]
+        old_parent = old_home/'pilot/replayed'/old_pf.name
+
+        probe_old = r'''
+import gzip, os, sys
+from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, old_root, sheet_path, home_str, cell, pf_str, parent_str = sys.argv[1:8]
+root, old_root, home, pf, parent_pf = Path(root), Path(old_root), Path(home_str), Path(pf_str), Path(parent_str)
+kept_proof, parent_bytes = pf.read_bytes(), parent_pf.read_bytes()
+
+spec = spec_from_file_location('loop_open_parallel', root/'tools/loop_open_parallel.py')
+cli = module_from_spec(spec)
+spec.loader.exec_module(cli)
+pkg = cli.package()
+
+prod = pkg.source.Source(old_root)
+prod.sheets.FOLDER = Path(sheet_path).parent
+part = pkg.source.Part(prod, home.parent, sheet=sheet_path, part=cell)
+w = part.watch
+assert w.verdict()['unproved'] == 0
+# Remove proof in same process -> same Watch instance MUST report unproved == 1!
+pf.unlink()
+assert w.verdict()['unproved'] == 1
+# Re-add proof -> immediately unproved == 0!
+pf.write_bytes(kept_proof)
+assert w.verdict()['unproved'] == 0
+# Substitute parent proof into replayed-forks/ -> Part.trusted / Part.proved MUST reject!
+pos = part.keys.index(pf.name.removesuffix('.json.gz')) + 1
+st = pf.stat()
+pf.write_bytes(parent_bytes)
+os.utime(pf, ns=(st.st_atime_ns, st.st_mtime_ns))
+try:
+    part.trusted(pos)
+    raise AssertionError('parent proof as fork proof should fail')
+except ValueError as e:
+    assert 'is no proof of this game' in str(e), str(e)
+pf.write_bytes(kept_proof)
+part.trusted(pos)
+assert w.verdict()['unproved'] == 0
+print('OK_OLD')
+'''
+        r2 = subprocess.run(
+            [sys.executable, '-B', '-c', probe_old, str(ROOT), str(old), str(self.path), str(old_home),
+             self.cell, str(old_pf), str(old_parent)],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r2.returncode, 0, r2.stderr[-2000:])
+        self.assertIn('OK_OLD', r2.stdout)
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
+    def test_formal_worker_and_gate_dedup_with_52e5426e_and_current_producers(self):
+        """Same-input controlled count & timing check: eliminates duplicate gate diagnosis while preserving strict checks."""
+        old, git, env = self.checkout()
+        Case.sheets(self, self.root/'sheets', 1)
+        # Collect & fork-replay the 1 diagnostic cell using FROZEN old producer 52e5426e!
+        self.freeze('d52e')
+        self.call('original', 'collect', 'd52e', '--part', self.cell)
+        self.call('original', 'replay', 'd52e', '--part', self.cell, '--branches')
+        shutil.copytree(self.root/'d52e', self.root/'f_cur')
+        shutil.copytree(self.root/'d52e', self.root/'f_52e')
+        # Freeze formal study on f_52e with 52e5426e producer; freeze formal study on f_cur with CURRENT producer.
+        self.call('original', 'freeze', 'f_52e', '--part', 'formal')
+        self.producer = None
+        formal_info = self.call('original', 'freeze', 'f_cur', '--part', 'formal')
+        formal_home = Path(formal_info['home'])
+
+        # 1. Controlled instrumentation on f_cur (current formal + 52e5426e cell) AND f_52e (52e5426e formal):
+        probe = r'''
+import gzip, json, os, sys, time
+from collections import Counter
+from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, prod_root, sim, sheet_path, data_root, profile, mode = sys.argv[1:8]
+gz = Counter()
+orig_init = gzip.GzipFile.__init__
+def spy_init(self, filename=None, mode=None, compresslevel=9, fileobj=None, mtime=None):
+    if (mode or 'rb').startswith('r'):
+        gz['decompress'] += 1
+    return orig_init(self, filename=filename, mode=mode, compresslevel=compresslevel, fileobj=fileobj, mtime=mtime)
+gzip.GzipFile.__init__ = spy_init
+
+spec = spec_from_file_location('loop_open_parallel', Path(root)/'tools/loop_open_parallel.py')
+cli = module_from_spec(spec)
+spec.loader.exec_module(cli)
+pkg = cli.package()
+
+counts = Counter()
+prod = pkg.source.Source(Path(prod_root))
+prod.sheets.FOLDER = Path(sheet_path).parent
+import training.loop.engines as eng
+eng.checkout = lambda *_: None
+
+def spy_mod(prefix, mod):
+    for fn in ('diagnosis', '_diagnose', 'decided', '_step', 'diagnosed', 'verdicts', 'registered', '_check_registered'):
+        if hasattr(mod, fn):
+            orig = getattr(mod, fn)
+            def wrap(o=orig, k=f'{prefix}.{fn}'):
+                def inner(*a, **kw):
+                    counts[k] += 1
+                    return o(*a, **kw)
+                return inner
+            setattr(mod, fn, wrap())
+    if hasattr(mod, 'Watch'):
+        o_rows = mod.Watch.rows
+        def w_rows(self, o=o_rows):
+            counts[f'{prefix}.Watch.rows'] += 1
+            return o(self)
+        mod.Watch.rows = w_rows
+
+spy_mod('src', prod.tool)
+if prod.gate is not None:
+    gt = prod.gate._tool()
+    spy_mod('gate', gt)
+    o_per = prod.gate.permit
+    def w_per(*a, **kw):
+        counts['gate.permit'] += 1
+        return o_per(*a, **kw)
+    prod.gate.permit = w_per
+
+base = prod.base(Path(data_root))
+if mode == 'worker_cur':
+    t0 = time.perf_counter()
+    part = pkg.source.Part(prod, base, sheet=sheet_path, part='formal', engine=sim, profile=profile, for_worker=True)
+    gz_init = gz['decompress']
+    gz.clear()
+    part.claim()
+    dt = time.perf_counter() - t0
+    gate_watch_patched = prod.gate._tool().Watch in prod._watch_patched
+    print(json.dumps(dict(counts=dict(counts), gz_init=gz_init, gz_claim=gz['decompress'],
+                          seconds=round(dt, 4), gate_watch_patched=gate_watch_patched)))
+elif mode == 'cold_gate':
+    sheet = prod.sheets.load(sheet_path)
+    step = prod.tool.decided(sheet, base)
+    plan, home = prod.tool._formal(sheet, base, step)
+    run = prod.pilot.reference.prepare(home, 'train', plan=plan, engine=sim, profile=profile)
+    # Clear gate cache and measure a cold gate.permit + warm gate.permit + tamper refusals!
+    prod.gate._KEPT.clear()
+    counts.clear()
+    gz.clear()
+    t0 = time.perf_counter()
+    run._permit('reference')
+    dt_cold = time.perf_counter() - t0
+    cold_counts, cold_gz = dict(counts), gz['decompress']
+    counts.clear()
+    gz.clear()
+    t1 = time.perf_counter()
+    run._permit('reference')
+    dt_warm = time.perf_counter() - t1
+    warm_gz = gz['decompress']
+    # Verify mutating decided() return value never poisons gate._KEPT.
+    step_copy = prod.gate._tool().decided(sheet, base)
+    step_copy['status'] = 'stopped'
+    run._permit('reference')
+    # Verify proof removal in diagnostic cell immediately blocks gate.permit!
+    cell_dir = next(base.glob(sheet['matrix']['cells'][0]['name']+'-*'))
+    pf = sorted((cell_dir/'pilot/replayed-forks').iterdir())[0]
+    kept_pf = pf.read_bytes()
+    pf.unlink()
+    blocked_unlink = False
+    try:
+        run._permit('reference')
+    except ValueError as e:
+        blocked_unlink = 'selects another formal study, or none' in str(e)
+    pf.write_bytes(kept_pf)
+    run._permit('reference')
+    # Verify same-size + preserved-mtime 1-byte tamper in diagnostic cell evidence immediately blocks!
+    ev = next(cell_dir.glob('reference/train/games/*/evidence.json.gz'))
+    kept_ev, st_ev = ev.read_bytes(), ev.stat()
+    bad_ev = bytearray(kept_ev)
+    bad_ev[-1] ^= 0xFF
+    ev.write_bytes(bytes(bad_ev))
+    os.utime(ev, ns=(st_ev.st_atime_ns, st_ev.st_mtime_ns))
+    blocked_ev = False
+    try:
+        run._permit('reference')
+    except Exception:
+        blocked_ev = True
+    ev.write_bytes(kept_ev)
+    run._permit('reference')
+    print(json.dumps(dict(cold_counts=cold_counts, cold_gz=cold_gz, warm_gz=warm_gz,
+                          dt_cold=round(dt_cold, 4), dt_warm=round(dt_warm, 4),
+                          blocked_unlink=blocked_unlink, blocked_ev=blocked_ev)))
+elif mode == 'worker_52e':
+    t0 = time.perf_counter()
+    part = pkg.source.Part(prod, base, sheet=sheet_path, part='formal', engine=sim, profile=profile, for_worker=True)
+    part.claim()
+    dt = time.perf_counter() - t0
+    print(json.dumps(dict(counts=dict(counts), gz=gz['decompress'], seconds=round(dt, 4))))
+'''
+        p_cur = subprocess.run(
+            [sys.executable, '-B', '-c', probe, str(ROOT), str(ROOT), self.engine, str(self.path),
+             str(self.root/'f_cur'), str(self.root), 'worker_cur'],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p_cur.returncode, 0, p_cur.stderr[-2000:])
+        res_cur = json.loads(p_cur.stdout.splitlines()[-1])
+        self.assertFalse(res_cur['gate_watch_patched'])
+        self.assertEqual(res_cur['counts'].get('src._diagnose'), 1)
+        self.assertEqual(res_cur['counts'].get('gate._diagnose', 0), 0)
+        self.assertEqual(res_cur['counts'].get('src.diagnosed', 0), 0)
+        self.assertEqual(res_cur['counts'].get('gate.diagnosed', 0), 0)
+        self.assertEqual(res_cur['counts'].get('gate.Watch.rows', 0), 0)
+        self.assertEqual(res_cur['counts'].get('src._check_registered'), 1)
+        self.assertEqual(res_cur['counts'].get('gate._check_registered', 0), 0)
+        self.assertEqual(res_cur['counts'].get('gate.permit'), 1)
+        self.assertLessEqual(res_cur['gz_claim'], 2)
+
+        p_gate = subprocess.run(
+            [sys.executable, '-B', '-c', probe, str(ROOT), str(ROOT), self.engine, str(self.path),
+             str(self.root/'f_cur'), str(self.root), 'cold_gate'],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p_gate.returncode, 0, p_gate.stderr[-2000:])
+        res_gate = json.loads(p_gate.stdout.splitlines()[-1])
+        self.assertEqual(res_gate['cold_counts'].get('gate._diagnose'), 1)
+        self.assertEqual(res_gate['cold_counts'].get('gate.diagnosed', 0), 0)
+        self.assertEqual(res_gate['cold_counts'].get('gate.Watch.rows'), 1)
+        self.assertEqual(res_gate['warm_gz'], 0)
+        self.assertTrue(res_gate['blocked_unlink'])
+        self.assertTrue(res_gate['blocked_ev'])
+
+        p_52e = subprocess.run(
+            [sys.executable, '-B', '-c', probe, str(ROOT), str(old), self.engine, str(self.path),
+             str(self.root/'f_52e'), str(self.root), 'worker_52e'],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p_52e.returncode, 0, p_52e.stderr[-2000:])
+        res_52e = json.loads(p_52e.stdout.splitlines()[-1])
+        self.assertEqual(res_52e['counts'].get('src._step'), 1)
+        self.assertEqual(res_52e['counts'].get('src.verdicts'), 1)
+
+        # 2. End-to-end formal collection parity with 52e5426e diagnostic cell (checked by 52e5426e first).
+        shutil.copytree(self.root/'f_cur', self.root/'f_orig')
+        self.producer = str(old)
+        # Survey & record checked events for the 52e5426e cell (stops at allow() since cell is already decided).
+        self.call('parallel', 'collect', 'f_cur', '--part', self.cell, code=1)
+        self.producer = None
+        self.call('original', 'collect', 'f_orig', '--part', 'formal', '--upto', 2)
+        done = self.call('parallel', 'collect', 'f_cur', '--part', 'formal', '--upto', 2)
+        self.assertEqual(done['parallel']['published'], [1, 2])
+        twin = self.root/'f_orig/training/rl-loop'/formal_home.name
+        self.assertTrue(code.report.compare(archive, formal_home, twin)['identical'])
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
 
 
 if __name__ == '__main__':

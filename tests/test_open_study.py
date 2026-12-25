@@ -9,6 +9,7 @@ from copy import deepcopy
 from importlib.util import module_from_spec, spec_from_file_location
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -506,6 +507,48 @@ class CacheTests(unittest.TestCase):
             for _ in range(2):      # a refusal is never remembered as a yes
                 with self.assertRaisesRegex(ValueError, 'no'):
                     gate.once('refused', [root], fails)
+
+    def test_gate_once_detects_same_size_preserved_mtime_concurrent_edit_and_aliasing(self):
+        with TemporaryDirectory() as path:
+            root = Path(path)
+            target = root/'a'
+            target.write_bytes(b'1111')
+            calls = []
+
+            def read_val():
+                calls.append(1)
+                return dict(val=target.read_text())
+
+            first = gate.once('unit-atomic', [root], read_val)
+            self.assertEqual((first, len(calls)), (dict(val='1111'), 1))
+            # Mutating returned dict never aliases into gate._KEPT.
+            first['val'] = 'mutated'
+            self.assertEqual(gate.once('unit-atomic', [root], read_val), dict(val='1111'))
+            self.assertEqual(len(calls), 1)
+            # Same-size overwrite with preserved mtime_ns MUST invalidate immediately.
+            st = target.stat()
+            target.write_bytes(b'2222')
+            os.utime(target, ns=(st.st_atime_ns, st.st_mtime_ns))
+            self.assertEqual((target.stat().st_size, target.stat().st_mtime_ns), (st.st_size, st.st_mtime_ns))
+            self.assertEqual(gate.once('unit-atomic', [root], read_val), dict(val='2222'))
+            self.assertEqual(len(calls), 2)
+            # Concurrent edit during work() MUST retry instead of caching under stale digest.
+            swapped = [False]
+
+            def work_with_swap():
+                calls.append(1)
+                val = target.read_text()
+                if not swapped[0]:
+                    swapped[0] = True
+                    target.write_bytes(b'3333')
+                return dict(val=val)
+
+            got = gate.once('unit-swap', [root], work_with_swap)
+            self.assertEqual(got, dict(val='3333'))
+            self.assertEqual(len(calls), 4)
+            # Restoring 2222 sees 2222, never stale 3333.
+            target.write_bytes(b'2222')
+            self.assertEqual(gate.once('unit-swap', [root], read_val), dict(val='2222'))
 
 
 class BudgetTests(unittest.TestCase):

@@ -18,7 +18,9 @@ from __future__ import annotations
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+import gzip
 from hashlib import sha256
+import io
 import json
 import os
 from pathlib import Path
@@ -29,6 +31,7 @@ MAX_SESSION_ENTRIES = 4096
 SMALL_CACHE_LIMIT = 128
 LARGE_CACHE_LIMIT = 2
 LARGE_FILES = frozenset(('evidence.json.gz', 'recording.json.gz'))
+_MAX_ATOMIC_RETRIES = 4
 
 
 def _encode(value) -> bytes:
@@ -41,9 +44,35 @@ def _digest(value) -> str:
 
 
 def stat_stamp(path):
-    """(size, mtime_ns, ctime_ns, ino) snapshot used only to detect concurrent edits during a read."""
+    """(size, mtime_ns, ctime_ns, ino) snapshot (advisory only; never authorizes cache hits)."""
     s = Path(path).stat()
     return s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_ino
+
+
+def read_snapshot(path):
+    """Read raw file bytes from a single open descriptor and hash that exact immutable buffer."""
+    with open(path, 'rb') as f:
+        raw = f.read()
+    return raw, dict(bytes=len(raw), sha256=sha256(raw).hexdigest())
+
+
+def _unseal_from_reader(reader):
+    """Return the producer's exact `unseal` function when `reader` is `training.loop.archive.read`."""
+    if (getattr(reader, '__name__', None) == 'read'
+            and getattr(reader, '__module__', None) == 'training.loop.archive'
+            and isinstance(getattr(reader, '__globals__', None), dict)):
+        fn = reader.__globals__.get('unseal')
+        if callable(fn):
+            return fn
+    return None
+
+
+def _parse_sealed_bytes(raw, unseal_fn, expected=None):
+    """Decompress, JSON-parse and unseal directly from one immutable bytes buffer `raw`."""
+    with gzip.GzipFile(fileobj=io.BytesIO(raw), mode='rb') as gz:
+        record = json.load(gz)
+    body = unseal_fn(record, expected)
+    return body, record['sha256']
 
 
 def describe_many(paths, *, max_workers=4):
@@ -137,60 +166,127 @@ def proof_inputs(home, split, key, folder, role, *, describe=None, study_files=N
 class ReadCache:
     """Bounded in-process LRU cache for archive.read, keyed strictly by (resolved path, bytes, sha256).
 
-    Large files (evidence/recording) keep at most 2 entries so coordinator RSS stays flat even on 832 games.
-    Small files return deep copies so callers can never alias-mutate cached documents.
+    Atomic read guarantee:
+    - For standard `training.loop.archive.read`, raw bytes are read once into an immutable `bytes`
+      buffer; BOTH the cryptographic `{bytes, sha256}` key AND gzip/JSON/canonical `unseal` parsing
+      come from that exact same buffer. A post-read byte-digest check verifies the file on disk did
+      not change during parsing; if it changed or was replaced, the read is retried and verified
+      against the new bytes without caching or returning a mismatched binding.
+    - For custom/wrapped readers, real SHA-256 is verified both before and after calling `reader`;
+      any byte change during `reader` prevents caching under the old SHA and retries until verified.
+    - Caller-supplied `desc`/`stamp` hints are never trusted to bypass real byte SHA-256 verification.
+    - Large files (evidence/recording) keep at most 2 entries so coordinator RSS stays flat on 832 games.
+    - Small files return deep copies so callers can never alias-mutate cached documents.
     """
     def __init__(self, small_limit=SMALL_CACHE_LIMIT, large_limit=LARGE_CACHE_LIMIT):
         self._small_limit, self._large_limit = small_limit, large_limit
         self._small = OrderedDict()
         self._large = OrderedDict()
 
-    def read(self, reader, path, expected=None, *, desc=None, stamp=None):
-        """Read via `reader(path, expected)` with in-process reuse keyed strictly by real SHA-256."""
-        path = Path(path)
-        is_large = path.name in LARGE_FILES
-        store, limit = (self._large, self._large_limit) if is_large else (self._small, self._small_limit)
-        before_stamp = stat_stamp(path)
-        if desc is None or stamp != before_stamp:
-            desc = ledger.describe(path)
-            before_stamp = stat_stamp(path)
-        key = (os.path.abspath(path), desc['bytes'], desc['sha256'])
-        hit = store.get(key)
-        if hit is not None:
-            store.move_to_end(key)
-            body, body_sha = hit
-            if expected is None or body_sha == expected:
-                return body if is_large else deepcopy(body)
-            # Stored without expected (or mismatched expected): run real reader so exact exception is raised.
-            body = reader(path, expected)
-            after_stamp = stat_stamp(path)
-            if after_stamp == before_stamp:
-                store[key] = (body if is_large else deepcopy(body), expected)
-                store.move_to_end(key)
-            return body
-        body = reader(path, expected)
-        try:
-            after_stamp = stat_stamp(path)
-        except OSError:
-            after_stamp = None
-        if after_stamp == before_stamp:
-            store[key] = (body if is_large else deepcopy(body), expected)
-            while len(store) > limit:
-                store.popitem(last=False)
-        return body
-
-    def put(self, path, body, *, expected=None, desc=None):
-        """Record an already-unsealed object returned by the producer's own archive.read."""
-        path = Path(path)
-        is_large = path.name in LARGE_FILES
-        if desc is None:
-            desc = ledger.describe(path)
-        key = (os.path.abspath(path), desc['bytes'], desc['sha256'])
-        store, limit = (self._large, self._large_limit) if is_large else (self._small, self._small_limit)
-        store[key] = (body if is_large else deepcopy(body), expected)
-        store.move_to_end(key)
+    def _evict(self, store, limit):
         while len(store) > limit:
             store.popitem(last=False)
+
+    def read_with_desc(self, reader, path, expected=None, *, desc=None, stamp=None):
+        """Atomically read `(body, actual_desc)` where `body` and `actual_desc` bind to identical bytes."""
+        path = Path(path)
+        abspath = os.path.abspath(path)
+        is_large = path.name in LARGE_FILES
+        store, limit = (self._large, self._large_limit) if is_large else (self._small, self._small_limit)
+        unseal_fn = _unseal_from_reader(reader)
+
+        if unseal_fn is not None:
+            # Fast streaming hit check for large files when the large cache is non-empty:
+            # avoids allocating a compressed bytes buffer on a cache hit, and discards `probe_desc` on miss.
+            if is_large and store:
+                probe_desc = ledger.describe(path)
+                probe_key = (abspath, probe_desc['bytes'], probe_desc['sha256'])
+                hit = store.get(probe_key)
+                if hit is not None:
+                    body, inner_sha = hit
+                    if inner_sha is not None:
+                        if expected is not None and inner_sha != expected:
+                            raise ValueError('artifact digest mismatch')
+                        store.move_to_end(probe_key)
+                        return body, probe_desc
+            for _ in range(_MAX_ATOMIC_RETRIES):
+                raw, actual_desc = read_snapshot(path)
+                key = (abspath, actual_desc['bytes'], actual_desc['sha256'])
+                hit = store.get(key)
+                if hit is not None:
+                    body, inner_sha = hit
+                    if inner_sha is not None:
+                        del raw
+                        if expected is not None and inner_sha != expected:
+                            raise ValueError('artifact digest mismatch')
+                        store.move_to_end(key)
+                        return (body if is_large else deepcopy(body)), actual_desc
+                # Parse and unseal strictly from the exact immutable `raw` buffer whose digest is `actual_desc`.
+                body, inner_sha = _parse_sealed_bytes(raw, unseal_fn, expected)
+                del raw
+                try:
+                    after_desc = ledger.describe(path)
+                except OSError:
+                    after_desc = None
+                if after_desc != actual_desc:
+                    # File was replaced or modified during parsing: never cache/return stale read; re-read & verify.
+                    continue
+                store[key] = (body if is_large else deepcopy(body), inner_sha)
+                store.move_to_end(key)
+                self._evict(store, limit)
+                return (body if is_large else deepcopy(body)), actual_desc
+            raise ValueError(f'{path} changed concurrently during read')
+
+        # Custom / wrapped reader path: verify exact real SHA-256 before AND after calling `reader`.
+        for _ in range(_MAX_ATOMIC_RETRIES):
+            before_desc = ledger.describe(path)
+            key = (abspath, before_desc['bytes'], before_desc['sha256'])
+            hit = store.get(key)
+            if hit is not None:
+                body, cached_sha = hit
+                if expected is None or (cached_sha is not None and cached_sha == expected):
+                    store.move_to_end(key)
+                    return (body if is_large else deepcopy(body)), before_desc
+            body = reader(path, expected)
+            try:
+                after_desc = ledger.describe(path)
+            except OSError:
+                after_desc = None
+            if after_desc != before_desc:
+                # File changed during reader(): never cache under `before_desc`; re-read & verify.
+                continue
+            store[key] = (body if is_large else deepcopy(body), expected)
+            store.move_to_end(key)
+            self._evict(store, limit)
+            return (body if is_large else deepcopy(body)), after_desc
+        raise ValueError(f'{path} changed concurrently during read')
+
+    def read(self, reader, path, expected=None, *, desc=None, stamp=None):
+        """Read via `reader(path, expected)` with atomic in-process reuse keyed strictly by real SHA-256."""
+        return self.read_with_desc(reader, path, expected, desc=desc, stamp=stamp)[0]
+
+    def put(self, path, body, *, expected=None, desc=None):
+        """Record an already-unsealed object only if its exact bytes and canonical body match disk."""
+        path = Path(path)
+        raw, actual_desc = read_snapshot(path)
+        if desc is not None and actual_desc != desc:
+            return
+        with gzip.GzipFile(fileobj=io.BytesIO(raw), mode='rb') as gz:
+            record = json.load(gz)
+        del raw
+        if not (isinstance(record, dict) and set(record) == {'body', 'sha256'}):
+            raise ValueError('artifact digest mismatch')
+        inner_sha = record['sha256']
+        if expected is not None and inner_sha != expected:
+            raise ValueError('artifact digest mismatch')
+        if _digest(record['body']) != inner_sha or _digest(body) != inner_sha:
+            raise ValueError('artifact digest mismatch')
+        is_large = path.name in LARGE_FILES
+        key = (os.path.abspath(path), actual_desc['bytes'], actual_desc['sha256'])
+        store, limit = (self._large, self._large_limit) if is_large else (self._small, self._small_limit)
+        store[key] = (body if is_large else deepcopy(body), inner_sha)
+        store.move_to_end(key)
+        self._evict(store, limit)
 
 
 class SessionCache:
