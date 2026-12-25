@@ -1,6 +1,6 @@
 # 正式开放训练数据：诊断矩阵与正式研究
 
-2026-12-24 · [冻结表](../experiments/learning/open-study-v1.json) · [工具](../tools/loop_open_study.py) · [规则代码](../training/open_data/) · [参考试点](rl-reference-pilot.md) · [G 导出](referee-export-v1.md) · [G 模型](referee-value-v1.md)
+2026-12-24 · [冻结表](../experiments/learning/open-study-v1.json) · [工具](../tools/loop_open_study.py) · [规则代码](../training/open_data/) · [参考试点](rl-reference-pilot.md) · [G 导出](referee-export-v1.md) · [G 模型](referee-value-v1.md) · [Colab 交接](rl-open-colab.md)
 
 先用小规模诊断找出能产生自然终局和可比 Q 分叉的设置，再用全新开局采集可训练的正式数据。**诊断数据永不训练。正式数据也要逐头通过门槛，才能开始拟合。**
 
@@ -17,7 +17,7 @@
 | 3 正式采集 | `collect`、`replay --part formal` | 选格和注册仍成立 | |
 | 4 G 导出 | `referee_export collect` | 整套赛程完整，用已注册的日程 | |
 | 5 质量报告 | `quality` | 逐头判定，只读 | |
-| 6 π、V、Q 拟合 | `loop_open_study fit` | 所列的头各自获准，另需人批准 | |
+| 6 π、V、Q 拟合 | `loop_open_study fit`，换机器时先做[完整交接](rl-open-colab.md) | 所列的头各自获准，另需人批准 | |
 | 7 G 拟合 | `referee_value fit` | 开放包与当前代码配套，G 自己获准，另需人批准 | |
 | 8 录制许可 | `referee_sealed_host approve` | 同第 7 步，加已发布且通过开发集门槛的选择，另需人批准 | |
 | 9 封存录制 | `referee_sealed_host record` | 每批重新核对第 8 步的全部条件 | |

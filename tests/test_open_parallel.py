@@ -597,8 +597,10 @@ class BoundaryTests(Case):
     def test_staged_games_that_decide_the_cell_stop_new_ones_at_once(self):
         """Games 3 and 4 are back and undecided while 2 still runs. Nothing after them is started."""
         self.freeze('p')
+        fourth = digest(sheets.jobs(sheets.cell(json.loads(self.path.read_text()), self.cell))[3])
+        back = self.desk('p')/f'attempts/game-0004-{fourth[:16]}-1/result.json'
         done = self.call('parallel', 'collect', 'p', '--part', self.cell, '--ahead', 5,
-                         world=self.world(timeout=[self.seeds[2]], slow={self.names[1]: 14}))
+                         world=self.world(timeout=[self.seeds[2]], waits={self.names[1]: str(back)}))
         started = [r['position'] for r in ledger.events(self.desk('p'))[0] if r['event'] == 'started']
         self.assertEqual(done['parallel']['published'], [1, 2, 3, 4])
         self.assertEqual((sorted(started)[:4], len(started) <= 5), ([1, 2, 3, 4], True))
