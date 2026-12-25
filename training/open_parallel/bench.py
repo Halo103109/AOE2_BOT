@@ -60,9 +60,11 @@ def run(producer, plan, *, engine, profile, output, games=4, workers=2, limits=(
         arms[arm] = rows
     same = report.compare(producer.archive, homes['original'], homes['parallel'])
     together = max(arms['parallel'][s]['parallel']['peak']['workers'] for s in ('collect', 'replay'))
+    degraded = any(arms['parallel'][s]['parallel'].get('degraded', False) for s in ('collect', 'replay'))
     done = same['games'] == games and same['proofs'] == games and together >= 2
     found = dict(schema=SCHEMA, status='PASS' if same['identical'] and done else 'FAIL', plan=plan, games=games,
-                 workers=workers, workers_seen=together, producer=producer.describe(), cpus=guard.cpus(), homes=homes,
+                 workers=workers, requested_workers=workers, workers_seen=together, observed_workers=together,
+                 degraded=degraded, producer=producer.describe(), cpus=guard.cpus(), homes=homes,
                  comparison=same, arms=arms, speedup={s: round(arms['original'][s]['seconds']/arms['parallel'][s]['seconds'], 3)
                                                      for s in ('collect', 'replay')},
                  note='public qualification of the scheduler, never training data')

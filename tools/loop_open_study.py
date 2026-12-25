@@ -32,8 +32,14 @@ No command here opens a test, qualification or sealed game.
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
+from functools import lru_cache
+import gzip
+from hashlib import file_digest, sha256
 from importlib.util import module_from_spec, spec_from_file_location
+import io
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -41,9 +47,12 @@ import time
 from training.loop import archive
 from training.loop.__main__ import data_root, emit
 from training.loop.experiment import Experiment
-from training.loop.protocol import digest, load, require, save
+from training.loop.protocol import digest, load, require, save, unseal
 from training.open_data import admission, decision, gate, proofs, sheet as sheets
 from training.referee_data import tasks
+
+_RAW_ARCHIVE_READ = archive.read
+_MAX_READ_RETRIES = 4
 
 
 def _sibling(name):
@@ -129,42 +138,235 @@ def _own(sheet, base):
         require(who == 'current', f'{name} was frozen by revision {who}, continue the cells with that checkout')
 
 
+def _file_desc(path):
+    """Real (bytes, sha256) of one file on disk, or None if absent."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    with open(path, 'rb') as f:
+        digest_hex = file_digest(f, 'sha256').hexdigest()
+        size = f.tell()
+    return size, digest_hex
+
+
+def _read_doc(path, expected=None):
+    """Atomically read `(body, (bytes, sha256))` where digest and canonical unseal come from identical bytes."""
+    path = Path(path)
+    if archive.read is _RAW_ARCHIVE_READ:
+        for _ in range(_MAX_READ_RETRIES):
+            with open(path, 'rb') as f:
+                raw = f.read()
+            desc = len(raw), sha256(raw).hexdigest()
+            with gzip.GzipFile(fileobj=io.BytesIO(raw), mode='rb') as gz:
+                record = json.load(gz)
+            body = unseal(record, expected)
+            del raw
+            if _file_desc(path) == desc:
+                return body, desc
+        raise ValueError(f'{path} changed concurrently during read')
+    for _ in range(_MAX_READ_RETRIES):
+        before = _file_desc(path)
+        body = archive.read(path, expected)
+        after = _file_desc(path)
+        if before is not None and after == before:
+            return body, after
+    raise ValueError(f'{path} changed concurrently during read')
+
+
 class Watch:
-    """The rows of one cell, each finished game read once."""
+    """The rows of one cell, re-verified whenever any game file or proof changes."""
     def __init__(self, sheet, name, home):
-        self.home, self.frozen = home, archive.read(home/'protocol.json.gz')
-        self.jobs, self.kept = pilot._jobs(self.frozen), {}
+        self.home = Path(home)
+        self.frozen, self._proto_desc = _read_doc(self.home/'protocol.json.gz')
+        self.jobs, self.kept, self._kept_inputs = pilot._jobs(self.frozen), {}, {}
+        self._keys = [digest(j) for j in self.jobs]
+        self._split_jobs = {s: [j for j in self.jobs if j['split'] == s] for s in pilot.SPLITS}
         self.rules = sheet['matrix']['rules']
         self.probes = len(self.frozen['plan']['settings']['probes'])
 
+    def _refresh_protocol(self):
+        cur_proto = _file_desc(self.home/'protocol.json.gz')
+        if cur_proto != self._proto_desc:
+            self.frozen, self._proto_desc = _read_doc(self.home/'protocol.json.gz')
+            self.jobs = pilot._jobs(self.frozen)
+            self._keys = [digest(j) for j in self.jobs]
+            self._split_jobs = {s: [j for j in self.jobs if j['split'] == s] for s in pilot.SPLITS}
+            self.probes = len(self.frozen['plan']['settings']['probes'])
+            self.kept.clear()
+            self._kept_inputs.clear()
+        return self._proto_desc
+
+    def _game_inputs(self, i, folder, proto_desc, order_desc, sched_desc):
+        key = self._keys[i-1]
+        failed = []
+        if folder.is_dir():
+            with os.scandir(folder) as it:
+                for entry in it:
+                    if entry.name.startswith('failed-') and entry.name.endswith('.json.gz') and entry.is_file():
+                        failed.append(Path(entry.path))
+            failed.sort()
+        return (
+            proto_desc,
+            order_desc,
+            sched_desc,
+            _file_desc(folder/'summary.json.gz'),
+            _file_desc(folder/'recording.json.gz'),
+            _file_desc(folder/'evidence.json.gz'),
+            _file_desc(self.home/'pilot'/proofs.FOLDERS[proofs.PARENT]/f'{key}.json.gz'),
+            _file_desc(self.home/'pilot'/proofs.FOLDERS[proofs.FORKS]/f'{key}.json.gz'),
+            tuple((p.name, _file_desc(p)) for p in failed),
+        )
+
+    def _schedule(self, split, sched_cache):
+        if split in sched_cache:
+            return sched_cache[split]
+        root = self.home/'reference'/split
+        sched_path = root/'schedule.json.gz'
+        if not sched_path.is_file():
+            sched_cache[split] = None
+            return None
+        spec, sched_desc = _read_doc(sched_path)
+        require(spec['pool'] == self.frozen['pool'] and spec['engine'] == self.frozen['engine']
+                and spec['jobs'] == self._split_jobs[split], 'archive of another schedule')
+        entry = (spec, sched_desc)
+        sched_cache[split] = entry
+        return entry
+
+    def _read_game(self, i, job, *, spec=None, folder=None, order_box=None):
+        root = self.home/'reference'/job['split']
+        if spec is None:
+            sched_path = root/'schedule.json.gz'
+            if not sched_path.is_file():
+                s, failed = None, []
+            else:
+                spec, _ = _read_doc(sched_path)
+                require(spec['pool'] == self.frozen['pool'] and spec['engine'] == self.frozen['engine']
+                        and spec['jobs'] == self._split_jobs[job['split']], 'archive of another schedule')
+                folder = pilot._folder(root, spec, job)
+                s, failed = self._state_in_folder(job, folder)
+        else:
+            s, failed = self._state_in_folder(job, folder)
+        row = dict(position=i, job=self._keys[i-1], **{k: job[k] for k in (
+            'split', 'family', 'seed', 'opponent', 'reverse', 'seat')},
+            state='played' if s else 'failed' if failed else 'pending',
+            failures=[dict(error=f['error'], reason=f['reason']) for f in failed])
+        if s is None:
+            return row
+        if order_box is not None and order_box[0] is not None:
+            order = order_box[0]
+        else:
+            order_path = self.home/'pilot'/'order.json.gz'
+            require(order_path.is_file(), 'no frozen order beside this study')
+            order, _ = _read_doc(order_path)
+            if order_box is not None:
+                order_box[0] = order
+        ev_path = folder/'evidence.json.gz'
+
+        @lru_cache(maxsize=1)
+        def load_evidence():
+            return _read_doc(ev_path, s['evidence'])[0]
+
+        proved = {role: proofs.problem(self.home, self.frozen, order, job, s, role, load_evidence)
+                  for role in proofs.FOLDERS}
+        sides = {role: {k: s[role][k] for k in ('target', 'military', 'losses', 'workers', 'income', 'issued', 'paid',
+                                                'completed', 'refused')} for role in ('subject', 'opponent')}
+        probes = pilot._forks(folder, s)
+        ev = load_evidence()
+        return dict(
+            row, sides=sides, natural=s['ending'] in pilot.NATURAL, status=s['status'], ending=s['ending'],
+            seconds=s['seconds'], probes=probes,
+            traces={role: {k: s[role][k] for k in ('accepted_trace', 'paid_trace')}
+                    for role in ('subject', 'opponent')},
+            source=dict({k: s[k] for k in ('match', 'hash', 'evidence', 'recording', 'artifact', 'source')},
+                        summary=digest(s)),
+            replayed=proved[proofs.PARENT] is None, forks_replayed=proved[proofs.FORKS] is None,
+            rejected_proofs={k: v for k, v in proved.items() if v not in (None, 'missing')},
+            trajectory=tasks.trajectory(ev['snapshot']['body']),
+        )
+
+    def _state_in_folder(self, job, folder):
+        if not folder.is_dir():
+            return None, []
+        failed_paths = []
+        has_summary = False
+        with os.scandir(folder) as it:
+            for entry in it:
+                if entry.name == 'summary.json.gz' and entry.is_file():
+                    has_summary = True
+                elif entry.name.startswith('failed-') and entry.name.endswith('.json.gz') and entry.is_file():
+                    failed_paths.append(Path(entry.path))
+        failed_paths.sort()
+        failed = [_read_doc(p)[0] for p in failed_paths]
+        require(all(f['job'] == job for f in failed), 'failure of another game')
+        if not has_summary:
+            return None, failed
+        s, _ = _read_doc(folder/'summary.json.gz')
+        require(s['job'] == job and s['pool'] == self.frozen['pool'] and s['engine'] == self.frozen['engine']
+                and s['artifact'] == folder.name, 'summary of another game')
+        for role, seat in (('subject', job['seat']), ('opponent', job['against'])):
+            require(s[role]['target'] == pilot.recorded(s, seat), 'label without its terminal cause')
+        return s, failed
+
     def rows(self):
+        proto_desc = self._refresh_protocol()
+        order_desc = _file_desc(self.home/'pilot'/'order.json.gz')
+        sched_cache, order_box = {}, [None]
         for i, job in enumerate(self.jobs, 1):
-            if self.kept.get(i, {}).get('state') != 'played':
-                self.kept[i] = self._read(i, job)
-        return [self.kept[i] for i in range(1, len(self.jobs)+1)]
+            sched = self._schedule(job['split'], sched_cache)
+            if sched is None:
+                self._kept_inputs.pop(i, None)
+                self.kept[i] = dict(position=i, job=self._keys[i-1],
+                                    **{k: job[k] for k in ('split', 'family', 'seed', 'opponent', 'reverse', 'seat')},
+                                    state='pending', failures=[])
+                continue
+            spec, sched_desc = sched
+            root = self.home/'reference'/job['split']
+            folder = pilot._folder(root, spec, job)
+            if folder.is_dir() and (folder/'summary.json.gz').is_file():
+                inputs = self._game_inputs(i, folder, proto_desc, order_desc, sched_desc)
+                if (self.kept.get(i, {}).get('state') == 'played'
+                        and self._kept_inputs.get(i) == inputs
+                        and None not in inputs[3:6]):
+                    continue
+                row = self._read_game(i, job, spec=spec, folder=folder, order_box=order_box)
+                after_inputs = self._game_inputs(
+                    i, folder, _file_desc(self.home/'protocol.json.gz'),
+                    _file_desc(self.home/'pilot'/'order.json.gz'), _file_desc(root/'schedule.json.gz'))
+                self.kept[i] = deepcopy(row)
+                if row.get('state') == 'played' and after_inputs == inputs:
+                    self._kept_inputs[i] = inputs
+                else:
+                    self._kept_inputs.pop(i, None)
+            else:
+                self._kept_inputs.pop(i, None)
+                self.kept[i] = self._read_game(i, job, spec=spec, folder=folder, order_box=order_box)
+        return [deepcopy(self.kept[i]) for i in range(1, len(self.jobs)+1)]
 
     def _read(self, i, job):
-        row = pilot._game(self.home, self.frozen, i, job)
-        if row['state'] != 'played':
-            return row
-        source = row['source']
-        evidence = archive.read(self.home/'reference'/job['split']/'games'/source['artifact']/'evidence.json.gz',
-                                source['evidence'])
-        return dict(row, trajectory=tasks.trajectory(evidence['snapshot']['body']))
+        return self._read_game(i, job)
 
     def verdict(self):
         return decision.verdict(self.rows(), self.rules, self.probes)
 
 
-def verdicts(sheet, base):
+def _cell_verdicts(sheet, base):
+    cells = _cells(sheet, base)
+    found = [(name, *_producer(home)) for name, home in cells.items() if home]
+    for name, who, _ in found:
+        require(who, f'{name} was recorded by a producer that is not registered here')
+    require(len({digest(code) for *_, code in found}) < 2, 'the cells were frozen by two producers')
+    code = found[0][2] if found else None
     out = {}
-    diagnosed(sheet, base)
     for c in sheet['matrix']['cells']:
-        home = _home(base, sheets.cell(sheet, c['name']))
+        home = cells[c['name']]
         played = home is not None and any((home/'reference').glob('*/games/*/summary.json.gz'))
         require(home is None or not pilot._later(home), 'a later stage touched this diagnostic cell')
         out[c['name']] = Watch(sheet, c['name'], home).verdict() if played else None
-    return out
+    return out, code
+
+
+def verdicts(sheet, base):
+    return _cell_verdicts(sheet, base)[0]
 
 
 def status(sheet, base):
@@ -181,11 +383,23 @@ def _formal(sheet, base, step):
     return plan, _home(base, plan)
 
 
+def _diagnose(sheet, base):
+    found, code = _cell_verdicts(sheet, base)
+    return decision.decide(sheet, found), code
+
+
+def diagnosis(sheet, base):
+    """(next step, diagnosis producer code) derived together in one verified pass over all cells."""
+    base = Path(base)
+    names = [c['name'] for c in sheet['matrix']['cells']]
+    roots = [p for n in names for p in sorted(base.glob(n+'-*'))]
+    return gate.once(('diagnosis', digest(sheet), str(base.resolve())), roots,
+                     lambda: _diagnose(sheet, base))
+
+
 def decided(sheet, base):
     """The one next step by the rules, from the files of all cells."""
-    names = [c['name'] for c in sheet['matrix']['cells']]
-    return gate.once(('decided', digest(sheet), str(base)), [p for n in names for p in sorted(base.glob(n+'-*'))],
-                     lambda: decision.decide(sheet, verdicts(sheet, base)))
+    return diagnosis(sheet, base)[0]
 
 
 # --- freeze, collect, replay ---
@@ -195,11 +409,13 @@ def _experiment(plan, args, base):
     return Experiment(pilot.reference.build(plan, args.profile), base, progress=emit)
 
 
-def freeze_formal(sheet, run, step):
+def freeze_formal(sheet, run, step, code=None):
     """Fix the study, its order and the referee's sealed openings. Records and opens no game."""
     from training.referee_data import collection
     # Written first: without it neither this nor any other command may freeze the study.
-    selected = gate.selection(sheet, run.study.id, step, diagnosed(sheet, run.base))
+    if code is None:
+        code = diagnosed(sheet, run.base)
+    selected = gate.selection(sheet, run.study.id, step, code)
     archive.write(run.home/'open'/gate.SELECTION, selected)
     out = pilot.freeze(run)
     path = run.home/'open'/SEALED
@@ -215,11 +431,11 @@ def freeze_formal(sheet, run, step):
 
 def freeze(sheet, args, base):
     if args.part == FORMAL:
-        step = decided(sheet, base)
+        step, code = diagnosis(sheet, base)
         plan, home = _formal(sheet, base, step)
         run = _experiment(plan, args, base)
         require(home in (None, run.home), f'{home} holds this study from another producer, use another data root')
-        return freeze_formal(sheet, run, step)
+        return freeze_formal(sheet, run, step, code=code)
     names = [c['name'] for c in sheet['matrix']['cells']]
     require(args.part is None or args.part in names, 'no such part of this sheet')
     _own(sheet, base)
@@ -290,8 +506,7 @@ def replay(sheet, args, base):
 
 # --- what each head may do ---
 
-def registered(sheet, home):
-    """The registration written before the first formal game, still true for the files beside it."""
+def _check_registered(sheet, home):
     record = archive.read(home/'open'/gate.REGISTRATION)
     frozen = archive.read(home/'protocol.json.gz')
     require(record['schema'] == REGISTRATION and record['sheet'] == digest(sheet) and record['study'] == digest(frozen)
@@ -300,6 +515,15 @@ def registered(sheet, home):
             and record['sealed'] == digest(load(home/'open'/SEALED)), 'the registration describes another study')
     require(_producer(home)[0] == 'current', 'formal data of another producer, it is never joined with this one')
     return record
+
+
+def registered(sheet, home):
+    """The registration written before the first formal game, still true for the files beside it."""
+    home = Path(home)
+    roots = [home/'open'/gate.REGISTRATION, home/'protocol.json.gz', home/'open'/gate.SELECTION,
+             home/'open'/SEALED, home/'pilot'/'order.json.gz']
+    return gate.once(('registered-record', digest(sheet), str(home.resolve())), roots,
+                     lambda: _check_registered(sheet, home))
 
 
 def _referee(home, folder):

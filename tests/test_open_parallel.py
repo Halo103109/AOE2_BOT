@@ -7,6 +7,7 @@ AOE2_sim a4d23fc2 on PYTHONPATH. The classes are independent, run them side by s
 from argparse import Namespace
 import fcntl
 import gzip
+from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
@@ -20,6 +21,7 @@ from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
+import zlib
 
 from tests.loop_cases import SIM, siege_profile
 from tests.test_open_study import CELLS, PLANS, ROOT, RULES, SHEET, games, small
@@ -877,6 +879,115 @@ class EarlierProducerTests(Route):
         self.call('parallel', 'status', 'p', '--part', self.cell, code=1)
         self.assertIn('has changed files', self.said)
 
+    def test_real_counterexamples_with_resealed_cache_are_refused_and_early_stop_holds(self):
+        """All 3 real P2 counterexamples on 52e5426e + a4d23fc2, plus true early-stop parity."""
+        _, git, env = self.checkout()
+        self.sheets(self.root/'sheets', known=['pressure', 'range-pressure'])
+        self.freeze('d1', 'es_orig', 'es_par')
+        self.call('parallel', 'collect', 'd1', '--part', CELLS[0], '--upto', 2)
+        home = self.home('d1')
+        self.assertFalse((self.desk('d1')/'index.json').exists())
+
+        frozen = archive.read(home/'protocol.json.gz')
+        order = archive.read(home/'pilot/order.json.gz')
+        jobs = sheets.jobs(frozen['plan'])
+        binding = dict(study=digest(frozen), code=order['code'])
+        b_sha = sha256(json.dumps(binding, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        tag = dict(revision=EARLIER, loop=code.source.EARLIER[EARLIER], changed=False, has_proofs=False)
+
+        def write_resealed_index(root_name, entries):
+            h = self.home(root_name)
+            desk = self.root/root_name/'training/rl-loop-parallel'/h.name
+            desk.mkdir(parents=True, exist_ok=True)
+            body = dict(schema='ab.open-parallel.index.v1', producer=tag, entries=entries)
+            enc = json.dumps(body, ensure_ascii=False, allow_nan=False, sort_keys=True,
+                             separators=(',', ':')).encode('utf8')
+            (desk/'index.json').write_text(json.dumps(dict(body=body, sha256=sha256(enc).hexdigest()),
+                                                      sort_keys=True, indent=1), encoding='utf8')
+
+        def make_entry(root_name, pos, row_patch=None, forks_valid=False):
+            h = self.home(root_name)
+            j = jobs[pos-1]
+            k = digest(j)
+            sched = archive.read(h/'reference'/j['split']/'schedule.json.gz')
+            art = digest(dict(pool=sched['pool'], job=j, options=sched['settings']))
+            f = h/'reference'/j['split']/'games'/art
+            fp = h/'pilot/replayed-forks'/f'{k}.json.gz'
+            pp = h/'pilot/replayed'/f'{k}.json.gz'
+            inputs = dict(
+                protocol=ledger.describe(h/'protocol.json.gz'), order=ledger.describe(h/'pilot/order.json.gz'),
+                schedule=ledger.describe(h/'reference'/j['split']/'schedule.json.gz'),
+                summary=ledger.describe(f/'summary.json.gz'), recording=ledger.describe(f/'recording.json.gz'),
+                evidence=ledger.describe(f/'evidence.json.gz'),
+                parent_proof=ledger.describe(pp) if pp.is_file() else None,
+                forks_proof=ledger.describe(fp) if fp.is_file() else None,
+                failed=[],
+            )
+            row = dict(position=pos, job=k, split=j['split'], family=j['family'], seed=j['seed'],
+                       opponent=j['opponent'], reverse=j['reverse'], seat=j['seat'], state='played',
+                       failures=[], natural=True, status='win', ending='conquest', seconds=18,
+                       probes=[], sides=dict(subject=dict(target='win'), opponent=dict(target='loss')),
+                       replayed=False, forks_replayed=forks_valid, trajectory='0'*64)
+            if row_patch:
+                row.update(row_patch)
+            return dict(study=h.name, binding=b_sha, position=pos, job=k, split=j['split'],
+                        artifact=art, inputs=inputs, row=row, has_trajectory=True,
+                        parent_proof_valid=None, forks_proof_valid=forks_valid, forks_proof_trusted=forks_valid)
+
+        # Counterexample 1: missing fork proof + resealed index.json claiming row.forks_replayed=True.
+        shutil.copytree(self.root/'d1', self.root/'ce1')
+        write_resealed_index('ce1', [make_entry('ce1', 1, forks_valid=True), make_entry('ce1', 2, forks_valid=True)])
+        st1 = self.call('parallel', 'status', 'ce1', '--part', CELLS[0])
+        self.assertEqual((st1['verdict']['unproved'], st1['unverified']), (2, []))
+        rep1 = self.call('parallel', 'replay', 'ce1', '--part', CELLS[0], '--upto', 2, '--branches')
+        self.assertEqual((rep1['started'], rep1['verdict']['unproved']), (2, 0))
+
+        # Add real fork proofs to d1 for Counterexamples 2 & 3.
+        self.call('parallel', 'replay', 'd1', '--part', CELLS[0], '--upto', 2, '--branches')
+        base_st = self.call('parallel', 'status', 'd1', '--part', CELLS[0])
+        self.assertEqual((base_st['verdict']['parents']['status'], base_st['decided'], base_st['route']['next']),
+                         ('open', False, CELLS[0]))
+
+        # Counterexample 2: two distinct trajectories + resealed index.json setting P2 trajectory = P1 trajectory.
+        shutil.copytree(self.root/'d1', self.root/'ce2')
+        write_resealed_index('ce2', [make_entry('ce2', 1, {'trajectory': 'a'*64}, forks_valid=True),
+                                     make_entry('ce2', 2, {'trajectory': 'a'*64}, forks_valid=True)])
+        st2 = self.call('parallel', 'status', 'ce2', '--part', CELLS[0])
+        self.assertEqual((st2['verdict']['parents']['repeated'], st2['verdict']['parents']['status'],
+                          st2['decided'], st2['route']['next']), ([], 'open', False, CELLS[0]))
+        self.call('parallel', 'collect', 'ce2', '--part', CELLS[2], '--upto', 1, code=1)
+        self.assertIn(f'the rules do not allow this cell now, next: {CELLS[0]}', self.said)
+
+        # Counterexample 3: tampered fork proof (frames+1) + updated inputs.forks_proof SHA + resealed index.json.
+        shutil.copytree(self.root/'d1', self.root/'ce3')
+        pf = sorted((self.home('ce3')/'pilot/replayed-forks').iterdir())[0]
+        rec = archive.read(pf)
+        pf.unlink()
+        archive.write(pf, dict(rec, frames=rec['frames']+1))
+        write_resealed_index('ce3', [make_entry('ce3', 1, forks_valid=True), make_entry('ce3', 2, forks_valid=True)])
+        st3 = self.call('parallel', 'status', 'ce3', '--part', CELLS[0])
+        self.assertEqual((len(st3['unverified']), st3['verdict'], st3['route']['status']), (1, None, 'blocked'))
+        self.call('parallel', 'replay', 'ce3', '--part', CELLS[0], '--upto', 2, '--branches', code=1)
+        self.assertIn('is no proof of this game', self.said)
+        # Removing the tampered proof allows legitimate replay to recover cleanly.
+        pf.unlink()
+        fixed3 = self.call('parallel', 'replay', 'ce3', '--part', CELLS[0], '--upto', 2, '--branches')
+        self.assertEqual((fixed3['started'], fixed3['verdict']['unproved']), (1, 0))
+
+        # True early-stop on 52e5426e still matches original even with a forged resealed index.json hiding failure.
+        late = self.world(timeout=[self.seeds[0]])
+        alone = self.call('original', 'collect', 'es_orig', '--part', CELLS[0], world=late)
+        self.assertEqual((alone['stopped'], self.next('es_orig')), ('cell-decided', CELLS[2]))
+        self.assertGreater(alone['started'], 2)
+        self.call('parallel', 'collect', 'es_par', '--part', CELLS[0], '--max-games', 2, world=late)
+        write_resealed_index('es_par', [make_entry('es_par', 1, {'natural': True, 'ending': 'conquest'}),
+                                        make_entry('es_par', 2, {'natural': True, 'ending': 'conquest'})])
+        done = self.call('parallel', 'collect', 'es_par', '--part', CELLS[0], world=late)
+        self.assertEqual((done['stopped'], done['verdict']), ('cell-decided', alone['verdict']))
+        self.equal('es_orig', 'es_par')
+        self.assertEqual(self.call('parallel', 'status', 'es_par', '--part', CELLS[0])['route']['next'], CELLS[2])
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
 
 @SIM
 class FormalTests(Case):
@@ -920,6 +1031,913 @@ class BenchTests(Case):
         victim.write_bytes(victim.read_bytes()+b'x')
         bad = code.report.compare(archive, *homes)
         self.assertEqual((bad['identical'], bad['different']), (False, [victim.relative_to(homes[1]).as_posix()]))
+
+
+@SIM
+class CacheSecurityTests(Route):
+    def _resealed_index(self, root_name, entries, *, cell=None):
+        """Write an attacker-resealed rl-loop-parallel/<study>/index.json with a valid outer SHA-256."""
+        cell = cell or self.cell
+        h = self.of(cell, self.home, root_name)
+        desk = self.root/root_name/'training/rl-loop-parallel'/h.name
+        desk.mkdir(parents=True, exist_ok=True)
+        prod = code.source.Source(ROOT)
+        tag = dict(revision=prod.revision, loop=prod.loop, changed=bool(prod.changed), has_proofs=True)
+        body = dict(schema='ab.open-parallel.index.v1', producer=tag, entries=entries)
+        enc = json.dumps(body, ensure_ascii=False, allow_nan=False, sort_keys=True,
+                         separators=(',', ':')).encode('utf8')
+        path = desk/'index.json'
+        path.write_text(json.dumps(dict(body=body, sha256=sha256(enc).hexdigest()), sort_keys=True, indent=1),
+                        encoding='utf8')
+        return path
+
+    def _entry_for(self, root_name, pos, *, cell=None, row_patch=None, parent_valid=True, forks_valid=True):
+        cell = cell or self.cell
+        h = self.of(cell, self.home, root_name)
+        frozen = archive.read(h/'protocol.json.gz')
+        order = archive.read(h/'pilot/order.json.gz')
+        jobs = sheets.jobs(frozen['plan'])
+        j = jobs[pos-1]
+        k = digest(j)
+        sched = archive.read(h/'reference'/j['split']/'schedule.json.gz')
+        art = digest(dict(pool=sched['pool'], job=j, options=sched['settings']))
+        f = h/'reference'/j['split']/'games'/art
+        fp = h/'pilot/replayed-forks'/f'{k}.json.gz'
+        pp = h/'pilot/replayed'/f'{k}.json.gz'
+        binding = dict(study=digest(frozen), code=order['code'])
+        b_sha = sha256(json.dumps(binding, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        inputs = dict(
+            protocol=ledger.describe(h/'protocol.json.gz'), order=ledger.describe(h/'pilot/order.json.gz'),
+            schedule=ledger.describe(h/'reference'/j['split']/'schedule.json.gz'),
+            summary=ledger.describe(f/'summary.json.gz'), recording=ledger.describe(f/'recording.json.gz'),
+            evidence=ledger.describe(f/'evidence.json.gz'),
+            parent_proof=ledger.describe(pp) if pp.is_file() else None,
+            forks_proof=ledger.describe(fp) if fp.is_file() else None,
+            failed=[],
+        )
+        row = dict(position=pos, job=k, split=j['split'], family=j['family'], seed=j['seed'],
+                   opponent=j['opponent'], reverse=j['reverse'], seat=j['seat'], state='played',
+                   failures=[], natural=True, status='win', ending='conquest', seconds=18,
+                   probes=[], sides=dict(subject=dict(target='win'), opponent=dict(target='loss')),
+                   replayed=parent_valid, forks_replayed=forks_valid, rejected_proofs={}, trajectory='0'*64)
+        if row_patch:
+            row.update(row_patch)
+        return dict(study=h.name, binding=b_sha, position=pos, job=k, split=j['split'], artifact=art,
+                    inputs=inputs, row=row, has_trajectory=True, parent_proof_valid=parent_valid,
+                    forks_proof_valid=forks_valid, forks_proof_trusted=forks_valid)
+
+    def test_same_size_and_preserved_mtime_tamper_and_in_process_reuse(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        first = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(first['parallel']['published'], [1, 2])
+        # No persistent index.json is created; each new process reads real original files once and reuses in-process.
+        self.assertFalse((self.desk('p')/'index.json').exists())
+        warm = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(warm['started'], 0)
+        self.assertEqual((warm['parallel']['verification']['checked_cached'],
+                          warm['parallel']['verification']['checked_inspected'],
+                          warm['parallel']['verification']['rows_computed']), (2, 0, 2))
+        self.assertGreaterEqual(warm['parallel']['verification']['rows_cached'], 2)
+        # Flip one byte in evidence.json.gz while preserving exact file size AND original mtime_ns.
+        frozen = archive.read(self.home('p')/'protocol.json.gz')
+        jobs = sheets.jobs(frozen['plan'])
+        settings = archive.read(self.home('p')/'reference/train/schedule.json.gz')['settings']
+        key1 = digest(dict(pool=frozen['pool'], job=jobs[0], options=settings))
+        ev = self.home('p')/'reference/train/games'/key1/'evidence.json.gz'
+        raw = bytearray(ev.read_bytes())
+        st = ev.stat()
+        raw[-1] ^= 0xFF
+        ev.write_bytes(bytes(raw))
+        os.utime(ev, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual((ev.stat().st_size, ev.stat().st_mtime_ns), (st.st_size, st.st_mtime_ns))
+        status = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((status['unverified'], status['verdict'], status['route']['status']), ([1], None, 'blocked'))
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('game 1 of the study is not the frozen one', self.said)
+
+    def test_cache_missing_corrupt_resealed_and_missing_events_never_alter_verdict(self):
+        self.sheets(self.root/'sheets', known=['pressure', 'range-pressure'])
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        self.call('parallel', 'collect', 'p', *args)
+        index_path = self.desk('p')/'index.json'
+        # 1. Cache missing -> normal status from real files.
+        self.assertFalse(index_path.exists())
+        st0 = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((st0['unverified'], st0['verdict']['unproved'], st0['route']['next']), ([], 2, CELLS[0]))
+        # 2. Cache corrupt -> ignored cleanly.
+        index_path.write_bytes(b'{broken')
+        st_corrupt = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((st_corrupt['unverified'], st_corrupt['verdict']['unproved']), ([], 2))
+        # 3. Resealed index.json forging forks_replayed=True, colliding trajectories, and timeout ending -> ALL ignored.
+        self._resealed_index('p', [
+            self._entry_for('p', 1, row_patch={'trajectory': 'c'*64, 'ending': 'timeout', 'natural': False},
+                            forks_valid=True),
+            self._entry_for('p', 2, row_patch={'trajectory': 'c'*64, 'ending': 'timeout', 'natural': False},
+                            forks_valid=True),
+        ])
+        st_forged = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((st_forged['unverified'], st_forged['verdict']['unproved'],
+                          st_forged['verdict']['parents']['repeated'], st_forged['verdict']['parents']['unresolved'],
+                          st_forged['decided'], st_forged['route']['next']),
+                         ([], 2, [], 0, False, CELLS[0]))
+        # 4. Missing events.jsonl alongside valid resealed index.json -> MUST stay blocked and force full re-inspect.
+        (self.desk('p')/'events.jsonl').unlink()
+        st_noev = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((st_noev['unverified'], st_noev['verdict'], st_noev['route']['status']),
+                         ([1, 2], None, 'blocked'))
+        rechecked = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(rechecked['parallel']['verification']['checked_inspected'], 2)
+        self.assertEqual([r['position'] for r in self.events('p', 'checked')], [1, 2])
+        # 5. Recompressed evidence.json.gz with identical JSON + restored mtime -> forces full re-check.
+        frozen = archive.read(self.home('p')/'protocol.json.gz')
+        jobs = sheets.jobs(frozen['plan'])
+        settings = archive.read(self.home('p')/'reference/train/schedule.json.gz')['settings']
+        key1 = digest(dict(pool=frozen['pool'], job=jobs[0], options=settings))
+        ev = self.home('p')/'reference/train/games'/key1/'evidence.json.gz'
+        st_ev = ev.stat()
+        ev.write_bytes(gzip.compress(gzip.decompress(ev.read_bytes()), 1))
+        os.utime(ev, ns=(st_ev.st_atime_ns, st_ev.st_mtime_ns))
+        self.assertEqual(self.call('parallel', 'status', 'p', '--part', self.cell)['unverified'], [1])
+        again = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(again['parallel']['verification']['checked_inspected'], 1)
+        self.assertEqual(len(self.events('p', 'checked')), 3)
+
+    def test_legitimate_proof_changes_and_tampered_proof_with_resealed_cache(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(self.call('parallel', 'status', 'p', '--part', self.cell)['verdict']['unproved'], 2)
+        # Parent proof alone leaves fork proofs unproved.
+        p_rep = self.call('parallel', 'replay', 'p', *args)
+        self.assertEqual((p_rep['splits']['train']['replayed'], p_rep['verdict']['unproved']), (2, 2))
+        # Fork proofs prove both games.
+        f_rep = self.call('parallel', 'replay', 'p', *args, '--branches')
+        self.assertEqual(f_rep['verdict']['unproved'], 0)
+        self.assertEqual(self.call('parallel', 'replay', 'p', *args, '--branches')['started'], 0)
+        # Legitimate gzip recompression of a valid fork proof (different bytes, same canonical JSON) stays valid.
+        proof_path = sorted((self.home('p')/'pilot/replayed-forks').iterdir())[0]
+        proof_path.write_bytes(gzip.compress(gzip.decompress(proof_path.read_bytes()), 1))
+        st_recomp = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((st_recomp['unverified'], st_recomp['verdict']['unproved']), ([], 0))
+        self.assertEqual(self.call('parallel', 'replay', 'p', *args, '--branches')['started'], 0)
+        # Legitimate removal of a fork proof is immediately noticed and regenerated cleanly.
+        proof_path.unlink()
+        self.assertEqual(self.call('parallel', 'status', 'p', '--part', self.cell)['verdict']['unproved'], 1)
+        regen = self.call('parallel', 'replay', 'p', *args, '--branches')
+        self.assertEqual((regen['started'], regen['verdict']['unproved']), (1, 0))
+        # Tamper fork proof (frames+1) with restored mtime AND update/reseal index.json -> MUST refuse.
+        st0 = proof_path.stat()
+        rec = archive.read(proof_path)
+        proof_path.unlink()
+        archive.write(proof_path, dict(rec, frames=rec['frames']+1))
+        os.utime(proof_path, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+        self._resealed_index('p', [self._entry_for('p', 1, forks_valid=True),
+                                   self._entry_for('p', 2, forks_valid=True)])
+        st_bad = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual(st_bad['verdict']['unproved'], 1)
+        self.assertEqual(len(st_bad['verdict']['rejected_proofs']), 1)
+        self.call('parallel', 'replay', 'p', *args, '--branches', code=1)
+        self.assertIn('is no proof of this game', self.said)
+        # Tamper parent proof + reseal index.json -> parent replay MUST refuse too.
+        parent_proof = sorted((self.home('p')/'pilot/replayed').iterdir())[0]
+        prec = archive.read(parent_proof)
+        parent_proof.unlink()
+        archive.write(parent_proof, dict(prec, frames=prec['frames']+1))
+        self._resealed_index('p', [self._entry_for('p', 1, parent_valid=True),
+                                   self._entry_for('p', 2, parent_valid=True)])
+        self.call('parallel', 'replay', 'p', *args, code=1)
+        self.assertIn('is no proof of this game', self.said)
+
+    def test_formal_registration_and_partitions_resist_resealed_cache(self):
+        Case.sheets(self, self.root/'sheets', 1)
+        self.freeze('p')
+        # Plant forged resealed cache on undecided cell -> formal study STILL refused.
+        self.call('parallel', 'collect', 'p', '--part', self.cell, '--upto', 2)
+        self._resealed_index('p', [self._entry_for('p', 1, forks_valid=True),
+                                   self._entry_for('p', 2, forks_valid=True)])
+        self.call('parallel', 'collect', 'p', '--part', 'formal', code=1)
+        self.assertIn('selected no formal study yet', self.said)
+        # Complete genuine diagnosis & freeze formal study.
+        self.call('parallel', 'collect', 'p', '--part', self.cell)
+        self.call('parallel', 'replay', 'p', '--part', self.cell, '--branches')
+        home = Path(self.call('original', 'freeze', 'p', '--part', 'formal')['home'])
+        shutil.copytree(self.root/'p', self.root/'o')
+        # Plant forged resealed cache claiming the diagnostic cell failed (repeated-games) ->
+        # real registration gate reads original evidence directly and succeeds cleanly.
+        self._resealed_index('p', [
+            self._entry_for('p', 1, row_patch={'trajectory': 'e'*64, 'ending': 'timeout', 'natural': False}),
+            self._entry_for('p', 2, row_patch={'trajectory': 'e'*64, 'ending': 'timeout', 'natural': False}),
+        ])
+        world = self.world(cpus=8, helper_min_bytes=0)
+        for split in ('train', 'dev', 'calibration'):
+            self.call('original', 'collect', 'o', '--part', 'formal', '--split', split)
+            done = self.call('parallel', 'collect', 'p', '--part', 'formal', '--split', split,
+                             '--workers', 4, world=world)
+            self.assertTrue(done['splits'][split]['finished'])
+        twin = self.root/'o/training/rl-loop'/home.name
+        self.assertTrue(code.report.compare(archive, home, twin)['identical'])
+        # Original Experiment._dataset full validation passes on every closed partition and task.
+        self.addCleanup(sys.path.__setitem__, slice(None), list(sys.path))
+        with patch.object(sheets, 'FOLDER', self.path.parent), patch.object(engines, 'checkout', lambda *_: None):
+            producer = code.source.Source()
+            part = code.source.Part(producer, home.parent, sheet=self.path, part='formal',
+                                    engine=self.engine, profile=self.root)
+            for split, tasks in (('train', ('value', 'clone', 'q')),
+                                 ('dev', ('value', 'clone', 'q')),
+                                 ('calibration', ('value',))):
+                for task in tasks:
+                    ds = part.run._dataset(split, task)
+                    self.assertEqual((ds['split'], ds['task']), (split, task))
+                self.assertEqual(sorted(p.name for p in (home/'reference'/split/'datasets').iterdir()), sorted(tasks))
+
+    def test_helper_closure_errors_and_replaced_results_publish_nothing(self):
+        self.freeze('o', 'p')
+        part = ['--part', self.cell, '--split', 'train']
+        self.call('original', 'collect', 'o', *part)
+        # Record all 4 train games without closing the partition by collecting 3, then checking closure failures on game 4.
+        self.call('parallel', 'collect', 'p', '--part', self.cell, '--split', 'train', '--upto', 3)
+        self.call('parallel', 'collect', 'p', *part, '--workers', 2, code=1,
+                  world=self.world(cpus=8, helper_min_bytes=0, closure_fails=True))
+        self.assertIn('decreed closure failure', self.said)
+        train_root = self.home('p')/'reference/train'
+        for artifact in ('results.json.gz', 'counts.json.gz', 'datasets'):
+            self.assertFalse((train_root/artifact).exists(), f'{artifact} published on closure crash')
+        self.assertFalse(list((self.desk('p')/'helpers').glob('*')))
+        # Now all 4 games are recorded, partition still unclosed; test every helper closure tamper mode.
+        for mode, msg in (
+                ('summary', 'closure helper summary mismatch'),
+                ('omit', 'omitted assigned positions'),
+                ('empty', 'missing shard fields|untriggered mismatch'),
+                ('symlink', 'invalid or non-ordinary staged shard'),
+                ('shard_row', 'unexpected staged shard path'),
+                ('replace_file', 'artifact digest mismatch'),
+                ('chunk_stats', 'closure helper metadata mismatch')):
+            with self.subTest(mode):
+                self.call('parallel', 'collect', 'p', *part, '--workers', 2, code=1,
+                          world=self.world(cpus=8, helper_min_bytes=0, closure_tamper=mode))
+                self.assertRegex(self.said, msg)
+                for artifact in ('results.json.gz', 'counts.json.gz', 'datasets'):
+                    self.assertFalse((train_root/artifact).exists(), f'{artifact} published on tamper={mode}')
+                self.assertFalse(list((self.desk('p')/'helpers').glob('*')))
+        # Genuine parallel closure then succeeds and matches original byte for byte.
+        done = self.call('parallel', 'collect', 'p', *part, '--workers', 2,
+                         world=self.world(cpus=8, helper_min_bytes=0))
+        self.assertEqual((done['started'], done['splits']['train']['finished'],
+                          done['parallel']['verification']['closure_workers']), (0, True, 2))
+        self.equal('o', 'p')
+
+    def test_helper_inspect_anomalies_and_forged_rows_are_rejected_or_ignored(self):
+        self.sheets(self.root/'sheets', known=['pressure', 'range-pressure'])
+        self.freeze('o')
+        self.call('original', 'collect', 'o', '--part', self.cell, '--upto', 4)
+        for mode, extra, msg in (
+                ('fails', dict(inspect_fails=True), 'decreed inspect failure'),
+                ('omit', dict(inspect_tamper='omit'), 'omitted assigned positions'),
+                ('bad_artifact', dict(inspect_tamper='bad_artifact'), 'files changed during inspection')):
+            with self.subTest(mode):
+                name = f'ins_{mode}'
+                shutil.copytree(self.root/'o', self.root/name)
+                self.call('parallel', 'collect', name, '--part', self.cell, '--upto', 4, '--workers', 2, code=1,
+                          world=self.world(cpus=8, helper_min_bytes=0, **extra))
+                self.assertIn(msg, self.said)
+                self.assertEqual(self.events(name, 'checked'), [])
+                self.assertFalse(list((self.desk(name)/'helpers').glob('*')))
+        # Even if an inspect helper injects forged rows & forks_proof_trusted, coordinator ignores them completely.
+        shutil.copytree(self.root/'o', self.root/'ins_forged')
+        done = self.call('parallel', 'collect', 'ins_forged', '--part', self.cell, '--upto', 4, '--workers', 2,
+                         world=self.world(cpus=8, helper_min_bytes=0, inspect_tamper='forged_row'))
+        self.assertEqual((done['started'], done['verdict']['unproved'],
+                          done['verdict']['parents']['repeated'], done['verdict']['parents']['unresolved']),
+                         (0, 4, [], 0))
+        self.assertGreaterEqual(done['parallel']['verification']['inspect_workers'], 2)
+
+
+@SIM
+class ConcurrencyAndResourceTests(Case):
+    def test_two_and_four_workers_match_original_byte_for_byte_and_report_metrics(self):
+        self.sheets(self.root/'sheets', known=['pressure', 'range-pressure'])
+        self.freeze('o', 'w2', 'w4', 'cold')
+        part = ['--part', self.cell, '--split', 'train']
+        self.call('original', 'collect', 'o', *part)
+        self.call('original', 'replay', 'o', *part, '--branches')
+        slow = {n: 1.5 for n in self.names[:8]}
+        world = self.world(cpus=8, slow=slow, helper_min_bytes=0)
+        c2 = self.call('parallel', 'collect', 'w2', *part, '--workers', 2, world=world)
+        r2 = self.call('parallel', 'replay', 'w2', *part, '--branches', '--workers', 2, world=world)
+        c4 = self.call('parallel', 'collect', 'w4', *part, '--workers', 4, world=world)
+        r4 = self.call('parallel', 'replay', 'w4', *part, '--branches', '--workers', 4, world=world)
+        self.equal('o', 'w2', 'w4')
+        self.assertEqual((c2['parallel']['requested_workers'], c2['parallel']['observed_workers']), (2, 2))
+        self.assertEqual((c4['parallel']['requested_workers'], c4['parallel']['observed_workers']), (4, 4))
+        self.assertEqual((r2['parallel']['observed_workers'], r4['parallel']['observed_workers']), (2, 4))
+        self.assertEqual((c4['parallel']['jobs_started'], c4['parallel']['jobs_completed']), (8, 8))
+        self.assertEqual(c4['parallel']['verification']['closure_workers'], 4)
+        self.assertGreater(c4['parallel']['peak']['disk_left'], 0)
+        self.assertGreater(c4['parallel']['peak']['total_rss'], 0)
+        self.assertGreater(c4['parallel']['simulation_seconds'], 0)
+        self.assertGreater(c4['parallel']['worker_seconds'], 0)
+        self.assertEqual(c4['parallel']['peak']['threads'], 1)
+        self.assertFalse(list((self.desk('w4')/'helpers').glob('*')))
+        # Parallel cold survey of 4 unchecked original games emits checked events in frozen order.
+        self.call('original', 'collect', 'cold', '--part', self.cell, '--upto', 4)
+        cold_world = self.world(cpus=8, helper_min_bytes=0)
+        checked = self.call('parallel', 'collect', 'cold', '--part', self.cell, '--upto', 4, '--workers', 4,
+                            world=cold_world)
+        self.assertEqual(checked['started'], 0)
+        self.assertGreaterEqual(checked['parallel']['verification']['inspect_workers'], 2)
+        self.assertEqual([r['position'] for r in ledger.events(self.desk('cold'))[0] if r['event'] == 'checked'],
+                         [1, 2, 3, 4])
+
+    def test_four_workers_degrades_under_memory_pressure_and_stops_when_unsafe(self):
+        self.freeze('o', 'deg', 'lowmem', 'lowdisk')
+        args = ['--part', self.cell, '--upto', 4]
+        self.call('original', 'collect', 'o', *args)
+        gib = guard.GIB
+        # 5.5 GiB free with worker_gib=2.0, reserve_gib=1.0 -> max 2 workers even when --workers 4 is requested.
+        deg_world = self.world(cpus=8, memory_bytes=int(5.5*gib), slow={n: 1.2 for n in self.names[:4]})
+        deg = self.call('parallel', 'collect', 'deg', *args, '--workers', 4,
+                        '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1', world=deg_world)
+        self.assertEqual((deg['parallel']['requested_workers'], deg['parallel']['degraded'], deg['parallel']['lost']),
+                         (4, True, []))
+        self.assertLessEqual(deg['parallel']['observed_workers'], 2)
+        self.assertGreater(deg['parallel']['degraded_events'], 0)
+        self.equal('o', 'deg')
+        # 2.5 GiB free < 1.0 + 2.0 -> cannot safely run even 1 worker; stops cleanly with 0 starts.
+        lm_world = self.world(cpus=8, memory_bytes=int(2.5*gib))
+        lm = self.call('parallel', 'collect', 'lowmem', *args, '--workers', 4,
+                       '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1', world=lm_world)
+        self.assertEqual((lm['stopped'], lm['started'], lm['parallel']['observed_workers'], lm['parallel']['published']),
+                         ('low-memory', 0, 0, []))
+        self.assertFalse((self.home('lowmem')/'reference').exists())
+        # 100 MiB disk < 5 GiB -> stops cleanly with 0 starts.
+        ld_world = self.world(cpus=8, disk_bytes=100*1024*1024)
+        ld = self.call('parallel', 'collect', 'lowdisk', *args, '--workers', 4,
+                       '--disk-gib', '5.0', world=ld_world)
+        self.assertEqual((ld['stopped'], ld['started'], ld['parallel']['observed_workers'], ld['parallel']['published']),
+                         ('low-disk', 0, 0, []))
+        self.assertFalse((self.home('lowdisk')/'reference').exists())
+
+
+@SIM
+class ScaleTests(unittest.TestCase):
+    def test_832_formal_schedule_state_and_progress_stay_linear_and_fast(self):
+        if engines.kernel() in engines.UNDECLARED:
+            self.skipTest('the sheet names AOE2_sim a4d23fc2')
+        from training.loop import pool
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            profile = root/'profile'
+            profile.mkdir()
+            siege_profile(profile)
+            plan = sheets.formal(SHEET, CELLS[0], sheets.FULL)
+            jobs = sheets.jobs(plan)
+            self.assertEqual(len(jobs), 832)
+            with patch.object(engines, 'checkout', lambda *_: None):
+                producer = code.source.Source(ROOT)
+                study = producer.pilot.reference.build(plan, profile)
+            base = root/'rl-loop'
+            home = base/f'{plan["name"]}-{study.id[:16]}'
+            archive.write(home/'protocol.json.gz', study.frozen)
+            archive.write(home/'pilot/order.json.gz', dict(producer.pilot._order(study.frozen, jobs), code=pool.build_id()))
+            train_jobs = study.reference_jobs('train')
+            p_obj = study.pool()
+            archive.write(home/'reference/train/schedule.json.gz', dict(
+                jobs=train_jobs, pool=p_obj.identity, entries=p_obj.entries, engine=p_obj.engine,
+                settings=dict(book=study.book, rules=study.rules, economy_s=600, period=15,
+                              tasks=('value', 'clone', 'q'), probes=plan['settings']['probes'],
+                              alternatives=plan['settings']['alternatives'], screen_probe=False)))
+            part = code.source.Part.__new__(code.source.Part)
+            part.source, part.base, part.name, part.home = producer, base, 'formal', home
+            part.sheet, part.watch, part.run = None, None, None
+            part.session = code.source.cache.SessionCache()
+            part.frozen, part.order, part.jobs = study.frozen, archive.read(home/'pilot/order.json.gz'), jobs
+            part.keys = [digest(j) for j in jobs]
+            part._binding = dict(study=digest(part.frozen), code=part.order['code'])
+            part._key_to_pos = {k: i for i, k in enumerate(part.keys, 1)}
+            part._split_jobs = {sp: [j for j in jobs if j['split'] == sp] for sp in code.source.SPLITS}
+            part._split_positions = {sp: [i for i, j in enumerate(jobs, 1) if j['split'] == sp] for sp in code.source.SPLITS}
+            part._plans, part._pool, part._schedules, part._schedule_digests, part._folders = {}, None, {}, {}, {}
+            part._verified_scheds = code.source.OrderedDict()
+            part._read_cache = code.source.cache.ReadCache()
+            part._claimed_order = None
+            part._checked_sched_files = code.source.OrderedDict()
+            t0 = time.perf_counter()
+            rec = part.recorded()
+            prog = part.progress()
+            dt = time.perf_counter() - t0
+            self.assertEqual(rec, {})
+            self.assertEqual(sum(v['scheduled'] for v in prog['splits'].values()), 832)
+            self.assertLess(dt, 10.0)
+
+
+@SIM
+class AtomicReadAndGateDedupTests(Route):
+    checkout = EarlierProducerTests.checkout
+
+    def test_atomic_read_cache_prevents_stale_sha_binding_on_small_and_large_files(self):
+        """Reproduces the exact P2 ReadCache race (18 -> 19 mid-read -> restore 18) on small and large files."""
+        self.record(2)
+        game_dir = self.home('o')/self.folder(1)
+        rc = code.source.cache.ReadCache()
+        cache_mod = code.source.cache
+
+        # --- Small file: isolated copy of real recorded summary.json.gz ---
+        work = self.root/'atomic_small'
+        work.mkdir()
+        sum_path = work/'summary.json.gz'
+        shutil.copyfile(game_dir/'summary.json.gz', sum_path)
+        orig_bytes = sum_path.read_bytes()
+        orig_doc = archive.read(sum_path)
+        self.assertEqual(orig_doc['seconds'], 18)
+        alt_path = work/'alt-summary.json.gz'
+        archive.write(alt_path, dict(orig_doc, seconds=19))
+        alt_bytes = alt_path.read_bytes()
+        alt_path.unlink()
+
+        # 1. Exact race: file replaced right after ledger.describe computes old SHA for 18.
+        orig_describe = ledger.describe
+        triggered = [False]
+
+        def swap_after_describe(p):
+            res = orig_describe(p)
+            if not triggered[0] and Path(p) == sum_path:
+                triggered[0] = True
+                sum_path.write_bytes(alt_bytes)
+            return res
+
+        with patch.object(ledger, 'describe', side_effect=swap_after_describe):
+            seen = rc.read(archive.read, sum_path)
+        self.assertIn(seen['seconds'], (18, 19))
+        # Restore exact original bytes (18): BOTH direct archive.read AND ReadCache MUST return 18!
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(archive.read(sum_path)['seconds'], 18)
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+
+        # 2. Mid-parse replacement on standard archive.read (during _parse_sealed_bytes -> post-check detects & retries).
+        rc2 = code.source.cache.ReadCache()
+        orig_parse = cache_mod._parse_sealed_bytes
+        parse_swapped = [False]
+
+        def swap_during_parse(raw, unseal_fn, expected=None):
+            res = orig_parse(raw, unseal_fn, expected)
+            if not parse_swapped[0]:
+                parse_swapped[0] = True
+                sum_path.write_bytes(alt_bytes)
+            return res
+
+        with patch.object(cache_mod, '_parse_sealed_bytes', side_effect=swap_during_parse):
+            retried = rc2.read(archive.read, sum_path)
+        self.assertEqual(retried['seconds'], 19)
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(archive.read(sum_path)['seconds'], 18)
+        self.assertEqual(rc2.read(archive.read, sum_path)['seconds'], 18)
+
+        # 3. Custom wrapped reader swapping 18 -> 19 mid-read: must NOT bind 19 to SHA(18), must retry & verify 19.
+        rc3 = code.source.cache.ReadCache()
+        reader_swapped = [False]
+
+        def wrapped_reader(p, expected=None):
+            if not reader_swapped[0]:
+                reader_swapped[0] = True
+                Path(p).write_bytes(alt_bytes)
+            return archive.read(p, expected)
+
+        got3 = rc3.read(wrapped_reader, sum_path)
+        self.assertEqual(got3['seconds'], 19)
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(rc3.read(wrapped_reader, sum_path)['seconds'], 18)
+
+        # 4. Continuous concurrent replacement beyond retries must fail closed.
+        rc4 = code.source.cache.ReadCache()
+        flip = [0]
+
+        def always_swap(p, expected=None):
+            flip[0] += 1
+            Path(p).write_bytes(alt_bytes if flip[0] % 2 else orig_bytes)
+            return archive.read(p, expected)
+
+        with self.assertRaisesRegex(ValueError, 'changed concurrently'):
+            rc4.read(always_swap, sum_path)
+        sum_path.write_bytes(orig_bytes)
+
+        # 5. Stale caller-supplied desc/stamp hints are never trusted; normal updates, recompression & same-size mtime work.
+        stale_desc = ledger.describe(sum_path)
+        stale_stamp = cache_mod.stat_stamp(sum_path)
+        sum_path.write_bytes(alt_bytes)
+        self.assertEqual(rc.read(archive.read, sum_path, desc=stale_desc, stamp=stale_stamp)['seconds'], 19)
+        # Recompress with different gzip level and restored mtime.
+        st_alt = sum_path.stat()
+        sum_path.write_bytes(gzip.compress(gzip.decompress(alt_bytes), compresslevel=1))
+        os.utime(sum_path, ns=(st_alt.st_atime_ns, st_alt.st_mtime_ns))
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 19)
+        # Same-size preserved-mtime valid replacement (recompressed to identical size or exact byte-length sealed value).
+        # Also verify 1-byte same-size preserved-mtime tamper is rejected immediately!
+        sum_path.write_bytes(orig_bytes)
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+        st0 = sum_path.stat()
+        corrupt = bytearray(orig_bytes)
+        corrupt[-1] ^= 0xFF
+        sum_path.write_bytes(bytes(corrupt))
+        os.utime(sum_path, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+        with self.assertRaises((OSError, EOFError, ValueError, zlib.error)):
+            rc.read(archive.read, sum_path)
+        # Restore & verify expected digest mismatch on hit AND miss, plus put() poisoning refusal.
+        sum_path.write_bytes(orig_bytes)
+        good_sha = digest(orig_doc)
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+        self.assertEqual(rc.read(archive.read, sum_path, expected=good_sha)['seconds'], 18)
+        with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+            rc.read(archive.read, sum_path, expected='0'*64)
+        with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+            rc.put(sum_path, dict(orig_doc, seconds=99))
+        self.assertEqual(rc.read(archive.read, sum_path)['seconds'], 18)
+
+        # --- Large files: evidence.json.gz AND recording.json.gz ---
+        for fname in ('evidence.json.gz', 'recording.json.gz'):
+            with self.subTest(large=fname):
+                lrc = code.source.cache.ReadCache()
+                lpath = work/fname
+                shutil.copyfile(game_dir/fname, lpath)
+                l_orig_bytes = lpath.read_bytes()
+                l_orig_doc = archive.read(lpath)
+                l_orig_sha = digest(l_orig_doc)
+                l_alt_tmp = work/('alt-' + fname)
+                l_alt_doc = dict(l_orig_doc, _marker='v2')
+                archive.write(l_alt_tmp, l_alt_doc)
+                l_alt_bytes = l_alt_tmp.read_bytes()
+                l_alt_tmp.unlink()
+
+                # Mid-parse swap on large file -> retries and binds strictly to new SHA.
+                l_swapped = [False]
+
+                def swap_large(raw, unseal_fn, expected=None):
+                    res = orig_parse(raw, unseal_fn, expected)
+                    if not l_swapped[0]:
+                        l_swapped[0] = True
+                        lpath.write_bytes(l_alt_bytes)
+                    return res
+
+                with patch.object(cache_mod, '_parse_sealed_bytes', side_effect=swap_large):
+                    got_l = lrc.read(archive.read, lpath)
+                self.assertEqual(got_l.get('_marker'), 'v2')
+                lpath.write_bytes(l_orig_bytes)
+                self.assertNotIn('_marker', lrc.read(archive.read, lpath))
+                # Cache hit validates expected digest and refuses mismatch.
+                self.assertNotIn('_marker', lrc.read(archive.read, lpath, expected=l_orig_sha))
+                with self.assertRaisesRegex(ValueError, 'artifact digest mismatch'):
+                    lrc.read(archive.read, lpath, expected='0'*64)
+                # Gzip recompression with preserved mtime -> re-verifies cleanly.
+                st_l = lpath.stat()
+                lpath.write_bytes(gzip.compress(gzip.decompress(l_orig_bytes), compresslevel=1))
+                os.utime(lpath, ns=(st_l.st_atime_ns, st_l.st_mtime_ns))
+                self.assertEqual(digest(lrc.read(archive.read, lpath, expected=l_orig_sha)), l_orig_sha)
+                # Same-size preserved-mtime 1-byte tamper -> rejected immediately.
+                lpath.write_bytes(l_orig_bytes)
+                self.assertEqual(digest(lrc.read(archive.read, lpath)), l_orig_sha)
+                st_l0 = lpath.stat()
+                l_bad = bytearray(l_orig_bytes)
+                l_bad[-1] ^= 0xFF
+                lpath.write_bytes(bytes(l_bad))
+                os.utime(lpath, ns=(st_l0.st_atime_ns, st_l0.st_mtime_ns))
+                with self.assertRaises((OSError, EOFError, ValueError, zlib.error)):
+                    lrc.read(archive.read, lpath)
+
+    def test_watch_rechecks_immediately_on_same_process_proof_and_input_changes(self):
+        """Both native loop_open_study.Watch and open_parallel-patched Watch (current & 52e5426e) re-verify on proof edits."""
+        # 1. Current producer: test BOTH unpatched native Watch AND open_parallel-patched Watch.
+        self.freeze('cur')
+        args = ['--part', self.cell, '--upto', 2]
+        self.call('parallel', 'collect', 'cur', *args)
+        self.call('parallel', 'replay', 'cur', *args)
+        self.call('parallel', 'replay', 'cur', *args, '--branches')
+        home = self.home('cur')
+        pf = sorted((home/'pilot/replayed-forks').iterdir())[0]
+        parent_pf = home/'pilot/replayed'/pf.name
+        kept_proof = pf.read_bytes()
+        parent_bytes = parent_pf.read_bytes()
+
+        probe_cur = r'''
+import gzip, json, os, sys
+from pathlib import Path
+from unittest.mock import patch
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, sheet_path, home_str, cell, pf_str, parent_pf_str = sys.argv[1:7]
+root, home, pf, parent_pf = Path(root), Path(home_str), Path(pf_str), Path(parent_pf_str)
+kept_proof, parent_bytes = pf.read_bytes(), parent_pf.read_bytes()
+
+from training.loop import archive
+from training.open_data import sheet as sheets
+
+def check_watch(w, label):
+    v0 = w.verdict()
+    assert v0['unproved'] == 0 and not v0['rejected_proofs'], (label, 'initial', v0)
+    # 1. Legitimate removal of fork proof in same process -> MUST report unproved == 1!
+    pf.unlink()
+    v_removed = w.verdict()
+    assert v_removed['unproved'] == 1, (label, 'removed', v_removed)
+    # 2. Legitimate re-addition -> immediately unproved == 0!
+    pf.write_bytes(kept_proof)
+    v_restored = w.verdict()
+    assert v_restored['unproved'] == 0, (label, 'restored', v_restored)
+    # 3. Legitimate gzip recompression with restored mtime -> stays valid!
+    st = pf.stat()
+    pf.write_bytes(gzip.compress(gzip.decompress(kept_proof), compresslevel=1))
+    os.utime(pf, ns=(st.st_atime_ns, st.st_mtime_ns))
+    v_recomp = w.verdict()
+    assert v_recomp['unproved'] == 0 and not v_recomp['rejected_proofs'], (label, 'recomp', v_recomp)
+    # 4. Parent proof substituted as fork proof with restored mtime -> MUST be rejected!
+    st2 = pf.stat()
+    pf.write_bytes(parent_bytes)
+    os.utime(pf, ns=(st2.st_atime_ns, st2.st_mtime_ns))
+    v_wrong = w.verdict()
+    assert v_wrong['unproved'] == 1 and len(v_wrong['rejected_proofs']) == 1, (label, 'wrong', v_wrong)
+    # 5. Tampered fork proof (frames+1) with restored mtime -> MUST be rejected!
+    rec = json.loads(gzip.decompress(kept_proof))['body']
+    pf.unlink()
+    archive.write(pf, dict(rec, frames=rec['frames']+1))
+    os.utime(pf, ns=(st2.st_atime_ns, st2.st_mtime_ns))
+    v_tampered = w.verdict()
+    assert v_tampered['unproved'] == 1 and len(v_tampered['rejected_proofs']) == 1, (label, 'tampered', v_tampered)
+    # Restore valid proof.
+    pf.write_bytes(kept_proof)
+    assert w.verdict()['unproved'] == 0, (label, 'final')
+
+sheet = sheets.load(sheet_path)
+# Native unpatched tools/loop_open_study.py Watch
+spec = spec_from_file_location('native_los', root/'tools/loop_open_study.py')
+native = module_from_spec(spec)
+spec.loader.exec_module(native)
+check_watch(native.Watch(sheet, cell, home), 'native-current')
+
+# open_parallel-patched Watch
+spec2 = spec_from_file_location('loop_open_parallel', root/'tools/loop_open_parallel.py')
+cli2 = module_from_spec(spec2)
+spec2.loader.exec_module(cli2)
+pkg = cli2.package()
+with patch.object(sheets, 'FOLDER', Path(sheet_path).parent):
+    prod = pkg.source.Source(root)
+    part = pkg.source.Part(prod, home.parent, sheet=sheet_path, part=cell)
+    check_watch(part.watch, 'open-parallel-current')
+print('OK_CUR')
+'''
+        r1 = subprocess.run(
+            [sys.executable, '-B', '-c', probe_cur, str(ROOT), str(self.path), str(home), self.cell, str(pf), str(parent_pf)],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r1.returncode, 0, r1.stderr[-2000:])
+        self.assertIn('OK_CUR', r1.stdout)
+
+        # 2. Old frozen producer 52e5426e: open_parallel-patched Watch MUST also immediately detect proof removal & restore.
+        old, git, env = self.checkout()
+        self.freeze('old_w')
+        self.call('parallel', 'collect', 'old_w', *args)
+        self.call('parallel', 'replay', 'old_w', *args)
+        self.call('parallel', 'replay', 'old_w', *args, '--branches')
+        old_home = self.home('old_w')
+        old_pf = sorted((old_home/'pilot/replayed-forks').iterdir())[0]
+        old_parent = old_home/'pilot/replayed'/old_pf.name
+
+        probe_old = r'''
+import gzip, os, sys
+from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, old_root, sheet_path, home_str, cell, pf_str, parent_str = sys.argv[1:8]
+root, old_root, home, pf, parent_pf = Path(root), Path(old_root), Path(home_str), Path(pf_str), Path(parent_str)
+kept_proof, parent_bytes = pf.read_bytes(), parent_pf.read_bytes()
+
+spec = spec_from_file_location('loop_open_parallel', root/'tools/loop_open_parallel.py')
+cli = module_from_spec(spec)
+spec.loader.exec_module(cli)
+pkg = cli.package()
+
+prod = pkg.source.Source(old_root)
+prod.sheets.FOLDER = Path(sheet_path).parent
+part = pkg.source.Part(prod, home.parent, sheet=sheet_path, part=cell)
+w = part.watch
+assert w.verdict()['unproved'] == 0
+# Remove proof in same process -> same Watch instance MUST report unproved == 1!
+pf.unlink()
+assert w.verdict()['unproved'] == 1
+# Re-add proof -> immediately unproved == 0!
+pf.write_bytes(kept_proof)
+assert w.verdict()['unproved'] == 0
+# Substitute parent proof into replayed-forks/ -> Part.trusted / Part.proved MUST reject!
+pos = part.keys.index(pf.name.removesuffix('.json.gz')) + 1
+st = pf.stat()
+pf.write_bytes(parent_bytes)
+os.utime(pf, ns=(st.st_atime_ns, st.st_mtime_ns))
+try:
+    part.trusted(pos)
+    raise AssertionError('parent proof as fork proof should fail')
+except ValueError as e:
+    assert 'is no proof of this game' in str(e), str(e)
+pf.write_bytes(kept_proof)
+part.trusted(pos)
+assert w.verdict()['unproved'] == 0
+print('OK_OLD')
+'''
+        r2 = subprocess.run(
+            [sys.executable, '-B', '-c', probe_old, str(ROOT), str(old), str(self.path), str(old_home),
+             self.cell, str(old_pf), str(old_parent)],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r2.returncode, 0, r2.stderr[-2000:])
+        self.assertIn('OK_OLD', r2.stdout)
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
+    def test_formal_worker_and_gate_dedup_with_52e5426e_and_current_producers(self):
+        """Same-input controlled count & timing check: eliminates duplicate gate diagnosis while preserving strict checks."""
+        old, git, env = self.checkout()
+        Case.sheets(self, self.root/'sheets', 1)
+        # Collect & fork-replay the 1 diagnostic cell using FROZEN old producer 52e5426e!
+        self.freeze('d52e')
+        self.call('original', 'collect', 'd52e', '--part', self.cell)
+        self.call('original', 'replay', 'd52e', '--part', self.cell, '--branches')
+        shutil.copytree(self.root/'d52e', self.root/'f_cur')
+        shutil.copytree(self.root/'d52e', self.root/'f_52e')
+        # Freeze formal study on f_52e with 52e5426e producer; freeze formal study on f_cur with CURRENT producer.
+        self.call('original', 'freeze', 'f_52e', '--part', 'formal')
+        self.producer = None
+        formal_info = self.call('original', 'freeze', 'f_cur', '--part', 'formal')
+        formal_home = Path(formal_info['home'])
+
+        # 1. Controlled instrumentation on f_cur (current formal + 52e5426e cell) AND f_52e (52e5426e formal):
+        probe = r'''
+import gzip, json, os, sys, time
+from collections import Counter
+from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, prod_root, sim, sheet_path, data_root, profile, mode = sys.argv[1:8]
+gz = Counter()
+orig_init = gzip.GzipFile.__init__
+def spy_init(self, filename=None, mode=None, compresslevel=9, fileobj=None, mtime=None):
+    if (mode or 'rb').startswith('r'):
+        gz['decompress'] += 1
+    return orig_init(self, filename=filename, mode=mode, compresslevel=compresslevel, fileobj=fileobj, mtime=mtime)
+gzip.GzipFile.__init__ = spy_init
+
+spec = spec_from_file_location('loop_open_parallel', Path(root)/'tools/loop_open_parallel.py')
+cli = module_from_spec(spec)
+spec.loader.exec_module(cli)
+pkg = cli.package()
+
+counts = Counter()
+prod = pkg.source.Source(Path(prod_root))
+prod.sheets.FOLDER = Path(sheet_path).parent
+import training.loop.engines as eng
+eng.checkout = lambda *_: None
+
+def spy_mod(prefix, mod):
+    for fn in ('diagnosis', '_diagnose', 'decided', '_step', 'diagnosed', 'verdicts', 'registered', '_check_registered'):
+        if hasattr(mod, fn):
+            orig = getattr(mod, fn)
+            def wrap(o=orig, k=f'{prefix}.{fn}'):
+                def inner(*a, **kw):
+                    counts[k] += 1
+                    return o(*a, **kw)
+                return inner
+            setattr(mod, fn, wrap())
+    if hasattr(mod, 'Watch'):
+        o_rows = mod.Watch.rows
+        def w_rows(self, o=o_rows):
+            counts[f'{prefix}.Watch.rows'] += 1
+            return o(self)
+        mod.Watch.rows = w_rows
+
+spy_mod('src', prod.tool)
+if prod.gate is not None:
+    gt = prod.gate._tool()
+    spy_mod('gate', gt)
+    o_per = prod.gate.permit
+    def w_per(*a, **kw):
+        counts['gate.permit'] += 1
+        return o_per(*a, **kw)
+    prod.gate.permit = w_per
+
+base = prod.base(Path(data_root))
+if mode == 'worker_cur':
+    t0 = time.perf_counter()
+    part = pkg.source.Part(prod, base, sheet=sheet_path, part='formal', engine=sim, profile=profile, for_worker=True)
+    gz_init = gz['decompress']
+    gz.clear()
+    part.claim()
+    dt = time.perf_counter() - t0
+    gate_watch_patched = prod.gate._tool().Watch in prod._watch_patched
+    print(json.dumps(dict(counts=dict(counts), gz_init=gz_init, gz_claim=gz['decompress'],
+                          seconds=round(dt, 4), gate_watch_patched=gate_watch_patched)))
+elif mode == 'cold_gate':
+    sheet = prod.sheets.load(sheet_path)
+    step = prod.tool.decided(sheet, base)
+    plan, home = prod.tool._formal(sheet, base, step)
+    run = prod.pilot.reference.prepare(home, 'train', plan=plan, engine=sim, profile=profile)
+    # Clear gate cache and measure a cold gate.permit + warm gate.permit + tamper refusals!
+    prod.gate._KEPT.clear()
+    counts.clear()
+    gz.clear()
+    t0 = time.perf_counter()
+    run._permit('reference')
+    dt_cold = time.perf_counter() - t0
+    cold_counts, cold_gz = dict(counts), gz['decompress']
+    counts.clear()
+    gz.clear()
+    t1 = time.perf_counter()
+    run._permit('reference')
+    dt_warm = time.perf_counter() - t1
+    warm_gz = gz['decompress']
+    # Verify mutating decided() return value never poisons gate._KEPT.
+    step_copy = prod.gate._tool().decided(sheet, base)
+    step_copy['status'] = 'stopped'
+    run._permit('reference')
+    # Verify proof removal in diagnostic cell immediately blocks gate.permit!
+    cell_dir = next(base.glob(sheet['matrix']['cells'][0]['name']+'-*'))
+    pf = sorted((cell_dir/'pilot/replayed-forks').iterdir())[0]
+    kept_pf = pf.read_bytes()
+    pf.unlink()
+    blocked_unlink = False
+    try:
+        run._permit('reference')
+    except ValueError as e:
+        blocked_unlink = 'selects another formal study, or none' in str(e)
+    pf.write_bytes(kept_pf)
+    run._permit('reference')
+    # Verify same-size + preserved-mtime 1-byte tamper in diagnostic cell evidence immediately blocks!
+    ev = next(cell_dir.glob('reference/train/games/*/evidence.json.gz'))
+    kept_ev, st_ev = ev.read_bytes(), ev.stat()
+    bad_ev = bytearray(kept_ev)
+    bad_ev[-1] ^= 0xFF
+    ev.write_bytes(bytes(bad_ev))
+    os.utime(ev, ns=(st_ev.st_atime_ns, st_ev.st_mtime_ns))
+    blocked_ev = False
+    try:
+        run._permit('reference')
+    except Exception:
+        blocked_ev = True
+    ev.write_bytes(kept_ev)
+    run._permit('reference')
+    print(json.dumps(dict(cold_counts=cold_counts, cold_gz=cold_gz, warm_gz=warm_gz,
+                          dt_cold=round(dt_cold, 4), dt_warm=round(dt_warm, 4),
+                          blocked_unlink=blocked_unlink, blocked_ev=blocked_ev)))
+elif mode == 'worker_52e':
+    t0 = time.perf_counter()
+    part = pkg.source.Part(prod, base, sheet=sheet_path, part='formal', engine=sim, profile=profile, for_worker=True)
+    part.claim()
+    dt = time.perf_counter() - t0
+    print(json.dumps(dict(counts=dict(counts), gz=gz['decompress'], seconds=round(dt, 4))))
+'''
+        p_cur = subprocess.run(
+            [sys.executable, '-B', '-c', probe, str(ROOT), str(ROOT), self.engine, str(self.path),
+             str(self.root/'f_cur'), str(self.root), 'worker_cur'],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p_cur.returncode, 0, p_cur.stderr[-2000:])
+        res_cur = json.loads(p_cur.stdout.splitlines()[-1])
+        self.assertFalse(res_cur['gate_watch_patched'])
+        self.assertEqual(res_cur['counts'].get('src._diagnose'), 1)
+        self.assertEqual(res_cur['counts'].get('gate._diagnose', 0), 0)
+        self.assertEqual(res_cur['counts'].get('src.diagnosed', 0), 0)
+        self.assertEqual(res_cur['counts'].get('gate.diagnosed', 0), 0)
+        self.assertEqual(res_cur['counts'].get('gate.Watch.rows', 0), 0)
+        self.assertEqual(res_cur['counts'].get('src._check_registered'), 1)
+        self.assertEqual(res_cur['counts'].get('gate._check_registered', 0), 0)
+        self.assertEqual(res_cur['counts'].get('gate.permit'), 1)
+        self.assertLessEqual(res_cur['gz_claim'], 2)
+
+        p_gate = subprocess.run(
+            [sys.executable, '-B', '-c', probe, str(ROOT), str(ROOT), self.engine, str(self.path),
+             str(self.root/'f_cur'), str(self.root), 'cold_gate'],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p_gate.returncode, 0, p_gate.stderr[-2000:])
+        res_gate = json.loads(p_gate.stdout.splitlines()[-1])
+        self.assertEqual(res_gate['cold_counts'].get('gate._diagnose'), 1)
+        self.assertEqual(res_gate['cold_counts'].get('gate.diagnosed', 0), 0)
+        self.assertEqual(res_gate['cold_counts'].get('gate.Watch.rows'), 1)
+        self.assertEqual(res_gate['warm_gz'], 0)
+        self.assertTrue(res_gate['blocked_unlink'])
+        self.assertTrue(res_gate['blocked_ev'])
+
+        p_52e = subprocess.run(
+            [sys.executable, '-B', '-c', probe, str(ROOT), str(old), self.engine, str(self.path),
+             str(self.root/'f_52e'), str(self.root), 'worker_52e'],
+            env=self.env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(p_52e.returncode, 0, p_52e.stderr[-2000:])
+        res_52e = json.loads(p_52e.stdout.splitlines()[-1])
+        self.assertEqual(res_52e['counts'].get('src._step'), 1)
+        self.assertEqual(res_52e['counts'].get('src.verdicts'), 1)
+
+        # 2. End-to-end formal collection parity with 52e5426e diagnostic cell (checked by 52e5426e first).
+        shutil.copytree(self.root/'f_cur', self.root/'f_orig')
+        self.producer = str(old)
+        # Survey & record checked events for the 52e5426e cell (stops at allow() since cell is already decided).
+        self.call('parallel', 'collect', 'f_cur', '--part', self.cell, code=1)
+        self.producer = None
+        self.call('original', 'collect', 'f_orig', '--part', 'formal', '--upto', 2)
+        done = self.call('parallel', 'collect', 'f_cur', '--part', 'formal', '--upto', 2)
+        self.assertEqual(done['parallel']['published'], [1, 2])
+        twin = self.root/'f_orig/training/rl-loop'/formal_home.name
+        self.assertTrue(code.report.compare(archive, formal_home, twin)['identical'])
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
 
 
 if __name__ == '__main__':
