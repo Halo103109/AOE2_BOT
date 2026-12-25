@@ -186,6 +186,19 @@ class CensusTests(unittest.TestCase):
             self.assertEqual(intake.census_conflicts(5, rules, census), [])
             self.assertEqual(release.census_problems(census), problems)
 
+    def test_gaia_only_has_what_its_own_slots_hold(self):
+        units = [self.unit(uid) for uid in range(3)]
+        rules = dict(units={"0": {}, "1": {}}, civs={"1": {}})
+        for gaia, conflicts in ((units[:2], ["census_object_outside_its_slots"]), (units, [])):
+            doc = release.census(Obj(civs=[Obj(units=gaia), Obj(units=units)]), 5, [1])
+            row = doc["objects"]["2"]
+            self.assertEqual((row["civs"], row["gaia_sites"], row["variants"]), ([1], [], {}))
+            self.assertEqual(intake.census_conflicts(5, rules, doc), [])
+            for fields in (dict(gaia_sites=[0]), dict(variants={"hp": [[5, [1]], [6, [0]]]})):
+                with self.subTest(slots=len(gaia), fields=fields):
+                    changed = dict(doc, objects={**doc["objects"], "2": dict(row, **fields)})
+                    self.assertEqual(intake.census_conflicts(5, rules, changed), conflicts)
+
     def test_an_incomplete_census_is_recognized(self):
         good = stub.census(stub.cache()[0])
         self.assertEqual(release.census_problems(good), [])

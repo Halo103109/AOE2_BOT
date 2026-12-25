@@ -40,6 +40,22 @@ def unequal(files):
     row.update(civ_sites={}, variants={})
 
 
+def beyond_gaia(**fields):
+    """Civilization 1 has one slot more than all others, Gaia included. Only it has the object there."""
+    def change(f):
+        census = f["census.json"]
+        uid, scope = max(map(int, census["objects"])) + 1, census["scope"]
+        census["objects"][str(uid)] = dict(deepcopy(census["objects"]["4007"]), id=uid, civs=[1], **fields)
+        scope["slots"]["1"] = uid + 1
+        scope["populated"] += 1
+    return change
+
+
+# What only Gaia can have written into a row.
+GAIA = (dict(gaia_sites=[12]), dict(variants={"hp": [[10, [1]], [11, [0]]]}),
+        dict(variants={"hp": [[10, [1]], [11, [0]]], "los": [[4, [0, 1]]]}, gaia_sites=[12]))
+
+
 def of_reading(**fields):
     return lambda f: f["intake.json"]["dat"].update(fields)
 
@@ -90,6 +106,7 @@ CONTRADICTIONS = (
     ("census_scope_differs", lambda f: f["census.json"]["scope"]["slots"].pop("2")),
     ("census_scope_differs", of_scope(other_civs=[1])),
     ("census_object_outside_its_slots", lambda f: f["census.json"]["scope"]["slots"].update({"1": 5})),
+    *(("census_object_outside_its_slots", beyond_gaia(**fields)) for fields in GAIA),
 )
 
 
@@ -280,6 +297,13 @@ class BindingTests(SourceCase):
                 ("the registered limits", largest, []),
                 ("twelve pointers in 56 bytes", pointers(Graphic=5, Unit=7), []),
                 ("unequal civilizations", unequal, ["civilization_slots_differ"]),
+                ("an object beyond the slots of Gaia", beyond_gaia(), ["civilization_slots_differ"]),
+                ("its own sites and values there", beyond_gaia(
+                    start_civs=[1], sites=[12], civ_sites={"1": [12]}, variants={"hp": [[10, [1]]]}),
+                 ["civilization_slots_differ"]),
+                *((f"Gaia inside its slots {n}", of_object("4007", **fields), []) for n, fields in enumerate(GAIA)),
+                ("an object of Gaia alone", of_object("4007", civs=[], gaia_sites=[12]), []),
+                ("a site of Gaia that no slot list reaches", of_object("4007", gaia_sites=[99999]), []),
                 ("a link to an empty slot", of_object("4006", links={"dead": 9999}), [])):
             with self.subTest(name):
                 self.assertEqual(self.standing(change, seal=True), ("strict", []))
@@ -333,6 +357,7 @@ class BindingTests(SourceCase):
                 return release.standing(188329, found, dict(pinned=True, official=True))
         self.assertEqual(standing(), ("pinned", []))
         self.assertEqual(standing(unequal), ("pinned", []))
+        self.assertEqual(standing(beyond_gaia()), ("pinned", []))
         for reason, change in (
                 ("not_the_pinned_audit", lambda f: f["audit.json"].update(rules_sha256="0")),
                 ("another_build", lambda f: f["census.json"].update(build=stub.BUILD)),
@@ -340,6 +365,7 @@ class BindingTests(SourceCase):
                 ("census_misses_converted_objects", lambda f: f["census.json"]["objects"].pop("74")),
                 ("object_census_truncated", of_scope(populated=1)),
                 ("census_object_differs", of_object("74", id=75)),
+                *(("census_object_outside_its_slots", beyond_gaia(**fields)) for fields in GAIA),
                 ("unreadable: KeyError: 'census.json'", lambda f: f.pop("census.json"))):
             with self.subTest(reason):
                 status, reasons = standing(change)

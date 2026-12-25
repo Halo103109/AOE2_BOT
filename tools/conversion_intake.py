@@ -117,10 +117,22 @@ def _scope_conflicts(rules, civs, rows, scope):
     if (not all(_count(uid, 0, size - 1) for uid in (*listed, *empty)) or empty != sorted(set(empty) - listed)
             or len(listed) + len(empty) != size or not same(scope["populated"], len(listed))):
         found.append("object_census_truncated")
-    if (any(int(key) >= slots[str(c)] for key, row in rows.items() for c in row["civs"] or [0])
+    if (any(int(key) >= slots[str(c)] for key, row in rows.items() for c in _holders(row))
             or any(int(key) >= slots["0"] for key in rules["units"])):       # the rules were read from Gaia
         found.append("census_object_outside_its_slots")
     return found
+
+
+def _holders(row):
+    """Every slot list that has the object, as far as the row itself shows it.
+
+    Gaia is not among ``civs``. It has the object if it states production sites for it, if it is a
+    user of any compared value, or if no civilization has the object. The IDs of the sites are
+    references to other objects, so they say nothing about the slot of this one.
+    """
+    gaia = row.get("gaia_sites") or any(
+        0 in users for values in row.get("variants", {}).values() for _, users in values)
+    return [*row["civs"], 0] if gaia or not row["civs"] else row["civs"]
 
 
 def _placed(key, row, civs):
