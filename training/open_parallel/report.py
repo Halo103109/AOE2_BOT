@@ -12,22 +12,26 @@ def status(part):
     desk = ledger.Desk(part.base, part.home)
     rows, torn = ledger.events(desk.folder)
     last = {r['attempt']: r for r in rows if r['event'] in ('lost', 'refused', 'superseded', 'outside')}
-    decided, attempts = part.finished(), []
+    broken, attempts = part.broken(), []
+    decided = None if broken else part.finished()       # its missing files cannot be judged
     for a in desk.attempts():
         note = last.get(a.folder.name, {})
         if a.result is None:
             state = 'running' if guard.held(a.task['claim']) else 'lost'
-        elif a.installed(part.home):
+        elif a.installed(part.home) and not (a.task['kind'] == source.GAME and a.task['position'] in broken):
             state = 'published'
+        elif not a.whole():
+            state, note = 'refused', dict(dict(reason='the result does not name the files of its job'), **note)
         elif note.get('event') in ('refused', 'superseded'):
             state = note['event']
         else:
             state = 'outside' if decided and a.task['kind'] == source.GAME else 'waiting'
         attempts.append(dict(attempt=a.folder.name, kind=a.task['kind'], position=a.task['position'], job=a.task['job'],
                              state=state, **{k: note[k] for k in ('why', 'reason', 'exit', 'ending') if k in note},
-                             **({'files': a.result['files']} if state in ('outside', 'waiting') else {})))
+                             **({'files': a.files} if state in ('outside', 'waiting') else {})))
     return dict(status='read-only', home=str(part.home), staging=str(desk.folder), **part.binding(),
-                coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided, verdict=part.verdict(),
+                coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided,
+                verdict=None if broken else part.verdict(), incomplete=broken,
                 counts=dict(Counter(a['state'] for a in attempts)), attempts=attempts, torn_events=torn,
                 calls=[{k: v for k, v in r.items() if k != 'event'} for r in rows if r['event'] == 'end'])
 

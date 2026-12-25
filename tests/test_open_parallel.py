@@ -159,9 +159,10 @@ class Case(unittest.TestCase):
         siege_profile(self.root)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')} | dict(CACHE, PYTHONPATH=self.engine)
 
-    def sheets(self, folder, cells=2):
+    def sheets(self, folder, cells=2, known=None):
         folder.mkdir(exist_ok=True)
         sheet = small(cells)
+        sheet['common']['known'] = known or sheet['common']['known']
         self.path, self.cell = folder/'open-study-unit.json', sheet['matrix']['cells'][0]['name']
         self.path.write_text(json.dumps(sheet), encoding='utf8')
         jobs = sheets.jobs(sheets.cell(sheet, self.cell))
@@ -215,6 +216,198 @@ class Case(unittest.TestCase):
         self.call('original', 'freeze', roots[0])
         for r in roots[1:]:
             shutil.copytree(self.root/roots[0], self.root/r)
+
+
+class Recorded(Case):
+    """Real recordings of the original command, handed to the coordinator as finished attempts of workers.
+
+    Two opponents, so the frozen order is pressure, its mirror, range-pressure, its mirror. Game 3 has the
+    opening, seat and mirror of game 1 and another controller.
+    """
+    def record(self, count, *roots):
+        self.sheets(self.root/'sheets', known=['pressure', 'range-pressure'])
+        self.freeze('o', *roots)
+        self.call('original', 'collect', 'o', '--part', self.cell, '--upto', count)
+        home = self.home('o')
+        self.frozen, self.order = (archive.read(home/n) for n in code.source.COPIES)
+        self.jobs = sheets.jobs(self.frozen['plan'])
+        self.assertEqual([(j['opponent'], j['reverse']) for j in self.jobs[:4]],
+                         [(n, m) for n in ('pressure', 'range-pressure') for m in (False, True)])
+        self.settings = archive.read(home/'reference/train/schedule.json.gz')['settings']
+
+    def folder(self, position):
+        job = self.jobs[position-1]
+        key = digest(dict(pool=self.frozen['pool'], job=job, options=self.settings))
+        return Path('reference')/job['split']/'games'/key
+
+    def put(self, home, position, game=None, **changes):
+        """The recorded game under the name of this position. Another game only gets the outer names changed."""
+        old, new = self.home('o')/self.folder(game or position), home/self.folder(position)
+        shutil.copytree(old, new)
+        if game or changes:
+            summary = archive.read(new/'summary.json.gz')
+            (new/'summary.json.gz').unlink()
+            archive.write(new/'summary.json.gz', dict(summary, job=self.jobs[position-1], artifact=new.name, **changes))
+        return new
+
+    def stage(self, folder, position, game=None, **changes):
+        for name in (*code.source.COPIES, 'reference/train/schedule.json.gz'):
+            (folder/name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.home('o')/name, folder/name)
+        return self.put(folder, position, game, **changes)
+
+    def report(self, stage):
+        names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
+        return {n: ledger.describe(stage/n) for n in names if n not in code.source.COPIES}
+
+    def attempt(self, root, position, game=None, omit=None, n=1):
+        """What a worker leaves behind. omit takes one file out of its result, not out of its folder."""
+        key = digest(self.jobs[position-1])
+        folder = self.desk(root)/'attempts'/f'game-{position:04}-{key[:16]}-{n}'
+        self.stage(folder/'study', position, game)
+        files = {k: v for k, v in self.report(folder/'study').items() if not omit or not k.endswith(omit)}
+        ledger.dump(folder/'task.json', dict(
+            kind='game', position=position, job=key, claim=str(self.desk(root)/'claims'/f'game-{key}.lock'),
+            binding=dict(study=digest(self.frozen), code=self.order['code'])))
+        ledger.dump(folder/'result.json', dict(job=key, kind='game', files=files, seconds=1.))
+
+    def events(self, root, name):
+        return [r for r in ledger.events(self.desk(root))[0] if r['event'] == name]
+
+
+@SIM
+class IdentityTests(Recorded):
+    def test_only_the_exact_files_of_the_frozen_game_are_accepted(self):
+        self.record(4)
+        seed = next(i for i, j in enumerate(self.jobs, 1) if j['seed'] != self.jobs[0]['seed'] and j['split'] == 'train')
+        self.call('original', 'collect', 'o', '--part', self.cell, '--upto', seed)
+        self.addCleanup(sys.path.__setitem__, slice(None), list(sys.path))
+        with patch.object(sheets, 'FOLDER', self.path.parent), patch.object(engines, 'checkout', lambda *_: None):
+            producer = code.source.Source()
+            part = code.source.Part(producer, self.home('o').parent, sheet=self.path, part=self.cell, engine=self.engine,
+                                    profile=self.root)
+            count = iter(range(100))
+
+            def judge(position=1, game=None, change=None, files=None, **changes):
+                stage = self.root/f'stage-{next(count)}'
+                folder = self.stage(stage, position, game, **changes)
+                if change:
+                    change(folder)
+                found = self.report(stage)
+                return part.check_game(position, stage, files(found) if files else found)
+
+            for i in range(1, 5):
+                self.assertEqual((judge(i)['position'], judge(i)['state']), (i, 'played'))
+            other = self.home('o')/self.folder(2)
+            for name, reason, options in (
+                    ('controller', 'other settings than the frozen game: players', dict(game=3)),
+                    ('mirror', 'other settings than the frozen game: specification.reverse', dict(game=2)),
+                    ('opening', 'other settings than the frozen game: family, specification', dict(game=seed)),
+                    ('rows of another game', 'trajectory of another game', dict(
+                        change=lambda f: shutil.copyfile(other/'recording.json.gz', f/'recording.json.gz'),
+                        recording=archive.read(other/'summary.json.gz')['recording'])),
+                    ('match', 'match identity mismatch|evidence of another game', dict(match=digest('other'))),
+                    ('not reported', 'reported files are not exactly.*missing: .*evidence', dict(
+                        files=lambda f: {k: v for k, v in f.items() if 'evidence' not in k})),
+                    ('not there', 'staged files are not exactly.*missing: .*evidence', dict(
+                        change=lambda f: (f/'evidence.json.gz').unlink())),
+                    ('no summary', 'staged files are not exactly.*missing: .*summary', dict(
+                        change=lambda f: (f/'summary.json.gz').unlink())),
+                    ('one more', 'not expected: .*extra', dict(change=lambda f: (f/'extra').write_text('x'))),
+                    ('a link', 'no ordinary files', dict(change=lambda f: (
+                        (f/'evidence.json.gz').unlink(), (f/'evidence.json.gz').symlink_to(other/'evidence.json.gz')))),
+                    ('another study', 'protocol.json.gz of another study', dict(change=lambda f: (
+                        (f.parents[3]/'protocol.json.gz').unlink(),
+                        archive.write(f.parents[3]/'protocol.json.gz', dict(self.frozen, salt='x'))))),
+                    ('a failure beside it', 'not expected: .*failed-', dict(change=lambda f: self.failure(f)))):
+                with self.subTest(name), self.assertRaisesRegex(ValueError, reason):
+                    judge(**options)
+
+            def lost(folder, **changes):
+                shutil.rmtree(folder)
+                self.failure(folder, **changes)
+            self.assertEqual(judge(change=lost)['state'], 'failed')
+            with self.assertRaisesRegex(ValueError, 'nor its failure record'):
+                judge(change=lambda f: lost(f, pool='other'))
+
+    def failure(self, folder, **changes):
+        error = dict(dict(job=self.jobs[0], pool=self.frozen['pool'], error='RuntimeError', reason='x'), **changes)
+        archive.write(folder/f'failed-{digest(error)}.json.gz', error)
+
+    def test_a_refused_attempt_publishes_nothing_and_its_game_is_played_again(self):
+        """Both real counterexamples of PR 99, with no new worker in the refusing calls."""
+        self.record(3, 'p')
+        args, before = ['--part', self.cell, '--upto', 3], self.files('p')
+        self.attempt('p', 1, game=3)
+        self.attempt('p', 2)
+        self.attempt('p', 3)
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('other settings than the frozen game: players', self.said)
+        self.attempt('p', 1, omit='evidence.json.gz', n=2)
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('the reported files are not exactly those of this job, missing: ', self.said)
+        self.assertEqual((self.files('p'), self.events('p', 'started')), (before, []))
+        done = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual((done['started'], done['parallel']['published'], done['parallel']['repaired']), (1, [1, 2, 3], []))
+        self.equal('o', 'p')
+        self.assertEqual(self.call('parallel', 'status', 'p', '--part', self.cell)['counts'], dict(published=3, refused=2))
+
+
+@SIM
+class RecoveryTests(Recorded):
+    def test_an_incomplete_game_of_the_study_is_completed_and_a_wrong_one_is_named(self):
+        """What a version without these checks could leave. No file that exists is written again."""
+        self.record(3)
+        args = ['--part', self.cell, '--upto', 3]
+        shutil.copytree(self.root/'o', self.root/'p')
+        place = self.home('p')/self.folder(1)
+        (place/'evidence.json.gz').unlink()
+        before = self.files('p')
+        found = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((found['incomplete'], found['verdict']), ([1], None))
+        self.call('parallel', 'replay', 'p', *args, code=1)
+        self.assertIn('games [1] lack files, run collect first', self.said)
+        done = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual((done['started'], done['stopped'], done['parallel']['repaired']), (1, 'repaired', [1]))
+        after = self.files('p')
+        self.assertEqual({k: after[k] for k in before}, before)
+        self.equal('o', 'p')
+        self.assertEqual([r['position'] for r in self.events('p', 'checked')], [2, 3])
+        self.assertEqual(self.said.count('"stage": "checked"'), 2)
+        # Now the recording of game 3 as game 1. It would count for the stop rule and is never overwritten.
+        shutil.rmtree(place)
+        self.put(self.home('p'), 1, game=3)
+        before = self.files('p')
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertRegex(self.said, 'game 1 of the study is not the frozen one, nothing was changed.*: players')
+        self.assertEqual((self.files('p'), len(self.events('p', 'started'))), (before, 1))
+
+    def test_a_coordinator_that_dies_between_two_files_leaves_a_game_that_can_be_finished(self):
+        self.record(2, 'p')
+        args = ['--part', self.cell, '--upto', 2]
+        self.attempt('p', 1)
+        self.attempt('p', 2)
+        # Something else in the place of one file is found before the first link.
+        place = self.home('p')/self.folder(1)
+        place.mkdir(parents=True)
+        shutil.copyfile(self.home('o')/self.folder(2)/'recording.json.gz', place/'recording.json.gz')
+        before = self.files('p')
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('exists with other content', self.said)
+        self.assertEqual(self.files('p'), before)
+        (place/'recording.json.gz').unlink()
+        for links, there in ((2, ['evidence.json.gz']), (4, sorted(code.source.FILES))):
+            self.call('parallel', 'collect', 'p', *args, code=-signal.SIGKILL, world=self.world(dies_after_links=links))
+            self.assertEqual(sorted(p.name for p in place.iterdir()), there)
+            self.assertEqual(self.events('p', 'published'), [])
+        before = self.files('p')
+        done = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual((done['started'], done['parallel']['published']), (0, [2]))
+        self.assertEqual([(r['position'], r.get('recovered')) for r in self.events('p', 'published')], [(1, True), (2, None)])
+        after = self.files('p')
+        self.assertEqual({k: after[k] for k in before}, before)
+        self.equal('o', 'p')
+        self.assertEqual(self.call('parallel', 'collect', 'p', *args)['started'], 0)
 
 
 @SIM
@@ -473,9 +666,9 @@ class ProofTests(Case):
 
 
 @SIM
-class EarlierProducerTests(Case):
-    def test_the_first_producer_continues_its_own_cells(self):
-        """A clean sparse checkout of 52e5426e stays unchanged and leaves what its own command leaves."""
+class EarlierProducerTests(Recorded):
+    def checkout(self):
+        """A clean sparse checkout of 52e5426e as the producer. Returns its folder, git command and environment."""
         old = self.root/'old'
         git = ['git', '-C', str(old)]
         env = dict(self.env, GIT_CONFIG_GLOBAL=os.devnull)
@@ -485,6 +678,29 @@ class EarlierProducerTests(Case):
         for step in (['sparse-checkout', 'set', 'training', 'tools', 'experiments'], ['checkout', '-q', '--detach', EARLIER]):
             subprocess.run([*git, *step], env=env, check=True, capture_output=True)
         self.producer = str(old)
+        return old, git, env
+
+    def test_the_same_counterexamples_are_refused_with_the_first_producer(self):
+        _, git, env = self.checkout()
+        self.record(3, 'p')
+        args = ['--part', self.cell, '--upto', 3]
+        for i, game in ((1, 3), (2, None), (3, None)):
+            self.attempt('p', i, game=game)
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('other settings than the frozen game: players', self.said)
+        done = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual((done['started'], done['parallel']['published']), (1, [1, 2, 3]))
+        before = self.files('p')
+        (self.home('p')/self.folder(2)/'evidence.json.gz').unlink()
+        self.assertEqual(self.call('parallel', 'collect', 'p', *args)['parallel']['repaired'], [2])
+        after = self.files('p')
+        self.assertEqual([k for k in before if after[k] != before[k]], [(self.folder(2)/'evidence.json.gz').as_posix()])
+        self.equal('o', 'p')
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
+    def test_the_first_producer_continues_its_own_cells(self):
+        """The checkout stays unchanged and leaves what its own command leaves."""
+        old, git, env = self.checkout()
         self.freeze('o', 'p')
         args = ['--part', self.cell, '--upto', 3]
         self.call('original', 'collect', 'o', *args, '--max-games', 1)

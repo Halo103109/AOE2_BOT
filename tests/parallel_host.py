@@ -3,8 +3,9 @@
     python tests/parallel_host.py WORLD.json parallel|original|bench ARGUMENTS...
 
 The world file decrees results by opening and delays, failures or deaths by game, so that a test can say
-which worker finishes first. A game is named SEED-MIRROR. Only simulator, sheet folder and engine check are
-replaced. Scheduling, recording, checking, publishing and proving are the real code.
+which worker finishes first. A game is named SEED-MIRROR. dies_after_links kills the coordinator while it
+publishes. Only simulator, sheet folder and engine check are replaced. Scheduling, recording, checking,
+publishing and proving are the real code.
 """
 from importlib.util import module_from_spec, spec_from_file_location
 import json
@@ -52,6 +53,16 @@ def decree(world, producer):
             return work(*args, **kwargs)
         return call
     archive.play, proof.prove = around(archive.play, 'play'), around(proof.prove, 'prove')
+    if world.get('dies_after_links'):
+        host, left = sys.modules['open_parallel.coordinator'].Coordinator, [world['dies_after_links']]
+        link = host._link
+
+        def last(self, staged, final):
+            link(self, staged, final)
+            left[0] -= 1
+            if not left[0]:
+                os.kill(os.getpid(), signal.SIGKILL)
+        host._link = last
 
 
 def main():

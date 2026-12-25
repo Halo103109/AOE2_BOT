@@ -18,7 +18,7 @@ import json
 import os
 from pathlib import Path
 
-from . import guard
+from . import guard, source
 
 ROOT = 'rl-loop-parallel'
 
@@ -60,15 +60,26 @@ class Attempt:
         self.task = load(self.folder/'task.json')
         done = self.folder/'result.json'
         self.result = load(done) if done.is_file() else None
+        files = self.result.get('files') if isinstance(self.result, dict) else None
+        self.files = files if isinstance(files, dict) else {}
 
-    def intact(self):
+    def changed(self):
         """Names of staged files that are not what the worker reported."""
-        return sorted(rel for rel, facts in self.result['files'].items()
+        return sorted(rel for rel, facts in self.files.items()
                       if not (self.stage/rel).is_file() or describe(self.stage/rel) != facts)
 
+    def whole(self):
+        """Whether the result names all files that a job of this kind leaves. Says nothing about their content."""
+        names = sorted(Path(rel).name for rel in self.files)
+        if self.task['kind'] != source.GAME:
+            return len(names) == 1
+        return names == sorted((source.SCHEDULE, *source.FILES)) or (
+            len(names) == 2 and names[0].startswith('failed-') and names[1] == source.SCHEDULE)
+
     def installed(self, home):
-        """Whether the study holds exactly these files."""
-        return all((home/rel).is_file() and describe(home/rel) == facts for rel, facts in self.result['files'].items())
+        """Whether the study holds everything that this job leaves, exactly as the worker reported it."""
+        return self.whole() and all((home/rel).is_file() and describe(home/rel) == facts
+                                    for rel, facts in self.files.items())
 
 
 class Desk:

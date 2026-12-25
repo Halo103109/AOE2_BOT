@@ -12,7 +12,6 @@ import time
 
 from . import guard, ledger, source
 
-COPIES = ('protocol.json.gz', 'pilot/order.json.gz')
 HELD = 75
 
 
@@ -68,7 +67,7 @@ def work(folder, task):
     else:
         prove(part, position, task['kind'], stage)
     names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
-    return {name: ledger.describe(stage/name) for name in names if name not in COPIES}
+    return {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
 
 
 def main(path):

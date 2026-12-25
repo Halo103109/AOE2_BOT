@@ -19,6 +19,9 @@ EARLIER = {'52e5426e4158b34be2e2a225127cae9f64ab4703': 'fc0b8b75755b340b6633433c
 GAME, PARENT, FORKS = 'game', 'parent', 'forks'
 KINDS = (GAME, PARENT, FORKS)
 FOLDERS = {PARENT: 'replayed', FORKS: 'replayed-forks'}
+SCHEDULE = 'schedule.json.gz'
+FILES = ('evidence.json.gz', 'recording.json.gz', 'summary.json.gz')     # one recorded game, no more and no less
+COPIES = ('protocol.json.gz', 'pilot/order.json.gz')                    # what a stage has beside its results
 
 
 def require(condition, message):
@@ -58,6 +61,7 @@ class Source:
         self.pilot, self.sheets, self.decision = self.tool.pilot, self.tool.sheets, self.tool.decision
         self.archive, self.digest = self.tool.archive, self.tool.digest
         self.proof, self.pool = (import_module('training.loop.'+n) for n in ('proof', 'pool'))
+        self.seats = import_module('training.referee_data.seats')
         # Only the producer after the earlier ones checks proofs as a whole.
         self.proofs = getattr(self.pilot, 'proofs', None)
         for name, module in list(sys.modules.items()):
@@ -180,6 +184,16 @@ class Part:
     def summary(self, position):
         return self.source.pilot._state(self.home, self.frozen, self.jobs[position-1])[0]
 
+    def broken(self):
+        """Positions that the producer calls played although a file of the game is missing. Needs no engine."""
+        out = []
+        for i, job in enumerate(self.jobs, 1):
+            s = self.summary(i)
+            folder = s and self.home/'reference'/job['split']/'games'/s['artifact']
+            if s and not all((folder/n).is_file() for n in FILES):
+                out.append(i)
+        return out
+
     def options(self, split):
         """The settings with which the producer itself records this partition."""
         if split not in self._plans:
@@ -194,8 +208,8 @@ class Part:
     def prepare_stage(self, stage):
         """The two small files by which the producer's readers recognize a study folder."""
         write = self.source.archive.write
-        write(stage/'protocol.json.gz', self.frozen)
-        write(stage/'pilot/order.json.gz', self.order)
+        for name, value in zip(COPIES, (self.frozen, self.order)):
+            write(stage/name, value)
 
     def row(self, position, stage):
         """One staged game as the producer's report shows it, which also checks its forks."""
@@ -204,30 +218,71 @@ class Part:
             return self.source.pilot._game(stage, self.frozen, position, job)
         return self.source.tool.Watch(self.sheet, self.name, stage)._read(position, job)
 
-    def check_game(self, position, stage):
-        """Accept only the complete recording of exactly this job, or its failure record. Returns its row."""
+    def folder(self, position):
+        """Where this game belongs inside a study, by its frozen job and the producer's own settings."""
+        job = self.jobs[position-1]
+        key = self.source.digest(dict(pool=self.frozen['pool'], job=job, options=self.options(job['split'])))
+        return Path('reference')/job['split']/'games'/key
+
+    def manifest(self, position, stage):
+        """The exact result files of this stage: a whole recording, or one failure record. Anything else is refused."""
+        folder = self.folder(position)
+        there = {p.relative_to(stage).as_posix(): p for p in stage.rglob('*') if p.is_symlink() or not p.is_dir()}
+        odd = sorted(k for k, p in there.items() if p.is_symlink() or not p.is_file())
+        require(not odd, f'no ordinary files: {", ".join(odd)}')
+        failed = [k for k in there if Path(k).parent == folder and Path(k).name.startswith('failed-')]
+        names = [Path(k).name for k in failed] if len(failed) == 1 and (folder/FILES[-1]).as_posix() not in there else FILES
+        wanted = {(folder.parents[1]/SCHEDULE).as_posix(), *((folder/n).as_posix() for n in names)}
+        self._exact(there, wanted | set(COPIES), 'the staged files')
+        for name, value in zip(COPIES, (self.frozen, self.order)):
+            require(self.source.digest(self.source.archive.read(there[name])) == self.source.digest(value),
+                    f'{name} of another study')
+        return wanted
+
+    @staticmethod
+    def _exact(found, wanted, what):
+        missing, more = sorted(set(wanted)-set(found)), sorted(set(found)-set(wanted))
+        require(not missing and not more, f'{what} are not exactly those of this job, missing: '
+                f'{", ".join(missing) or "none"}, not expected: {", ".join(more) or "none"}')
+
+    def inspect(self, position, home):
+        """Prove from the files that this is the frozen game, as far as that is possible without playing it.
+
+        A summary only names its job. Who really played, from which seats, opening, seed, mirror and rules is
+        in the sealed recording, so that is compared by the producer's own replay setup with the frozen job.
+        Then the producer's own reader compares every seat row and fork with the decisions of that recording.
+        """
+        archive, digest, proof = self.source.archive, self.source.digest, self.source.proof
+        job, folder = self.jobs[position-1], self.folder(position)
+        root, options, pool = home/'reference'/job['split'], self.options(job['split']), self.run.study.pool()
+        require(digest(archive.read(root/SCHEDULE)) == digest(self.schedule(job['split'])), 'recorded under another schedule')
+        s, _ = self.source.pilot._state(home, self.frozen, job)
+        require(s is not None and s['artifact'] == folder.name, 'not a recording of this game')
+        stored = archive.read(home/folder/'recording.json.gz', s['recording'])
+        _, evidence = proof.evidence(root, pool, s)
+        proof.reopen(pool, job, options, evidence['snapshot'], s['match'])
+        body = evidence['snapshot']['body']
+        require(body['branch'] == s['match'] and body['source'] == s['source']
+                and not any(f['forced'] for f in body['tape']), 'not the natural game of this job')
+        self.source.seats.check(stored, evidence, s, job, options)
+
+    def check_game(self, position, stage, files):
+        """Accept only the complete recording of exactly this job, or its failure record. Returns its row.
+
+        files are the names that the worker reported. They must be the names that this job has to leave.
+        """
+        self._exact(files, self.manifest(position, stage), 'the reported files')
         archive, digest, job = self.source.archive, self.source.digest, self.jobs[position-1]
-        root = stage/'reference'/job['split']
-        require(digest(archive.read(root/'schedule.json.gz')) == digest(self.schedule(job['split'])),
-                'staged under another schedule')
-        key = digest(dict(pool=self.frozen['pool'], job=job, options=self.options(job['split'])))
-        require([p.name for p in (root/'games').iterdir()] == [key], 'staged files of another game')
         s, failed = self.source.pilot._state(stage, self.frozen, job)
-        require(s is None or not failed, 'a game and its failure at once')
-        if s is None:
-            require(failed, 'neither a game nor a failure')
+        if s is not None:
+            self.inspect(position, stage)
             return self.row(position, stage)
-        folder = root/'games'/key
-        require(sorted(p.name for p in folder.iterdir()) == ['evidence.json.gz', 'recording.json.gz', 'summary.json.gz'],
-                'a recording has exactly three files')
-        archive.read(folder/'recording.json.gz', s['recording'])
-        _, evidence = self.source.proof.evidence(root, self.run.study.pool(), s)
-        starts = [p for p in evidence['probes'] if p['status'] == 'branched']
-        require(digest(evidence['probes']) == digest(s['probes']) and len(starts) == len(evidence['branches'])
-                and evidence['snapshot']['body']['branch'] == s['match'], 'the evidence of another game')
-        asked = self.options(job['split'])['probes'] if job['split'] != 'calibration' else []
-        require(sorted(p['requested'] for p in s['probes'] if p['requested'] is not None) == sorted(asked),
-                'a planned probe is missing')
+        require(digest(archive.read(stage/'reference'/job['split']/SCHEDULE)) == digest(self.schedule(job['split'])),
+                'staged under another schedule')
+        require(len(failed) == 1 and set(failed[0]) == {'job', 'pool', 'error', 'reason'}
+                and failed[0]['pool'] == self.frozen['pool']
+                and (self.folder(position)/f'failed-{digest(failed[0])}.json.gz').as_posix() in files,
+                'neither a game nor its failure record')
         return self.row(position, stage)
 
     # --- proofs ---
