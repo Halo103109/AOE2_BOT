@@ -140,6 +140,76 @@ class IdentityTests(unittest.TestCase):
         self.assertTrue(found["ok"], found["errors"])
 
 
+class LineTests(unittest.TestCase):
+    """Each unit line on its own. The same objects in another line or order are another lookup."""
+    RAMS, ARCHERS = "-291", "-1901"
+    SOURCE = {RAMS: [1258, 35], ARCHERS: [4, 24, 492]}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cache, cls.files = convert(lambda cache: cache.update(lines=deepcopy(cls.SOURCE)))
+
+    def edited(self, change=lambda lines: None):
+        lookup = deepcopy(self.files["extended.lookup.json"])
+        change(lookup["lines"])
+        return lookup
+
+    def refused(self, change, *lines):
+        lookup = self.edited(change)
+        found = coverage.integrity(self.cache, Rules.from_dict(self.files["extended.rules.json"]), lookup)
+        self.assertEqual({k: v for k, v in found["errors"].items() if v}, {"line_view_differs": sorted(lines)})
+        self.assertRaisesRegex(ValueError, "broken mapping", report, self.cache,
+                               dict(self.files, **{"extended.lookup.json": lookup}))
+        return lookup
+
+    def host(self, lookup):
+        """(rams, archers, base of 4) as the simulator host reads them. The older pinned engine has no host."""
+        try:
+            from sim.per.host_catalog import Catalog
+        except ModuleNotFoundError:
+            return None
+        found = Catalog(Rules.from_dict(self.files["extended.rules.json"]), lookup)
+        return found.object_ids(int(self.RAMS)), found.object_ids(int(self.ARCHERS)), found.base[4]
+
+    def test_the_source_lines_pass_with_the_known_ram_notice(self):
+        for name in ("lookup.json", "extended.lookup.json"):
+            lines = self.files[name]["lines"]
+            self.assertEqual({k: [m["id"] for m in row] for k, row in lines.items()}, self.SOURCE)
+            self.assertEqual([m["key"] for m in lines[self.RAMS]], ["ram", "ram"])     # the reviewed shared form
+        for rules, lookup in (("match.rules.json", "lookup.json"), ("extended.rules.json", "extended.lookup.json")):
+            found = coverage.integrity(self.cache, Rules.from_dict(self.files[rules]), self.files[lookup])
+            self.assertTrue(found["ok"], found["errors"])
+            self.assertEqual(found["notices"]["merged_ranks"], [1258])
+        self.assertTrue(report(self.cache, self.files))
+        self.assertIn(self.host(self.edited()), (None, ((35,), (4, 24, 492), 4)))
+
+    def test_two_exchanged_lines(self):
+        def swap(lines):
+            lines[self.RAMS], lines[self.ARCHERS] = lines[self.ARCHERS], lines[self.RAMS]
+        self.assertIn(self.host(self.refused(swap, self.RAMS, self.ARCHERS)), (None, ((4, 24, 492), (35,), 4)))
+
+    def test_a_repeated_member(self):
+        lookup = self.refused(lambda lines: lines[self.ARCHERS].append(dict(lines[self.ARCHERS][0])), self.ARCHERS)
+        self.assertIn(self.host(lookup), (None, ((35,), (4, 24, 492, 4), 4)))
+        self.refused(lambda lines: lines[self.RAMS].append(dict(lines[self.RAMS][0])), self.RAMS)
+
+    def test_a_reversed_line(self):
+        lookup = self.refused(lambda lines: lines[self.ARCHERS].reverse(), self.ARCHERS)
+        self.assertIn(self.host(lookup), (None, ((35,), (492, 24, 4), 492)))
+        self.refused(lambda lines: lines[self.RAMS].reverse(), self.RAMS)
+
+    def test_moved_missing_and_renamed_lines(self):
+        rams, archers = self.RAMS, self.ARCHERS
+        for change, lines in (
+                (lambda k: k[rams].append(k[archers].pop()), (rams, archers)),
+                (lambda k: k[archers].pop(1), (archers,)),
+                (lambda k: k[rams][0].update(key=None), (rams,)),        # the shared form lost its reviewed name
+                (lambda k: k.update({"-290": k.pop(rams)}), ("-290", rams)),
+                (lambda k: k.update({"-290": deepcopy(k[rams])}), ("-290",))):
+            with self.subTest(lines=lines):
+                self.refused(change, *lines)
+
+
 class ReachTests(unittest.TestCase):
     """The age bonus names militia and a second object. Either both receive it or none."""
 

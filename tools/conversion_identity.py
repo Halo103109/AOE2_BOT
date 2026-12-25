@@ -76,8 +76,10 @@ def check(cache, rules, lookup):
         actual = {int(k): row.get("key") for k, row in lookup.get(section, {}).items()}
         return [uid for uid in differing(actual, {int(k): expected.get(int(k)) for k in rows})
                 if uid != TRAP or actual.get(uid) is not None] + [int(k) for k in rows if int(k) not in actual]
-    lines = {(item["id"], item["key"]) for row in lookup.get("lines", {}).values() for item in row}
-    chains = {uid for chain in cache["lines"].values() for uid in chain}
+    # A line is an ordered chain of ranks, and its first member is the base of the others. Each line ID therefore
+    # has to repeat its own source chain. Only the key of a member may be shared, by the reviewed forms above.
+    lines = {line: [(item["id"], item["key"]) for item in row] for line, row in lookup.get("lines", {}).items()}
+    chains = {line: [(uid, objects.get(uid)) for uid in chain] for line, chain in cache["lines"].items()}
     skipped = {int(k) for k, reason in lookup["excluded_units"].items() if reason != "canonical_form"}
     errors = dict(
         name_without_reviewed_id=sorted(unknown),
@@ -97,8 +99,7 @@ def check(cache, rules, lookup):
                                           and not related(units, uid, SHARED[uid])),
         object_view_differs=sorted(set(view("units", objects, units))),
         technology_view_differs=sorted(set(view("research", research, techs))),
-        line_view_differs=sorted({uid for uid, name in lines if objects.get(uid) != name}
-                                 | chains ^ {uid for uid, _ in lines}),
+        line_view_differs=differing(lines, chains),
         legacy_name_differs=[*differing(lookup.get("legacy_types", {}), {n: objects.get(i) for n, i in base.ALIASES.items()}),
                              *differing(lookup.get("legacy_techs", {}), {n: research.get(i) for n, i in base.TECHS.items()})],
         civilization_bound_to_another_slot=sorted(
