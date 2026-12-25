@@ -1,0 +1,559 @@
+"""Several workers and one coordinator must leave the study folder of the original one-process command.
+
+The end-to-end classes run the real commands as processes in a world where only the clock runs, see
+parallel_host.py. No match is simulated, so nothing here says anything about speed or about play. They need
+AOE2_sim a4d23fc2 on PYTHONPATH. The classes are independent, run them side by side to save time.
+"""
+from argparse import Namespace
+import fcntl
+from importlib.util import module_from_spec, spec_from_file_location
+import json
+import os
+from pathlib import Path
+import random
+import shutil
+import signal
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import patch
+
+from tests.loop_cases import SIM, siege_profile
+from tests.test_open_study import CELLS, PLANS, ROOT, RULES, games, small
+from training.loop import archive, engines
+from training.loop.protocol import digest
+from training.open_data import decision, sheet as sheets
+
+HOST = ROOT/'tests/parallel_host.py'
+_spec = spec_from_file_location('loop_open_parallel', ROOT/'tools/loop_open_parallel.py')
+cli = module_from_spec(_spec)
+_spec.loader.exec_module(cli)
+code = cli.package()
+from open_parallel import guard, ledger  # noqa: E402  (the package exists only after the line above)
+
+EARLIER = next(iter(code.source.EARLIER))
+FEW = ['--worker-gib', '.15', '--reserve-gib', '.05', '--disk-gib', '.2']
+WARM = '''import sys; sys.path[:0] = sys.argv[1:]
+import ctypes, runpy, sim.match, sim.session, training.loop.experiment, training.loop.proof, training.referee_data.tasks
+cli = runpy.run_path(sys.argv[1]+'/tools/loop_open_parallel.py')
+sys.dont_write_bytecode = False
+cli['package']().source.Source()'''
+
+
+def setUpModule():
+    """One throwaway bytecode cache for all processes of this run. Compiling took half of their time."""
+    global CACHE
+    temp = TemporaryDirectory()
+    unittest.addModuleCleanup(temp.cleanup)
+    CACHE = dict(PYTHONPYCACHEPREFIX=temp.name)
+    subprocess.run([sys.executable, '-c', WARM, str(ROOT)], env=dict(os.environ, **CACHE), capture_output=True)
+
+
+class GuardTests(unittest.TestCase):
+    def test_original_writers_are_recognized_and_readers_are_not(self):
+        base = Path('/data/training/rl-loop')
+        run = ['python3', '-B', '-m', 'tools.loop_open_study', 'collect', '--part', 'x', '--data-root']
+        for args, writes in (([*run, '/data'], True), ([*run, '/other'], False), ([*run, 'data'], True), (run[:-1], True),
+                             ([*run[:-1], '--data-root=/other'], False), ([*run[:4], 'status', '--data-root', '/data'], False),
+                             (['python', '-m', 'training.loop', 'reference', '--data-root', '/data'], True),
+                             (['python', '-m', 'training.loop'], False),
+                             (['python', 'tools/loop_reference.py', '/data/training/rl-loop/s-1', '--split', 'dev'], True),
+                             (['python', 'tools/loop_reference.py', '/other/training/rl-loop/s-1'], False),
+                             (['grep', 'tools.loop_open_study', 'collect'], False)):
+            command = guard._command(args)
+            self.assertEqual(bool(command and not guard._elsewhere(*command, base)), writes, args)
+        for cwd, other in (('/', False), ('/bot', True)):
+            self.assertEqual(guard._elsewhere('loop_open_study', ['collect', '--data-root', 'data'], base, cwd), other)
+
+    def test_a_lock_is_seen_without_touching_it(self):
+        with TemporaryDirectory() as path:
+            file = Path(path)/'a.lock'
+            self.assertFalse(guard.held(file))
+            first = guard.lock(file)
+            self.assertTrue(guard.held(file))
+            self.assertIsNone(guard.lock(file))
+            first.close()
+            self.assertFalse(guard.held(file))
+            guard.lock(file).close()
+
+    def test_limits_are_explicit_and_bounded(self):
+        limits = code.coordinator.Limits
+        self.assertEqual((limits().workers, limits().ahead, limits(1).ahead), (2, 2, 0))
+        with patch.object(guard, 'cpus', return_value=9):
+            self.assertEqual(limits(8).workers, 8)
+            for bad in (dict(workers=9), dict(workers=0), dict(workers=2, ahead=0), dict(workers=2, ahead=9),
+                        dict(worker_gib=0), dict(job_minutes=0)):
+                with self.assertRaises(ValueError):
+                    limits(**bad)
+
+    def test_scarce_memory_or_disk_starts_nothing_and_gives_up_the_last_game(self):
+        limits = code.coordinator.Limits(2, worker_gib=2, reserve_gib=1, disk_gib=0)
+        ended = []
+        host = code.coordinator.Coordinator.__new__(code.coordinator.Coordinator)
+        host.__dict__.update(limits=limits, part=Namespace(home=ROOT), running={}, halt=None,
+                             peak=dict(together=0, one=0, threads=0, coordinator=0, memory_left=9*guard.GIB))
+        busy = {p: Namespace(now=guard.GIB, peak=0, threads=1, begun=time.monotonic(), watch=lambda: None,
+                             kill=lambda why, p=p: ended.append((p, why))) for p in (3, 4)}
+        for free, running, room, halt in ((4, {}, True, None), (2, {3: busy[3]}, False, None), (4, {3: busy[3]}, True, None),
+                                          (2, {}, False, 'low-memory')):
+            host.running, host.halt = running, None
+            with patch.object(guard, 'memory', return_value=free*guard.GIB):
+                self.assertEqual((host._room(), host.halt), (room, halt))
+        with patch.object(guard, 'memory', return_value=guard.GIB//4):
+            for host.running in ({3: busy[3]}, busy):       # a single game is left to finish
+                host._measure()
+        self.assertEqual((ended, host.peak['memory_left']), ([(4, 'low-memory')], guard.GIB//4))
+        limits.disk = 1 << 60
+        self.assertEqual((host._room(), host.halt), (False, 'low-disk'))
+
+    def test_a_torn_event_is_counted_and_the_next_one_is_whole(self):
+        with TemporaryDirectory() as path:
+            base, home = Path(path)/'rl-loop', Path(path)/'rl-loop/study'
+            home.mkdir(parents=True)
+            desk = ledger.Desk(base, home).open('a', dict(study='s'))
+            desk.add('start')
+            desk.close()
+            with (desk.folder/'events.jsonl').open('ab') as f:
+                f.write(b'{"event": "sta')
+            again = ledger.Desk(base, home).open('b', dict(study='s'))
+            again.add('start')
+            rows, torn = ledger.events(desk.folder)
+            self.assertEqual(([r['run'] for r in rows], torn), (['a', 'b'], 1))
+            with self.assertRaisesRegex(ValueError, 'another coordinator'):
+                ledger.Desk(base, home).open('c', dict(study='s'))
+            again.close()
+            with self.assertRaisesRegex(ValueError, 'another study or other code'):
+                ledger.Desk(base, home).open('c', dict(study='t'))
+
+
+class StopRuleTests(unittest.TestCase):
+    def test_more_finished_games_never_undo_the_stop_rule(self):
+        """What allows the coordinator to stop starting games before the earlier ones are back."""
+        source, stopped = random.Random(7), 0
+        for _ in range(12):
+            rows = games(source.choice(('win loss', 'win win win loss unresolved', 'win', 'unresolved win')))
+            order, seen, before = source.sample(range(64), 64), set(), False
+            for i in order:
+                seen.add(i)
+                now = [r if k in seen else dict(r, state='pending') for k, r in enumerate(rows)]
+                after = decision.finished(decision.verdict(now, RULES, 2))
+                self.assertFalse(before and not after)
+                before = after
+                stopped += after and len(seen) < 64
+        self.assertGreater(stopped, 0)
+
+
+class Case(unittest.TestCase):
+    """A small sheet, its profile and separate data roots, on worlds that never move."""
+    def setUp(self):
+        if engines.kernel() in engines.UNDECLARED:
+            self.skipTest('the sheet names AOE2_sim a4d23fc2')
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.producer, self.decreed = None, 0
+        self.sheets(self.root/'sheets')
+        self.engine = str(engines.package().parent)
+        siege_profile(self.root)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')} | dict(CACHE, PYTHONPATH=self.engine)
+
+    def sheets(self, folder, cells=2):
+        folder.mkdir(exist_ok=True)
+        sheet = small(cells)
+        self.path, self.cell = folder/'open-study-unit.json', sheet['matrix']['cells'][0]['name']
+        self.path.write_text(json.dumps(sheet), encoding='utf8')
+        jobs = sheets.jobs(sheets.cell(sheet, self.cell))
+        self.names, self.seeds = [f'{j["seed"]}-{int(j["reverse"])}' for j in jobs], [j['seed'] for j in jobs]
+
+    def world(self, **decrees):
+        self.decreed += 1
+        path = self.root/f'world-{self.decreed}.json'
+        path.write_text(json.dumps(dict(dict(sheets=str(self.path.parent), producer=self.producer or str(ROOT)), **decrees)))
+        return path
+
+    def command(self, who, world, stage, root, *args):
+        more = ['--sheet', str(self.path), '--data-root', str(self.root/root)]
+        more += [] if stage == 'status' else ['--engine', self.engine, '--profile', str(self.root)]
+        if who == 'parallel':
+            more += ['--producer', self.producer] if self.producer else []
+            more += [] if stage == 'status' else FEW
+        return [sys.executable, '-B', str(HOST), str(world), who, stage, *more, *map(str, args)]
+
+    def call(self, who, stage, root, *args, world=None, code=0):
+        done = subprocess.run(self.command(who, world or self.world(), stage, root, *args), env=self.env,
+                              capture_output=True, text=True, timeout=240)
+        if code is not None:
+            self.assertEqual(done.returncode, code, done.stderr[-3000:])
+        self.said = done.stderr
+        if not done.stdout.strip():
+            return None
+        return json.loads(done.stdout if who == 'original' and stage == 'status' else done.stdout.splitlines()[-1])
+
+    def home(self, root):
+        return next((self.root/root/'training/rl-loop').glob(self.cell+'-*'))
+
+    def desk(self, root):
+        return self.root/root/'training/rl-loop-parallel'/self.home(root).name
+
+    def files(self, root, folder='.'):
+        """Content, time and inode of every file, so a rewritten file with equal content is noticed too."""
+        home = self.home(root)/folder
+        return {p.relative_to(home).as_posix(): (p.read_bytes(), p.stat().st_mtime_ns, p.stat().st_ino)
+                for p in home.rglob('*') if p.is_file()}
+
+    def equal(self, *roots):
+        found = [{k: v[0] for k, v in self.files(r).items()} for r in roots]
+        for other in found[1:]:
+            self.assertEqual(sorted(found[0]), sorted(other))
+            self.assertEqual([k for k in other if other[k] != found[0][k]], [])
+        return found[0]
+
+    def freeze(self, *roots):
+        """Freeze once and copy, before any game exists."""
+        self.call('original', 'freeze', roots[0])
+        for r in roots[1:]:
+            shutil.copytree(self.root/roots[0], self.root/r)
+
+
+@SIM
+class EqualTests(Case):
+    def test_one_and_two_workers_leave_the_original_folder(self):
+        self.freeze('o', 'one', 'two')
+        part = ['--part', self.cell, '--split', 'train']
+        self.call('original', 'collect', 'o', *part)
+        self.call('original', 'replay', 'o', *part, '--branches')
+        single = self.call('parallel', 'collect', 'one', *part, '--workers', 1)
+        self.assertEqual((single['parallel']['peak']['workers'], single['parallel']['published']), (1, [1, 2, 3, 4]))
+        # The first game is the slowest, so the second worker is ahead of it all the time.
+        double = self.call('parallel', 'collect', 'two', *part, world=self.world(slow={self.names[0]: 6}))
+        self.assertEqual((double['parallel']['peak']['workers'], double['parallel']['published']), (2, [1, 2, 3, 4]))
+        self.assertEqual((double['started'], double['stopped'], double['parallel']['peak']['threads']), (4, None, 1))
+        rows, _ = ledger.events(self.desk('two'))
+        self.assertLess([r['position'] for r in rows if r['event'] == 'staged'].index(2), 1)
+        before = self.files('two')
+        for root, n in (('one', 1), ('two', 2)):
+            done = self.call('parallel', 'replay', root, *part, '--branches', '--workers', n)
+            self.assertEqual(done['splits']['train']['replayed-forks'], 4)
+        self.assertEqual({k: v for k, v in self.files('two').items() if k in before}, before)
+        files = self.equal('o', 'one', 'two')
+        self.assertEqual(len([k for k in files if k.startswith('pilot/replayed-forks/')]), 4)
+        self.assertTrue(any(k.startswith('reference/train/datasets/q/') for k in files))
+        self.assertIn('reference/train/results.json.gz', files)
+        # Nothing is left to do, and nothing is done twice.
+        self.assertEqual(self.call('parallel', 'collect', 'two', *part)['started'], 0)
+        self.assertEqual(self.call('parallel', 'replay', 'two', *part, '--branches')['started'], 0)
+        self.assertEqual(self.call('parallel', 'status', 'two', '--part', self.cell)['counts'], dict(published=8))
+
+
+@SIM
+class BoundaryTests(Case):
+    def test_the_stop_rule_ends_where_the_original_command_ends(self):
+        """The second opening runs into its clock in both mirrors, so game 4 decides the cell while 5 is already played."""
+        late, args = [self.seeds[2]], ['--part', self.cell]
+        self.freeze('o', 'p')
+        alone = self.call('original', 'collect', 'o', *args, world=self.world(timeout=late))
+        self.assertEqual((alone['started'], alone['stopped']), (4, 'cell-decided'))
+        done = self.call('parallel', 'collect', 'p', *args, world=self.world(timeout=late, slow={self.names[3]: 9}))
+        self.assertEqual((done['stopped'], done['verdict']), ('cell-decided', alone['verdict']))
+        self.assertEqual(done['parallel']['published'], [1, 2, 3, 4])
+        extra = done['parallel']['outside']
+        self.assertEqual([g['position'] for g in extra], list(range(5, 5+len(extra))))
+        self.assertTrue(1 <= len(extra) <= 2, extra)                    # never more than --ahead
+        self.equal('o', 'p')
+        # The extra games keep their files, are named, and cannot come into the study later.
+        found = self.call('parallel', 'status', 'p', *args)
+        self.assertEqual(found['counts'], dict(published=4, outside=len(extra)))
+        for a in found['attempts'][4:]:
+            stage = self.desk('p')/'attempts'/a['attempt']/'study'
+            self.assertEqual({n: ledger.describe(stage/n) for n in a['files']}, a['files'])
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('the rules do not allow this cell now', self.said)
+        self.equal('o', 'p')
+
+    def test_staged_games_that_decide_the_cell_stop_new_ones_at_once(self):
+        """Games 3 and 4 are back and undecided while 2 still runs. Nothing after them is started."""
+        self.freeze('p')
+        done = self.call('parallel', 'collect', 'p', '--part', self.cell, '--ahead', 5,
+                         world=self.world(timeout=[self.seeds[2]], slow={self.names[1]: 14}))
+        started = [r['position'] for r in ledger.events(self.desk('p'))[0] if r['event'] == 'started']
+        self.assertEqual(done['parallel']['published'], [1, 2, 3, 4])
+        self.assertEqual((sorted(started)[:4], len(started) <= 5), ([1, 2, 3, 4], True))
+        self.assertEqual(done['stopped'], 'cell-decided')
+
+
+@SIM
+class CrashTests(Case):
+    def start(self, *args, world):
+        process = subprocess.Popen(self.command('parallel', world, 'collect', 'p', '--part', self.cell, *args), env=self.env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(process.stderr.close)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        return process
+
+    def test_a_killed_coordinator_leaves_no_worker_and_repeats_no_game(self):
+        self.freeze('o', 'p')
+        process, pids = self.start('--upto', 4, world=self.world(slow={self.names[1]: 120})), {}
+        while True:     # until game 1 is published, 2 hangs and 3 waits for it in staging
+            row = json.loads(process.stderr.readline())
+            if row['stage'] == 'started':
+                pids[row['position']] = row['pid']
+            if row['stage'] == 'started' and row['position'] == 4:
+                break
+        process.kill()
+        process.wait()
+        until = time.monotonic()+10
+        while any(Path(f'/proc/{pids[k]}').exists() for k in (2, 4)):
+            self.assertLess(time.monotonic(), until, 'a worker outlived its coordinator')
+            time.sleep(.1)
+        before = self.files('p')
+        self.assertEqual(sum(k.endswith('summary.json.gz') for k in before), 1)
+        done = self.call('parallel', 'collect', 'p', '--part', self.cell, '--upto', 4)
+        self.assertEqual((done['started'], done['parallel']['published']), (2, [2, 3, 4]))
+        after = self.files('p')
+        self.assertEqual({k: after[k] for k in before}, before)         # same bytes, times and inodes
+        self.call('original', 'collect', 'o', '--part', self.cell, '--upto', 4)
+        self.equal('o', 'p')
+        found = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual(found['counts'], dict(published=4, lost=2))
+        self.assertEqual({a['why'] for a in found['attempts'] if a['state'] == 'lost'}, {'coordinator-gone'})
+
+    def test_a_dead_or_late_worker_publishes_nothing_and_ends_the_call(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 3]
+        done = self.call('parallel', 'collect', 'p', *args, code=1, world=self.world(play_dies=[self.names[0]]))
+        self.assertEqual((done['stopped'], done['parallel']['published']), ('worker-died', []))
+        self.assertEqual([(g['position'], g['exit']) for g in done['parallel']['lost']], [(1, -signal.SIGKILL)])
+        self.assertFalse(list(self.home('p').glob('reference/*/games')))
+        done = self.call('parallel', 'collect', 'p', *args, '--job-minutes', .1, '--workers', 1, code=1,
+                         world=self.world(slow={self.names[0]: 60}))
+        self.assertEqual((done['stopped'], done['started']), ('timeout', 1))
+        done = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual((done['parallel']['published'], done['started']), ([1, 2, 3], 2))      # 2 was kept
+
+    def test_one_signal_lets_running_games_finish(self):
+        self.freeze('p')
+        process = self.start('--upto', 4, world=self.world(slow={n: 3 for n in self.names}))
+        self.assertEqual([json.loads(process.stderr.readline())['stage'] for _ in range(2)], ['started']*2)
+        process.send_signal(signal.SIGTERM)
+        self.assertEqual(process.wait(60), 0)
+        end = ledger.events(self.desk('p'))[0][-1]
+        self.assertEqual((end['event'], end['stopped'], end['published'], end['lost']), ('end', 'signal', [1, 2], []))
+
+    def test_a_failed_game_keeps_its_place_as_in_the_original(self):
+        self.freeze('o', 'p')
+        args, broken = ['--part', self.cell, '--upto', 3], self.world(play_fails=[self.names[1]])
+        for who, root in (('original', 'o'), ('parallel', 'p')):
+            done = self.call(who, 'collect', root, *args, world=broken)
+            self.assertEqual((done['splits']['train']['played'], done['splits']['train']['failed']), (2, 1))
+        self.equal('o', 'p')
+        self.assertEqual(self.call('parallel', 'collect', 'p', *args)['started'], 0)
+        for who, root in (('original', 'o'), ('parallel', 'p')):
+            self.assertEqual(self.call(who, 'collect', root, *args, '--retry-failed')['started'], 1)
+        self.equal('o', 'p')
+
+
+@SIM
+class RefusalTests(Case):
+    def test_one_coordinator_one_claim_and_no_original_beside_it(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        before = self.files('p')
+        self.desk('p').mkdir(parents=True)
+        with (self.desk('p')/'coordinator.lock').open('ab') as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            self.call('parallel', 'collect', 'p', *args, code=1)
+            self.assertIn('another coordinator works on', self.said)
+        original = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(100)', 'tools/loop_open_study.py',
+                                     'collect', '--data-root', str(self.root/'p')])
+        try:
+            self.call('parallel', 'collect', 'p', *args, code=1)
+            self.assertIn(f'loop_open_study (pid {original.pid})', self.said)
+        finally:
+            original.kill()
+            original.wait()
+        # The same job twice: the second worker finds the claim held and leaves nothing.
+        job = sheets.jobs(sheets.cell(json.loads(self.path.read_text()), self.cell))[0]
+        claim = guard.lock(self.desk('p')/'claims'/f'game-{digest(job)}.lock')
+        done = self.call('parallel', 'collect', 'p', *args, '--workers', 1, code=1)
+        self.assertEqual([g['exit'] for g in done['parallel']['lost']], [75])
+        self.assertEqual(self.files('p'), before)
+        # Nor may a new call begin while that worker lives.
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('still runs', self.said)
+        claim.close()
+        self.assertEqual(self.call('parallel', 'collect', 'p', *args)['parallel']['published'], [1, 2])
+
+    def test_changed_or_foreign_staged_files_are_never_published(self):
+        self.freeze('p')
+        # Game 1 dies while 2 finishes, so 2 stays in staging between two calls.
+        self.call('parallel', 'collect', 'p', '--part', self.cell, '--upto', 2, code=1,
+                  world=self.world(play_dies=[self.names[0]]))
+        attempt = next(self.desk('p').glob('attempts/game-0002-*'))
+        task, result = (ledger.load(attempt/n) for n in ('task.json', 'result.json'))
+        name = next(n for n in result['files'] if n.endswith('summary.json.gz'))
+        kept, summary = (attempt/'study'/name).read_bytes(), archive.read(attempt/'study'/name)
+        before = self.files('p')
+
+        def refused(reason):
+            again = attempt.with_name(attempt.name[:-1]+str(int(attempt.name[-1])+refused.n))
+            shutil.copytree(attempt, again)
+            refused.n += 1
+            self.call('parallel', 'collect', 'p', '--part', self.cell, '--upto', 2, code=1)
+            self.assertIn(reason, self.said)
+            self.assertEqual(self.files('p'), before)
+            shutil.rmtree(again)
+        refused.n = 1
+        (attempt/'study'/name).write_bytes(kept[:-9])
+        refused('staged files changed')
+        # A summary that fits its own checksum and the worker's list, but not the recorded game.
+        (attempt/'study'/name).unlink()
+        archive.write(attempt/'study'/name, dict(summary, winners=[2 if summary['winners'] == [1] else 1]))
+        ledger.dump(attempt/'result.json', dict(result, files=dict(result['files'], **{
+            name: ledger.describe(attempt/'study'/name)})))
+        refused('label without its terminal cause')
+        (attempt/'study'/name).write_bytes(kept)
+        ledger.dump(attempt/'result.json', dict(result, job=digest('other')))
+        refused('result of another study')
+        ledger.dump(attempt/'result.json', result)
+        ledger.dump(attempt/'task.json', dict(task, binding=dict(task['binding'], study=digest('other'))))
+        refused('result of another study')
+
+    def test_a_worker_writes_only_into_its_own_folder(self):
+        with TemporaryDirectory() as path:
+            mine, written = Path(path)/'mine', []
+            fence = code.worker.fenced(Namespace(write=lambda p, v: written.append(p)), mine)
+            fence(mine/'a/b.json.gz', 1)
+            for other in (Path(path)/'study/b.json.gz', mine/'../study/b.json.gz', mine):
+                with self.assertRaisesRegex(ValueError, 'may not write'):
+                    fence(other, 1)
+            self.assertEqual(written, [mine/'a/b.json.gz'])
+
+    def test_a_plan_file_may_not_be_a_cell_or_a_formal_study(self):
+        sheet = json.loads(self.path.read_text())
+        self.freeze('p')
+        for plan, reason in ((sheets.cell(sheet, self.cell), 'is a cell of a sheet, use --part'),
+                             (sheets.formal(sheet, self.cell, sheets.FULL), 'must be a pilot')):
+            path = self.root/'plan.json'
+            path.write_text(json.dumps(plan))
+            args = ['--data-root', str(self.root/'p'), '--engine', self.engine, '--profile', str(self.root),
+                    '--plan', str(path)]
+            done = subprocess.run([sys.executable, '-B', str(HOST), str(self.world()), 'parallel', 'collect', *args],
+                                  env=self.env, capture_output=True, text=True, timeout=120)
+            self.assertIn(reason, done.stderr)
+            done = subprocess.run([sys.executable, '-B', str(HOST), str(self.world()), 'bench', str(path), self.engine,
+                                   str(self.root), str(self.root/'bench')], env=self.env, capture_output=True, text=True, timeout=120)
+            self.assertIn(reason, done.stderr)
+            self.assertFalse((self.root/'bench').exists())
+
+
+@SIM
+class ProofTests(Case):
+    def test_a_replay_that_disagrees_leaves_no_proof(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        for n in (1, 2):        # the budget counts starts, so two free workers still get one game
+            done = self.call('parallel', 'collect', 'p', *args, '--max-games', 1)
+            self.assertEqual((done['started'], done['stopped'], done['parallel']['published']),
+                             (1, 'max-games' if n == 1 else None, [n]))
+        done = self.call('parallel', 'replay', 'p', *args, code=1, world=self.world(prove_fails=[self.names[0]]))
+        self.assertEqual((done['stopped'], done['parallel']['published'], done['parallel']['waiting']), ('worker-error', [], [2]))
+        self.assertEqual(done['parallel']['lost'][0]['reason'], 'decreed failure')
+        self.assertFalse((self.home('p')/'pilot/replayed').exists())
+        done = self.call('parallel', 'replay', 'p', *args)      # a parent proof, and the waiting one is used
+        self.assertEqual((done['started'], done['parallel']['published']), (1, [1, 2]))
+        path = next((self.home('p')/'pilot/replayed').iterdir())
+        record = archive.read(path)
+        path.unlink()
+        archive.write(path, dict(record, frames=1))
+        self.call('parallel', 'replay', 'p', *args, code=1)
+        self.assertIn('is no proof of this game', self.said)
+
+
+@SIM
+class EarlierProducerTests(Case):
+    def test_the_first_producer_continues_its_own_cells(self):
+        """A clean sparse checkout of 52e5426e stays unchanged and leaves what its own command leaves."""
+        old = self.root/'old'
+        git = ['git', '-C', str(old)]
+        env = dict(self.env, GIT_CONFIG_GLOBAL=os.devnull)
+        made = subprocess.run(['git', 'clone', '-q', '-s', '-n', str(ROOT), str(old)], env=env, capture_output=True)
+        if made.returncode or subprocess.run([*git, 'cat-file', '-e', EARLIER], env=env, capture_output=True).returncode:
+            self.skipTest('the earlier revision is not in this clone')
+        for step in (['sparse-checkout', 'set', 'training', 'tools', 'experiments'], ['checkout', '-q', '--detach', EARLIER]):
+            subprocess.run([*git, *step], env=env, check=True, capture_output=True)
+        self.producer = str(old)
+        self.freeze('o', 'p')
+        args = ['--part', self.cell, '--upto', 3]
+        self.call('original', 'collect', 'o', *args, '--max-games', 1)
+        shutil.rmtree(self.root/'p')
+        shutil.copytree(self.root/'o', self.root/'p')       # one game of the original command is already there
+        before = self.files('p')
+        self.call('original', 'collect', 'o', *args)
+        self.assertEqual(self.call('parallel', 'collect', 'p', *args)['parallel']['published'], [2, 3])
+        after = self.files('p')
+        self.assertEqual({k: after[k] for k in before}, before)
+        self.call('original', 'replay', 'o', *args, '--branches')
+        self.call('parallel', 'replay', 'p', *args, '--branches')
+        self.equal('o', 'p')
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+        # This version may read those cells and never continue them.
+        self.producer = None
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn(f'was frozen by revision {EARLIER}', self.said)
+        self.equal('o', 'p')
+        # A changed checkout is no producer.
+        (old/'tools/loop_open_study.py').write_text('raise SystemExit\n')
+        self.producer = str(old)
+        self.call('parallel', 'status', 'p', '--part', self.cell, code=1)
+        self.assertIn('has changed files', self.said)
+
+
+@SIM
+class FormalTests(Case):
+    def test_a_formal_study_needs_its_registration_for_every_start(self):
+        self.sheets(self.root/'sheets', 1)
+        self.freeze('p')
+        self.call('parallel', 'collect', 'p', '--part', 'formal', code=1)
+        self.assertIn('selected no formal study yet', self.said)
+        self.call('parallel', 'collect', 'p', '--part', self.cell)
+        self.call('parallel', 'replay', 'p', '--part', self.cell, '--branches')
+        home = Path(self.call('original', 'freeze', 'p', '--part', 'formal')['home'])
+        shutil.copytree(self.root/'p', self.root/'o')
+        record = home/'open/registration.json.gz'
+        kept = record.read_bytes()
+        record.unlink()
+        self.call('parallel', 'collect', 'p', '--part', 'formal', '--upto', 2, code=1)
+        self.assertFalse((home/'reference').exists())
+        record.write_bytes(kept)
+        done = self.call('parallel', 'collect', 'p', '--part', 'formal', '--upto', 2)
+        self.assertEqual((done['parallel']['published'], done['verdict']), ([1, 2], None))
+        self.call('original', 'collect', 'o', '--part', 'formal', '--upto', 2)
+        twin = self.root/'o/training/rl-loop'/home.name
+        self.assertTrue(code.report.compare(archive, home, twin)['identical'])
+        self.assertFalse((home/'heads').exists())
+
+
+@SIM
+class BenchTests(Case):
+    def test_both_arms_are_kept_and_compared(self):
+        plan = PLANS/'reference-pilot-v2.json'
+        with patch.dict(self.env):
+            done = subprocess.run([sys.executable, '-B', str(HOST), str(self.world(sheets=None)), 'bench', str(plan),
+                                   self.engine, str(self.root), str(self.root/'bench')], env=self.env,
+                                  capture_output=True, text=True, timeout=240)
+        self.assertEqual(done.returncode, 0, done.stderr[-3000:])
+        found = json.loads(done.stdout.splitlines()[-1])
+        self.assertEqual((found['status'], found['workers_seen'], found['comparison']['games'], found['comparison']['proofs']),
+                         ('PASS', 2, 2, 2))
+        homes = [Path(found['homes'][k]) for k in ('original', 'parallel')]
+        victim = next(homes[1].glob('reference/train/games/*/evidence.json.gz'))
+        victim.write_bytes(victim.read_bytes()+b'x')
+        bad = code.report.compare(archive, *homes)
+        self.assertEqual((bad['identical'], bad['different']), (False, [victim.relative_to(homes[1]).as_posix()]))
+
+
+if __name__ == '__main__':
+    unittest.main()

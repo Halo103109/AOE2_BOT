@@ -201,6 +201,7 @@ python -B -m tools.loop_open_study status --data-root "$DATA"        # 旧证明
 - 对现有数据，`status` 应给出 `played` 4、`unproved` 0、`rejected_proofs` 为空。
 - 本版对这些单元执行 `freeze`、`collect` 或 `replay` 会报出应使用的版本，不写任何文件。
 - 一张表的全部单元必须来自同一个 producer。**不要用本版另冻结一套单元到同一数据根。**
+- 想同时跑多局时，不要并排启动两个 `collect`，改用[并行采集](rl-open-parallel.md)。它同样用原 checkout 录制，须先通过基准。
 - 诊断只用来选格。正式数据全部由本版重新采集，不与诊断或旧 producer 的数据合并。注册里的 `selection` 记下诊断的代码摘要。
 
 ## 在 Dot 上执行

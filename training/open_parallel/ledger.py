@@ -1,0 +1,134 @@
+"""What was started, finished, lost and published, beside the study and never inside it.
+
+    <data root>/training/rl-loop-parallel/<study folder>/
+        coordinator.lock        held by the one coordinator
+        binding.json            study and code that this folder belongs to
+        events.jsonl            append-only, one line per event
+        claims/                 one lock per job, held by the living worker
+        attempts/<job>-<n>/     task.json, worker.log, study/ (staged files) and, written last, result.json
+
+An attempt with a result is complete and never repeated. One without is lost, kept for inspection and
+never published. Which of the two it is depends on the files alone, not on the events.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from hashlib import file_digest
+import json
+import os
+from pathlib import Path
+
+from . import guard
+
+ROOT = 'rl-loop-parallel'
+
+
+def dump(path, value):
+    """Write a whole file or none."""
+    path = Path(path)
+    pending = path.with_name('.pending-'+path.name)
+    with pending.open('w', encoding='utf8') as f:
+        json.dump(value, f, sort_keys=True, indent=1, allow_nan=False)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(pending, path)
+
+
+def load(path):
+    return json.loads(Path(path).read_bytes())
+
+
+def describe(path):
+    with open(path, 'rb') as f:
+        return dict(bytes=os.fstat(f.fileno()).st_size, sha256=file_digest(f, 'sha256').hexdigest())
+
+
+def events(folder):
+    """(all readable events, number of torn lines). A killed writer leaves at most one torn line."""
+    path, rows, torn = Path(folder)/'events.jsonl', [], 0
+    for line in path.read_bytes().splitlines() if path.is_file() else ():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            torn += bool(line)
+    return rows, torn
+
+
+class Attempt:
+    def __init__(self, folder):
+        self.folder, self.stage = Path(folder), Path(folder)/'study'
+        self.task = load(self.folder/'task.json')
+        done = self.folder/'result.json'
+        self.result = load(done) if done.is_file() else None
+
+    def intact(self):
+        """Names of staged files that are not what the worker reported."""
+        return sorted(rel for rel, facts in self.result['files'].items()
+                      if not (self.stage/rel).is_file() or describe(self.stage/rel) != facts)
+
+    def installed(self, home):
+        """Whether the study holds exactly these files."""
+        return all((home/rel).is_file() and describe(home/rel) == facts for rel, facts in self.result['files'].items())
+
+
+class Desk:
+    """The folder of one study. Only the coordinator opens it for writing."""
+    def __init__(self, base, home):
+        self.home = Path(home)
+        self.folder = Path(base).parent/ROOT/self.home.name
+        self.held = self.log = None
+
+    def open(self, run, binding):
+        self.held = guard.lock(self.folder/'coordinator.lock')
+        if self.held is None:
+            raise ValueError(f'another coordinator works on {self.home.name}')
+        try:
+            return self._open(run, binding)
+        except BaseException:
+            self.close()
+            raise
+
+    def _open(self, run, binding):
+        if os.stat(self.folder).st_dev != os.stat(self.home).st_dev:
+            raise ValueError('staging and study need one file system')
+        path = self.folder/'binding.json'
+        if not path.exists():
+            dump(path, binding)
+        if load(path) != binding:
+            raise ValueError(f'{self.folder} belongs to another study or other code')
+        self.run = run
+        self.log = open(self.folder/'events.jsonl', 'ab')
+        if self.log.tell():
+            with open(self.folder/'events.jsonl', 'rb') as f:
+                f.seek(-1, os.SEEK_END)
+                if f.read(1) != b'\n':
+                    self.log.write(b'\n')
+        return self
+
+    def close(self):
+        for f in (self.log, self.held):
+            if f is not None:
+                f.close()
+
+    def add(self, event, **facts):
+        row = dict(time=datetime.now(timezone.utc).isoformat(timespec='milliseconds'), run=self.run, event=event, **facts)
+        self.log.write(json.dumps(row, sort_keys=True, allow_nan=False).encode()+b'\n')
+        self.log.flush()
+        os.fsync(self.log.fileno())
+        return row
+
+    def attempts(self):
+        """Every attempt whose task was written completely, in the order of their names."""
+        return [Attempt(p.parent) for p in sorted((self.folder/'attempts').glob('*/task.json'))]
+
+    def claim(self, kind, job):
+        return self.folder/'claims'/f'{kind}-{job}.lock'
+
+    def new(self, kind, position, job, task):
+        """A fresh staging folder. The task names everything the worker may do."""
+        name = f'{kind}-{position:04}-{job[:16]}'
+        known = [int(p.name.rpartition('-')[2]) for p in (self.folder/'attempts').glob(name+'-*')]
+        folder = self.folder/'attempts'/f'{name}-{max(known, default=0)+1}'
+        (folder/'tmp').mkdir(parents=True)
+        dump(folder/'task.json', dict(task, kind=kind, position=position, job=job, claim=str(self.claim(kind, job))))
+        return Attempt(folder)
