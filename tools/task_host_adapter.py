@@ -682,6 +682,13 @@ def build_host_capability_report(host_profile: str) -> HostCapabilityReport:
                     gap_reason="Multi-AI Goal/XS isolation under 2..8 seats and save/load not yet verified in live DE",
                     live_verification_required="Controlled multi-AI live DE isolation check",
                 ),
+                CapabilityItem(
+                    channel="live_xs_scoping_and_runtime_semantics",
+                    status=CapabilityStatus.MISSING_REQUIRES_LIVE_HOST,
+                    public_evidence="Public simulator XS interpreter (AOE2_sim sim/per/xs_host.py) shares flat function-local bindings across nested blocks; tools/xs_eval.py rejects inner redeclaration",
+                    gap_reason="Real AoE2 DE XS block-scoping, inner redeclaration, const shadowing, and runtime error semantics are unverified on live host",
+                    live_verification_required="Controlled live DE XS scoping & syntax audit before claiming live safety",
+                ),
             ),
         ),
     }
@@ -1290,14 +1297,21 @@ def _eval_xs_int_expr(
 def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
     """Order-independent interprocedural static analysis for read-only XS fragments.
 
-    Does NOT conflate textual definition order with runtime call order:
-    1. Parses top-level globals, statements, and function definitions into structured blocks.
-    2. Computes an order-independent whole-program fixpoint over all global variables and
-       persistent static locals across every function body (weak updates on globals/statics,
-       lexical scoping for locals/parameters, branch joins, and loop fixpoints).
-    3. Audits all calls against the converged abstract environments; conservatively rejects
-       any goal argument that is unknown, non-positive, or not uniquely resolved to a single
-       safe static goal ID while still recording all statically reachable goal IDs.
+    Semantics and safety boundary:
+    - Does NOT conflate textual definition order with runtime call order: computes an
+      order-independent whole-program fixpoint over all global variables and persistent
+      static locals across every function body.
+    - Models function-flat local bindings across nested blocks/if/else/loops matching the
+      supported public simulator XS interpreter (``AOE2_sim`` ``sim/per/xs_host.py`` and
+      synthetic short interpreter), where an inner ``int g = ...;`` mutates the function's
+      shared ``local`` mapping rather than disappearing at ``}``.
+    - Conservatively rejects scoping ambiguity where flat function-local semantics and
+      lexical block scoping (or ``tools/xs_eval.py`` / unverified live AoE2 DE XS) could
+      diverge: inner local redeclaration, nested-block shadowing of globals, block-escaped
+      local references, and ``const`` reassignment/missing-initializer.
+    - Clean function-top-level local shadowing of a global, immutable ``const`` bindings,
+      and non-colliding inner-block locals that never escape their block remain accepted.
+    - Never claims live AoE2 DE XS safety (live game XS scoping remains unverified).
     """
     tokens, tok_errors = _tokenize_xs(xs_text)
     unsupported: list[str] = list(tok_errors)
@@ -1307,6 +1321,15 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
     read_goals: set[int] = set()
     written_goals: set[int] = set()
     defined_funcs: set[str] = set()
+
+    @dataclass
+    class _XsFuncState:
+        locals: dict[str, set[int] | None]
+        statics: set[str]
+        consts: set[str]
+        lexical_decls: list[set[str]]
+        escaped_locals: set[str]
+        ambiguous_locals: set[str]
 
     def _find_matching_in(seq: Sequence[tuple[str, str]], start_idx: int, open_ch: str, close_ch: str) -> int:
         depth = 0
@@ -1348,9 +1371,12 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
         # 1) Variable declaration: [qualifiers...] <type> <name> [= expr] [, ...]
         s_idx = 0
         is_static = False
+        is_const = False
         while s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_QUALIFIER_KEYWORDS:
             if stmt[s_idx][1] == "static":
                 is_static = True
+            elif stmt[s_idx][1] == "const":
+                is_const = True
             s_idx += 1
         if s_idx < len(stmt) and stmt[s_idx][0] == "IDENT" and stmt[s_idx][1] in _XS_TYPE_KEYWORDS:
             vtype = stmt[s_idx][1]
@@ -1369,7 +1395,7 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                 else:
                     parsed_decls.append((vname, None, decl[1:]))
                     unsupported.append(f"xs_unsupported_declaration:{vname}")
-            return ("decl", is_static, vtype, parsed_decls)
+            return ("decl", is_static, is_const, vtype, parsed_decls)
 
         # 2) Assignment statement: <ident> (=|+=|-=|*=|/=|%=) <expr>
         if (
@@ -1582,7 +1608,10 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                             and part[p_idx][1] in _XS_TYPE_KEYWORDS
                             and part[p_idx + 1][0] == "IDENT"
                         ):
-                            f_params.append(part[p_idx + 1][1])
+                            pname = part[p_idx + 1][1]
+                            if pname in f_params:
+                                unsupported.append(f"xs_duplicate_param:{fname}:{pname}")
+                            f_params.append(pname)
                             if p_idx + 2 < len(part) and part[p_idx + 2] == ("OP", "="):
                                 f_param_defaults.append(part[p_idx + 3:])
                         elif part:
@@ -1598,27 +1627,94 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
 
     # Abstract state across the whole program
     global_vals: dict[str, set[int] | None] = {}
+    global_consts: set[str] = set()
     static_locals: dict[tuple[str, str], set[int] | None] = {}
+    seen_top_decls: set[str] = set()
 
-    def _copy_scopes(scopes: list[dict[str, set[int] | None]]) -> list[dict[str, set[int] | None]]:
-        return [{k: (None if v is None else set(v)) for k, v in sc.items()} for sc in scopes]
+    def _copy_state(st: _XsFuncState) -> _XsFuncState:
+        return _XsFuncState(
+            locals={k: (None if v is None else set(v)) for k, v in st.locals.items()},
+            statics=set(st.statics),
+            consts=set(st.consts),
+            lexical_decls=[set(s) for s in st.lexical_decls],
+            escaped_locals=set(st.escaped_locals),
+            ambiguous_locals=set(st.ambiguous_locals),
+        )
 
     def _build_env(
         func_name: str | None,
-        local_scopes: list[dict[str, set[int] | None]],
-        static_scopes: list[set[str]],
+        st: _XsFuncState,
     ) -> dict[str, set[int] | None]:
         env: dict[str, set[int] | None] = {
             k: (None if v is None else set(v)) for k, v in global_vals.items()
         }
-        for sc, st_set in zip(local_scopes, static_scopes):
-            for k, v in sc.items():
-                if func_name is not None and k in st_set:
-                    sv = static_locals.get((func_name, k))
-                    env[k] = None if sv is None else set(sv)
-                else:
-                    env[k] = None if v is None else set(v)
+        for k, v in st.locals.items():
+            if func_name is not None and k in st.statics:
+                sv = static_locals.get((func_name, k))
+                env[k] = None if sv is None else set(sv)
+            else:
+                env[k] = None if v is None else set(v)
         return env
+
+    def _expr_var_refs(expr_tokens: Sequence[tuple[str, str]]) -> list[str]:
+        refs: list[str] = []
+        m = len(expr_tokens)
+        for k in range(m):
+            tk, tv = expr_tokens[k]
+            if (
+                tk == "IDENT"
+                and tv not in _XS_CONTROL_KEYWORDS
+                and tv not in _XS_TYPE_KEYWORDS
+                and tv not in _XS_QUALIFIER_KEYWORDS
+                and not (k + 1 < m and expr_tokens[k + 1] == ("PUNCT", "("))
+            ):
+                refs.append(tv)
+        return refs
+
+    def _audit_expr_scope_refs(
+        expr_tokens: Sequence[tuple[str, str]],
+        st: _XsFuncState,
+        *,
+        collect_calls: bool,
+    ) -> bool:
+        """Check variable references for escaped-block or scope-ambiguous bindings."""
+        tainted = False
+        for ref in _expr_var_refs(expr_tokens):
+            if ref in st.escaped_locals:
+                tainted = True
+                if collect_calls:
+                    unsupported.append(f"xs_scope_ambiguity:escaped_block_local:{ref}")
+            if ref in st.ambiguous_locals:
+                tainted = True
+        return tainted
+
+    def _merge_branch_states(
+        a: _XsFuncState,
+        b: _XsFuncState,
+        target: _XsFuncState,
+    ) -> None:
+        all_keys = set(a.locals.keys()) | set(b.locals.keys())
+        new_locals: dict[str, set[int] | None] = {}
+        new_escaped = set(a.escaped_locals) | set(b.escaped_locals)
+        new_ambiguous = set(a.ambiguous_locals) | set(b.ambiguous_locals)
+        for k in all_keys:
+            in_a = k in a.locals
+            in_b = k in b.locals
+            if in_a and in_b:
+                new_locals[k] = _join_xs_vals(a.locals[k], b.locals[k])
+            else:
+                present = a.locals[k] if in_a else b.locals[k]
+                if k in global_vals:
+                    new_locals[k] = _join_xs_vals(present, global_vals[k])
+                else:
+                    new_locals[k] = None if present is None else set(present)
+                new_escaped.add(k)
+                new_ambiguous.add(k)
+        target.locals = new_locals
+        target.statics = set(a.statics) | set(b.statics)
+        target.consts = set(a.consts) | set(b.consts)
+        target.escaped_locals = new_escaped
+        target.ambiguous_locals = new_ambiguous
 
     def _weak_update_global(name: str, new_vals: set[int] | None, *, allow_create: bool) -> bool:
         if name not in global_vals:
@@ -1653,14 +1749,15 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
         rhs_tokens: Sequence[tuple[str, str]] | None,
         *,
         func_name: str | None,
-        local_scopes: list[dict[str, set[int] | None]],
-        static_scopes: list[set[str]],
+        st: _XsFuncState,
         weak_local: bool,
         top_level: bool,
+        collect_calls: bool = False,
         freeze_globals: bool = False,
     ) -> bool:
-        env = _build_env(func_name, local_scopes, static_scopes)
+        env = _build_env(func_name, st)
         cur_val = env.get(name)
+        rhs_ambig = _audit_expr_scope_refs(rhs_tokens or (), st, collect_calls=collect_calls)
         if op == "=":
             new_vals = _eval_xs_int_expr(rhs_tokens or (), env)
         elif op in ("+=", "-=", "*="):
@@ -1672,20 +1769,33 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
         else:
             new_vals = None
 
-        # Resolve owning scope (innermost local first, then global)
-        for d in range(len(local_scopes) - 1, -1, -1):
-            if name in local_scopes[d]:
-                if func_name is not None and name in static_scopes[d]:
-                    if freeze_globals:
-                        return False
-                    return _weak_update_static(func_name, name, new_vals)
-                if weak_local:
-                    local_scopes[d][name] = _join_xs_vals(local_scopes[d][name], new_vals)
+        # Flat function-local resolution first (matching sim/per/xs_host.py)
+        if name in st.locals:
+            if collect_calls:
+                if name in st.escaped_locals:
+                    unsupported.append(f"xs_scope_ambiguity:escaped_block_local:{name}")
+                if name in st.consts:
+                    unsupported.append(f"xs_const_reassignment:{name}")
+            if rhs_ambig:
+                st.ambiguous_locals.add(name)
+            changed = False
+            if func_name is not None and name in st.statics:
+                if not freeze_globals:
+                    changed = _weak_update_static(func_name, name, new_vals) or changed
+            else:
+                if weak_local or name in st.consts:
+                    st.locals[name] = _join_xs_vals(st.locals[name], new_vals)
                 else:
-                    local_scopes[d][name] = None if new_vals is None else set(new_vals)
-                return False
+                    st.locals[name] = None if new_vals is None else set(new_vals)
+            # If assigning outside a nested block that shadowed a global, also weak-update the
+            # global conservatively (sound under lexical block scoping too).
+            if name in st.escaped_locals and name in global_vals and not freeze_globals:
+                changed = _weak_update_global(name, new_vals, allow_create=False) or changed
+            return changed
 
         # Global variable: ALWAYS weak-update during fixpoint; frozen during final audit pass
+        if collect_calls and name in global_consts:
+            unsupported.append(f"xs_const_reassignment:{name}")
         if freeze_globals:
             return False
         return _weak_update_global(name, new_vals, allow_create=top_level)
@@ -1694,9 +1804,9 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
         expr_tokens: Sequence[tuple[str, str]],
         *,
         func_name: str | None,
-        local_scopes: list[dict[str, set[int] | None]],
-        static_scopes: list[set[str]],
+        st: _XsFuncState,
         top_level: bool,
+        collect_calls: bool = False,
         freeze_globals: bool = False,
     ) -> bool:
         """Conservatively widen any variable mutated inline inside an expression."""
@@ -1718,10 +1828,10 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                     "=",
                     None,
                     func_name=func_name,
-                    local_scopes=local_scopes,
-                    static_scopes=static_scopes,
+                    st=st,
                     weak_local=True,
                     top_level=top_level,
+                    collect_calls=collect_calls,
                     freeze_globals=freeze_globals,
                 ) or changed
         return changed
@@ -1729,6 +1839,7 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
     def _inspect_calls_in_slice(
         slice_tokens: Sequence[tuple[str, str]],
         env: dict[str, set[int] | None],
+        st: _XsFuncState,
     ) -> None:
         j = 0
         m = len(slice_tokens)
@@ -1750,7 +1861,7 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                 arg_tokens = slice_tokens[j + 2:close_rel]
                 args = _split_top_level(arg_tokens, ",")
                 # Inspect nested calls inside arguments first
-                _inspect_calls_in_slice(arg_tokens, env)
+                _inspect_calls_in_slice(arg_tokens, env, st)
 
                 if fname in ("xsGetGoal", "xsSetGoal"):
                     expected_arity = 1 if fname == "xsGetGoal" else 2
@@ -1759,6 +1870,9 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                     else:
                         gvals = _eval_xs_int_expr(args[0], env)
                         expr_repr = "".join(t[1] for t in args[0])
+                        arg0_refs = _expr_var_refs(args[0])
+                        if any(r in st.escaped_locals or r in st.ambiguous_locals for r in arg0_refs):
+                            uncertain_goals.append(f"xs_ambiguous_scope_goal:{fname}:{expr_repr}")
                         if gvals is None or not gvals:
                             uncertain_goals.append(f"xs_unresolved_goal:{fname}:{expr_repr}")
                         else:
@@ -1784,16 +1898,69 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                 continue
             j += 1
 
+    def _exec_in_nested_scope(
+        body_nodes: Sequence[tuple[Any, ...]],
+        *,
+        func_name: str | None,
+        st: _XsFuncState,
+        weak_local: bool,
+        top_level: bool,
+        collect_calls: bool,
+        freeze_globals: bool,
+        avail_reenter: set[str] | None = None,
+        reenter_baseline: frozenset[str] = frozenset(),
+    ) -> bool:
+        pre_locals = {k: (None if v is None else set(v)) for k, v in st.locals.items()}
+        pre_statics = set(st.statics)
+        pre_in_lex = {k for frame in st.lexical_decls for k in frame}
+        st.lexical_decls.append(set())
+        changed = False
+        try:
+            for sub in body_nodes:
+                changed = _exec_stmt(
+                    sub, func_name=func_name, st=st, weak_local=weak_local,
+                    top_level=top_level, collect_calls=collect_calls,
+                    freeze_globals=freeze_globals,
+                    avail_reenter=avail_reenter,
+                    reenter_baseline=reenter_baseline,
+                ) or changed
+        finally:
+            popped = st.lexical_decls.pop()
+            for vname in popped:
+                if vname in pre_locals:
+                    # Redeclared a local that existed prior to this nested block:
+                    # public simulator (flat) retains inner value while lexical scoping would
+                    # retain pre_locals[vname]. Join BOTH so static analysis covers BOTH!
+                    if vname not in reenter_baseline or vname in pre_in_lex:
+                        st.locals[vname] = _join_xs_vals(pre_locals[vname], st.locals.get(vname))
+                        st.ambiguous_locals.add(vname)
+                    if vname in pre_statics:
+                        st.statics.add(vname)
+                    if vname not in pre_in_lex:
+                        st.escaped_locals.add(vname)
+                elif vname in global_vals:
+                    # Nested-block declaration shadowed a global: public simulator retains the
+                    # local binding after block exit while lexical scoping reverts to global.
+                    st.locals[vname] = _join_xs_vals(global_vals[vname], st.locals.get(vname))
+                    st.escaped_locals.add(vname)
+                    st.ambiguous_locals.add(vname)
+                else:
+                    # Fresh nested-block local: persists in flat local dict in public simulator
+                    # but leaves lexical scope -> flag only if accessed/redeclared outside block.
+                    st.escaped_locals.add(vname)
+        return changed
+
     def _exec_stmt(
         node: tuple[Any, ...],
         *,
         func_name: str | None,
-        local_scopes: list[dict[str, set[int] | None]],
-        static_scopes: list[set[str]],
+        st: _XsFuncState,
         weak_local: bool,
         top_level: bool,
         collect_calls: bool,
         freeze_globals: bool = False,
+        avail_reenter: set[str] | None = None,
+        reenter_baseline: frozenset[str] = frozenset(),
     ) -> bool:
         """Abstractly execute one statement; returns True if global/static state grew."""
         kind = node[0]
@@ -1805,98 +1972,164 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
 
         if kind == "label":
             expr_toks = node[1]
+            _audit_expr_scope_refs(expr_toks, st, collect_calls=collect_calls)
             changed = _scan_expr_side_effects(
-                expr_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                expr_toks, func_name=func_name, st=st, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             if collect_calls:
-                _inspect_calls_in_slice(expr_toks, _build_env(func_name, local_scopes, static_scopes))
+                _inspect_calls_in_slice(expr_toks, _build_env(func_name, st), st)
             return changed
 
         if kind == "block":
-            local_scopes.append({})
-            static_scopes.append(set())
-            try:
-                for sub in node[1]:
-                    changed = _exec_stmt(
-                        sub, func_name=func_name, local_scopes=local_scopes,
-                        static_scopes=static_scopes, weak_local=weak_local,
-                        top_level=top_level, collect_calls=collect_calls,
-                        freeze_globals=eff_freeze,
-                    ) or changed
-            finally:
-                local_scopes.pop()
-                static_scopes.pop()
-            return changed
+            return _exec_in_nested_scope(
+                node[1], func_name=func_name, st=st, weak_local=weak_local,
+                top_level=top_level, collect_calls=collect_calls,
+                freeze_globals=eff_freeze,
+                avail_reenter=avail_reenter,
+                reenter_baseline=reenter_baseline,
+            )
 
         if kind == "decl":
-            _, is_static, _vtype, decls = node
+            _, is_static, is_const, _vtype, decls = node
             for vname, init_toks, err_toks in decls:
+                init_ambig = False
                 if init_toks is not None:
+                    init_ambig = _audit_expr_scope_refs(init_toks, st, collect_calls=collect_calls)
                     changed = _scan_expr_side_effects(
-                        init_toks, func_name=func_name, local_scopes=local_scopes,
-                        static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                        init_toks, func_name=func_name, st=st, top_level=top_level,
+                        collect_calls=collect_calls, freeze_globals=eff_freeze,
                     ) or changed
-                    env = _build_env(func_name, local_scopes, static_scopes)
+                    env = _build_env(func_name, st)
                     if collect_calls:
-                        _inspect_calls_in_slice(init_toks, env)
+                        _inspect_calls_in_slice(init_toks, env, st)
                     init_vals = _eval_xs_int_expr(init_toks, env)
                 else:
+                    if is_const and collect_calls:
+                        unsupported.append(f"xs_const_without_initializer:{vname}")
                     if err_toks is not None:
+                        _audit_expr_scope_refs(err_toks, st, collect_calls=collect_calls)
                         changed = _scan_expr_side_effects(
-                            err_toks, func_name=func_name, local_scopes=local_scopes,
-                            static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                            err_toks, func_name=func_name, st=st, top_level=top_level,
+                            collect_calls=collect_calls, freeze_globals=eff_freeze,
                         ) or changed
                         if collect_calls:
-                            _inspect_calls_in_slice(err_toks, _build_env(func_name, local_scopes, static_scopes))
+                            _inspect_calls_in_slice(err_toks, _build_env(func_name, st), st)
                     init_vals = None
 
-                if top_level and not local_scopes:
+                if top_level and not st.lexical_decls:
+                    if is_const:
+                        global_consts.add(vname)
+                    if collect_calls:
+                        if vname in seen_top_decls:
+                            unsupported.append(f"xs_scope_ambiguity:duplicate_global:{vname}")
+                        seen_top_decls.add(vname)
                     if not eff_freeze:
                         changed = _weak_update_global(vname, init_vals, allow_create=True) or changed
-                elif func_name is not None and is_static:
-                    local_scopes[-1][vname] = None
-                    static_scopes[-1].add(vname)
-                    if not eff_freeze:
-                        changed = _weak_update_static(func_name, vname, init_vals) or changed
-                else:
-                    if weak_local and vname in local_scopes[-1]:
-                        local_scopes[-1][vname] = _join_xs_vals(local_scopes[-1][vname], init_vals)
+                    continue
+
+                nested = (len(st.lexical_decls) > 1) if func_name is not None else (len(st.lexical_decls) >= 1)
+                already_in_lex = any(vname in frame for frame in st.lexical_decls)
+                reentered_loop_local = (
+                    avail_reenter is not None
+                    and vname in avail_reenter
+                    and not already_in_lex
+                )
+                if reentered_loop_local:
+                    assert avail_reenter is not None
+                    avail_reenter.remove(vname)
+
+                if vname in st.locals and not reentered_loop_local:
+                    if collect_calls:
+                        unsupported.append(f"xs_scope_ambiguity:redeclared_local:{vname}")
+                    st.ambiguous_locals.add(vname)
+                    st.escaped_locals.discard(vname)
+                    if func_name is not None and is_static:
+                        st.statics.add(vname)
+                        st.locals[vname] = None if init_vals is None else set(init_vals)
+                        if not eff_freeze:
+                            changed = _weak_update_static(func_name, vname, init_vals) or changed
                     else:
-                        local_scopes[-1][vname] = None if init_vals is None else set(init_vals)
+                        if func_name is not None and vname in st.statics:
+                            prev_sv = static_locals.get((func_name, vname))
+                            st.statics.discard(vname)
+                            st.locals[vname] = (
+                                _join_xs_vals(prev_sv, init_vals)
+                                if weak_local
+                                else (None if init_vals is None else set(init_vals))
+                            )
+                        elif weak_local:
+                            st.locals[vname] = _join_xs_vals(st.locals[vname], init_vals)
+                        else:
+                            st.locals[vname] = None if init_vals is None else set(init_vals)
+                    if is_const:
+                        st.consts.add(vname)
+                elif nested and vname in global_vals and not reentered_loop_local:
+                    if collect_calls:
+                        unsupported.append(f"xs_scope_ambiguity:nested_shadows_global:{vname}")
+                    st.ambiguous_locals.add(vname)
+                    st.escaped_locals.discard(vname)
+                    if func_name is not None and is_static:
+                        st.statics.add(vname)
+                        st.locals[vname] = None if init_vals is None else set(init_vals)
+                        if not eff_freeze:
+                            changed = _weak_update_static(func_name, vname, init_vals) or changed
+                    else:
+                        st.locals[vname] = None if init_vals is None else set(init_vals)
+                    if is_const:
+                        st.consts.add(vname)
+                else:
+                    st.escaped_locals.discard(vname)
+                    if func_name is not None and is_static:
+                        st.statics.add(vname)
+                        st.locals[vname] = None
+                        if not eff_freeze:
+                            changed = _weak_update_static(func_name, vname, init_vals) or changed
+                    else:
+                        if weak_local and vname in st.locals:
+                            st.locals[vname] = _join_xs_vals(st.locals[vname], init_vals)
+                        else:
+                            st.locals[vname] = None if init_vals is None else set(init_vals)
+                    if is_const:
+                        st.consts.add(vname)
+
+                if init_ambig:
+                    st.ambiguous_locals.add(vname)
+                st.lexical_decls[-1].add(vname)
             return changed
 
         if kind == "assign":
             _, vname, op, rhs_toks = node
             changed = _scan_expr_side_effects(
-                rhs_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                rhs_toks, func_name=func_name, st=st, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             if collect_calls:
-                _inspect_calls_in_slice(rhs_toks, _build_env(func_name, local_scopes, static_scopes))
+                _inspect_calls_in_slice(rhs_toks, _build_env(func_name, st), st)
             changed = _assign_var(
-                vname, op, rhs_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, weak_local=weak_local, top_level=top_level,
-                freeze_globals=eff_freeze,
+                vname, op, rhs_toks, func_name=func_name, st=st,
+                weak_local=weak_local, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             return changed
 
         if kind == "incdec":
             _, vname, op = node
             return _assign_var(
-                vname, op, None, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, weak_local=weak_local, top_level=top_level,
-                freeze_globals=eff_freeze,
+                vname, op, None, func_name=func_name, st=st,
+                weak_local=weak_local, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             )
 
         if kind == "return":
             expr_toks = node[1]
+            _audit_expr_scope_refs(expr_toks, st, collect_calls=collect_calls)
             changed = _scan_expr_side_effects(
-                expr_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                expr_toks, func_name=func_name, st=st, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             if collect_calls:
-                _inspect_calls_in_slice(expr_toks, _build_env(func_name, local_scopes, static_scopes))
+                _inspect_calls_in_slice(expr_toks, _build_env(func_name, st), st)
             return changed
 
         if kind == "jump":
@@ -1904,93 +2137,103 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
 
         if kind == "call":
             expr_toks = node[1]
+            _audit_expr_scope_refs(expr_toks, st, collect_calls=collect_calls)
             changed = _scan_expr_side_effects(
-                expr_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                expr_toks, func_name=func_name, st=st, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             if collect_calls:
-                _inspect_calls_in_slice(expr_toks, _build_env(func_name, local_scopes, static_scopes))
+                _inspect_calls_in_slice(expr_toks, _build_env(func_name, st), st)
             return changed
 
         if kind == "unsupported":
             _, label, raw_toks = node
             if collect_calls:
                 unsupported.append(f"xs_unsupported_statement:{label}")
+            _audit_expr_scope_refs(raw_toks, st, collect_calls=collect_calls)
             changed = _scan_expr_side_effects(
-                raw_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                raw_toks, func_name=func_name, st=st, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             if collect_calls:
-                _inspect_calls_in_slice(raw_toks, _build_env(func_name, local_scopes, static_scopes))
+                _inspect_calls_in_slice(raw_toks, _build_env(func_name, st), st)
             return changed
 
         if kind == "if":
             _, cond_toks, then_stmt, else_stmt = node
+            _audit_expr_scope_refs(cond_toks, st, collect_calls=collect_calls)
             changed = _scan_expr_side_effects(
-                cond_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                cond_toks, func_name=func_name, st=st, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             if collect_calls:
-                _inspect_calls_in_slice(cond_toks, _build_env(func_name, local_scopes, static_scopes))
-            before = _copy_scopes(local_scopes)
-            then_sc = _copy_scopes(before)
-            then_st = [set(s) for s in static_scopes]
-            changed = _exec_stmt(
-                then_stmt, func_name=func_name, local_scopes=then_sc,
-                static_scopes=then_st, weak_local=weak_local,
+                _inspect_calls_in_slice(cond_toks, _build_env(func_name, st), st)
+            before = _copy_state(st)
+            then_st = _copy_state(before)
+            then_reenter = set(avail_reenter) if avail_reenter is not None else None
+            changed = _exec_in_nested_scope(
+                (then_stmt,), func_name=func_name, st=then_st, weak_local=weak_local,
                 top_level=top_level, collect_calls=collect_calls,
                 freeze_globals=eff_freeze,
+                avail_reenter=then_reenter,
+                reenter_baseline=reenter_baseline,
             ) or changed
-            else_sc = _copy_scopes(before)
-            else_st = [set(s) for s in static_scopes]
+            else_st = _copy_state(before)
+            else_reenter = set(avail_reenter) if avail_reenter is not None else None
             if else_stmt is not None:
-                changed = _exec_stmt(
-                    else_stmt, func_name=func_name, local_scopes=else_sc,
-                    static_scopes=else_st, weak_local=weak_local,
+                changed = _exec_in_nested_scope(
+                    (else_stmt,), func_name=func_name, st=else_st, weak_local=weak_local,
                     top_level=top_level, collect_calls=collect_calls,
                     freeze_globals=eff_freeze,
+                    avail_reenter=else_reenter,
+                    reenter_baseline=reenter_baseline,
                 ) or changed
-            for d in range(len(local_scopes)):
-                for k in list(local_scopes[d].keys()):
-                    local_scopes[d][k] = _join_xs_vals(then_sc[d].get(k), else_sc[d].get(k))
+            if avail_reenter is not None and then_reenter is not None and else_reenter is not None:
+                avail_reenter.intersection_update(then_reenter & else_reenter)
+            _merge_branch_states(then_st, else_st, st)
             return changed
 
         if kind == "switch":
             _, cond_toks, body_stmt = node
+            _audit_expr_scope_refs(cond_toks, st, collect_calls=collect_calls)
             changed = _scan_expr_side_effects(
-                cond_toks, func_name=func_name, local_scopes=local_scopes,
-                static_scopes=static_scopes, top_level=top_level, freeze_globals=eff_freeze,
+                cond_toks, func_name=func_name, st=st, top_level=top_level,
+                collect_calls=collect_calls, freeze_globals=eff_freeze,
             ) or changed
             if collect_calls:
-                _inspect_calls_in_slice(cond_toks, _build_env(func_name, local_scopes, static_scopes))
-            before = _copy_scopes(local_scopes)
-            body_sc = _copy_scopes(before)
-            body_st = [set(s) for s in static_scopes]
-            changed = _exec_stmt(
-                body_stmt, func_name=func_name, local_scopes=body_sc,
-                static_scopes=body_st, weak_local=True,
+                _inspect_calls_in_slice(cond_toks, _build_env(func_name, st), st)
+            before = _copy_state(st)
+            body_st = _copy_state(before)
+            changed = _exec_in_nested_scope(
+                (body_stmt,), func_name=func_name, st=body_st, weak_local=True,
                 top_level=top_level, collect_calls=collect_calls,
                 freeze_globals=eff_freeze,
+                avail_reenter=avail_reenter,
+                reenter_baseline=reenter_baseline,
             ) or changed
-            for d in range(len(local_scopes)):
-                for k in list(local_scopes[d].keys()):
-                    local_scopes[d][k] = _join_xs_vals(before[d].get(k), body_sc[d].get(k))
+            _merge_branch_states(before, body_st, st)
             return changed
 
         if kind in ("while", "do_while", "for"):
+            pre_for_locals: dict[str, set[int] | None] | None = None
+            pre_for_statics: set[str] = set()
+            pre_for_in_lex: set[str] = set()
             pushed_for = False
             if kind == "for":
                 _, init_toks, cond_toks, step_toks, body_stmt = node
-                local_scopes.append({})
-                static_scopes.append(set())
+                pre_for_locals = {k: (None if v is None else set(v)) for k, v in st.locals.items()}
+                pre_for_statics = set(st.statics)
+                pre_for_in_lex = {k for frame in st.lexical_decls for k in frame}
+                st.lexical_decls.append(set())
                 pushed_for = True
                 if init_toks:
                     init_node = _classify_simple_stmt(init_toks)
                     changed = _exec_stmt(
-                        init_node, func_name=func_name, local_scopes=local_scopes,
-                        static_scopes=static_scopes, weak_local=weak_local,
+                        init_node, func_name=func_name, st=st, weak_local=weak_local,
                         top_level=top_level, collect_calls=collect_calls,
                         freeze_globals=eff_freeze,
+                        avail_reenter=avail_reenter,
+                        reenter_baseline=reenter_baseline,
                     ) or changed
                 step_node = _classify_simple_stmt(step_toks) if step_toks else ("empty",)
             elif kind == "while":
@@ -2001,74 +2244,103 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
                 step_node = ("empty",)
 
             try:
-                # Local fixpoint over loop body so loop-carried variables converge or widen to None
-                for _iter in range(40):
-                    before_loop = _copy_scopes(local_scopes)
-                    iter_sc = _copy_scopes(before_loop)
-                    iter_st = [set(s) for s in static_scopes]
+                pre_loop_locals = set(st.locals.keys())
+                loop_reenter_pool: set[str] = set()
+                max_loop_iters = max(40, 35 * (len(st.locals) + 2))
+                for _iter in range(max_loop_iters):
+                    before_loop = _copy_state(st)
+                    iter_st = _copy_state(before_loop)
+                    iter_reenter = set(loop_reenter_pool)
+                    iter_baseline = frozenset(loop_reenter_pool)
                     g_changed = _scan_expr_side_effects(
-                        cond_toks, func_name=func_name, local_scopes=iter_sc,
-                        static_scopes=iter_st, top_level=top_level, freeze_globals=eff_freeze,
+                        cond_toks, func_name=func_name, st=iter_st, top_level=top_level,
+                        collect_calls=False, freeze_globals=eff_freeze,
                     )
-                    g_changed = _exec_stmt(
-                        body_stmt, func_name=func_name, local_scopes=iter_sc,
-                        static_scopes=iter_st, weak_local=True,
+                    g_changed = _exec_in_nested_scope(
+                        (body_stmt,), func_name=func_name, st=iter_st, weak_local=True,
                         top_level=top_level, collect_calls=False,
                         freeze_globals=eff_freeze,
+                        avail_reenter=iter_reenter,
+                        reenter_baseline=iter_baseline,
                     ) or g_changed
                     if step_node[0] != "empty":
                         g_changed = _exec_stmt(
-                            step_node, func_name=func_name, local_scopes=iter_sc,
-                            static_scopes=iter_st, weak_local=True,
+                            step_node, func_name=func_name, st=iter_st, weak_local=True,
                             top_level=top_level, collect_calls=False,
                             freeze_globals=eff_freeze,
                         ) or g_changed
-                    local_changed = False
-                    for d in range(len(local_scopes)):
-                        for k in list(local_scopes[d].keys()):
-                            joined = _join_xs_vals(before_loop[d].get(k), iter_sc[d].get(k))
-                            if joined != local_scopes[d][k]:
-                                local_scopes[d][k] = joined
-                                local_changed = True
+                    # Fresh loop-body-only locals may re-execute on subsequent iterations
+                    # without being flagged as outer-local redeclarations.
+                    for k in iter_st.locals:
+                        if k not in pre_loop_locals and k not in global_vals:
+                            loop_reenter_pool.add(k)
+                    _merge_branch_states(before_loop, iter_st, st)
+                    local_changed = (
+                        st.locals != before_loop.locals
+                        or st.statics != before_loop.statics
+                        or st.consts != before_loop.consts
+                        or st.escaped_locals != before_loop.escaped_locals
+                        or st.ambiguous_locals != before_loop.ambiguous_locals
+                    )
                     changed = changed or g_changed
                     if not local_changed and not g_changed:
                         break
                 else:
                     # Conservative widening if loop did not converge within bound
-                    for d in range(len(local_scopes)):
-                        for k in list(local_scopes[d].keys()):
-                            local_scopes[d][k] = None
+                    for k in list(st.locals.keys()):
+                        st.locals[k] = None
 
                 if collect_calls:
-                    _inspect_calls_in_slice(cond_toks, _build_env(func_name, local_scopes, static_scopes))
-                    audit_sc = _copy_scopes(local_scopes)
-                    audit_st = [set(s) for s in static_scopes]
-                    _exec_stmt(
-                        body_stmt, func_name=func_name, local_scopes=audit_sc,
-                        static_scopes=audit_st, weak_local=True,
+                    _audit_expr_scope_refs(cond_toks, st, collect_calls=True)
+                    _inspect_calls_in_slice(cond_toks, _build_env(func_name, st), st)
+                    audit_st = _copy_state(st)
+                    audit_reenter = set(loop_reenter_pool)
+                    audit_baseline = frozenset(loop_reenter_pool)
+                    _exec_in_nested_scope(
+                        (body_stmt,), func_name=func_name, st=audit_st, weak_local=True,
                         top_level=top_level, collect_calls=True,
                         freeze_globals=True,
+                        avail_reenter=audit_reenter,
+                        reenter_baseline=audit_baseline,
                     )
                     if step_node[0] != "empty":
                         _exec_stmt(
-                            step_node, func_name=func_name, local_scopes=audit_sc,
-                            static_scopes=audit_st, weak_local=True,
+                            step_node, func_name=func_name, st=audit_st, weak_local=True,
                             top_level=top_level, collect_calls=True,
                             freeze_globals=True,
                         )
             finally:
                 if pushed_for:
-                    local_scopes.pop()
-                    static_scopes.pop()
+                    assert pre_for_locals is not None
+                    popped_for = st.lexical_decls.pop()
+                    for vname in popped_for:
+                        if vname in pre_for_locals:
+                            if vname not in reenter_baseline or vname in pre_for_in_lex:
+                                st.locals[vname] = _join_xs_vals(pre_for_locals[vname], st.locals.get(vname))
+                                st.ambiguous_locals.add(vname)
+                            if vname in pre_for_statics:
+                                st.statics.add(vname)
+                            if vname not in pre_for_in_lex:
+                                st.escaped_locals.add(vname)
+                        elif vname in global_vals:
+                            st.locals[vname] = _join_xs_vals(global_vals[vname], st.locals.get(vname))
+                            st.escaped_locals.add(vname)
+                            st.ambiguous_locals.add(vname)
+                        else:
+                            st.escaped_locals.add(vname)
             return changed
 
         return changed
 
     # Phase 2: Order-independent whole-program fixpoint for globals and persistent static locals
     # Step 2a: Seed initial global bindings from top-level declarations/statements
+    top_state_seed = _XsFuncState(
+        locals={}, statics=set(), consts=set(), lexical_decls=[],
+        escaped_locals=set(), ambiguous_locals=set(),
+    )
     for stmt in top_stmts:
         _exec_stmt(
-            stmt, func_name=None, local_scopes=[], static_scopes=[],
+            stmt, func_name=None, st=top_state_seed,
             weak_local=False, top_level=True, collect_calls=False,
         )
     # Step 2b: Iterate all function bodies to fixpoint regardless of textual definition order
@@ -2076,19 +2348,22 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
     for _fp in range(max_fp_iters):
         fp_changed = False
         for fname, f_params, f_param_defaults, body_ast in func_defs:
-            param_scope: dict[str, set[int] | None] = {p: None for p in f_params}
-            l_scopes: list[dict[str, set[int] | None]] = [param_scope]
-            s_scopes: list[set[str]] = [set()]
+            f_state = _XsFuncState(
+                locals={p: None for p in f_params},
+                statics=set(),
+                consts=set(),
+                lexical_decls=[set(f_params)],
+                escaped_locals=set(),
+                ambiguous_locals=set(),
+            )
             for def_toks in f_param_defaults:
                 fp_changed = _scan_expr_side_effects(
-                    def_toks, func_name=fname, local_scopes=l_scopes,
-                    static_scopes=s_scopes, top_level=False,
+                    def_toks, func_name=fname, st=f_state, top_level=False,
                 ) or fp_changed
             for stmt in body_ast:
                 fp_changed = _exec_stmt(
-                    stmt, func_name=fname, local_scopes=l_scopes,
-                    static_scopes=s_scopes, weak_local=False,
-                    top_level=False, collect_calls=False,
+                    stmt, func_name=fname, st=f_state,
+                    weak_local=False, top_level=False, collect_calls=False,
                 ) or fp_changed
         if not fp_changed:
             break
@@ -2099,23 +2374,32 @@ def _analyze_xs_fragment(xs_text: str) -> dict[str, Any]:
             static_locals[k] = None
 
     # Phase 3: Audit all calls & Goal accesses using the converged whole-program abstract state
+    top_state_audit = _XsFuncState(
+        locals={}, statics=set(), consts=set(), lexical_decls=[],
+        escaped_locals=set(), ambiguous_locals=set(),
+    )
     for stmt in top_stmts:
         _exec_stmt(
-            stmt, func_name=None, local_scopes=[], static_scopes=[],
+            stmt, func_name=None, st=top_state_audit,
             weak_local=False, top_level=True, collect_calls=True,
         )
     for fname, f_params, f_param_defaults, body_ast in func_defs:
-        param_scope = {p: None for p in f_params}
-        l_scopes = [param_scope]
-        s_scopes = [set()]
-        env0 = _build_env(fname, l_scopes, s_scopes)
+        f_state = _XsFuncState(
+            locals={p: None for p in f_params},
+            statics=set(),
+            consts=set(),
+            lexical_decls=[set(f_params)],
+            escaped_locals=set(),
+            ambiguous_locals=set(),
+        )
+        env0 = _build_env(fname, f_state)
         for def_toks in f_param_defaults:
-            _inspect_calls_in_slice(def_toks, env0)
+            _audit_expr_scope_refs(def_toks, f_state, collect_calls=True)
+            _inspect_calls_in_slice(def_toks, env0, f_state)
         for stmt in body_ast:
             _exec_stmt(
-                stmt, func_name=fname, local_scopes=l_scopes,
-                static_scopes=s_scopes, weak_local=False,
-                top_level=False, collect_calls=True,
+                stmt, func_name=fname, st=f_state,
+                weak_local=False, top_level=False, collect_calls=True,
             )
 
     return {
@@ -2228,6 +2512,11 @@ def inspect_readonly_per_xs_fragment(
         "goal_collisions": collisions,
         "passes_readonly_contract": passes_readonly_contract,
         "has_real_execution_receipt_channel": False,
+        "xs_scope_semantics": {
+            "public_simulator": "function_flat_local_shared_across_blocks (AOE2_sim sim/per/xs_host.py); tools/xs_eval.py rejects inner local redeclaration",
+            "static_audit_policy": "models function-flat local sharing and conservatively rejects inner redeclaration, nested global shadowing, and block-escaped local references",
+            "live_game_aoe2de": "unverified (live_verified=False; does not claim live AoE2 DE XS safety)",
+        },
         "real_host_gaps": list(build_host_capability_report("live_aoe2de_per_xs_unverified").missing_channels),
     }
 
@@ -4430,6 +4719,9 @@ class ReadbackCorrelator:
         self._seen_readback_set: set[str] = set()
         self._seen_readback_digests: dict[str, str] = {}
         self._seen_readback_cmds: dict[str, str] = {}
+        # Match-lifetime set of conflicted/revoked readback IDs: NEVER evicted by
+        # ``max_seen_readback_ids`` cache capacity within the same match/seat lifecycle.
+        self._revoked_readback_ids: set[str] = set()
 
     @property
     def match_id(self) -> str:
@@ -4463,6 +4755,10 @@ class ReadbackCorrelator:
     def max_seen(self) -> int:
         return self._max_seen
 
+    @property
+    def revoked_readback_ids(self) -> frozenset[str]:
+        return frozenset(self._revoked_readback_ids)
+
     def get_command(self, command_id: str) -> TrackedCommand | None:
         return self._commands.get(command_id)
 
@@ -4481,6 +4777,7 @@ class ReadbackCorrelator:
         self._seen_readback_set.clear()
         self._seen_readback_digests.clear()
         self._seen_readback_cmds.clear()
+        self._revoked_readback_ids.clear()
 
     def _next_corr_id(self) -> str:
         self._corr_seq += 1
@@ -4489,6 +4786,11 @@ class ReadbackCorrelator:
     def _next_rcpt_id(self) -> str:
         self._rcpt_seq += 1
         return f"hrcpt-{self._seat}-{self._rcpt_seq}"
+
+    def _revoke_readback_id(self, readback_id: str) -> None:
+        self._revoked_readback_ids.add(readback_id)
+        if readback_id in self._seen_readback_set:
+            self._seen_readback_digests[readback_id] = _CONFLICTED_READBACK_DIGEST
 
     def _remember_readback_id(
         self,
@@ -4503,6 +4805,8 @@ class ReadbackCorrelator:
         self._seen_readback_digests[readback_id] = payload_digest
         if command_id is not None:
             self._seen_readback_cmds[readback_id] = command_id
+        if payload_digest == _CONFLICTED_READBACK_DIGEST:
+            self._revoked_readback_ids.add(readback_id)
         while len(self._seen_readback_ids) > self._max_seen:
             oldest = self._seen_readback_ids.pop(0)
             self._seen_readback_set.discard(oldest)
@@ -4753,7 +5057,11 @@ class ReadbackCorrelator:
             if matched_cmd is not None and matched_cmd.dispatched_to_host:
                 batch_cmds_by_id.setdefault(ev.readback_id, set()).add(matched_cmd.command_id)
             prev_dig = self._seen_readback_digests.get(ev.readback_id)
-            is_exact_prior_replay = prev_dig is not None and prev_dig == dig
+            is_exact_prior_replay = (
+                ev.readback_id not in self._revoked_readback_ids
+                and prev_dig is not None
+                and prev_dig == dig
+            )
             if (
                 ev.source_kind == ReadbackSourceKind.REAL_HOST_READBACK
                 and not ev.explicit_release_reason
@@ -4776,6 +5084,7 @@ class ReadbackCorrelator:
         conflicting_readback_ids: set[str] = set()
         for rid, digs in batch_digests_by_id.items():
             prev_dig = self._seen_readback_digests.get(rid)
+            is_revoked = rid in self._revoked_readback_ids
             evicted_proven_conflict = (
                 rid in proven_cmds_by_rid
                 and (
@@ -4785,6 +5094,7 @@ class ReadbackCorrelator:
             )
             if (
                 len(digs) > 1
+                or is_revoked
                 or (prev_dig is not None and (prev_dig == _CONFLICTED_READBACK_DIGEST or prev_dig not in digs))
                 or evicted_proven_conflict
             ):
@@ -5132,10 +5442,14 @@ class ReadbackCorrelator:
             # Rule 3: Duplicate / conflicting distinct readback in same batch or for already-decided command -> UNKNOWN!
             if cmd.command_id in conflicting_cmd_ids:
                 was_already_proven = cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
+                old_proven_rid = cmd.proven_readback_id
                 cmd.status = CorrelationStatus.UNKNOWN
                 cmd.status_reason = "duplicate_or_conflicting_readback"
                 cmd.proven_tick = None
                 cmd.proven_readback_id = None
+                if old_proven_rid is not None:
+                    self._revoke_readback_id(old_proven_rid)
+                self._revoke_readback_id(ev.readback_id)
                 rc = None
                 if cmd.command_id not in conflict_receipt_emitted:
                     conflict_receipt_emitted.add(cmd.command_id)
@@ -5201,10 +5515,14 @@ class ReadbackCorrelator:
                     continue
                 was_already_proven = cmd.status == CorrelationStatus.PROVEN_EFFECTIVE
                 was_already_unknown = cmd.status == CorrelationStatus.UNKNOWN
+                old_proven_rid = cmd.proven_readback_id
                 cmd.status = CorrelationStatus.UNKNOWN
                 cmd.status_reason = "duplicate_or_conflicting_readback"
                 cmd.proven_tick = None
                 cmd.proven_readback_id = None
+                if old_proven_rid is not None:
+                    self._revoke_readback_id(old_proven_rid)
+                self._revoke_readback_id(ev.readback_id)
                 rc = None
                 if (was_already_proven or not was_already_unknown) and cmd.command_id not in conflict_receipt_emitted:
                     conflict_receipt_emitted.add(cmd.command_id)
@@ -5769,6 +6087,7 @@ class ReadbackCorrelator:
             "seen_readback_cmds": {
                 k: v for k, v in sorted(self._seen_readback_cmds.items())
             },
+            "revoked_readback_ids": sorted(self._revoked_readback_ids),
         }
 
     @classmethod
@@ -5778,7 +6097,7 @@ class ReadbackCorrelator:
             "match_id", "seat", "match_generation", "max_delay", "max_seen",
             "host_profile", "host_can_prove_real_execution", "last_obs_tick",
             "corr_seq", "rcpt_seq", "commands", "seen_readback_ids",
-            "seen_readback_digests", "seen_readback_cmds",
+            "seen_readback_digests", "seen_readback_cmds", "revoked_readback_ids",
         }, "invalid ReadbackCorrelator keys")
         hp = data["host_profile"]
         _require(hp is None or isinstance(hp, str), "invalid host_profile")
@@ -5821,10 +6140,35 @@ class ReadbackCorrelator:
                  "seen_readback_cmds keys must be subset of seen_readback_ids")
         _require(all(isinstance(v, str) and bool(v.strip()) for v in raw_cmds.values()),
                  "invalid seen_readback_cmds values")
+        raw_revoked = data["revoked_readback_ids"]
+        _require(isinstance(raw_revoked, list), "revoked_readback_ids must be list")
+        _require(
+            all(isinstance(x, str) and bool(x.strip()) for x in raw_revoked)
+            and len(set(raw_revoked)) == len(raw_revoked),
+            "invalid revoked_readback_ids",
+        )
+        revoked_set = set(raw_revoked)
+        for rid, dig in raw_digs.items():
+            if dig == _CONFLICTED_READBACK_DIGEST:
+                _require(
+                    rid in revoked_set,
+                    "conflicted seen_readback_digests entry missing from revoked_readback_ids",
+                )
+            elif rid in revoked_set:
+                _require(
+                    False,
+                    "revoked_readback_id has non-conflicted digest in seen_readback_digests",
+                )
+        if len(seen) < corr._max_seen:
+            _require(
+                revoked_set.issubset(set(seen)),
+                "revoked_readback_id missing from non-full seen_readback_ids",
+            )
         corr._seen_readback_ids = seen
         corr._seen_readback_set = set(seen)
         corr._seen_readback_digests = dict(raw_digs)
         corr._seen_readback_cmds = dict(raw_cmds)
+        corr._revoked_readback_ids = revoked_set
 
         _require(isinstance(data["commands"], list), "commands must be list")
         seen_proven_rids: set[str] = set()
@@ -5849,6 +6193,11 @@ class ReadbackCorrelator:
                     cmd.status in (CorrelationStatus.PENDING, CorrelationStatus.UNKNOWN),
                     "offline host correlator snapshot cannot contain proven commands",
                 )
+            if cmd.status_reason == "conflicting_duplicate_readback_id":
+                _require(
+                    bool(corr._revoked_readback_ids),
+                    "conflicting_duplicate_readback_id command requires non-empty revoked_readback_ids",
+                )
             if cmd.status in (CorrelationStatus.PROVEN_EFFECTIVE, CorrelationStatus.PROVEN_REJECTED):
                 _require(
                     cmd.proven_tick is not None
@@ -5859,6 +6208,10 @@ class ReadbackCorrelator:
                     _require(cmd.proven_tick <= corr._last_obs_tick,
                              "proven_tick exceeds correlator last_obs_tick")
                 assert cmd.proven_readback_id is not None
+                _require(
+                    cmd.proven_readback_id not in corr._revoked_readback_ids,
+                    "proven_readback_id is revoked in revoked_readback_ids",
+                )
                 _require(
                     cmd.proven_readback_id not in seen_proven_rids,
                     "duplicate proven_readback_id across multiple commands",
@@ -7691,6 +8044,14 @@ class ShadowBypassSession:
                     row["match_id"] == machine.match_id
                     and row["match_generation"] == machine.match_generation
                 ):
+                    if (
+                        row["reason"] == "conflicting_duplicate_readback_id"
+                        and row.get("readback_id") is not None
+                    ):
+                        _require(
+                            row["readback_id"] in correlator.revoked_readback_ids,
+                            "conflicting_duplicate_readback_id missing from correlator revoked_readback_ids",
+                        )
                     cid = row.get("command_id")
                     if cid is not None and row.get("command_origin") is not None:
                         _require(

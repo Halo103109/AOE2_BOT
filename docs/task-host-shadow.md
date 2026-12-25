@@ -16,10 +16,14 @@
 | **旧版 `sim/per` 子集与静态普查** | `sim/per/controller.py` (`472b7a8`), `tools/per_xs_host.py`, `docs/teacher-control.md` | 单席 `View` 读取与局部 `blocked` 拦截计数；`per_xs_host.py` 提供只读词法扫描 | 相对真实脚本缺 `103..231` 项操作，无 XS、无 `up-get-object-data`、无 `up-create-group` / `up-set-group` |
 | **新版 `AOE2_sim` 离线 PER/XS 宿主（可选）** | `tools/host_*_check.py`, `tools/host_order_audit.py` 指向的 `sim/per/host_*.py` (`HostController`, `ScriptMatch`, `host_objects.py`, `host_search.py`) | 本席对象句柄表 `handles`、控制组槽 `0..19`（每组上限 40）、`up-get-object-data` 子集、`ScriptMatch.scan_summary`/`scan_probe`、`frame(seat).receipts` | 仍为离线模拟器且大量字段（35/36/50..53/63/22/79 等）带显式近似标记；`scan_summary` 仅见扫描末寄存器终值，无法拆解同扫多次改写；不能证明实机 DE 异步生效时延或静默丢单 |
 | **既有候选 PER/XS 接线与只读线缆** | `tools/net_*_wire.py`, `tools/net_fork_shadow.py`, `tools/net_contact_per.py`, `tools/xs_bridge.py`, `tools/xs_probe.py`, `tools/host_k_check.py` | 顺序线缆帧解码（`net_wire`/`net_raid_wire`/`net_early_wire`/`net_fork_wire`/`net_arc_wire`/`net_contact_wire`）、XS 同步回调 `ack=2` 校验；已核对已占 Goal 段 `12000..12173`、`12300..12701`、`12800..13081`、`15855..15863` 及 AB-NetK 规则数 `9,254 / 10,000` | `host_k_check.py` 明确标示**只能识别发出的请求，无法证明引擎受理或完工**；`net_arc_wire.py` 明确标示仅记录候选集结点而非已执行移动；XS `ack=2` 仅证明同步回调写入 Goal，不构成游戏命令执行回执 |
-| **真实 AoE2 DE PER/XS 宿主（未实测）** | 无（严禁未经许可接入或启动实机） | 仅静态 AIREF 接口文档与本阶段只读检测契约 | 1) 真实扫描时序、`game-time`/`timeMilli` 漂移与存档读档时钟行为；2) 对象 `unique-id` 跨进驻/升级/读档稳定性与 `0..19` 组槽复用/争抢；3) 发令到 `object_data-action/order/target/train-count` 可观测生效的异步时延、引擎自动接敌/寻路覆盖与静默丢单；4) 2..8 人多 AI Goal/XS 隔离与实机零干扰加载 |
+| **真实 AoE2 DE PER/XS 宿主（未实测）** | 无（严禁未经许可接入或启动实机） | 仅静态 AIREF 接口文档与本阶段只读检测契约 | 1) 真实扫描时序、`game-time`/`timeMilli` 漂移与存档读档时钟行为；2) 对象 `unique-id` 跨进驻/升级/读档稳定性与 `0..19` 组槽复用/争抢；3) 发令到 `object_data-action/order/target/train-count` 可观测生效的异步时延、引擎自动接敌/寻路覆盖与静默丢单；4) 2..8 人多 AI Goal/XS 隔离与实机零干扰加载；5) 真实 DE 的 XS 块作用域、内层重声明、`const` 遮蔽与运行期报错语义均未实测，**绝不宣称实机安全** |
 
 > [!IMPORTANT]
-> 本阶段不虚构任何实机回读接口。`tools/task_host_adapter.py` 内置 5 份能力与缺口报告（`build_host_capability_report`），全部强制 `live_verified=False`、`can_prove_real_execution=False`，并提供词法与跨函数静态只读片段检测契约 `inspect_readonly_per_xs_fragment`（单遍解析引号/注释/嵌套/常量与变量别名、按与文本定义顺序无关的全局/静态变量不动点分析跨函数 Goal 读写、无法证明目标唯一安全时保守拒绝、严格白名单拦截未知操作与不支持语法、识别所有 Goal 写/读及多槽位跨度与间接参数、核查 0 写操作/0 已占 Goal 冲突/10,000 规则预算余量，绝不执行或改写任何生产包）。
+> 本阶段不虚构任何实机回读接口。`tools/task_host_adapter.py` 内置 5 份能力与缺口报告（`build_host_capability_report`），全部强制 `live_verified=False`、`can_prove_real_execution=False`，并提供词法与跨函数静态只读片段检测契约 `inspect_readonly_per_xs_fragment`（单遍解析引号/注释/嵌套/常量与变量别名、按与文本定义顺序无关的全局/静态变量不动点分析跨函数 Goal 读写、按公开模拟器 `AOE2_sim` `sim/per/xs_host.py` 的函数级平铺 `local` 语义建模并保守拒绝内层重声明/嵌套块遮蔽全局/越块引用/常量改写等作用域歧义、无法证明目标唯一安全时保守拒绝、严格白名单拦截未知操作与不支持语法、识别所有 Goal 写/读及多槽位跨度与间接参数、核查 0 写操作/0 已占 Goal 冲突/10,000 规则预算余量，绝不执行或改写任何生产包，亦不宣称实机安全）。
+>
+> **XS 作用域语义边界（公开模拟器 vs 真实游戏未验）：**
+> - **公开模拟器解释器**：`AOE2_sim` `sim/per/xs_host.py`（以及测试中的公开短 XS 解释器）在单次函数调用内共享一个平铺 `local` 字典，进入 `{ ... }` / `if` / `else` / `while` 不创建新词法帧；因此在内层块重新声明同名变量（包括遮蔽外层局部或 `const` 局部）会直接改写函数 `local` 并延续到块外。仓内 `tools/xs_eval.py` 运行期亦为函数平铺 `env`，且解析期直接拒绝内层重声明。静态审计按函数平铺语义追踪可达 Goal，同时对所有与块词法作用域可能分歧的情形（内层重声明、嵌套块遮蔽全局、越块引用块内局部、`const` 改写）保守拒绝，而保留函数顶层局部遮蔽全局、正常不可变 `const` 及不冲突/不越块的块内局部正例。
+> - **真实 AoE2 DE 游戏（未实测）**：真实 DE 引擎对块作用域、同名重声明、`const` 遮蔽与编译/运行期错误的行为未做实机验证（`live_verified=False`），本静态审计输出显式附带 `xs_scope_semantics.live_game_aoe2de = "unverified"`，不宣称实机安全。
 
 ---
 
@@ -44,7 +48,7 @@
    - **九重门禁全部通过才允许记录 `proven_effective`**（仅适用于具备真实宿主证明能力的独立回读契约验证）：
      1. 必须为真实已派发宿主命令（`dispatched_to_host=True`；未执行的 `shadow_candidate` 永不得标为生效，直接记 `unknown:shadow_candidate_not_executed_on_host`）。
      2. 回读来源必须为 `real_host_readback`；凡仅来自下令调用、PER 规则命中、XS `ack=2`、同步替身或离线模拟观测一律记 `unknown:unproven_source:<kind>`。
-     3. **先扫描冲突重复组**：同批相同 `readback_id` 携带矛盾状态（如 `move`/`idle`）、同批或跨批由同一或不同命令复用同 `readback_id` 携带不同载荷、或同批多条不同回读指向同一命令/租约时，先整体识别冲突组，绝不让首条抢先确认；相关旧确认命令一律撤销转 `unknown` 并触发 `REVOKED`，新冲突命令亦转 `unknown` 并保证自生成状态可严格序列化恢复。
+     3. **先扫描冲突重复组与同局长期吊销**：同批相同 `readback_id` 携带矛盾状态（如 `move`/`idle`）、同批或跨批由同一或不同命令复用同 `readback_id` 携带不同载荷、或同批多条不同回读指向同一命令/租约时，先整体识别冲突组，绝不让首条抢先确认；相关旧确认命令一律撤销转 `unknown` 并触发 `REVOKED`，新冲突命令亦转 `unknown`。所有已知冲突/被撤销的 `readback_id` 记入独立于 `max_seen_readback_ids` 有限缓存的同局长期吊销集合 `revoked_readback_ids`（仅在切换新局 `reset_for_new_match` 时随对局生命周期清空），后续无论经过多少次合法回读淘汰缓存或序列化恢复，再次复用已吊销编号均持续拒绝且绝不复活为 `proven_effective` / `ACCEPTED`；反序列化同时核验 `revoked_readback_ids`、已撤销命令与日志的一致性。
      4. 宿主必须具备真实执行证明能力（`host_can_prove_real_execution=True`）且 `unknown_fields` 不含真实执行回执缺口；被动帧关联绝不从待确认命令自填 `lease_id`/`lease_grant_seq`/`command_seq`/`action_id`。
      5. **全量身份字段精确匹配**：命令已绑定的 `unit_id`/`unit_generation`、`group_slot`/`group_generation`、`lease_id`、`lease_grant_seq`、`command_seq`、`action_id` 缺一不可（缺失即 `missing_required_field:*` 判 `unknown`），且须与当前存活追踪一致。
      6. **严格业务时序、接收时间与授权窗口**：必须满足严格步后 `cmd.sent_tick < ev.tick <= obs_tick`（同拍回显 `ev.tick == sent_tick` 判 `same_tick_command_echo_not_proof`）、接收时间 `obs_tick` 单调不回拨、业务时间与接收时间均早于租约到期拍（`ev.tick < expires_tick` 且 `obs_tick < expires_tick`）且在最大延迟窗内（`obs_tick - sent_tick <= max_readback_delay_ticks`），既拦截过期旧回读，也保留合法迟到回读窗口。

@@ -2035,6 +2035,907 @@ class TaskHostAdapterStdlibTests(unittest.TestCase):
                 with self.assertRaises(ValueError, msg=f"tamper {tag} should have been rejected"):
                     ha.ShadowBypassSession.from_dict(_reseal(mut))
 
+    def test_conflict_readback_long_lived_revocation_survives_cache_eviction_and_restore(self):
+        """Conflicted readback_id remains revoked across cache eviction & save/restore within same match/seat."""
+        tracker = ha.IdentityTracker("m-revoke", 2)
+        tracker.update(ha.HostRawSnapshot(
+            "m-revoke", 2, 0,
+            own_units=tuple(_u(10 + i) for i in range(12)),
+        ))
+        utr = tracker.all_unit_tracks()
+        gtr = tracker.all_group_tracks()
+
+        def _reg(corr_obj: ha.ReadbackCorrelator, idx: int, cid: str, verb: str = "move") -> UnitOrderSpec:
+            uid = 10 + idx
+            spec = (
+                UnitOrderSpec(uid, "move", point=(12.0 + idx, 10.0))
+                if verb == "move"
+                else UnitOrderSpec(uid, "attack", target_id=90 + idx)
+            )
+            corr_obj.register_command(ha.TrackedCommand(
+                cid, "base_controller", True, "m-revoke", 1, 2, 0, 20, uid, 1,
+                LeaseKind.SQUAD, spec,
+                lease_id=idx + 1, lease_grant_seq=idx + 1, command_seq=1, action_id=f"act-{cid}",
+            ))
+            return spec
+
+        def _roundtrip(corr_obj: ha.ReadbackCorrelator) -> ha.ReadbackCorrelator:
+            snap = corr_obj.to_dict()
+            restored = ha.ReadbackCorrelator.from_dict(snap)
+            self.assertEqual(restored.to_dict(), snap)
+            return restored
+
+        # Test both max_seen_readback_ids=2 and boundary max_seen_readback_ids=1
+        for max_seen in (2, 1):
+            with self.subTest(max_seen_readback_ids=max_seen):
+                corr = ha.ReadbackCorrelator(
+                    "m-revoke", 2, max_readback_delay_ticks=10, max_seen_readback_ids=max_seen
+                )
+                ord_a = _reg(corr, 0, "cmd-a", "move")
+                ord_b = _reg(corr, 1, "cmd-b", "attack")
+                ord_l1 = _reg(corr, 2, "cmd-legal-1", "move")
+                ord_l2 = _reg(corr, 3, "cmd-legal-2", "move")
+                ord_l3 = _reg(corr, 4, "cmd-legal-3", "move")
+                ord_c = _reg(corr, 5, "cmd-c", "attack")
+                ord_l4 = _reg(corr, 6, "cmd-legal-4", "move")
+                ord_l5 = _reg(corr, 7, "cmd-legal-5", "move")
+                ord_d = _reg(corr, 8, "cmd-d", "move")
+                ord_ok_end = _reg(corr, 9, "cmd-legal-after", "move")
+
+                # Step 1: Command A confirmed with ID "shared"
+                r1, rc1 = corr.ingest_evidence((ha.ReadbackEvidence(
+                    "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 1,
+                    unit_id=10, unit_generation=1, command_id="cmd-a",
+                    lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-cmd-a",
+                    observed_order=ord_a,
+                ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(r1[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                self.assertEqual([rc.status for rc in rc1], [ReceiptStatus.ACCEPTED])
+                self.assertEqual(corr.revoked_readback_ids, frozenset())
+                corr = _roundtrip(corr)
+
+                # Step 2: Command B reuses "shared" -> revokes A and rejects B
+                r2, rc2 = corr.ingest_evidence((ha.ReadbackEvidence(
+                    "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 2,
+                    unit_id=11, unit_generation=1, command_id="cmd-b",
+                    lease_id=2, lease_grant_seq=2, command_seq=1, action_id="act-cmd-b",
+                    observed_order=ord_b,
+                ),), obs_tick=2, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(corr.get_command("cmd-a").status, ha.CorrelationStatus.UNKNOWN)
+                self.assertIsNone(corr.get_command("cmd-a").proven_readback_id)
+                self.assertEqual(corr.get_command("cmd-b").status, ha.CorrelationStatus.UNKNOWN)
+                self.assertEqual({rc.lease_id: rc.status for rc in rc2}, {1: ReceiptStatus.REVOKED, 2: ReceiptStatus.UNKNOWN})
+                self.assertTrue(all(r.status == ha.CorrelationStatus.UNKNOWN for r in r2))
+                self.assertIn("shared", corr.revoked_readback_ids)
+                corr = _roundtrip(corr)
+
+                # Step 3: Enough distinct legal IDs confirm and evict "shared" from bounded seen cache
+                for idx_l, (rid, cid, uid, lid, spec) in enumerate((
+                    ("rb-legal-1", "cmd-legal-1", 12, 3, ord_l1),
+                    ("rb-legal-2", "cmd-legal-2", 13, 4, ord_l2),
+                    ("rb-legal-3", "cmd-legal-3", 14, 5, ord_l3),
+                ), start=3):
+                    rl, rcl = corr.ingest_evidence((ha.ReadbackEvidence(
+                        rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, idx_l,
+                        unit_id=uid, unit_generation=1, command_id=cid,
+                        lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=f"act-{cid}",
+                        observed_order=spec,
+                    ),), obs_tick=idx_l, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(rl[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                    self.assertEqual([rc.status for rc in rcl], [ReceiptStatus.ACCEPTED])
+
+                snap_evicted = corr.to_dict()
+                self.assertNotIn("shared", snap_evicted["seen_readback_ids"])
+                self.assertNotIn("shared", snap_evicted["seen_readback_digests"])
+                self.assertIn("shared", snap_evicted["revoked_readback_ids"])
+                corr = _roundtrip(corr)
+
+                # Forgery checks after eviction: restoring forged proven command OR stripped revoked set MUST fail!
+                forged_proven = json.loads(json.dumps(snap_evicted))
+                for item in forged_proven["commands"]:
+                    if item["command_id"] == "cmd-a":
+                        item["status"] = "proven_effective"
+                        item["status_reason"] = "order_state_matched_exact"
+                        item["proven_tick"] = 1
+                        item["proven_readback_id"] = "shared"
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(forged_proven)
+
+                forged_stripped = json.loads(json.dumps(snap_evicted))
+                forged_stripped["revoked_readback_ids"] = []
+                with self.assertRaises(ValueError):
+                    ha.ReadbackCorrelator.from_dict(forged_stripped)
+
+                # Step 4a: Reuse "shared" for brand-new pending Command C AFTER cache eviction -> MUST REJECT!
+                r4, rc4 = corr.ingest_evidence((ha.ReadbackEvidence(
+                    "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 6,
+                    unit_id=15, unit_generation=1, command_id="cmd-c",
+                    lease_id=6, lease_grant_seq=6, command_seq=1, action_id="act-cmd-c",
+                    observed_order=ord_c,
+                ),), obs_tick=6, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(len(r4), 1)
+                self.assertEqual(r4[0].status, ha.CorrelationStatus.UNKNOWN)
+                self.assertEqual(r4[0].reason, "conflicting_duplicate_readback_id")
+                self.assertEqual(corr.get_command("cmd-c").status, ha.CorrelationStatus.UNKNOWN)
+                self.assertIsNone(corr.get_command("cmd-c").proven_tick)
+                self.assertIsNone(corr.get_command("cmd-c").proven_readback_id)
+                self.assertTrue(all(rc.status != ReceiptStatus.ACCEPTED for rc in rc4))
+                self.assertEqual([(rc.lease_id, rc.status) for rc in rc4], [(6, ReceiptStatus.UNKNOWN)])
+                corr = _roundtrip(corr)
+
+                # Step 4b: Evict "shared" AGAIN with more legal IDs, restore, then try replaying A, lease-only D, and explicit release
+                for tick_l, (rid, cid, uid, lid, spec) in enumerate((
+                    ("rb-legal-4", "cmd-legal-4", 16, 7, ord_l4),
+                    ("rb-legal-5", "cmd-legal-5", 17, 8, ord_l5),
+                ), start=7):
+                    rl2, rcl2 = corr.ingest_evidence((ha.ReadbackEvidence(
+                        rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, tick_l,
+                        unit_id=uid, unit_generation=1, command_id=cid,
+                        lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=f"act-{cid}",
+                        observed_order=spec,
+                    ),), obs_tick=tick_l, unit_tracks=utr, group_tracks=gtr)
+                    self.assertEqual(rl2[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                    self.assertEqual([rc.status for rc in rcl2], [ReceiptStatus.ACCEPTED])
+                self.assertNotIn("shared", corr.to_dict()["seen_readback_ids"])
+                corr = _roundtrip(corr)
+
+                # Replay A's payload with "shared" -> STILL rejected, never re-proven, never ACCEPTED
+                r_rep_a, rc_rep_a = corr.ingest_evidence((ha.ReadbackEvidence(
+                    "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 1,
+                    unit_id=10, unit_generation=1, command_id="cmd-a",
+                    lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-cmd-a",
+                    observed_order=ord_a,
+                ),), obs_tick=9, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(r_rep_a[0].status, ha.CorrelationStatus.UNKNOWN)
+                self.assertEqual(r_rep_a[0].reason, "conflicting_duplicate_readback_id")
+                self.assertEqual(corr.get_command("cmd-a").status, ha.CorrelationStatus.UNKNOWN)
+                self.assertTrue(all(rc.status != ReceiptStatus.ACCEPTED for rc in rc_rep_a))
+
+                # Match pending Command D via lease key (command_id=None) with "shared" -> STILL rejected
+                r_d, rc_d = corr.ingest_evidence((ha.ReadbackEvidence(
+                    "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 9,
+                    unit_id=18, unit_generation=1, command_id=None,
+                    lease_id=9, lease_grant_seq=9, command_seq=1, action_id="act-cmd-d",
+                    observed_order=ord_d,
+                ),), obs_tick=9, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(r_d[0].status, ha.CorrelationStatus.UNKNOWN)
+                self.assertEqual(corr.get_command("cmd-d").status, ha.CorrelationStatus.UNKNOWN)
+                self.assertTrue(all(rc.status != ReceiptStatus.ACCEPTED for rc in rc_d))
+
+                # Explicit release using revoked "shared" -> STILL rejected, never PROVEN_RELEASED
+                r_rel, rc_rel = corr.ingest_evidence((ha.ReadbackEvidence(
+                    "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 9,
+                    lease_id=3, lease_grant_seq=3, explicit_release_reason="base_released",
+                ),), obs_tick=9, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(r_rel[0].status, ha.CorrelationStatus.UNKNOWN)
+                self.assertEqual(r_rel[0].reason, "conflicting_duplicate_readback_id")
+                self.assertEqual(rc_rel, ())
+                corr = _roundtrip(corr)
+
+                # Step 5: Unrelated legal positive case AFTER conflict + eviction still confirms cleanly!
+                r_ok, rc_ok = corr.ingest_evidence((ha.ReadbackEvidence(
+                    "rb-legal-after", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 10,
+                    unit_id=19, unit_generation=1, command_id="cmd-legal-after",
+                    lease_id=10, lease_grant_seq=10, command_seq=1, action_id="act-cmd-legal-after",
+                    observed_order=ord_ok_end,
+                ),), obs_tick=10, unit_tracks=utr, group_tracks=gtr)
+                self.assertEqual(r_ok[0].status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                self.assertEqual([rc.status for rc in rc_ok], [ReceiptStatus.ACCEPTED])
+                for keep_cid in ("cmd-legal-1", "cmd-legal-2", "cmd-legal-3", "cmd-legal-4", "cmd-legal-5", "cmd-legal-after"):
+                    self.assertEqual(corr.get_command(keep_cid).status, ha.CorrelationStatus.PROVEN_EFFECTIVE)
+                corr = _roundtrip(corr)
+
+                # Cross-match reset clears revoked_readback_ids for the new match generation
+                corr.reset_for_new_match("m-revoke-next", 2)
+                self.assertEqual(corr.revoked_readback_ids, frozenset())
+                _roundtrip(corr)
+
+        # Distinct-readback conflict revocation ALSO permanently revokes old proven ID & conflicting ID across eviction
+        corr_dist = ha.ReadbackCorrelator("m-revoke", 2, max_readback_delay_ticks=10, max_seen_readback_ids=2)
+        ord0 = _reg(corr_dist, 0, "d-0", "move")
+        ord1 = _reg(corr_dist, 1, "d-1", "move")
+        ord2 = _reg(corr_dist, 2, "d-2", "move")
+        ord3 = _reg(corr_dist, 3, "d-3", "move")
+        ord4 = _reg(corr_dist, 4, "d-4", "move")
+        ord5 = _reg(corr_dist, 5, "d-5", "move")
+        corr_dist.ingest_evidence((ha.ReadbackEvidence(
+            "rb-orig", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 1,
+            unit_id=10, unit_generation=1, command_id="d-0",
+            lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-d-0",
+            observed_order=ord0,
+        ),), obs_tick=1, unit_tracks=utr, group_tracks=gtr)
+        # Evict "rb-orig", then revoke d-0 using distinct "rb-second"
+        for t, rid, cid, uid, lid, sp in (
+            (2, "rb-fill-1", "d-1", 11, 2, ord1),
+            (3, "rb-fill-2", "d-2", 12, 3, ord2),
+        ):
+            corr_dist.ingest_evidence((ha.ReadbackEvidence(
+                rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, t,
+                unit_id=uid, unit_generation=1, command_id=cid,
+                lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=f"act-{cid}",
+                observed_order=sp,
+            ),), obs_tick=t, unit_tracks=utr, group_tracks=gtr)
+        _, rc_rev = corr_dist.ingest_evidence((ha.ReadbackEvidence(
+            "rb-second", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 4,
+            unit_id=10, unit_generation=1, command_id="d-0",
+            lease_id=1, lease_grant_seq=1, command_seq=1, action_id="act-d-0",
+            observed_order=UnitOrderSpec(10, "guard"),
+        ),), obs_tick=4, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual([rc.status for rc in rc_rev], [ReceiptStatus.REVOKED])
+        self.assertTrue({"rb-orig", "rb-second"}.issubset(corr_dist.revoked_readback_ids))
+        corr_dist = _roundtrip(corr_dist)
+        # Evict "rb-second" as well
+        for t, rid, cid, uid, lid, sp in (
+            (5, "rb-fill-3", "d-3", 13, 4, ord3),
+            (6, "rb-fill-4", "d-4", 14, 5, ord4),
+        ):
+            corr_dist.ingest_evidence((ha.ReadbackEvidence(
+                rid, ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, t,
+                unit_id=uid, unit_generation=1, command_id=cid,
+                lease_id=lid, lease_grant_seq=lid, command_seq=1, action_id=f"act-{cid}",
+                observed_order=sp,
+            ),), obs_tick=t, unit_tracks=utr, group_tracks=gtr)
+        corr_dist = _roundtrip(corr_dist)
+        # Reusing evicted "rb-orig" for pending d-5 MUST STILL FAIL!
+        r_resurrect, rc_resurrect = corr_dist.ingest_evidence((ha.ReadbackEvidence(
+            "rb-orig", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-revoke", 1, 2, 7,
+            unit_id=15, unit_generation=1, command_id="d-5",
+            lease_id=6, lease_grant_seq=6, command_seq=1, action_id="act-d-5",
+            observed_order=ord5,
+        ),), obs_tick=7, unit_tracks=utr, group_tracks=gtr)
+        self.assertEqual(r_resurrect[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(corr_dist.get_command("d-5").status, ha.CorrelationStatus.UNKNOWN)
+        self.assertTrue(all(rc.status != ReceiptStatus.ACCEPTED for rc in rc_resurrect))
+
+        # Session-level snapshot tamper: stripping revoked_readback_ids while journal recorded conflict MUST fail!
+        sess = ha.ShadowBypassSession("m-sess-rev", 2)
+        sess.observe_step(
+            ha.HostRawSnapshot("m-sess-rev", 2, 0, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-sess-shared", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-rev", 1, 2, 0,
+                    unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "move", point=(12.0, 10.0)),
+                ),
+                ha.ReadbackEvidence(
+                    "rb-sess-shared", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-sess-rev", 1, 2, 0,
+                    unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertIn("rb-sess-shared", sess.correlator.revoked_readback_ids)
+        sess_raw = sess.to_dict()
+        self.assertEqual(ha.ShadowBypassSession.from_dict(sess_raw).to_dict(), sess_raw)
+        tampered_sess = json.loads(json.dumps(sess_raw))
+        tampered_sess["body"]["correlator"]["revoked_readback_ids"] = []
+        tampered_sess["body"]["correlator"]["seen_readback_digests"]["rb-sess-shared"] = "deadbeef"
+        tampered_sess["sha256"] = canonical_digest(tampered_sess["body"])
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(tampered_sess)
+
+    def test_xs_block_scoping_flat_local_parity_and_conservative_ambiguity_rejection(self):
+        """XS static analysis matches public simulator function-flat locals and conservatively rejects ambiguity.
+
+        Public simulator XS semantics (``AOE2_sim`` ``sim/per/xs_host.py`` and synthetic short
+        interpreter): each function invocation shares one flat ``local`` dictionary across
+        nested ``{ ... }``, ``if``/``else``, and ``while`` blocks, so an inner ``int g = ...;``
+        mutates the outer function-local binding and persists after the block exits.
+        ``tools/xs_eval.py`` also runs with a flat function ``env`` and rejects inner local
+        redeclaration at parse time. Real AoE2 DE live XS scoping remains unverified
+        (``live_verified=False``; no live safety claim).
+        """
+        from tools import xs_eval
+
+        def _run_flat_local_xs(
+            xs_text: str,
+            entry_func: str,
+            *,
+            initial_goals: dict[int, int] | None = None,
+        ) -> tuple[set[int], set[int], dict[int, int]]:
+            """Small reference interpreter mirroring ``AOE2_sim`` ``sim/per/xs_host.py`` flat function locals."""
+            import re as _re
+
+            tok_spec = _re.compile(
+                r"\s+|//[^\n]*|/\*.*?\*/"
+                r"|(?P<INT>0[xX][0-9a-fA-F]+|\d+)"
+                r"|(?P<IDENT>[A-Za-z_][A-Za-z0-9_]*)"
+                r"|(?P<OP>==|!=|<=|>=|\+=|-=|\+\+|--|[+\-*/=<>])"
+                r"|(?P<PUNCT>[(){}\[\];,])",
+                _re.DOTALL,
+            )
+            tokens: list[tuple[str, str]] = []
+            pos_t = 0
+            while pos_t < len(xs_text):
+                m_tok = tok_spec.match(xs_text, pos_t)
+                self.assertIsNotNone(m_tok)
+                assert m_tok is not None
+                if m_tok.lastgroup is not None:
+                    tokens.append((m_tok.lastgroup, m_tok.group()))
+                pos_t = m_tok.end()
+            goals: dict[int, int] = dict(initial_goals or {})
+            written: set[int] = set()
+            read: set[int] = set()
+            globals_env: dict[str, tuple[int, bool]] = {}
+            funcs: dict[str, tuple[list[str], list[tuple[str, str]]]] = {}
+
+            def _match(seq: list[tuple[str, str]], start: int, o_ch: str, c_ch: str) -> int:
+                d = 0
+                for idx in range(start, len(seq)):
+                    if seq[idx] == ("PUNCT", o_ch):
+                        d += 1
+                    elif seq[idx] == ("PUNCT", c_ch):
+                        d -= 1
+                        if d == 0:
+                            return idx
+                raise AssertionError("unmatched delimiter")
+
+            def _split_commas(seq: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+                if not seq:
+                    return []
+                out: list[list[tuple[str, str]]] = [[]]
+                d = 0
+                for tok in seq:
+                    if tok[0] == "PUNCT" and tok[1] in "([{":
+                        d += 1
+                    elif tok[0] == "PUNCT" and tok[1] in ")]}":
+                        d -= 1
+                    elif tok == ("PUNCT", ",") and d == 0:
+                        out.append([])
+                        continue
+                    out[-1].append(tok)
+                return out
+
+            def _eval_expr(expr: list[tuple[str, str]], locals_env: dict[str, tuple[int, bool]]) -> int:
+                pos = [0]
+                m = len(expr)
+
+                def _cmp() -> int:
+                    v = _add()
+                    while pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] in ("==", "!=", "<", ">", "<=", ">="):
+                        op = expr[pos[0]][1]
+                        pos[0] += 1
+                        r = _add()
+                        v = int(
+                            v == r if op == "==" else
+                            v != r if op == "!=" else
+                            v < r if op == "<" else
+                            v > r if op == ">" else
+                            v <= r if op == "<=" else
+                            v >= r
+                        )
+                    return v
+
+                def _add() -> int:
+                    v = _mul()
+                    while pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] in ("+", "-"):
+                        op = expr[pos[0]][1]
+                        pos[0] += 1
+                        r = _mul()
+                        v = v + r if op == "+" else v - r
+                    return v
+
+                def _mul() -> int:
+                    v = _unary()
+                    while pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] == "*":
+                        pos[0] += 1
+                        v *= _unary()
+                    return v
+
+                def _unary() -> int:
+                    if pos[0] < m and expr[pos[0]][0] == "OP" and expr[pos[0]][1] in ("+", "-"):
+                        op = expr[pos[0]][1]
+                        pos[0] += 1
+                        v = _unary()
+                        return v if op == "+" else -v
+                    return _primary()
+
+                def _primary() -> int:
+                    tk, tv = expr[pos[0]]
+                    if tk == "INT":
+                        pos[0] += 1
+                        return int(tv, 0)
+                    if tk == "IDENT":
+                        pos[0] += 1
+                        if pos[0] < m and expr[pos[0]] == ("PUNCT", "("):
+                            end_p = _match(expr, pos[0], "(", ")")
+                            arg_toks = _split_commas(expr[pos[0] + 1:end_p])
+                            pos[0] = end_p + 1
+                            return _call(tv, [_eval_expr(a, locals_env) for a in arg_toks])
+                        if tv in locals_env:
+                            return locals_env[tv][0]
+                        return globals_env[tv][0]
+                    if tk == "PUNCT" and tv == "(":
+                        pos[0] += 1
+                        v = _cmp()
+                        pos[0] += 1
+                        return v
+                    raise AssertionError(f"unsupported expr token {expr[pos[0]]}")
+
+                return _cmp()
+
+            def _exec_seq(seq: list[tuple[str, str]], locals_env: dict[str, tuple[int, bool]], *, top: bool = False) -> None:
+                k = 0
+                m = len(seq)
+                while k < m:
+                    if seq[k] == ("PUNCT", ";"):
+                        k += 1
+                        continue
+                    if seq[k] == ("PUNCT", "{"):
+                        end_b = _match(seq, k, "{", "}")
+                        _exec_seq(seq[k + 1:end_b], locals_env)
+                        k = end_b + 1
+                        continue
+                    if seq[k] == ("IDENT", "if"):
+                        end_p = _match(seq, k + 1, "(", ")")
+                        cond = _eval_expr(seq[k + 2:end_p], locals_env)
+                        b_start = end_p + 1
+                        if seq[b_start] == ("PUNCT", "{"):
+                            b_end = _match(seq, b_start, "{", "}") + 1
+                        else:
+                            b_end = b_start
+                            while b_end < m and seq[b_end] != ("PUNCT", ";"):
+                                b_end += 1
+                            b_end += 1
+                        then_slice = seq[b_start:b_end]
+                        else_slice: list[tuple[str, str]] = []
+                        next_k = b_end
+                        if next_k < m and seq[next_k] == ("IDENT", "else"):
+                            e_start = next_k + 1
+                            if seq[e_start] == ("PUNCT", "{"):
+                                e_end = _match(seq, e_start, "{", "}") + 1
+                            else:
+                                e_end = e_start
+                                while e_end < m and seq[e_end] != ("PUNCT", ";"):
+                                    e_end += 1
+                                e_end += 1
+                            else_slice = seq[e_start:e_end]
+                            next_k = e_end
+                        if cond:
+                            _exec_seq(then_slice, locals_env)
+                        elif else_slice:
+                            _exec_seq(else_slice, locals_env)
+                        k = next_k
+                        continue
+                    if seq[k] == ("IDENT", "while"):
+                        end_p = _match(seq, k + 1, "(", ")")
+                        cond_toks = seq[k + 2:end_p]
+                        b_start = end_p + 1
+                        b_end = _match(seq, b_start, "{", "}") + 1
+                        while _eval_expr(cond_toks, locals_env):
+                            _exec_seq(seq[b_start:b_end], locals_env)
+                        k = b_end
+                        continue
+                    st_start = k
+                    while k < m and seq[k] != ("PUNCT", ";"):
+                        k += 1
+                    stmt = seq[st_start:k]
+                    if k < m and seq[k] == ("PUNCT", ";"):
+                        k += 1
+                    if not stmt:
+                        continue
+                    if stmt[0][0] == "IDENT" and stmt[0][1] in ("int", "const", "extern"):
+                        s_i = 0
+                        is_const = False
+                        while s_i < len(stmt) and stmt[s_i][1] in ("const", "extern"):
+                            if stmt[s_i][1] == "const":
+                                is_const = True
+                            s_i += 1
+                        vname = stmt[s_i + 1][1]
+                        val = _eval_expr(stmt[s_i + 3:], locals_env) if len(stmt) > s_i + 2 else 0
+                        if top:
+                            globals_env[vname] = (val, is_const)
+                        else:
+                            # Mirrors sim/per/xs_host.py: flat local[name] = (kind, val, const)
+                            locals_env[vname] = (val, is_const)
+                    elif len(stmt) >= 3 and stmt[0][0] == "IDENT" and stmt[1] == ("OP", "="):
+                        vname = stmt[0][1]
+                        rhs = _eval_expr(stmt[2:], locals_env)
+                        target = locals_env if vname in locals_env else globals_env
+                        if target[vname][1]:
+                            raise ValueError(f"cannot assign const {vname}")
+                        target[vname] = (rhs, False)
+                    else:
+                        _eval_expr(stmt, locals_env)
+
+            def _call(fname: str, arg_vals: list[int]) -> int:
+                if fname == "xsGetGoal":
+                    read.add(arg_vals[0])
+                    return goals.get(arg_vals[0], 0)
+                if fname == "xsSetGoal":
+                    written.add(arg_vals[0])
+                    goals[arg_vals[0]] = arg_vals[1]
+                    return 0
+                params, body = funcs[fname]
+                _exec_seq(body, {p: (v, False) for p, v in zip(params, arg_vals)})
+                return 0
+
+            idx = 0
+            top_init: list[tuple[str, str]] = []
+            while idx < len(tokens):
+                if (
+                    idx + 2 < len(tokens)
+                    and tokens[idx][0] == "IDENT"
+                    and tokens[idx][1] in ("void", "int")
+                    and tokens[idx + 1][0] == "IDENT"
+                    and tokens[idx + 2] == ("PUNCT", "(")
+                ):
+                    end_p = _match(tokens, idx + 2, "(", ")")
+                    end_b = _match(tokens, end_p + 1, "{", "}")
+                    p_parts = _split_commas(tokens[idx + 3:end_p])
+                    p_names = [p[-1][1] for p in p_parts if p]
+                    funcs[tokens[idx + 1][1]] = (p_names, tokens[end_p + 2:end_b])
+                    idx = end_b + 1
+                else:
+                    st_s = idx
+                    while idx < len(tokens) and tokens[idx] != ("PUNCT", ";"):
+                        idx += 1
+                    top_init.extend(tokens[st_s:idx + 1])
+                    idx += 1
+            _exec_seq(top_init, {}, top=True)
+            _call(entry_func, [])
+            return written, read, goals
+
+        per_cb = '(defrule (true) => (xs-script-call "cb"))'
+
+        # 1) Inner redeclaration inside if/nested block/const/unbraced/while/nested-twice + outer xsSetGoal:
+        #    public simulator shares function local binding so outer xsSetGoal ACTUALLY writes the inner value!
+        redecl_occupied_cases = (
+            (
+                "if_inner_redecl_occupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 12816;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {13505: 1},
+            ),
+            (
+                "plain_nested_block_redecl_occupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    {
+                        int g = 12816;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {},
+            ),
+            (
+                "unbraced_if_redecl_occupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1)
+                        int g = 12816;
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {13505: 1},
+            ),
+            (
+                "double_nested_block_redecl_occupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        {
+                            int g = 12816;
+                        }
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {13505: 1},
+            ),
+            (
+                "const_outer_redeclared_in_if_occupied",
+                """
+                void cb() {
+                    const int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 12816;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {13505: 1},
+            ),
+            (
+                "while_inner_redecl_occupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    int i = 0;
+                    while (i < 1) {
+                        int g = 12816;
+                        i = i + 1;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {},
+            ),
+            (
+                "nested_block_shadows_global_occupied",
+                """
+                int g = 13500;
+                void cb() {
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 12816;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {13505: 1},
+            ),
+            (
+                "escaped_block_local_occupied",
+                """
+                void cb() {
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 12816;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                {13505: 1},
+            ),
+            (
+                "outer_local_shadows_global_then_inner_redecl_occupied",
+                """
+                int g = 13500;
+                void helper() {
+                    int g = 13501;
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 12816;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                void cb() { helper(); }
+                """,
+                {13505: 1},
+            ),
+        )
+        for tag, code, init_g in redecl_occupied_cases:
+            with self.subTest(case=tag):
+                sim_w, _, _ = _run_flat_local_xs(code, "cb", initial_goals=init_g)
+                self.assertEqual(sim_w, {12816})
+                res = ha.inspect_readonly_per_xs_fragment(per_cb, code)
+                self.assertFalse(res["passes_readonly_contract"])
+                self.assertFalse(res["live_verified"])
+                self.assertTrue(sim_w.issubset(set(res["written_goals"])))
+                self.assertIn(12816, {c["goal"] for c in res["goal_collisions"]})
+                self.assertTrue(res["unsupported_syntax"])
+                self.assertTrue(res["uncertain_goal_refs"])
+                self.assertIn("unverified", res["xs_scope_semantics"]["live_game_aoe2de"])
+
+        # Cross-check with tools/xs_eval.py: inner redeclaration is also rejected at parse time!
+        with self.assertRaises(ValueError):
+            xs_eval.Program("""
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 12816;
+                    }
+                    xsSetGoal(g, 1);
+                }
+            """)
+
+        # 2) Uncertain condition & scoping ambiguity with UNOCCUPIED inner goals -> MUST still reject!
+        ambig_unoccupied_cases = (
+            (
+                "if_uncertain_inner_redecl_unoccupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 13502;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                ({13505: 0}, {13500}),
+                ({13505: 1}, {13502}),
+                {13500, 13502},
+            ),
+            (
+                "plain_nested_block_redecl_unoccupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    {
+                        int g = 13502;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                ({}, {13502}),
+                ({}, {13502}),
+                {13500, 13502},
+            ),
+            (
+                "if_else_redecl_different_unoccupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        int g = 13502;
+                    } else {
+                        int g = 13503;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                ({13505: 0}, {13503}),
+                ({13505: 1}, {13502}),
+                {13500, 13502, 13503},
+            ),
+            (
+                "inner_redecl_same_value_still_ambiguous",
+                """
+                void cb() {
+                    int g = 13500;
+                    {
+                        int g = 13500;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                ({}, {13500}),
+                ({}, {13500}),
+                {13500},
+            ),
+            (
+                "escaped_block_local_unoccupied",
+                """
+                void cb() {
+                    {
+                        int g = 13502;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                ({}, {13502}),
+                ({}, {13502}),
+                {13502},
+            ),
+            (
+                "if_uncertain_assignment_no_redecl_unoccupied",
+                """
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        g = 13502;
+                    }
+                    xsSetGoal(g, 1);
+                }
+                """,
+                ({13505: 0}, {13500}),
+                ({13505: 1}, {13502}),
+                {13500, 13502},
+            ),
+        )
+        for tag, code, (g0, w0), (g1, w1), expected_static_w in ambig_unoccupied_cases:
+            with self.subTest(case=tag):
+                sim_w0, _, _ = _run_flat_local_xs(code, "cb", initial_goals=g0)
+                sim_w1, _, _ = _run_flat_local_xs(code, "cb", initial_goals=g1)
+                self.assertEqual(sim_w0, w0)
+                self.assertEqual(sim_w1, w1)
+                res = ha.inspect_readonly_per_xs_fragment(per_cb, code)
+                self.assertFalse(res["passes_readonly_contract"])
+                self.assertEqual(set(res["written_goals"]), expected_static_w)
+                self.assertTrue(res["uncertain_goal_refs"])
+
+        # 3) Const reassignment rejected, while normal immutable constants and non-conflicting positive cases PASS!
+        for bad_const_tag, bad_const_code in (
+            ("const_global_reassigned", "const int G = 13500; void mut() { G = 12816; } void cb() { xsSetGoal(G, 1); }"),
+            ("const_local_reassigned", "void cb() { const int g = 13500; g = 13501; xsSetGoal(g, 1); }"),
+            ("const_missing_init", "void cb() { const int g; xsSetGoal(13500, 1); }"),
+        ):
+            with self.subTest(case=bad_const_tag):
+                res_bc = ha.inspect_readonly_per_xs_fragment(per_cb, bad_const_code)
+                self.assertFalse(res_bc["passes_readonly_contract"])
+                self.assertTrue(res_bc["unsupported_syntax"])
+
+        # 4) Positive safe cases: outer function-local shadowing of mutated global, immutable consts,
+        #    non-conflicting inner block locals that never collide or escape, clean loops
+        safe_cases = (
+            (
+                "outer_local_shadows_mutated_global",
+                """
+                int g = 13500;
+                void mutate() { g = 12816; }
+                void helper() {
+                    int g = 13501;
+                    if (xsGetGoal(13505) == 1) {
+                        int val = 2;
+                        xsSetGoal(g, val);
+                    }
+                    xsSetGoal(g, 3);
+                }
+                void cb() { mutate(); helper(); }
+                """,
+                {13505: 1},
+                {13501},
+            ),
+            (
+                "immutable_const_global_and_local",
+                """
+                const int BASE = 13500;
+                void cb() {
+                    const int TARGET = BASE + 2;
+                    if (xsGetGoal(13505) == 1) {
+                        xsSetGoal(TARGET, 1);
+                    }
+                    xsSetGoal(TARGET, 2);
+                }
+                """,
+                {13505: 1},
+                {13502},
+            ),
+            (
+                "non_conflicting_if_else_disjoint_locals",
+                """
+                void cb() {
+                    int g = 13500;
+                    if (xsGetGoal(13505) == 1) {
+                        int v = 1;
+                        xsSetGoal(g, v);
+                    } else {
+                        int v = 2;
+                        xsSetGoal(g, v);
+                    }
+                    xsSetGoal(g, 3);
+                }
+                """,
+                {13505: 1},
+                {13500},
+            ),
+            (
+                "non_conflicting_while_fresh_inner_local",
+                """
+                void cb() {
+                    int g = 13500;
+                    int i = 0;
+                    while (i < 2) {
+                        int v = 1;
+                        xsSetGoal(g, v);
+                        i = i + 1;
+                    }
+                }
+                """,
+                {},
+                {13500},
+            ),
+            (
+                "separate_functions_same_local_name",
+                """
+                void f1() { int g = 13501; xsSetGoal(g, 1); }
+                void f2() { int g = 13502; xsSetGoal(g, 2); }
+                void cb() { f1(); f2(); }
+                """,
+                {},
+                {13501, 13502},
+            ),
+        )
+        for tag, code, init_g, expected_w in safe_cases:
+            with self.subTest(safe_case=tag):
+                sim_w, _, _ = _run_flat_local_xs(code, "cb", initial_goals=init_g)
+                self.assertEqual(sim_w, expected_w)
+                res = ha.inspect_readonly_per_xs_fragment(per_cb, code)
+                self.assertTrue(res["passes_readonly_contract"], f"{tag}: {res}")
+                self.assertFalse(res["live_verified"])
+                self.assertEqual(set(res["written_goals"]), expected_w)
+                self.assertEqual(res["goal_collisions"], [])
+                self.assertEqual(res["uncertain_goal_refs"], [])
+                self.assertEqual(res["unsupported_syntax"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

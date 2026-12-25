@@ -388,6 +388,136 @@ class TaskShadowSurrogateTests(unittest.TestCase):
         self.assertEqual(off_trace, on_trace)
         self.assertTrue(meta["digest"])
 
+    def test_surrogate_conflict_revocation_persistence_and_offline_unknown_parity(self):
+        """Offline short surrogate preserves Off/Shadow parity, long-lived revocation, and zero proven readbacks."""
+        from sim import Order, Slot, World
+        from sim.economy import audit
+        from sim.map import Grid
+        from tools import task_host_adapter as ha
+        from tools.task_model import ReceiptStatus, UnitOrderSpec, canonical_digest
+
+        def _run_world(shadow_enabled: bool):
+            world = World(
+                Grid.plain(32, 20),
+                [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+                seed=11,
+                rules=self.rules,
+                hz=4,
+            )
+            k2 = world.spawn(2, "knight", (10.0, 10.0))
+            world.spawn(7, "knight", (24.0, 10.0))
+            world.issue({2: [Order(k2, "move", point=(14.0, 10.0))]})
+            traj = [world.checksum()]
+            if shadow_enabled:
+                sess = ha.ShadowBypassSession("sur-152", 2)
+                s0 = self.sur.snapshot_from_view("sur-152", world.observe(2), self.rules, unit_group_map={k2: 6})
+                r0 = sess.observe_step(s0, auto_correlate_frame=False)
+                bo = sess.record_base_order(UnitOrderSpec(k2, "move", point=(14.0, 10.0)), r0.frame)
+
+                world.step()
+                traj.append(world.checksum())
+                s1 = self.sur.snapshot_from_view(
+                    "sur-152", world.observe(2), self.rules, unit_group_map={k2: 6}, tick_override=1
+                )
+                r1 = sess.observe_step(
+                    s1,
+                    extra_readbacks=(
+                        ha.ReadbackEvidence(
+                            "shared", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "sur-152", 1, 2, 1,
+                            unit_id=k2, unit_generation=1, group_slot=6, group_generation=1,
+                            command_id=bo.command_id,
+                            observed_order=UnitOrderSpec(k2, "move", point=(14.0, 10.0)),
+                        ),
+                        ha.ReadbackEvidence(
+                            "shared", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "sur-152", 1, 2, 1,
+                            unit_id=k2, unit_generation=1, group_slot=6, group_generation=1,
+                            command_id=bo.command_id,
+                            observed_order=UnitOrderSpec(k2, "idle"),
+                        ),
+                    ),
+                )
+                self.assertIn("shared", sess.correlator.revoked_readback_ids)
+                self.assertTrue(all(
+                    c.status == ha.CorrelationStatus.UNKNOWN and c.host_receipt_status != ReceiptStatus.ACCEPTED.value
+                    for c in r1.readback_correlations
+                ))
+
+                # Save & restore preserves revoked_readback_ids; stripping it in a re-sealed snapshot is rejected
+                saved = sess.to_json()
+                restored = ha.ShadowBypassSession.from_json(saved)
+                self.assertEqual(restored.state_digest(), sess.state_digest())
+                self.assertIn("shared", restored.correlator.revoked_readback_ids)
+
+                tampered = json.loads(saved)
+                tampered["body"]["correlator"]["revoked_readback_ids"] = []
+                tampered["body"]["correlator"]["seen_readback_digests"]["shared"] = "forged"
+                tampered["sha256"] = canonical_digest(tampered["body"])
+                with self.assertRaises(ValueError):
+                    ha.ShadowBypassSession.from_dict(tampered)
+
+                world.step()
+                traj.append(world.checksum())
+                s2 = self.sur.snapshot_from_view(
+                    "sur-152", world.observe(2), self.rules, unit_group_map={k2: 6}, tick_override=2
+                )
+                r2 = restored.observe_step(
+                    s2,
+                    extra_readbacks=(
+                        ha.ReadbackEvidence(
+                            "shared", ha.ReadbackSourceKind.REAL_HOST_READBACK, "sur-152", 1, 2, 2,
+                            unit_id=k2, unit_generation=1, group_slot=6, group_generation=1,
+                            command_id=bo.command_id,
+                            observed_order=UnitOrderSpec(k2, "move", point=(14.0, 10.0)),
+                        ),
+                    ),
+                )
+                self.assertTrue(any(
+                    c.readback_id == "shared"
+                    and c.status == ha.CorrelationStatus.UNKNOWN
+                    and c.reason == "conflicting_duplicate_readback_id"
+                    for c in r2.readback_correlations
+                ))
+                self.assertEqual(
+                    sum(1 for c in restored.journal.readback_correlations if c["status"] == "proven_effective"),
+                    0,
+                )
+            else:
+                for _ in range(2):
+                    world.step()
+                    traj.append(world.checksum())
+            audit(world)
+            return {"world": self.sur.world_state_fingerprint(world), "trajectory": traj}
+
+        self.assertEqual(_run_world(False), _run_world(True))
+
+        # When the optional AOE2_sim sim.per.xs_host interpreter is on sys.path, directly cross-check
+        # that its flat function-local binding writes 12816 and inspect_readonly_per_xs_fragment rejects it.
+        if find_spec("sim.per.xs_host") is not None and find_spec("sim.per.xs_syntax") is not None:
+            from sim.per.xs_host import XS
+            from sim.per.xs_syntax import compile_xs
+
+            xs_redecl = """
+            void cb() {
+                int g = 13500;
+                if (xsGetGoal(13505) == 1) {
+                    int g = 12816;
+                }
+                xsSetGoal(g, 1);
+            }
+            """
+            lib = compile_xs({"redecl.xs": xs_redecl})
+            goals_out = {13505: 1}
+            XS(lib, 2).call("cb", goals_out, {})
+            self.assertEqual(goals_out.get(12816), 1)
+            audit_res = ha.inspect_readonly_per_xs_fragment(
+                '(defrule (true) => (xs-script-call "cb"))',
+                xs_redecl,
+            )
+            self.assertFalse(audit_res["passes_readonly_contract"])
+            self.assertFalse(audit_res["live_verified"])
+            self.assertIn(12816, audit_res["written_goals"])
+            self.assertIn(12816, {c["goal"] for c in audit_res["goal_collisions"]})
+
 
 if __name__ == "__main__":
     unittest.main()
