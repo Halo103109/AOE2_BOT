@@ -14,6 +14,7 @@ import zlib
 
 # Protective limits against damaged or hostile input. They are not measured properties of the game.
 MAX_STREAM, MAX_CONTENT = 128 << 20, 512 << 20
+SCHEMA = "ab.dat.intake.v1"        # of the receipt that read() returns
 MARKER = 0x0A60                  # starts every counted string
 # The one known rewrite of genieutils-py 0.1.2: a non-zero slot pointer only means "present" and is
 # written back as 1. It applies to these two record types. Any other difference is an error.
@@ -170,10 +171,12 @@ def canonical(content, pointers):
 
 
 def first_difference(a, b, block=1 << 16):
+    """The first offset where both differ. If one only continues the other, that is the shorter length."""
     size = min(len(a), len(b))
     for start in range(0, size, block):
-        if a[start:start + block] != b[start:start + block]:
-            return next(i for i in range(start, size) if a[i] != b[i])
+        stop = min(start + block, size)       # beyond the common length, a block differs without a differing byte
+        if a[start:stop] != b[start:stop]:
+            return next(i for i in range(start, stop) if a[i] != b[i])
     return size
 
 
@@ -199,17 +202,21 @@ def decode(content, module):
     return dat, {kind: changed[kind] for kind in POINTER_SLOTS}
 
 
+def usage(commands):
+    """How often each operation and attribute occurs. ``commands`` holds one (type, attribute) per command."""
+    used = Counter(op for op, _ in commands)
+    attributes = Counter(f"{op}:{c}" for op, c in commands if op in ATTRIBUTE_OPERATIONS)
+    return dict(operations={str(k): used[k] for k in sorted(used)}, attributes=dict(sorted(attributes.items())),
+                unknown_operations=sorted(used.keys() - OPERATIONS))
+
+
 def read(raw, module, formats, parser):
     """The whole path from file bytes to a verified object, plus a receipt without any game values."""
     content = inflate(raw)
     version = admit(content, formats, parser)
     check_order(version, module.Version)
     dat, changed = decode(content, module)
-    commands = [c for effect in dat.effects for c in effect.effect_commands]
-    used = Counter(c.type for c in commands)
-    attributes = Counter(f"{c.type}:{c.c}" for c in commands if c.type in ATTRIBUTE_OPERATIONS)
     return dat, dict(
-        schema="ab.dat.intake.v1", dat_version=dat.version, parser_sha256=parser, file_sha256=sha256(raw).hexdigest(),
+        schema=SCHEMA, dat_version=dat.version, parser_sha256=parser, file_sha256=sha256(raw).hexdigest(),
         file_bytes=len(raw), content_bytes=len(content), rewritten_pointers=changed,
-        operations={str(k): used[k] for k in sorted(used)}, attributes=dict(sorted(attributes.items())),
-        unknown_operations=sorted(used.keys() - OPERATIONS))
+        **usage([(c.type, c.c) for effect in dat.effects for c in effect.effect_commands]))

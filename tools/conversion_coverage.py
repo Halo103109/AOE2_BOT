@@ -10,6 +10,7 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import sys
 
 from sim import Rules
 from tools import conversion_identity as identity
@@ -480,7 +481,7 @@ def build(cache, rules_doc, lookup, *, options=None, audit=None, objects=None, p
     require(lookup["rules_sha256"] in (rules.fingerprint, base.checksum(rules_doc)), "lookup belongs to other rules")
     require(audit is None or audit["build"] == cache["build"] and audit["source_sha256"] == base.checksum(cache),
             "mechanism audit belongs to another source")
-    require(objects is None or objects["schema"] == "ab.census.v1" and objects["build"] == cache["build"]
+    require(objects is None or objects["schema"] == release.intake.CENSUS and objects["build"] == cache["build"]
             and objects["civs"] == sorted(int(k) for k in cache["civs"])
             and cache["units"].keys() <= objects["objects"].keys(), "census belongs to another source")
     check = integrity(cache, rules, lookup)
@@ -566,7 +567,8 @@ def summarize(report):
                        **{part: {k: len(v) for k, v in report["integrity"][part].items()}
                           for part in ("notices", "aliases")}),
         official_notes=dict(changes=len(report["notes"]), **release.note_counts(report["notes"]),
-                            needs_mechanism=sum(bool(c["needs"]) for c in report["notes"])))
+                            needs_mechanism=sum(bool(c["needs"]) for c in report["notes"])),
+        **({"intake": {k: report["intake"][k] for k in ("status", "admitted")}} if "intake" in report else {}))
 
 
 def public():
@@ -614,8 +616,8 @@ def _json(path):
 
 def joint(folder):
     """Read a Studio profile (live-v1). Its receipt values stay with the exporter."""
-    return dict(rules=_json(folder / "rules.json"), lookup=_json(folder / "lookup.json"),
-                options=_json(folder / "openings.json"))
+    return {part: release.unqualified(_json(folder / name), name)
+            for part, name in dict(rules="rules.json", lookup="lookup.json", options="openings.json").items()}
 
 
 def audited(cache, files, reference, combat=True):
@@ -627,10 +629,14 @@ def audited(cache, files, reference, combat=True):
                             tuple(files[k] for k in names) if combat else None)
 
 
-def assess(build_number, *, root=None, profile="extended", studio=None, reference=None):
-    """Audit an ingested build. 188329 may be checked against its existing Studio profile."""
-    source, _ = release.load(release.home(build_number, root) / "source", build_number, release.SOURCE)
-    files, meta = release.load(release.home(build_number, root) / "converted", build_number, release.CONVERTED)
+def assess(build_number, *, root=None, profile="extended", studio=None, reference=None, diagnostic=False):
+    """Audit an ingested build. 188329 may be checked against its existing Studio profile.
+
+    A report on a source that is not admitted stays a diagnosis, and says so on the error stream.
+    """
+    source, files, meta, record = release.converted(build_number, root=root, diagnostic=diagnostic)
+    if not record["admitted"]:
+        print(f"note: diagnosis only, the source is {record['status']}: {record['reasons']}", file=sys.stderr)
     cache = source["rules.json"]
     audit = audited(cache, files, reference or data.load(base.REFERENCE), profile != "catalog" or studio is not None)
     if studio is not None:
@@ -641,8 +647,9 @@ def assess(build_number, *, root=None, profile="extended", studio=None, referenc
         require(set(names) <= files.keys(), f"the {profile} conversion was refused: {meta['stages']}")
         chosen = dict(rules=files[names[0]], lookup=files[names[1]],
                       options=files["systems.json"] if profile == "extended" else None)
-    return build(cache, chosen["rules"], chosen["lookup"], options=chosen["options"], audit=audit,
-                 objects=source["census.json"], profile=profile)
+    report = build(cache, chosen["rules"], chosen["lookup"], options=chosen["options"], audit=audit,
+                   objects=source["census.json"], profile=profile)
+    return dict(report, intake=meta["intake"]) if "intake" in meta else report      # older reports stay as they are
 
 
 def main(argv=None):
@@ -656,6 +663,8 @@ def main(argv=None):
         cmd.add_argument("--root", type=Path, help="defaults to build/sim-data/releases")
         cmd.add_argument("--profile", choices=("catalog", "extended"), default="extended")
         cmd.add_argument("--studio", type=Path, help="audit this existing live-v1 folder instead")
+        if name == "report":
+            cmd.add_argument("--diagnostic", action="store_true", help="audit the folder of convert --diagnostic")
         if name == "local":
             cmd.add_argument("--game", type=Path, required=True)
             cmd.add_argument("--wheel", type=Path)
@@ -664,12 +673,15 @@ def main(argv=None):
         if args.action == "public":
             print(json.dumps(public(), indent=2, sort_keys=True))
             return
+        diagnostic = args.action == "report" and args.diagnostic
         if args.action == "local":
             release.ingest(args.game, args.build, wheel=args.wheel, root=args.root)
             release.compile_release(args.build, root=args.root)
-        report = assess(args.build, root=args.root, profile=args.profile, studio=args.studio)
+        report = assess(args.build, root=args.root, profile=args.profile, studio=args.studio,
+                        diagnostic=diagnostic)
         summary = summarize(report)
-        release.install(release.home(args.build, args.root) / f"coverage-{report['profile']}",
+        folder = f"coverage-{report['profile']}" + ("-diagnostic" if diagnostic else "")
+        release.install(release.home(args.build, args.root) / folder,
                         {"coverage.json": report, "summary.json": summary},
                         dict(schema="ab.release.coverage.v1", build=args.build))
         print(json.dumps(summary, indent=2, sort_keys=True))

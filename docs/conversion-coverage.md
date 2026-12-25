@@ -1,6 +1,6 @@
 # 转换覆盖核对与版本更新
 
-[覆盖报告](../tools/conversion_coverage.py) · [命令账本](../tools/conversion_ledger.py) · [对象绑定](../tools/conversion_identity.py) · [可达闭包](../tools/conversion_reach.py) · [版本目录](../tools/conversion_release.py) · [官方更新登记](../experiments/catalog/releases-v1.json) · [覆盖测试](../tests/test_conversion_coverage.py) · [版本测试](../tests/test_conversion_release.py) · [绑定与闭包测试](../tests/test_conversion_closure.py)
+[覆盖报告](../tools/conversion_coverage.py) · [命令账本](../tools/conversion_ledger.py) · [对象绑定](../tools/conversion_identity.py) · [可达闭包](../tools/conversion_reach.py) · [版本目录](../tools/conversion_release.py) · [来源准入](../tools/conversion_intake.py) · [官方更新登记](../experiments/catalog/releases-v1.json) · [覆盖测试](../tests/test_conversion_coverage.py) · [版本测试](../tests/test_conversion_release.py) · [准入测试](../tests/test_conversion_intake.py) · [绑定与闭包测试](../tests/test_conversion_closure.py)
 
 **当前联合档不是全量转换。** Build 188329 的科技树共列出 287 个单位或建筑，其中 144 个在联合档中有对应条目，143 个没有。1,510 个科技槽中有 113 项存在对应条目。56 个文明都有可用性过滤，但没有一个的加成完整，团队加成为 0。经实机验证的条目也是 0。
 
@@ -88,6 +88,7 @@ py -3.11 -B -E -m tools.conversion_release notes --build 188329
 |---|---|
 | `source` | 规范化规则、来源锁定、旧校验结果、DAT 全部对象槽的普查 |
 | `converted` | 目录档、战斗档、扩展档。某一步被拒绝时保留前面的结果，并记录原因 |
+| `diagnostic` | 未准入来源的诊断转换，只在指定 `--diagnostic` 时生成 |
 | `coverage-*` | `coverage.json` 是逐行报告，留在本机。`summary.json` 只有计数、原因和摘要，不含名称与编号 |
 
 ## 状态怎么读
@@ -198,9 +199,57 @@ py -3.11 -B -E -m tools.conversion_release notes --build 188329
 3. 在登记表中补官方页面、日期和改动，再运行 `notes` 核对。未登记的版本会在 `missing_inputs` 中列出 `official_notes`。
 4. 审阅差异后，再建立该版本的锁定清单。
 
-读取时先做[严格检查](sim-data.md#dat-严格读入)。DAT 版本未登记、文件不完整、出现未知操作码或单位线有误时，不会建立目录。未锁定的版本在 `source` 中多一份 `intake.json`，记录 DAT 摘要、指针改写数、操作码次数和同时属于多条线的对象。188329 的目录内容不变。
+读取时先做[严格检查](sim-data.md#dat-严格读入)。DAT 版本未登记、文件不完整、出现未知操作码或单位线有误时，不会建立目录。未锁定的版本在 `source` 中多两份文件：`unitlines.json` 保存单位线原表，`intake.json` 是绑定回执。188329 的目录内容不变。
 
-已写入的目录不会被覆盖，读取时核对 Build 和每个文件的摘要。普查后来增加了逐文明字段，未锁定的版本又增加了 `intake.json`，用旧版程序生成过 `source` 的电脑需要用 `--root` 另选目录。旧普查仍可读取，缺少的字段按未核对处理。
+已写入的目录不会被覆盖，读取时核对 Build 和每个文件的摘要。用旧版程序生成过未锁定版本 `source` 的电脑，重新导入时需要用 `--root` 另选目录。旧普查仍可读取，缺少的字段按未核对处理。
+
+### 来源准入
+
+`conversion_release status --build <版本>` 只读检查一个来源属于哪一类。退出码 0 表示准入，3 表示没有准入。
+
+| 状态 | 条件 | 能做什么 |
+|---|---|---|
+| `pinned` | 来源清单、规则和存储的审计与 188329 的锁定基线相同，普查与规则不矛盾 | 正常转换，清单和产物保持原样 |
+| `strict` | 新版本，绑定回执的全部检查通过 | 正常转换，清单中记录所用来源 |
+| `legacy` | 旧程序生成，没有绑定回执 | 只能诊断。已有的 `converted` 仍可读取和出报告 |
+| `invalid` | 声称已锁定、已严格读入或已登记，但证据缺失、改动或自相矛盾 | 拒绝转换和报告，只能诊断 |
+
+绑定回执在每次转换和出报告时重新计算，不直接采信。检查包括：
+
+- Build、DAT 版本和解析器轮包一致，且版本与轮包已登记。
+- DAT 和单位线的摘要与来源清单相同，来源清单与规则中的摘要相同。
+- 操作码和属性次数与规则中的效果逐项相同，没有未知操作码。
+- 单位线原表能重新推出保留的线和两份共享关系。
+- 审计能从规则重新算出，五份文件和回执本身的摘要都相同。
+- 含义固定的字段按含义核对，重算摘要也不能放过。回执格式须为 `ab.dat.intake.v1`，文件和内容字节数不超过读入上限，指针改写数为非负整数，且内容放得下这么多指针。单位线原表的路径须为实际读取的 `unitlines.json`。
+- 清单中的 `official` 不能把未登记的版本写成已登记。先导入、后登记的版本不受影响，`status` 按登记表重新给出 `official`。
+- 来源不能冒用 188329 的安装内容。
+
+`pinned` 和 `strict` 都会核对对象普查。普查自相矛盾时拒绝，只是不完整时照常准入，并在 `denominator.problems` 和 `status` 的 `census.open` 中列出。
+
+| 普查情况 | 处理 |
+|---|---|
+| 格式、Build 或文明与规则不同 | 拒绝 |
+| 对象的键与编号不同，或写了没有计入的文明 | 拒绝 |
+| 缺少规则中已有的单位或建筑 | 拒绝 |
+| 对象与空槽填不满全部槽位，或 `populated` 与实际数量不同 | 拒绝 |
+| 对象编号超出所属文明的槽数。行中写有 `gaia_sites`，或任一 `variants` 的使用者含 0，都算 Gaia 拥有该对象 | 拒绝 |
+| 各文明槽数不等，但每个对象都在各自范围内 | 准入，分母不完整 |
+| 引用了普查之外的对象 | 准入，覆盖报告中列出 |
+| 188329 的旧普查没有范围信息 | 准入，分母不完整 |
+
+**188329 的普查没有锁定摘要。** 仓库从未提交过真实普查的摘要，所以 `pinned` 只说明规则和审计与基线相同，普查没有矛盾。`status` 中 `census.bound_by` 为空就是这个意思。
+
+`release.json` 中的 `training_eligible` 和 `calibrated` 是声明，不是资格证据。读取 `converted` 和 `diagnostic` 时，两项都必须是布尔值 `false`，缺失、改成 `true` 或写成 `0` 都拒绝。来源清单、目录内的文件和 Studio 联合档不要求写这两项，写了就必须是 `false`。
+
+旧来源用下面的命令复现，结果写入单独的 `diagnostic` 目录，不改动 `source` 和 `converted`：
+
+```powershell
+py -3.11 -B -E -m tools.conversion_release convert --build <版本> --diagnostic
+py -3.11 -B -E -m tools.conversion_coverage report --build <版本> --diagnostic
+```
+
+**准入只说明输入完整、来源对得上。** 它不说明行为正确，也不证明 Build 属实，因为 Build 由操作者照标题画面填写。所有状态的 `training_eligible` 和 `calibrated` 都是 `false`。摘要不是签名，能发现缺失、混用和局部改动，不能发现有人把整个目录连同所有摘要一起伪造。
 
 旧的 `rules.json`、`catalog-v1`、`work-v1`、`combat-v1`、`live-v1` 不会被改写，历史训练、回放和封存测试继续绑定原版本。
 

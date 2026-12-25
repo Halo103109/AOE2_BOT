@@ -10,6 +10,8 @@ from unittest.mock import patch
 from sim import Rules
 from sim.civilizations import derive
 from tests import conversion_stub as stub
+from tests import intake_stub
+from tools import conversion_intake as intake
 from tools import conversion_release as release
 from tools import sim_data as data
 
@@ -85,27 +87,27 @@ class FolderTests(Folder):
 class IngestTests(Folder):
     """The parser and the installation are replaced, every check around them is real."""
 
+    def setUp(self):
+        super().setUp()
+        self.place = self.root
+        self.root = self.place / "releases"
+        self.inventory = intake_stub.inventory(intake_stub.cache()[0])
+
     def ingest(self, build, inventory, *, later=None):
-        cache, _ = stub.cache(build)
-        raw = Obj(version="demo")
-        views = iter([inventory, later or inventory])
-        with (patch.object(data, "inventory", lambda game: next(views)), patch.object(data, "read_dat", lambda *a: raw),
-              patch.object(data, "extract", lambda *a: cache), patch.object(data, "audit", lambda *a: {"build": build}),
-              patch.object(data, "labels", lambda path: {}),
-              patch.object(release, "census", lambda *a: stub.census(cache))):
-            return release.ingest(Path("game"), build, wheel=Path("wheel"), root=self.root)
+        return intake_stub.ingest(self.place, build, observed=inventory, later=later)
 
     def test_new_build_gets_its_own_folder(self):
-        folder = self.ingest(stub.BUILD, {"tree_count": 3})
+        folder = self.ingest(stub.BUILD, self.inventory)
         source, meta = release.load(folder, stub.BUILD, release.SOURCE)
         self.assertEqual((meta["pinned"], meta["official"]), (False, False))
-        self.assertEqual(source["pin.json"]["inventory"], {"tree_count": 3})
+        self.assertEqual(source["pin.json"]["inventory"], self.inventory)
         before = files(self.root)
-        self.ingest(stub.BUILD, {"tree_count": 3})
-        self.assertRaisesRegex(ValueError, "different conversion", self.ingest, stub.BUILD, {"tree_count": 4})
+        self.ingest(stub.BUILD, self.inventory)
+        self.assertRaisesRegex(ValueError, "different conversion", self.ingest, stub.BUILD,
+                               dict(self.inventory, steam_build=4))
         self.assertEqual(files(self.root), before)
         release.compile_release(stub.BUILD, root=self.root, reference=stub.cache()[1])
-        other = self.ingest(stub.BUILD + 1, {"tree_count": 9})
+        other = self.ingest(stub.BUILD + 1, dict(self.inventory, steam_build=9))
         self.assertNotEqual(folder, other)
         self.assertEqual({k: v for k, v in files(self.root).items() if k in before}, before)
 
@@ -122,7 +124,7 @@ class IngestTests(Folder):
         self.assertEqual(files(self.root), {})
 
     def test_refused_conversion_is_recorded(self):
-        folder = self.ingest(stub.BUILD, {"tree_count": 3})
+        folder = self.ingest(stub.BUILD, self.inventory)
         with patch.object(release.combat, "convert", side_effect=ValueError("unreviewed area weapon")):
             done = release.compile_release(stub.BUILD, root=self.root, reference=stub.cache()[1])
         kept, meta = release.load(done, stub.BUILD, release.CONVERTED)
@@ -176,6 +178,26 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(rows["0"]["variants"], {})
         self.assertEqual(doc["scope"], dict(slots={"0": 4, "1": 4, "2": 4}, empty=[3], populated=3, other_civs=[3]))
         self.assertEqual(release.census_problems(doc, {0, 1, 3}), [])
+        # A shorter civilization is what the installation holds. It opens the denominator, without a contradiction.
+        rules = dict(units={"1": {}, "2": {}}, civs={"1": {}, "2": {}})
+        raw.civs[2].units = other[:2]
+        short = release.census(raw, 5, [1, 2])
+        for census, problems in ((doc, []), (short, ["civilization_slots_differ"])):
+            self.assertEqual(intake.census_conflicts(5, rules, census), [])
+            self.assertEqual(release.census_problems(census), problems)
+
+    def test_gaia_only_has_what_its_own_slots_hold(self):
+        units = [self.unit(uid) for uid in range(3)]
+        rules = dict(units={"0": {}, "1": {}}, civs={"1": {}})
+        for gaia, conflicts in ((units[:2], ["census_object_outside_its_slots"]), (units, [])):
+            doc = release.census(Obj(civs=[Obj(units=gaia), Obj(units=units)]), 5, [1])
+            row = doc["objects"]["2"]
+            self.assertEqual((row["civs"], row["gaia_sites"], row["variants"]), ([1], [], {}))
+            self.assertEqual(intake.census_conflicts(5, rules, doc), [])
+            for fields in (dict(gaia_sites=[0]), dict(variants={"hp": [[5, [1]], [6, [0]]]})):
+                with self.subTest(slots=len(gaia), fields=fields):
+                    changed = dict(doc, objects={**doc["objects"], "2": dict(row, **fields)})
+                    self.assertEqual(intake.census_conflicts(5, rules, changed), conflicts)
 
     def test_an_incomplete_census_is_recognized(self):
         good = stub.census(stub.cache()[0])

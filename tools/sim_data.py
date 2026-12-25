@@ -23,11 +23,16 @@ LOCAL_RULES = WORK / 'rules.json'
 DAT = 'resources/_common/dat'
 RULES = DAT + '/empires2_x2_p1.dat'
 LABELS = 'resources/{}/strings/key-value/key-value-strings-utf8.txt'
+LINES = DAT + '/unitlines.json'
+INPUTS = (RULES, *(f'{DAT}/{s}.json' for s in ('civilizations', 'unitlines', 'airesourcetypes', 'dropsites')),
+          LABELS.format('en'), LABELS.format('zh'))
 RESOURCES = ('food', 'wood', 'stone', 'gold')
 # These are separate unit forms outside the main tech-tree nodes.
 EXTRA_FORMS = {35: (1258, 'Battering Ram'), 42: (331, 'Trebuchet'), 293: (83, 'Villager (Female)')}
 SHIP_CLASSES = (2, 20, 21, 22)
 AGES = {2: 101, 3: 102, 4: 103}
+# Exit status of a report that was produced but does not pass. 2 means that nothing could be reported.
+NOT_PASSED = 3
 
 
 def encode(obj):
@@ -80,11 +85,8 @@ def inventory(game):
                 if m := re.fullmatch(r'\s*"buildid"\s*"([0-9]+)"\s*', line):
                     build = int(m[1])
                     break
-    files = [RULES, *(DAT + '/' + s + '.json' for s in
-                     ('civilizations', 'unitlines', 'airesourcetypes', 'dropsites')),
-             LABELS.format('en'), LABELS.format('zh')]
     return dict(exe_version=exe_version(game / 'AoE2DE_s.exe'), steam_build=build,
-                files={rel: digest(game / rel) for rel in files},
+                files={rel: digest(game / rel) for rel in INPUTS},
                 tree_count=len(trees), trees_sha256=trees_hash.hexdigest())
 
 
@@ -111,16 +113,31 @@ def decode_dat(path, wheel):
         sys.path.pop(0)
 
 
-def read_dat(path, wheel, receipt=None):
-    """Decode one DAT for conversion. ``receipt`` is an optional dict that is filled in.
+def admission(receipt):
+    """Three separate answers about a DAT that was read completely. A Build is never derived from it.
 
     An effect operation that nobody has named stops every file except the pinned one, whose
-    converted output is already bound to a reviewed digest.
+    converted output is already bound to a reviewed digest. That exception holds for its own
+    Build only, see ``only_for_build``.
     """
+    pin, unknown = load(PIN), receipt['unknown_operations']
+    pinned = receipt['file_sha256'] == pin['inventory']['files'][RULES]
+    admitted = not unknown or pinned
+    return dict(
+        states=dict(structure='complete', conversion='admitted' if admitted else 'refused', behavior='not_assessed'),
+        admission=dict(scope='dat_only', build_verified=False,
+                       only_for_build=pin['build'] if unknown and pinned else None,
+                       basis=('pinned_file' if unknown else 'known_operations') if admitted else None,
+                       refusals=[] if admitted else ['unknown_effect_operations']))
+
+
+def read_dat(path, wheel, receipt=None):
+    """Decode one DAT for conversion. ``receipt`` is an optional dict that is filled in."""
     data, found = decode_dat(path, wheel)
+    found = dict(found, **admission(found))
     if receipt is not None:
         receipt.update(found)
-    if found['unknown_operations'] and found['file_sha256'] != load(PIN)['inventory']['files'][RULES]:
+    if found['admission']['refusals']:
         raise dat_strict.DatError(f"unknown effect operations {found['unknown_operations']}. "
                                   'Review them before this DAT is converted')
     return data
@@ -157,10 +174,39 @@ def checked_lines(path, slots):
     raw = path.read_bytes()
     lines, problems = unit_lines(raw, slots)
     if problems:
-        if sha256(raw).hexdigest() != load(PIN)['inventory']['files'][DAT + '/unitlines.json']:
+        if sha256(raw).hexdigest() != load(PIN)['inventory']['files'][LINES]:
             raise ValueError(f'invalid unit lines: {problems}')
         print(f'note: the pinned unitlines.json has {problems}', file=sys.stderr)
     return lines
+
+
+def shared_lines(lines):
+    """Objects that more than one line claims. Legal, unlike a member that one line repeats."""
+    found = defaultdict(list)
+    for line, chain in sorted(dict(lines).items()):
+        for uid in set(chain):
+            found[uid].append(line)
+    return {str(uid): names for uid, names in sorted(found.items()) if len(names) > 1}
+
+
+def tree_objects(rules):
+    """Every unit or building that some technology tree lists. A line without any of them is not kept."""
+    return {e['id'] for civ in rules['civs'].values() for e in civ['entries'] if e['kind'] != 'tech'}
+
+
+def line_audit(raw, slots, listed):
+    """Shared objects in the whole source table and, separately, in the lines that conversion keeps.
+
+    Filtering can drop one of two lines that share an object, so the kept lines alone hide it.
+    This only describes the table. It does not say what a shared object means in the game.
+    """
+    lines, problems = unit_lines(raw, slots)
+    kept = {line: chain for line, chain in lines if set(chain) & listed}
+    source, left = shared_lines(lines), shared_lines(kept)
+    return dict(file_sha256=sha256(raw).hexdigest(), problems=problems,
+                source=dict(lines=len(lines), shared=source), kept=dict(lines=len(kept), shared=left),
+                dropped_lines=sorted({line for line, _ in lines} - kept.keys()),
+                hidden_by_filter=[uid for uid in source if left.get(uid) != source[uid]])
 
 
 def labels(path):
@@ -474,11 +520,14 @@ def audit(rules, pin):
                 triggers=dict(Counter(t['relation'] for t in links.values())), exceptions=flags)
 
 
+def differences(observed, baseline):
+    """Names whose values differ. A missing name differs from an empty value."""
+    return sorted(k for k in observed.keys() | baseline.keys() if observed.get(k, ...) != baseline.get(k, ...))
+
+
 def checked(rules, pin, baseline):
     observed = audit(rules, pin)
-    if observed != baseline:
-        changed = sorted(key for key in observed.keys() | baseline.keys()
-                         if observed.get(key) != baseline.get(key))
+    if changed := differences(observed, baseline):
         raise ValueError(f'output differs from the verified snapshot: {changed}')
     return observed
 
@@ -505,6 +554,15 @@ def compare_roster(rules, kernel):
     return len(kernel['roster'])
 
 
+def candidate(rules, pin, baseline, table, slots):
+    """What an extraction would yield, and apart from that whether it equals the locked baseline."""
+    observed = audit(rules, pin)
+    changed = differences(observed, baseline)
+    return dict(schema='ab.extract.report.v1', published=False, audit=observed,
+                baseline=dict(rules_sha256=baseline['rules_sha256'], matches=not changed, differs=changed),
+                unit_lines=line_audit(table, slots, tree_objects(rules)))
+
+
 def publish(rules, target, pin, baseline):
     """Verify both the in-memory and re-read results before replacing local data."""
     checked(rules, pin, baseline)
@@ -524,13 +582,14 @@ def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest='action', required=True)
     sub.add_parser('inventory', help='show observed fingerprints only').add_argument('game', type=Path)
-    intake = sub.add_parser('dat', help='strictly read a DAT and show its receipt, without converting it')
+    intake = sub.add_parser('dat', help='strictly read a DAT and show whether it may be converted')
     intake.add_argument('file', type=Path)
     intake.add_argument('--wheel', type=Path, default=WORK / 'wheels' / WHEEL)
     export = sub.add_parser('extract', help='read installed game data and write a verified local cache')
     export.add_argument('game', type=Path)
     export.add_argument('--wheel', type=Path, default=WORK / 'wheels' / WHEEL)
-    export.add_argument('--report-only', action='store_true', help='show candidate audit without publishing')
+    export.add_argument('--report-only', action='store_true',
+                        help='show the candidate audit and compare it with the baseline, without publishing')
     check = sub.add_parser('check', help='verify the local cache without a parser')
     check.add_argument('game', type=Path, nargs='?')
     check.add_argument('--legacy', action='store_true', help='also compare with the seven-unit campaign')
@@ -540,7 +599,12 @@ def main(argv=None):
             print(json.dumps(inventory(args.game), indent=2))
             return
         if args.action == 'dat':
-            print(json.dumps(decode_dat(args.file, args.wheel)[1], indent=2))
+            receipt = decode_dat(args.file, args.wheel)[1]
+            receipt.update(admission(receipt))
+            print(json.dumps(receipt, indent=2))
+            if refusals := receipt['admission']['refusals']:
+                print(f"read completely, but not admitted for conversion: {refusals}", file=sys.stderr)
+                sys.exit(NOT_PASSED)
             return
         pin = load(PIN)
         if pin['parser'] != dict(wheel=WHEEL, sha256=WHEEL_HASH):
@@ -548,10 +612,16 @@ def main(argv=None):
         if args.game:
             check_sources(inventory(args.game), pin['inventory'])
         if args.action == 'extract':
-            rules = extract(args.game, read_dat(args.game / RULES, args.wheel), pin)
+            data = read_dat(args.game / RULES, args.wheel)
+            rules = extract(args.game, data, pin)
+            table = (args.game / LINES).read_bytes()
             check_sources(inventory(args.game), pin['inventory'])
             if args.report_only:
-                print(json.dumps(audit(rules, pin), indent=2, sort_keys=True))
+                report = candidate(rules, pin, load(BASELINE), table, len(data.civs[0].units))
+                print(json.dumps(report, indent=2, sort_keys=True))
+                if not report['baseline']['matches']:
+                    print(f"differs from the verified snapshot: {report['baseline']['differs']}", file=sys.stderr)
+                    sys.exit(NOT_PASSED)
                 return
             publish(rules, LOCAL_RULES, pin, load(BASELINE))
         cache = load(LOCAL_RULES)
