@@ -15,12 +15,20 @@ def status(part):
     known, attempts = evidence.Evidence(part), []
     broken, unverified = known.gaps(part)
     judged = not broken and not unverified              # by its summaries alone a game counts for nothing
-    decided = part.finished() if judged else None
-    for a in desk.attempts():
+    verdict = part.verdict() if judged else None
+    decided = (verdict is not None and part.source.decision.finished(verdict)) if judged else None
+    all_attempts = desk.attempts()
+    # Batch-hash any staged/installed files not already hashed by gaps().
+    extra_paths = [part.home/rel for a in all_attempts if a.result is not None
+                   for rel in a.files if (part.home/rel).is_file()]
+    if extra_paths:
+        known.prefetch(extra_paths)
+    for a in all_attempts:
         note = last.get(a.folder.name, {})
         if a.result is None:
             state = 'running' if guard.held(a.task['claim']) else 'lost'
-        elif a.installed(part.home) and not (a.task['kind'] == source.GAME and a.task['position'] in broken):
+        elif (a.installed(part.home, describe=known.describe_path)
+              and not (a.task['kind'] == source.GAME and a.task['position'] in broken)):
             state = 'published'
         elif not a.whole():
             state, note = 'refused', dict(dict(reason='the result does not name the files of its job'), **note)
@@ -33,7 +41,7 @@ def status(part):
                              **({'files': a.files} if state in ('outside', 'waiting') else {})))
     return dict(status='read-only', home=str(part.home), staging=str(desk.folder), **part.binding(),
                 coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided,
-                verdict=part.verdict() if judged else None, incomplete=broken, unverified=unverified,
+                verdict=verdict, incomplete=broken, unverified=unverified,
                 route=known.route(),
                 counts=dict(Counter(a['state'] for a in attempts)), attempts=attempts, torn_events=torn,
                 calls=[{k: v for k, v in r.items() if k != 'event'} for r in rows if r['event'] == 'end'])

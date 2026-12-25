@@ -89,9 +89,10 @@ class Attempt:
         return names == sorted((source.SCHEDULE, *source.FILES)) or (
             len(names) == 2 and names[0].startswith('failed-') and names[1] == source.SCHEDULE)
 
-    def installed(self, home):
+    def installed(self, home, *, describe=None):
         """Whether the study holds everything that this job leaves, exactly as the worker reported it."""
-        return self.whole() and all((home/rel).is_file() and describe(home/rel) == facts
+        desc = describe or globals()['describe']
+        return self.whole() and all((home/rel).is_file() and desc(home/rel) == facts
                                     for rel, facts in self.files.items())
 
 
@@ -141,9 +142,27 @@ class Desk:
         os.fsync(self.log.fileno())
         return row
 
-    def attempts(self):
-        """Every attempt whose task was written completely, in the order of their names."""
-        return [Attempt(p.parent) for p in sorted((self.folder/'attempts').glob('*/task.json'))]
+    def attempts(self, *, skip_closed=None):
+        """Every attempt whose task was written completely, in the order of their names.
+
+        When skip_closed is provided, already-closed attempts that have result.json on disk are skipped
+        without parsing their JSON again.
+        """
+        out = []
+        for p in sorted((self.folder/'attempts').glob('*/task.json')):
+            folder = p.parent
+            if skip_closed and folder.name in skip_closed and (folder/'result.json').is_file():
+                continue
+            out.append(Attempt(folder))
+        return out
+
+    def helper_dir(self, prefix):
+        """A fresh helper staging directory beside attempts/, on the same file system as the study."""
+        base = self.folder/'helpers'
+        known = [int(p.name.rpartition('-')[2]) for p in base.glob(prefix+'-*') if p.name.rpartition('-')[2].isdigit()]
+        folder = base/f'{prefix}-{max(known, default=0)+1}'
+        (folder/'tmp').mkdir(parents=True)
+        return folder
 
     def claim(self, kind, job):
         return self.folder/'claims'/f'{kind}-{job}.lock'

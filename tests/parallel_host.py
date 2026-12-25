@@ -55,6 +55,14 @@ def decree(world, producer):
             return work(*args, **kwargs)
         return call
     archive.play, proof.prove = around(archive.play, 'play'), around(proof.prove, 'prove')
+    if world.get('cpus') is not None:
+        sys.modules['open_parallel.guard'].cpus = lambda c=world['cpus']: c
+    if world.get('memory_bytes') is not None:
+        sys.modules['open_parallel.guard'].memory = lambda m=world['memory_bytes']: m
+    if world.get('disk_bytes') is not None:
+        sys.modules['open_parallel.coordinator']._disk_free = lambda *_, d=world['disk_bytes']: d
+    if world.get('helper_min_bytes') is not None:
+        sys.modules['open_parallel.coordinator'].HELPER_MIN_BYTES = world['helper_min_bytes']
     if world.get('dies_after_links'):
         host, left = sys.modules['open_parallel.coordinator'].Coordinator, [world['dies_after_links']]
         link = host._link

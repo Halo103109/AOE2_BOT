@@ -922,5 +922,214 @@ class BenchTests(Case):
         self.assertEqual((bad['identical'], bad['different']), (False, [victim.relative_to(homes[1]).as_posix()]))
 
 
+@SIM
+class CacheSecurityTests(Recorded):
+    def test_same_size_and_preserved_mtime_tamper_invalidates_persistent_index(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        first = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(first['parallel']['published'], [1, 2])
+        index_path = self.desk('p')/'index.json'
+        self.assertTrue(index_path.is_file())
+        warm = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(warm['started'], 0)
+        self.assertEqual((warm['parallel']['verification']['checked_cached'],
+                          warm['parallel']['verification']['checked_inspected'],
+                          warm['parallel']['verification']['rows_computed']), (2, 0, 0))
+        self.assertGreaterEqual(warm['parallel']['verification']['rows_cached'], 2)
+        # Flip one byte in evidence.json.gz while preserving exact file size AND original mtime_ns.
+        ev = next((self.home('p')/'reference/train/games').glob('*/evidence.json.gz'))
+        # Locate game 1 specifically via protocol/order
+        frozen = archive.read(self.home('p')/'protocol.json.gz')
+        jobs = sheets.jobs(frozen['plan'])
+        settings = archive.read(self.home('p')/'reference/train/schedule.json.gz')['settings']
+        key1 = digest(dict(pool=frozen['pool'], job=jobs[0], options=settings))
+        ev = self.home('p')/'reference/train/games'/key1/'evidence.json.gz'
+        raw = bytearray(ev.read_bytes())
+        st = ev.stat()
+        raw[-1] ^= 0xFF
+        ev.write_bytes(bytes(raw))
+        os.utime(ev, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual((ev.stat().st_size, ev.stat().st_mtime_ns), (st.st_size, st.st_mtime_ns))
+        status = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((status['unverified'], status['verdict'], status['route']['status']), ([1], None, 'blocked'))
+        self.call('parallel', 'collect', 'p', *args, code=1)
+        self.assertIn('game 1 of the study is not the frozen one', self.said)
+
+    def test_recompressed_bytes_and_tampered_index_or_missing_events_never_skip_verification(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        self.call('parallel', 'collect', 'p', *args)
+        index_path = self.desk('p')/'index.json'
+        kept_index = index_path.read_bytes()
+        # 1. Corrupt index.json -> ignored cleanly, status and collect still work via real reads.
+        index_path.write_bytes(b'{broken')
+        self.assertEqual(self.call('parallel', 'status', 'p', '--part', self.cell)['unverified'], [])
+        # 2. Tamper cached row without resealing outer sha256 -> ignored cleanly.
+        doc = json.loads(kept_index)
+        doc['body']['entries'][0]['row']['ending'] = 'forged'
+        index_path.write_text(json.dumps(doc), encoding='utf8')
+        st = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual(st['verdict']['parents']['unresolved'], 0)
+        # 3. Restore valid index.json, but remove events.jsonl -> index NEVER bypasses Rule 6 (checked).
+        index_path.write_bytes(kept_index)
+        (self.desk('p')/'events.jsonl').unlink()
+        st = self.call('parallel', 'status', 'p', '--part', self.cell)
+        self.assertEqual((st['unverified'], st['verdict'], st['route']['status']), ([1, 2], None, 'blocked'))
+        rechecked = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(rechecked['parallel']['verification']['checked_inspected'], 2)
+        self.assertEqual([r['position'] for r in self.events('p', 'checked')], [1, 2])
+        # 4. Recompress evidence.json.gz with identical JSON body + restored mtime -> forces full re-check.
+        frozen = archive.read(self.home('p')/'protocol.json.gz')
+        jobs = sheets.jobs(frozen['plan'])
+        settings = archive.read(self.home('p')/'reference/train/schedule.json.gz')['settings']
+        key1 = digest(dict(pool=frozen['pool'], job=jobs[0], options=settings))
+        ev = self.home('p')/'reference/train/games'/key1/'evidence.json.gz'
+        st0 = ev.stat()
+        ev.write_bytes(gzip.compress(gzip.decompress(ev.read_bytes()), 1))
+        os.utime(ev, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+        self.assertEqual(self.call('parallel', 'status', 'p', '--part', self.cell)['unverified'], [1])
+        again = self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(again['parallel']['verification']['checked_inspected'], 1)
+        self.assertEqual(len(self.events('p', 'checked')), 3)
+
+    def test_proof_addition_and_tamper_invalidate_cached_proof_and_row(self):
+        self.freeze('p')
+        args = ['--part', self.cell, '--upto', 2]
+        self.call('parallel', 'collect', 'p', *args)
+        self.assertEqual(self.call('parallel', 'status', 'p', '--part', self.cell)['verdict']['unproved'], 2)
+        rep = self.call('parallel', 'replay', 'p', *args, '--branches')
+        self.assertEqual(rep['verdict']['unproved'], 0)
+        # Re-running replay hits cached proof verification cleanly (0 started).
+        self.assertEqual(self.call('parallel', 'replay', 'p', *args, '--branches')['started'], 0)
+        # Tamper fork proof while restoring original mtime -> MUST invalidate and refuse.
+        proof_path = sorted((self.home('p')/'pilot/replayed-forks').iterdir())[0]
+        st0 = proof_path.stat()
+        rec = archive.read(proof_path)
+        proof_path.unlink()
+        archive.write(proof_path, dict(rec, frames=999999))
+        os.utime(proof_path, ns=(st0.st_atime_ns, st0.st_mtime_ns))
+        self.call('parallel', 'replay', 'p', *args, '--branches', code=1)
+        self.assertIn('is no proof of this game', self.said)
+
+
+@SIM
+class ConcurrencyAndResourceTests(Case):
+    def test_two_and_four_workers_match_original_byte_for_byte_and_report_metrics(self):
+        self.sheets(self.root/'sheets', known=['pressure', 'range-pressure'])
+        self.freeze('o', 'w2', 'w4', 'cold')
+        part = ['--part', self.cell, '--split', 'train']
+        self.call('original', 'collect', 'o', *part)
+        self.call('original', 'replay', 'o', *part, '--branches')
+        slow = {n: 1.5 for n in self.names[:8]}
+        world = self.world(cpus=8, slow=slow, helper_min_bytes=0)
+        c2 = self.call('parallel', 'collect', 'w2', *part, '--workers', 2, world=world)
+        r2 = self.call('parallel', 'replay', 'w2', *part, '--branches', '--workers', 2, world=world)
+        c4 = self.call('parallel', 'collect', 'w4', *part, '--workers', 4, world=world)
+        r4 = self.call('parallel', 'replay', 'w4', *part, '--branches', '--workers', 4, world=world)
+        self.equal('o', 'w2', 'w4')
+        self.assertEqual((c2['parallel']['requested_workers'], c2['parallel']['observed_workers']), (2, 2))
+        self.assertEqual((c4['parallel']['requested_workers'], c4['parallel']['observed_workers']), (4, 4))
+        self.assertEqual((r2['parallel']['observed_workers'], r4['parallel']['observed_workers']), (2, 4))
+        self.assertEqual((c4['parallel']['jobs_started'], c4['parallel']['jobs_completed']), (8, 8))
+        self.assertEqual(c4['parallel']['verification']['closure_workers'], 4)
+        self.assertGreater(c4['parallel']['peak']['disk_left'], 0)
+        self.assertGreater(c4['parallel']['peak']['total_rss'], 0)
+        self.assertGreater(c4['parallel']['simulation_seconds'], 0)
+        self.assertGreater(c4['parallel']['worker_seconds'], 0)
+        self.assertEqual(c4['parallel']['peak']['threads'], 1)
+        self.assertFalse(list((self.desk('w4')/'helpers').glob('*')))
+        # Parallel cold survey of 4 unchecked original games emits checked events in frozen order.
+        self.call('original', 'collect', 'cold', '--part', self.cell, '--upto', 4)
+        cold_world = self.world(cpus=8, helper_min_bytes=0)
+        checked = self.call('parallel', 'collect', 'cold', '--part', self.cell, '--upto', 4, '--workers', 4,
+                            world=cold_world)
+        self.assertEqual(checked['started'], 0)
+        self.assertGreaterEqual(checked['parallel']['verification']['inspect_workers'], 2)
+        self.assertEqual([r['position'] for r in ledger.events(self.desk('cold'))[0] if r['event'] == 'checked'],
+                         [1, 2, 3, 4])
+
+    def test_four_workers_degrades_under_memory_pressure_and_stops_when_unsafe(self):
+        self.freeze('o', 'deg', 'lowmem', 'lowdisk')
+        args = ['--part', self.cell, '--upto', 4]
+        self.call('original', 'collect', 'o', *args)
+        gib = guard.GIB
+        # 5.5 GiB free with worker_gib=2.0, reserve_gib=1.0 -> max 2 workers even when --workers 4 is requested.
+        deg_world = self.world(cpus=8, memory_bytes=int(5.5*gib), slow={n: 1.2 for n in self.names[:4]})
+        deg = self.call('parallel', 'collect', 'deg', *args, '--workers', 4,
+                        '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1', world=deg_world)
+        self.assertEqual((deg['parallel']['requested_workers'], deg['parallel']['degraded'], deg['parallel']['lost']),
+                         (4, True, []))
+        self.assertLessEqual(deg['parallel']['observed_workers'], 2)
+        self.assertGreater(deg['parallel']['degraded_events'], 0)
+        self.equal('o', 'deg')
+        # 2.5 GiB free < 1.0 + 2.0 -> cannot safely run even 1 worker; stops cleanly with 0 starts.
+        lm_world = self.world(cpus=8, memory_bytes=int(2.5*gib))
+        lm = self.call('parallel', 'collect', 'lowmem', *args, '--workers', 4,
+                       '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1', world=lm_world)
+        self.assertEqual((lm['stopped'], lm['started'], lm['parallel']['observed_workers'], lm['parallel']['published']),
+                         ('low-memory', 0, 0, []))
+        self.assertFalse((self.home('lowmem')/'reference').exists())
+        # 100 MiB disk < 5 GiB -> stops cleanly with 0 starts.
+        ld_world = self.world(cpus=8, disk_bytes=100*1024*1024)
+        ld = self.call('parallel', 'collect', 'lowdisk', *args, '--workers', 4,
+                       '--disk-gib', '5.0', world=ld_world)
+        self.assertEqual((ld['stopped'], ld['started'], ld['parallel']['observed_workers'], ld['parallel']['published']),
+                         ('low-disk', 0, 0, []))
+        self.assertFalse((self.home('lowdisk')/'reference').exists())
+
+
+@SIM
+class ScaleTests(unittest.TestCase):
+    def test_832_formal_schedule_state_and_progress_stay_linear_and_fast(self):
+        if engines.kernel() in engines.UNDECLARED:
+            self.skipTest('the sheet names AOE2_sim a4d23fc2')
+        from training.loop import pool
+        with TemporaryDirectory() as td:
+            root = Path(td)
+            profile = root/'profile'
+            profile.mkdir()
+            siege_profile(profile)
+            plan = sheets.formal(SHEET, CELLS[0], sheets.FULL)
+            jobs = sheets.jobs(plan)
+            self.assertEqual(len(jobs), 832)
+            with patch.object(engines, 'checkout', lambda *_: None):
+                producer = code.source.Source(ROOT)
+                study = producer.pilot.reference.build(plan, profile)
+            base = root/'rl-loop'
+            home = base/f'{plan["name"]}-{study.id[:16]}'
+            archive.write(home/'protocol.json.gz', study.frozen)
+            archive.write(home/'pilot/order.json.gz', dict(producer.pilot._order(study.frozen, jobs), code=pool.build_id()))
+            train_jobs = study.reference_jobs('train')
+            p_obj = study.pool()
+            archive.write(home/'reference/train/schedule.json.gz', dict(
+                jobs=train_jobs, pool=p_obj.identity, entries=p_obj.entries, engine=p_obj.engine,
+                settings=dict(book=study.book, rules=study.rules, economy_s=600, period=15,
+                              tasks=('value', 'clone', 'q'), probes=plan['settings']['probes'],
+                              alternatives=plan['settings']['alternatives'], screen_probe=False)))
+            part = code.source.Part.__new__(code.source.Part)
+            part.source, part.base, part.name, part.home = producer, base, 'formal', home
+            part.sheet, part.watch, part.run = None, None, None
+            part.index = code.source.cache.Index(base, producer)
+            part.frozen, part.order, part.jobs = study.frozen, archive.read(home/'pilot/order.json.gz'), jobs
+            part.keys = [digest(j) for j in jobs]
+            part._binding = dict(study=digest(part.frozen), code=part.order['code'])
+            part._key_to_pos = {k: i for i, k in enumerate(part.keys, 1)}
+            part._split_jobs = {sp: [j for j in jobs if j['split'] == sp] for sp in code.source.SPLITS}
+            part._split_positions = {sp: [i for i, j in enumerate(jobs, 1) if j['split'] == sp] for sp in code.source.SPLITS}
+            part._plans, part._pool, part._schedules, part._schedule_digests, part._folders = {}, None, {}, {}, {}
+            part._verified_scheds = code.source.OrderedDict()
+            part._read_cache = code.source.cache.ReadCache()
+            part._claimed_order = None
+            part._checked_sched_files = code.source.OrderedDict()
+            t0 = time.perf_counter()
+            rec = part.recorded()
+            prog = part.progress()
+            dt = time.perf_counter() - t0
+            self.assertEqual(rec, {})
+            self.assertEqual(sum(v['scheduled'] for v in prog['splits'].values()), 832)
+            self.assertLess(dt, 10.0)
+
+
 if __name__ == '__main__':
     unittest.main()

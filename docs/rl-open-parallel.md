@@ -36,7 +36,10 @@
 
 发布时先比较所有目标位置，再逐个硬链接，`summary` 最后落位，落位前重新核对其余文件。因此中途崩溃只会留下“还没打完”的一局，重跑同一命令即可接上。
 
-**本次处理的研究目录里已有的对局也要核对**，包括原命令录的。每局完整核对一次，结果连同文件哈希记入 `events.jsonl`，以后只比哈希。首次接续已有诊断时会因此多花一些时间，真实录制上的耗时还没有测。
+**本次处理的研究目录里已有的对局也要核对**，包括原命令录的。每局完整核对一次，结果连同文件哈希记入 `events.jsonl`，后续调用只按实际文件内容 SHA-256 核对是否未变。已核对且 9 项输入文件（`protocol`、`order`、`schedule`、`summary`、`recording`、`evidence`、父/分叉证明与失败记录）真实字节 SHA-256 完全一致的对局，其已验行摘要与证明结论写入 `rl-loop-parallel/<研究>/index.json`（外层带 SHA-256 封印，仅由持锁协调器原子写入）。任何一字节变动、文件增删、重压缩、producer/binding 变化或索引损坏都会立即失效并触发完整真实重验，绝不凭 `mtime` 或文件大小跳过证据。
+
+- **独立并行核查与闭合**：多局冷核查（`_survey`）与分区闭合（`results` + `value/clone/q` 分片）在满足资源与体积门槛时自动拆批交给隔离 helper 进程并行计算；闭合时每局 `recording.json.gz` 只读解封一次并逐片回读校验，仍严格由唯一协调器硬链接发布到研究目录。
+- **线性规模读盘**：832 父局正式研究的 `schedule.json.gz` 按真实 SHA-256 每分区仅验证一次，消除原 `pilot._state` 的 $O(N^2)$ 重复全表解析；批量文件哈希采用有界线程池并行计算。
 
 这些检查不推进对局，所以不能证明录制的每一步都可重现。那仍由 `replay` 证明。
 
@@ -65,6 +68,8 @@
     coordinator.lock    同一研究只有一个协调器
     claims/             每个任务一把锁，由活着的 worker 持有
     attempts/           每次尝试的任务、日志、暂存文件和结果
+    helpers/            并行核查或分区闭合时的临时工作目录（完成后清理）
+    index.json          持锁协调器写入的 SHA-256 封印核验索引（只按全输入真实字节 SHA-256 命中）
     events.jsonl        启动、完成、发布、丢失和每次调用的资源峰值，只追加
 ```
 
@@ -100,7 +105,7 @@
 | `--disk-gib` | 5 | 低于此值不开新局 |
 | `--max-games`、`--max-minutes` | 无 | 与原命令相同：到限后不开新局，已开的打完 |
 
-每个 worker 的计算线程固定为 1。每次调用的输出和 `events.jsonl` 都写明 worker 数、线程、内存峰值、剩余内存最低值、处理器时间和耗时。
+每个 worker 的计算线程固定为 1。每次调用的输出和 `events.jsonl` 都写明请求并发数 `requested_workers`、实际观测到的最大同时活跃数 `observed_workers`、是否因资源降级 `degraded`/`degraded_events`、线程数、单 worker / 合并 / 协调器 / 总 RSS 峰值、剩余内存最低值、剩余磁盘最低值 `disk_left`、实际派发/完成作业数、处理器时间、总耗时、有效模拟窗口 `simulation_seconds` 及各阶段耗时 `phases`。配置 `--workers 4` 时，若可用内存只够 2 路则自动降级并在结果中如实上报 `observed_workers: 2` 与 `degraded: true`；连 1 路安全余量都不满足时直接清晰停止（`low-memory` / `low-disk`），不削弱保护。
 
 ## 先在 Dot 上验收
 
@@ -176,4 +181,7 @@ python -B -m unittest tests.test_open_parallel.EqualTests         # 其余类同
 | `EarlierProducerTests` | 用 `52e5426e` 的干净 checkout 接续已有的 1 局，并拒绝同样的反例和冒充的分叉证明，checkout 保持不变 |
 | `FormalTests` | 正式研究缺注册时拒绝 |
 | `BenchTests` | 基准流程本身 |
+| `CacheSecurityTests` | 同字节长且还原 `mtime` 的单字节篡改、重压缩、损坏索引、删 `events.jsonl`、证明篡改均强制失效重验 |
+| `ConcurrencyAndResourceTests` | 2 路与 4 路同输入逐字节一致、真实 4 路并发与阶段/RSS/磁盘统计、内存不足自动降级与安全停止 |
+| `ScaleTests` | 832 父局正式研究计划的线性状态/进度扫描回归 |
 | `GuardTests`、`StopRuleTests` | 锁、资源限制、停止规则的单调性 |

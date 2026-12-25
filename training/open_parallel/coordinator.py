@@ -23,22 +23,30 @@ Rules that make the study folder equal to that of the original one-process comma
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
 import time
 import zlib
 
-from . import guard, ledger, source
+from . import cache, closure, guard, ledger, source, worker
 from .evidence import CHECK, Evidence
-from .source import GAME, require
+from .source import FORKS, GAME, PARENT, require
 
 TOOL = source.OWN/'tools/loop_open_parallel.py'
 LAUNCH = [sys.executable, '-B', str(TOOL), 'worker']
 RANK = ('schedule', 'evidence', 'recording', 'failed', 'summary')       # the summary makes a game exist
-POLL = .5
+POLL = .1
+HELPER_MIN_BYTES = 256 * 1024   # avoid spawning helper Python processes for tiny <256 KiB payloads
+
+
+def _disk_free(path):
+    st = os.statvfs(path)
+    return st.f_bavail * st.f_frsize
 
 
 class Limits:
@@ -68,10 +76,38 @@ class Worker:
     def kill(self, why):
         """Ends this worker and its own process group, which nobody else belongs to."""
         self.why = self.why or why
-        os.killpg(self.process.pid, signal.SIGKILL)
+        try:
+            os.killpg(self.process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
     def ended(self):
         """(exit code, processor seconds) once the process is gone."""
+        pid, status, used = os.wait4(self.process.pid, os.WNOHANG)
+        if not pid:
+            return None
+        self.process.returncode = os.waitstatus_to_exitcode(status)
+        self.peak = max(self.peak, used.ru_maxrss*1024)
+        return self.process.returncode, used.ru_utime+used.ru_stime
+
+
+class _Helper:
+    """Short-lived isolated batch worker for read-only verification or staged closure shards."""
+    def __init__(self, folder, process):
+        self.folder, self.process, self.begun = folder, process, time.monotonic()
+        self.peak, self.now, self.threads = 0, 0, 0
+
+    def watch(self):
+        self.now, peak, threads = guard.usage(self.process.pid)
+        self.peak, self.threads = max(self.peak, peak), max(self.threads, threads)
+
+    def kill(self):
+        try:
+            os.killpg(self.process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def ended(self):
         pid, status, used = os.wait4(self.process.pid, os.WNOHANG)
         if not pid:
             return None
@@ -92,12 +128,24 @@ class Coordinator:
                          binding=part.binding(), parent=os.getpid())
         self.budget = part.source.tool.Budget(max_games, max_minutes, self._enough)
         self.desk = ledger.Desk(part.base, part.home)
+        self.index = cache.Index(part.base, part.source, own_desk=self.desk.folder)
+        self.stats = dict(checked_cached=0, checked_inspected=0, rows_cached=0, rows_computed=0,
+                          inspect_workers=0, closure_workers=0)
+        part.index = self.index
+        part.source.attach_index(self.index, stats=self.stats)
         self.running, self.staged, self.rows, self.settled = {}, {}, {}, set()
         self.published, self.outside, self.lost = [], [], []
         self.halt, self.boundary, self.signals, self._asked = None, False, 0, {}
         self.repair, self.evidence = [], None
-        self.peak = dict(workers=0, together=0, one=0, coordinator=0, threads=0, memory_left=guard.memory())
+        self.peak = dict(workers=0, together=0, one=0, coordinator=0, total_rss=0, threads=0,
+                         memory_left=guard.memory(), disk_left=_disk_free(part.home))
         self.processor = 0.
+        self.degraded_count = 0
+        self.worker_seconds = 0.
+        self.first_start = None
+        self.last_publish = None
+        self.phases = dict(survey=0., route=0., todo_recover=0., staging=0., publish=0., closure=0., finish=0.)
+        self._helpers = []
 
     # --- the stop rule ---
 
@@ -126,11 +174,18 @@ class Coordinator:
         try:
             self.desk.add('start', kind=self.kind, limits=self.limits.describe(), source=self.part.source.describe(),
                           upto=self.upto, split=self.split, retry=self.retry, max_games=self.budget.games)
+            t0 = time.monotonic()
             self._survey()
+            self.phases['survey'] += time.monotonic()-t0
+            self.index.save(self.desk)
             if self.kind == GAME and not self.repair:
+                t0 = time.monotonic()
                 self.part.allow()
+                self.phases['route'] += time.monotonic()-t0
+            t0 = time.monotonic()
             todo = self._todo()
             self._recover()
+            self.phases['todo_recover'] += time.monotonic()-t0
             while True:
                 self._reap()
                 self._publish(todo)
@@ -140,15 +195,32 @@ class Coordinator:
                 self._measure()
                 time.sleep(POLL)
             self._leave(todo)
+            t0 = time.monotonic()
             done = self._finish(todo)
+            self.phases['finish'] += time.monotonic()-t0
+            self.index.save(self.desk)
             seconds = round(time.monotonic()-begun, 3)
-            facts = dict(done['parallel'], seconds=seconds, processor_seconds=round(self.processor, 3), peak=self.peak)
+            sim_seconds = (round(self.last_publish - self.first_start, 3)
+                           if self.first_start is not None and self.last_publish is not None else 0.)
+            facts = dict(
+                done['parallel'], seconds=seconds, processor_seconds=round(self.processor, 3),
+                peak=self.peak, requested_workers=self.limits.workers, observed_workers=self.peak['workers'],
+                jobs_started=self.budget.started, jobs_completed=len(self.published)+len(self.outside),
+                degraded=self.degraded_count > 0, degraded_events=self.degraded_count,
+                simulation_seconds=sim_seconds, worker_seconds=round(self.worker_seconds, 3),
+                phases={k: round(v, 3) for k, v in self.phases.items()},
+                verification=dict(self.stats),
+            )
             self.desk.add('end', **facts)
             return dict(done, parallel=facts)
         except BaseException as e:
             self.desk.add('error', error=type(e).__name__, reason=str(e)[:512])
             raise
         finally:
+            for h in self._helpers:
+                h.kill()
+                h.process.wait()
+            self._helpers.clear()
             for w in self.running.values():
                 w.kill('coordinator-stopped')
                 w.process.wait()
@@ -164,6 +236,86 @@ class Coordinator:
         found = guard.foreign(self.part.base)
         require(not found, 'an original command may be writing here, wait until it has ended: '
                 + ', '.join(f'{tool} (pid {pid})' for pid, tool in found))
+
+    def _helper_workers(self, n_items, total_bytes=None):
+        """Bounded safe worker count for independent parallel verification/closure helpers."""
+        if n_items <= 1 or self.limits.workers <= 1:
+            return 1
+        if total_bytes is not None and total_bytes < HELPER_MIN_BYTES:
+            return 1
+        cap = min(self.limits.workers, n_items, max(1, guard.cpus()))
+        free = guard.memory()
+        self.peak['memory_left'] = min(self.peak['memory_left'], free)
+        if free <= self.limits.reserve:
+            self.degraded_count += 1
+            return 1
+        by_mem = max(1, (free - self.limits.reserve) // max(1, self.limits.worker))
+        chosen = min(cap, by_mem)
+        if chosen < cap:
+            self.degraded_count += 1
+        return chosen
+
+    def _run_helpers(self, prefix, tasks):
+        """Run a small batch of isolated helper processes via self.launch and collect their results."""
+        launched = []
+        try:
+            for idx, payload in enumerate(tasks, 1):
+                folder = self.desk.helper_dir(f'{prefix}-{idx}')
+                ledger.dump(folder/'task.json', payload)
+                env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(folder/'tmp'),
+                           **dict.fromkeys(guard.THREADS, '1'))
+                with open(folder/'worker.log', 'ab') as log:
+                    proc = subprocess.Popen([*self.launch, str(folder/'task.json')], stdin=subprocess.DEVNULL,
+                                            stdout=log, stderr=log, env=env, start_new_session=True)
+                helper = _Helper(folder, proc)
+                launched.append(helper)
+                self._helpers.append(helper)
+            live = list(launched)
+            while live:
+                if self.signals:
+                    for h in live:
+                        h.kill()
+                    for h in live:
+                        h.process.wait()
+                    raise ValueError(f'stopped by a signal during {prefix}')
+                still = []
+                for h in live:
+                    ended = h.ended()
+                    if ended is None:
+                        h.watch()
+                        still.append(h)
+                    else:
+                        _, proc_s = ended
+                        self.processor += proc_s
+                        self.peak['one'] = max(self.peak['one'], h.peak)
+                        self.peak['threads'] = max(self.peak['threads'], h.threads)
+                if still:
+                    mine, free = guard.usage(os.getpid())[1], guard.memory()
+                    together = sum(h.now for h in still)
+                    self.peak['together'] = max(self.peak['together'], together)
+                    self.peak['coordinator'] = max(self.peak['coordinator'], mine)
+                    self.peak['total_rss'] = max(self.peak.get('total_rss', 0), mine + together)
+                    self.peak['memory_left'] = min(self.peak['memory_left'], free)
+                    self.peak['disk_left'] = min(self.peak.get('disk_left', _disk_free(self.part.home)),
+                                                 _disk_free(self.part.home))
+                    time.sleep(POLL)
+                live = still
+            out = []
+            for h in launched:
+                res_path = h.folder/'result.json'
+                if h.process.returncode != 0 or not res_path.is_file():
+                    err_path = h.folder/'error.json'
+                    detail = ledger.load(err_path).get('reason', 'helper failed') if err_path.is_file() else f'exit {h.process.returncode}'
+                    raise ValueError(f'{prefix} helper failed: {detail}')
+                out.append((h.folder, ledger.load(res_path)))
+            return out
+        finally:
+            for h in launched:
+                if h in self._helpers:
+                    self._helpers.remove(h)
+                if h.process.poll() is None:
+                    h.kill()
+                    h.process.wait()
 
     def _survey(self):
         """Rules 6 to 8 for everything that is already recorded, before any of its results is asked about."""
@@ -185,26 +337,129 @@ class Coordinator:
     def _check(self, part, recorded, broken=()):
         """Rule 6 for every whole game of this study or of another cell, each one only once for the same bytes."""
         mine = part is self.part
-        name, able = 'the study' if mine else part.name, part if mine else None
-        for position, folder in recorded.items():
+        name = 'the study' if mine else part.name
+        broken_set = set(broken)
+        whole = [(pos, folder) for pos, folder in recorded.items() if pos not in broken_set]
+        if not whole:
+            return
+        # Batch-hash all recorded game files in parallel (real SHA-256, GIL-free).
+        to_hash = [folder/n for _, folder in whole for n in source.FILES]
+        if not mine and part.source.proofs is None:
+            to_hash.extend([part.home/'protocol.json.gz', part.home/'pilot/order.json.gz'])
+            for pos, _ in whole:
+                pf = part.home/part.proof_path(pos, FORKS)
+                if pf.is_file():
+                    to_hash.append(pf)
+                    to_hash.append(part.home/'reference'/part.jobs[pos-1]['split']/source.SCHEDULE)
+        self.evidence.prefetch(to_hash)
+
+        unchecked = []
+        files_by_pos = {}
+        for pos, folder in whole:
             require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
-            if position in broken:
-                continue
-            files, known = self.evidence.files(folder), self.evidence.holds(part, position, folder)
-            try:
-                if not known:
-                    able = able or part.cell(part.name, engine=self.task['engine'], profile=self.task['profile'])
-                    able.inspect(position, part.home)
+            files = self.evidence.files(folder)
+            files_by_pos[pos] = files
+            if self.evidence.holds(part, pos, folder):
+                self.stats['checked_cached'] += 1
                 if not mine:
-                    part.trusted(position)
+                    try:
+                        part.trusted(pos, describe=self.evidence.describe_path)
+                    except Exception as e:
+                        raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
+                                         f'{folder} and move it away first: {e}') from e
+                self.evidence.use(part, pos, folder, files)
+            else:
+                unchecked.append((pos, folder))
+        if not unchecked:
+            return
+
+        want_row = part.watch is not None
+        check_trusted = not mine
+        payload_bytes = sum(files_by_pos[pos][n]['bytes'] for pos, _ in unchecked for n in ('evidence.json.gz', 'recording.json.gz'))
+        w = self._helper_workers(len(unchecked), payload_bytes)
+        if w >= 2:
+            self.stats['inspect_workers'] = max(self.stats['inspect_workers'], w)
+            select = dict(self.task['select']) if mine else dict(sheet=str(part.path), part=part.name)
+            buckets = [[] for _ in range(w)]
+            for idx, (pos, _) in enumerate(unchecked):
+                buckets[idx % w].append(pos)
+            helper_tasks = [
+                dict(self.task, kind=worker.INSPECT, select=select, binding=part.binding(),
+                     positions=batch, want_row=want_row, check_trusted=check_trusted)
+                for batch in buckets if batch
+            ]
+            done = self._run_helpers('inspect', helper_tasks)
+            by_pos = {}
+            folders_to_clean = []
+            for h_folder, payload in done:
+                folders_to_clean.append(h_folder)
+                for item in payload['items']:
+                    by_pos[item['position']] = item
+            try:
+                for pos, folder in unchecked:
+                    require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
+                    item = by_pos.get(pos)
+                    if item is None or not item.get('ok'):
+                        err = item.get('error', 'missing inspection result') if item else 'missing inspection result'
+                        raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
+                                         f'{folder} and move it away first: {err}')
+                    cur_files = self.evidence.files(folder)
+                    require(cur_files == item['files'],
+                            f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
+                            f'{folder} and move it away first: files changed during inspection')
+                    self.evidence.use(part, pos, folder, cur_files)
+                    self.stats['checked_inspected'] += 1
+                    self.index.remember(
+                        part.home.name, part.binding(), pos, part.keys[pos-1],
+                        part.jobs[pos-1]['split'], folder.name, item['inputs'],
+                        row=item.get('row'), has_trajectory=item.get('has_trajectory'),
+                        forks_proof_trusted=item.get('forks_proof_trusted'),
+                    )
+                    if mine and part.watch is not None and item.get('row') is not None:
+                        part.watch.kept[pos] = deepcopy(item['row'])
+                    facts = dict(kind=GAME, position=pos, **({} if mine else dict(study=part.home.name)))
+                    self.desk.add('checked', check=CHECK, games=cur_files, **facts)
+                    self.say(dict(stage='checked', **facts))
+            finally:
+                for hf in folders_to_clean:
+                    shutil.rmtree(hf, ignore_errors=True)
+            return
+
+        # Single-process verified inspection (1 game, --workers 1, or memory-degraded to 1).
+        able = part if mine else part.cell(part.name, engine=self.task['engine'], profile=self.task['profile'])
+        study_files = (ledger.describe(part.home/'protocol.json.gz'),
+                       ledger.describe(part.home/'pilot/order.json.gz'))
+        for pos, folder in unchecked:
+            require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
+            files = files_by_pos[pos]
+            try:
+                inputs_before = cache.game_inputs(
+                    part.home, part.jobs[pos-1]['split'], part.keys[pos-1], folder,
+                    describe=self.evidence.describe_path, study_files=study_files)
+                row, forks_trusted = able.inspect_and_row(
+                    pos, part.home, check_trusted=check_trusted, want_row=want_row)
             except Exception as e:
-                raise ValueError(f'game {position} of {name} is not the frozen one, nothing was changed. Look at '
+                raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
                                  f'{folder} and move it away first: {e}') from e
-            self.evidence.use(part, position, folder, files)
-            if not known:
-                facts = dict(kind=GAME, position=position, **({} if mine else dict(study=part.home.name)))
-                self.desk.add('checked', check=CHECK, games=files, **facts)
-                self.say(dict(stage='checked', **facts))
+            self.evidence.use(part, pos, folder, files)
+            self.stats['checked_inspected'] += 1
+            try:
+                inputs_after = cache.game_inputs(
+                    part.home, part.jobs[pos-1]['split'], part.keys[pos-1], folder, study_files=study_files)
+            except OSError:
+                inputs_after = None
+            if inputs_after == inputs_before:
+                self.index.remember(
+                    part.home.name, part.binding(), pos, part.keys[pos-1],
+                    part.jobs[pos-1]['split'], folder.name, inputs_before,
+                    row=row, has_trajectory=want_row and row is not None,
+                    forks_proof_trusted=forks_trusted,
+                )
+                if mine and part.watch is not None and row is not None:
+                    part.watch.kept[pos] = deepcopy(row)
+            facts = dict(kind=GAME, position=pos, **({} if mine else dict(study=part.home.name)))
+            self.desk.add('checked', check=CHECK, games=files, **facts)
+            self.say(dict(stage='checked', **facts))
 
     def _unmoved(self):
         """Rule 8. Nothing is judged, started or published on files that changed after their check."""
@@ -218,7 +473,20 @@ class Coordinator:
             return self.repair
         self.found = {p: self.part.state(p) for p in self.part.scope(self.upto, self.split)}
         if self.kind != GAME:
-            return [p for p, state in self.found.items() if state == 'played' and not self.part.proved(p, self.kind)]
+            played = [p for p, state in self.found.items() if state == 'played']
+            # Batch-hash existing proof + game files once so already-proved games hit the verified index fast.
+            to_hash = []
+            for p in played:
+                pf = self.part.home/self.part.proof_path(p, self.kind)
+                if pf.is_file():
+                    folder = self.part.home/self.part.folder(p)
+                    to_hash.append(pf)
+                    to_hash.extend(folder/n for n in source.FILES if (folder/n).is_file())
+                    to_hash.append(self.part.home/'reference'/self.part.jobs[p-1]['split']/source.SCHEDULE)
+            if to_hash:
+                to_hash.extend([self.part.home/'protocol.json.gz', self.part.home/'pilot/order.json.gz'])
+                self.evidence.prefetch(to_hash)
+            return [p for p in played if not self.part.proved(p, self.kind, describe=self.evidence.describe_path)]
         return [p for p, state in self.found.items() if state is None or self.retry and state == 'failed']
 
     def _recover(self):
@@ -226,7 +494,7 @@ class Coordinator:
         rows = ledger.events(self.desk.folder)[0]
         closed = {r['attempt'] for r in rows if r['event'] in ('published', 'refused', 'superseded')}
         known = {r['attempt'] for r in rows if r['event'] == 'lost'}
-        for a in self.desk.attempts():
+        for a in self.desk.attempts(skip_closed=closed):
             name, position = a.folder.name, a.task['position']
             facts = dict(kind=a.task['kind'], position=position, attempt=name)
             if a.result is None:
@@ -242,7 +510,7 @@ class Coordinator:
                 self._published(a, recovered=True)
             elif a.task['kind'] != self.kind:
                 continue
-            elif (self.part.proved(position, self.kind) if self.kind != GAME else
+            elif (self.part.proved(position, self.kind, describe=self.evidence.describe_path) if self.kind != GAME else
                   self.part.state(position) == 'played' and position not in self.repair):
                 self.desk.add('superseded', files=a.files, **facts)
             else:
@@ -252,6 +520,7 @@ class Coordinator:
 
     def _stage(self, attempt, **facts):
         """Check what a worker left. A wrong file is never published and stops the call."""
+        t0 = time.monotonic()
         position, name = attempt.task['position'], attempt.folder.name
         try:
             self._unchanged(attempt)
@@ -264,11 +533,16 @@ class Coordinator:
                         and self.part.proved(position, self.kind, attempt.stage), 'no proof was written')
                 row = None
         except Exception as e:
+            self.phases['staging'] += time.monotonic()-t0
             self.desk.add('refused', kind=self.kind, position=position, attempt=name, reason=str(e)[:512])
             raise
         self.staged[position], self.rows[position] = attempt, row
+        secs = attempt.result.get('seconds')
+        if isinstance(secs, (int, float)):
+            self.worker_seconds += secs
         self.desk.add('staged', kind=self.kind, position=position, attempt=name, files=attempt.files,
-                      seconds=attempt.result.get('seconds'), **facts)
+                      seconds=secs, **facts)
+        self.phases['staging'] += time.monotonic()-t0
 
     def _ours(self, attempt):
         return (attempt.task['binding'] == self.part.binding() and attempt.result.get('job') == attempt.task['job']
@@ -316,6 +590,7 @@ class Coordinator:
 
     def _install(self, position):
         """All files or none that counts: everything is compared before the first link and before the last one."""
+        t0 = time.monotonic()
         attempt, home = self.staged[position], self.part.home
         self.part.claim()
         require(self.part.state(position) == self.found[position], f'somebody else settled game {position}')
@@ -332,22 +607,69 @@ class Coordinator:
                     self._same(attempt.stage/other, home/other)
             self._link(attempt.stage/name, home/name)
             self._same(attempt.stage/name, home/name)
-        self._published(attempt)
         row = self.rows.pop(position)
+        self._published(attempt, verified_row=row)
         del self.staged[position]
         self.settled.add(position)
         self.published.append(position)
+        self.last_publish = time.monotonic()
+        self.phases['publish'] += self.last_publish - t0
         self.say(dict(stage='published', kind=self.kind, position=position, job=self.part.keys[position-1],
                       **({k: row[k] for k in ('state', 'status', 'ending') if k in row} if row else {})))
 
-    def _published(self, attempt, **facts):
+    def _published(self, attempt, *, verified_row=None, **facts):
         """Note a result whose files are all in place, a game with the bytes that rule 6 was asked about."""
         position, kind = attempt.task['position'], attempt.task['kind']
         # A recovered game was asked by the survey of this call, and only a call for games has one.
         if kind == self.kind == GAME and self.part.state(position) == 'played':
             folder = self.part.home/self.part.folder(position)
-            facts.update(check=CHECK, games=self.evidence.files(folder))
-            self.evidence.use(self.part, position, folder, facts['games'])
+            game_files = self.evidence.files(folder)
+            facts.update(check=CHECK, games=game_files)
+            self.evidence.use(self.part, position, folder, game_files)
+            if verified_row is not None and verified_row.get('state') == 'played':
+                # Only reuse the staged row directly when home has no extra failed records or proofs.
+                if (not cache.failed_files(folder)
+                        and not (self.part.home/self.part.proof_path(position, PARENT)).is_file()
+                        and not (self.part.home/self.part.proof_path(position, FORKS)).is_file()):
+                    try:
+                        inputs = cache.game_inputs(
+                            self.part.home, self.part.jobs[position-1]['split'],
+                            self.part.keys[position-1], folder, describe=self.evidence.describe_path)
+                    except OSError:
+                        inputs = None
+                    if inputs is not None:
+                        self.index.remember(
+                            self.part.home.name, self.part.binding(), position, self.part.keys[position-1],
+                            self.part.jobs[position-1]['split'], folder.name, inputs,
+                            row=verified_row, has_trajectory=self.part.watch is not None,
+                        )
+                        if self.part.watch is not None:
+                            self.part.watch.kept[position] = deepcopy(verified_row)
+        elif kind == self.kind and kind in (PARENT, FORKS):
+            folder = self.part.home/self.part.folder(position)
+            if all((folder/n).is_file() for n in source.FILES):
+                try:
+                    inputs = cache.game_inputs(
+                        self.part.home, self.part.jobs[position-1]['split'],
+                        self.part.keys[position-1], folder, describe=self.evidence.describe_path)
+                except OSError:
+                    inputs = None
+                if inputs is not None:
+                    kw = dict(forks_proof_valid=True, forks_proof_trusted=True) if kind == FORKS else dict(parent_proof_valid=True)
+                    proof_key = 'forks_proof' if kind == FORKS else 'parent_proof'
+                    prev = self.index.lookup_with_other_proof(
+                        self.part.home.name, self.part.binding(), position, self.part.keys[position-1],
+                        self.part.jobs[position-1]['split'], folder.name, inputs, proof_key)
+                    if prev is not None and prev.get('row') is not None:
+                        updated = deepcopy(prev['row'])
+                        updated['forks_replayed' if kind == FORKS else 'replayed'] = True
+                        if isinstance(updated.get('rejected_proofs'), dict):
+                            updated['rejected_proofs'].pop(kind, None)
+                        kw.update(row=updated, has_trajectory=prev.get('has_trajectory'))
+                    self.index.remember(
+                        self.part.home.name, self.part.binding(), position, self.part.keys[position-1],
+                        self.part.jobs[position-1]['split'], folder.name, inputs, **kw,
+                    )
         self.desk.add('published', kind=kind, position=position, attempt=attempt.folder.name, files=attempt.files, **facts)
         self._drop(attempt)
 
@@ -407,15 +729,23 @@ class Coordinator:
 
     def _room(self):
         """Enough disk, and enough memory for one more worker beside what the running ones may still take."""
-        disk = os.statvfs(self.part.home)
-        if disk.f_bavail*disk.f_frsize < self.limits.disk:
+        avail = _disk_free(self.part.home)
+        if 'disk_left' in self.peak:
+            self.peak['disk_left'] = min(self.peak['disk_left'], avail)
+        if avail < self.limits.disk:
             self.halt = 'low-disk'
             return False
+        for w in self.running.values():
+            w.watch()
         owed = sum(max(0, self.limits.worker-w.now) for w in self.running.values())
-        if guard.memory() >= self.limits.reserve+self.limits.worker+owed:
+        free = guard.memory()
+        self.peak['memory_left'] = min(self.peak['memory_left'], free)
+        if free >= self.limits.reserve+self.limits.worker+owed:
             return True
         if not self.running:
             self.halt = 'low-memory'
+        elif hasattr(self, 'degraded_count'):
+            self.degraded_count += 1
         return False
 
     def _start(self, position):
@@ -427,6 +757,8 @@ class Coordinator:
         with open(attempt.folder/'worker.log', 'ab') as log:
             process = subprocess.Popen([*self.launch, str(attempt.folder/'task.json')], stdin=subprocess.DEVNULL,
                                        stdout=log, stderr=log, env=env, start_new_session=True)
+        if self.first_start is None:
+            self.first_start = time.monotonic()
         self.running[position] = Worker(attempt, process)
         self.peak['workers'] = max(self.peak['workers'], len(self.running))
         self.say(dict(stage='started', kind=self.kind, position=position, attempt=attempt.folder.name, pid=process.pid))
@@ -437,10 +769,16 @@ class Coordinator:
             if time.monotonic()-w.begun > 60*self.limits.job_minutes:
                 w.kill('timeout')
         mine, free = guard.usage(os.getpid())[1], guard.memory()
-        self.peak.update(together=max(self.peak['together'], sum(w.now for w in self.running.values())),
+        together = sum(w.now for w in self.running.values())
+        self.peak.update(together=max(self.peak['together'], together),
                          one=max([self.peak['one'], *(w.peak for w in self.running.values())]),
                          threads=max([self.peak['threads'], *(w.threads for w in self.running.values())]),
-                         coordinator=max(self.peak['coordinator'], mine), memory_left=min(self.peak['memory_left'], free))
+                         coordinator=max(self.peak['coordinator'], mine),
+                         memory_left=min(self.peak['memory_left'], free))
+        if 'total_rss' in self.peak:
+            self.peak['total_rss'] = max(self.peak['total_rss'], mine + together)
+        if 'disk_left' in self.peak:
+            self.peak['disk_left'] = min(self.peak['disk_left'], _disk_free(self.part.home))
         if free < self.limits.reserve/2 and len(self.running) > 1:
             # Give up the game that is needed last, before the system picks a process of its own choice.
             self.running[max(self.running)].kill('low-memory')
@@ -457,17 +795,78 @@ class Coordinator:
                                          **{k: row[k] for k in ('state', 'status', 'ending') if k in row}))
                 self.desk.add('outside', kind=self.kind, files=attempt.files, **self.outside[-1])
 
+    def _close_partition(self, split):
+        """Close one completed partition with single-read shard building and strict coordinator publishing."""
+        t0 = time.monotonic()
+        part = self.part
+        positions = part._split_positions[split]
+        tasks = closure.split_tasks(split)
+        part.claim()
+        self._unmoved()
+        avail = _disk_free(part.home)
+        self.peak['disk_left'] = min(self.peak['disk_left'], avail)
+        require(avail >= self.limits.disk, 'insufficient disk to close partition')
+
+        payload_bytes = 0
+        for pos in positions:
+            folder = part.home/part.folder(pos)
+            for n in ('evidence.json.gz', 'recording.json.gz'):
+                try:
+                    payload_bytes += (folder/n).stat().st_size
+                except OSError:
+                    pass
+        w = self._helper_workers(len(positions), payload_bytes)
+        results_by_pos, shard_roots, folders_to_clean = {}, {}, []
+        try:
+            if w >= 2:
+                self.stats['closure_workers'] = max(self.stats['closure_workers'], w)
+                buckets = [[] for _ in range(w)]
+                for idx, pos in enumerate(positions):
+                    buckets[idx % w].append(pos)
+                helper_tasks = [
+                    dict(self.task, kind=worker.CLOSURE, split=split, tasks=list(tasks), positions=batch)
+                    for batch in buckets if batch
+                ]
+                done = self._run_helpers('closure', helper_tasks)
+                for h_folder, payload in done:
+                    folders_to_clean.append(h_folder)
+                    for item in payload['items']:
+                        pos = item['position']
+                        results_by_pos[pos] = item
+                        shard_roots[pos] = h_folder/'shards'
+            else:
+                stage_dir = self.desk.helper_dir('closure-local')
+                folders_to_clean.append(stage_dir)
+                shard_root = stage_dir/'shards'
+                shard_root.mkdir(parents=True, exist_ok=True)
+                part._check_schedule_file(part.home/'reference'/split, split)
+                for pos in positions:
+                    require(not self.signals, 'stopped by a signal while closing partition')
+                    results_by_pos[pos] = closure.build_game_shards(part, split, tasks, pos, shard_root)
+                    shard_roots[pos] = shard_root
+            closure.publish_partition(self, part, split, tasks, results_by_pos, shard_roots)
+        finally:
+            for hf in folders_to_clean:
+                shutil.rmtree(hf, ignore_errors=True)
+            self.phases['closure'] += time.monotonic()-t0
+
     def _finish(self, todo):
-        """Let the original command close finished partitions. It is told to stop before any new game."""
-        part, pilot = self.part, self.part.source.pilot
+        """Close finished partitions (single-read, parallelized) and return plain progress and verdict."""
+        part = self.part
         broken = self.repair and part.broken()
         unknown = [] if part.watch is None or broken else self.evidence.gaps(part)[1]
         if self.kind == GAME and not broken:
-            count = len(part.scope(None, self.split)) if self.upto is None else self.upto
-            done = pilot.collect(part.run, count, retry=self.retry, split=self.split, stop=lambda: True, brief=True)
-        else:
-            done = pilot.progress(part.home, part.frozen)
+            part.claim()
+            splits = source.SPLITS if self.split is None else (self.split,)
+            for name in splits:
+                if (part.home/'reference'/name/'counts.json.gz').is_file():
+                    continue
+                if all(part.state(p) == 'played' for p in part._split_positions[name]):
+                    self._close_partition(name)
+        done = part.progress()
         if part.watch is not None:
+            # Recreate Watch so newly published proofs (for replay) are reflected, hitting the verified index
+            # for all unchanged games rather than re-decompressing historical recordings.
             part.watch = part.source.tool.Watch(part.sheet, part.name, part.home)
         why = self.halt or self.budget.why or ('cell-decided' if self.boundary else 'repaired' if self.repair else None)
         verdict = None if broken or unknown else part.verdict()
