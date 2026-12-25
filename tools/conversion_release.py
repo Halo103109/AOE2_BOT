@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
 from tempfile import mkdtemp
 
 from sim import Rules
@@ -24,12 +25,15 @@ from tools import sim_combat_profile as combat
 from tools import sim_data as data
 from tools import sim_profile as base
 from tools import conversion_identity as identity
+from tools import conversion_intake as intake
 from tools.conversion_ledger import START, eligibility, repeated, switches
 from tools.conversion_reach import DECORATION, PROJECTILE, World, automatic
 from tools.sim_catalog import require
 
 REGISTRY = data.ROOT / "experiments/catalog/releases-v1.json"
 SOURCE, CONVERTED = "ab.release.source.v1", "ab.release.converted.v1"
+DIAGNOSTIC = "ab.release.diagnostic.v1"      # a separate folder, never read as a conversion
+ADMITTED = ("pinned", "strict")
 MANIFEST = "release.json"
 # Storage types of a carried resource. Worker tasks read food as 0 (herd), 15 (hunt), 16 and 17 (fish).
 STORES = dict(food={0, 15, 16, 17}, wood={1}, stone={2}, gold={3})
@@ -234,21 +238,10 @@ def census_problems(objects, referenced=()):
 
 def missing_files(game, wheel):
     """Paths below the installation that this step needs and cannot find. Nothing is downloaded."""
-    needed = [data.RULES, *(f"{data.DAT}/{n}.json" for n in ("civilizations", "unitlines", "airesourcetypes",
-                                                          "dropsites")), *map(data.LABELS.format, ("en", "zh"))]
-    absent = [name for name in needed if not (game / name).is_file()]
+    absent = [name for name in data.INPUTS if not (game / name).is_file()]
     if not (game / data.DAT / "CivTechTrees").is_dir():
         absent.append(f"{data.DAT}/CivTechTrees")
     return absent + ([] if wheel.is_file() else [f"wheels/{wheel.name}"])
-
-
-def shared_lines(lines):
-    """Objects that more than one line claims. Possibly legitimate, so they are listed for the review."""
-    found = defaultdict(list)
-    for line, chain in sorted(lines.items()):
-        for uid in set(chain):
-            found[uid].append(line)
-    return {str(uid): names for uid, names in sorted(found.items()) if len(names) > 1}
 
 
 def ingest(game, build, *, wheel=None, root=None, doc=None):
@@ -271,8 +264,9 @@ def _ingest(game, build, wheel, root, doc):
                 f"this installation is the pinned Build {other}, not {build}")
     if pinned:
         data.check_sources(observed, pinned[0]["inventory"])
-    receipt = {}
-    raw = data.read_dat(game / data.RULES, wheel, receipt)
+    reading = {}
+    raw = data.read_dat(game / data.RULES, wheel, reading)
+    table = None if pinned else intake.table((game / data.LINES).read_bytes())
     require(data.inventory(game) == observed, "installation changed while reading")
     pin = pinned[0] if pinned else dict(
         build=build, build_source="title screen, entered by the operator", dat_version=raw.version,
@@ -281,10 +275,47 @@ def _ingest(game, build, wheel, root, doc):
     audit = data.checked(cache, *pinned) if pinned else data.audit(cache, pin)
     objects = census(raw, build, [int(k) for k in cache["civs"]], data.labels(game / data.LABELS.format("en")))
     files = {"pin.json": pin, "rules.json": cache, "audit.json": audit, "census.json": objects}
+    meta = dict(schema=SOURCE, build=build, pinned=bool(pinned), official=str(build) in doc["releases"])
     if not pinned:       # the pinned folder keeps its published content
-        files["intake.json"] = dict(receipt, units_in_several_lines=shared_lines(cache["lines"]))
-    return install(home(build, root) / "source", files,
-                   dict(schema=SOURCE, build=build, pinned=bool(pinned), official=str(build) in doc["releases"]))
+        files[intake.TABLE] = table
+        files[intake.RECEIPT] = intake.seal(build, files, reading)
+        meta["intake"] = intake.SCHEMA
+        status, reasons = standing(build, intake.stored(files), meta, doc)
+        require(status == "strict", f"the new source does not pass its own check: {reasons}")
+    return install(home(build, root) / "source", files, meta)
+
+
+def standing(build, files, meta, doc=None):
+    """What a loaded source folder may be used for: (status, reasons). Nothing is written.
+
+    pinned: equals the locked baseline of its Build. strict: its receipt proves the strict reading.
+    legacy: older than such receipts, for diagnosis only. invalid: claims more than it can prove.
+    None of them makes a source calibrated or eligible for training.
+    """
+    doc = doc or registry()
+    pinned = binding(build, doc)
+    if pinned or meta.get("pinned"):
+        if not pinned or meta.get("pinned") is not True or files.get("pin.json") != pinned[0]:
+            return "invalid", ["not_the_pinned_source"]
+        try:
+            data.checked(files["rules.json"], *pinned)
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+            return "invalid", [f"not_the_pinned_rules: {exc}"]
+        return "pinned", []
+    reasons = intake.problems(build, files)
+    known = [pin for pin, _ in filter(None, (binding(int(b), doc) for b in doc["releases"]))]
+    if files.get("pin.json", {}).get("inventory") in [pin["inventory"] for pin in known]:
+        reasons.append("inputs_of_a_pinned_build")
+    if not reasons:
+        return "strict", []
+    return "invalid" if intake.claims(files, meta) else "legacy", reasons
+
+
+def stamp(build, root, files, meta):
+    """The standing as a record, bound to every byte of the source folder through its manifest."""
+    status, reasons = standing(build, files, meta)
+    return dict(status=status, admitted=status in ADMITTED, reasons=reasons,
+                source_manifest_sha256=signature((home(build, root) / "source" / MANIFEST).read_bytes()))
 
 
 def unreached(world, names, forms, reach, tid):
@@ -419,14 +450,36 @@ def joint_index(index, rules, meta):
     return lookup
 
 
-def compile_release(build, *, root=None, reference=None):
+def compile_release(build, *, root=None, reference=None, diagnostic=False):
+    """Convert an admitted source. Any other one only converts on request, into its own marked folder."""
     source, meta = load(home(build, root) / "source", build, SOURCE)
     cache = source["rules.json"]
     require(cache["build"] == build == source["census.json"]["build"], "mixed builds in one source folder")
+    record = stamp(build, root, source, meta)
+    require(record["admitted"] or diagnostic, f"the source of Build {build} is {record['status']}, not admitted: "
+            f"{record['reasons']}. Ingest it again into another root, or use --diagnostic to only inspect it")
     files, stages = convert(cache, reference or data.load(base.REFERENCE), source["census.json"])
-    return install(home(build, root) / "converted", files,
-                   dict(schema=CONVERTED, build=build, calibrated=False, training_eligible=False,
-                        source_sha256=base.checksum(cache), stages=stages))
+    result = dict(schema=DIAGNOSTIC if diagnostic else CONVERTED, build=build, calibrated=False,
+                  training_eligible=False, source_sha256=base.checksum(cache), stages=stages)
+    if diagnostic or record["status"] != "pinned":       # the pinned conversion keeps its published manifest
+        result["intake"] = record
+    return install(home(build, root) / ("diagnostic" if diagnostic else "converted"), files, result)
+
+
+def converted(build, *, root=None, diagnostic=False):
+    """(source, files, meta, record) of a finished conversion that still belongs to its source.
+
+    A conversion from before the receipts carries no record. It stays readable for a legacy source.
+    """
+    source, origin = load(home(build, root) / "source", build, SOURCE)
+    files, meta = load(home(build, root) / ("diagnostic" if diagnostic else "converted"), build,
+                       DIAGNOSTIC if diagnostic else CONVERTED)
+    record = stamp(build, root, source, origin)
+    require(diagnostic or record["status"] != "invalid", f"the source of Build {build} is invalid: {record['reasons']}")
+    bound = diagnostic or record["status"] == "strict"
+    require(meta.get("intake") == (record if bound else None), "this conversion is not bound to its source folder")
+    require(meta["source_sha256"] == base.checksum(source["rules.json"]), "this conversion belongs to other rules")
+    return source, files, meta, record
 
 
 def named(rows, name):
@@ -556,6 +609,7 @@ def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="action", required=True)
     for name, text in (("ingest", "decode an installed, authorised game"), ("convert", "convert an ingested build"),
+                       ("status", "show whether an ingested build is admitted"),
                        ("notes", "compare an ingested build with the official notes"),
                        ("diff", "compare two ingested builds"), ("list", "show the registered releases")):
         cmd = sub.add_parser(name, help=text)
@@ -565,6 +619,9 @@ def main(argv=None):
         if name == "ingest":
             cmd.add_argument("--game", type=Path, required=True)
             cmd.add_argument("--wheel", type=Path)
+        if name == "convert":
+            cmd.add_argument("--diagnostic", action="store_true",
+                             help="also convert a source that is not admitted, into a separate marked folder")
         if name == "diff":
             cmd.add_argument("--against", type=int, required=True)
     args = cli.parse_args(argv)
@@ -578,10 +635,14 @@ def main(argv=None):
             folder = ingest(args.game, args.build, wheel=args.wheel, root=args.root)
             report = load(folder, args.build, SOURCE)[1]
         elif args.action == "convert":
-            report = load(compile_release(args.build, root=args.root), args.build, CONVERTED)[1]
+            folder = compile_release(args.build, root=args.root, diagnostic=args.diagnostic)
+            report = load(folder, args.build, DIAGNOSTIC if args.diagnostic else CONVERTED)[1]
         else:
-            files, _ = load(home(args.build, args.root) / "source", args.build, SOURCE)
-            if args.action == "notes":
+            files, meta = load(home(args.build, args.root) / "source", args.build, SOURCE)
+            if args.action == "status":
+                report = dict(stamp(args.build, args.root, files, meta), build=args.build, build_verified=False,
+                              behavior="not_assessed", calibrated=False, training_eligible=False)
+            elif args.action == "notes":
                 rows = compare_notes(files["rules.json"], files["census.json"])
                 report = dict(build=args.build, **note_counts(rows), rows=rows)
             else:
@@ -590,6 +651,8 @@ def main(argv=None):
     except (KeyError, OSError, ValueError, IndexError, ImportError, AttributeError) as exc:
         cli.error(f"{type(exc).__name__}: {exc}")
     print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False))
+    if args.action == "status" and not report["admitted"]:
+        sys.exit(data.NOT_PASSED)
 
 
 if __name__ == "__main__":

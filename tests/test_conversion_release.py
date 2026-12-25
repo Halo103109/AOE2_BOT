@@ -10,6 +10,7 @@ from unittest.mock import patch
 from sim import Rules
 from sim.civilizations import derive
 from tests import conversion_stub as stub
+from tests import intake_stub
 from tools import conversion_release as release
 from tools import sim_data as data
 
@@ -85,27 +86,27 @@ class FolderTests(Folder):
 class IngestTests(Folder):
     """The parser and the installation are replaced, every check around them is real."""
 
+    def setUp(self):
+        super().setUp()
+        self.place = self.root
+        self.root = self.place / "releases"
+        self.inventory = intake_stub.inventory(intake_stub.cache()[0])
+
     def ingest(self, build, inventory, *, later=None):
-        cache, _ = stub.cache(build)
-        raw = Obj(version="demo")
-        views = iter([inventory, later or inventory])
-        with (patch.object(data, "inventory", lambda game: next(views)), patch.object(data, "read_dat", lambda *a: raw),
-              patch.object(data, "extract", lambda *a: cache), patch.object(data, "audit", lambda *a: {"build": build}),
-              patch.object(data, "labels", lambda path: {}),
-              patch.object(release, "census", lambda *a: stub.census(cache))):
-            return release.ingest(Path("game"), build, wheel=Path("wheel"), root=self.root)
+        return intake_stub.ingest(self.place, build, observed=inventory, later=later)
 
     def test_new_build_gets_its_own_folder(self):
-        folder = self.ingest(stub.BUILD, {"tree_count": 3})
+        folder = self.ingest(stub.BUILD, self.inventory)
         source, meta = release.load(folder, stub.BUILD, release.SOURCE)
         self.assertEqual((meta["pinned"], meta["official"]), (False, False))
-        self.assertEqual(source["pin.json"]["inventory"], {"tree_count": 3})
+        self.assertEqual(source["pin.json"]["inventory"], self.inventory)
         before = files(self.root)
-        self.ingest(stub.BUILD, {"tree_count": 3})
-        self.assertRaisesRegex(ValueError, "different conversion", self.ingest, stub.BUILD, {"tree_count": 4})
+        self.ingest(stub.BUILD, self.inventory)
+        self.assertRaisesRegex(ValueError, "different conversion", self.ingest, stub.BUILD,
+                               dict(self.inventory, steam_build=4))
         self.assertEqual(files(self.root), before)
         release.compile_release(stub.BUILD, root=self.root, reference=stub.cache()[1])
-        other = self.ingest(stub.BUILD + 1, {"tree_count": 9})
+        other = self.ingest(stub.BUILD + 1, dict(self.inventory, steam_build=9))
         self.assertNotEqual(folder, other)
         self.assertEqual({k: v for k, v in files(self.root).items() if k in before}, before)
 
@@ -122,7 +123,7 @@ class IngestTests(Folder):
         self.assertEqual(files(self.root), {})
 
     def test_refused_conversion_is_recorded(self):
-        folder = self.ingest(stub.BUILD, {"tree_count": 3})
+        folder = self.ingest(stub.BUILD, self.inventory)
         with patch.object(release.combat, "convert", side_effect=ValueError("unreviewed area weapon")):
             done = release.compile_release(stub.BUILD, root=self.root, reference=stub.cache()[1])
         kept, meta = release.load(done, stub.BUILD, release.CONVERTED)

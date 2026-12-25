@@ -5,12 +5,14 @@ from copy import deepcopy
 import io
 import json
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from sim import Rules
 from tests import conversion_stub as stub
+from tests import intake_stub
 from tools import conversion_coverage as coverage
 from tools import conversion_release as release
 from tools import sim_data as data
@@ -475,11 +477,32 @@ class PublicTests(unittest.TestCase):
 
 
 class CommandTests(Case):
-    def run_main(self, *argv):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+    def run_main(self, *argv, note="diagnosis only, the source is legacy"):
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as notes:
             coverage.main(argv)
+        self.assertRegex(notes.getvalue(), f"^note: {note}" if note else "^$")
         return json.loads(out.getvalue())
+
+    def test_the_report_names_the_standing_of_its_source(self):
+        with TemporaryDirectory() as tmp:
+            root = intake_stub.ingest(tmp).parents[1]
+            args = "report", "--build", str(stub.BUILD), "--root", str(root)
+            release.compile_release(stub.BUILD, root=root, reference=self.reference)
+            strict = self.run_main(*args, note=None)
+            self.assertEqual((strict["intake"], strict["training_eligible"], strict["calibrated"]),
+                             (dict(status="strict", admitted=True), False, False))
+            source = root / str(stub.BUILD) / "source"
+            files, meta = release.load(source, stub.BUILD, release.SOURCE)
+            shutil.rmtree(source)
+            changed = dict(files, **{"census.json": dict(files["census.json"], note="edited")})
+            release.install(source, changed, {k: v for k, v in meta.items() if k != "files"})
+            with contextlib.redirect_stderr(io.StringIO()) as error:
+                self.assertRaises(SystemExit, coverage.main, args)
+            self.assertIn("is invalid: ['content_changed']", error.getvalue())
+            release.compile_release(stub.BUILD, root=root, reference=self.reference, diagnostic=True)
+            marked = self.run_main(*args, "--diagnostic", note="diagnosis only, the source is invalid")
+            self.assertEqual(marked["intake"], dict(status="invalid", admitted=False))
+            self.assertTrue((root / str(stub.BUILD) / "coverage-extended-diagnostic").is_dir())
 
     def test_report_from_folders(self):
         with TemporaryDirectory() as tmp:
@@ -487,7 +510,10 @@ class CommandTests(Case):
             release.install(release.home(stub.BUILD, root) / "source",
                             {"rules.json": self.cache, "census.json": self.census},
                             dict(schema=release.SOURCE, build=stub.BUILD))
-            release.compile_release(stub.BUILD, root=root, reference=self.reference)
+            # As the older tool left it: no receipt, and a conversion that names none.
+            release.install(release.home(stub.BUILD, root) / "converted", self.files,
+                            dict(schema=release.CONVERTED, build=stub.BUILD, calibrated=False, training_eligible=False,
+                                 source_sha256=base.checksum(self.cache), stages={}))
             args = "report", "--build", str(stub.BUILD), "--root", tmp
             summary = self.run_main(*args)
             self.assertEqual(summary, self.run_main(*args))

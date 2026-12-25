@@ -16,7 +16,7 @@ import unittest
 from unittest.mock import patch
 import zlib
 
-from tests import conversion_stub, dat_stub as stub
+from tests import conversion_stub, dat_stub as stub, intake_stub
 from tools import conversion_release as release
 from tools import dat_strict as strict
 from tools import sim_data as data
@@ -167,6 +167,36 @@ class SubstituteTests(unittest.TestCase):
         self.assertRaisesRegex(strict.DatError, "unreviewed pointer array of Other", strict.decode, toy(),
                                substitute(Other))
 
+    def test_56_bytes_cut_at_every_place(self):
+        whole, module = toy((1, 0x5EED, 1, 1, -1, 0, 0, 0)), substitute()
+        self.assertEqual(len(whole), 56)
+        self.assertEqual(strict.decode(whole, module)[1], {"Graphic": 2, "Unit": 0})
+        for size in range(8, 56):
+            with self.subTest(size=size), self.assertRaises(strict.DatError):
+                strict.decode(whole[:size], module)
+        self.assertRaisesRegex(strict.DatError, "56 unread bytes", strict.decode, whole + whole, module)
+
+    def test_a_shorter_or_longer_result_names_its_first_difference(self):
+        """The common part is equal. The search for a differing byte used to end in StopIteration."""
+        for change, written, part in (
+                (lambda raw: raw[:-1], 29, "Graphic"), (lambda raw: raw + b"\0", 31, "Graphic"),
+                (lambda raw: raw[:9], 9, "header")):
+            module = substitute()
+            encode = module.DatFile.to_bytes
+            module.DatFile.to_bytes = lambda dat: change(encode(dat))
+            with self.subTest(written=written):
+                message = (f"^unexplained difference at offset {min(written, 30)} in {part}: "
+                           f"the parser writes {written} bytes back, 30 expected$")
+                self.assertRaisesRegex(strict.DatError, message, strict.decode, toy(), module)
+
+    def test_first_difference(self):
+        for a, b, at in ((b"123", b"1234", 3), (b"", b"1", 0), (b"123", b"124", 2), (b"12", b"32222", 0),
+                         (b"1", b"1", 1), (b"12345678", b"1234567890", 8), (b"123456789", b"12345678x0", 8)):
+            for block in (1, 4, 8, 1 << 16):
+                with self.subTest(a=a, b=b, block=block):
+                    self.assertEqual(strict.first_difference(a, b, block), at)
+                    self.assertEqual(strict.first_difference(bytearray(b), a, block), at)
+
     def test_implausible_counts(self):
         # Four slots still fit into the file, so that error only shows up in the records behind them.
         for count, message in ((-1, "implausible count"), (32767, "implausible count"), (4, "0 are left")):
@@ -182,7 +212,22 @@ class LineTests(unittest.TestCase):
     def test_a_shared_rank_and_a_shared_object_stay_legal(self):
         rows = [(-299, [4, 24, 492]), (7, [1258, 35, 422]), (8, [35])]
         self.assertEqual(self.read(*rows), ([(str(k), v) for k, v in rows], []))
-        self.assertEqual(release.shared_lines({"7": [1258, 35], "8": [35]}), {"35": ["7", "8"]})
+        self.assertEqual(data.shared_lines({"7": [1258, 35], "8": [35]}), {"35": ["7", "8"]})
+
+    def test_an_object_shared_with_a_dropped_line_stays_visible(self):
+        raw = intake_stub.table()
+        found = data.line_audit(raw, 2000, {1258, 4})
+        self.assertEqual((found["source"], found["kept"]), (dict(lines=3, shared={"35": ["-291", "33"]}),
+                                                            dict(lines=2, shared={})))
+        self.assertEqual((found["dropped_lines"], found["hidden_by_filter"], found["problems"]), (["33"], ["35"], []))
+        self.assertEqual(found["file_sha256"], sha256(raw).hexdigest())
+        both = data.line_audit(raw, 2000, {1258, 35, 4})             # both lines stay, so nothing is hidden
+        self.assertEqual((both["kept"], both["hidden_by_filter"]), (both["source"], []))
+        none = data.line_audit(intake_stub.table([(7, [1258, 35]), (8, [4])]), 2000, {4})
+        self.assertEqual((none["source"]["shared"], none["dropped_lines"], none["hidden_by_filter"]), ({}, ["7"], []))
+        twice = data.line_audit(intake_stub.table([(7, [35, 35]), (8, [2000])]), 2000, {35})
+        self.assertEqual(twice["source"]["shared"], {})              # repeated in one line is not shared
+        self.assertEqual(twice["problems"], ["line 7 repeats a member", "line 8 names an object outside the DAT"])
 
     def test_doubtful_tables(self):
         for message, *rows in (("line 1 is listed twice", (1, [4]), (1, [24])), ("repeats a member", (1, [4, 24, 4])),
@@ -210,6 +255,7 @@ class IntakeTests(unittest.TestCase):
     receipt = dict(file_sha256="0" * 64, unknown_operations=[])
 
     def ingest(self, root, build, inventory, **receipt):
+        """The pinned Build with replaced rules. Other builds: intake_stub.ingest."""
         cache, _ = conversion_stub.cache(build)
         with (patch.object(data, "inventory", lambda game: inventory),
               patch.object(data, "decode_dat", lambda *a: (Obj(version="VER 8.9"), {**self.receipt, **receipt})),
@@ -220,19 +266,26 @@ class IntakeTests(unittest.TestCase):
 
     def test_a_new_build_keeps_its_receipt_and_the_pinned_folder_its_files(self):
         with TemporaryDirectory() as tmp:
-            new = self.ingest(Path(tmp), conversion_stub.BUILD, {"tree_count": 3})
-            files, _ = release.load(new, conversion_stub.BUILD, release.SOURCE)
-            self.assertEqual(files["intake.json"], dict(self.receipt, units_in_several_lines={}))
+            new = intake_stub.ingest(tmp)
+            files, meta = release.load(new, conversion_stub.BUILD, release.SOURCE)
+            receipt = intake_stub.reading(files["rules.json"])
+            self.assertEqual(files["intake.json"]["dat"], dict(receipt, **data.admission(receipt)))
+            self.assertEqual(release.standing(conversion_stub.BUILD, files, meta), ("strict", []))
             old = self.ingest(Path(tmp), 188329, release.binding(188329)[0]["inventory"])
             self.assertEqual({p.name for p in old.iterdir()},
                              {"pin.json", "rules.json", "audit.json", "census.json", release.MANIFEST})
 
     def test_unknown_operations_stop_every_file_but_the_pinned_one(self):
         with TemporaryDirectory() as tmp:
-            self.assertRaisesRegex(ValueError, r"unknown effect operations \[200\]", self.ingest, Path(tmp),
-                                   conversion_stub.BUILD, {"tree_count": 3}, unknown_operations=[200])
-            self.assertEqual(list(Path(tmp).iterdir()), [])
+            self.assertRaisesRegex(ValueError, r"unknown effect operations \[200\]", intake_stub.ingest, tmp,
+                                   unknown_operations=[200])
             pin = release.binding(188329)[0]["inventory"]
+            # The pinned file inside another installation. Its exception belongs to Build 188329 alone.
+            seen = intake_stub.inventory(intake_stub.cache()[0])
+            seen["files"][data.RULES] = pin["files"][data.RULES]
+            self.assertRaisesRegex(ValueError, "does not pass its own check: .*'not_admitted'", intake_stub.ingest, tmp,
+                                   observed=seen, clean=False, file_sha256=pin["files"][data.RULES])
+            self.assertFalse((Path(tmp) / "releases").exists())
             self.ingest(Path(tmp), 188329, pin, unknown_operations=[200], file_sha256=pin["files"][data.RULES])
 
 
@@ -329,6 +382,15 @@ class ParserTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()) as out:
                 data.main(["dat", str(path), "--wheel", str(stub.wheel())])
             self.assertEqual(json.loads(out.getvalue()), receipt)
+            # Read completely but not admitted: the same receipt, another state, another exit status.
+            path.write_bytes(stub.pack(odd))
+            with (contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()),
+                  self.assertRaises(SystemExit) as end):
+                data.main(["dat", str(path), "--wheel", str(stub.wheel())])
+            refused = json.loads(out.getvalue())
+            self.assertEqual((end.exception.code, refused["unknown_operations"]), (data.NOT_PASSED, [200]))
+            self.assertEqual(refused["states"], dict(structure="complete", conversion="refused",
+                                                     behavior="not_assessed"))
             for message, raw in (("16 unexplained", stub.pack(self.content) + bytes(16)),
                                  ("truncated", stub.pack(self.content)[:-9]),
                                  ("10.0, newer", stub.pack(b"VER 10.0" + self.content[8:])),
@@ -337,6 +399,10 @@ class ParserTests(unittest.TestCase):
                 with self.subTest(message):
                     path.write_bytes(raw)
                     self.assertRaisesRegex(strict.DatError, message, data.read_dat, path, stub.wheel())
+                    with (contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()),
+                          self.assertRaises(SystemExit) as end):
+                        data.main(["dat", str(path), "--wheel", str(stub.wheel())])
+                    self.assertEqual(end.exception.code, data.NOT_PASSED if "200" in message else 2)
             with patch.object(strict, "MAX_STREAM", 8):
                 self.assertRaisesRegex(strict.DatError, "file exceeds", data.read_dat, path, stub.wheel())
 
