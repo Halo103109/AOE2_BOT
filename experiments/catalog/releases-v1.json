@@ -24,7 +24,7 @@
         {"id": "gaia-snake", "kind": "adjusted", "summary": "蛇攻击 2", "checks": [{"type": "object", "names": ["Snake"], "fields": {"displayed_attack": 2}}]},
         {"id": "gaia-komodo", "kind": "adjusted", "summary": "科莫多巨蜥攻击 2", "checks": [{"type": "object", "names": ["Komodo Dragon"], "fields": {"displayed_attack": 2}}]},
         {"id": "gaia-elk", "kind": "adjusted", "summary": "麋鹿对骑兵和骆驼的额外伤害改为 +3 和 +8", "checks": [], "needs": "damage_class_id"},
-        {"id": "gaia-walrus", "kind": "adjusted", "summary": "海象攻击 7、攻击间隔 2.3、食物 400", "checks": [{"type": "object", "names": ["Walrus"], "fields": {"displayed_attack": 7, "reload_s": 2.3}}]},
+        {"id": "gaia-walrus", "kind": "adjusted", "summary": "海象攻击 7、攻击间隔 2.3、食物 400", "checks": [{"type": "object", "names": ["Walrus"], "fields": {"displayed_attack": 7, "reload_s": 2.3, "resources.food": 400}}]},
         {"id": "bolas-rider-speed", "kind": "adjusted", "summary": "Bolas Rider 移速 1.45，精锐不变", "checks": [{"type": "unit", "names": ["Bolas Rider"], "fields": {"speed": 1.45}}]},
         {"id": "ungarrison-on-destroy", "kind": "fixed", "summary": "建筑被毁且没有空位时，驻军不再被删除", "checks": [], "needs": "garrison_ejection"},
         {"id": "converted-blast-shot", "kind": "fixed", "summary": "被招降的范围伤害单位死亡后，在途弹丸仍造成伤害", "checks": [], "needs": "unit_conversion"},

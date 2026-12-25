@@ -12,6 +12,7 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import shutil
 from tempfile import mkdtemp
 
@@ -22,13 +23,16 @@ from tools import sim_catalog_effects as fx
 from tools import sim_combat_profile as combat
 from tools import sim_data as data
 from tools import sim_profile as base
+from tools.conversion_ledger import START, automatic, eligibility, reached, repeated, switches
 from tools.sim_catalog import require
 
 REGISTRY = data.ROOT / "experiments/catalog/releases-v1.json"
 SOURCE, CONVERTED = "ab.release.source.v1", "ab.release.converted.v1"
 MANIFEST = "release.json"
-# 104 marks the starting age. The others are the three age researches.
-STAGES = {104: None, 101: "feudal", 102: "castle_age", 103: "imperial"}
+# DAT object types: eye candy, trees, flags, corpses, birds and projectiles are never trained.
+DECORATION, PROJECTILE = {10, 15, 20, 25, 30, 40, 90}, {60}
+# Storage types of a carried resource. Worker tasks read food as 0 (herd), 15 (hunt), 16 and 17 (fish).
+STORES = dict(food={0, 15, 16, 17}, wood={1}, stone={2}, gold={3})
 CHECKS = {"unit", "tech", "object", "access", "removed", "civilization"}
 
 
@@ -59,7 +63,17 @@ def registry(path=REGISTRY):
         for change in row["changes"]:
             require(change["checks"] or change.get("needs"), f"{change['id']} has neither a check nor a reason")
             require({c["type"] for c in change["checks"]} <= CHECKS, f"unknown check in {change['id']}")
+            open_claims = unchecked(change)
+            require(not open_claims or change.get("needs"),
+                    f"{change['id']} states {open_claims} without a check or a reason")
     return doc
+
+
+def unchecked(change):
+    """Numbers in the official statement that no check compares. Each check covers one mention."""
+    stated = Counter(float(n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", change.get("summary", "")))
+    checked = Counter(float(v) for c in change["checks"] for v in c.get("fields", {}).values())
+    return sorted((stated - checked).elements())
 
 
 def binding(build, doc=None):
@@ -99,6 +113,8 @@ def install(folder, files, meta):
 
 def load(folder, build, schema):
     """Every file must match the manifest, and the manifest must name the requested build."""
+    require((folder / MANIFEST).is_file(), f"no {folder.name} data for Build {build}. Run conversion_coverage local "
+            "with an authorised installation first, see docs/conversion-coverage.md")
     meta = parse((folder / MANIFEST).read_bytes())
     require(meta.get("schema") == schema, f"{folder.name} is not a {schema} folder")
     require(meta["build"] == build, f"requested Build {build}, folder holds Build {meta['build']}")
@@ -111,40 +127,104 @@ def load(folder, build, schema):
     return files, meta
 
 
+def _slot(u, labels):
+    """The compared values of one object in one civilization slot."""
+    fight, make, site = u.type_50, u.creatable, u.building
+    links = dict(dead=u.dead_unit_id, blood=u.blood_unit_id)
+    if fight:
+        links["projectile"] = fight.projectile_unit_id
+    if make:
+        links.update(secondary_projectile=make.secondary_projectile_unit,
+                     charge_projectile=make.charge_projectile_unit)
+    if site:
+        links.update(head=site.head_unit, stack=site.stack_unit_id, transform=site.transform_unit,
+                     pile=site.pile_unit, **{f"annex{n}": a.unit_id for n, a in enumerate(site.annexes)})
+    stores = getattr(u, "resource_storages", ())
+    return dict(
+        name=(labels or {}).get(u.language_dll_name) or u.name, type=u.type, class_id=u.class_, hp=u.hit_points,
+        hidden=bool(u.hide_in_editor), sites=sorted({t.unit_id for t in make.train_locations if t.unit_id >= 0})
+        if make else [], displayed_attack=fight.displayed_attack if fight else None,
+        reload_s=fight.reload_time if fight else None,
+        # Only stated entries. A missing one stays unknown and is never read as zero.
+        resources={name: sum(r.amount for r in stores if r.type in codes) for name, codes in STORES.items()
+                   if any(r.type in codes for r in stores)},
+        links={k: v for k, v in links.items() if v is not None and v >= 0})
+
+
 def census(raw, build, base_civs, labels=None):
-    """List every object slot of the DAT, so the denominator does not stop at the tech tree."""
-    rows = {}
-    slots = {i: raw.civs[i].units for i in (0, *sorted(base_civs))}
+    """List every object slot of the DAT, so the denominator does not stop at the tech tree.
+
+    The playable civilizations decide. Gaia is kept apart, because its template may name another
+    production site or none. Values that differ between slots are listed in ``variants``.
+    """
+    rows, empty = {}, []
+    slots = {i: raw.civs[i].units for i in (*sorted(base_civs), 0)}
     for uid in range(max(len(v) for v in slots.values())):
-        found = [(i, v[uid]) for i, v in slots.items() if uid < len(v) and v[uid] is not None]
+        found = {i: v[uid] for i, v in slots.items() if uid < len(v) and v[uid] is not None}
         if not found:
+            empty.append(uid)
             continue
-        u = found[0][1]
-        require(all(x.id == uid for _, x in found), f"misaligned object slot {uid}")
-        fight, make, site = u.type_50, u.creatable, u.building
-        links = dict(dead=u.dead_unit_id, blood=u.blood_unit_id)
-        if fight:
-            links["projectile"] = fight.projectile_unit_id
-        if make:
-            links.update(secondary_projectile=make.secondary_projectile_unit,
-                         charge_projectile=make.charge_projectile_unit)
-        if site:
-            links.update(head=site.head_unit, stack=site.stack_unit_id, transform=site.transform_unit,
-                         pile=site.pile_unit, **{f"annex{n}": a.unit_id for n, a in enumerate(site.annexes)})
+        require(all(u.id == uid for u in found.values()), f"misaligned object slot {uid}")
+        read = {i: _slot(u, labels) for i, u in found.items()}
+        base = next(iter(read.values()))     # a playable civilization if one has the object
+        variants = {}
+        for key in base:
+            values = []
+            for i, row in read.items():
+                same = next((v for v in values if v[0] == row[key]), None)
+                same[1].append(i) if same else values.append([row[key], [i]])
+            if len(values) > 1:
+                variants[key] = [[value, sorted(civs)] for value, civs in values]
+        gaia = read.pop(0, None)
         rows[str(uid)] = dict(
-            id=uid, name=(labels or {}).get(u.language_dll_name) or u.name, type=u.type,
-            class_id=u.class_, hp=u.hit_points, hidden=bool(u.hide_in_editor),
-            start_civs=[i for i, x in found if i and x.enabled],
-            sites=sorted({t.unit_id for t in make.train_locations if t.unit_id >= 0}) if make else [],
-            displayed_attack=fight.displayed_attack if fight else None,
-            reload_s=fight.reload_time if fight else None,
-            links={k: v for k, v in links.items() if v is not None and v >= 0})
-    return dict(schema="ab.census.v1", build=build, civs=sorted(base_civs), objects=rows)
+            base, id=uid, civs=sorted(read), start_civs=[i for i in read if found[i].enabled],
+            sites=sorted({site for row in read.values() for site in row["sites"]}),
+            civ_sites={str(i): row["sites"] for i, row in read.items() if row["sites"]},
+            gaia_sites=gaia["sites"] if gaia else [], variants=variants)
+    return dict(schema="ab.census.v1", build=build, civs=sorted(base_civs), objects=rows, scope=dict(
+        slots={str(i): len(v) for i, v in slots.items()}, empty=empty, populated=len(rows),
+        other_civs=[i for i in range(1, len(raw.civs)) if i not in base_civs]))
+
+
+def census_problems(objects, referenced=()):
+    """Why this census cannot serve as a complete denominator. An empty list means that it can."""
+    if objects is None:
+        return ["object_census_missing"]
+    scope, listed = objects.get("scope"), {int(k) for k in objects["objects"]}
+    if not scope:
+        return ["object_census_without_scope"]
+    empty, sizes, found = set(scope["empty"]), set(scope["slots"].values()), []
+    if len(sizes) != 1 or scope["slots"].keys() != {str(i) for i in (0, *objects["civs"])}:
+        found.append("civilization_slots_differ")
+    if (listed & empty or listed | empty != set(range(max(sizes, default=0)))
+            or scope["populated"] != len(listed)):
+        found.append("object_census_truncated")
+    if set(referenced) - listed - empty:
+        found.append("referenced_object_not_in_census")
+    return found
+
+
+def missing_files(game, wheel):
+    """Paths below the installation that this step needs and cannot find. Nothing is downloaded."""
+    needed = [data.RULES, *(f"{data.DAT}/{n}.json" for n in ("civilizations", "unitlines", "airesourcetypes",
+                                                          "dropsites")), *map(data.LABELS.format, ("en", "zh"))]
+    absent = [name for name in needed if not (game / name).is_file()]
+    if not (game / data.DAT / "CivTechTrees").is_dir():
+        absent.append(f"{data.DAT}/CivTechTrees")
+    return absent + ([] if wheel.is_file() else [f"wheels/{wheel.name}"])
 
 
 def ingest(game, build, *, wheel=None, root=None, doc=None):
     """Decode one installation into releases/<build>/source. A changed 188329 is refused."""
     wheel = wheel or data.WORK / "wheels" / data.WHEEL
+    try:
+        return _ingest(game, build, wheel, root, doc)
+    except FileNotFoundError as exc:
+        absent = missing_files(game, wheel) or [str(exc.filename)]
+        raise ValueError(f"missing authorised input, see docs/conversion-coverage.md: {absent}") from exc
+
+
+def _ingest(game, build, wheel, root, doc):
     observed = data.inventory(game)
     doc = doc or registry()
     pinned = binding(build, doc)
@@ -167,41 +247,86 @@ def ingest(game, build, *, wheel=None, root=None, doc=None):
                    dict(schema=SOURCE, build=build, pinned=bool(pinned), official=str(build) in doc["releases"]))
 
 
-def staged_bonuses(cache, doc, index):
-    """Add automatic civilization bonuses that one age unlocks, only if every command translates.
+def unreached(cache, names, forms, fielded, tid):
+    """Why some target of this record would miss its effect, or None if all of them are known.
 
-    Returns a new document plus the decision for each candidate. A bonus with one command
-    that the rules cannot carry stays out as a whole, so no half of a trade-off is applied.
+    ``names`` are the source IDs of the final catalog, siege included. A target outside it may
+    only be ignored if this civilization can never have it.
+    """
+    commands = fx.commands(cache, tid)
+    own = {name: uid for uid, name in names.items()}
+    for command in commands:
+        op, uid, group = command[:3]
+        if op not in (4, 5):
+            return "command_not_translated"
+        targets = [uid] if uid >= 0 else [int(k) for k, u in cache["units"].items() if u["class_id"] == group]
+        if uid >= 0 and str(uid) not in cache["units"]:
+            return "target_not_converted"
+        for target in targets:
+            if target in names:
+                continue
+            if target in forms:
+                if own[forms[target]] not in targets and not repeated(commands, command, own[forms[target]]):
+                    return "form_without_its_type"
+            elif target in fielded:
+                return "target_not_converted"
+    return None
+
+
+def fieldable(cache, civ):
+    """Objects of the civilization's own tree with their other forms."""
+    ids = {e["id"] for e in civ["entries"] if e["kind"] != "tech"}
+    ids |= {int(k) for k, u in cache["units"].items() if u.get("other_form_of") in ids}
+    return ids | {v for i in ids for v in cache["units"].get(str(i), {}).get("age_variants", {}).values()}
+
+
+def staged_bonuses(cache, doc, index):
+    """Add automatic civilization bonuses that one age unlocks, only if all of a record applies.
+
+    Returns a new document plus the decision for each candidate. A record stays out as a whole if
+    the civilization cannot have it, if it depends on an unsupported condition, if a command does
+    not translate, or if a target is missing from the final catalog of ``doc``.
     """
     # Every step of a tiered bonus is its own technology record, so steps add up. A document
     # that already carries age effects (such as the work profile) could receive one twice.
     require(not any(c.get("on_research") for c in doc["civilizations"].values()), "age effects already present")
     result, decisions = deepcopy(doc), {}
     names = {row["id"]: name for name, row in index["types"].items()}
+    names.update({uid: name for uid, name in combat.SIEGE.items() if name in doc["types"]})
+    require(set(names.values()) == doc["types"].keys(), "a type of the final catalog has no source ID")
+    forms = {**{int(k[2:]): name for k, name in index["unit_keys"].items()}, **names}
     civs = {row["id"]: name for name, row in index["civilizations"].items()}
+    live = {civ["id"]: reached(cache, civ) for civ in cache["civs"].values()}
+    fielded = {civ["id"]: fieldable(cache, civ) for civ in cache["civs"].values()}
+    switched = switches(cache)
     for key, tech in sorted(cache["techs"].items(), key=lambda item: int(item[0])):
-        tid = int(key)
-        if (tech["producer_id"] != -1 or tech["civ_id"] not in civs or tid in fx.BASE_BONUSES
-                or not tech["name"].startswith("C-Bonus")):
+        tid, cid = int(key), tech["civ_id"]
+        if not automatic(tech) or cid not in civs:
             continue
-        rows = fx.commands(cache, tid)
-        if not rows:
+        stage, refusal = eligibility(cache, cache["civs"][str(cid)], tech, live[cid], switched)
+        if tid in fx.BASE_BONUSES:
+            # The pinned catalog has already applied these. A contradiction is reported, not hidden.
+            if refusal:
+                decisions[key] = f"in_catalog_but_{refusal}"
+            continue
+        if not fx.commands(cache, tid):
             decisions[key] = "no_commands"
-        elif len(tech["required"]) != 1 or tech["required_count"] != 1 or tech["required"][0] not in STAGES:
-            decisions[key] = "prerequisite_is_not_one_age"
+        elif not tech["name"].startswith("C-Bonus"):
+            decisions[key] = "unreviewed_record"
+        elif refusal or stage == START and not tech["required"]:
+            decisions[key] = refusal or "unreviewed_start_bonus"
         else:
             effects, skipped = fx.translate(cache, names, doc["types"], tid)
-            faction = result["civilizations"][civs[tech["civ_id"]]]
-            stage = STAGES[tech["required"][0]]
+            reason = unreached(cache, names, forms, fielded[cid], tid)
             if set(skipped) - {"out_of_scope_target"}:
                 decisions[key] = "command_not_translated"
-            elif not effects:
-                decisions[key] = "no_converted_target"
-            elif stage is None:
-                faction.setdefault("effects", []).extend(effects)
+            elif reason or not effects:
+                decisions[key] = reason or "no_converted_target"
+            elif stage == START:
+                result["civilizations"][civs[cid]].setdefault("effects", []).extend(effects)
                 decisions[key] = "added_at_start"
             else:
-                faction.setdefault("on_research", {}).setdefault(stage, []).extend(effects)
+                result["civilizations"][civs[cid]].setdefault("on_research", {}).setdefault(stage, []).extend(effects)
                 decisions[key] = "added_on_age"
     result["label"] += " + age bonuses"
     return json.loads(data.encode(result)), decisions
@@ -223,7 +348,7 @@ def convert(cache, reference):
         rules = Rules.from_dict(extended)
         for civ in rules.civilizations:
             derive(rules, civ, ["feudal", "castle_age", "imperial"])
-        lookup = joint_index(index, rules, meta)
+        lookup = dict(joint_index(index, rules, meta), bonus_decisions=decisions)
         files.update({"extended.rules.json": rules.export(), "extended.lookup.json": lookup,
                       "bonuses.json": decisions})
         stages["extended"] = "ok"
@@ -267,8 +392,27 @@ def field(row, path):
     return row
 
 
-def _verify(check, cache, objects):
-    """matches, differs or name_not_found. A name that several records share must agree in all."""
+def compared(row, path, expected):
+    """One field of one record: matches, differs, or unverified if the source does not state it."""
+    root, *rest = path.split(".")
+    values = [v for v, _ in row["variants"][root]] if root in row.get("variants", {}) else [row.get(root)]
+    found = [field({"value": v}, ".".join(("value", *rest))) for v in values]
+    if any(type(v) in (int, float) and abs(v - expected) >= 1e-4 for v in found):
+        return "differs"
+    return "matches" if all(type(v) in (int, float) for v in found) else "unverified"
+
+
+def worst(results):
+    return next((r for r in ("differs", "name_not_found", "input_missing", "unverified") if r in results), "matches")
+
+
+def _verify(check, cache, objects, fields=None):
+    """The result of a whole check. ``fields`` receives the result of each name and field.
+
+    A name that several records share must agree in all of them. A value that the source does
+    not contain is unverified, never a match.
+    """
+    fields = {} if fields is None else fields
     kind = check["type"]
     entries = [e for c in cache["civs"].values() for e in c["entries"]]
     listed = {scope: {e["id"] for e in entries if (e["kind"] == "tech") == (scope == "techs")}
@@ -290,21 +434,21 @@ def _verify(check, cache, objects):
             seen.append(bool(ids & mine))
         return "matches" if all(s is check["present"] for s in seen) else "differs"
     if kind == "object":
-        if objects is None:
-            return "input_missing"
-        pool = list(objects["objects"].values())
+        # A corpse or decoration may share the name of the living object.
+        pool = [r for r in (objects or {"objects": {}})["objects"].values()
+                if r.get("type") not in DECORATION | PROJECTILE]
     else:
         pool = pools[kind + "s"]
     results = []
     for name in check["names"]:
         rows = named(pool, name)
-        if not rows:
-            return "name_not_found"
+        missing = "input_missing" if kind == "object" and objects is None else None if rows else "name_not_found"
+        if missing:
+            results.append(missing)
         for path, expected in check["fields"].items():
-            for row in rows:
-                actual = field(row, path)
-                results.append(type(actual) in (int, float) and abs(actual - expected) < 1e-4)
-    return "matches" if all(results) else "differs"
+            fields[name, path] = missing or worst({compared(r, path, expected) for r in rows})
+            results.append(fields[name, path])
+    return worst(results)
 
 
 def _civ(cache, name):
@@ -319,17 +463,29 @@ def compare_notes(cache, objects=None, doc=None):
     rows, newest = [], {}
     for build in sorted((int(b) for b in doc["releases"] if int(b) <= cache["build"]), reverse=True):
         for change in doc["releases"][str(build)]["changes"]:
-            results = []
+            results, table = [], []
             for check in change["checks"]:
-                keys = {(check["type"], n, f) for n in check["names"] for f in check.get("fields", ())}
-                if keys and all(k in newest for k in keys):
-                    results.append("superseded")
-                    continue
-                newest.update(dict.fromkeys(keys, build))
-                results.append(_verify(check, cache, objects))
+                found = {}
+                result = _verify(check, cache, objects, found)
+                old = {k for k in found if (check["type"], *k) in newest}
+                if old:
+                    # Only the restated fields are out of date. The others still have to agree.
+                    rest = {v for k, v in found.items() if k not in old}
+                    result = worst(rest) if rest else "superseded"
+                newest.update({(check["type"], *k): build for k in found.keys() - old})
+                results.append(result)
+                table += [dict(type=check["type"], name=n, field=f, result="superseded" if (n, f) in old else r)
+                          for (n, f), r in found.items()]
             rows.append(dict(build=build, id=change["id"], kind=change["kind"], needs=change.get("needs"),
-                             results=results))
+                             results=results, fields=table, unchecked=unchecked(change)))
     return rows
+
+
+def note_counts(rows):
+    """Checks, single fields and stated numbers that nothing compares, counted apart."""
+    return dict(results=dict(Counter(r for row in rows for r in row["results"])),
+                fields=dict(Counter(f["result"] for row in rows for f in row["fields"])),
+                unchecked_numbers=sum(len(row["unchecked"]) for row in rows))
 
 
 def compare_builds(old, new):
@@ -380,8 +536,7 @@ def main(argv=None):
             files, _ = load(home(args.build, args.root) / "source", args.build, SOURCE)
             if args.action == "notes":
                 rows = compare_notes(files["rules.json"], files["census.json"])
-                report = dict(build=args.build, results=dict(Counter(r for row in rows for r in row["results"])),
-                              rows=rows)
+                report = dict(build=args.build, **note_counts(rows), rows=rows)
             else:
                 other, _ = load(home(args.against, args.root) / "source", args.against, SOURCE)
                 report = compare_builds(other["rules.json"], files["rules.json"])

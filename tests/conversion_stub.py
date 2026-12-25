@@ -49,16 +49,34 @@ def cache(build=BUILD):
     return data, reference
 
 
+def bonus(data, tid, commands, **fields):
+    """Add an automatic record of civilization 1 that the first age unlocks."""
+    data["effects"][str(5000 + tid)] = commands
+    data["techs"][str(tid)] = make_tech(tid, effect_id=5000 + tid, **{
+        "age": 2, "producer_id": -1, "civ_id": 1, "required": [101], "name": f"C-Bonus {tid}", **fields})
+
+
+def tree(data, civ, *commands, team=False):
+    """Append commands to the technology tree or team effect of one civilization."""
+    key = str(data["civs"][str(civ)]["team_effect_id" if team else "tree_effect_id"])
+    data["effects"].setdefault(key, []).extend(commands)
+
+
 def entry(uid, kind, building, age=3):
     return dict(id=uid, kind=kind, age=age, building_id=building, trigger_tech_id=None, status="ResearchRequired")
 
 
 def census(data):
     """The same slots as the cache, plus one example of each class outside the tech trees."""
+    civs = sorted(int(k) for k in data["civs"])
+
     def item(uid, **fields):
-        return dict(dict(id=uid, name=f"Object {uid}", type=70, class_id=6, hp=10, hidden=False, start_civs=[], sites=[],
-                         displayed_attack=2, reload_s=2.0, links={}), **fields)
-    rows = {k: item(int(k), name=u["name"]) for k, u in data["units"].items()}
+        row = dict(dict(id=uid, name=f"Object {uid}", type=70, class_id=6, hp=10, hidden=False, start_civs=[], sites=[],
+                        displayed_attack=2, reload_s=2.0, links={}, civs=civs, gaia_sites=[], variants={},
+                        resources={}), **fields)
+        return dict(dict(civ_sites={str(c): row["sites"] for c in civs if row["sites"]}), **row)
+    rows = {k: item(int(k), name=u["name"], sites=sorted({s for s, _ in u["train_locations"]}))
+            for k, u in data["units"].items()}
     rows["74"]["links"] = {"dead": 4001, "transform": 4002}
     extra = {4001: dict(type=30), 4002: {}, 4003: dict(type=10), 4004: dict(type=60),
              4005: dict(start_civs=[1], sites=[12]), 4006: dict(start_civs=[1]), 4007: dict(name="Snake")}
@@ -66,4 +84,7 @@ def census(data):
         rows[str(uid)] = item(uid, **fields)
     for key in ("66", "285", "123"):
         rows[key] = item(int(key))
-    return dict(schema="ab.census.v1", build=data["build"], civs=sorted(int(k) for k in data["civs"]), objects=rows)
+    slots = max(map(int, rows)) + 1
+    return dict(schema="ab.census.v1", build=data["build"], civs=civs, objects=rows, scope=dict(
+        slots={str(i): slots for i in (0, *civs)}, empty=[i for i in range(slots) if str(i) not in rows],
+        populated=len(rows), other_civs=[77]))

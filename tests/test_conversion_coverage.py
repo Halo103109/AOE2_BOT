@@ -176,6 +176,235 @@ class EffectTests(Case):
                                lookup)
 
 
+class IdentityTests(unittest.TestCase):
+    """A source is credited only with its own entry, and one entry is credited once."""
+    A, B = 8201, 8202
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pristine = cls.convert()
+
+    @staticmethod
+    def convert(*changes):
+        cache, reference = stub.cache()
+        for change in changes:
+            change(cache)
+        files, stages = release.convert(cache, reference)
+        assert set(stages.values()) == {"ok"}, stages
+        return cache, files
+
+    def report(self, *changes, edit=None, options=None, decisions=True):
+        cache, files = deepcopy(self.pristine) if not changes else self.convert(*changes)
+        rules, lookup = files["extended.rules.json"], files["extended.lookup.json"]
+        if edit:
+            edit(rules)
+        if not decisions:
+            del lookup["bonus_decisions"]
+        lookup["rules_sha256"] = Rules.from_dict(rules).fingerprint
+        return coverage.build(cache, rules, lookup, options=options or files["systems.json"],
+                              objects=stub.census(cache))
+
+    def find(self, report, kind, uid):
+        return next((r["status"], r["reasons"]) for r in report["rows"] if (r["kind"], r["id"]) == (kind, uid))
+
+    def test_an_upgrade_belongs_to_its_own_research(self):
+        exact = "fields_exact", []
+        report = self.report()
+        for tid in (320, 435, 100):
+            self.assertEqual(self.find(report, "technology", tid), exact)
+        self.assertEqual(self.find(report, "hidden_technology", 9237), exact)    # an automatic step of 237
+
+        def move(source, target):
+            def edit(rules):
+                old = rules["techs"][source]
+                moved = [p for p in (old.pop("convert", None), *old.pop("conversions", ())) if p]
+                rules["techs"][target]["conversions"] = [*rules["techs"][target].get("conversions", ()), *moved]
+            return edit
+        for source, target, kind, tid in (("upgrade_siege_onager", "bloodlines", "technology", 320),
+                                          ("upgrade_arbalester", "bloodlines", "hidden_technology", 9237)):
+            with self.subTest(source):
+                report = self.report(edit=move(source, target))
+                status, reasons = self.find(report, kind, tid)
+                self.assertNotEqual(status, "fields_exact")
+                self.assertIn("upgrade_not_exported", reasons)
+                self.assertEqual(self.find(report, "technology", 435), ("approximate", ["exported_without_source"]))
+
+    def test_an_effect_belongs_to_its_own_research_target_and_stage(self):
+        def swap(rules):
+            techs = rules["techs"]
+            techs["bloodlines"]["effects"], techs["loom"]["effects"] = (techs["loom"]["effects"],
+                                                                         techs["bloodlines"]["effects"])
+        report = self.report(edit=swap)
+        for tid in (435, 22):
+            status, reasons = self.find(report, "technology", tid)
+            self.assertEqual(status, "approximate")
+            self.assertLessEqual({"effect_not_exported", "exported_without_source"}, set(reasons))
+
+        def later(rules):
+            stages = rules["civilizations"]["alpha"]["on_research"]
+            stages["imperial"] = stages.pop("castle_age")
+        report = self.report(edit=later)
+        self.assertEqual(self.find(report, "civilization_bonus", stub.CASTLE), ("unconverted", ["effect_not_exported"]))
+        self.assertIn("exported_without_source", self.find(report, "civilization", 1)[1])
+
+    def test_one_entry_is_not_credited_to_two_sources(self):
+        def twin(cache):
+            stub.bonus(cache, self.A, [[4, 74, -1, 0, 5]])
+        both = [("civilization_bonus", t) for t in (stub.FEUDAL, self.A)]
+        self.assertEqual({self.find(self.report(twin), *k)[0] for k in both}, {"fields_exact"})
+        for decisions in (True, False):
+            report = self.report(twin, decisions=decisions,
+                                 edit=lambda r: r["civilizations"]["alpha"]["on_research"]["feudal"].pop())
+            for key in both:
+                self.assertEqual(self.find(report, *key), ("unconverted", ["effect_count_differs"]))
+
+        def again(rules):
+            rows = rules["civilizations"]["alpha"]["on_research"]["feudal"]
+            rows.append(deepcopy(rows[0]))
+        self.assertEqual(self.find(self.report(edit=again), *both[0]), ("unconverted", ["effect_value_differs"]))
+
+    def test_the_remaining_source_is_named_only_if_the_value_proves_it(self):
+        def other(cache):
+            stub.bonus(cache, self.A, [[4, 74, -1, 0, 3]])
+
+        def drop(rules):
+            rows = rules["civilizations"]["alpha"]["on_research"]["feudal"]
+            rows[:] = [r for r in rows if dict(r["add"]) != {"hp": 3}]
+        report = self.report(other, edit=drop)
+        self.assertEqual(self.find(report, "civilization_bonus", stub.FEUDAL)[0], "fields_exact")
+        self.assertEqual(self.find(report, "civilization_bonus", self.A), ("unconverted", ["effect_not_exported"]))
+
+        # The exporter refuses this record because of its second command, so the +5 is the other one.
+        def refused(cache):
+            stub.bonus(cache, self.A, [[4, 74, -1, 0, 5], [4, 74, -1, 9, 21 * 256 + 3]])
+        report = self.report(refused)
+        self.assertEqual(self.find(report, "civilization_bonus", stub.FEUDAL)[0], "fields_exact")
+        self.assertIn("effect_not_exported", self.find(report, "civilization_bonus", self.A)[1])
+
+    def test_worker_roles_are_counted_apart(self):
+        """The shared rate reaches every form of a resource, so every form needs its own command."""
+        self.assertEqual(self.find(self.report(), "civilization_bonus", 385), ("fields_exact", []))
+        wood = [[5, uid, -1, 13, 1.15] for uid in (1001, 1002)]
+        report = self.report(lambda c: c["effects"].update({"5385": wood}),
+                             edit=lambda r: r["civilizations"]["beta"].update(rates={"wood": 1.15 ** 2}))
+        self.assertEqual(self.find(report, "civilization_bonus", 385), ("unconverted", ["effect_value_differs"]))
+        # Two identical additions to one role, of which the harvest settings hold a single one.
+        rows = {"villager": {"civilizations": {"alpha": {"add_capacity": 5}}}}
+        options = {"harvest": {"sources": {"forest": {"worker_effects": rows}}}}
+        add = [[4, 1001, -1, 14, 5], [4, 1002, -1, 14, 5]]
+
+        def start(*tids):
+            return lambda c: [stub.bonus(c, t, add, required=[], name="Role") for t in tids]
+        lone = self.report(start(self.A), options=options, decisions=False)
+        self.assertEqual(self.find(lone, "civilization_bonus", self.A), ("fields_exact", []))
+        two = self.report(start(self.A, self.B), options=options, decisions=False)
+        for tid in (self.A, self.B):
+            self.assertEqual(self.find(two, "civilization_bonus", tid), ("unconverted", ["effect_count_differs"]))
+
+    def test_a_class_command_reaches_roles_with_their_own_capacity(self):
+        def start(cache):
+            stub.bonus(cache, self.A, [[4, -1, 4, 14, 5]], required=[], name="Carry")
+
+        def export(rules):
+            rules["civilizations"]["alpha"]["effects"] = [
+                *rules["civilizations"]["alpha"]["effects"], dict(targets=["fishing_ship", "villager"],
+                                                                               add=[["capacity", 5]])]
+        rows = {"villager": {"civilizations": {"alpha": {"add_capacity": 5}}}}
+        for settings, expected in (
+                ({}, ("fields_exact", [])),                                           # follows the villager
+                (dict(gatherer_capacities={"villager": 10}, worker_effects=rows), ("fields_exact", [])),
+                (dict(gatherer_capacities={"villager": 10}), ("approximate", ["worker_role_change"]))):
+            with self.subTest(settings):
+                report = self.report(start, edit=export, decisions=False,
+                                     options={"harvest": {"sources": {"forest": settings}}})
+                self.assertEqual(self.find(report, "civilization_bonus", self.A), expected)
+                self.assertNotIn("exported_without_source", self.find(report, "civilization", 1)[1])
+
+    def test_disabled_and_exclusive_records(self):
+        def disable(cache):
+            stub.tree(cache, 1, [102, -1, -1, -1, stub.FEUDAL])
+        report = self.report(disable)
+        self.assertEqual(self.find(report, "hidden_technology", stub.FEUDAL),
+                         ("not_applicable", ["disabled_for_its_civilization"]))
+        self.assertNotIn("exported_without_source", self.find(report, "civilization", 1)[1])
+
+        def leak(rules):
+            rows = [dict(targets=["militia"], add=[["hp", 5]])]
+            rules["civilizations"]["alpha"]["on_research"]["feudal"] = rows
+        self.assertIn("exported_without_source", self.find(self.report(disable, edit=leak), "civilization", 1)[1])
+
+        def choice(cache):
+            stub.bonus(cache, self.B, [[102, -1, -1, -1, stub.FEUDAL]], name="Choice", civ_id=-1)
+        for edit in (None, leak):
+            status, reasons = self.find(self.report(choice, edit=edit), "civilization_bonus", stub.FEUDAL)
+            self.assertEqual((status, "exclusive_choice_not_supported" in reasons), ("unconverted", True))
+
+    def test_siege_targets_are_part_of_the_result(self):
+        def mixed(cache):
+            stub.bonus(cache, self.A, [[4, 74, -1, 0, 5], [4, 279, -1, 0, 5]])
+        self.assertEqual(self.find(self.report(mixed), "civilization_bonus", self.A), ("fields_exact", []))
+
+        def half(rules):
+            for effect in rules["civilizations"]["alpha"]["on_research"]["feudal"]:
+                effect["targets"] = [t for t in effect["targets"] if t != "scorpion"]
+        self.assertEqual(self.find(self.report(mixed, edit=half), "civilization_bonus", self.A),
+                         ("approximate", ["effect_not_exported"]))
+
+
+class DenominatorTests(Case):
+    def altered(self, change):
+        objects = deepcopy(self.census)
+        change(objects)
+        report = self.run_report(objects=objects)
+        return report, coverage.summarize(report)
+
+    def test_a_truncated_census_is_never_complete(self):
+        whole = coverage.summarize(self.report)["denominator"]
+        self.assertEqual((whole["problems"], whole["objects"]), ([], len(self.census["objects"])))
+        listed = set(self.cache["units"])
+
+        def cut(objects):
+            objects["objects"] = {k: v for k, v in objects["objects"].items() if k in listed}
+        report, summary = self.altered(cut)
+        self.assertFalse(summary["denominator_complete"])
+        self.assertIn("object_census", summary["missing_inputs"])
+        self.assertIn("object_census_truncated", summary["denominator"]["problems"])
+        self.expect("unlisted_object", 4002, "input_missing", "referenced_object_not_in_census", scope="undetermined",
+                    report=report)
+
+        def dangling(uid):
+            links = {"dead": 4001, "transform": 4002, "blood": uid}
+            return self.altered(lambda o: o["objects"]["74"].update(links=links))
+        beyond = max(self.census["scope"]["slots"].values()) + 5
+        self.assertEqual(dangling(beyond)[1]["denominator"]["problems"], ["referenced_object_not_in_census"])
+        empty = self.census["scope"]["empty"][-1]      # the source itself says that nothing is there
+        report, summary = dangling(empty)
+        self.assertTrue(summary["denominator_complete"])
+        self.expect("unlisted_object", empty, "not_applicable", "reference_to_empty_slot", scope="outside",
+                    report=report)
+        self.assertEqual(self.altered(lambda o: o.pop("scope"))[1]["denominator"]["problems"],
+                         ["object_census_without_scope"])
+
+    def test_the_site_of_the_civilization_decides(self):
+        gaia_only = self.altered(lambda o: o["objects"]["4005"].update(sites=[], civ_sites={}, gaia_sites=[12]))[0]
+        self.expect("unlisted_object", 4005, "not_applicable", "no_regular_path_found", scope="outside",
+                    report=gaia_only)
+        elsewhere = self.altered(lambda o: o["objects"]["4005"].update(civ_sites={"2": [12]}))[0]   # starts in 1
+        self.expect("unlisted_object", 4005, "not_applicable", scope="outside", report=elsewhere)
+        hidden = self.altered(lambda o: o["objects"]["4006"].update(sites=[12], civ_sites={"1": [12]}))[0]
+        self.expect("unlisted_object", 4006, "unconverted", "unlisted_regular_object", report=hidden)
+
+    def test_a_listed_object_with_another_site_or_value(self):
+        def change(objects):
+            item = objects["objects"]["74"]
+            item["civ_sites"]["2"] = [87]
+            item["variants"]["hp"] = [[40, [0, 1]], [45, [2]]]
+        item = self.expect("unit", 74, "approximate", "civilization_site_differs", "civilization_values_differ",
+                           report=self.altered(change)[0])
+        self.assertEqual((item["other_sites"], item["varied"]), ({"2": [87]}, ["hp"]))
+        self.assertNotIn("civilization_site_differs", self.rows("unit", 74)["reasons"])
+
+
 class IntegrityTests(Case):
     def check(self, change):
         cache = deepcopy(self.cache)

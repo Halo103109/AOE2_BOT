@@ -116,6 +116,11 @@ class IngestTests(Folder):
         self.assertRaisesRegex(ValueError, "while reading", self.ingest, stub.BUILD, {"a": 1}, later={"a": 2})
         self.assertEqual(files(self.root), {})
 
+    def test_missing_installation_is_explained(self):
+        self.assertRaisesRegex(ValueError, "missing authorised input.*empires2_x2_p1.dat.*wheels/", release.ingest,
+                               self.root / "nowhere", stub.BUILD, wheel=self.root / "w.whl", root=self.root)
+        self.assertEqual(files(self.root), {})
+
     def test_refused_conversion_is_recorded(self):
         folder = self.ingest(stub.BUILD, {"tree_count": 3})
         with patch.object(release.combat, "convert", side_effect=ValueError("unreviewed area weapon")):
@@ -149,8 +154,44 @@ class CensusTests(unittest.TestCase):
         self.assertEqual((rows["1"]["name"], rows["2"]["name"]), ("Shown", "U2"))
         self.assertEqual(rows["1"]["sites"], [12])
         self.assertEqual(rows["1"]["links"], dict(charge_projectile=7, projectile=9, stack=4, annex1=8))
+        self.assertEqual(rows["1"]["resources"], {})      # not stated is not zero
         other[0].id = 3
         self.assertRaisesRegex(ValueError, "misaligned", release.census, raw, 5, [1, 2])
+
+
+    def test_gaia_never_hides_the_site_of_a_civilization(self):
+        def make(*sites):
+            return Obj(train_locations=[Obj(unit_id=s) for s in sites], secondary_projectile_unit=-1,
+                       charge_projectile_unit=-1)
+        gaia = [self.unit(0), self.unit(1, creatable=make(99), hit_points=9), self.unit(2, creatable=make(50)), None]
+        first = [self.unit(0), self.unit(1, creatable=make(12), enabled=1), self.unit(2), None]
+        other = [self.unit(0), self.unit(1, creatable=make(87)), self.unit(2), None]
+        raw = Obj(civs=[Obj(units=v) for v in (gaia, first, other, [])])
+        doc = release.census(raw, 5, [1, 2])
+        rows = doc["objects"]
+        self.assertEqual((rows["1"]["sites"], rows["1"]["gaia_sites"]), ([12, 87], [99]))
+        self.assertEqual((rows["1"]["civ_sites"], rows["1"]["start_civs"]), ({"1": [12], "2": [87]}, [1]))
+        self.assertEqual((rows["1"]["hp"], rows["1"]["variants"]["hp"]), (5, [[5, [1, 2]], [9, [0]]]))
+        self.assertEqual((rows["2"]["sites"], rows["2"]["gaia_sites"]), ([], [50]))
+        self.assertEqual(rows["0"]["variants"], {})
+        self.assertEqual(doc["scope"], dict(slots={"0": 4, "1": 4, "2": 4}, empty=[3], populated=3, other_civs=[3]))
+        self.assertEqual(release.census_problems(doc, {0, 1, 3}), [])
+
+    def test_an_incomplete_census_is_recognized(self):
+        good = stub.census(stub.cache()[0])
+        self.assertEqual(release.census_problems(good), [])
+        self.assertEqual(release.census_problems(None), ["object_census_missing"])
+
+        def problems(change, *referenced):
+            doc = deepcopy(good)
+            change(doc)
+            return release.census_problems(doc, referenced)
+        self.assertEqual(problems(lambda d: d.pop("scope")), ["object_census_without_scope"])
+        for uid in ("4003", max(good["objects"], key=int)):       # a gap in the middle and a cut tail
+            self.assertEqual(problems(lambda d: d["objects"].pop(uid)), ["object_census_truncated"])
+        self.assertEqual(problems(lambda d: d["scope"]["slots"].update({"1": 5})), ["civilization_slots_differ"])
+        self.assertEqual(problems(lambda d: d["scope"]["slots"].pop("2")), ["civilization_slots_differ"])
+        self.assertEqual(problems(lambda d: None, 70000), ["referenced_object_not_in_census"])
 
 
 class BonusTests(unittest.TestCase):
@@ -181,6 +222,94 @@ class BonusTests(unittest.TestCase):
         self.assertRaisesRegex(ValueError, "already present", release.staged_bonuses, self.cache, doc, index)
 
 
+class EligibilityTests(unittest.TestCase):
+    """An age is one condition of a record, not a permission."""
+    A, B = 8201, 8202
+
+    def convert(self, *changes):
+        cache, reference = stub.cache()
+        for change in changes:
+            change(cache)
+        files, stages = release.convert(cache, reference)
+        self.assertEqual(set(stages.values()), {"ok"}, stages)
+        self.rules, self.plain = (Rules.from_dict(files[k]) for k in ("extended.rules.json", "combat.rules.json"))
+        self.decisions = files["bonuses.json"]
+        return files
+
+    def gain(self, name="militia", *techs, field="hp", civ="alpha"):
+        new, old = (getattr(derive(r, civ, techs or ("feudal",))[0][name], field) for r in (self.rules, self.plain))
+        return new - old
+
+    def test_the_tree_or_team_effect_disables_a_record(self):
+        for team in (False, True):
+            with self.subTest(team=team):
+                self.convert(lambda c: stub.tree(c, 1, [102, -1, -1, -1, stub.FEUDAL], team=team))
+                self.assertEqual(self.decisions[str(stub.FEUDAL)], "disabled_by_tech_tree")
+                self.assertEqual(self.gain(), 0)
+                self.assertEqual(self.gain("militia", "feudal", "castle_age"), 5)     # the other step stays
+
+    def test_the_tree_of_another_civilization_does_not_matter(self):
+        self.convert(lambda c: stub.tree(c, 2, [102, -1, -1, -1, stub.FEUDAL]))
+        self.assertEqual(self.gain(), 5)
+
+    def test_exclusive_choices_are_left_out(self):
+        def choice(cache):
+            stub.bonus(cache, self.A, [[4, 74, -1, 0, 7]])
+            stub.bonus(cache, self.B, [[102, -1, -1, -1, self.A]], name="Choice", civ_id=-1)
+        self.convert(choice)
+        self.assertEqual((self.decisions[str(self.A)], self.gain()), ("exclusive_choice_not_supported", 5))
+        # A research that this civilization never reaches takes nothing away.
+        self.convert(choice, lambda c: c["techs"][str(self.B)].update(civ_id=2))
+        self.assertEqual((self.decisions[str(self.A)], self.gain()), ("added_on_age", 12))
+        # Rewriting a record is not modelled either.
+        self.convert(choice, lambda c: c["effects"].update({str(5000 + self.B): [[8, self.A, 0, -1, 1]]}))
+        self.assertEqual((self.decisions[str(self.A)], self.gain()), ("exclusive_choice_not_supported", 5))
+
+    def test_further_prerequisites(self):
+        for fields in (dict(required=[101, 22]), dict(required=[101, 22], required_count=1), dict(required=[22]),
+                       dict(required=[101], required_count=2)):
+            with self.subTest(fields):
+                self.convert(lambda c: stub.bonus(c, self.A, [[4, 74, -1, 0, 7]], **fields))
+                self.assertEqual((self.decisions[str(self.A)], self.gain()), ("prerequisite_is_not_one_age", 5))
+
+    def test_records_outside_the_review_are_named(self):
+        self.convert(lambda c: stub.bonus(c, self.A, [[4, 74, -1, 0, 7]], name="Something"),
+                     lambda c: stub.bonus(c, self.B, [[4, 74, -1, 0, 7]], required=[]),
+                     lambda c: stub.tree(c, 1, [102, -1, -1, -1, 284]))
+        self.assertEqual([self.decisions[str(k)] for k in (self.A, self.B, 284)],
+                         ["unreviewed_record", "unreviewed_start_bonus", "in_catalog_but_disabled_by_tech_tree"])
+        self.assertEqual(self.gain(), 5)
+
+    def test_a_target_that_combat_adds_receives_its_effect(self):
+        self.convert(lambda c: stub.bonus(c, self.A, [[4, 74, -1, 0, 5], [4, 279, -1, 0, 5]]))
+        self.assertEqual(self.decisions[str(self.A)], "added_on_age")
+        self.assertEqual((self.gain(), self.gain("scorpion")), (10, 5))
+        self.convert(lambda c: stub.bonus(c, self.A, [[4, -1, 13, 0, 5]]),
+                     lambda c: c["units"]["1234"].update(class_id=99))     # the only unconverted one
+        self.assertEqual(self.decisions[str(self.A)], "added_on_age")
+        for name in ("ram", *release.combat.SIEGE.values()):
+            self.assertEqual(self.gain(name), 5, name)
+
+    def test_a_record_applies_as_a_whole_or_not_at_all(self):
+        cases = {
+            "command_not_translated": [[4, 74, -1, 0, 5], [4, 279, -1, 9, 21 * 256 + 3]],
+            "target_not_converted": [[4, 74, -1, 0, 5], [4, stub.NEW_UNIT, -1, 0, 5]],
+            "form_without_its_type": [[4, 74, -1, 0, 5], [4, 1258, -1, 0, 5]]}
+        for reason, commands in cases.items():
+            with self.subTest(reason):
+                self.convert(lambda c: stub.bonus(c, self.A, commands))
+                self.assertEqual((self.decisions[str(self.A)], self.gain()), (reason, 5))
+        outside = [[4, 74, -1, 0, 5], [4, 60001, -1, 0, 5]]     # an object that the cache does not hold
+        self.convert(lambda c: stub.bonus(c, self.A, outside))
+        self.assertEqual((self.decisions[str(self.A)], self.gain()), ("target_not_converted", 5))
+        # The same command on an object that this civilization can never have changes nothing in play.
+        self.convert(lambda c: stub.bonus(c, self.A, [[4, 74, -1, 0, 5], [4, 9999, -1, 0, 5]]))
+        self.assertEqual((self.decisions[str(self.A)], self.gain()), ("added_on_age", 10))
+        both = [[4, 74, -1, 0, 5], [4, 1258, -1, 0, 5], [4, 35, -1, 0, 5]]
+        self.convert(lambda c: stub.bonus(c, self.A, both))
+        self.assertEqual((self.decisions[str(self.A)], self.gain("ram")), ("added_on_age", 5))
+
+
 class NotesTests(unittest.TestCase):
     def setUp(self):
         self.cache, _ = stub.cache()
@@ -207,6 +336,49 @@ class NotesTests(unittest.TestCase):
         snake = dict(type="object", names=["Snake"], fields={"displayed_attack": 2})
         self.assertEqual(self.check(**snake), "input_missing")
         self.assertEqual(self.check(stub.census(self.cache), **snake), "matches")
+
+    def test_every_stated_field_is_compared(self):
+        change = next(c for c in release.registry()["releases"]["188329"]["changes"] if c["id"] == "gaia-walrus")
+        doc = dict(releases={"188329": dict(changes=[change])})
+
+        def walrus(**fields):
+            objects = stub.census(self.cache)
+            objects["objects"]["4007"].update(dict(name="Walrus", displayed_attack=7, reload_s=2.3), **fields)
+            objects["objects"]["4001"]["name"] = "Walrus"      # its corpse holds other values
+            found = release.compare_notes(self.cache, objects, doc)[0]
+            return found["results"], {f["field"]: f["result"] for f in found["fields"]}
+        fine = {"displayed_attack": "matches", "reload_s": "matches"}
+        self.assertEqual(walrus(resources={"food": 400}), (["matches"], {**fine, "resources.food": "matches"}))
+        self.assertEqual(walrus(resources={"food": 0}), (["differs"], {**fine, "resources.food": "differs"}))
+        self.assertEqual(walrus(resources={}), (["unverified"], {**fine, "resources.food": "unverified"}))
+        split = {"resources": [[{"food": 400}, [0]], [{"food": 0}, [1, 2]]]}
+        self.assertEqual(walrus(resources={"food": 400}, variants=split)[0], ["differs"])
+        rows = release.compare_notes(self.cache, None, doc)
+        self.assertEqual(release.note_counts(rows), dict(results={"input_missing": 1}, fields={"input_missing": 3},
+                                                         unchecked_numbers=0))
+
+    def test_a_stated_number_needs_a_check_or_a_reason(self):
+        change = dict(id="x", summary="食物 400，攻击 7", checks=[dict(type="object", names=["X"], fields={"a": 7})])
+        self.assertEqual(release.unchecked(change), [400.0])
+        doc = release.registry()
+        doc["releases"]["188329"]["changes"].append(change)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "registry.json"
+            path.write_text(json.dumps(doc))
+            self.assertRaisesRegex(ValueError, "without a check", release.registry, path)
+            change["needs"] = "somebody"
+            path.write_text(json.dumps(doc))
+            release.registry(path)
+
+    def test_only_the_restated_field_is_out_of_date(self):
+        def change(**fields):
+            return dict(changes=[dict(id="rider", kind="adjusted", checks=[dict(type="unit", names=["New Rider"],
+                                                                                fields=fields)])])
+        doc = dict(releases={"10": change(displayed_attack=5, range=3.0), "20": change(displayed_attack=6)})
+        old = release.compare_notes(self.cache, None, doc)[1]
+        self.assertEqual(old["results"], ["differs"])
+        self.assertEqual({f["field"]: f["result"] for f in old["fields"]},
+                         {"displayed_attack": "superseded", "range": "differs"})
 
     def test_newer_release_replaces_an_older_statement(self):
         def change(value):
