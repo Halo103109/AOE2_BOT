@@ -361,9 +361,13 @@ class ProofOrderTests(GuardedCase):
         # The first game alone closes no gap. The second one does, and each proof follows its own game.
         first = self.run_cli('parallel', 'collect', *self.auth_args('auth'), *train, '--upto', '1')
         self.assertEqual((first['parallel']['proofs']['landed'], len(first['parallel']['proofs']['pending'])), ([], 2))
+        # Its coordinator is killed when game 3 has its place and the proof of game 3 has not (four links per game).
+        self.run_cli('parallel', 'collect', *self.auth_args('auth'), *train, world=self.world(dies_after_links=8), code=-9)
+        proofs = self.formal_home('auth')/'pilot/replayed-forks'
+        self.assertEqual((len(list(self.formal_home('auth').rglob('summary.json.gz'))), list(proofs.glob('*'))), (3, []))
         rest = self.run_cli('parallel', 'collect', *self.auth_args('auth'), *train)
         facts = rest['parallel']
-        self.assertEqual((rest['started'], facts['published'], facts['reused'], facts['proofs']['pending']), (1, [2, 3, 4], [3, 4], []))
+        self.assertEqual((rest['started'], facts['published'], facts['reused'], facts['proofs']['pending']), (0, [4], [4], []))
         self.assertEqual([p['position'] for p in facts['proofs']['landed']], [3, 4])
         self.assertEqual([(r['kind'], r['position']) for r in self.events('published')][-4:],
                          [('game', 3), ('forks', 3), ('game', 4), ('forks', 4)])
