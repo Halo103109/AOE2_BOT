@@ -34,7 +34,7 @@ import sys
 import time
 import zlib
 
-from . import branching, cache, closure, guard, ledger, source, worker
+from . import branching, cache, closure, guard, ledger, local, shard_branch, source, worker
 from .evidence import CHECK, Evidence
 from .source import FORKS, GAME, PARENT, require
 
@@ -196,7 +196,7 @@ class Coordinator:
         self.upto, self.split = upto, split
         self.branch_parallel_requested = bool(branch_parallel)
         self.branch_parallel = bool(branch_parallel and limits.workers >= 2 and kind in (GAME, FORKS))
-        self.task = dict(select=select, engine=str(Path(engine).resolve()), profile=str(Path(profile).resolve()),
+        self.task = dict(select=select, engine=str(Path(engine).resolve()), profile=str(Path(profile).absolute()),
                          base=str(part.base), producer=str(part.source.root), source=part.source.describe(),
                          binding=part.binding(), parent=os.getpid())
         self.budget = part.source.tool.Budget(max_games, max_minutes, self._enough)
@@ -205,6 +205,8 @@ class Coordinator:
         self.stats = dict(checked_cached=0, checked_inspected=0, rows_cached=0, rows_computed=0,
                           inspect_workers=0, closure_workers=0)
         part.source.attach_session(self.session, read_cache=part._read_cache, stats=self.stats)
+        if part.history is not None:
+            self.stats['history'] = part.history.stats
         self.running, self.staged, self.rows, self.settled = {}, {}, {}, set()
         self.branch_running, self.active_games = {}, {}
         self.published, self.outside, self.lost, self.branch_lost = [], [], [], []
@@ -507,7 +509,7 @@ class Coordinator:
             return 'low-memory'
         return None
 
-    def _run_replays(self, prefix, tasks, accept, *, room=None, **facts):
+    def _run_replays(self, prefix, tasks, accept, *, room=None, activity=None, **facts):
         """Authoritative replays of games that are not published, each in a process of its own.
 
         The rules are those of games: the same slots, every start asks for processor, memory and disk, the
@@ -528,6 +530,8 @@ class Coordinator:
                     row = dict(facts, position=h.position, pid=h.process.pid, exit=code, peak=h.peak, threads=h.threads,
                                processor_seconds=round(h.processor, 3), seconds=round(time.monotonic()-h.begun, 3))
                     try:
+                        if activity is not None:
+                            row.update(activity.record(h.folder, h.payload, h.process.pid, h.processor))
                         items = self._helper_result(prefix, h)['items']
                         require(len(items) == 1 and isinstance(items[0], dict)
                                 and items[0].get('position') == h.position, f'{prefix} helper answered for another game')
@@ -540,8 +544,14 @@ class Coordinator:
                         self.halt = self.halt or why
                     else:
                         ok = items[0].get('ok') is True
-                        self.desk.add('verify_done', ok=ok, **row)
-                        self.say(dict(stage='verify-done', ok=ok, **row))
+                        # A single fork is never a reusable replay, even after a clean exit.
+                        event = 'verify_piece_done' if 'piece' in h.payload else 'verify_done'
+                        if 'piece' in h.payload and ok:
+                            row['report_digest'] = self.part.source.digest(items[0])
+                            if 'row_digest' in items[0]:
+                                row['row_digest'] = items[0]['row_digest']
+                        self.desk.add(event, ok=ok, **row)
+                        self.say(dict(stage=event.replace('_', '-'), ok=ok, **row))
                         accept(h.payload, items[0], row)
                     finally:
                         shutil.rmtree(h.folder, ignore_errors=True)
@@ -552,6 +562,8 @@ class Coordinator:
                         h.kill('signal')
                 while waiting and not self.halt:
                     slots = min(self.limits.workers, guard.cpu_slots())
+                    if slots < self.limits.workers:
+                        self.degradation_reasons.add('cpu')
                     if slots < 1 and not self._active_count():
                         self.halt = 'low-cpu'
                     if self._active_count() >= slots or not self._room():
@@ -566,10 +578,14 @@ class Coordinator:
                     h = self._launch_helper(prefix, payload, resumable=True)
                     most = max(most, len(self._helpers))
                     row = dict(facts, position=h.position, pid=h.process.pid)
+                    if 'piece' in payload:
+                        row['unit'] = shard_branch.piece_name(payload['piece'])
                     self.desk.add('verify_started', **row)
                     self.say(dict(stage='verify-started', **row))
                 if not self._helpers:
                     return lost, most
+                if activity is not None:
+                    activity.sample(self._helpers)
                 self._measure()
                 time.sleep(POLL)
         finally:
@@ -577,20 +593,36 @@ class Coordinator:
 
     def _survey(self):
         """Rules 6 to 8 for everything that is already recorded, before any of its results is asked about."""
+        if self.part.sheet is not None and self.part.name == self.part.source.tool.FORMAL:
+            self.audit_key = local.key(self)
+        history = self.part.history
+        if history is not None:
+            history.begin(self)
+        recorded = self._survey_recordings()
+        if history is not None and not self.repair:
+            if self.kind == GAME:
+                history.finish(self, recorded)
+            else:
+                history.replay(recorded, self.kind)
+            self.say(dict(stage='history', **history.stats))
+        return recorded
+
+    def _survey_recordings(self):
         self.evidence = Evidence(self.part)
         recorded = self.part.recorded()
         broken = self.part.broken(recorded)
         require(self.kind == GAME or not broken, f'games {broken} lack files, run collect first')
         self.repair = broken
         if self.kind != GAME:
-            return                  # the replay itself proves far more
+            return recorded         # the replay itself proves far more
         self._check(self.part, recorded, broken)
         for other in [] if broken else self.part.others():
-            recorded = other.recorded()
-            missing = other.broken(recorded)
+            other_recorded = other.recorded()
+            missing = other.broken(other_recorded)
             require(not missing, f'games {missing} of {other.name} lack files, so nobody knows which cell is next. '
                     f'Run collect --part {other.name} first')
-            self._check(other, recorded)
+            self._check(other, other_recorded)
+        return recorded
 
     def _check(self, part, recorded, broken=()):
         """Rule 6 for every whole game of this study or of another cell, each one only once for the same bytes."""
@@ -617,9 +649,12 @@ class Coordinator:
             require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
             files = self.evidence.files(folder)
             files_by_pos[pos] = files
-            if self.evidence.holds(part, pos, folder):
+            history = self.part.history
+            if (history is None or history.match(part, pos, folder)) and self.evidence.holds(part, pos, folder):
                 self.stats['checked_cached'] += 1
                 if not mine:
+                    if history is not None:
+                        history.prime_legacy(part, pos, folder)
                     try:
                         part.trusted(pos, describe=self.evidence.describe_path)
                     except Exception as e:
@@ -703,6 +738,8 @@ class Coordinator:
                     describe=self.evidence.describe_path, study_files=study_files)
                 row = able.inspect_and_row(
                     pos, part.home, check_trusted=check_trusted, want_row=want_row)
+                if mine and self.part.history is not None:
+                    self.part.history.verify(pos)
             except Exception as e:
                 raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
                                  f'{folder} and move it away first: {e}') from e
@@ -1345,6 +1382,8 @@ class Coordinator:
     def _published(self, attempt, *, verified_row=None, **facts):
         """Note a result whose files are all in place, a game with the bytes that rule 6 was asked about."""
         position, kind = attempt.task['position'], attempt.task['kind']
+        if self.part.history is not None:
+            self.part.history.published(attempt.files)
         # A recovered game was asked by the survey of this call, and only a call for games has one.
         if kind == self.kind == GAME and self.part.state(position) == 'played':
             folder = self.part.home/self.part.folder(position)
@@ -1799,7 +1838,7 @@ class Coordinator:
         if part.watch is not None:
             # Recreate Watch so newly published proofs (for replay) are reflected, reusing only
             # this process's in-memory verified rows for games whose real input hashes are unchanged.
-            part.watch = part.source.tool.Watch(part.sheet, part.name, part.home)
+            part.refresh_watch()
         why = self.halt or self.budget.why or ('cell-decided' if self.boundary else 'repaired' if self.repair else None)
         verdict = None if broken or unknown else part.verdict()
         return dict(done, started=self.budget.started, stopped=why, verdict=verdict, parallel=dict(

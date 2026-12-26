@@ -25,7 +25,7 @@ from tests.loop_cases import SIM
 from training.loop import archive
 
 code = base.code
-from open_parallel import coordinator, guard, ledger, shard  # noqa: E402  (the package exists only after the line above)
+from open_parallel import coordinator, guard, ledger, shard, shard_branch  # noqa: E402  (the package exists only after the line above)
 
 GIB = guard.GIB
 PRETEND = '''import json, os, pathlib, sys, time
@@ -101,6 +101,43 @@ class GuardedReplayTests(unittest.TestCase):
 
     def started(self):
         return [r['position'] for r in self.said if r['stage'] == 'verify-started']
+
+    def test_split_tasks_share_slots_and_only_complete_games_make_receipts(self):
+        # Real subprocess accounting on plain integer work. No games, injected barriers or speed claim.
+        from training.loop.protocol import digest
+        self.host.part.source = Namespace(digest=digest)
+        self.host.launch = [sys.executable, '-B', '-c', """
+import json, os, pathlib, sys, time
+folder = pathlib.Path(sys.argv[1]).parent
+task = json.loads((folder/'task.json').read_bytes())
+activity = folder/'activity.json'
+span = dict(pid=os.getpid(), begin_ns=time.monotonic_ns())
+activity.write_text(json.dumps(span))
+begin = time.process_time_ns()
+total = sum(i*i for i in range(task['cycles']))
+span.update(end_ns=time.monotonic_ns(), cpu_ns=time.process_time_ns()-begin)
+activity.write_text(json.dumps(span))
+item = dict(position=task['positions'][0], ok=True, total=total)
+(folder/'result.json').write_text(json.dumps(dict(kind='shard-verify', items=[item])))
+"""]
+        self.slots = 2
+        tasks = [dict(kind='shard-verify', positions=[pos], piece=piece, cycles=cycles)
+                 for pos in (1, 2)
+                 for piece, cycles in [(dict(kind='forks_parent'), 4000000),
+                                       *( (dict(kind='forks_branch', probe_idx=0, choice_idx=i,
+                                                action=i, start_sha256=digest(pos)), 3000000 if i == 0 else 100000)
+                                          for i in range(3))]]
+        activity = shard_branch.Activity()
+        lost, most = self.host._run_replays('shard-verify', tasks, self.accept, activity=activity,
+                                            shard_id='s', result_seal='test')
+        self.assertEqual((lost, most, sorted(self.taken)), ([], 2, [1]*4+[2]*4))
+        self.assertEqual(shard._own_replays(self.host.desk, digest), {})
+        report = activity.report()
+        self.assertEqual((report['tasks'], report['measured']), (8, 8))
+        self.assertLessEqual(report['peak'], 2)
+        self.assertIn('cpu', self.host.degradation_reasons)
+        self.assertTrue(all(t > 0 for t in report['processor_seconds'].values()))
+        self.nothing_left()
 
     def test_a_machine_without_room_for_one_starts_none(self):
         for name, value, why in (('memory', 3*GIB-1, 'low-memory'), ('disk', 5*GIB-1, 'low-disk'), ('slots', 0, 'low-cpu')):

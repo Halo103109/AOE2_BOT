@@ -8,8 +8,10 @@
     python -B tools/loop_open_parallel.py compare STUDY STUDY
     python -B tools/loop_open_parallel.py bench   --plan PILOT --engine DIR --profile DIR --output NEW_DIR [--branch-parallel]
     python -B tools/loop_open_parallel.py shard-export  --part formal --engine DIR --profile DIR --data-root DIR --output NEW_DIR [--split S] [--upto N] [--count N] [--skip N] [--positions P ...] [--retry-failed] [--fork-replay auto|all|none] [--ttl-hours H]
-    python -B tools/loop_open_parallel.py shard-run     --shard TASK_DIR --seal SHA256 --engine DIR --profile DIR --work-dir DIR --output NEW_DIR [--workers 2] [--max-games N] [--max-minutes M]
-    python -B tools/loop_open_parallel.py shard-import  --part formal --engine DIR --profile DIR --data-root DIR --result RESULT_DIR --seal SHA256 [--workers N] [--verify-replay]
+    python -B tools/loop_open_parallel.py shard-run     --shard TASK_DIR --seal SHA256 --engine DIR --profile DIR --work-dir DIR --output NEW_DIR [--workers 2] [--branch-parallel] [--max-games N] [--max-minutes M]
+    python -B tools/loop_open_parallel.py shard-import  --part formal --engine DIR --profile DIR --data-root DIR --result RESULT_DIR --seal SHA256 [--workers N] [--branch-parallel] [--verify-replay]
+    python -B tools/loop_open_parallel.py shard-export-batch --engine DIR --profile DIR --data-root DIR --manifest EXPORTS.json
+    python -B tools/loop_open_parallel.py shard-import-batch --engine DIR --profile DIR --data-root DIR --manifest RESULTS.json [--workers N] [--branch-parallel]
     python -B tools/loop_open_parallel.py shard-release --part formal --engine DIR --profile DIR --data-root DIR (--shard ID | --expired) [--reason TEXT]
     python -B tools/loop_open_parallel.py shard-status  --part formal --data-root DIR
 
@@ -41,8 +43,10 @@ from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
 import sys
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
+BATCH = ('shard-export-batch', 'shard-import-batch')
 PAUSED = 75         # EX_TEMPFAIL: nothing was decided, the same command goes on later
 sys.dont_write_bytecode = True      # neither an older checkout nor the engine clone may change
 
@@ -71,7 +75,7 @@ def arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     stages = parser.add_subparsers(dest='stage', required=True)
     for name in ('collect', 'replay', 'status', 'bench', 'compare',
-                 'shard-export', 'shard-run', 'shard-import', 'shard-release', 'shard-status'):
+                 'shard-export', 'shard-run', 'shard-import', 'shard-release', 'shard-status', *BATCH):
         sub = stages.add_parser(name)
         sub.add_argument('--producer', type=Path, default=ROOT, help='checkout that froze the study')
         if name == 'compare':
@@ -87,7 +91,7 @@ def arguments(argv):
             sub.add_argument('--sheet', type=Path)
             sub.add_argument('--work-dir', type=Path, required=True, help='isolated local temp/resume directory')
             sub.add_argument('--output', type=Path, required=True, help='new folder for the sealed result pack')
-        elif name in ('shard-export', 'shard-import', 'shard-release', 'shard-status'):
+        elif name in ('shard-export', 'shard-import', 'shard-release', 'shard-status', *BATCH):
             sub.add_argument('--part', default='formal', choices=('formal',))
             sub.add_argument('--sheet', type=Path)
             sub.add_argument('--data-root', type=Path, required=True)
@@ -101,10 +105,10 @@ def arguments(argv):
             sub.add_argument('--engine', type=Path, required=True)
             sub.add_argument('--profile', type=Path, required=True)
             sub.add_argument('--workers', type=int, default=2 if name in ('collect', 'replay', 'bench', 'shard-run') else 1)
-        if name in ('collect', 'replay', 'bench'):
+        if name in ('collect', 'replay', 'bench', 'shard-run', 'shard-import', 'shard-import-batch'):
             sub.add_argument('--branch-parallel', action='store_true',
                              help='run Q forks in parallel across the shared global worker budget')
-        if name in ('collect', 'replay', 'shard-run', 'shard-export', 'shard-import', 'shard-release'):
+        if name in ('collect', 'replay', 'shard-run', 'shard-export', 'shard-import', 'shard-release', *BATCH):
             sub.add_argument('--ahead', type=int, help='jobs that may start beyond the first unsettled one')
             sub.add_argument('--job-minutes', type=float, default=180., help='end a worker after this time')
             sub.add_argument('--worker-gib', type=float, default=2., help='memory to keep free for each worker')
@@ -120,6 +124,9 @@ def arguments(argv):
             sub.add_argument('--retry-failed', action='store_true')
         if name == 'replay':
             sub.add_argument('--branches', action='store_true', help='also play every Q fork again')
+        if name in BATCH:
+            sub.add_argument('--manifest', type=Path, required=True,
+                             help='JSON array of export options or {result, seal} pairs, paths relative to cwd')
         if name == 'shard-export':
             sub.add_argument('--output', type=Path, required=True, help='new folder for the sealed task pack')
             sub.add_argument('--count', type=int, help='maximum number of unclaimed formal jobs to pack')
@@ -147,6 +154,10 @@ def main(argv=None, *, launch=None):
     if argv[:1] == ['worker']:
         return code.worker.main(argv[1])
     args = arguments(argv)
+    if args.stage in BATCH:
+        from open_parallel import ledger
+        packs = ledger.load(args.manifest)
+    start = time.monotonic()
     producer = code.source.Source(args.producer)
     if args.stage == 'compare':
         found = code.report.compare(producer.archive, *args.studies)
@@ -166,22 +177,32 @@ def main(argv=None, *, launch=None):
             args.shard, seal=args.seal, engine=args.engine, profile=args.profile,
             work_dir=args.work_dir, output=args.output, producer_root=args.producer, producer=producer,
             sheet=args.sheet, limits=limits, max_games=args.max_games, max_minutes=args.max_minutes,
-            launch=launch, say=progress)
+            launch=launch, say=progress, branch_parallel=args.branch_parallel)
         emit(done)
-        return 1 if done['lost'] else 0
-    select = {k: str(v.resolve()) if isinstance(v, Path) else v
+        return PAUSED if done['status'] == 'paused' else int(bool(done['lost']))
+    select = {k: str(v.absolute()) if isinstance(v, Path) else v
               for k, v in (('sheet', getattr(args, 'sheet', None)), ('part', getattr(args, 'part', None)),
                            ('plan', getattr(args, 'plan', None))) if v is not None}
     base = producer.base(args.data_root)
-    if args.stage == 'status':
-        emit(code.report.status(code.source.Part(producer, base, **select)))
-        return 0
-    if args.stage == 'shard-status':
-        emit(code.shard.shard_status(code.source.Part(producer, base, **select)))
+    if args.stage in ('status', 'shard-status'):
+        part = code.source.Part(producer, base, **select)
+        view = code.report.status if args.stage == 'status' else code.shard.shard_status
+        emit(view(part))
+        if part.history is not None:
+            progress(dict(stage='history', **part.history.stats))
         return 0
     limits = code.coordinator.Limits(args.workers, ahead=args.ahead, worker_gib=args.worker_gib,
                                      reserve_gib=args.reserve_gib, disk_gib=args.disk_gib, job_minutes=args.job_minutes)
     part = code.source.Part(producer, base, engine=args.engine, profile=args.profile, **select)
+    if args.stage in BATCH:
+        prepared = time.monotonic()
+        progress(dict(stage='shard-init', seconds=round(prepared-start, 6)))
+        action = code.shard.export_shards if args.stage == 'shard-export-batch' else code.shard.import_shards
+        options = dict(branch_parallel=args.branch_parallel) if args.stage == 'shard-import-batch' else {}
+        done = action(part, select, engine=args.engine, profile=args.profile, packs=packs,
+                      limits=limits, launch=launch, say=progress, **options)
+        emit(dict(done, init_seconds=round(prepared-start, 6), total_seconds=round(time.monotonic()-start, 6)))
+        return PAUSED if done['status'] == 'paused' else int(done['status'] == 'refused')
     if args.stage == 'shard-export':
         done = code.shard.export_shard(
             part, select, engine=args.engine, profile=args.profile, output=args.output,
@@ -193,7 +214,8 @@ def main(argv=None, *, launch=None):
     if args.stage == 'shard-import':
         done = code.shard.import_shard(
             part, select, engine=args.engine, profile=args.profile, result_dir=args.result,
-            seal=args.seal, verify_replay=True, limits=limits, launch=launch, say=progress)
+            seal=args.seal, verify_replay=True, limits=limits, launch=launch, say=progress,
+            branch_parallel=args.branch_parallel)
         emit(done)
         return PAUSED if done['status'] == 'paused' else 0
     if args.stage == 'shard-release':

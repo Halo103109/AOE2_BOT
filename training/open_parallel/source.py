@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from argparse import Namespace
 from collections import OrderedDict
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from copy import deepcopy
 from importlib import import_module
 from importlib.util import module_from_spec, spec_from_file_location
@@ -17,7 +18,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from . import cache, ledger
+from . import cache, ledger, safeio
 
 OWN = Path(__file__).resolve().parents[2]
 # Earlier producers whose unfinished diagnosis may be continued: revision -> digest of its training/loop.
@@ -105,6 +106,7 @@ class Source:
         self._read_cache = None
         self._session_stats = None
         self._watch_patched = set()
+        self._diagnosing = ContextVar('formal_diagnosis', default=None)
 
     def _mine(self, module):
         path = getattr(module, '__file__', None)
@@ -143,7 +145,7 @@ class Source:
             proof_mod.read = orig_proof_read
 
     def attach_session(self, session, *, read_cache=None, stats=None):
-        """Wire strictly in-process verified reuse into tool.Watch (never persistent disk cache, never gate.py).
+        """Wire the session and the scoped formal diagnosis into the producer's tool.Watch.
 
         Registration and data admission in gate.py remain untouched and always read original files directly.
         """
@@ -158,6 +160,7 @@ class Source:
         if watch_cls in self._watch_patched:
             return
         self._watch_patched.add(watch_cls)
+        orig_verdict = watch_cls.verdict
         orig_rows = watch_cls.rows
         orig_read = watch_cls._read
         src = self
@@ -261,6 +264,10 @@ class Source:
             return hit, inputs
 
         def rows(watch):
+            # During diagnosis, the original Watch methods use the gate's exact
+            # inventory. The session fast path would reopen paths outside it.
+            if src._diagnosing.get() is not None:
+                return orig_rows(watch)
             kept_inputs = getattr(watch, '_op_kept_inputs', None)
             if kept_inputs is None:
                 kept_inputs = {}
@@ -349,6 +356,8 @@ class Source:
             return [deepcopy(watch.kept[i]) for i in range(1, len(watch.jobs)+1)]
 
         def read_one(watch, i, job):
+            if src._diagnosing.get() is not None:
+                return orig_read(watch, i, job)
             session = src._session
             if session is None:
                 return orig_read(watch, i, job)
@@ -382,13 +391,18 @@ class Source:
                                          job['split'], folder.name, inputs, row)
             return row
 
+        def verdict(watch):
+            audit = src._diagnosing.get()
+            return orig_verdict(watch) if audit is None else audit.verdict(watch, orig_verdict)
+
+        watch_cls.verdict = verdict
         watch_cls.rows = rows
         watch_cls._read = read_one
 
 
 def pilot_plan(source, path):
     """A plan without a sheet. A cell has rules about its turn and its end, which a plan file would hide."""
-    plan, sheets, digest = json.loads(Path(path).read_bytes()), source.sheets, source.digest
+    plan, sheets, digest = json.loads(safeio.read(path)), source.sheets, source.digest
     require(plan.get('purpose') == 'reference-pilot', 'a plan file must be a pilot, name a formal study by its sheet')
     for known in sorted(sheets.FOLDER.glob('open-study-*.json')):
         s = sheets.load(known)
@@ -402,91 +416,121 @@ class Part:
 
     engine=None gives a view for reports. It can neither play nor check a worker's files.
     """
+    history = None
+
     def __init__(self, source, base, *, sheet=None, part=None, plan=None, engine=None, profile=None,
                  session=None, read_cache=None, for_worker=False, read_only=False):
-        self.source, self.base, self.name = source, Path(base), part
+        from .initialization import Inputs
+        self.source, self.base, self.name = source, Path(base).absolute(), part
+        self._inputs = inputs = Inputs(source)
         self._read_only = bool(read_only)
         self.session = session if session is not None else cache.SessionCache()
         self._read_cache = read_cache if read_cache is not None else cache.ReadCache()
         self.source.attach_session(self.session, read_cache=self._read_cache)
         tool, sheets = source.tool, source.sheets
-        self.watch = None
+        self.watch = self.run = self._pool = None
         if plan is not None:
-            self.sheet, wanted = None, pilot_plan(source, plan)
-            self.home = tool._home(self.base, wanted)
+            with inputs.sheets():
+                self.sheet, wanted = None, pilot_plan(source, inputs.pin(plan))
         else:
-            self.path = Path(sheet or sheets.DEFAULT).resolve()
-            require(sheets.FOLDER in self.path.parents, 'only a committed sheet may be used')
-            self.sheet = sheets.load(self.path)
+            self.path = Path(sheet or sheets.DEFAULT).absolute()
+            self.sheet = inputs.sheet(self.path)
             if part == tool.FORMAL:
-                wanted, self.home = tool._formal(self.sheet, self.base, self.step())
+                from .history import History
+                self.history = History(self)
+                decision = self.step()
+                with self.history.gate_reads():
+                    wanted, self.home = tool._formal(self.sheet, self.base, decision)
             else:
                 wanted = sheets.cell(self.sheet, part)
+        if self.history is None:
+            own = not read_only and engine is not None and self.sheet is not None and hasattr(tool, '_own')
+            names = [c['name'] for c in self.sheet['matrix']['cells']] if own else [wanted['name']]
+            with inputs.cells(self.base, names, orders=own):
                 self.home = tool._home(self.base, wanted)
-        if not self._read_only and engine is not None and self.sheet is not None and part != tool.FORMAL and hasattr(tool, '_own'):
-            tool._own(self.sheet, self.base)
+                if own:
+                    tool._own(self.sheet, self.base)
         require(self.home is not None, 'freeze this part first')
-        self.run = None
-        self._pool = None
+        for rel in COPIES:
+            inputs.pin(self.home/rel)
         frozen_override = None
-        if engine is None:
-            pass
-        elif self.sheet is None:
-            self.run = source.pilot.reference.prepare(self.home, 'train', plan=wanted, engine=engine, profile=profile)
-        elif self._read_only and part != tool.FORMAL and source.proofs is not None:
-            frozen_disk = source.archive.read(self.home/'protocol.json.gz')
-            order_disk = source.archive.read(self.home/'pilot/order.json.gz')
-            who = source.proofs.producer(frozen_disk, order_disk)
-            if who == 'current':
-                self.run = source.pilot.reference.prepare(
-                    self.home, 'train', plan=wanted, engine=engine, profile=profile, progress=tool.emit)
-            else:
-                require(who in EARLIER, f'{part} was frozen by an unregistered producer: {who}')
-                source.pilot.reference.use_engine(engine)
-                study = source.pilot.reference.build(wanted, profile)
-                live_code = source.pool.build_id()
-                require(order_disk['code']['loop'] == EARLIER[who]
-                        and order_disk['code']['sim'] == live_code['sim']
-                        and order_disk['code']['siege'] == live_code['siege'],
-                        f'{part} earlier producer code mismatch')
-                for k in ('plan', 'openings', 'entries', 'reward', 'incumbent', 'sensors', 'profile', 'rules', 'book'):
-                    require(source.digest(frozen_disk[k]) == source.digest(study.frozen[k]),
-                            f'earlier diagnostic cell {part} differs in {k}')
-                pool = study.pool()
-                pool.engine = frozen_disk['engine']
-                pool.identity = source.digest(dict(entries=pool.entries, engine=pool.engine, receipts={}))
-                expected_ref = source.digest(dict(
-                    engine=pool.engine, cases=wanted['cases'], authority=wanted['settings'],
-                    subject=pool.policy_id(wanted['teach']),
-                    opponents=[pool.policy_id(k) for k in wanted['known']],
-                    seats={n: pool.policy_id(n) for n in study.fixed_partners()},
-                    profile=study.profile,
-                ))
-                require(frozen_disk['engine'] == source.digest(order_disk['code'])
-                        and frozen_disk['pool'] == pool.identity
-                        and frozen_disk['reference'] == expected_ref
-                        and self.home.name == f'{wanted["name"]}-{source.digest(frozen_disk)[:16]}',
-                        f'earlier diagnostic cell {part} has mismatched frozen identity')
-                frozen_id = source.digest(frozen_disk)
-                for seed in (s for group in frozen_disk['openings'].values() for s in group):
-                    sp = source.splits.partition(source.games.family(seed), wanted['salt'])
-                    rec = dict(seed=seed, split=sp, test_owner=frozen_id if sp == 'test' else None)
-                    source.archive.read(self.base/'openings'/f'{seed}.json.gz', source.digest(rec))
-                self._pool = pool
-                self.run = tool.Experiment(study, self.base)
-                frozen_override = frozen_disk
-        else:
-            if part == tool.FORMAL:
-                tool.registered(self.sheet, self.home)
-            self.run = source.pilot.reference.prepare(
-                self.home, 'train', plan=wanted, engine=engine, profile=profile, progress=tool.emit)
-        if not for_worker and self.sheet is not None and part != tool.FORMAL:
-            self.watch = tool.Watch(self.sheet, part, self.home)
+        if engine is not None:
+            with inputs.reference(profile, home=self.home, plan=wanted) as read:
+                if self.history is not None:
+                    with self.history.gate_reads():
+                        tool.registered(self.sheet, self.home)
+                elif read_only and self.sheet is not None and source.proofs is not None:
+                    frozen_override = self._earlier_cell(wanted, engine, profile, read)
+                if self.run is None:
+                    self.run = source.pilot.reference.prepare(
+                        self.home, 'train', plan=wanted, engine=engine, profile=profile,
+                        progress=tool.emit if self.sheet is not None else None)
+        if not for_worker and self.sheet is not None and self.history is None:
+            self.refresh_watch()
         if frozen_override is not None:
             self.frozen = frozen_override
+        elif self.run is not None:
+            self.frozen = self.run.study.frozen
         else:
-            self.frozen = self.run.study.frozen if self.run is not None else source.archive.read(self.home/'protocol.json.gz')
-        self.order = source.archive.read(self.home/'pilot/order.json.gz')
+            self.frozen = inputs.archive(self.home/'protocol.json.gz')
+        self.order = inputs.archive(self.home/'pilot/order.json.gz')
+        self._index_jobs()
+        require(source.digest(self.frozen['plan']) == source.digest(wanted)
+                and self.home.name == wanted['name']+'-'+self._binding['study'][:16]
+                and self.frozen['engine'] == source.digest(self.order['code'])
+                and self.order == dict(source.pilot._order(self.frozen, self.jobs), code=self.order['code']),
+                'unexpected frozen study or order')
+        inputs.check()
+
+    def refresh_watch(self):
+        with self._inputs.cells(self.base, [self.name]):
+            self.watch = self.source.tool.Watch(self.sheet, self.name, self.home)
+
+    def _earlier_cell(self, wanted, engine, profile, read):
+        """Inspect a registered older cell with today's producer, without changing its identity."""
+        source, tool, part = self.source, self.source.tool, self.name
+        frozen_disk, order_disk = (self._inputs.archive(self.home/name) for name in COPIES)
+        who = source.proofs.producer(frozen_disk, order_disk)
+        if who == 'current':
+            return None
+        require(who in EARLIER, f'{part} was frozen by an unregistered producer: {who}')
+        source.pilot.reference.use_engine(engine)
+        study = source.pilot.reference.build(wanted, profile)
+        live_code = source.pool.build_id()
+        require(order_disk['code']['loop'] == EARLIER[who]
+                and order_disk['code']['sim'] == live_code['sim']
+                and order_disk['code']['siege'] == live_code['siege'],
+                f'{part} earlier producer code mismatch')
+        for k in ('plan', 'openings', 'entries', 'reward', 'incumbent', 'sensors', 'profile', 'rules', 'book'):
+            require(source.digest(frozen_disk[k]) == source.digest(study.frozen[k]),
+                    f'earlier diagnostic cell {part} differs in {k}')
+        pool = study.pool()
+        pool.engine = frozen_disk['engine']
+        pool.identity = source.digest(dict(entries=pool.entries, engine=pool.engine, receipts={}))
+        expected_ref = source.digest(dict(
+            engine=pool.engine, cases=wanted['cases'], authority=wanted['settings'],
+            subject=pool.policy_id(wanted['teach']),
+            opponents=[pool.policy_id(k) for k in wanted['known']],
+            seats={n: pool.policy_id(n) for n in study.fixed_partners()},
+            profile=study.profile,
+        ))
+        require(frozen_disk['engine'] == source.digest(order_disk['code'])
+                and frozen_disk['pool'] == pool.identity
+                and frozen_disk['reference'] == expected_ref
+                and self.home.name == f'{wanted["name"]}-{source.digest(frozen_disk)[:16]}',
+                f'earlier diagnostic cell {part} has mismatched frozen identity')
+        frozen_id = source.digest(frozen_disk)
+        for seed in (s for group in frozen_disk['openings'].values() for s in group):
+            sp = source.splits.partition(source.games.family(seed), wanted['salt'])
+            rec = dict(seed=seed, split=sp, test_owner=frozen_id if sp == 'test' else None)
+            read(self.base/'openings'/f'{seed}.json.gz', source.digest(rec))
+        self._pool = pool
+        self.run = tool.Experiment(study, self.base)
+        return frozen_disk
+
+    def _index_jobs(self):
+        """Index the frozen schedule, also used by the isolated remote shard view."""
+        source = self.source
         self.jobs = source.pilot._jobs(self.frozen)
         self.keys = [source.digest(j) for j in self.jobs]
         require(self.order['jobs'] == self.keys, 'frozen for other games')
@@ -514,7 +558,10 @@ class Part:
 
     def step(self):
         tool = self.source.tool
-        return (getattr(tool, 'decided', None) or tool._step)(self.sheet, self.base)
+        decide = getattr(tool, 'decided', None) or tool._step
+        from .history import Diagnosis
+        audit = self.history or Diagnosis(self)
+        return audit.step(lambda: decide(self.sheet, self.base))
 
     def allow(self):
         """The rules of the sheet still ask for games of this part."""
@@ -526,10 +573,13 @@ class Part:
     def others(self):
         """The other cells of the sheet that hold recorded games. The rules read all of them to name the next cell."""
         names = [c['name'] for c in self.sheet['matrix']['cells']] if self.sheet is not None else []
-        homes = {n: self.source.tool._home(self.base, self.source.sheets.cell(self.sheet, n))
-                 for n in names if n != self.name}
-        return [self.cell(n) for n, home in homes.items()
-                if home is not None and any((home/'reference').glob('*/games/*/summary.json.gz'))]
+        names = [n for n in names if n != self.name]
+        if not names:
+            return []
+        with self.history.gate_reads() if self.history else self._inputs.cells(self.base, names):
+            homes = {n: self.source.tool._home(self.base, self.source.sheets.cell(self.sheet, n)) for n in names}
+        return [self.cell(n) for n, home in homes.items() if home is not None
+                and any(any((home/'reference'/sp).glob('games/*/summary.json.gz')) for sp in SPLITS)]
 
     def cell(self, name, **options):
         """Another cell of this sheet, for reading only. With engine and profile its games can be inspected."""
@@ -606,6 +656,10 @@ class Part:
 
     def claim(self):
         """What the producer asks before every game: the frozen order, its code and the right to play."""
+        with self._inputs.sheets(), self.history.gate_reads() if self.history else nullcontext():
+            return self._claim()
+
+    def _claim(self):
         require(not self._read_only, 'a read-only part may not be claimed for writing')
         pilot = self.source.pilot
         order_path = self.home/'pilot/order.json.gz'
@@ -742,25 +796,40 @@ class Part:
 
     def progress(self):
         """Exact equivalent of pilot.progress(self.home, self.frozen) without O(N^2) schedule re-parsing."""
+        if self.history is not None and self.source.proofs is not None:
+            with self.history.report() as lookup:
+                return self._progress(lookup)
+        return self._progress(None)
+
+    def _progress(self, lookup):
         out = {}
         natural = self.source.protocol.NATURAL
         proofs_mod = self.source.proofs
-        order = self.order if proofs_mod is None else self.source.archive.read(self.home/'pilot/order.json.gz')
+        order = self.order if proofs_mod is None else self._inputs.archive(
+            self.home/'pilot/order.json.gz', self.source.digest(self.order))
         for split in SPLITS:
             positions = self._split_positions[split]
-            states = [self._state_of(i)[:2] for i in positions]
-            played = [(i, s) for i, (s, _) in zip(positions, states) if s is not None]
+            states = [self._state_of(i) for i in positions]
+            played = [(i, s) for i, (s, _, _) in zip(positions, states) if s is not None]
             if proofs_mod is not None:
-                counts = {folder: sum(proofs_mod.problem(self.home, self.frozen, order, s['job'], s, role) is None
-                                      for _, s in played)
-                          for role, folder in proofs_mod.FOLDERS.items()}
+                counts = dict.fromkeys(proofs_mod.FOLDERS.values(), 0)
+                for i, (summary, _, path) in zip(positions, states):
+                    if summary is None:
+                        continue
+                    verified = lookup(i, path) if lookup else None
+                    for role, folder in proofs_mod.FOLDERS.items():
+                        if verified is not None:
+                            counts[folder] += folder in verified
+                        else:
+                            counts[folder] += proofs_mod.problem(
+                                self.home, self.frozen, order, summary['job'], summary, role) is None
             else:
                 counts = {folder: sum((self.home/'pilot'/folder/f'{self.keys[i-1]}.json.gz').is_file()
                                       for i, _ in played)
                           for folder in ('replayed', 'replayed-forks')}
             out[split] = dict(
                 scheduled=len(positions), played=len(played),
-                failed=sum(s is None and bool(f) for s, f in states),
+                failed=sum(s is None and bool(f) for s, f, _ in states),
                 unresolved=sum(s['ending'] not in natural for _, s in played),
                 finished=(self.home/'reference'/split/'counts.json.gz').is_file(),
                 **counts,

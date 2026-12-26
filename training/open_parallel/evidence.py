@@ -19,7 +19,9 @@ DAMAGE = (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error)
 class Evidence:
     """The notes of all desks of this data root, compared with the files. Only reads."""
     def __init__(self, part):
-        self.part, self.known = part, ledger.checked(part.base, CHECK)
+        audit = getattr(part, 'history', None)
+        studies = [part.home.name, *audit.cell_names] if audit is not None else None
+        self.part, self.known = part, ledger.checked(part.base, CHECK, studies)
         self.hashed, self.used = {}, {}
 
     def _describe(self, path):
@@ -79,6 +81,8 @@ class Evidence:
 
         Always hashes real bytes on disk (never relying on stat/mtime/ctime stamps).
         """
+        history = getattr(self.part, 'history', None)
+        fresh = history.unchanged() if history and history.active else {}
         if not self.used:
             return []
         paths = []
@@ -87,10 +91,10 @@ class Evidence:
                 p = folder/n
                 if p.is_file():
                     paths.append(p)
-        fresh = {}
+        paths = [p for p in paths if p not in fresh]
         if paths:
             try:
-                fresh = cache.describe_many(paths)
+                fresh.update(cache.describe_many(paths))
             except OSError:
                 for p in dict.fromkeys(paths):
                     try:
@@ -132,12 +136,23 @@ class Evidence:
                     to_hash.append(part.home/'reference'/part.jobs[i-1]['split']/source.SCHEDULE)
         if to_hash:
             self.prefetch(to_hash)
-        return broken, [i for i, folder in recorded.items() if i not in broken_set
-                        and not (self.holds(part, i, folder) and self._proof(part, i))]
+
+        def missing(lookup=None):
+            return [i for i, folder in recorded.items() if i not in broken_set
+                    and not (self.holds(part, i, folder)
+                             and ((lookup and lookup(i, folder) is not None) or self._proof(part, i)))]
+
+        if part is self.part and getattr(part, 'history', None) is not None and part.source.proofs is None:
+            with part.history.report() as lookup:
+                return broken, missing(lookup)
+        return broken, missing()
 
     def _proof(self, part, position):
         """The first producer takes any file that names the summary for a fork proof, later ones compare it whole."""
         try:
+            history = getattr(self.part, 'history', None)
+            if history is not None and part is not self.part and part.source.proofs is None:
+                history.prime_legacy(part, position, part._state_of(position)[2])
             part.trusted(position, describe=self._describe)
         except DAMAGE:
             return False
