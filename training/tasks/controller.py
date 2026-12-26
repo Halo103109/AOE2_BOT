@@ -1402,8 +1402,6 @@ class SeatTaskDecisionController:
 
         # Layer 4: record exact TaskStateMachine transitions
         step_transitions = [self._record_step_transition(tr, eval_adapter) for tr in mres.transitions]
-        if step_acceptances or step_transitions:
-            self._ledger.withdraw_unsupported_effects()
 
         return TaskStepReport(
             frame=frame,

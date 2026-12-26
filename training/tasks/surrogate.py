@@ -55,7 +55,6 @@ from .evidence import (
     ObservedEffectRecord,
     StateTransitionEvidence,
     SuggestionRecord,
-    attribute_execution,
     request_effect_visible,
     units_visibly_holding,
 )
@@ -526,15 +525,12 @@ def compare_same_parent_candidates(
         # Attribute only what Layers 2-4 prove for this exact request, plus a seat-visible effect.
         proof = ctrl.ledger.prove_execution(parent_moment.moment_id)
         effect_observed = _request_effect_observed(ctrl, proof, unit_ids, later_frames)
-        attr, sug_exec, unexec = attribute_execution(
-            proof,
+        attr, sug_exec, unexec = ctrl.ledger.attribute_effect(
+            parent_moment.moment_id,
             effect_observed=effect_observed,
             clock_fault=clock_fault_seen,
             control_lost=control_lost,
         )
-        if arm_sug.fallback_triggered and not (clock_fault_seen or control_lost):
-            # The scorer's own choice was refused; what ran is the base fallback, not a suggestion.
-            attr, sug_exec, unexec = CausalAttributionStatus.BLOCKED_BEFORE_DISPATCH, False, True
 
         payment_occurred = any(
             child.world.counts.get(k, 0) > pre_counts.get(k, 0)
@@ -680,6 +676,10 @@ def verify_same_parent_comparison(report: SameParentComparisonReport) -> None:
                 and set(arm.execution_proof.transition_record_ids) <= set(trns),
                 "arm claims execution without its own verified receipts and transitions",
             )
+        if cb.unexecuted_proposal:
+            require(arm.execution_proof.moment_id == pm.moment_id
+                    and (arm.execution_proof.never_executed or arm.suggestion.fallback_triggered),
+                    "arm claims non-execution without evidence for every unit")
         if not arm.execute_on_host:
             require(cb.suggested_plan_executed is False, "unexecuted arm falsely marked as executed")
             require(

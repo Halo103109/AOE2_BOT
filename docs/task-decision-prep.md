@@ -27,8 +27,8 @@
 
 - 包版本：`aoe2.training.tasks.v1`
 - 决策时刻：`aoe2.training.tasks.moment.v2`（`OBSERVATION_SCHEMA_ID`：54 维有界本席可见特征；`CANDIDATE_SCHEMA_ID`：22 维有界候选特征；`CANDIDATE_CATALOG_ID`：13 槽稳定候选目录）
-- 证据账本：`aoe2.training.tasks.evidence.v5`
-- 控制器快照：`aoe2.training.tasks.controller.v5`
+- 证据账本：`aoe2.training.tasks.evidence.v6`
+- 控制器快照：`aoe2.training.tasks.controller.v6`
 - 公开短替身：`aoe2.training.tasks.surrogate.v2`
 
 #167 返修改变了身份摘要、回执字段和快照键，因此后四项由 `v1` 升为 `v2`。`v1` 快照会被拒绝，不做静默迁移；`v1` 从未接入 Runner，也没有正式数据。
@@ -148,7 +148,7 @@ T0 状态机未改动，仍是回执的唯一权威。T0 提出命令时就视�
 | 都未答复 | 在途，全部待确认 | `pending`（`awaiting_host_receipt`） |
 | 部分接单，其余未答复 | 仍在途，只剩未答复的单位待确认；已接单的保留 | `pending`（`partial_batch_pending`） |
 | 全部接单 | 执行一次，命令结束 | `proven` |
-| 有拒单、取消或未知，没有单位接单 | 失控或失效，收回租约，其后的答复不再推进命令 | `rejected`、`cancelled` 或 `unknown` |
+| 有拒单、取消或未知，没有单位接单 | 失控或失效，收回租约，其后的答复不再推进命令 | `rejected`、`cancelled` 或 `unknown`。前两者只表示整条命令没有完整执行，是否“从未执行”见下节 |
 | 有拒单、取消或未知，也有单位接单 | 同上 | `unproven`（`partial_batch_*`），绝不写成“未执行” |
 | 回执超时、释放或撤权时仍有单位未答复 | 失控或释放，不执行 | 不会是 `proven` |
 
@@ -159,6 +159,7 @@ T0 状态机未改动，仍是回执的唯一权威。T0 提出命令时就视�
 | 提交前回执的最晚日期、作废日期 | 换编号重报仍被扣下 |
 | 曾有矛盾，以及相关回执编号 | 命令不可证；这些编号重放仍不进入 T0 |
 | 宿主报告已接单的单位 | 其他单位后来拒单时，不会写成“从未执行”。租约收回后才报告的接单也算 |
+| 拒单不可信的单位（`contested_units`） | 宿主说过该单位已接单或结果未知，或其拒单编号后来被重用。该单位不能再算“已证实未执行” |
 | 宿主自行关闭租约的原因 | 之后的释放不算对撤权指令的答复 |
 | 已记录为从未提交 | 之后不能再登记提交 |
 
@@ -166,6 +167,34 @@ T0 状态机未改动，仍是回执的唯一权威。T0 提出命令时就视�
 - 占用有上限。每条请求最多记 256 个作废日期，超出后，从被挤掉的最早日期起全部视为作废；最多记 256 个矛盾编号，记满后该命令不再接受任何回执。两者都偏向扣下。
 - 回执本身照常淘汰。已接单单位的回执若在命令结束前被淘汰，T0 仍正常推进，证明因依据不全停在 `pending`。
 - 快照恢复时，仍在账本内的回执所说的事实必须都在请求上；没有发生过淘汰时，请求上也不能有多余的事实。
+
+### “从未执行”与“已执行”用同一把尺（#180）
+
+T0 收到一个单位的拒单就结束整条命令，这是控制上的保守处理，不能说明其他单位有没有执行。执行证据因此分三种情况，只看 `ExecutionProof` 的两个性质，不看结论名称：
+
+| 情况 | 判断 | 第 5 层 | 可作训练标签 |
+|---|---|---|---|
+| 全部单位证实执行 | `proven` | 见到效果为 `executed_and_observed`（`suggested_plan_executed=True`），否则为 `accepted_effect_unobserved` | 见到效果时可作正例 |
+| 全部单位证实从未执行 | `never_executed` | `rejected_by_host`、`not_executed_on_host` 或 `blocked_before_dispatch`，`unexecuted_proposal=True` | 可作负例 |
+| 其他：部分答复、沉默、未知、矛盾、依据已淘汰 | 两者都为 `False` | `unknown_host_outcome` 或 `pending_host_outcome`，两个布尔值都为 `False` | 不可用 |
+
+`never_executed` 只有以下依据：
+
+- 请求从未提交，或在派发前已被拦下。
+- 命令的每个单位都有可信拒单或取消，或有一条不带单位、针对整条命令的拒单或取消。来源、对局、租约代际、序号、动作、单位、动词须全部吻合，日期须能确定晚于提交。首个拒单之后，T0 会因命令已结算而拒绝其余单位的拒单，这些拒单仍算宿主对该单位的明确答复。
+
+`rejected`、`cancelled` 若还有单位说不清，`ExecutionProof.undetermined_units` 会列出这些单位，第 5 层记为 `unknown_host_outcome`。宿主只要说过某单位已接单或结果未知，不论 T0 如何裁定，该单位都算说不清，之后再拒单也不恢复。日期不晚于已知提交前回执的说法除外，它可能只是重报旧事。
+
+**已写入的第 5 层归因随证据重新核验，正负两个方向规则相同。** 第 1 至 4 层每次变化（建议、请求、登记提交、回执、转移，以及它们的淘汰）后，账本都用 `attribute_effect()` 重算：
+
+- 迟到的接单、矛盾、编号重用，或依据被淘汰，都会撤回原来的“已执行”或“从未执行”。以前仅被淘汰时保留“已执行”，现在也撤回。
+- “未提交”的请求后来真的提交了，“从未执行”随即撤回。
+- 原先说不清、后来每个单位都明确拒单的，改记为“从未执行”。
+- 证明成立之前看到的效果不归功于该命令，只记 `accepted_effect_unobserved`。
+- 控制权丢失或时钟故障的记录保留原状态名，`unexecuted_proposal` 同样重新核验。
+- 位移、血量、`effect_observed`、时间和身份等观察事实一律不改。
+
+写入和恢复用同一检查：没有依据的“已执行”或“从未执行”不能加入账本，快照中含有这种归因即拒绝恢复。训练只应读取当前账本中的归因，不要另存旧标签。
 
 ### 进展只看本席可见效果
 
@@ -230,7 +259,7 @@ T0 的停滞计时、到期和恢复规则不变。看不到可衡量的效果�
 # 1. 纯标准库单测（零 sim 依赖）
 python3 -m unittest tests.test_training_tasks tests.test_training_tasks_contract \
   tests.test_training_tasks_receipts tests.test_training_tasks_batches \
-  tests.test_training_tasks_settlement
+  tests.test_training_tasks_settlement tests.test_training_tasks_attribution
 
 # 2. 公开模拟器测试与 CLI（子模块已初始化时）
 python3 -m unittest tests.test_training_tasks_surrogate
@@ -262,8 +291,11 @@ PYTHONPATH="$TMPDIR/simpath" python3 -m unittest tests.test_training_tasks_surro
   - 见过提交前回执的命令，提交当拍的真回执也会被扣下。宿主若不在后续拍给出新回执，任务按 T0 超时规则失控，不会误记为成功。
   - 命令生成之前收到的回执若已被账本淘汰（默认保留 2048 条），生成时就看不到它。恢复到收到该回执之前的旧快照也一样。
   - 请求记录本身也按先进先出淘汰。命令仍在途而请求已被淘汰时，它的回执一律扣下（`no_unique_matching_request`），任务按 T0 超时规则失控。
-  - 多单位命令只收到一个单位的拒单或取消、其余单位始终没有答复时，沿用 T0 的整条结算，报告 `rejected` 或 `cancelled`。未答复的单位是否执行过，本模块无从得知。
+  - 多单位命令只收到一个单位的拒单或取消、其余单位始终没有答复时，结论仍是 `rejected` 或 `cancelled`，但不算“从未执行”，也不产生正负标签。
+  - 宿主明确拒单、单位却显示正在执行同一命令时，“从未执行”与 `effect_observed=True` 会同时出现。单位可能本来就在做同一件事，本模块不推测原因，两项事实都保留。
+  - 命令已由 T0 确认执行后才到的拒单由 T0 拒绝，不撤回“已执行”。
+  - 账本写满后，较早的正负标签会随依据淘汰而撤回。需要长期保留时应调大 `max_ledger_entries`。
   - 同一批内的到达顺序不作为先后证据。宿主若在同一拍既接单又撤权，按先接单、后撤权处理。
   - 未提交命令的租约若收到序号不符的接单或释放/撤权回执，仍按 T0 原规则失控或释放，不会进入 `executing`，也不产生证明。
   - 编号去重受 `max_seen_receipt_ids` 约束。超出窗口的重用可能再次进入 T0，但只要重用发生时先前的记录仍在账本内，双方都不能 `proven`，之后记录被淘汰也一样。
-- **未初始化子模块时的优雅跳过**：若工作树未初始化 `sim/` 且未设置 `PYTHONPATH`，`tests/test_training_tasks_surrogate.py` 会按仓内约定跳过，纯标准库的 `tests/test_training_tasks.py`、`tests/test_training_tasks_contract.py`、`tests/test_training_tasks_receipts.py`、`tests/test_training_tasks_batches.py` 与 `tests/test_training_tasks_settlement.py` 始终完整执行。跳过不算通过。
+- **未初始化子模块时的优雅跳过**：若工作树未初始化 `sim/` 且未设置 `PYTHONPATH`，`tests/test_training_tasks_surrogate.py` 会按仓内约定跳过，纯标准库的 `tests/test_training_tasks.py`、`tests/test_training_tasks_contract.py`、`tests/test_training_tasks_receipts.py`、`tests/test_training_tasks_batches.py`、`tests/test_training_tasks_settlement.py` 与 `tests/test_training_tasks_attribution.py` 始终完整执行。跳过不算通过。

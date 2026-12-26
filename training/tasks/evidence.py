@@ -83,6 +83,11 @@ EARLY_RECEIPT_REASONS = frozenset((
 ))
 # T0 refuses these acceptances only because the lease is no longer open: the host still did it.
 CLOSED_LEASE_REASONS = frozenset(("accepted_for_non_active_lease", "stale_closed_lease"))
+# T0 refuses these refusals only because the command, or its lease, was settled before they came.
+SETTLED_REFUSAL_REASONS = frozenset((
+    "stale_or_unexpected_rejected_seq", "stale_or_unexpected_cancelled_seq",
+    "duplicate_or_unexpected_cancelled_unit", "stale_closed_lease",
+))
 VALID_TRANSITION_ATTRIBUTIONS = frozenset(("decision", "confirmed_command", "unattributed"))
 # Exact false dates kept per request. Beyond that every date from the first dropped one is void.
 MAX_FALSE_DATES = 256
@@ -241,6 +246,9 @@ class ActionRequestRecord:
     receipts_conflict: bool = False             # a claim about it, or an id it rests on, is in conflict
     conflicting_ids: tuple[str, ...] = ()       # ids of such claims, none of which may count later
     accepted_units: tuple[int, ...] = ()        # units the host reported as having taken this order
+    # Units whose refusal cannot be relied on: a claim dated since the submission says the order was
+    # taken or its fate is unknown, or the refusal's own receipt id turned out to be in conflict.
+    contested_units: tuple[int, ...] = ()
     host_closure: str | None = None             # the host closed the lease by itself, for this reason
     declared_unsent: bool = False               # recorded as never submitted; it cannot be sent later
 
@@ -279,7 +287,7 @@ class ActionRequestRecord:
                     and bool(self.early_receipt_record_id.strip())
                     and self.lease_id is not None and self.lease_grant_seq is not None,
                     "invalid early receipt")
-        for name in ("false_dates", "accepted_units"):
+        for name in ("false_dates", "accepted_units", "contested_units"):
             values = tuple(getattr(self, name))
             require(all(is_int(v) and v >= 0 for v in values)
                     and all(a < b for a, b in zip(values, values[1:])), f"invalid {name}")
@@ -291,7 +299,8 @@ class ActionRequestRecord:
         require(self.false_dates_from is None or (
             is_int(self.false_dates_from) and len(self.false_dates) == MAX_FALSE_DATES
             and self.false_dates_from > self.false_dates[-1]), "invalid false_dates_from")
-        require(set(self.accepted_units) <= {o.unit_id for o in orders}, "invalid accepted_units")
+        require(set(self.contested_units) <= {o.unit_id for o in orders}, "invalid contested_units")
+        require(set(self.accepted_units) <= set(self.contested_units), "invalid accepted_units")
         ids = tuple(self.conflicting_ids)
         require(len(ids) <= MAX_CONFLICTING_IDS and all(isinstance(i, str) and bool(i.strip()) for i in ids)
                 and all(a < b for a, b in zip(ids, ids[1:])) and (not ids or self.receipts_conflict),
@@ -369,6 +378,15 @@ class ActionRequestRecord:
     def bars_receipt_id(self, receipt_id: str) -> bool:
         return receipt_id in self.conflicting_ids or len(self.conflicting_ids) == MAX_CONFLICTING_IDS
 
+    def units_meant_by(self, claim: AcceptanceRecord) -> set[int]:
+        """The units of this command a claim about it speaks for; without a unit, all of them."""
+        return {o.unit_id for o in self.orders if claim.unit_id in (None, o.unit_id)}
+
+    def with_contested(self, units: set[int]) -> ActionRequestRecord:
+        if units <= set(self.contested_units):
+            return self
+        return replace(self, contested_units=tuple(sorted(units.union(self.contested_units))))
+
     def named_by(self, claim: HostReceipt | AcceptanceRecord, host_status: str) -> bool:
         """Whether a claim of this request's own match names exactly this request."""
         if (
@@ -408,6 +426,7 @@ class ActionRequestRecord:
             "receipts_conflict": self.receipts_conflict,
             "conflicting_ids": list(self.conflicting_ids),
             "accepted_units": list(self.accepted_units),
+            "contested_units": list(self.contested_units),
             "host_closure": self.host_closure,
             "declared_unsent": self.declared_unsent,
             "execution_stage": self.execution_stage,
@@ -447,6 +466,7 @@ class ActionRequestRecord:
             receipts_conflict=data["receipts_conflict"],
             conflicting_ids=tuple(data["conflicting_ids"]),
             accepted_units=tuple(data["accepted_units"]),
+            contested_units=tuple(data["contested_units"]),
             host_closure=data["host_closure"],
             declared_unsent=data["declared_unsent"],
             execution_stage=data["execution_stage"],
@@ -595,17 +615,42 @@ class AcceptanceRecord:
             and self.lease_grant_seq == req.lease_grant_seq and self.command_seq == req.command_seq
         )
 
-    def reports_acceptance_of(self, req: ActionRequestRecord) -> bool:
-        """Whether the host took this unit's order of ``req``, even if T0 had closed the lease."""
-        if self.host_status != "accepted" or not self.names_request(req):
+    def _reports(self, req: ActionRequestRecord, statuses: tuple[str, ...], settled: frozenset[str]) -> bool:
+        """A trusted claim of one of ``statuses`` that fits ``req`` exactly.
+
+        T0 either admitted it or turned it away for a ``settled`` reason, one that concerns only
+        T0's own bookkeeping and not what the host did.
+        """
+        if self.host_status not in statuses or not self.names_request(req):
             return False
         if self.authority_verdict == AuthorityVerdict.VERIFIED:
             return self.request_record_id == req.record_id
         return (
-            self.authority_verdict == AuthorityVerdict.REJECTED
-            and self.authority_reason in CLOSED_LEASE_REASONS
+            self.authority_verdict == AuthorityVerdict.REJECTED and self.authority_reason in settled
             and self.host_action_id in (None, req.action_id)
-            and any(o.unit_id == self.unit_id and self.order_verb in ("", o.verb) for o in req.orders)
+            and any(self.unit_id in (None, o.unit_id) and self.order_verb in ("", o.verb) for o in req.orders)
+        )
+
+    def reports_acceptance_of(self, req: ActionRequestRecord) -> bool:
+        """Whether the host took this unit's order of ``req``, even if T0 had closed the lease."""
+        return self.unit_id is not None and self._reports(req, ("accepted",), CLOSED_LEASE_REASONS)
+
+    def reports_refusal_of(self, req: ActionRequestRecord) -> bool:
+        """Whether the host refused ``req`` for this unit, or as a whole if no unit is given.
+
+        T0 settles a command on its first refusal and turns the other units' refusals away.
+        """
+        return self._reports(req, ("rejected", "cancelled"), SETTLED_REFUSAL_REASONS)
+
+    def contests_refusal_of(self, req: ActionRequestRecord) -> bool:
+        """Whether this claim, however T0 ruled on it, may mean that ``req`` did run after all.
+
+        One dated no later than a claim that preceded the submission may just repeat it.
+        """
+        return (
+            self.host_status in ("accepted", "unknown") and self.names_request(req)
+            and req.sent_by(self.tick)
+            and (req.early_receipt_tick is None or self.tick > req.early_receipt_tick)
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -790,6 +835,18 @@ class StateTransitionEvidence:
         )
 
 
+# Attributions that say the suggestion never ran, and those that say nothing either way about it.
+_NEVER_EXECUTED_ATTRIBUTIONS = frozenset((
+    CausalAttributionStatus.NOT_EXECUTED_ON_HOST,
+    CausalAttributionStatus.REJECTED_BY_HOST,
+    CausalAttributionStatus.BLOCKED_BEFORE_DISPATCH,
+))
+_INVALIDATED_ATTRIBUTIONS = frozenset((
+    CausalAttributionStatus.CONTROL_LOST_OR_INVALIDATED,
+    CausalAttributionStatus.CLOCK_FAULT_INVALIDATED,
+))
+
+
 @dataclass(frozen=True, slots=True)
 class CausalBoundary:
     """Explicit causal attribution and non-conflation guarantees for Layer 5 effects."""
@@ -830,7 +887,11 @@ class CausalBoundary:
                 "suggested_plan_executed must agree with EXECUTED_AND_OBSERVED")
         if executed:
             require(self.effect_observed, "EXECUTED_AND_OBSERVED requires an observed effect")
+        if self.attribution_status in _NEVER_EXECUTED_ATTRIBUTIONS:
+            require(self.unexecuted_proposal, f"{self.attribution_status.value} requires unexecuted_proposal")
         if self.unexecuted_proposal:
+            require(self.attribution_status in _NEVER_EXECUTED_ATTRIBUTIONS | _INVALIDATED_ATTRIBUTIONS,
+                    f"unexecuted_proposal contradicts {self.attribution_status.value}")
             require(not self.suggested_plan_executed,
                     "unexecuted_proposal cannot also claim suggested_plan_executed=True")
             require(self.attribution_status != CausalAttributionStatus.EXECUTED_AND_OBSERVED,
@@ -1030,7 +1091,11 @@ class ObservedEffectRecord:
 
 
 class ExecutionVerdict(str, Enum):
-    """What the evidence proves about one decision moment's own request."""
+    """What the evidence proves about one decision moment's own request.
+
+    ``REJECTED`` and ``CANCELLED`` describe the command as a whole: it was refused and did not run in
+    full. Whether no unit ran it is a separate question, see ``ExecutionProof.never_executed``.
+    """
     PROVEN = "proven"
     NO_NEW_ORDER = "no_new_order"
     STATE_ONLY = "state_only"
@@ -1043,8 +1108,8 @@ class ExecutionVerdict(str, Enum):
     UNPROVEN = "unproven"
 
 
-# Verdicts that positively establish the suggested command never took effect on the host.
-NEVER_EXECUTED_VERDICTS = frozenset((
+# Verdicts under which nothing ran, provided that the fate of every unit is known.
+_UNEXECUTED_VERDICTS = frozenset((
     ExecutionVerdict.BLOCKED,
     ExecutionVerdict.NOT_SUBMITTED,
     ExecutionVerdict.REJECTED,
@@ -1064,13 +1129,6 @@ _VERDICT_ATTRIBUTION = {
 }
 
 
-# Attributions that rest on a proven execution and fall with it.
-_PROOF_DEPENDENT_ATTRIBUTIONS = frozenset((
-    CausalAttributionStatus.EXECUTED_AND_OBSERVED,
-    CausalAttributionStatus.ACCEPTED_EFFECT_UNOBSERVED,
-))
-
-
 @dataclass(frozen=True, slots=True)
 class ExecutionProof:
     """Layer 2-4 chain for one moment. Says nothing about the Layer 5 battlefield effect."""
@@ -1080,10 +1138,17 @@ class ExecutionProof:
     request_record_id: str | None = None
     acceptance_record_ids: tuple[str, ...] = ()
     transition_record_ids: tuple[str, ...] = ()
+    # Units of a refused command that no uncontested refusal covers: they may have run it.
+    undetermined_units: tuple[int, ...] = ()
 
     @property
     def proven(self) -> bool:
         return self.verdict == ExecutionVerdict.PROVEN
+
+    @property
+    def never_executed(self) -> bool:
+        """Whether credible evidence says so for every unit; not being proven is not enough."""
+        return self.verdict in _UNEXECUTED_VERDICTS and not self.undetermined_units
 
 
 def request_effect_visible(
@@ -1121,7 +1186,7 @@ def attribute_execution(
     control_lost: bool = False,
 ) -> tuple[CausalAttributionStatus, bool, bool]:
     """Map a proof to ``(status, suggested_plan_executed, unexecuted_proposal)``."""
-    unexecuted = proof.verdict in NEVER_EXECUTED_VERDICTS
+    unexecuted = proof.never_executed
     if clock_fault:
         return CausalAttributionStatus.CLOCK_FAULT_INVALIDATED, False, unexecuted
     if control_lost:
@@ -1130,6 +1195,8 @@ def attribute_execution(
         if effect_observed:
             return CausalAttributionStatus.EXECUTED_AND_OBSERVED, True, False
         return CausalAttributionStatus.ACCEPTED_EFFECT_UNOBSERVED, False, False
+    if proof.verdict in _UNEXECUTED_VERDICTS and not unexecuted:
+        return CausalAttributionStatus.UNKNOWN_HOST_OUTCOME, False, False
     return _VERDICT_ATTRIBUTION[proof.verdict], False, unexecuted
 
 
@@ -1199,12 +1266,14 @@ class TaskEvidenceLedger:
     def add_suggestion(self, record: SuggestionRecord) -> None:
         require(isinstance(record, SuggestionRecord), "expected SuggestionRecord")
         self._append_bounded(self._suggestions, record)
+        self.withdraw_unsupported_effects()
 
     def add_action_request(self, record: ActionRequestRecord) -> ActionRequestRecord:
         """Store a request together with what claims logged before it existed say about it."""
         require(isinstance(record, ActionRequestRecord), "expected ActionRequestRecord")
         record = self._learn(record, (), self._acceptances)
         self._append_bounded(self._action_requests, record)
+        self.withdraw_unsupported_effects()
         return record
 
     @staticmethod
@@ -1223,6 +1292,8 @@ class TaskEvidenceLedger:
             if not claim.names_request(req):
                 continue
             req = req.with_claim_date(claim.tick, seen=claim.recorded_tick, source=claim.record_id)
+            if claim.contests_refusal_of(req):
+                req = req.with_contested(req.units_meant_by(claim))
             if (
                 claim.request_record_id == req.record_id and claim.reason in HOST_CLOSURE_REASONS
                 and req.request_kind in DIRECTIVE_REQUEST_KINDS and req.host_closure is None
@@ -1285,6 +1356,7 @@ class TaskEvidenceLedger:
                     execution_stage=execution_stage,
                 )
                 self._action_requests[idx] = updated
+                self.withdraw_unsupported_effects()
                 return updated
         raise ValueError(f"unknown request record: {record_id!r}")
 
@@ -1324,7 +1396,7 @@ class TaskEvidenceLedger:
         """
         reqs = [r for r in self._action_requests if r.moment_id == moment_id]
 
-        def _proof(verdict: ExecutionVerdict, reason: str, accs=(), trns=()) -> ExecutionProof:
+        def _proof(verdict: ExecutionVerdict, reason: str, accs=(), trns=(), open_units=()) -> ExecutionProof:
             return ExecutionProof(
                 moment_id=moment_id,
                 verdict=verdict,
@@ -1332,6 +1404,7 @@ class TaskEvidenceLedger:
                 request_record_id=reqs[0].record_id if len(reqs) == 1 else None,
                 acceptance_record_ids=tuple(a.record_id for a in accs),
                 transition_record_ids=tuple(t.record_id for t in trns),
+                undetermined_units=tuple(sorted(open_units)),
             )
 
         if len(reqs) != 1:
@@ -1355,6 +1428,17 @@ class TaskEvidenceLedger:
         ]
         void = self.void_receipt_ids(match_id=req.match_id, match_generation=req.match_generation)
         bound = [a for a in claims if a.request_record_id == req.record_id]
+        if req.request_kind == "order_proposal" and not req.receipts_conflict:
+            # Settled whatever T0 made of each claim: a doubtful one is neither needed nor in the way.
+            refusals = [
+                a for a in claims
+                if a.reports_refusal_of(req) and a.receipt_id not in void and req.answerable_at(a.tick)
+            ]
+            refused = set().union(*(req.units_meant_by(a) for a in refusals)) - set(req.contested_units)
+            open_units = {o.unit_id for o in req.orders} - refused
+            if not open_units:
+                told = next((a for a in refusals if a.host_status == "rejected"), refusals[0])
+                return _proof(ExecutionVerdict(told.host_status), told.reason or told.host_status, refusals)
         voided = sorted(void[a.receipt_id] for a in bound if a.receipt_id in void)
         if voided:
             return _proof(ExecutionVerdict.UNPROVEN, voided[0], bound)
@@ -1366,14 +1450,14 @@ class TaskEvidenceLedger:
             key=lambda t: t.transition_seq,
         )
         if req.request_kind == "order_proposal":
-            return self._prove_command(req, claims, trns, _proof)
+            if req.receipts_conflict:
+                return _proof(ExecutionVerdict.UNPROVEN, "conflicting_receipts", bound)
+            return self._prove_command(req, bound, open_units, trns, _proof)
         return self._prove_withdrawal(req, claims, trns, _proof)
 
     @staticmethod
-    def _prove_command(req, claims, trns, _proof) -> ExecutionProof:
-        bound = [a for a in claims if a.request_record_id == req.record_id]
-        if req.receipts_conflict:
-            return _proof(ExecutionVerdict.UNPROVEN, "conflicting_receipts", bound)
+    def _prove_command(req, bound, open_units, trns, _proof) -> ExecutionProof:
+        """A sent command that some unit, ``open_units``, has not credibly refused."""
         for status, verdict in (
             ("unknown", ExecutionVerdict.UNKNOWN),
             ("rejected", ExecutionVerdict.REJECTED),
@@ -1383,7 +1467,8 @@ class TaskEvidenceLedger:
             if hits:
                 if req.accepted_units:
                     return _proof(ExecutionVerdict.UNPROVEN, f"partial_batch_{status}", bound)
-                return _proof(verdict, hits[0].reason or status, hits)
+                return _proof(verdict, hits[0].reason or status, hits, (),
+                              open_units if verdict in _UNEXECUTED_VERDICTS else ())
 
         accepted = [a for a in bound if a.status == "accepted"]
         executes = [
@@ -1459,74 +1544,109 @@ class TaskEvidenceLedger:
             return
         held = tuple(self._acceptances)
         self._acceptances.extend(records)
-        clashing = self._clashing_requests()
+        clashing = self._clashing_claims()
+        answered = {a.request_record_id for a in clashing}
         for idx, req in enumerate(self._action_requests):
             req = self._learn(req, held, records)
-            if req.record_id in clashing and not req.receipts_conflict:
+            if req.record_id in answered and not req.receipts_conflict:
                 req = replace(req, receipts_conflict=True)
+            for a in clashing:
+                if a.reports_refusal_of(req) and req.answerable_at(a.tick):
+                    req = req.with_contested(req.units_meant_by(a))
             self._action_requests[idx] = req
         del self._acceptances[:-self._max_entries]
+        self.withdraw_unsupported_effects()
 
-    def _clashing_requests(self) -> set[str]:
-        """Requests answered by a held receipt whose id the host also used for something else."""
+    def _clashing_claims(self) -> tuple[AcceptanceRecord, ...]:
+        """Held claims whose receipt id the host also used for something else."""
         void: dict[tuple[str, int], dict[str, str]] = {}
-        out: set[str] = set()
+        out: list[AcceptanceRecord] = []
         for a in self._acceptances:
-            if a.request_record_id is None or a.receipt_id is None:
+            if a.receipt_id is None:
                 continue
             epoch = (a.match_id, a.match_generation)
             if epoch not in void:
                 void[epoch] = self.void_receipt_ids(match_id=epoch[0], match_generation=epoch[1])
             if void[epoch].get(a.receipt_id) == "conflicting_receipts":
-                out.add(a.request_record_id)
-        return out
+                out.append(a)
+        return tuple(out)
 
     def add_transition(self, record: StateTransitionEvidence) -> None:
         require(isinstance(record, StateTransitionEvidence), "expected StateTransitionEvidence")
         self._append_bounded(self._transitions, record)
+        self.withdraw_unsupported_effects()
 
     def add_effect(self, record: ObservedEffectRecord) -> None:
         require(isinstance(record, ObservedEffectRecord), "expected ObservedEffectRecord")
+        self._require_supported(record)
         self._append_bounded(self._effects, record)
 
-    def _links_complete(self) -> bool:
-        """Nothing has been evicted from Layers 2-4, so a missing link was never there."""
-        return all(
-            len(stream) < self._max_entries
-            for stream in (self._action_requests, self._acceptances, self._transitions)
+    def attribute_effect(
+        self,
+        moment_id: str,
+        *,
+        effect_observed: bool,
+        clock_fault: bool = False,
+        control_lost: bool = False,
+    ) -> tuple[CausalAttributionStatus, bool, bool]:
+        """What the evidence held now says about the suggestion made at ``moment_id``.
+
+        Every Layer 5 attribution, new, re-checked or restored, has to agree with this. The result
+        has the form of ``attribute_execution``.
+        """
+        suggested = [s for s in self._suggestions if s.moment_id == moment_id]
+        proof = self.prove_execution(moment_id)
+        if not suggested:
+            # Without Layer 1 nobody can tell whether the request was the suggestion or a fallback.
+            proof = ExecutionProof(moment_id, ExecutionVerdict.UNPROVEN, "missing_suggestion")
+        elif not (clock_fault or control_lost) and any(s.fallback_triggered for s in suggested):
+            # The scorer's own choice was refused; what ran is the base fallback, not a suggestion.
+            return CausalAttributionStatus.BLOCKED_BEFORE_DISPATCH, False, True
+        return attribute_execution(
+            proof, effect_observed=effect_observed, clock_fault=clock_fault, control_lost=control_lost,
         )
 
-    def _refuted(self, proof: ExecutionProof) -> bool:
-        """Whether held evidence speaks against the proof, rather than some link just being gone."""
-        return proof.reason in ("conflicting_receipts", "receipt_order_ambiguous") or (
-            proof.verdict == ExecutionVerdict.UNKNOWN and any(
-                t.record_id in proof.transition_record_ids and t.attribution == "confirmed_command"
-                for t in self._transitions
-            )
+    def _supported_attribution(self, e: ObservedEffectRecord) -> tuple[CausalAttributionStatus, bool, bool]:
+        cb = e.causal_boundary
+        return self.attribute_effect(
+            e.moment_id, effect_observed=cb.effect_observed,
+            clock_fault=cb.clock_fault, control_lost=cb.control_lost,
         )
+
+    def _require_supported(self, e: ObservedEffectRecord) -> None:
+        """Refuse an effect that says "executed" or "never executed" without proof of it."""
+        cb = e.causal_boundary
+        if cb.suggested_plan_executed or cb.unexecuted_proposal:
+            _, executed, unexecuted = self._supported_attribution(e)
+            require(executed or not cb.suggested_plan_executed,
+                    "effect claims execution without a verified receipt and transition")
+            require(unexecuted or not cb.unexecuted_proposal,
+                    "effect claims non-execution without evidence for every unit")
 
     def withdraw_unsupported_effects(self) -> tuple[ObservedEffectRecord, ...]:
-        """Drop the acceptance or execution claim of recorded effects whose proof no longer holds.
+        """Bring the attribution of recorded effects in line with the evidence held now.
 
-        Later evidence can void a proof (a reused receipt id, a command T0 lost). The observed
-        facts stay as recorded; only their attribution to the suggested order is withdrawn.
+        Runs after every change to Layers 1-4 and treats both directions alike: "executed" and
+        "never executed" each fall as soon as their proof is refuted or no longer complete. A
+        proof that completes later is taken over too, except that an effect seen before the
+        execution was proven is never credited to it. Observed facts stay as recorded.
         """
-        withdrawn: list[ObservedEffectRecord] = []
+        changed: list[ObservedEffectRecord] = []
         for idx, e in enumerate(self._effects):
-            if e.causal_boundary.attribution_status not in _PROOF_DEPENDENT_ATTRIBUTIONS:
+            cb = e.causal_boundary
+            status, executed, unexecuted = self._supported_attribution(e)
+            if executed and not cb.suggested_plan_executed:
+                status, executed = CausalAttributionStatus.ACCEPTED_EFFECT_UNOBSERVED, False
+            if (status, executed, unexecuted) == (
+                cb.attribution_status, cb.suggested_plan_executed, cb.unexecuted_proposal
+            ):
                 continue
-            proof = self.prove_execution(e.moment_id)
-            if proof.proven or not (self._links_complete() or self._refuted(proof)):
-                continue
-            status, executed, unexecuted = attribute_execution(
-                proof, effect_observed=e.causal_boundary.effect_observed
-            )
             self._effects[idx] = replace(e, causal_boundary=replace(
-                e.causal_boundary, attribution_status=status,
+                cb, attribution_status=status,
                 suggested_plan_executed=executed, unexecuted_proposal=unexecuted,
             ))
-            withdrawn.append(self._effects[idx])
-        return tuple(withdrawn)
+            changed.append(self._effects[idx])
+        return tuple(changed)
 
     def correlate(
         self,
@@ -1641,11 +1761,7 @@ class TaskEvidenceLedger:
             require(cb.is_formal_q_label is False, "formal Q label forbidden in T5 prep")
             require(cb.not_full_match_outcome is True, "short-horizon effect cannot claim full-match outcome")
             require(cb.live_verified is False, "offline effect cannot claim live_verified=True")
-            if cb.unexecuted_proposal:
-                require(not cb.suggested_plan_executed, "unexecuted proposal marked executed")
-            if cb.suggested_plan_executed and self._links_complete():
-                require(self.prove_execution(e.moment_id).proven,
-                        "effect claims execution without a verified receipt and transition")
+            self._require_supported(e)
             m = moment_by_id.get(e.moment_id)
             if m is not None:
                 require(
@@ -1711,7 +1827,8 @@ class TaskEvidenceLedger:
         """Cross-check every fact kept on a request against the Layer 3 claims still held."""
         position = {a.record_id: i for i, a in enumerate(self._acceptances)}
         complete = len(self._acceptances) < self._max_entries
-        clashing = self._clashing_requests()
+        clashing = self._clashing_claims()
+        answered = {a.request_record_id for a in clashing}
         by_lease: dict[tuple[Any, ...], list[tuple[int, AcceptanceRecord]]] = {}
         for i, a in enumerate(self._acceptances):
             by_lease.setdefault((a.lease_id, a.lease_grant_seq), []).append((i, a))
@@ -1742,23 +1859,34 @@ class TaskEvidenceLedger:
             # What is held must be kept on the request; with nothing evicted, nothing else may be.
             bound = [a for _, a in claims if a.request_record_id == r.record_id]
             conflicting = {a.receipt_id for _, a in claims if a.conflicts_with(r)}
-            conflict = r.record_id in clashing or bool(conflicting)
+            conflict = r.record_id in answered or bool(conflicting)
             accepted = {a.unit_id for a in bound if a.status == "accepted"}
             closures = {a.reason for a in bound if a.reason in HOST_CLOSURE_REASONS
                         and r.request_kind in DIRECTIVE_REQUEST_KINDS}
             unsent = any(a.status == "not_submitted" for a in bound)
+            void_refusals = [a for a in clashing if a.reports_refusal_of(r)]
+            contested = set().union(
+                *(r.units_meant_by(a) for a in void_refusals if r.answerable_at(a.tick)),
+                *(r.units_meant_by(a) for _, a in claims if a.contests_refusal_of(r)),
+            )
             require(
                 conflict <= r.receipts_conflict and all(r.bars_receipt_id(i) for i in conflicting)
-                and accepted <= set(r.accepted_units)
+                and accepted <= set(r.accepted_units) and contested <= set(r.contested_units)
                 and (not closures or r.host_closure is not None) and unsent <= r.declared_unsent,
                 "request does not carry a fact recorded for it",
             )
             if complete:
                 ahead = {a.tick for _, a in claims if a.names_request(r) and a.tick > a.recorded_tick}
                 reported = {a.unit_id for _, a in claims if a.reports_acceptance_of(r)}
+                # Some of these stopped counting when an earlier claim surfaced; the doubt stays.
+                doubted = set().union(*(
+                    r.units_meant_by(a) for a in (*void_refusals, *(
+                        a for _, a in claims
+                        if a.names_request(r) and a.host_status in ("accepted", "unknown")))))
                 require(
                     conflict == r.receipts_conflict and set(r.conflicting_ids) <= conflicting
                     and set(r.accepted_units) <= reported
+                    and set(r.contested_units) <= doubted
                     and (r.host_closure is None or r.host_closure in closures)
                     and unsent == r.declared_unsent and set(r.false_dates) <= ahead
                     and (r.false_dates_from is None or r.false_dates_from in ahead),
@@ -1811,7 +1939,7 @@ class TaskEvidenceLedger:
             ("action_requests", ActionRequestRecord.from_dict, ledger._action_requests.append),
             ("acceptances", AcceptanceRecord.from_dict, ledger._acceptances.append),
             ("state_transitions", StateTransitionEvidence.from_dict, ledger.add_transition),
-            ("observed_effects", ObservedEffectRecord.from_dict, ledger.add_effect),
+            ("observed_effects", ObservedEffectRecord.from_dict, ledger._effects.append),
         ):
             require(isinstance(data[key], list) and len(data[key]) <= ledger.max_entries,
                     f"ledger {key} is not a bounded list")

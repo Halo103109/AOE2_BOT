@@ -33,8 +33,8 @@ from tools.task_model import (
 
 PACKAGE_SCHEMA_VERSION = "aoe2.training.tasks.v1"
 MOMENT_SCHEMA_VERSION = "aoe2.training.tasks.moment.v2"
-EVIDENCE_SCHEMA_VERSION = "aoe2.training.tasks.evidence.v5"
-CONTROLLER_SCHEMA_VERSION = "aoe2.training.tasks.controller.v5"
+EVIDENCE_SCHEMA_VERSION = "aoe2.training.tasks.evidence.v6"
+CONTROLLER_SCHEMA_VERSION = "aoe2.training.tasks.controller.v6"
 SURROGATE_SCHEMA_VERSION = "aoe2.training.tasks.surrogate.v2"
 
 USES_TRAINED_WEIGHTS = False
