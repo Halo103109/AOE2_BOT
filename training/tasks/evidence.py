@@ -59,6 +59,11 @@ VALID_ACCEPTANCE_STATUSES = frozenset((
     "not_authoritative",   # raw claim kept for audit; T0 (or the adapter) did not admit it
 ))
 COMMAND_STATUSES = frozenset(("accepted", "rejected", "cancelled", "unknown"))
+# Sources whose receipts may be shown to T0. A copy from anywhere else neither helps nor harms.
+RECEIPT_PROVENANCES = frozenset((
+    AcceptanceProvenance.OFFLINE_COMMAND_CONTROL_SURROGATE,
+    AcceptanceProvenance.REAL_HOST_READBACK,
+))
 HOST_STATUSES = frozenset(s.value for s in ReceiptStatus)
 UNADMITTED_VERDICTS = frozenset((
     AuthorityVerdict.REJECTED,
@@ -206,6 +211,7 @@ class ActionRequestRecord:
     submitted_to_host: bool = False
     execution_stage: str = "reference_proposal_only"
     reason: str = ""
+    submitted_tick: int | None = None   # this seat's clock when the adapter reported the dispatch
 
     def __post_init__(self) -> None:
         require(isinstance(self.record_id, str) and bool(self.record_id.strip()), "invalid record_id")
@@ -229,6 +235,11 @@ class ActionRequestRecord:
         object.__setattr__(self, "orders", orders)
         require(isinstance(self.emits_new_order, bool), "emits_new_order must be bool")
         require(isinstance(self.submitted_to_host, bool), "submitted_to_host must be bool")
+        require(self.submitted_to_host == (self.submitted_tick is not None),
+                "submitted_tick must be present exactly when submitted_to_host")
+        if self.submitted_tick is not None:
+            require(is_int(self.submitted_tick) and self.submitted_tick >= self.tick,
+                    "submitted_tick must not precede the request")
         if self.request_kind == "no_order_continue":
             require(not self.emits_new_order and not orders,
                     "no_order_continue must emit zero new orders")
@@ -245,8 +256,13 @@ class ActionRequestRecord:
                     "submitted_to_host=True cannot use execution_stage='shadow_unexecuted'")
         require(isinstance(self.reason, str), "invalid reason")
 
-    def with_submission(self, *, submitted_to_host: bool, execution_stage: str) -> ActionRequestRecord:
-        return replace(self, submitted_to_host=submitted_to_host, execution_stage=execution_stage)
+    def with_submission(self, *, submitted_tick: int, execution_stage: str) -> ActionRequestRecord:
+        return replace(self, submitted_to_host=True, submitted_tick=submitted_tick,
+                       execution_stage=execution_stage)
+
+    def sent_by(self, tick: int) -> bool:
+        """Whether this request had already been handed to the host at ``tick``."""
+        return self.submitted_tick is not None and self.submitted_tick <= tick
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -268,6 +284,7 @@ class ActionRequestRecord:
             "orders": [o.to_dict() for o in self.orders],
             "emits_new_order": self.emits_new_order,
             "submitted_to_host": self.submitted_to_host,
+            "submitted_tick": self.submitted_tick,
             "execution_stage": self.execution_stage,
             "reason": self.reason,
         }
@@ -297,6 +314,7 @@ class ActionRequestRecord:
             orders=tuple(UnitOrderSpec.from_dict(o) for o in data.get("orders", ())),
             emits_new_order=data["emits_new_order"],
             submitted_to_host=data["submitted_to_host"],
+            submitted_tick=data["submitted_tick"],
             execution_stage=data["execution_stage"],
             reason=data.get("reason", ""),
         )
@@ -881,6 +899,13 @@ _VERDICT_ATTRIBUTION = {
 }
 
 
+# Attributions that rest on a proven execution and fall with it.
+_PROOF_DEPENDENT_ATTRIBUTIONS = frozenset((
+    CausalAttributionStatus.EXECUTED_AND_OBSERVED,
+    CausalAttributionStatus.ACCEPTED_EFFECT_UNOBSERVED,
+))
+
+
 @dataclass(frozen=True, slots=True)
 class ExecutionProof:
     """Layer 2-4 chain for one moment. Says nothing about the Layer 5 battlefield effect."""
@@ -902,12 +927,12 @@ def request_effect_visible(
 ) -> bool:
     """Whether this seat can see the request in force on every unit it covers.
 
-    An order counts only as the exact requested order; a withdrawal only as units holding
-    (``guard``/``idle``). Production queues expose no per-order identity, so they never count.
+    An order counts only as the exact requested order, seen after the request was submitted.
+    Production queues expose no per-order identity, so they never count.
     """
     if observation.match_id != request.match_id or observation.seat != request.seat:
         return False
-    if observation.tick <= request.tick:
+    if request.submitted_tick is None or observation.tick <= request.submitted_tick:
         return False
     for order in request.orders:
         unit = observation.own_unit(order.unit_id)
@@ -1047,25 +1072,60 @@ class TaskEvidenceLedger:
         self,
         record_id: str,
         *,
+        submitted_tick: int,
         execution_stage: str = "submitted_to_offline_surrogate",
     ) -> ActionRequestRecord:
-        """Record that an external adapter really dispatched this request."""
+        """Record that an external adapter really dispatched this request.
+
+        Marking it again keeps the first submission tick, so neither an earlier nor a later mark
+        can change which receipts came after the submission.
+        """
         for idx in range(len(self._action_requests) - 1, -1, -1):
             rec = self._action_requests[idx]
             if rec.record_id == record_id:
                 require(not self.has_unsubmitted_record(rec),
                         "request already recorded as not submitted")
-                updated = rec.with_submission(submitted_to_host=True, execution_stage=execution_stage)
+                updated = rec.with_submission(
+                    submitted_tick=submitted_tick if rec.submitted_tick is None else rec.submitted_tick,
+                    execution_stage=execution_stage,
+                )
                 self._action_requests[idx] = updated
                 return updated
         raise ValueError(f"unknown request record: {record_id!r}")
+
+    def void_receipt_ids(self, *, match_id: str, match_generation: int) -> dict[str, str]:
+        """Receipt ids of one match that can support no proof, with the reason for each.
+
+        An id names one host outcome across the whole seat, so differing content voids it for every
+        squad and lease that used it. An id first ruled unproven (for instance because the command
+        had not been sent) stays unusable when the same receipt is delivered again.
+        """
+        contents: dict[str, tuple[Any, ...]] = {}
+        void: dict[str, str] = {}
+        for a in self._acceptances:
+            if (
+                a.receipt_id is None or a.match_id != match_id or a.host_match_id != match_id
+                or a.match_generation != match_generation or a.provenance not in RECEIPT_PROVENANCES
+            ):
+                continue
+            content = (a.tick, a.lease_id, a.lease_grant_seq, a.command_seq, a.host_status,
+                       a.unit_id, a.order_verb, a.reason, a.host_action_id)
+            if (
+                a.authority_verdict == AuthorityVerdict.CONFLICTING
+                or contents.setdefault(a.receipt_id, content) != content
+            ):
+                void[a.receipt_id] = "conflicting_receipts"
+            elif a.authority_verdict == AuthorityVerdict.UNPROVEN:
+                void.setdefault(a.receipt_id, "receipt_ruled_unproven")
+        return void
 
     def prove_execution(self, moment_id: str) -> ExecutionProof:
         """Decide what Layers 2-4 prove about the request made at ``moment_id``.
 
         ``PROVEN`` needs one submitted request, a verified receipt for exactly that command on
-        every unit it covers, and T0's own matching transition. Missing links are reported as
-        pending, unknown or unproven, never as success.
+        every unit it covers, and T0's own matching transition, in that order. No receipt may
+        carry a void id. Missing links are reported as pending, unknown or unproven, never as
+        success.
         """
         reqs = [r for r in self._action_requests if r.moment_id == moment_id]
 
@@ -1098,6 +1158,11 @@ class TaskEvidenceLedger:
             a for a in self._acceptances
             if _same_epoch(a) and a.lease_id == req.lease_id and a.lease_grant_seq == req.lease_grant_seq
         ]
+        void = self.void_receipt_ids(match_id=req.match_id, match_generation=req.match_generation)
+        bound = [a for a in claims if a.request_record_id == req.record_id]
+        voided = sorted(void[a.receipt_id] for a in bound if a.receipt_id in void)
+        if voided:
+            return _proof(ExecutionVerdict.UNPROVEN, voided[0], bound)
         trns = sorted(
             (t for t in self._transitions if _same_epoch(t) and t.lease_id == req.lease_id),
             key=lambda t: t.transition_seq,
@@ -1109,10 +1174,8 @@ class TaskEvidenceLedger:
     @staticmethod
     def _prove_command(req, claims, trns, _proof) -> ExecutionProof:
         bound = [a for a in claims if a.request_record_id == req.record_id]
-        receipt_ids = {a.receipt_id for a in bound}
         if any(
-            a.authority_verdict == AuthorityVerdict.CONFLICTING
-            and (a.command_seq == req.command_seq or a.receipt_id in receipt_ids)
+            a.authority_verdict == AuthorityVerdict.CONFLICTING and a.command_seq == req.command_seq
             for a in claims
         ):
             return _proof(ExecutionVerdict.UNPROVEN, "conflicting_receipts", bound)
@@ -1158,6 +1221,8 @@ class TaskEvidenceLedger:
                           "partial_batch_pending" if accepted else "awaiting_host_receipt", accepted)
         if len(accepted) != len(units) or len(executes) != 1:
             return _proof(ExecutionVerdict.UNPROVEN, "no_unique_execute_transition", accepted, executes)
+        if executes[0].tick < max(a.recorded_tick for a in accepted):
+            return _proof(ExecutionVerdict.UNPROVEN, "transition_before_receipt", accepted, executes)
         return _proof(ExecutionVerdict.PROVEN, "verified_receipts_and_execute_transition", accepted, executes)
 
     @staticmethod
@@ -1199,6 +1264,36 @@ class TaskEvidenceLedger:
     def add_effect(self, record: ObservedEffectRecord) -> None:
         require(isinstance(record, ObservedEffectRecord), "expected ObservedEffectRecord")
         self._append_bounded(self._effects, record)
+
+    def _links_complete(self) -> bool:
+        """Nothing has been evicted from Layers 2-4, so a missing link was never there."""
+        return all(
+            len(stream) < self._max_entries
+            for stream in (self._action_requests, self._acceptances, self._transitions)
+        )
+
+    def withdraw_unsupported_effects(self) -> tuple[ObservedEffectRecord, ...]:
+        """Drop the acceptance or execution claim of recorded effects whose proof no longer holds.
+
+        Later evidence can void a proof (a reused receipt id, a command T0 lost). The observed
+        facts stay as recorded; only their attribution to the suggested order is withdrawn.
+        """
+        withdrawn: list[ObservedEffectRecord] = []
+        for idx, e in enumerate(self._effects):
+            if e.causal_boundary.attribution_status not in _PROOF_DEPENDENT_ATTRIBUTIONS:
+                continue
+            proof = self.prove_execution(e.moment_id)
+            if proof.proven or not (self._links_complete() or proof.reason == "conflicting_receipts"):
+                continue
+            status, executed, unexecuted = attribute_execution(
+                proof, effect_observed=e.causal_boundary.effect_observed
+            )
+            self._effects[idx] = replace(e, causal_boundary=replace(
+                e.causal_boundary, attribution_status=status,
+                suggested_plan_executed=executed, unexecuted_proposal=unexecuted,
+            ))
+            withdrawn.append(self._effects[idx])
+        return tuple(withdrawn)
 
     def correlate(
         self,
@@ -1314,9 +1409,7 @@ class TaskEvidenceLedger:
             require(cb.live_verified is False, "offline effect cannot claim live_verified=True")
             if cb.unexecuted_proposal:
                 require(not cb.suggested_plan_executed, "unexecuted proposal marked executed")
-            if cb.suggested_plan_executed and len(self._action_requests) < self._max_entries \
-                    and len(self._acceptances) < self._max_entries \
-                    and len(self._transitions) < self._max_entries:
+            if cb.suggested_plan_executed and self._links_complete():
                 require(self.prove_execution(e.moment_id).proven,
                         "effect claims execution without a verified receipt and transition")
             m = moment_by_id.get(e.moment_id)
@@ -1348,6 +1441,10 @@ class TaskEvidenceLedger:
                 and a.lease_grant_seq == r.lease_grant_seq and a.tick >= r.tick,
                 "acceptance identity mismatch against its request",
             )
+            if a.status == "not_submitted":
+                require(not r.submitted_to_host, "submitted request also recorded as not submitted")
+            else:
+                require(r.sent_by(a.tick), "acceptance precedes the submission of its request")
             if a.status in COMMAND_STATUSES:
                 verbs = {o.unit_id: o.verb for o in r.orders}
                 require(
@@ -1371,6 +1468,7 @@ class TaskEvidenceLedger:
                 )
                 if r.moment_id == t.moment_id and r.task_id == t.task_id
                 and r.lease_id == t.lease_id and r.command_seq == t.command_seq
+                and r.sent_by(t.tick)
             ]
             require(len(hits) == 1 or (not hits and not complete),
                     "confirmed transition mismatches its request")

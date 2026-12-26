@@ -11,7 +11,13 @@ import dataclasses
 import json
 import unittest
 
-from tests.test_training_tasks import _accept_receipts, _obs, _release_receipts, _unit
+from tests.test_training_tasks import (
+    _accept_receipts,
+    _obs,
+    _release_receipts,
+    _submit_and_accept,
+    _unit,
+)
 from tools.task_model import (
     EventKind,
     Goal,
@@ -681,7 +687,7 @@ class ProgressTests(unittest.TestCase):
         p = ctrl.propose_squad_task(goal_id="q", squad_id="tc", unit_ids=(30,), lease_kind=LeaseKind.QUEUE,
                                     observation_or_frame=producer(0, ()), commitment_ticks=2)
         prop = p.proposal_outcome.order_proposal
-        ctrl.step(producer(1, ("villager",)), receipts=_accept_receipts(ctrl, (prop,), tick=1), extract_events=False)
+        ctrl.step(producer(1, ("villager",)), receipts=_submit_and_accept(ctrl, (prop,), tick=1), extract_events=False)
         for tick in range(2, 12):
             rep = ctrl.step(producer(tick, ("villager",)), extract_events=False)
             for m, sug in zip(rep.moments, rep.suggestions):

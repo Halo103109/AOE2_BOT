@@ -11,6 +11,7 @@ Strict boundaries:
 - Separates all 5 evidence layers in ``TaskEvidenceLedger``.
 - Canonicalizes duplicate and out-of-order incoming events to eliminate decision jitter, and
   rejects every copy of an event or receipt id that arrives with differing content.
+- Withholds from T0 any receipt for a command not yet submitted, or whose id is ambiguous.
 - Logs a host receipt only after T0 has ruled on it, bound to the exact command it answers.
 - Supports full fail-closed save/restore serialization (``to_dict``/``from_dict``).
 """
@@ -54,6 +55,7 @@ from tools.task_model import (
 from .evidence import (
     COMMAND_STATUSES,
     DIRECTIVE_REQUEST_KINDS,
+    RECEIPT_PROVENANCES,
     AcceptanceRecord,
     ActionRequestRecord,
     StateTransitionEvidence,
@@ -99,10 +101,6 @@ CONTROLLER_SNAPSHOT_KEYS = frozenset((
     "last_frame",
 ))
 
-RECEIPT_PROVENANCES = frozenset((
-    AcceptanceProvenance.OFFLINE_COMMAND_CONTROL_SURROGATE,
-    AcceptanceProvenance.REAL_HOST_READBACK,
-))
 # Stored instead of a content digest once an id has been seen with differing content.
 CONFLICTED = "conflicted"
 
@@ -772,7 +770,7 @@ class SeatTaskDecisionController:
     ) -> tuple[ActionRequestRecord, ...]:
         """Explicitly record Layer 2 proposals actually dispatched to an external host adapter."""
         return tuple(
-            self._ledger.mark_request_submitted(req.record_id, execution_stage=execution_stage)
+            self._mark_submitted(req, execution_stage)
             for pid in proposal_ids
             for req in self._requests(proposal_id=pid)
         )
@@ -785,12 +783,19 @@ class SeatTaskDecisionController:
     ) -> tuple[ActionRequestRecord, ...]:
         """Record that decision-made lease withdrawals were really handed to the host adapter."""
         return tuple(
-            self._ledger.mark_request_submitted(req.record_id, execution_stage=execution_stage)
+            self._mark_submitted(req, execution_stage)
             for d in directives
             if d.directive_kind == "revoke" and d.match_id == self.match_id and d.seat == self.seat
             for req in self._requests(
                 lease_id=d.lease_id, lease_grant_seq=d.grant_seq, request_kinds=DIRECTIVE_REQUEST_KINDS,
             )
+        )
+
+    def _mark_submitted(self, req: ActionRequestRecord, execution_stage: str) -> ActionRequestRecord:
+        return self._ledger.mark_request_submitted(
+            req.record_id,
+            submitted_tick=max(req.tick, self._machine.last_tick or 0),
+            execution_stage=execution_stage,
         )
 
     def _requests(self, **identity: Any) -> tuple[ActionRequestRecord, ...]:
@@ -854,12 +859,36 @@ class SeatTaskDecisionController:
         while len(store) > limit:
             del store[next(iter(store))]
 
+    def _unsent_reason(self, rc: HostReceipt) -> str:
+        """Why ``rc`` cannot answer a command this seat had really sent, or "" if T0 may judge it.
+
+        T0 opens a command as in flight when it proposes it and does not know whether the adapter
+        ever sent it, so that has to be settled before T0 sees the receipt.
+        """
+        if rc.status.value not in COMMAND_STATUSES or rc.command_seq == 0 or rc.match_id != self.match_id:
+            return ""
+        found = self._requests(
+            lease_id=rc.lease_id, lease_grant_seq=rc.lease_grant_seq, command_seq=rc.command_seq,
+        )
+        if len(found) != 1:
+            lease = self._machine.get_lease(rc.lease_id)
+            in_flight = (
+                lease is not None and lease.grant_seq == rc.lease_grant_seq
+                and lease.in_flight_seq == rc.command_seq
+            )
+            return "no_unique_matching_request" if in_flight else ""
+        if self._ledger.has_unsubmitted_record(found[0]):
+            return "request_recorded_as_not_submitted"
+        if not found[0].submitted_to_host:
+            return "request_not_submitted"
+        return "" if found[0].sent_by(rc.tick) else "receipt_before_submission"
+
     def _screen_receipts(
         self,
         receipts: Sequence[HostReceipt],
         provenance: AcceptanceProvenance,
     ) -> tuple[tuple[HostReceipt, ...], dict[int, tuple[AuthorityVerdict, str]]]:
-        """Withhold from T0 what cannot identify one host outcome; T0 judges all the rest.
+        """Withhold from T0 what cannot identify one outcome of a sent command; T0 judges the rest.
 
         Returns the receipts to forward, in arrival order, and the ruling for each withheld index.
         """
@@ -880,6 +909,9 @@ class SeatTaskDecisionController:
                 key = (rc.lease_id, rc.lease_grant_seq, rc.command_seq, rc.unit_id)
                 outcomes.setdefault(key, set()).add(rc.status)
 
+        void = self._ledger.void_receipt_ids(
+            match_id=self._current_match_id(), match_generation=self.match_generation
+        ) if current else {}
         forwarded_ids: set[str] = set()
         for i, rc in enumerate(receipts):
             if i not in current:
@@ -897,8 +929,15 @@ class SeatTaskDecisionController:
             )) > 1:
                 ruled[i] = (AuthorityVerdict.CONFLICTING, "contradictory_command_outcomes")
                 continue
-            elif rc.receipt_id in forwarded_ids:
+            elif void.get(rc.receipt_id) == "conflicting_receipts":
+                ruled[i] = (AuthorityVerdict.CONFLICTING, "receipt_id_already_conflicting")
+                continue
+            elif rc.receipt_id in forwarded_ids or rc.receipt_id in void:
                 ruled[i] = (AuthorityVerdict.DUPLICATE_IGNORED, "duplicate_receipt_id")
+                continue
+            elif unsent := self._unsent_reason(rc):
+                ruled[i] = (AuthorityVerdict.UNPROVEN, unsent)
+                void[rc.receipt_id] = unsent
                 continue
             forwarded_ids.add(rc.receipt_id)
 
@@ -925,14 +964,12 @@ class SeatTaskDecisionController:
         )
         if not is_command:
             # The host may close a lease on its own; that answers no directive of ours.
-            earlier = [r for r in found if r.tick <= rc.tick]
+            earlier = [r for r in found if r.sent_by(rc.tick)]
             return (earlier[0] if len(earlier) == 1 else None), ""
         if len(found) != 1:
             return None, "no_unique_matching_request"
         req = found[0]
         verbs = {o.unit_id: o.verb for o in req.orders}
-        if rc.tick < req.tick:
-            return None, "receipt_before_request"
         if rc.action_id is not None and rc.action_id != req.action_id:
             return None, "action_mismatch"
         if rc.unit_id is not None and rc.unit_id not in verbs:
@@ -943,8 +980,8 @@ class SeatTaskDecisionController:
             return None, "order_verb_mismatch"
         if req.moment_id is None:
             return None, "request_has_no_moment"
-        if self._ledger.has_unsubmitted_record(req):
-            return None, "request_recorded_as_not_submitted"
+        if not req.sent_by(rc.tick):
+            return None, "receipt_before_submission"
         return req, ""
 
     def _record_receipts(
@@ -1027,7 +1064,7 @@ class SeatTaskDecisionController:
                 found = self._requests(
                     lease_id=tr.lease_id, lease_grant_seq=lease.grant_seq, command_seq=int(seq),
                 )
-                if len(found) == 1 and found[0].moment_id is not None:
+                if len(found) == 1 and found[0].moment_id is not None and found[0].sent_by(tr.tick):
                     attribution, req = "confirmed_command", found[0]
                     mid = req.moment_id
         elif evaluator is not None:
@@ -1260,6 +1297,8 @@ class SeatTaskDecisionController:
 
         # Layer 4: record exact TaskStateMachine transitions
         step_transitions = [self._record_step_transition(tr, eval_adapter) for tr in mres.transitions]
+        if step_acceptances or step_transitions:
+            self._ledger.withdraw_unsupported_effects()
 
         return TaskStepReport(
             frame=frame,

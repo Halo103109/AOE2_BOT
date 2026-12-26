@@ -173,6 +173,13 @@ def _accept_receipts(
     return tuple(out)
 
 
+def _submit_and_accept(ctrl: SeatTaskDecisionController, proposals, *, tick: int) -> tuple[HostReceipt, ...]:
+    """Record the proposals as handed to the host, then return the host's exact acceptances."""
+    marked = ctrl.mark_proposals_submitted([p.proposal_id for p in proposals])
+    assert len(marked) == len(proposals)
+    return _accept_receipts(ctrl, proposals, tick=tick)
+
+
 def _release_receipts(
     ctrl: SeatTaskDecisionController,
     directives,
@@ -365,7 +372,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             ),
             visible_contacts=obs0.visible_contacts,
         )
-        rc1 = _accept_receipts(ctrl, (pa.proposal_outcome.order_proposal, pb.proposal_outcome.order_proposal), tick=1)
+        rc1 = _submit_and_accept(ctrl, (pa.proposal_outcome.order_proposal, pb.proposal_outcome.order_proposal), tick=1)
         ctrl.step(obs1, receipts=rc1, extract_events=False)
         self.assertEqual(ctrl.machine.get_task(ta).state, TaskState.EXECUTING)
         self.assertEqual(ctrl.machine.get_task(tb).state, TaskState.EXECUTING)
@@ -416,7 +423,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             own_units=(_unit(10, pos=(10.3, 10.0), order_verb="attack", order_target=50),),
             visible_contacts=(ObservedContact(50, 7, "villager", (11.5, 10.0), hp=25.0),),
         )
-        ctrl.step(obs1, receipts=_accept_receipts(ctrl, (prop0,), tick=1), extract_events=False)
+        ctrl.step(obs1, receipts=_submit_and_accept(ctrl, (prop0,), tick=1), extract_events=False)
         self.assertEqual(ctrl.machine.get_task(tid).state, TaskState.EXECUTING)
 
         # Tick 2: genuine UNDER_ATTACK event inside commitment window -> EVENT_RECOMPARE -> CONTINUE, ZERO orders!
@@ -470,7 +477,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
                 own_units=(_unit(10, pos=(10.4, 10.0), order_verb="attack", order_target=50),),
                 visible_contacts=obs0.visible_contacts,
             )
-            ctrl.step(obs1, receipts=_accept_receipts(ctrl, (p.proposal_outcome.order_proposal,), tick=1),
+            ctrl.step(obs1, receipts=_submit_and_accept(ctrl, (p.proposal_outcome.order_proposal,), tick=1),
                       extract_events=False)
 
             e1 = TaskEvent("ev-1", "m-ev", 2, 2, EventKind.UNDER_ATTACK, "ua:10", subject_units=(10,), task_id=tid)
@@ -528,7 +535,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             own_units=(_unit(10, pos=(11.0, 12.0), order_verb="attack", order_target=50),),
             visible_contacts=obs0.visible_contacts,
         )
-        ctrl.step(obs1, receipts=_accept_receipts(ctrl, (p.proposal_outcome.order_proposal,), tick=1),
+        ctrl.step(obs1, receipts=_submit_and_accept(ctrl, (p.proposal_outcome.order_proposal,), tick=1),
                   extract_events=False)
 
         # Tick 2: observation changes — enemy tower enters sight! Hazard detected -> PAUSE
@@ -662,7 +669,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             own_units=(_unit(10, pos=(10.3, 10.0), order_verb="attack", order_target=50),),
             visible_contacts=obs0.visible_contacts,
         )
-        c_van.step(obs1, receipts=_accept_receipts(c_van, (p.proposal_outcome.order_proposal,), tick=1),
+        c_van.step(obs1, receipts=_submit_and_accept(c_van, (p.proposal_outcome.order_proposal,), tick=1),
                    extract_events=False)
         ev_van = TaskEvent("ev-van-2", "m-guard", 2, 2, EventKind.TARGET_VANISHED, "van:50",
                            subject_units=(10,), task_id=tid, goal_id="g1")
@@ -684,7 +691,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             observation_or_frame=obs0, lease_ttl_ticks=5,
         )
         tid_e = p_exp.proposal_outcome.task.task_id
-        c_exp.step(obs1, receipts=_accept_receipts(c_exp, (p_exp.proposal_outcome.order_proposal,), tick=1),
+        c_exp.step(obs1, receipts=_submit_and_accept(c_exp, (p_exp.proposal_outcome.order_proposal,), tick=1),
                    extract_events=False)
         obs_exp = _obs(
             5, match_id="m-guard", seat=2,
@@ -836,7 +843,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             own_units=(_unit(10, pos=(10.4, 10.0), order_verb="attack", order_target=50),),
             visible_contacts=obs0.visible_contacts,
         )
-        ctrl.step(obs3, receipts=_accept_receipts(ctrl, (p.proposal_outcome.order_proposal,), tick=3),
+        ctrl.step(obs3, receipts=_submit_and_accept(ctrl, (p.proposal_outcome.order_proposal,), tick=3),
                   extract_events=False)
 
         obs_back = _obs(
@@ -869,7 +876,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             contacts=(RawContactSample(50, 7, "villager", (12.0, 10.0), True, hp=25.0),),
             allies=(2,),
         )
-        ctrl_ms.step(snap_t3, receipts=_accept_receipts(ctrl_ms, (p_ms.proposal_outcome.order_proposal,), tick=3),
+        ctrl_ms.step(snap_t3, receipts=_submit_and_accept(ctrl_ms, (p_ms.proposal_outcome.order_proposal,), tick=3),
                      extract_events=False)
         snap_ms_back = HostRawSnapshot(
             match_id="m-rb-ms", seat=2, tick=3, hz=4, time_ms=700,
@@ -894,6 +901,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             goal_id="g1", squad_id="sq1", unit_ids=(10,), lease_kind=LeaseKind.SQUAD,
             observation_or_frame=obs0, commitment_ticks=2,
         )
+        ctrl.mark_proposals_submitted((p.proposal_outcome.order_proposal.proposal_id,))
         raw_json = ctrl.to_json()
         restored = SeatTaskDecisionController.from_json(raw_json, scorer=DeterministicFeatureScorer("balanced"))
         self.assertEqual(ctrl.state_digest(), restored.state_digest())

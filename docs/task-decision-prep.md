@@ -1,6 +1,6 @@
 # T5 训练侧任务决策准备：独立编组候选、事件触发与实际执行证据（离线）
 
-[核心契约](../training/tasks/__init__.py) · [决策时刻与特征 Schema](../training/tasks/schema.py) · [编组候选菜单](../training/tasks/menu.py) · [可替换评分器与安全回退](../training/tasks/scorers.py) · [五层证据账本](../training/tasks/evidence.py) · [单席任务决策控制器](../training/tasks/controller.py) · [本席可见进展](../training/tasks/progress.py) · [公开短替身与同父比较](../training/tasks/surrogate.py) · [纯标准库单测](../tests/test_training_tasks.py) · [契约负例回归](../tests/test_training_tasks_contract.py) · [短替身验收测试](../tests/test_training_tasks_surrogate.py) · [第一阶段参考状态机](task-model.md) · [第二阶段只读宿主旁路](task-host-shadow.md)
+[核心契约](../training/tasks/__init__.py) · [决策时刻与特征 Schema](../training/tasks/schema.py) · [编组候选菜单](../training/tasks/menu.py) · [可替换评分器与安全回退](../training/tasks/scorers.py) · [五层证据账本](../training/tasks/evidence.py) · [单席任务决策控制器](../training/tasks/controller.py) · [本席可见进展](../training/tasks/progress.py) · [公开短替身与同父比较](../training/tasks/surrogate.py) · [纯标准库单测](../tests/test_training_tasks.py) · [契约负例回归](../tests/test_training_tasks_contract.py) · [回执权威回归](../tests/test_training_tasks_receipts.py) · [短替身验收测试](../tests/test_training_tasks_surrogate.py) · [第一阶段参考状态机](task-model.md) · [第二阶段只读宿主旁路](task-host-shadow.md)
 
 **仅交付独立、离线可验、不改冻结 Runner、不接管实机的训练侧任务决策与证据准备接口（`aoe2.training.tasks.v1`）。**
 
@@ -27,11 +27,13 @@
 
 - 包版本：`aoe2.training.tasks.v1`
 - 决策时刻：`aoe2.training.tasks.moment.v2`（`OBSERVATION_SCHEMA_ID`：54 维有界本席可见特征；`CANDIDATE_SCHEMA_ID`：22 维有界候选特征；`CANDIDATE_CATALOG_ID`：13 槽稳定候选目录）
-- 证据账本：`aoe2.training.tasks.evidence.v2`
-- 控制器快照：`aoe2.training.tasks.controller.v2`
+- 证据账本：`aoe2.training.tasks.evidence.v3`
+- 控制器快照：`aoe2.training.tasks.controller.v3`
 - 公开短替身：`aoe2.training.tasks.surrogate.v2`
 
 #167 返修改变了身份摘要、回执字段和快照键，因此后四项由 `v1` 升为 `v2`。`v1` 快照会被拒绝，不做静默迁移；`v1` 从未接入 Runner，也没有正式数据。
+
+#169 为动作请求增加了提交拍 `submitted_tick`，证据账本和控制器快照升为 `v3`。`v2` 快照没有这项事实，无法判断回执是否早于提交，因此同样明确拒绝，不猜测、不迁移。决策时刻和短替身仍为 `v2`。
 
 ### 决策时刻（`TaskDecisionMoment`）与触发分层
 
@@ -93,20 +95,25 @@
 
 ### 回执裁定与执行归因
 
-T0 状态机未改动，仍是回执的唯一权威。控制器先交 T0 裁定，再写第 3 层：
+T0 状态机未改动，仍是回执的唯一权威。T0 提出命令时就视其为在途，并不知道外部适配器是否真的发送过，所以控制器在转交前先扣下两类回执：编号有歧义的，以及命令尚未提交的。其余先交 T0 裁定，再写第 3 层：
 
 | 裁定 | 含义 |
 |---|---|
 | `verified` | T0 接受，且对局、席位、任务、租约代际、`command_seq`、动作、单位、动词与唯一一条请求完全对应 |
 | `rejected` | T0 拒绝，原因照抄 T0（如 `future_tick_receipt`、`unexpected_accepted_seq`、`receipt_tick_after_lease_expiry`、`stale_match_receipt`） |
 | `duplicate_ignored` | 编号和内容都相同的重复 |
-| `conflicting` | 同一编号内容不同，或同一命令出现互相矛盾的结果；这些回执都不转交 T0，与到达顺序无关 |
-| `unproven` | 来源不可信，或找不到唯一对应的请求 |
+| `conflicting` | 同一编号内容不同，或同一命令出现互相矛盾的结果；这些回执都不转交 T0，与到达顺序无关，之后重放也不转交 |
+| `unproven` | 来源不可信，找不到唯一对应的请求，请求未提交（`request_not_submitted`、`request_recorded_as_not_submitted`），或回执早于提交（`receipt_before_submission`） |
 | `not_submitted` | 本方记录为从未提交 |
 
 除 `verified` 外，状态一律是 `not_authoritative`（`not_submitted` 保持原名），且不绑定决策时刻。席位不符的回执在改动任何状态前直接报错。
 
 `prove_execution(moment_id)` 只在三项俱全时返回 `proven`：请求确已提交，命令覆盖的每个单位都有 `verified` 接单，T0 有对应这条命令的 `confirmed_seq` 转移。暂停等撤权决定要求指令已提交且租约确认释放。其余情况分别报告 `pending`、`unknown`、`rejected`、`cancelled`、`not_submitted`、`unproven` 等。`executed_and_observed` 还要再加上本席观察到的效果；只有接单时记为 `accepted_effect_unobserved`。
+
+两条跨编组和先后顺序规则（#169）：
+
+- **回执编号在整席、整局内只能指一个结果。** 任何编组再次用同一编号带来不同内容，所有依赖该编号的证明都降为 `unproven`（`conflicting_receipts`），包括另一编组早已 `proven` 的命令、拒单和撤权。没有使用该编号的编组不受影响。已写入第 5 层的“建议已执行”或“已接单未见效果”同时撤回为 `unknown_host_outcome`，位移、血量等观察事实保留。T0 已发生的状态转移不回滚。
+- **顺序必须是：提交、回执、T0 转移、可见效果。** `submitted_tick` 取登记提交时本席的当前拍，重复登记保留第一次。提交前收到的回执不会进入 T0；之后再提交，同一回执重放或改编号但日期仍早于提交，都不算数，只有宿主对真实提交的新回执有效。撤权指令未提交时收到的释放回执仍按宿主自行关闭交给 T0，但不算对该指令的答复。
 
 ### 进展只看本席可见效果
 
@@ -169,7 +176,8 @@ T0 的停滞计时、到期和恢复规则不变。看不到可衡量的效果�
 
 ```bash
 # 1. 纯标准库单测（零 sim 依赖）
-python3 -m unittest tests.test_training_tasks tests.test_training_tasks_contract
+python3 -m unittest tests.test_training_tasks tests.test_training_tasks_contract \
+  tests.test_training_tasks_receipts
 
 # 2. 公开模拟器测试与 CLI（子模块已初始化时）
 python3 -m unittest tests.test_training_tasks_surrogate
@@ -196,5 +204,8 @@ PYTHONPATH="$TMPDIR/simpath" python3 -m unittest tests.test_training_tasks_surro
   - 生产队列任务的效果归因没有模拟器场景；队列未移出队首时进展为未知。
   - 原地驻守没有可衡量的进展，按未知处理。
   - 只有本席可见目标才计掉血；目标进入迷雾后，进展为未知。
-  - `submitted_to_host` 由调用方登记，本模块无法独立证明外部适配器真的发送过。
-- **未初始化子模块时的优雅跳过**：若工作树未初始化 `sim/` 且未设置 `PYTHONPATH`，`tests/test_training_tasks_surrogate.py` 会按仓内约定跳过，纯标准库的 `tests/test_training_tasks.py` 与 `tests/test_training_tasks_contract.py` 始终完整执行。跳过不算通过。
+  - `submitted_to_host` 由调用方登记，本模块无法独立证明外部适配器真的发送过。调用方若延迟登记，在登记之前到达的真回执也会被扣下，任务随后按 T0 超时规则失控，不会误记为成功。
+  - 同一拍内先回执、后提交，且宿主又用新编号重报同一拍的结果时，拍数无法区分先后；同编号重放仍会被拒。
+  - 未提交命令的租约若收到序号不符的接单或释放/撤权回执，仍按 T0 原规则失控或释放，不会进入 `executing`，也不产生证明。
+  - 编号去重受 `max_seen_receipt_ids` 约束。超出窗口的重用可能再次进入 T0，但只要两条记录仍在账本内，双方都不能 `proven`。
+- **未初始化子模块时的优雅跳过**：若工作树未初始化 `sim/` 且未设置 `PYTHONPATH`，`tests/test_training_tasks_surrogate.py` 会按仓内约定跳过，纯标准库的 `tests/test_training_tasks.py`、`tests/test_training_tasks_contract.py` 与 `tests/test_training_tasks_receipts.py` 始终完整执行。跳过不算通过。
