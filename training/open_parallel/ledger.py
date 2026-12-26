@@ -27,11 +27,15 @@ def dump(path, value):
     """Write a whole file or none."""
     path = Path(path)
     pending = path.with_name('.pending-'+path.name)
-    with pending.open('w', encoding='utf8') as f:
-        json.dump(value, f, sort_keys=True, indent=1, allow_nan=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(pending, path)
+    try:
+        with pending.open('w', encoding='utf8') as f:
+            json.dump(value, f, sort_keys=True, indent=1, allow_nan=False)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(pending, path)
+    except OSError:
+        pending.unlink(missing_ok=True)
+        raise
 
 
 def load(path):
@@ -131,9 +135,16 @@ class Desk:
         return self
 
     def close(self):
-        for f in (self.log, self.held):
-            if f is not None:
-                f.close()
+        """A line that found no room on the disk is lost as if this process had died, and the lock is free anyway."""
+        try:
+            if self.log is not None:
+                self.log.close()
+        except OSError as e:
+            if not guard.full(e):
+                raise
+        finally:
+            if self.held is not None:
+                self.held.close()
 
     def add(self, event, **facts):
         row = dict(time=datetime.now(timezone.utc).isoformat(timespec='milliseconds'), run=self.run, event=event, **facts)
@@ -161,7 +172,12 @@ class Desk:
         base = self.folder/'helpers'
         known = [int(p.name.rpartition('-')[2]) for p in base.glob(prefix+'-*') if p.name.rpartition('-')[2].isdigit()]
         folder = base/f'{prefix}-{max(known, default=0)+1}'
-        (folder/'tmp').mkdir(parents=True)
+        try:
+            (folder/'tmp').mkdir(parents=True)
+        except OSError:
+            if folder.is_dir():
+                folder.rmdir()
+            raise
         return folder
 
     def claim(self, kind, job, *, suffix=None):

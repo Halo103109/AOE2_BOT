@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from pathlib import Path
 
-from . import evidence, guard, ledger, source
+from . import evidence, guard, ledger, shard, source
 
 
 def _any_sub_claim_held(attempt):
@@ -63,12 +63,15 @@ def status(part):
         attempts.append(dict(attempt=a.folder.name, kind=a.task['kind'], position=a.task['position'], job=a.task['job'],
                              state=state, **{k: note[k] for k in ('why', 'reason', 'exit', 'ending') if k in note},
                              **({'files': a.files} if state in ('outside', 'waiting') else {}), **extra))
-    return dict(status='read-only', home=str(part.home), staging=str(desk.folder), **part.binding(),
-                coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided,
-                verdict=verdict, incomplete=broken, unverified=unverified,
-                route=known.route(),
-                counts=dict(Counter(a['state'] for a in attempts)), attempts=attempts, torn_events=torn,
-                calls=[{k: v for k, v in r.items() if k != 'event'} for r in rows if r['event'] == 'end'])
+    out = dict(status='read-only', home=str(part.home), staging=str(desk.folder), **part.binding(),
+               coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided,
+               verdict=verdict, incomplete=broken, unverified=unverified,
+               route=known.route(),
+               counts=dict(Counter(a['state'] for a in attempts)), attempts=attempts, torn_events=torn,
+               calls=[{k: v for k, v in r.items() if k != 'event'} for r in rows if r['event'] == 'end'])
+    if (desk.folder/shard.SHARDS_DIR).is_dir():
+        out['shards'] = shard.summary(part)
+    return out
 
 
 def compare(archive, first, second):
