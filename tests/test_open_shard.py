@@ -42,7 +42,7 @@ _spec = spec_from_file_location('loop_open_parallel', ROOT/'tools/loop_open_para
 cli = module_from_spec(_spec)
 _spec.loader.exec_module(cli)
 code = cli.package()
-from open_parallel import ledger, shard  # noqa: E402
+from open_parallel import guard, ledger, shard  # noqa: E402
 
 EARLIER = next(iter(code.source.EARLIER))
 FEW = ['--worker-gib', '.15', '--reserve-gib', '.05', '--disk-gib', '.2']
@@ -113,6 +113,11 @@ def _get_shared_fixture(key, sheet_options):
 
     s = small(sheet_options.get('cells', 1))
     s['matrix']['cells'][0]['probes'] = [30]
+    if sheet_options.get('real_sim'):
+        # The public 60s fixture needs Q enabled even when all its timeouts remain unresolved.
+        # Fix the test-only diagnostic criteria before freezing either arm.
+        s['matrix']['rules'] = dict(max_unresolved=1., min_outcome_families=0,
+                                    max_undecided=1., min_contrast_families=0)
     if 'known' in sheet_options:
         s['common']['known'] = list(sheet_options['known'])
     if 'formal_families' in sheet_options:
@@ -127,7 +132,8 @@ def _get_shared_fixture(key, sheet_options):
 
     template = base/'frozen-template'
     world_p = base/'world-init.json'
-    world_p.write_text(json.dumps(dict(sheets=str(sheets_dir), producer=str(ROOT), real_short_end=REAL_SHORT_END)))
+    world_p.write_text(json.dumps(dict(sheets=str(sheets_dir), producer=str(ROOT), real_short_end=REAL_SHORT_END,
+                                       real_sim=sheet_options.get('real_sim', False))))
     common = ['--sheet', str(sheet_path), '--data-root', str(template),
               '--engine', engine, '--profile', str(profile)]
     _run_host(world_p, env, 'original', 'freeze', *common)
@@ -169,7 +175,7 @@ class ShardCase(unittest.TestCase):
         self.decreed += 1
         p = self.root/f'world-{self.decreed}.json'
         base = dict(sheets=str(self.path.parent), producer=self.producer or str(ROOT),
-                    real_short_end=REAL_SHORT_END)
+                    real_short_end=REAL_SHORT_END, real_sim=self.SHEET_OPTIONS.get('real_sim', False))
         base.update(decrees)
         p.write_text(json.dumps(base))
         return p
@@ -1248,6 +1254,9 @@ class ShardMandatoryReplayAndPositionsTests(ShardCase):
         self.shard_import('auth', 'results/forged_q_outcome_nofork', seal_out, code=1)
         self.assertIn('a replayed fork ended differently', self.said)
         assert_untouched()
+        self.shard_import('auth', 'results/forged_q_outcome_nofork', seal_out, '--workers', 2, '--branch-parallel', code=1)
+        self.assertIn('a replayed fork ended differently', self.said)
+        assert_untouched()
         self.shard_import('auth', 'results/forged_q_outcome_nofork', seal_out, '--workers', '2', code=1)
         self.assertIn('a replayed fork ended differently', self.said)
         assert_untouched()
@@ -1308,6 +1317,9 @@ class ShardMandatoryReplayAndPositionsTests(ShardCase):
         self.shard_import('auth', 'results/forged_q_payment_nofork', seal_pay, code=1)
         self.assertIn('a replayed fork ended differently', self.said)
         assert_untouched()
+        self.shard_import('auth', 'results/forged_q_payment_nofork', seal_pay, '--workers', 2, '--branch-parallel', code=1)
+        self.assertIn('a replayed fork ended differently', self.said)
+        assert_untouched()
 
         # Attack C: Tamper summary['economy'] and re-seal -> rejected by default import!
         c_eco = self.root/'results/forged_economy'
@@ -1324,6 +1336,9 @@ class ShardMandatoryReplayAndPositionsTests(ShardCase):
 
         seal_eco = _repack_result(c_eco, mutate_economy)
         self.shard_import('auth', 'results/forged_economy', seal_eco, code=1)
+        self.assertIn('economy snapshot disagrees', self.said)
+        assert_untouched()
+        self.shard_import('auth', 'results/forged_economy', seal_eco, '--workers', 2, '--branch-parallel', code=1)
         self.assertIn('economy snapshot disagrees', self.said)
         assert_untouched()
 
@@ -1388,6 +1403,112 @@ class ShardMandatoryReplayAndPositionsTests(ShardCase):
         imp1 = self.shard_import('auth', 'results/r1', res1['result_seal'])
         self.assertEqual((imp1['published'], imp1['published_proofs'], imp1['waiting'], imp1['closed_splits']),
                          ([1, 2, 3, 4], [1, 2, 3, 4], [], ['train']))
+
+
+@SIM
+class ShardBranchParallelTests(ShardCase):
+    """Unmodified real 60 s games, synthetic public sheet only, no clock or outcome substitutions."""
+    FIXTURE_KEY = 'shard-real-60-q'
+    SHEET_OPTIONS = dict(real_sim=True)
+
+    def test_four_real_parents_pack_proof_and_process_parity(self):
+        self.clone_frozen('lease')
+        export = self.shard_export('lease', 'task', '--split', 'train')
+        positions = [1, 2, 3, 4]
+        self.assertEqual((export['positions'], export['require_fork_replay']), (positions, [1, 2]))
+        arms = [('serial', 1, []), ('one', 1, ['--branch-parallel']), ('two', 2, ['--branch-parallel'])]
+        for n in (4, 8):
+            if (guard.cpu_slots() >= n+1 and guard.memory() >= (1+n*.25)*guard.GIB
+                    and shutil.disk_usage(self.root).free > 2*guard.GIB):
+                arms.append((str(n), n, ['--branch-parallel']))
+            else:
+                print(f'{n} workers not covered (quota or resources)', file=sys.stderr)
+        for arm, n, flags in arms:
+            # Every arm imports the same lease in an isolated copy of the disposable test root.
+            shutil.copytree(self.root/'lease', self.root/arm)
+            args = ['--workers', n, *flags]
+            work, result = 'work-'+arm, 'result-'+arm
+            started = time.monotonic()
+            remote = self.shard_run('task', export['task_seal'], work, result, *args)
+            returned = time.monotonic()
+            self.assertEqual(remote['played'], positions)
+            self.assertEqual(remote['forks_replayed'], [1, 2])
+            for name in (shard.RESULT_INDEX, shard.RESULT_TAR):
+                self.assertEqual(ledger.describe(self.root/result/name), ledger.describe(self.root/'result-serial'/name))
+            imp = self.shard_import(arm, result, remote['result_seal'], *args)
+            elapsed = time.monotonic()-returned
+            self.assertEqual((imp['published'], imp['published_proofs'], imp['closed_splits']),
+                             (positions, positions, ['train']))
+            verified = imp['verified_replay']
+            self.assertEqual(verified['with_forks'], positions)  # including the two without a remote proof
+            home = self.formal_home(arm)
+            if arm != 'serial':
+                same = code.report.compare(archive, self.formal_home('serial'), home)
+                self.assertTrue(same['identical'], same)
+                self.assertEqual((same['games'], same['proofs'], same['forks']), (4, 4, 12))
+            summaries = [archive.read(p) for p in (home/'reference/train/games').glob('*/summary.json.gz')]
+            self.assertEqual(len({digest(s['job']) for s in summaries}), 4)
+            for s in summaries:
+                self.assertEqual((s['ending'], s['subject']['target']), ('timeout', 'unresolved'))
+                self.assertEqual(len(s['probes']), 1)
+                probe = s['probes'][0]
+                self.assertEqual((probe['status'], len(set(probe['choices']))), ('branched', 3))
+                self.assertGreaterEqual(probe['execution']['paid_variants'], 2)
+                folder = home/'reference/train/games'/s['artifact']
+                ev = archive.read(folder/'evidence.json.gz', s['evidence'])
+                self.assertEqual(archive.read(folder/'recording.json.gz', s['recording'])['q'], ev['branches'])
+                self.assertTrue(all(r['target'] == 'unresolved' for r in ev['branches'][0]))
+                self.assertIsNone(proofs.problem(home, archive.read(home/'protocol.json.gz'),
+                                                 archive.read(home/'pilot/order.json.gz'), s['job'], s,
+                                                 proofs.FORKS, lambda: ev))
+            for report, root, event, expected in (
+                    (remote, self.root/work, 'piece_done' if n > 1 else 'completed', 24 if n > 1 else 4),
+                    (verified, self.formal_desk(arm), 'verify_piece_done' if n > 1 else 'verify_done', 16 if n > 1 else 4)):
+                rows = [r for r in ledger.events(root)[0] if r['event'] == event]
+                act = report['activity']
+                self.assertEqual(report['branch_parallel'], n > 1)
+                self.assertEqual((len(rows), len({(r['position'], r['unit']) for r in rows}),
+                                  act['tasks'], act['measured']), (expected,)*4)
+                self.assertTrue(all(r['pid'] > 0 and r['end_ns'] > r['begin_ns'] and r['cpu_ns'] > 0
+                                    and r['processor_seconds'] > 0 for r in rows))
+                self.assertLessEqual(act['peak'], n)
+                print(json.dumps(dict(arm=arm, workers=n, event=event, summary={k: report[k] for k in
+                                      ('seconds', 'processor_seconds', 'peak', 'activity')}, workers_seen=rows,
+                                      run_wall=returned-started, import_wall=elapsed,
+                                      result_seal=remote['result_seal'])), file=sys.stderr)
+                if n > 1 and guard.cpu_slots() >= 2:
+                    self.assertGreaterEqual(len(act['cpu_forks']), 2)
+                    self.assertGreater(act['branch_overlap_seconds'], 0)
+                    self.assertGreaterEqual(len(act['cpu_mixed']), 2)
+                    self.assertGreater(act['parent_branch_seconds'], 0)
+            dup = self.shard_import(arm, result, remote['result_seal'], *args)
+            self.assertEqual((dup['status'], dup['changed']), ('duplicate', False))
+
+    def test_shard_branch_recovery_degradation_and_gap(self):
+        self.clone_frozen('auth')
+        early = self.shard_export('auth', 'early', '--positions', 1, 2)
+        late = self.shard_export('auth', 'late', '--positions', 3, 4)
+        args = ['--workers', 2, '--branch-parallel']
+        jobs = sheets.jobs(archive.read(self.formal_home('auth')/'protocol.json.gz')['plan'])
+        key = f'{jobs[2]["seed"]}-{int(jobs[2]["reverse"])}'
+        run = ('late', late['task_seal'], 'w', 'r', *args)
+        died = self.shard_run(*run, '--max-games', 1, world=self.world(branch_dies=[key+'-p0-c2']), code=1)
+        self.assertEqual((died['status'], died['started']), ('incomplete', 1))
+        self.assertFalse((self.root/'r').exists())
+        resumed = self.shard_run(*run, world=self.world(cpu_slots=1))
+        self.assertGreaterEqual(resumed['reused_units'], 2)
+        self.assertEqual(resumed['peak']['workers'], 1)
+        before = self.snapshot_files(self.formal_home('auth'))
+        bring = ('auth', 'r', resumed['result_seal'], *args)
+        paused = self.shard_import(*bring, '--job-minutes', .001, code=75)
+        self.assertEqual((paused['stopped'], paused['paused']['replayed']), ('timeout', []))
+        wait = self.shard_import(*bring, world=self.world(cpu_slots=1))
+        self.assertEqual((wait['published'], wait['waiting'], wait['verified_replay']['observed_workers']),
+                         ([], [3, 4], 1))
+        self.assertEqual(before, self.snapshot_files(self.formal_home('auth')))
+        first = self.shard_run('early', early['task_seal'], 'w1', 'r1', *args)
+        closed = self.shard_import('auth', 'r1', first['result_seal'], *args)
+        self.assertEqual((closed['published'], closed['published_proofs']), ([1, 2, 3, 4], [1, 2, 3, 4]))
 
 
 if __name__ == '__main__':
