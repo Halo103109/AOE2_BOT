@@ -24,7 +24,8 @@ A stopped call resumes with the same command, and only missing jobs are played.
 Two of these commands never work on one study at once. The original commands take no lock: do not start one
 while this runs. A running one is noticed and refused. Ctrl-C once lets running games finish, twice ends them.
 
-shard-import replays every game in processes of its own, within the same limits. Without room for one replay, or
+shard-import replays every game in processes of its own, within the same limits. Without room for one replay or for
+all files it has to write (blocks and inodes, asked again before every write), on a full disk, or
 after a timeout, a signal or a lost process it publishes nothing, says "paused" and exits with 75. The shard stays
 reserved and the same command goes on where it stopped.
 

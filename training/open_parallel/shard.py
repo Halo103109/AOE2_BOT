@@ -29,6 +29,9 @@ Security boundary:
   signals. A machine without room for one replay starts none. The import then pauses: nothing is staged or
   published, the shard keeps its lease, and the same command goes on later. Only whole reports of replays
   that this desk itself ran are kept for that, never anything the remote host claims.
+- Before anything is unpacked the import adds up all blocks and inodes it may still write (space.py), and it
+  asks again before every file and block. A shortage, a full disk or a signal pauses it. Until the last attempt
+  is complete it takes back all it wrote. After that the state is `staging`, and the same command finishes it.
 - Publication follows frozen split order without replacing any existing file. Re-importing the exact same
   legitimate result pack is an idempotent no-op; missing, conflicting, overlapping, revoked or forged
   packs are refused whole without polluting the study, attempts, or authoritative state.
@@ -39,6 +42,7 @@ from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from hashlib import file_digest, sha256
+import gzip
 import json
 import os
 from pathlib import Path
@@ -50,8 +54,9 @@ import subprocess
 import tarfile
 from tempfile import mkdtemp
 import time
+import zlib
 
-from . import coordinator, guard, ledger, source, worker
+from . import coordinator, guard, ledger, source, space, worker
 from .evidence import CHECK
 from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 
@@ -180,10 +185,9 @@ def _pack_tar(tar_path, files_map):
     return dict(file=Path(tar_path).name, size=size, sha256=digest_hex, members=members)
 
 
-def _verify_tar(tar_path, tar_meta, *, allowed_fn, extract_to=None):
-    """Verify exact tar size, SHA-256, member allowlist and content; optionally extract into extract_to."""
+def _tar_members(tar_path, tar_meta, *, allowed_fn):
+    """The entries that this archive claims to have, all of them allowed. Its content is not looked at."""
     tar_path = Path(tar_path)
-    _plain(tar_path, stat.S_ISREG)
     require(isinstance(tar_meta, dict) and set(tar_meta) == {'file', 'size', 'sha256', 'members'}
             and tar_meta['file'] == tar_path.name
             and type(tar_meta['size']) is int and tar_meta['size'] > 0
@@ -204,6 +208,17 @@ def _verify_tar(tar_path, tar_meta, *, allowed_fn, extract_to=None):
                 f'disallowed or unsafe archive path: {p}')
         names.append(p)
     require(all(a < b for a, b in zip(names, names[1:])), 'unordered or duplicated archive members')
+    return members
+
+
+def _verify_tar(tar_path, tar_meta, *, allowed_fn, extract_to=None, room=None):
+    """Verify exact tar size, SHA-256, member allowlist and content; optionally extract into extract_to.
+
+    room is the bill of an import. It is asked before every folder, file and block that is written.
+    """
+    tar_path = Path(tar_path)
+    _plain(tar_path, stat.S_ISREG)
+    members = _tar_members(tar_path, tar_meta, allowed_fn=allowed_fn)
 
     with tar_path.open('rb') as raw:
         require(os.fstat(raw.fileno()).st_size == tar_meta['size']
@@ -223,14 +238,24 @@ def _verify_tar(tar_path, tar_meta, *, allowed_fn, extract_to=None):
                     h, seen = _Hashing(stream), 0
                     out = None
                     if extract_to is not None:
+                        if room is not None:
+                            room.check()
                         dest = Path(extract_to).joinpath(*name.split('/'))
+                        new = sum(not p.exists() for p in dest.parents)
                         dest.parent.mkdir(parents=True, exist_ok=True)
                         out = dest.open('xb')
+                        if room is not None:
+                            room.paid('unpack', room.costs.folders(new)+room.costs.file(0))
                     try:
                         while block := h.read(CHUNK):
                             seen += len(block)
                             if out is not None:
+                                if room is not None:
+                                    room.check()
                                 out.write(block)
+                                if room is not None:
+                                    out.flush()
+                                    room.spend('unpack', len(block))
                         if out is not None:
                             out.flush()
                             os.fsync(out.fileno())
@@ -1614,7 +1639,8 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
         raise
 
 
-def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_rows=None, newly_retry_positions=()):
+def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_rows=None, newly_retry_positions=(),
+                               room=None):
     """Publish staged verified game attempts (and paired authoritative proofs) strictly in frozen split order."""
     newly_verified_rows = newly_verified_rows or {}
     retry_set = set(newly_retry_positions)
@@ -1678,6 +1704,8 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
         for pos in part._split_positions[sp]:
             cur_state = part.state(pos)
             if cur_state == 'played':
+                if room is not None and pos in proof_waiting:
+                    room.check()
                 # If a paired authoritative proof was waiting for an already-played game (e.g., crash recovery), publish it.
                 _publish_proofs_for(pos)
                 continue
@@ -1687,6 +1715,8 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
                 # Strict frozen split order: stop publishing later positions in this split until this gap is settled!
                 break
 
+            if room is not None:
+                room.check()                        # before a game, never between the files of one
             ga = game_waiting.pop(pos)
             part.claim()
             coord._unchanged(ga)
@@ -1717,10 +1747,16 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
             # Immediately publish paired verified authoritative proof(s) if present and game is now played.
             if part.state(pos) == 'played':
                 _publish_proofs_for(pos)
+            if room is not None:
+                room.paid('place', room.place_cost.get(pos, room.costs.none))
+                room.done('study')
 
         # Close partition once all positions of this split are played.
         if (not (part.home/'reference'/sp/'counts.json.gz').is_file()
                 and all(part.state(p) == 'played' for p in part._split_positions[sp])):
+            if room is not None:
+                room.check()
+                room.paid('close', room.split_cost.get(sp, room.costs.none))
             coord._close_partition(sp)
             closed_splits.append(sp)
 
@@ -1794,24 +1830,96 @@ def _verifier():
     return h.hexdigest()
 
 
-def _receipt_facts(coord, entry, seal, verifier):
+def _wanted_proof(part, t, read):
+    """(whether the forks are replayed too, role, the only proof) of a played game, from its own documents.
+
+    read(name, seal) opens one of its files, in a stage or in the verified archive.
+    """
+    pos = t['ordinal']
+    summary_doc = read('summary.json.gz', None)
+    require(isinstance(summary_doc, dict) and set(summary_doc) == SUMMARY_KEYS, f'unexpected summary fields at pos {pos}')
+    ev_doc = read('evidence.json.gz', summary_doc['evidence'])
+    require(isinstance(ev_doc, dict) and set(ev_doc) == EVIDENCE_KEYS, f'unexpected evidence fields at pos {pos}')
+    stored_rec = read('recording.json.gz', summary_doc['recording'])
+    branches = _needs_fork_replay(t['require_fork_replay'], summary_doc, ev_doc, stored_rec, part.options(t['split']))
+    role = FORKS if branches else PARENT
+    return branches, role, expected_proof(
+        part.source, part.frozen, part.order, part.jobs[pos-1], summary_doc, role, ev_doc)
+
+
+def _receipt_facts(coord, t, game_files, branches, role, proof_digest, seal, verifier):
     """Everything a replay depended on. The schedule is left out, it is the study's own and checked live."""
-    t = entry['task']
     return dict(schema=RECEIPT_SCHEMA, result_seal=seal, position=t['ordinal'], job=t['job'],
                 require_fork_replay=t['require_fork_replay'], binding=coord.part.binding(),
                 source=coord.task['source'], verifier=verifier,
-                files={k: v for k, v in entry['game_files'].items() if not k.endswith('/'+source.SCHEDULE)},
-                replay_branches=entry['replay_branches'], proof_role=entry['proof_role'],
-                proof_digest=entry['wanted_proof_digest'])
+                files={k: v for k, v in game_files.items() if not k.endswith('/'+source.SCHEDULE)},
+                replay_branches=branches, proof_role=role, proof_digest=proof_digest)
 
 
-def _replayed_before(folder, facts, protocol_mod):
-    """The note of a finished replay of exactly these bytes by exactly this code, or None."""
+def _own_replays(desk):
+    """{(run, pid, position): line} of every replay that this desk itself saw end well, from its journal."""
+    return {(r['run'], r['pid'], r['position']): r for r in ledger.events(desk.folder)[0]
+            if r.get('event') == 'verify_done' and r.get('ok') is True}
+
+
+def _replayed_before(folder, facts, protocol_mod, own):
+    """The note of a finished replay of exactly these bytes by exactly this code on this desk, or None."""
     try:
         body, _ = _load_sealed(folder/f'{facts["position"]:04}.json', protocol_mod)
     except (OSError, ValueError, KeyError, TypeError):
         return None                                 # missing or damaged: the game is replayed again
-    return body.get('replay') if {k: v for k, v in body.items() if k != 'replay'} == facts else None
+    note = body.get('replay') if isinstance(body, dict) else None
+    if not isinstance(note, dict) or {k: v for k, v in body.items() if k != 'replay'} != facts:
+        return None
+    # A note that was brought here from elsewhere names a replay that this journal never saw.
+    line = own.get((note.get('run'), note.get('pid'), facts['position'])) or {}
+    same = all(k in line and line[k] == v for k, v in note.items() if k != 'finished_at')
+    return note if same and line.get('result_seal') == facts['result_seal'] else None
+
+
+def _proven(coord, part, tar_path, body, tasks, seal):
+    """({position: note} of replays that really hold, positions whose note does not). Writes nothing.
+
+    The archive must be verified already. Its documents are read where they are, so that a pause can say what is
+    proven without unpacking anything. A note is only a file name until everything it depends on was compared.
+    """
+    folder, proven, doubtful = _receipts(coord.desk, body['shard_id'], seal), {}, []
+    noted = [t for item, t in zip(body['items'], tasks)
+             if item['state'] == 'played' and os.path.lexists(folder/f'{t["ordinal"]:04}.json')]
+    if not noted:
+        return proven, doubtful
+    verifier, own, unseal = _verifier(), _own_replays(coord.desk), part.source.protocol.unseal
+    sizes = {m['path']: dict(bytes=m['size'], sha256=m['sha256']) for m in body['tar']['members']}
+    with tarfile.open(tar_path, 'r:') as tar:
+        for t in noted:
+            pos, prefix = t['ordinal'], _expected_item_prefix(t)+'/'
+            files = {k.removeprefix(prefix): v for k, v in sizes.items() if k.startswith(prefix+'reference/')}
+
+            def read(name, expected):
+                with gzip.open(tar.extractfile(f'{prefix}{part.folder(pos)}/{name}')) as f:
+                    return unseal(json.load(f), expected)
+            try:
+                branches, role, proof = _wanted_proof(part, t, read)
+                note = _replayed_before(folder, _receipt_facts(
+                    coord, t, files, branches, role, part.source.digest(proof), seal, verifier),
+                    part.source.protocol, own)
+            except (OSError, EOFError, ValueError, KeyError, TypeError, AttributeError, zlib.error, MemoryError):
+                note = None                         # whether the game is sound is for its replay to say
+            if note is None:
+                doubtful.append(pos)
+            else:
+                proven[pos] = note
+    return proven, doubtful
+
+
+def _sweep_dead_import(desk, tasks, record):
+    """Remove what a killed import of this very shard left half written. The desk is locked, so nobody uses it."""
+    names = [t['attempt'] for t in tasks]+[p['attempt'] for p in (record.get('pending_proof_attempts') or {}).values()]
+    left = list((desk.folder/'helpers').glob(f'shard-import-{record["shard_id"]}-*'))
+    for name in names:
+        left.extend((desk.folder/'attempts').glob(f'.pending-{name}-*'))
+    for folder in left:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _forget_receipts(desk, shard_id, seal=None):
@@ -1824,27 +1932,54 @@ def _forget_receipts(desk, shard_id, seal=None):
         pass
 
 
-def _pause_import(coord, protocol_mod, record, seal, why, *, replayed=(), remaining=(), lost=(), verified_replay=None):
+PLACED = {GAME: 'published', FORKS: 'published_proofs', PARENT: 'published_parent_proofs'}
+
+
+def _placed_now(desk):
+    """What this call has put into the study, from its own lines in the journal."""
+    out = {name: [] for name in PLACED.values()}
+    for r in ledger.events(desk.folder)[0]:
+        if r.get('event') == 'published' and r.get('run') == desk.run:
+            out[PLACED[r['kind']]].append(r['position'])
+    return out
+
+
+def _placed_so_far(desk, record):
+    """The same with earlier calls that had to pause while they published."""
+    now, earlier = _placed_now(desk), (record.get('paused') or {}).get('placed') or {}
+    return {k: earlier.get(k, [])+[p for p in now[k] if p not in earlier.get(k, [])] for k in now}
+
+
+def _pause_import(coord, protocol_mod, record, seal, why, *, replayed=(), doubtful=(), remaining=(), lost=(),
+                  verified_replay=None, disk=None):
     """End this import without a verdict. The lease stays, so nobody else plays or publishes these games."""
     before = record.get('paused') or {}
     times = before.get('times', 0)+1 if before.get('result_seal') == seal else 1
+    now = _placed_now(coord.desk)
     paused = dict(result_seal=seal, why=why, at=_iso(_utc_now()), times=times, replayed=sorted(replayed),
-                  remaining=sorted(remaining), lost=list(lost))
-    _save_record(coord.desk, protocol_mod, dict(record, paused=paused))
-    coord.desk.add('shard_paused', shard_id=record['shard_id'], **paused)
+                  doubtful=sorted(doubtful), remaining=sorted(remaining), lost=list(lost), disk=disk,
+                  placed=_placed_so_far(coord.desk, record))
+    noted = True
+    try:
+        _save_record(coord.desk, protocol_mod, dict(record, paused=paused))
+        coord.desk.add('shard_paused', shard_id=record['shard_id'], **paused)
+    except OSError as e:
+        if not guard.full(e):
+            raise
+        noted = False                               # not even this fits. The lease is still there, whichever it is
+        record = _load_record_file(_record_path(coord.desk, record['shard_id']), protocol_mod)
     return dict(
         status='paused',
         duplicate=False,
-        changed=False,
+        changed=any(now.values()),
         shard_id=record['shard_id'],
         lease=record['state'],
+        noted=noted,
         task_seal=record['task_seal'],
         result_seal=seal,
         stopped=why,
         paused=paused,
-        published=[],
-        published_proofs=[],
-        published_parent_proofs=[],
+        **now,
         waiting=[],
         closed_splits=[],
         verified_replay=verified_replay,
@@ -1870,6 +2005,9 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
     tmp_dir = None
     before_sig = None
     judged = None               # (shard_id, seal, record) while an error is a verdict on this very pack
+    pack = None                 # the same once a shortage pauses the import instead of failing it
+    made = []                   # attempts of this call while it may still take them back
+    outcome = dict(lost=[], verified_replay=None)
     try:
         protocol_mod, archive, digest = part.source.protocol, part.source.archive, part.source.digest
         live_reg = _registration_binding(part)
@@ -1965,25 +2103,32 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 require(recovering_staging and active_attempts[pos] == t['attempt'],
                         f'position {pos} already has an active/staged attempt {active_attempts[pos]}')
 
-        # Too little for one replay: a sound pack waits before anything of it is unpacked or staged.
+        # Too little for one replay or for all files of this import: a sound pack waits before anything is unpacked.
         receipts = _receipts(coord.desk, shard_id, actual_seal)
-        to_replay = [t['ordinal'] for item, t in zip(result_body['items'], task_body['tasks'])
-                     if item['state'] == 'played' and not (receipts/f'{t["ordinal"]:04}.json').is_file()]
-        judged = (shard_id, actual_seal, record)
-        why = coord._shortage(extra_disk=result_body['tar']['size'], replay=bool(to_replay))
-        if why:
-            _verify_tar(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=_result_member_allowed(by_prefix))
-            return _pause_import(coord, protocol_mod, record, actual_seal, why, remaining=to_replay,
-                                 replayed=[t['ordinal'] for item, t in zip(result_body['items'], task_body['tasks'])
-                                           if item['state'] == 'played' and t['ordinal'] not in to_replay])
+        judged = pack = (shard_id, actual_seal, record)
+        allowed = _result_member_allowed(by_prefix)
+        members = _tar_members(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=allowed)
+        played = [t['ordinal'] for item, t in zip(result_body['items'], task_body['tasks']) if item['state'] == 'played']
+        proven = {}
+        if receipts.is_dir():
+            _verify_tar(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=allowed)
+            proven = _proven(coord, part, result_dir/RESULT_TAR, result_body, task_body['tasks'], actual_seal)[0]
         before_sig = {s: signal.signal(s, coord._signal) for s in (signal.SIGINT, signal.SIGTERM)}
+        _sweep_dead_import(coord.desk, task_body['tasks'], record)
+        room = coord.space = space.plan(
+            coord, part, task_body['tasks'], members, {p: t['ordinal'] for p, t in by_prefix.items()},
+            record_bytes=rec_path.stat().st_size, replays=len(played)-len(proven))
+        why = room.short(replay=len(proven) < len(played))
+        if why:
+            raise guard.Paused(why)
 
         # Verify tar strictly BEFORE extracting, then extract into temp helper dir on same filesystem.
         tmp_dir = coord.desk.helper_dir(f'shard-import-{shard_id}')
         extracted = tmp_dir/'extracted'
         extracted.mkdir(parents=True)
-        _verify_tar(result_dir/RESULT_TAR, result_body['tar'],
-                    allowed_fn=_result_member_allowed(by_prefix), extract_to=extracted)
+        room.done('open')
+        _verify_tar(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=allowed, extract_to=extracted, room=room)
+        room.done('unpack')
 
         # Phase 1a: Prepare isolated verification stages and perform structural/identity checks.
         prepared_items = []
@@ -2009,8 +2154,11 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                     f'unexpected file category in position {pos}')
 
             # Build isolated authoritative verification stage with LIVE protocol & order.
+            room.check()
             item_stage = tmp_dir/'stages'/t['attempt']/'study'
             part.prepare_stage(item_stage)
+            room.paid('stage', room.stage_cost)
+            room.done('stages')
             for rel in game_rels:
                 dst = item_stage/rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
@@ -2037,7 +2185,9 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             if sched_home.is_file():
                 os.link(sched_home, sched_stage)
             else:
+                room.check()
                 archive.write(sched_stage, part.schedule(sp))
+            room.paid('stage', room.schedule_cost[sp])
             game_files = {rel: ledger.describe(item_stage/rel) for rel in sorted(game_rels)}
 
             entry = dict(
@@ -2066,18 +2216,8 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                     require(not proof_rels,
                             f'unexpected proof files in result pack for position {pos}: {proof_rels}')
                 gfolder = item_stage/part.folder(pos)
-                summary_doc = archive.read(gfolder/'summary.json.gz')
-                require(isinstance(summary_doc, dict) and set(summary_doc) == SUMMARY_KEYS,
-                        f'unexpected summary fields at pos {pos}')
-                ev_doc = archive.read(gfolder/'evidence.json.gz', summary_doc['evidence'])
-                require(isinstance(ev_doc, dict) and set(ev_doc) == EVIDENCE_KEYS,
-                        f'unexpected evidence fields at pos {pos}')
-                stored_rec = archive.read(gfolder/'recording.json.gz', summary_doc['recording'])
-                replay_branches = _needs_fork_replay(
-                    t['require_fork_replay'], summary_doc, ev_doc, stored_rec, part.options(sp))
-                proof_role = FORKS if replay_branches else PARENT
-                wanted_proof = expected_proof(
-                    part.source, part.frozen, part.order, job, summary_doc, proof_role, ev_doc)
+                replay_branches, proof_role, wanted_proof = _wanted_proof(
+                    part, t, lambda name, expected, gfolder=gfolder: archive.read(gfolder/name, expected))
                 if t['require_fork_replay']:
                     remote_proof = archive.read(entry['remote_proof_path'])
                     diff = proof_differs(part.source, remote_proof, wanted_proof, whole=True)
@@ -2094,16 +2234,20 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 require(not proof_rels,
                         f'unexpected proof files in result pack for position {pos}: {proof_rels}')
             prepared_items.append(entry)
+        room.done('stage')
+        room.bill['proof'] = sum((room.costs.proof(space.packed(e['wanted_proof'])) for e in to_verify), room.costs.none)
 
         # Phase 1b: MANDATORY independent authoritative replay of EVERY played game (parent + all Q forks).
         # Never trusts remote seal, summary, labels, Q forks, payments, or remote proof files.
         # Always in processes of its own, so that the limits of this machine hold for one replay as for many.
         judged = None                               # from here on only a finished replay is a verdict
         t_verify = time.monotonic()
-        verifier = _verifier()
-        wanted = {e['task']['ordinal']: (e, _receipt_facts(coord, e, actual_seal, verifier)) for e in to_verify}
+        verifier, own = _verifier(), _own_replays(coord.desk)
+        wanted = {e['task']['ordinal']: (e, _receipt_facts(
+            coord, e['task'], e['game_files'], e['replay_branches'], e['proof_role'], e['wanted_proof_digest'],
+            actual_seal, verifier)) for e in to_verify}
         replayed = {pos: note for pos, (_, facts) in wanted.items()
-                    if (note := _replayed_before(receipts, facts, protocol_mod)) is not None}
+                    if (note := _replayed_before(receipts, facts, protocol_mod, own)) is not None}
         reused = sorted(replayed)
         tasks = [
             dict(coord.task, kind=worker.SHARD_VERIFY, positions=[pos], shard_id=shard_id,
@@ -2139,7 +2283,14 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             receipts.mkdir(parents=True, exist_ok=True)
             _dump_sealed(receipts/f'{pos:04}.json', protocol_mod, dict(facts, replay=replayed[pos]))
 
-        lost, most = coord._run_replays(worker.SHARD_VERIFY, tasks, accept, shard_id=shard_id)
+        def room_for_replay():
+            if coord._helpers or len(replayed) > len(reused):
+                room.done('locks')
+            room.bill['replay'] = space.replaying(room, len(wanted)-len(replayed), len(coord._helpers))
+            return room.short()
+
+        lost, most = coord._run_replays(worker.SHARD_VERIFY, tasks, accept, room=room_for_replay,
+                                        shard_id=shard_id, result_seal=actual_seal)
         remaining = sorted(set(wanted)-set(replayed))
         verified_replay = dict(
             mandatory=True,
@@ -2158,11 +2309,11 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             peak={k: coord.peak[k] for k in ('one', 'together', 'coordinator', 'total_rss', 'threads',
                                              'memory_left', 'disk_left')},
         )
-        why = coord.halt if remaining else 'signal' if coord.signals else coord._shortage(replay=False)
-        if why:
-            return _pause_import(coord, protocol_mod, record, actual_seal, why, replayed=replayed,
-                                 remaining=remaining, lost=lost, verified_replay=verified_replay)
-        require(not remaining, f'positions {remaining} were not replayed')
+        outcome.update(lost=lost, verified_replay=verified_replay)
+        if remaining:
+            require(coord.halt, f'positions {remaining} were not replayed')
+            raise guard.Paused(coord.halt)
+        room.done('replay', 'locks')
 
         # Stage authoritative proof files (written ONLY by the coordinator after replay passed!).
         pending_proofs_prev = record.get('pending_proof_attempts') or {}
@@ -2183,6 +2334,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             else:
                 proof_attempt_name = _next_proof_attempt_name(coord.desk, role, pos, job_key)
             proof_stage = tmp_dir/'proof_stages'/proof_attempt_name/'study'
+            room.check()
             archive.write(proof_stage/proof_rel, entry['wanted_proof'])
             if (part.home/proof_rel).exists():
                 coord._same(proof_stage/proof_rel, part.home/proof_rel)
@@ -2192,8 +2344,12 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 proof_rel=proof_rel,
                 proof_files={proof_rel: ledger.describe(proof_stage/proof_rel)},
             )
+            room.paid('proof', room.costs.proof(space.packed(entry['wanted_proof'])))
+            room.done('proofs')
+        room.done('proof', 'proofs')
 
-        # Final re-check of authoritative claim & existing files right before ANY commit!
+        # Final re-check of room, authoritative claim & existing files right before ANY commit!
+        room.check()
         part.claim()
         coord._unmoved()
 
@@ -2210,6 +2366,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                               pending_proof_attempts=pending_proof_attempts,
                               pending_fork_attempts=pending_fork_attempts)
         _save_record(coord.desk, protocol_mod, staging_record)
+        room.paid('commit', room.record_cost)
 
         prior_events = ledger.events(coord.desk.folder)[0]
         prior_seen = {r['attempt'] for r in prior_events if r['event'] in ('staged', 'published', 'superseded')}
@@ -2217,6 +2374,18 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         newly_verified_rows = {}
         newly_retry_positions = []
         accepted_files = {}
+        staged_rows = []            # said only when all attempts are there, because until then they can be taken back
+
+        def materialize(name, task, stage_src, rel_files):
+            room.check()
+            known = (coord.desk.folder/'attempts'/name).exists()
+            attempt = _materialize_attempt(coord.desk, name, task, stage_src, rel_files, allow_existing=recovering_staging)
+            if not known:
+                made.append(attempt.folder)
+            room.paid('commit', room.costs.attempt(rel_files))
+            room.done('attempts')
+            return attempt
+
         for vi in prepared_items:
             t = vi['task']
             pos = t['ordinal']
@@ -2230,13 +2399,11 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 source='shard-import',
                 claim=str(coord.desk.claim(GAME, job_key)),
             )
-            ga = _materialize_attempt(
-                coord.desk, t['attempt'], game_task, vi['item_stage'], vi['game_files'],
-                allow_existing=recovering_staging)
+            ga = materialize(t['attempt'], game_task, vi['item_stage'], vi['game_files'])
             if ga.folder.name not in prior_seen:
-                coord.desk.add('staged', kind=GAME, position=pos, attempt=ga.folder.name,
-                               files=ga.files, shard_id=shard_id,
-                               **{k: vi['row'][k] for k in ('state', 'status', 'ending') if k in vi['row']})
+                staged_rows.append(dict(kind=GAME, position=pos, attempt=ga.folder.name,
+                                        files=ga.files, shard_id=shard_id,
+                                        **{k: vi['row'][k] for k in ('state', 'status', 'ending') if k in vi['row']}))
             newly_verified_rows[pos] = vi['row']
             if t['retry']:
                 newly_retry_positions.append(pos)
@@ -2255,12 +2422,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                     source='shard-import',
                     claim=str(coord.desk.claim(p_role, job_key)),
                 )
-                pa = _materialize_attempt(
-                    coord.desk, vi['proof_attempt_name'], proof_task, vi['proof_stage'], vi['proof_files'],
-                    allow_existing=recovering_staging)
+                pa = materialize(vi['proof_attempt_name'], proof_task, vi['proof_stage'], vi['proof_files'])
                 if pa.folder.name not in prior_seen:
-                    coord.desk.add('staged', kind=p_role, position=pos, attempt=pa.folder.name,
-                                   files=pa.files, shard_id=shard_id)
+                    staged_rows.append(dict(kind=p_role, position=pos, attempt=pa.folder.name,
+                                            files=pa.files, shard_id=shard_id))
                 p_desc = vi['proof_files'][vi['proof_rel']]
                 acc_entry.update(proof_role=p_role, proof_attempt=pa.folder.name,
                                  proof_file=vi['proof_rel'], proof_desc=p_desc)
@@ -2268,12 +2433,20 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                     acc_entry.update(fork_attempt=pa.folder.name, fork_file=vi['proof_rel'], fork_desc=p_desc)
             accepted_files[str(pos)] = acc_entry
 
+        # The last moment at which this import can still leave nothing behind. From here on it can only be finished.
+        room.check()
+        made.clear()
+        pack = (shard_id, actual_seal, staging_record)
+        for row in staged_rows:
+            coord.desk.add('staged', **row)
         touched_splits = {t['split'] for t in task_body['tasks']}
         published_games, published_proofs, published_parent_proofs, waiting_games, closed_splits = _drain_ordered_publication(
             coord, part, touched_splits,
             newly_verified_rows=newly_verified_rows,
             newly_retry_positions=newly_retry_positions,
+            room=room,
         )
+        placed = _placed_so_far(coord.desk, record)
 
         final_record = dict(
             staging_record,
@@ -2283,9 +2456,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             pending_fork_attempts=None,
             result_seal=actual_seal,
             imported_at=_iso(_utc_now()),
-            published=published_games,
-            published_proofs=published_proofs,
-            published_parent_proofs=published_parent_proofs,
+            **placed,
             waiting=waiting_games,
             verified_replay=verified_replay,
             accepted_files=accepted_files,
@@ -2314,6 +2485,23 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             progress=part.progress(),
         )
     except BaseException as e:
+        failure = None
+        why = e.why if isinstance(e, guard.Paused) else 'no-space' if guard.full(e) else None
+        if why is not None and pack is not None:
+            disk = coord.space and coord.space.describe()
+            # Only what this call made, and first of all: the notes below may need the room.
+            for folder in ([tmp_dir] if tmp_dir else [])+made:
+                shutil.rmtree(folder, ignore_errors=True)
+            try:
+                judged = pack
+                _verify_tar(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=allowed)
+                judged = None
+                proven, doubtful = _proven(
+                    coord, part, result_dir/RESULT_TAR, result_body, task_body['tasks'], actual_seal)
+                return _pause_import(coord, protocol_mod, pack[2], actual_seal, why, replayed=proven, doubtful=doubtful,
+                                     remaining=[p for p in played if p not in proven], disk=disk, **outcome)
+            except Exception as worse:              # above all a damaged archive, and that is no pause
+                e = failure = worse
         if isinstance(e, Exception) and coord.desk.log is not None and not coord.desk.log.closed:
             if judged is not None and not isinstance(e, (OSError, MemoryError)):
                 # A refused pack leaves no trace of its sound games either. The lease is as it was before.
@@ -2324,6 +2512,8 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 coord.desk.add('shard_refused', reason=str(e)[:512], result=str(result_dir))
             except Exception:
                 pass
+        if failure is not None:
+            raise failure
         raise
     finally:
         if before_sig is not None:

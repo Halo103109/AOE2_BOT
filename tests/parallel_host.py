@@ -4,9 +4,11 @@
 
 The world file decrees results by opening and delays, failures or deaths by game, so that a test can say
 which worker finishes first. A game is named SEED-MIRROR. One that waits goes on when its file exists.
-dies_after_links kills the coordinator while it publishes. Only simulator, sheet folder and engine check are
+dies_after_links kills the coordinator while it publishes. small_disk and faults decree the file system of the
+coordinator, see below. Nothing ever fills a real disk. Only simulator, sheet folder and engine check are
 replaced. Scheduling, recording, checking, publishing and proving are the real code.
 """
+from fnmatch import fnmatch
 from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
@@ -23,6 +25,72 @@ def by_path(name, path):
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def taken(root):
+    """(bytes, inodes) that this folder really takes on its file system, a hard-linked file only once."""
+    seen, stack = {}, [str(root)]
+    while stack:
+        path = stack.pop()
+        try:
+            info = os.lstat(path)
+            seen[info.st_ino] = info.st_blocks*512
+            if os.path.isdir(path) and not os.path.islink(path):
+                stack.extend(e.path for e in os.scandir(path))
+        except FileNotFoundError:
+            pass
+    return sum(seen.values()), len(seen)
+
+
+def small_disk(disk):
+    """The coordinator reads a disk with only this much left, less whatever is really written below root.
+
+    drops: other programs take `bytes` or `inodes` as soon as a file matching `when` exists, for good.
+    low: file that gets the least ever left, looked at after every fsync and link of the coordinator.
+    """
+    root, host = Path(disk['root']), sys.modules['open_parallel.coordinator']
+    begin, happened, least = taken(root), set(), [None, None]
+
+    def left():
+        now = taken(root)
+        for i, drop in enumerate(disk.get('drops', ())):
+            if i not in happened and any(root.glob(drop['when'])):
+                happened.add(i)
+        out = []
+        for k, name in enumerate(('bytes', 'inodes')):
+            gone = sum(disk['drops'][i].get(name, 0) for i in happened)
+            out.append(max(0, disk.get(name, 1 << 50)-(now[k]-begin[k])-gone))
+            least[k] = out[k] if least[k] is None else min(least[k], out[k])
+        return out
+    host._disk_free, host._inodes_free = lambda *_: left()[0], lambda *_: left()[1]
+    if disk.get('low'):
+        def looked(work):
+            def call(*args, **kwargs):
+                out = work(*args, **kwargs)
+                left()
+                Path(disk['low']).write_text(json.dumps(least))
+                return out
+            return call
+        os.fsync, os.link = looked(os.fsync), looked(os.link)
+
+
+def fault(at):
+    """The matching call of the coordinator fails with this errno, or this signal arrives just before it."""
+    work, left = getattr(os, at['op']), [at.get('skip', 0), at.get('times', 1)]
+
+    def call(*args, **kwargs):
+        path = os.readlink(f'/proc/self/fd/{args[0]}') if at['op'] == 'fsync' else str(args[-1])
+        if fnmatch(path, at['match']):
+            if left[0]:
+                left[0] -= 1
+            elif left[1]:
+                left[1] -= 1
+                if 'signal' in at:
+                    os.kill(os.getpid(), at['signal'])
+                else:
+                    raise OSError(at['errno'], os.strerror(at['errno']), path)
+        return work(*args, **kwargs)
+    setattr(os, at['op'], call)
 
 
 def decree(world, producer):
@@ -102,6 +170,12 @@ def decree(world, producer):
         sys.modules['open_parallel.guard'].memory = lambda m=world['memory_bytes']: m
     if world.get('disk_bytes') is not None:
         sys.modules['open_parallel.coordinator']._disk_free = lambda *_, d=world['disk_bytes']: d
+    if sys.argv[2:4] != ['parallel', 'worker'] and not getattr(decree, 'once', False):
+        decree.once = True                      # the first producer is loaded before anything is read or written
+        if world.get('small_disk'):
+            small_disk(world['small_disk'])
+        for at in world.get('faults', ()):
+            fault(at)
     if world.get('helper_min_bytes') is not None:
         sys.modules['open_parallel.coordinator'].HELPER_MIN_BYTES = world['helper_min_bytes']
     if world.get('dies_after_links'):

@@ -1,6 +1,6 @@
 # 冻结对局并行采集与重放
 
-2026-12-26 · [工具](../tools/loop_open_parallel.py) · [代码](../training/open_parallel/) · [测试](../tests/test_open_parallel.py) · [离线分片测试](../tests/test_open_shard.py) · [导入资源保护测试](../tests/test_open_shard_guard.py) · [正式开放研究](rl-open-study.md)
+2026-12-26 · [工具](../tools/loop_open_parallel.py) · [代码](../training/open_parallel/) · [测试](../tests/test_open_parallel.py) · [离线分片测试](../tests/test_open_shard.py) · [导入资源保护测试](../tests/test_open_shard_guard.py) · [导入磁盘测试](../tests/test_open_shard_space.py) · [正式开放研究](rl-open-study.md)
 
 一个协调器同时推进同一项研究里的多局，默认 2 个 worker。**研究目录的最终内容与原单进程命令逐字节相同。** 训练、门槛、选格和封存规则都没有改动。
 
@@ -191,7 +191,9 @@ $P status  --part $CELL --producer "$OLD" --data-root "$DATA"
 
 | 情况 | 处理 |
 |---|---|
-| 内存、磁盘或整核配额不够开 1 路 | 不启动任何重放。输出 `status: "paused"`，`stopped` 为 `low-memory`、`low-disk` 或 `low-cpu` |
+| 内存、磁盘、inode 或整核配额不够 | 不解包，不启动任何重放。输出 `status: "paused"`，`stopped` 为 `low-memory`、`low-disk`、`low-inodes` 或 `low-cpu` |
+| 解包、暂存、写证明或提交途中空间变少 | 下一次写入前暂停，见[磁盘预算](#磁盘预算) |
+| 写入时磁盘或配额已满（ENOSPC、EDQUOT） | 同样暂停，`stopped` 为 `no-space` |
 | 只够 1 路或少于 `--workers` | 按实际容量开，`degraded: true` |
 | 运行中资源变少 | 不再开新重放。剩余内存低于 `--reserve-gib` 的一半时结束局号最大的重放，只剩一个也会结束 |
 | 单局超过 `--job-minutes`，进程崩溃，或没有完整报告 | 记为 `verify_lost`，不算有效结果，也**不算对局失败**，本次暂停 |
@@ -199,11 +201,33 @@ $P status  --part $CELL --producer "$OLD" --data-root "$DATA"
 | 协调器被 SIGKILL | 内核随即结束它的重放，重跑同一命令即可 |
 | 任何一局核验不符 | 整包拒绝，结束其余重放，前面合格的局也不留痕迹 |
 
-**暂停不是结论：** 研究目录和 `attempts/` 不变，退出码 75。分片保持租用，本机 `collect` 和其他分片都不能取走这些局，`shard-release --expired` 也会跳过它（列在 `kept_paused`），只有指明 `--shard` 才会释放。资源恢复后重跑同一条 `shard-import`，不需要重新远端采集。
+**暂停不是结论：** 退出码 75，不算结果包不合格。除了[已开始发布](#磁盘预算)的情况，研究目录和 `attempts/` 不变。分片保持租用，本机 `collect` 和其他分片都不能取走这些局，`shard-release --expired` 也会跳过它（列在 `kept_paused`），只有指明 `--shard` 才会释放。资源恢复后重跑同一条 `shard-import`，不需要重新远端采集。
 
-- **已完成的重放不重跑。** 每局通过后，协调器在 `replayed/<分片>-<seal>/` 记一份回执，绑定结果包、文件哈希、研究与代码身份、核验代码和证明摘要。任何一项不同或回执损坏就重新重放。它只记录本机亲自做过的重放，远端的 seal 和证明不能产生回执。导入完成、整包被拒或分片释放后删除。
+- **已完成的重放不重跑。** 每局通过后，协调器在 `replayed/<分片>-<seal>/` 记一份回执，绑定结果包、文件哈希、研究与代码身份、核验代码和证明摘要。它还必须与本机 `events.jsonl` 里那次重放的记录一致，从别处拷来的回执无效。任何一项不同或回执损坏就重新重放。它只记录本机亲自做过的重放，远端的 seal 和证明不能产生回执。导入完成、整包被拒或分片释放后删除。
+- **暂停名单只列核实过的局。** `paused.replayed` 里每一局的回执都已按上面的条件逐项核对，核对时直接读结果包，不解包。回执存在但不成立的局列在 `doubtful`，也算在 `remaining` 里，恢复后重新重放。
 - **归属可查。** `events.jsonl` 的 `verify_started`/`verify_done`/`verify_lost` 与 `shard_paused` 写明局号、分片、PID、退出码、原因、内存峰值和耗时。`verified_replay.replays` 列出每局采用的那次重放，`reused` 是沿用回执的局。
 - **槽位上限按协调器计。** 对局、分叉、核对批次和导入重放共用 `--workers`，同一研究又只有一个协调器，所以不会多开一路。同一台机器上另一项研究或 `shard-run` 有自己的上限，彼此只通过实时剩余内存和磁盘约束。
+
+#### 磁盘预算
+
+解包前先算出本次导入还要写的全部内容，按研究所在文件系统的块大小取整，并计入 inode：
+
+- **计入：** 解包的文件和目录，每局的 `protocol`/`order`/`schedule` 副本，重放进程的任务和日志，回执，证明，attempt 的目录和记录，分片记录，账本。本次能补齐整个分区时还包括数据集。
+- **不计入：** 结果包本身，它已在磁盘上。硬链接不重复计文件内容，但计目录。
+- **条件：** 剩余空间减去预算仍不低于 `--disk-gib`（默认 5 GiB），剩余 inode 减去预算仍不低于 1024。不满足就暂停，不会降低这两条线。`paused.disk` 写明需要多少、现有多少。
+
+预算是偏多的上限。两局真实 60 秒对局的包为 240 KiB，预算约 1.6 MiB、169 个 inode，其中一半以上是闭合分区的余量。
+
+之后每写一个文件、每解包 1 MiB 都用剩余预算重新核对一次，同时查看停止信号。中断后的状态取决于进度：
+
+| 中断时机 | 留下什么 | 分片状态 |
+|---|---|---|
+| 全部 attempt 就绪之前 | 只有已完成重放的回执。本次的临时文件和 attempt 都撤回 | `open` |
+| 开始发布之后 | 已发布的局和它们的证明有效，其余在 `attempts/` 等待。`paused.placed` 列出已发布的局 | `staging` |
+
+两种情况都重跑同一条 `shard-import`。发布只在两局之间停，不会主动停在一局的几个文件中间。如果恰好在一局中间写满磁盘，这一局因为还没有 `summary` 而不算存在，恢复后补齐。导入只清理自己的临时文件，以及同一分片上次被强制结束时留下的临时文件。
+
+正在运行的重放不因磁盘变少而结束，它们几乎不写盘。暂停本身要写一条记录和一行账本，会用到保留空间。连这也写不下时输出 `noted: false`，租约不变。
 
 ### 证明何时落位
 
@@ -253,7 +277,10 @@ PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard.ShardReco
 PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard.ShardSecurityAndForgeryTests
 PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard.ShardMandatoryReplayAndPositionsTests
 PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard_guard
+PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard_space
 ```
+
+`test_open_shard_space` 用真实 60 秒公开对局的结果包，只有剩余空间、写入错误和信号由测试指定。虚拟磁盘按导入真实占用的块和 inode 扣减，不会填满真实磁盘。
 
 其中 `ShardContinuationAfter20Tests` 演示了前 20 局后跨三分区多包分片与 `quality` 准入等价；`ShardEarlierProducerTests` 覆盖了真正由 `52e5426e` 冻结注册的正式研究在已有父局后导出/远端采集/并行权威重放接续/质量核对及新旧冒名拒绝；`ShardMandatoryReplayAndPositionsTests` 覆盖了未改写 60 秒真实超时父局伪报 `conquest/win` 拦截、非强制 proof 局篡改 Q 分叉结果/付款与 `economy` 拦截、不可放宽强制分叉证明及显式 `--positions` 正反例。**本演练只验证软件调度、强制重验、旧 producer 兼容与合并等价，不替代 Dot 上的真实长局多机实测与生产切换验收。**
 

@@ -260,12 +260,14 @@ def publish_partition(coord, part, split, tasks, results_by_pos, shard_roots, *,
     # Phase 2: All checks passed. Re-verify claim and source immutability, then publish atomically.
     part.claim()
     coord._unmoved()
+    coord._spare()
     archive.write(root/source.SCHEDULE, part.schedule(split))
     archive.write(root/'results.json.gz', summaries)
 
     reports = {}
     for task, directory, index, stats_list, links in planned:
         for staged_path, final_path, expected_desc, rel in links:
+            coord._spare()
             source.require(staged_path.is_file() and not staged_path.is_symlink()
                            and ledger.describe(staged_path) == expected_desc,
                            f'staged shard changed: {rel}')
@@ -276,6 +278,7 @@ def publish_partition(coord, part, split, tasks, results_by_pos, shard_roots, *,
             if staged_path.exists() and staged_path.samefile(final_path):
                 staged_path.unlink()
 
+        coord._spare()
         archive.write(directory/'index.json.gz', index)
         ds = shards_mod.open_index(directory)
         if not ds['audits']:
@@ -291,5 +294,6 @@ def publish_partition(coord, part, split, tasks, results_by_pos, shard_roots, *,
             **(comparison_mod.counts(ds['audits']) if task == 'q' else {}),
         )
 
+    coord._spare()
     archive.write(root/'counts.json.gz', reports)
     return reports

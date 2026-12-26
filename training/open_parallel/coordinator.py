@@ -42,12 +42,19 @@ TOOL = source.OWN/'tools/loop_open_parallel.py'
 LAUNCH = [sys.executable, '-B', str(TOOL), 'worker']
 RANK = ('schedule', 'evidence', 'recording', 'failed', 'summary')       # the summary makes a game exist
 POLL = .1
+INODE_RESERVE = 1024            # files that other programs may still create, as Limits.disk is for bytes
 HELPER_MIN_BYTES = 256 * 1024   # avoid spawning helper Python processes for tiny <256 KiB payloads
 
 
 def _disk_free(path):
     st = os.statvfs(path)
     return st.f_bavail * st.f_frsize
+
+
+def _inodes_free(path):
+    """Files that may still be created, or None on a file system that does not count them."""
+    st = os.statvfs(path)
+    return st.f_favail if st.f_files else None
 
 
 class Limits:
@@ -179,6 +186,8 @@ class _Helper:
 
 
 class Coordinator:
+    space = None            # the bill of an import, see space.py. Only an import has one
+
     def __init__(self, part, select, kind, *, engine, profile, limits, upto=None, split=None, retry=False,
                  max_games=None, max_minutes=None, launch=None, say=None, branch_parallel=False):
         require(kind in source.KINDS, 'unknown kind of job')
@@ -411,10 +420,14 @@ class Coordinator:
         """What a helper reported. One that was killed, failed or left no whole result has none, whatever is there."""
         path, error = helper.folder/'result.json', helper.folder/'error.json'
         if helper.why or helper.process.returncode != 0 or not path.is_file():
-            detail = helper.why or f'exit {helper.process.returncode}'
+            detail, kind = helper.why or f'exit {helper.process.returncode}', None
             if not helper.why and error.is_file():
-                detail = ledger.load(error).get('reason', 'helper failed')
-            raise ValueError(f'{prefix} helper failed: {detail}')
+                facts = ledger.load(error)
+                detail, kind = facts.get('reason', 'helper failed'), facts.get('error')
+            text = f'{prefix} helper failed: {detail}'
+            if kind not in (None, 'OSError', 'MemoryError'):
+                raise ValueError(text)              # the helper itself judged its files
+            raise guard.Paused(helper.why or ('worker-error' if kind else 'worker-died'), text)
         try:
             result = ledger.load(path)
         except (OSError, ValueError) as e:
@@ -444,7 +457,9 @@ class Coordinator:
         handed_off = False
         try:
             while waiting or self._helpers:
-                require(not self.signals, f'stopped by a signal during {prefix}')
+                if self.signals:
+                    raise guard.Paused('signal', f'stopped by a signal during {prefix}')
+                self._spare()
                 for h in list(self._helpers):
                     if self._reap_helper(h) is None:
                         continue
@@ -471,26 +486,35 @@ class Coordinator:
                 for folder in folders:
                     shutil.rmtree(folder, ignore_errors=True)
 
-    def _shortage(self, *, extra_disk=0, replay=True):
+    def _spare(self, size=0):
+        """An import asks before every write whether it and the rest of the bill still fit. Other calls have none."""
+        if self.space is not None:
+            self.space.check(size)
+
+    def _shortage(self, *, extra_disk=0, extra_inodes=0, replay=True):
         """Why this machine may not run even one more replay, or None. Starts and changes nothing."""
         avail, free = _disk_free(self.part.home), guard.memory()
         self.peak['disk_left'] = min(self.peak['disk_left'], avail)
         self.peak['memory_left'] = min(self.peak['memory_left'], free)
         if avail-extra_disk < self.limits.disk:
             return 'low-disk'
+        inodes = _inodes_free(self.part.home)
+        if inodes is not None and inodes-extra_inodes < INODE_RESERVE:
+            return 'low-inodes'
         if replay and guard.cpu_slots() < 1:
             return 'low-cpu'
         if replay and free < self.limits.reserve+self.limits.worker:
             return 'low-memory'
         return None
 
-    def _run_replays(self, prefix, tasks, accept, **facts):
+    def _run_replays(self, prefix, tasks, accept, *, room=None, **facts):
         """Authoritative replays of games that are not published, each in a process of its own.
 
         The rules are those of games: the same slots, every start asks for processor, memory and disk, the
         deadline counts per game, the first signal starts nothing new and the second one ends all. Too little of
         anything never means one replay in this process. It means that the rest waits, see self.halt.
 
+        room() is asked before every start and names what is missing beyond that, or None.
         accept(payload, item, facts) gets each whole report and raises to refuse all of them. Returns
         (replays without a report, most replays at one time). A lost one says nothing about its game.
         """
@@ -531,6 +555,9 @@ class Coordinator:
                     if slots < 1 and not self._active_count():
                         self.halt = 'low-cpu'
                     if self._active_count() >= slots or not self._room():
+                        break
+                    self.halt = self.halt or (room() if room else None)
+                    if self.halt:
                         break
                     self._alone()
                     self.part.claim()
@@ -1695,7 +1722,9 @@ class Coordinator:
         self._unmoved()
         avail = _disk_free(part.home)
         self.peak['disk_left'] = min(self.peak['disk_left'], avail)
-        require(avail >= self.limits.disk, 'insufficient disk to close partition')
+        if avail < self.limits.disk:
+            raise guard.Paused('low-disk', 'insufficient disk to close partition')
+        self._spare()
 
         payload_bytes = 0
         for pos in positions:
@@ -1741,7 +1770,9 @@ class Coordinator:
                 shard_root.mkdir(parents=True, exist_ok=True)
                 part._check_schedule_file(part.home/'reference'/split, split)
                 for pos in positions:
-                    require(not self.signals, 'stopped by a signal while closing partition')
+                    if self.signals:
+                        raise guard.Paused('signal', 'stopped by a signal while closing partition')
+                    self._spare(2*os.path.getsize(part.home/part.folder(pos)/'recording.json.gz'))
                     results_by_pos[pos] = closure.build_game_shards(part, split, tasks, pos, shard_root)
                     shard_roots[pos] = shard_root
                 closure.publish_partition(

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import errno
 import fcntl
 import os
 from pathlib import Path
@@ -13,6 +14,23 @@ THREADS = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS', 'NUMEXP
 # Original commands that may write a study, and their stages that never do.
 WRITERS = ('loop_open_study', 'loop_reference_pilot', 'loop_reference', 'training.loop')
 READING = {'preview', 'status', 'quality', 'report', 'plan', 'schema'}
+
+
+class Paused(ValueError):
+    """This machine cannot go on now: `why`. Says nothing about the work itself, which may go on later."""
+    def __init__(self, why, message=None):
+        super().__init__(message or f'paused: {why}')
+        self.why = why
+
+
+def full(error):
+    """Whether a write failed because the file system or a quota has no blocks or no inodes left."""
+    return isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT)
+
+
+def block(path):
+    """Bytes that even the smallest file takes on this file system."""
+    return max(512, os.statvfs(path).f_frsize)
 
 
 def lock(path):
