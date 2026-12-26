@@ -431,7 +431,9 @@ class Part:
             if part == tool.FORMAL:
                 from .history import History
                 self.history = History(self)
-                wanted, self.home = tool._formal(self.sheet, self.base, self.step())
+                decision = self.step()
+                with self.history.gate_reads():
+                    wanted, self.home = tool._formal(self.sheet, self.base, decision)
             else:
                 wanted = sheets.cell(self.sheet, part)
                 self.home = tool._home(self.base, wanted)
@@ -489,16 +491,18 @@ class Part:
                 frozen_override = frozen_disk
         else:
             if part == tool.FORMAL:
-                tool.registered(self.sheet, self.home)
+                with self.history.gate_reads():
+                    tool.registered(self.sheet, self.home)
             self.run = source.pilot.reference.prepare(
                 self.home, 'train', plan=wanted, engine=engine, profile=profile, progress=tool.emit)
         if not for_worker and self.sheet is not None and part != tool.FORMAL:
             self.watch = tool.Watch(self.sheet, part, self.home)
+        read = self.history.read_archive if self.history is not None else source.archive.read
         if frozen_override is not None:
             self.frozen = frozen_override
         else:
-            self.frozen = self.run.study.frozen if self.run is not None else source.archive.read(self.home/'protocol.json.gz')
-        self.order = source.archive.read(self.home/'pilot/order.json.gz')
+            self.frozen = self.run.study.frozen if self.run is not None else read(self.home/'protocol.json.gz')
+        self.order = read(self.home/'pilot/order.json.gz')
         self._index_jobs()
 
     def _index_jobs(self):
@@ -626,6 +630,12 @@ class Part:
 
     def claim(self):
         """What the producer asks before every game: the frozen order, its code and the right to play."""
+        if self.history is not None:
+            with self.history.gate_reads():
+                return self._claim()
+        return self._claim()
+
+    def _claim(self):
         require(not self._read_only, 'a read-only part may not be claimed for writing')
         pilot = self.source.pilot
         order_path = self.home/'pilot/order.json.gz'

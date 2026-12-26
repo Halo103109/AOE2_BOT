@@ -67,7 +67,8 @@ def sample(root, mode):
         return actual
 
     with harness.world(root), ExitStack() as stack:
-        for module, name in ((harness.ledger, 'describe'), (harness.cache, 'read_snapshot'), (gate, '_file_digest')):
+        hashes = getattr(harness.ledger, 'safeio', harness.ledger)
+        for module, name in ((hashes, 'describe'), (harness.cache, 'read_snapshot'), (gate, '_file_digest')):
             stack.enter_context(patch.object(module, name, wrap(getattr(module, name))))
         stack.enter_context(patch.object(json, 'load', counted))
         cpu, start = time.process_time(), time.perf_counter()

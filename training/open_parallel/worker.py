@@ -14,6 +14,7 @@ import time
 from . import branching, closure, guard, ledger, shard_branch, source
 
 HELD = 75
+SPACE_EXIT = {'low-disk': 76, 'low-inodes': 77, 'no-space': 78}
 INSPECT, CLOSURE, SHARD_GAME, SHARD_VERIFY = 'inspect', 'closure', 'shard-game', 'shard-verify'
 
 
@@ -115,6 +116,10 @@ def _shard_game(folder, task):
     source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
     producer.archive.write = fenced(producer.archive, folder)
     meta = Path(task['meta'])
+    room = ledger.remote_room.get()
+    if room is not None:
+        from . import space
+        producer.archive.write = space.remote_archive_write(producer.archive.write, room, meta.parent/'writing.lock')
     frozen = producer.archive.read(meta/'protocol.json.gz')
     order = producer.archive.read(meta/'pilot/order.json.gz')
     source.require(producer.digest(frozen) == task['binding']['study']
@@ -146,7 +151,9 @@ def _shard_game(folder, task):
     try:
         producer.archive.collect(root, study.pool(), study.reference_jobs(split), workers=1,
                                  select=[task['job']], **options)
-    except Exception:
+    except Exception as e:
+        if isinstance(e, guard.Paused) or guard.full(e):
+            raise
         s, failed = producer.pilot._state(stage, frozen, job)
         if not (s is None and failed):
             raise
@@ -288,12 +295,34 @@ def main(path):
     task = ledger.load(path)
     guard.die_with(task['parent'])
     kind = task['kind']
-    held = None
-    if 'claim' in task:
-        held = guard.lock(task['claim'])
-        if held is None:
-            print('this job is held by another living worker', file=sys.stderr)
-            return HELD
+    token = held = None
+    try:
+        if kind == SHARD_GAME or 'shard_stage' in task:
+            from . import space
+            room = space.RemoteSpace(folder, int(os.environ['AOE_SHARD_DISK_FLOOR']))
+            room.bill['scratch'] = room.costs.replay()
+            token = ledger.remote_room.set(room)
+            room.check()
+        if 'claim' in task:
+            held = guard.lock(task['claim'])
+            if held is None:
+                print('this job is held by another living worker', file=sys.stderr)
+                return HELD
+        # A delayed child must still have its original parent after obtaining its claim.
+        guard.die_with(task['parent'])
+        return _finish(folder, task, kind)
+    except (guard.Paused, OSError) as e:
+        if token is None or not (isinstance(e, guard.Paused) or guard.full(e)):
+            raise
+        return SPACE_EXIT[getattr(e, 'why', 'no-space')]
+    finally:
+        if held is not None:
+            held.close()
+        if token is not None:
+            ledger.remote_room.reset(token)
+
+
+def _finish(folder, task, kind):
     source.require(not (folder/'result.json').exists(), 'this attempt is already finished')
     begun = time.monotonic()
     try:
@@ -303,12 +332,11 @@ def main(path):
             span = ledger.load(path)
             span.update(end_ns=time.monotonic_ns(), cpu_ns=time.process_time_ns()-span.pop('initial_cpu_ns'))
             ledger.dump(path, span)
+    except guard.Paused:
+        raise
     except Exception as e:
         ledger.dump(folder/'error.json', dict(error=type(e).__name__, reason=str(e)[:512]))
         raise
-    finally:
-        if held is not None:
-            held.close()
     elapsed = round(time.monotonic()-begun, 3)
     if kind in (INSPECT, CLOSURE, SHARD_VERIFY):
         ledger.dump(folder/'result.json', dict(kind=kind, items=output, seconds=elapsed))

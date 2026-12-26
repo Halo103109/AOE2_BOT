@@ -1,6 +1,7 @@
 """Shard scheduling contracts with hand-written receipts only. No engine or games."""
 from argparse import Namespace
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -10,7 +11,7 @@ from tests import test_open_shard as base
 from tests.loop_cases import q_audit
 from training.loop import archive, branches, comparison, protocol
 from training.loop.protocol import digest, sealed
-from open_parallel import branching as br, coordinator, guard, ledger, shard, shard_branch as sb, source, space, worker
+from open_parallel import branching as br, coordinator, guard, ledger, local, shard, shard_branch as sb, source, space, worker
 
 
 class ShardBranchTests(unittest.TestCase):
@@ -189,11 +190,13 @@ for p in (Path(sys.argv[1])/run.name).iterdir():
         with (patch.object(shard, '_check_profile', return_value={}),
               patch.object(sb.RemotePart, 'check_game', return_value=dict(state='played')),
               patch.object(guard, 'cpu_slots', return_value=1)):
-            def run(dest):
+            def run(dest, parallel=True, workers=2):
+                limits.workers = workers
                 return shard.run_shard(pack, seal=seal, engine=self.root, profile=self.root, producer=prod,
                                        work_dir=self.root/'work', output=self.root/dest, limits=limits,
-                                       launch=launch, max_games=1, branch_parallel=True)
+                                       launch=launch, max_games=1, branch_parallel=parallel)
 
+            self.check_remote_recovery(run, task)
             out = run('out')
             self.assertEqual((out['status'], out['started'], out['activity']['tasks']), ('completed', 1, 4))
             self.assertEqual((out['peak']['workers'], out['degradation_reasons']), (1, ['cpu']))
@@ -201,6 +204,72 @@ for p in (Path(sys.argv[1])/run.name).iterdir():
         self.assertEqual(ledger.describe(self.root/'out/result.tar'), ledger.describe(self.root/'again/result.tar'))
         members = ledger.load(self.root/'out/result.json')['body']['tar']['members']
         self.assertEqual({Path(m['path']).name for m in members}, {source.SCHEDULE, *source.FILES})
+
+    def check_remote_recovery(self, run, task):
+        work = self.root/'work'
+        old = work/'attempts'/task['attempt']
+        old.mkdir(parents=True)
+        marker = old/'fixture'
+        marker.write_bytes(b'old')
+        (work/'claims').mkdir()
+        child = """
+import fcntl, sys
+with open(sys.argv[1], 'ab') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    print('held', flush=True)
+    sys.stdin.readline()
+"""
+        for unit in ('game_branch-p000-c002', 'forks_parent', 'shard-game'):
+            path = work/'claims'/f'{unit}-{self.key}.lock'
+            with subprocess.Popen([sys.executable, '-B', '-c', child, str(path)], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, text=True) as holder:
+                self.assertEqual(holder.stdout.readline().strip(), 'held')
+                try:
+                    with patch.object(subprocess, 'Popen', side_effect=AssertionError('duplicate worker')):
+                        for parallel, workers in ((False, 2), (True, 1), (True, 2)):
+                            paused = run('blocked', parallel, workers)
+                            self.assertEqual((paused['status'], paused['stopped'], paused['started']),
+                                             ('paused', 'worker-held', 0))
+                            self.assertEqual(marker.read_bytes(), b'old')
+                            self.assertFalse(list(old.parent.glob('*.lost-*')))
+                finally:
+                    holder.stdin.close()
+                    self.assertEqual(holder.wait(timeout=5), 0)
+
+        # Enough space for metadata, too little for the checkpoint set of even one game.
+        for metric, value, why in (('_inodes_free', coordinator.INODE_RESERVE+30, 'low-inodes'),
+                                   ('_disk_free', 256 << 10, 'low-disk')):
+            with patch.object(coordinator, metric, return_value=value), patch.object(
+                    subprocess, 'Popen', side_effect=AssertionError('underfunded worker')):
+                self.assertEqual(run('low')['stopped'], why)
+                self.assertTrue(marker.is_file())
+
+        # Capture an abrupt loss *after* real subprocess checkpoint writes but before assembly.
+        def near_floor(_):
+            return coordinator.INODE_RESERVE if len(list(old.glob('*/checked.json'))) == 4 else 1 << 30
+        with patch.object(coordinator, '_inodes_free', near_floor):
+            self.assertEqual(run('join')['stopped'], 'low-inodes')
+            self.assertFalse((old/'result.json').exists())
+            self.assertFalse((self.root/'join').exists())
+        self.assertEqual(len(list(old.glob('*/checked.json'))), 4)
+        with patch.object(coordinator, '_disk_free', lambda p: 8192 if p == self.root else 1 << 30):
+            stopped = run('small-tar')
+            self.assertEqual((stopped['stopped'], stopped['completed']), ('low-disk', [1]))
+            self.assertFalse((self.root/'small-tar').exists())
+        with patch.object(coordinator, '_inodes_free', lambda p: (
+                coordinator.INODE_RESERVE+1 if p == self.root else 1 << 30)):
+            self.assertEqual(run('small-index')['stopped'], 'low-inodes')
+        def drop(_):
+            return 0 if any(self.root.glob('.shard-result-*/result.tar')) else 1 << 30
+        with patch.object(coordinator, '_disk_free', drop):
+            self.assertEqual(run('mid-tar')['stopped'], 'low-disk')
+            self.assertFalse(list(self.root.glob('.shard-result-*')))
+        self.assertEqual(run('resumed', False, 1)['started'], 0)
+        events = ledger.events(work)[0]
+        self.assertEqual(sum(r['event'] == 'started' for r in events), 4)
+        self.assertEqual(sum(r['event'] == 'completed' for r in events), 1)
+        # A separate, empty work directory for the original uninterrupted positive control.
+        work.rename(self.root/'recovery')
 
     def test_swapped_or_changed_remote_checkpoints_refused(self):
         ledger.dump(self.root/'task.json', self.task)
@@ -273,14 +342,21 @@ for p in (Path(sys.argv[1])/run.name).iterdir():
         facts = dict(position=1, result_seal=row['result_seal'])
         note = dict(row, run='r', finished_at='now')
 
-        def found():
-            shard._dump_sealed(self.root/'0001.json', protocol, dict(facts, replay=note))
-            return shard._replayed_before(self.root, facts, protocol, shard._own_replays(desk, digest))
+        coord = Namespace(desk=desk, audit_key=b'fixture-only')
+        self.enterContext(patch.object(local, 'key', return_value=coord.audit_key))
+        folder = desk.folder/'receipts'/'bundle'
+        folder.mkdir(parents=True)
+
+        def found(signed=True):
+            body = shard._receipt(coord, facts, note) if signed else dict(facts, replay=note)
+            shard._dump_sealed(folder/'0001.json', protocol, body)
+            return shard._replayed_before(folder, facts, protocol, shard._own_replays(desk, digest))
 
         for piece in pieces.values():
             desk.add('verify_piece_done', ok=True, **piece)
         self.assertIsNone(found())
         desk.add('verify_done', ok=True, **row)
+        self.assertIsNone(found(False))
         self.assertEqual(found(), note)
         note.pop('receipts')
         self.assertIsNone(found())

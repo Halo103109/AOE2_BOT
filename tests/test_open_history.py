@@ -395,6 +395,8 @@ class HistoryTests(unittest.TestCase):
         self.enterContext(patch.object(source.Part, 'claim', lambda p: None))
         self.enterContext(patch.object(coordinator.guard, 'foreign', return_value=[]))
         self.enterContext(patch.object(shard, '_check_profile', return_value={}))
+        for name in shard.PROFILE_FILES:
+            (self.root/name).write_bytes(b'{}')
         args = dict(engine=self.root, profile=self.root, limits=coordinator.Limits(
             1, worker_gib=.01, reserve_gib=.01, disk_gib=0))
         part = open_part(self.root)

@@ -9,7 +9,7 @@ staged path, label, replay result, or worker-supplied row enters this file.
 from __future__ import annotations
 
 from collections import defaultdict
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 import hmac
 import json
@@ -19,7 +19,7 @@ import stat
 import sys
 import time
 
-from . import cache, ledger, local, source
+from . import cache, inventory, ledger, local, safeio, source
 
 NAME = 'history-v1.mac'
 DOMAIN = b'formal-history-v1'
@@ -32,21 +32,18 @@ def verifier(producer):
     paths = [root/'tools'/name for name in ('loop_open_study.py', 'loop_reference_pilot.py', 'loop_reference.py')]
     for folder in (Path(__file__).parent, root/'training/open_data', root/'training/referee_data'):
         paths.extend(sorted(folder.rglob('*.py')))
+    # build_id is memoized in the producer. Re-read its actual loop and micro sources.
+    paths.extend(sorted(p for p in (root/'training/loop').rglob('*') if p.suffix in ('.py', '.json')))
+    paths.append(producer.pool.siege.MICRO)
     return cache._digest([sys.version, producer.describe(), [(str(p), ledger.describe(p)) for p in paths]])
 
 
 def _tree(roots):
-    """Complete inventory including empty directories. Refuse links and special files."""
-    pending = list(roots)
-    found = {}
-    while pending:
-        p = pending.pop()
-        st = p.lstat()
-        directory = stat.S_ISDIR(st.st_mode)
-        source.require(directory or stat.S_ISREG(st.st_mode), f'unsafe history path {p}')
-        found[p] = (directory, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
-        if directory:
-            pending.extend(p.iterdir())
+    if isinstance(roots, dict):
+        return roots
+    # Control paths name individual files, never a subtree.
+    found = {path: safeio.stamp(safeio.info(path)) for path in roots}
+    source.require(not any(s[0] for s in found.values()), 'unsafe history control file')
     return found
 
 
@@ -60,7 +57,7 @@ class Snapshot:
         files = [p for p, s in self.stamps.items() if not s[0]]
         # A thread pool costs more than hashing a handful of tiny control files.
         workers = 1 if sum(self.stamps[p][3] for p in files) < 256*1024 else 4
-        self.files = cache.describe_many(files, max_workers=workers)
+        self.files = cache.describe_many(files, max_workers=workers, stamps=self.stamps)
         source.require(_tree(roots()) == self.stamps, 'history changed during hashing')
         stats['hashes'] += len(self.files)
         stats['bytes'] += sum(d['bytes'] for d in self.files.values())
@@ -84,7 +81,7 @@ class Snapshot:
 def _dirs(*paths):
     out = []
     for path in paths:
-        st = path.lstat()
+        st = safeio.info(path)
         source.require(stat.S_ISDIR(st.st_mode), f'unsafe history directory {path}')
         out.append([str(path.absolute()), st.st_dev, st.st_ino])
     return out
@@ -115,22 +112,90 @@ class History:
         self.active = False
         self.code = verifier(part.source)
         self.sheet = cache._digest(part.sheet)
+        self.layouts = {}
         self.diagnostic = Snapshot(self._diagnostics, self.stats)
-        self.cell_names = [p.name for p in self._diagnostics()]
-        homes = list(part.base.glob(part.sheet['formal']['name']+'-*/protocol.json.gz'))
-        if len(homes) == 1:
-            self._load(ledger.Desk(part.base, homes[0].parent))
+        self.cell_names = [p.name for p in self.diagnostic.stamps if p.parent == part.base]
+        homes = inventory.homes(part.base, part.sheet['formal']['name'])
+        self.formal_files = set()
+        if homes:
+            home, = homes
+            self.formal_files.update(home/n for n in source.COPIES)
+            self.formal_files.update(self._registration_files(home))
+            _tree(self.formal_files)
+            self._load(ledger.Desk(part.base, home))
 
     def _diagnostics(self):
-        return [p for c in self.part.sheet['matrix']['cells']
-                for p in self.part.base.glob(c['name']+'-*')]
+        found = {}
+        for cell in self.part.sheet['matrix']['cells']:
+            for home in inventory.homes(self.part.base, cell['name']):
+                plan = self.part.source.sheets.cell(self.part.sheet, cell['name'])
+                found.update(inventory.public(self.part, home, plan=plan, layouts=self.layouts))
+        return found
+
+    def _registration_files(self, home):
+        prod = self.part.source
+        names = {'registration.json.gz', prod.tool.SEALED}
+        if prod.gate is not None:
+            names.add(prod.gate.SELECTION)
+        folder = home/'open'
+        source.require(set(safeio.children(folder)) == names, 'unexpected history registration path')
+        return [folder/n for n in sorted(names)]
+
+    def _allowed(self, path):
+        path = Path(path)
+        expected = self.diagnostic.stamps.get(path)
+        if expected is None:
+            source.require(path in self.formal_files, f'unexpected history gate path {path}')
+            expected = safeio.stamp(safeio.info(path))
+        return expected
+
+    def read_archive(self, path, expected=None):
+        return inventory.metadata(self.part.source, path, self._allowed(path), expected)
+
+    @contextmanager
+    def gate_reads(self):
+        """Fence both recursive gate hashes and direct producer reads during diagnosis/registration."""
+        prod = self.part.source
+        gate = prod.gate
+
+        def file_digest(path):
+            stamp = self._allowed(path)
+            desc = safeio.describe(path, stamp)
+            return str(path), desc['bytes'], stamp[4], stamp[2], desc['sha256']
+
+        def file_desc(path):
+            if not os.path.lexists(path):
+                return None
+            desc = safeio.describe(path, self._allowed(path))
+            return desc['bytes'], desc['sha256']
+
+        def load(path, expected=None):
+            return prod.protocol.unseal(json.loads(safeio.read(path, self._allowed(path))), expected)
+
+        # The gate's digest threads finish under this same re-entrant lock. Its tool
+        # module and the CLI's are distinct. Load both before changing any globals.
+        with ExitStack() as stack:
+            def replace(module, name, fn):
+                stack.callback(setattr, module, name, getattr(module, name))
+                setattr(module, name, fn)
+
+            modules = [prod.tool]
+            if gate is not None:
+                stack.enter_context(gate._LOCK)
+                modules.append(gate._tool())
+                replace(gate, '_file_digest', file_digest)
+            for tool in modules:
+                replace(tool, 'load', load)
+                if hasattr(tool, '_file_desc'):
+                    replace(tool, '_file_desc', file_desc)
+            replace(prod.archive, 'read', self.read_archive)
+            replace(prod.proof, 'read', self.read_archive)
+            yield
 
     def _controls(self, desk):
         p, home = self.part, desk.home
         paths = [p.path, desk.folder/'binding.json', *(home/n for n in source.COPIES),
-                 home/'open/registration.json.gz', home/'open'/p.source.tool.SEALED]
-        if p.source.gate is not None:
-            paths.append(home/'open'/p.source.gate.SELECTION)
+                 *self._registration_files(home)]
         dirs = _dirs(p.base, home, home/'open', home/'pilot', desk.folder.parent, desk.folder)
         return cache._digest([self.code, self.sheet, dirs, Snapshot(lambda: paths, self.stats).digest()])
 
@@ -171,7 +236,8 @@ class History:
         scope = self.part.source._diagnosing
         token = scope.set(self)
         try:
-            value = decide()
+            with self.gate_reads():
+                value = decide()
         finally:
             scope.reset(token)
             self.stats['diagnosis_seconds'] += time.monotonic()-start
@@ -204,15 +270,7 @@ class History:
                        'history identity or journal changed during audit')
 
     def _roots(self):
-        home = self.part.home
-        paths = [home/'pilot'/d for d in source.FOLDERS.values()]
-        for split in source.SPLITS:
-            root = home/'reference'/split
-            for parent in (root.parent, root):
-                if os.path.lexists(parent):
-                    _dirs(parent)
-            paths.extend([root/source.SCHEDULE, root/'games'])
-        return [p for p in paths if os.path.lexists(p)]
+        return inventory.public(self.part, self.part.home, layouts=self.layouts)
 
     def begin(self, coord):
         """Called under the coordinator lock, before discovering recorded games."""
@@ -222,11 +280,10 @@ class History:
         self._check_diagnostics()
         self.controls = self._controls(desk)
         for name, value in zip(source.COPIES, (p.frozen, p.order)):
-            p.source.archive.read(p.home/name, p.source.digest(value))
+            self.read_archive(p.home/name, p.source.digest(value))
         self.prefix = _journals(desk, self.cell_names)
         self.before = Snapshot(self._roots, self.stats)
         self.study_files = [ledger.describe(p.home/n) for n in source.COPIES]
-        self._index()
         live = p.source.pool.build_id()
         source.require(live == p.order['code'] and p.source.digest(live) == p.frozen['engine'],
                        'history belongs to another producer or simulator')
@@ -236,28 +293,9 @@ class History:
         self.games = {}
         self.proved = set()
         self.placed = {}
+        self.profile = None
+        self.bound_prefix = None
         self.active = True
-
-    def _index(self):
-        """Do not let an ignored file, directory or unassigned proof disappear from the manifest."""
-        part = self.part
-        folders = {part.home/part.folder(i) for i in range(1, len(part.jobs)+1)}
-        roots = {part.home/'reference'/split for split in source.SPLITS}
-        proof_dirs = {part.home/'pilot'/name for name in source.FOLDERS.values()}
-        directories = folders | {root/'games' for root in roots} | proof_dirs
-        for path, stamp in self.before.stamps.items():
-            if stamp[0]:
-                valid = path in directories
-            elif path.parent in proof_dirs:
-                pos = part._key_to_pos.get(path.name.removesuffix('.json.gz'))
-                valid = (path.name.endswith('.json.gz') and pos is not None
-                         and part.home/part.folder(pos)/'summary.json.gz' in self.before.files)
-            elif path.parent in folders:
-                valid = (path.name in source.FILES
-                         or path.name.startswith('failed-') and path.name.endswith('.json.gz'))
-            else:
-                valid = path.parent in roots and path.name == source.SCHEDULE
-            source.require(valid, f'unexpected history path {path}')
 
     def _game(self, pos, folder, snap):
         part = self.part
@@ -375,7 +413,37 @@ class History:
         for name in names:
             p = self.part.home/name
             if p not in self.before.files and p not in self.placed:
-                self.placed[p] = ledger.describe(p)
+                desc = ledger.describe(p)
+                if isinstance(names, dict):
+                    source.require(desc == names[name], 'files changed during publication')
+                self.placed[p] = (safeio.stamp(safeio.info(p))[:5], desc)
+
+    def bind_shard(self, profile):
+        """Pin the physical inputs not covered by the producer's canonical JSON digests."""
+        self.profile_paths = tuple(profile)
+        self.profile = Snapshot(lambda: self.profile_paths, self.stats)
+        self.shard_code = self._shard_code()
+        self.replay_scope = cache._digest([self.replay_scope, self.shard_code, self.profile.digest()])
+
+    def _shard_code(self):
+        producer = self.part.source
+        source.require(self.code == verifier(producer), 'history verifier or producer changed')
+        # build_id is memoized. The real engine is loaded by prepare before the survey.
+        session = sys.modules.get('sim.session')
+        sim = None
+        if self.part.run is not None and session is not None:
+            sim = producer.pool._tree(Path(session.__file__).resolve().parents[1])
+            source.require(sim == self.part.order['code']['sim'], 'simulator changed')
+        return cache._digest([self.code, sim, source.checkout(producer.root)[1:]])
+
+    def boundary(self, desk):
+        """Extend the authenticated journal prefix only after checking the previous prefix."""
+        source.require(self.profile.same(Snapshot(lambda: self.profile_paths, self.stats))
+                       and self.shard_code == self._shard_code(), 'shard profile or producer changed')
+        if self.bound_prefix is not None:
+            source.require(self.bound_prefix == _journals(desk, self.cell_names, self.bound_prefix),
+                           'shard journal changed')
+        self.bound_prefix = _journals(desk, self.cell_names)
 
     def unchanged(self):
         self._check_diagnostics()
@@ -386,6 +454,7 @@ class History:
         for p in self.before.stamps:
             source.require(self.before.entry(p) == snap.entry(p), f'history file changed: {p}')
         source.require(snap.files.keys()-self.before.files.keys() == self.placed.keys()
-                       and all(snap.files.get(p) == desc for p, desc in self.placed.items()),
+                       and all(snap.stamps[p][:5] == stamp and snap.files[p] == desc
+                               for p, (stamp, desc) in self.placed.items()),
                        'files changed after publication')
         return {**snap.files, **self.diagnostic.files}

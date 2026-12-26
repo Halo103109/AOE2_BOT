@@ -19,7 +19,9 @@ DAMAGE = (OSError, EOFError, ValueError, KeyError, TypeError, zlib.error)
 class Evidence:
     """The notes of all desks of this data root, compared with the files. Only reads."""
     def __init__(self, part):
-        self.part, self.known = part, ledger.checked(part.base, CHECK)
+        audit = getattr(part, 'history', None)
+        studies = [part.home.name, *audit.cell_names] if audit is not None else None
+        self.part, self.known = part, ledger.checked(part.base, CHECK, studies)
         self.hashed, self.used = {}, {}
 
     def _describe(self, path):

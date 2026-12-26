@@ -92,7 +92,21 @@ class Costs:
                 + self.file(8192*games)*(tasks+3)+self.folders(3*tasks+8)+self.replay()*workers)
 
 
-class Space:
+class Bill:
+    def spend(self, phase, size=0, inodes=0):
+        """This much of a phase is on the disk now, so what is free no longer includes it."""
+        left = self.bill[phase]
+        self.bill[phase] = Cost(left.block, max(0, left.size-size), max(0, left.inodes-inodes))
+
+    def paid(self, phase, cost):
+        self.spend(phase, cost.size, cost.inodes)
+
+    def done(self, *phases):
+        for phase in phases:
+            self.bill.pop(phase, None)
+
+
+class Space(Bill):
     """The bill of one import. Every phase is dropped from it once its files are written."""
     def __init__(self, coord, costs):
         self.coord, self.costs, self.bill = coord, costs, {}
@@ -117,18 +131,6 @@ class Space:
         why = self.short(size)
         if why:
             raise guard.Paused(why)
-
-    def spend(self, phase, size=0, inodes=0):
-        """This much of a phase is on the disk now, so what is free no longer includes it."""
-        left = self.bill[phase]
-        self.bill[phase] = Cost(left.block, max(0, left.size-size), max(0, left.inodes-inodes))
-
-    def paid(self, phase, cost):
-        self.spend(phase, cost.size, cost.inodes)
-
-    def done(self, *phases):
-        for phase in phases:
-            self.bill.pop(phase, None)
 
 
 def plan(coord, part, tasks, members, prefixes, *, record_bytes, replays):
@@ -214,3 +216,60 @@ def reserve_pieces(room, count):
     """
     slots = min(count, room.coord.limits.workers)
     room.bill['pieces'] = room.costs.receipt()*count + room.costs.replay()*slots
+
+
+class RemoteSpace(Bill):
+    """Price the outstanding remote copies. Recheck actual output sizes at write time."""
+    def __init__(self, path, floor):
+        self.path = Path(path)
+        while not self.path.exists():
+            self.path = self.path.parent
+        self.floor = floor
+        self.costs = Costs(guard.block(self.path))
+        self.bill = {}
+
+    def check(self, extra=None):
+        need = sum(self.bill.values(), extra or self.costs.none)
+        if coordinator._disk_free(self.path) < self.floor + need.size:
+            raise guard.Paused('low-disk')
+        free = coordinator._inodes_free(self.path)
+        if free is not None and free < coordinator.INODE_RESERVE + need.inodes:
+            raise guard.Paused('low-inodes')
+
+    def game(self, frozen, task, split, metadata):
+        """One live game's checkpoints, ready manifests, claims, logs, assembly and scratch.
+
+        The observations are unknown before play. Size the menu from the frozen settings,
+        then reprice the actual materialized observations before each write and join.
+        """
+        c = self.costs
+        settings = frozen['plan'].get('settings', {})
+        probes = len(settings.get('probes', ())) + int(settings.get('screen_probe', False))
+        choices = probes * settings.get('alternatives', 0)
+        units = (1 + choices)*(1 + int(task['require_fork_replay'])) if split else 1
+        checkpoints = (c.file(metadata+SCRATCH)+c.file(NOTE))*probes if split else c.none
+        runs = (c.replay()+c.folders(3)+c.file(0)+c.file(metadata+SCRATCH)+c.file(NOTE)*5)*units
+        return c.stage([metadata, metadata])+c.file(metadata+SCRATCH)*5+checkpoints+runs+c.lines(ROW*units*3)
+
+    def assembly(self, folder):
+        c = self.costs
+        # The old stage may still exist as study.lost-* during recovery.
+        sizes = [p.stat().st_size for p in folder.glob('*/*.json.gz')]
+        sizes.extend(p.stat().st_size for p in folder.glob('*/probes/*.json.gz'))
+        return c.folders(9)+c.file(sum(sizes)*2)+c.file(NOTE)*9
+
+
+def remote_archive_write(write, room, lock_path):
+    """Serialize check + install among simultaneous remote writers, including the assembler."""
+    import fcntl
+
+    def checked(path, value):
+        # gzip's stored-block overhead and the producer's seal fit this bound.
+        size = len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf8'))
+        c = room.costs
+        extra = c.file(size+size//100+NOTE)+c.folders(sum(not p.exists() for p in Path(path).parents))
+        with open(lock_path, 'ab') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            room.check(extra)
+            return write(path, value)
+    return checked

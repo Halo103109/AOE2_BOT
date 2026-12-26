@@ -187,7 +187,7 @@ $P status  --part $CELL --producer "$OLD" --data-root "$DATA"
 
 ### 分片父局和分叉共用进程限额
 
-`shard-run` 和 `shard-import` 各自接受 `--branch-parallel`。两端可以独立启用，任务包、回传包与租约格式不变。省略开关或使用 `--workers 1` 时，仍由一个进程负责一整局。以下示例沿用已有的导出和传输步骤，在相应机器上分别运行。
+`shard-run`、`shard-import` 和 `shard-import-batch` 各自接受 `--branch-parallel`。两端可以独立启用，任务包、回传包与租约格式不变。省略开关或使用 `--workers 1` 时，仍由一个进程负责一整局。以下示例沿用已有的导出和传输步骤，在相应机器上分别运行。
 
 ```bash
 python3 -B tools/loop_open_parallel.py shard-run --shard "$TASK" --seal "$TASK_SEAL" \
@@ -201,7 +201,7 @@ python3 -B tools/loop_open_parallel.py shard-import --part formal --sheet "$SHEE
 - **远端**先启动自然父局。每读到一个完整的探针检查点，就核对父状态、预览和候选，为每个选择排入一个隔离任务。释放的槽位优先处理已就绪分叉。父局和分叉都完成后才按原顺序组装录制。需要随包提交证明的局再用同一队列重放父局及分叉。仅在整局成功后写最终回执，未触发、失败和超时未决沿用原有归档语义。
 - **权威端**先依照本地冻结注册和实际录制判定复验范围。有分叉时由独立进程执行 `proof.prove(..., branches=False)`，保留自然逐帧、经济、诊断和无付款差异核验。另为每个候选从自然历史恢复对应状态，重新执行至终局，比较整行摘要。协调器核对所有局号、来源、探针、候选和完整父局事实，再逐组复核支付、比较结论及官方证明。即使远端无需提交证明，带 Q 分叉的录制也必经这一步。没有实际分叉的局走原整局复验。全部通过后仍按冻结顺序由唯一协调器发布。
 - **限额与恢复**以每次命令为单位，所有子任务共用 `--workers`，每个进程受 `--job-minutes` 限制。远端的局数和时间预算只限制新父局。使用原工作目录重试时，远端逐项复查已验收的子任务，重建中断的暂存目录。权威端只复用完整整局回执，还会比对本地日志中该组 `verify_piece_done` 的摘要。部分复验中断时整局重验。导入在解包前按冻结候选上限预算锁、日志、临时文件与 inode，取得实际分叉清单后重新计费。
-- **整合边界**以 `f519927` 为基线。#186 在单包导入的独立复验阶段汇合。与 #184 整合时应在批量事务开始发布前完成每包复验，保留批量事务的提交边界。#185 的历史校验不得替代新录制的复验。调度代码变化会改变本地 verifier 摘要，旧回执须重验。
+- **批量复验**沿用单包的共享队列。单个协调器依次接收各包，每包复验完成才能进入暂存提交。旧验证器的回执在代码变化后失效。参见 [#190 联合验收清单](rl-open-shard-joint.md)。
 
 #### 复现跨机调度验收
 
@@ -333,12 +333,12 @@ $P shard-release $AUTH --expired --reason "lease-timeout"
 
 ```sh
 $P shard-export-batch $AUTH --manifest exports.json
-$P shard-import-batch $AUTH --manifest results.json --workers 2
+$P shard-import-batch $AUTH --manifest results.json --workers 2 --branch-parallel
 ```
 
-Python 入口为 `shard.export_shards(part, select, engine=..., profile=..., packs=...)` 和 `shard.import_shards(...)`。两者接受相同结构的非空列表和可选 `limits`、`launch`、`say`。原单包接口和远端格式继续可用。
+Python 入口为 `shard.export_shards(part, select, engine=..., profile=..., packs=...)` 和 `shard.import_shards(...)`。两者接受相同结构的非空列表和可选 `limits`、`launch`、`say`。导入可传 `branch_parallel=True`。原单包接口和远端格式继续可用。
 
-每条批量命令只创建一个权威 `Part`，持同一把 `coordinator.lock`，执行一次 `_survey` 和一次既有证明检查。每包仍核对本地登记、版本、租约、seal、归档和文件。新对局逐局走原有隔离重放进程，包含所有适用的 Q 分叉和付款核查。每包重算空间预算，仍在启动和发布等关键点用 `_unmoved` 重读 SHA-256。没有跨命令的历史免检、额外的并行写者或嵌套 worker。导入按清单逐包处理，各分区按冻结顺序发布。
+每条批量命令只创建一个权威 `Part`，持同一把 `coordinator.lock`，执行一次 `_survey` 和一次既有证明检查。每包仍核对本地登记、版本、租约、seal、归档和文件。每个新父局和所有适用的 Q 分叉均独立重放并核查付款。每包重算空间预算，仍在启动和发布等关键点用 `_unmoved` 重读 SHA-256。没有跨命令的历史免检、额外的并行写者或嵌套 worker。导入按清单逐包处理，各分区按冻结顺序发布。
 
 **判读和恢复**
 

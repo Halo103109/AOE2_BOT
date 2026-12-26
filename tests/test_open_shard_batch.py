@@ -118,6 +118,7 @@ class BatchTests(unittest.TestCase):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        self.enterContext(patch.dict(os.environ, HOME=str(self.root)))
         self.part = Synthetic(self.root/'auth')
         self.desk = ledger.Desk(self.part.base, self.part.home)
         self.said = []

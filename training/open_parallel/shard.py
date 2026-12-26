@@ -58,7 +58,7 @@ from tempfile import mkdtemp
 import time
 import zlib
 
-from . import branching, cache, coordinator, guard, ledger, local, shard_branch, source, space, worker
+from . import branching, cache, coordinator, guard, ledger, local, safeio, shard_branch, source, space, worker
 from .evidence import CHECK
 from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 
@@ -158,11 +158,44 @@ class _Hashing:
         return block
 
 
-def _pack_tar(tar_path, files_map):
+class _ReservedTar:
+    """Ask the filesystem again before each tar header, payload block and final padding."""
+    def __init__(self, stream, room):
+        self.stream, self.room = stream, room
+
+    def tell(self):
+        return self.stream.tell()
+
+    def write(self, data):
+        self.room.check()
+        count = self.stream.write(data)
+        self.stream.flush()
+        self.room.spend('tar', count)
+        return count
+
+
+def _result_room(output, files, task, items, floor):
+    room = space.RemoteSpace(output.parent, floor)
+    c = room.costs
+    size = 1024
+    for name, path in files.items():
+        info = tarfile.TarInfo(name)
+        info.size = _plain(path, stat.S_ISREG).st_size
+        size += len(info.tobuf(tarfile.PAX_FORMAT)) + (info.size+511)//512*512
+    size = (size+tarfile.RECORDSIZE-1)//tarfile.RECORDSIZE*tarfile.RECORDSIZE
+    index = len(json.dumps([task, items], indent=1).encode())+sum(len(name)+512 for name in files)
+    room.bill.update(tar=c.file(size), index=c.file(index+space.NOTE),
+                     folders=c.folders(1+sum(not p.exists() for p in output.parents)))
+    room.check()
+    return room
+
+
+def _pack_tar(tar_path, files_map, *, room=None):
     """Write a deterministic PAX tar from {archive_path: disk_path}, returning tar metadata."""
     members = []
     with Path(tar_path).open('xb') as out:
-        with tarfile.open(fileobj=out, mode='w', format=tarfile.PAX_FORMAT) as tar:
+        writer = _ReservedTar(out, room) if room else out
+        with tarfile.open(fileobj=writer, mode='w', format=tarfile.PAX_FORMAT) as tar:
             for arcname in sorted(files_map):
                 disk = Path(files_map[arcname])
                 info_st = _plain(disk, stat.S_ISREG)
@@ -277,7 +310,7 @@ def _check_profile(protocol_mod, frozen, profile_dir):
     paths = [profile_dir/name for name in PROFILE_FILES]
     for p in paths:
         _plain(p, stat.S_ISREG)
-    rules, book = (json.loads(p.read_bytes()) for p in paths)
+    rules, book = (json.loads(safeio.read(p)) for p in paths)
     digest = protocol_mod.digest
     plan, prof = frozen['plan'], frozen['profile']
     require(digest(rules) == digest(frozen['rules']) and plan['profile']['rules'] == prof['rules'],
@@ -517,12 +550,13 @@ def _registration_binding(part):
     Includes only the SHA-256 digest of open/sealed-schedule.json, never the sealed schedule itself.
     """
     _require_formal_part(part)
-    tool, archive, digest = part.source.tool, part.source.archive, part.source.digest
+    tool, digest = part.source.tool, part.source.digest
     reg_path = part.home/'open'/'registration.json.gz'
     sealed_path = part.home/'open'/tool.SEALED
     _plain(reg_path, stat.S_ISREG)
     _plain(sealed_path, stat.S_ISREG)
-    reg = tool.registered(part.sheet, part.home)
+    with part.history.gate_reads():
+        reg = tool.registered(part.sheet, part.home)
     step = part.step()
     require(step['status'] == 'selected' and step['cell'] == reg['cell']
             and step['mode'] == reg['mode'] and digest(step) == digest(reg['decision']),
@@ -541,7 +575,7 @@ def _registration_binding(part):
     if part.source.gate is not None:
         sel_path = part.home/'open'/part.source.gate.SELECTION
         _plain(sel_path, stat.S_ISREG)
-        sel = archive.read(sel_path)
+        sel = part.history.read_archive(sel_path)
         require(reg['selection'] == digest(sel), 'registration selection digest mismatch')
         out.update(
             gate='v2',
@@ -553,11 +587,12 @@ def _registration_binding(part):
         require('selection' not in reg, 'earlier v1 registration unexpectedly contains selection')
         diag_codes = []
         for c in part.sheet['matrix']['cells']:
-            chome = tool._home(part.base, part.source.sheets.cell(part.sheet, c['name']))
+            with part.history.gate_reads():
+                chome = tool._home(part.base, part.source.sheets.cell(part.sheet, c['name']))
             if chome is not None:
                 corder_path = chome/'pilot/order.json.gz'
                 _plain(corder_path, stat.S_ISREG)
-                corder = archive.read(corder_path)
+                corder = part.history.read_archive(corder_path)
                 diag_codes.append(corder['code'])
         require(diag_codes, 'incomplete source: no diagnostic cell found behind earlier formal study')
         require(len({digest(code) for code in diag_codes}) == 1,
@@ -874,6 +909,22 @@ def _make_coord(part, select, engine, profile, limits, launch, say):
         part, select, GAME, engine=engine, profile=profile, limits=limits, launch=launch, say=say)
 
 
+def _boundary(coord):
+    coord._unmoved()  # includes History.unchanged, the proofs and all authorized appends
+    if coord.part.history is not None and coord.part.history.profile is not None:
+        coord.part.history.boundary(coord.desk)
+
+
+def _bindings(coord, profile):
+    part = coord.part
+    if part.history is not None:
+        part.history.bind_shard([Path(profile)/name for name in PROFILE_FILES])
+    live = (_registration_binding(part), _check_profile(part.source.protocol, part.frozen, profile),
+            _producer_binding(part))
+    _boundary(coord)
+    return live
+
+
 def _authoritative_prologue(coord, part):
     """Acquire exclusive coordinator lock, check foreign writers, claim formal registration, and survey disk."""
     start = time.monotonic()
@@ -883,6 +934,9 @@ def _authoritative_prologue(coord, part):
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     coord.desk.open(f'{stamp}-{time.time_ns()}-{os.getpid()}', part.binding())
     try:
+        # The previous coordinator may have died while a helper was still exiting.
+        # Do this before even the survey can occupy a slot on the new desk.
+        guard.idle_claims(coord.desk.folder/'claims', part.keys, remote=False)
         recorded = coord._survey()
         surveyed = time.monotonic()
         require(not coord.repair, f'games {coord.repair} lack files, run collect first')
@@ -1128,7 +1182,7 @@ def _export_one(coord, spec, tasks, live, seq, batch_id, index, record):
                         record.update(batch_id=batch_id, batch_index=index, export_pending=True)
             coord._alone()
             part.claim()
-            coord._unmoved()
+            _boundary(coord)
             if batch_id:
                 _export_room(coord, desk.folder, 2*len(json.dumps(record, indent=1))+8192, 3)
             if status == 'exported':
@@ -1174,14 +1228,13 @@ def _export(part, select, packs, engine, profile, limits, launch, say, *, batch)
     results = []
     try:
         history = _authoritative_prologue(coord, part)
-    except OSError as e:
-        if not batch or not guard.full(e):
+    except (guard.Paused, OSError) as e:
+        if not batch or not (isinstance(e, guard.Paused) or guard.full(e)):
             raise
-        return dict(status='paused', stopped='no-space', packs=[], resume_index=0)
+        return dict(status='paused', stopped=getattr(e, 'why', 'no-space'), packs=[], resume_index=0)
     try:
         start = time.monotonic()
-        live = (_registration_binding(part), _check_profile(part.source.protocol, part.frozen, profile),
-                _producer_binding(part))
+        live = _bindings(coord, profile)
         records = _load_records(coord.desk, part.source.protocol)
         seq = max((int(r['shard_id'].split('-')[1]) for r in records), default=0) + 1
         part.claim()
@@ -1191,12 +1244,15 @@ def _export(part, select, packs, engine, profile, limits, launch, say, *, batch)
         planned = time.monotonic()
         for index, (spec, tasks) in enumerate(zip(specs, groups)):
             before = time.monotonic()
+            if index:
+                _boundary(coord)
             result = _export_one(coord, spec, tasks, live, seq, batch_id, index, existing.get(index))
             if not batch:
                 return result
             seq += int(index not in existing)
             result['seconds'] = round(time.monotonic()-before, 6)
             results.append(result)
+            _boundary(coord)
             coord.say(dict(stage='shard-export', index=index, shard_id=result['shard_id'],
                            status=result['status'], seconds=result['seconds']))
         return dict(status='exported', batch_id=batch_id, history=history, packs=results,
@@ -1278,13 +1334,43 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         if not want_prod['changed']:
             require(not producer.changed, 'remote checkout has uncommitted changes while task pack was clean')
 
-    # Acquire exclusive lock on remote work_dir.
-    work_dir.mkdir(parents=True, exist_ok=True)
-    lock_handle = guard.lock(work_dir/'runner.lock')
+    completed = {}
+    started_at = time.monotonic()
+    jobs_left = [t['ordinal'] for t in task_body['tasks']]
+    budget = None
+    peak = dict(workers=0)
+
+    def pause(error):
+        if not isinstance(error, guard.Paused) and not guard.full(error):
+            raise error
+        return dict(status='paused', stopped=getattr(error, 'why', 'no-space'), shard_id=task_body['shard_id'],
+                    task_seal=actual_seal, work_dir=str(work_dir), output=None, result_seal=None,
+                    completed=sorted(completed), remaining=[p for p in jobs_left if p not in completed],
+                    started=budget.started if budget else 0, seconds=round(time.monotonic()-started_at, 3),
+                    peak=peak, lost=[])
+
+    room = space.RemoteSpace(work_dir, limits.disk)
+    costs = room.costs
+    metadata = sum(m['size'] for m in task_body['tar']['members'])
+    room.bill['control'] = costs.folders(6+sum(not p.exists() for p in work_dir.parents))+costs.file(space.NOTE)*6
+    if not (work_dir/'binding.json').exists():
+        room.bill['unpack'] = costs.unpack(task_body['tar']['members'])
+    try:
+        room.check()
+        work_dir.mkdir(parents=True, exist_ok=True)
+        room.path = work_dir
+        room.check()
+        lock_handle = guard.lock(work_dir/'runner.lock')
+    except (guard.Paused, OSError) as e:
+        return pause(e)
     require(lock_handle is not None, f'another shard-run already uses {work_dir}')
     before_sig = None
     running = {}
+    raw_write = archive.write
+    token = ledger.remote_room.set(room)
     try:
+        guard.idle_claims(work_dir/'claims', (t['job'] for t in task_body['tasks']), remote=True)
+        archive.write = space.remote_archive_write(raw_write, room, work_dir/'writing.lock')
         # Bind work_dir to this exact shard_id & task_seal (supports seamless checkpoint resume!).
         meta_dir = work_dir/'meta'
         bound_path = work_dir/'binding.json'
@@ -1296,9 +1382,19 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
             for rel in source.COPIES:
                 require((meta_dir/rel).is_file(), f'corrupt resume work_dir: missing {rel}')
         else:
-            _verify_tar(shard_dir/TASK_TAR, task_body['tar'],
-                        allowed_fn=_task_bundle_allowed, extract_to=meta_dir)
-            ledger.dump(bound_path, expected_bound)
+            pending = Path(mkdtemp(dir=work_dir, prefix='.meta-'))
+            try:
+                _verify_tar(shard_dir/TASK_TAR, task_body['tar'],
+                            allowed_fn=_task_bundle_allowed, extract_to=pending, room=room)
+                room.check()
+                if meta_dir.exists():
+                    meta_dir.rename(work_dir/f'meta.lost-{time.monotonic_ns()}')
+                pending.rename(meta_dir)
+                ledger.dump(bound_path, expected_bound)
+            finally:
+                if pending.exists():
+                    shutil.rmtree(pending, ignore_errors=True)
+        room.bill.pop('unpack', None)
 
         # Verify protocol, order, committed sheet, engine, profile and every task item.
         frozen = archive.read(meta_dir/'protocol.json.gz')
@@ -1370,6 +1466,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
 
         def log_event(event, **facts):
             row = dict(time=_iso(_utc_now()), event=event, shard_id=task_body['shard_id'], **facts)
+            room.check()
             log.write(json.dumps(row, sort_keys=True, allow_nan=False).encode() + b'\n')
             log.flush()
             os.fsync(log.fileno())
@@ -1402,9 +1499,6 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         def _check_completed_attempt(t, folder):
             att = ledger.Attempt(folder)
             if att.result is None:
-                claim = guard.lock(claims_root/f'shard-game-{t["job"]}.lock')
-                require(claim is not None, f'a worker of an earlier shard-run still runs: {folder.name}')
-                claim.close()
                 return None
             require(att.task.get('kind') == worker.SHARD_GAME
                     and att.task.get('shard_id') == task_body['shard_id']
@@ -1440,9 +1534,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 nonlocal halt
                 avail = coordinator._disk_free(work_dir)
                 peak['disk_left'] = min(peak['disk_left'], avail)
-                if avail < limits.disk:
-                    halt = 'low-disk'
-                    return False
+                room.check()
                 slots = guard.cpu_slots()
                 if slots < limits.workers:
                     degraded.add('cpu')
@@ -1465,6 +1557,9 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
             def start_one(pos):
                 t = tasks_by_pos[pos]
                 base_folder = attempts_root/t['attempt']
+                guard.idle_claims(claims_root, [t['job']], remote=True)
+                room.bill[pos] = room.game(frozen, t, split_run, metadata)
+                room.check()
                 # Only split attempts have independently checked checkpoints.
                 resume = (split_run and (base_folder/'task.json').is_file()
                           and ledger.load(base_folder/'task.json').get('branch_parallel') is True)
@@ -1514,7 +1609,9 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 folder, pos = att.folder, att.task['position']
                 unit = shard_branch.piece_name(att.task)
                 require((pos, unit) not in running, 'duplicate running shard task')
+                room.check()
                 env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(folder/'tmp'),
+                           AOE_SHARD_DISK_FLOOR=str(limits.disk),
                            **dict.fromkeys(guard.THREADS, '1'))
                 with open(folder/'worker.log', 'ab') as wlog:
                     proc = subprocess.Popen([*launch, str(folder/'task.json')],
@@ -1531,21 +1628,24 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 res = _check_completed_attempt(tasks_by_pos[pos], folder)
                 require(res is not None, f'worker left incomplete result for pos {pos}')
                 completed[pos] = (folder, res[0], res[1])
+                room.bill.pop(pos, None)
                 log_event('completed', position=pos, attempt=folder.name, state=res[0], **facts)
                 say(dict(stage='shard-completed', shard_id=task_body['shard_id'], position=pos, state=res[0]))
 
             def advance(pos):
                 nonlocal halt, reused_units
-                if coordinator._disk_free(work_dir) < limits.disk:
-                    halt = halt or 'low-disk'
-                    return
                 state = active[pos]
+                if state.parent and not state.inflight and not state.ready:
+                    room.check(room.assembly(state.folder))
+                else:
+                    room.check()
                 if pos not in broken and state.advance():
                     finish(pos, state.folder, reused=state.reused)
                     reused_units += state.reused
                     del active[pos]
 
             while True:
+                room.check()
                 # Reap finished workers.
                 for (pos, unit), w in sorted(list(running.items())):
                     ended = w.ended()
@@ -1553,6 +1653,8 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                         continue
                     del running[pos, unit]
                     code_rc, proc_s = ended
+                    if code_rc in worker.SPACE_EXIT.values():
+                        raise guard.Paused(next(k for k, v in worker.SPACE_EXIT.items() if v == code_rc))
                     processor += proc_s
                     peak['one'] = max(peak['one'], w.peak)
                     folder = w.attempt.folder
@@ -1676,10 +1778,14 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     files=rels,
                 ))
 
+            result_room = _result_room(output, files_map, task_body, items, limits.disk)
             output.parent.mkdir(parents=True, exist_ok=True)
+            result_room.check()
             pending = Path(mkdtemp(dir=output.parent, prefix='.shard-result-'))
             try:
-                tar_meta = _pack_tar(pending/RESULT_TAR, files_map)
+                result_room.bill.pop('folders')
+                result_room.check()
+                tar_meta = _pack_tar(pending/RESULT_TAR, files_map, room=result_room)
                 result_body = dict(
                     schema=RESULT_SCHEMA,
                     shard_id=task_body['shard_id'],
@@ -1694,10 +1800,18 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     items=items,
                     tar=tar_meta,
                 )
+                result_room.bill['index'] = result_room.costs.file(len(json.dumps(
+                    _sealed(protocol_mod, result_body), sort_keys=True, indent=1).encode()))
+                result_room.check()
                 result_seal = _dump_sealed(pending/RESULT_INDEX, protocol_mod, result_body)
+                result_room.bill.pop('index')
                 # Self-verify result pack before publishing output.
                 by_prefix = {_expected_item_prefix(t): t for t in task_body['tasks']}
                 _verify_tar(pending/RESULT_TAR, tar_meta, allowed_fn=_result_member_allowed(by_prefix))
+                result_room.check()
+                room.check()
+                if signals[0]:
+                    raise guard.Paused('signal')
                 require(not os.path.lexists(output), 'result pack output appeared concurrently')
                 os.rename(pending, output)
             except BaseException:
@@ -1726,7 +1840,12 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 processor_seconds=round(processor, 3),
                 peak=peak, **measured,
             )
-            log_event('end', status='completed', result_seal=result_seal, completed=task_order, seconds=seconds)
+            try:
+                log_event('end', status='completed', result_seal=result_seal, completed=task_order, seconds=seconds)
+            except (guard.Paused, OSError) as e:
+                if not isinstance(e, guard.Paused) and not guard.full(e):
+                    raise
+                out['noted'] = False  # the verified result already has its final name
             return out
         finally:
             for w in running.values():
@@ -1736,7 +1855,11 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 for s, old in before_sig.items():
                     signal.signal(s, old)
             log.close()
+    except (guard.Paused, OSError) as e:
+        return pause(e)
     finally:
+        archive.write = raw_write
+        ledger.remote_room.reset(token)
         lock_handle.close()
 
 
@@ -1967,7 +2090,7 @@ def _drain_ordered_publication(coord, part, touched_splits, *, shard_id, newly_v
             ga = game_waiting.pop(pos)
             part.claim()
             coord._unchanged(ga)
-            coord._unmoved()
+            _boundary(coord)
             # Re-verify any previously waiting attempt recovered from an earlier out-of-order import.
             if pos in newly_verified_rows:
                 row = newly_verified_rows[pos]
@@ -2049,7 +2172,7 @@ def install_proof_attempt(coord, part, position, role, proof_attempt):
     require(role in (PARENT, FORKS), f'unknown proof role: {role}')
     part.claim()
     coord._unchanged(proof_attempt)
-    coord._unmoved()
+    _boundary(coord)
     expected_rel = part.proof_path(position, role).as_posix()
     require(list(proof_attempt.files) == [expected_rel]
             and part.proved(position, role, proof_attempt.stage),
@@ -2296,7 +2419,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             'authoritative independent replay verification is mandatory and cannot be disabled')
     _require_formal_part(part)
     coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
-    _authoritative_prologue(coord, part)
+    try:
+        _authoritative_prologue(coord, part)
+    except guard.Paused as e:
+        return dict(status='paused', stopped=e.why, changed=False, result_seal=seal)
     try:
         result = _import_one(coord, profile, Path(result_dir), seal, branch_parallel=branch_parallel)
         result['progress'] = part.progress()
@@ -2337,11 +2463,13 @@ def import_shards(part, select, *, engine, profile, packs, limits=None, launch=N
     coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
     try:
         history = _authoritative_prologue(coord, part)
-    except OSError as e:
-        if not guard.full(e):
+    except (guard.Paused, OSError) as e:
+        if not (isinstance(e, guard.Paused) or guard.full(e)):
             raise
-        return dict(status='paused', stopped='no-space', packs=[], unprocessed=list(range(len(packs))))
+        return dict(status='paused', stopped=getattr(e, 'why', 'no-space'), packs=[],
+                    unprocessed=list(range(len(packs))))
     try:
+        live = _bindings(coord, profile)
         leases = open_positions(coord.desk, part.source.protocol, part.binding())
         run, _, pid = coord.desk.run.rpartition('-')
         results = []
@@ -2350,8 +2478,12 @@ def import_shards(part, select, *, engine, profile, packs, limits=None, launch=N
             # One lock and one Evidence throughout. Journal queries, receipts and disk bills are per pack.
             coord.desk.run = f'{run}-{index}-{pid}'
             start = time.monotonic()
-            result = _import_one(coord, profile, Path(spec['result']), spec['seal'], leases=leases,
+            if index:
+                _boundary(coord)
+            result = _import_one(coord, profile, Path(spec['result']), spec['seal'], leases=leases, live=live,
                                  branch_parallel=branch_parallel)
+            if result['status'] != 'paused':
+                _boundary(coord)
             result.update(index=index, seconds=round(time.monotonic()-start, 6))
             results.append(result)
             coord.say(dict(stage='shard-import', run=coord.desk.run, index=index, shard_id=result.get('shard_id'),
@@ -2367,7 +2499,7 @@ def import_shards(part, select, *, engine, profile, packs, limits=None, launch=N
         coord.desk.close()
 
 
-def _import_one(coord, profile, result_dir, seal, *, leases=None, branch_parallel=False):
+def _import_one(coord, profile, result_dir, seal, *, leases=None, live=None, branch_parallel=False):
     """Under the caller's lock. Drop all per-pack state before processing another result."""
     part = coord.part
     split_replay = bool(branch_parallel and coord.limits.workers >= 2)
@@ -2382,9 +2514,7 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None, branch_paralle
     outcome = dict(lost=[], verified_replay=None)
     try:
         protocol_mod, archive, digest = part.source.protocol, part.source.archive, part.source.digest
-        live_reg = _registration_binding(part)
-        live_prof = _check_profile(protocol_mod, part.frozen, profile)
-        live_prod = _producer_binding(part)
+        live_reg, live_prof, live_prod = live or _bindings(coord, profile)
 
         # 1. Validate result pack directory and unseal result.json against user-supplied seal.
         checking_result = True
@@ -2491,6 +2621,7 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None, branch_paralle
             _verify_tar(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=allowed)
             proven = _proven(coord, part, result_dir/RESULT_TAR, result_body, task_body['tasks'], actual_seal)[0]
         before_sig = {s: signal.signal(s, coord._signal) for s in (signal.SIGINT, signal.SIGTERM)}
+        guard.idle_claims(coord.desk.folder/'claims', (t['job'] for t in task_body['tasks']), remote=False)
         _sweep_dead_import(coord.desk, task_body['tasks'], record)
         room = coord.space = space.plan(
             coord, part, task_body['tasks'], members, {p: t['ordinal'] for p, t in by_prefix.items()},
@@ -2787,7 +2918,7 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None, branch_paralle
         room.check()
         coord._alone()
         part.claim()
-        coord._unmoved()
+        _boundary(coord)
 
         # 6. PHASE 2: Atomic staging commit + per-split ordered publication + partition closure.
         pending_proof_attempts = {

@@ -178,7 +178,7 @@ def main(argv=None, *, launch=None):
             sheet=args.sheet, limits=limits, max_games=args.max_games, max_minutes=args.max_minutes,
             launch=launch, say=progress, branch_parallel=args.branch_parallel)
         emit(done)
-        return 1 if done['lost'] else 0
+        return PAUSED if done['status'] == 'paused' else int(bool(done['lost']))
     select = {k: str(v.resolve()) if isinstance(v, Path) else v
               for k, v in (('sheet', getattr(args, 'sheet', None)), ('part', getattr(args, 'part', None)),
                            ('plan', getattr(args, 'plan', None))) if v is not None}

@@ -12,20 +12,24 @@ never published. Which of the two it is depends on the files alone, not on the e
 """
 from __future__ import annotations
 
+from contextvars import ContextVar
 from datetime import datetime, timezone
-from hashlib import file_digest
 import json
 import os
 from pathlib import Path
 
-from . import guard, source
+from . import guard, safeio, source
 
 ROOT = 'rl-loop-parallel'
+remote_room = ContextVar('remote_room', default=None)
 
 
 def dump(path, value):
     """Write a whole file or none."""
     path = Path(path)
+    room = remote_room.get()
+    if room is not None:
+        room.check(room.costs.file(len(json.dumps(value, indent=1).encode())))
     pending = path.with_name('.pending-'+path.name)
     try:
         with pending.open('w', encoding='utf8') as f:
@@ -43,14 +47,13 @@ def load(path):
 
 
 def describe(path):
-    with open(path, 'rb') as f:
-        return dict(bytes=os.fstat(f.fileno()).st_size, sha256=file_digest(f, 'sha256').hexdigest())
+    return safeio.describe(path)
 
 
 def events(folder):
     """(all readable events, number of torn lines). A killed writer leaves at most one torn line."""
     path, rows, torn = Path(folder)/'events.jsonl', [], 0
-    for line in path.read_bytes().splitlines() if path.is_file() else ():
+    for line in safeio.read(path).splitlines() if path.is_file() else ():
         try:
             rows.append(json.loads(line))
         except ValueError:
@@ -58,13 +61,15 @@ def events(folder):
     return rows, torn
 
 
-def checked(base, check):
+def checked(base, check, studies=None):
     """{(study folder, position): every set of files that passed this check}, as all desks of the data root noted it.
 
     A call that starts a cell also checks the cells before it, and notes that on its own desk with their study.
     """
     out = {}
-    for path in sorted((Path(base).parent/ROOT).glob('*/events.jsonl')):
+    root = Path(base).parent/ROOT
+    paths = (root/name/'events.jsonl' for name in studies) if studies is not None else root.glob('*/events.jsonl')
+    for path in sorted(paths):
         for r in events(path.parent)[0]:
             if r.get('check') == check:
                 out.setdefault((r.get('study', path.parent.name), r['position']), []).append(r['games'])

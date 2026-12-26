@@ -21,7 +21,7 @@ from copy import deepcopy
 import os
 from pathlib import Path
 
-from . import ledger, source
+from . import guard, ledger, source
 
 GAME_PARENT = 'game_parent'
 GAME_BRANCH = 'game_branch'
@@ -383,6 +383,8 @@ def run_collect_parent(part, position, run_dir):
         ledger.dump(run_dir/'parent.done.json', done)
         return done
     except Exception as e:
+        if isinstance(e, guard.Paused) or guard.full(e):
+            raise
         error = dict(job=job, pool=pool.identity, error=type(e).__name__, reason=str(e)[:512])
         err_name = f'failed-{digest(error)}.json.gz'
         err_path = run_dir/err_name

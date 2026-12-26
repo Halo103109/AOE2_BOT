@@ -13,12 +13,12 @@ from pathlib import Path
 import stat
 import tempfile
 
-from . import guard
+from . import guard, safeio
 
 
 def read(path, limit, *, private=False):
     """Bound the read before decoding anything. Do not follow links or wait on FIFOs."""
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as f:
+    with safeio.reader(path) as f:
         st = os.fstat(f.fileno())
         if (not stat.S_ISREG(st.st_mode) or st.st_size > limit
                 or private and (st.st_uid != os.geteuid() or st.st_mode & 0o077 or st.st_nlink != 1)):
@@ -67,7 +67,7 @@ def key(coord=None):
     home = Path.home()
     path = home/'.aoe2-open-parallel-v1.key'
     try:
-        st = home.lstat()
+        st = safeio.info(home)
         if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o022:
             return None
         if coord is not None and not os.path.lexists(path):
@@ -88,7 +88,7 @@ def tag(secret, purpose, raw):
 def prefix(path, length=None):
     """Bind a journal through a complete byte offset, allowing later appends."""
     digest = sha256()
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as f:
+    with safeio.reader(path) as f:
         st = os.fstat(f.fileno())
         if length is None:
             length = st.st_size
@@ -101,6 +101,4 @@ def prefix(path, length=None):
                 raise ValueError('short journal')
             digest.update(chunk)
             left -= len(chunk)
-        if not os.path.samestat(st, path.lstat()):
-            raise ValueError('replaced journal')
     return dict(device=st.st_dev, inode=st.st_ino, bytes=length, sha256=digest.hexdigest())
