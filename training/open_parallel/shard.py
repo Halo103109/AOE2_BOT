@@ -5,20 +5,30 @@ strictly from train/dev/calibration, and is the sole validator and publisher of 
 An authorized remote Linux compute host runs existing workers strictly inside its own temporary work
 directory without ever touching the authoritative data root or sharing a cross-machine lock.
 
+Supported formal producers:
+- The current formal producer (v2 registration with open/selection.json.gz, gate.py, and v2 proofs).
+- The registered earlier formal producer 52e5426e (clean checkout only; native v1 registration without
+  gate/selection.json.gz, native 9-field proofs, exact code/study/order/profile/engine binding, never
+  rewriting training/loop, existing registrations, games, proofs, or historical logs).
+
 Security boundary:
 - Task packs carry only the frozen protocol and order alongside cryptographic bindings to the study's
   existing registration, engine, profile, producer, split/ordinal/job, attempt and fork-replay requirement.
   They never include diagnostic cells, sealed schedules, test/qualification/league games or private data.
-- Result packs carry only raw staged game files (and fork proofs when required). Remote claims, file
-  hashes, summaries, and audit logs are never treated as proof.
+- Result packs carry only raw staged game files (and fork proofs when required). Remote seals provide
+  transport integrity ONLY — remote claims, file hashes, summaries, labels, Q forks, payments, proofs,
+  and audit logs are NEVER treated as a trust root.
 - Before writing a single byte to attempts/ or the study directory, the authoritative coordinator
   re-verifies its live registration/claim/existing-file integrity, validates the archive strictly against
   its own authoritative shard record, checks exact file sets and identities via Part.check_game, and
-  independently executes real authoritative proof.prove(..., branches=True) whenever require_fork_replay
-  is set.
+  MANDATORILY executes independent authoritative proof.prove(...) on every played game (with branches=True
+  whenever require_fork_replay is set OR the recording carries any Q forks, interventions, payments, or
+  Q evidence, plus exact summary/evidence key, economy, and diagnostics verification).
+- Mandatory authoritative replay can be safely parallelized across isolated local worker processes via
+  --workers under Limits resource guards; compute/throughput costs are reported explicitly.
 - Publication follows frozen split order without replacing any existing file. Re-importing the exact same
   legitimate result pack is an idempotent no-op; missing, conflicting, overlapping, revoked or forged
-  packs are refused whole without polluting the study or journal.
+  packs are refused whole without polluting the study, attempts, or authoritative state.
 """
 from __future__ import annotations
 
@@ -30,6 +40,7 @@ import json
 import os
 from pathlib import Path
 import re
+import resource
 import shutil
 import signal
 import stat
@@ -40,7 +51,7 @@ import time
 
 from . import coordinator, guard, ledger, source, worker
 from .evidence import CHECK
-from .source import FORKS, GAME, OWN, SPLITS, require
+from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 
 TASK_SCHEMA = 'ab.open-parallel.shard-task.v1'
 RESULT_SCHEMA = 'ab.open-parallel.shard-result.v1'
@@ -56,6 +67,15 @@ FAILED_RE = re.compile(r'failed-[0-9a-f]{64}\.json\.gz')
 ATTEMPT_RE = re.compile(r'game-[0-9]{4}-[0-9a-f]{16}-[1-9][0-9]*')
 FORK_REPLAY_MODES = ('auto', 'all', 'none')
 PROFILE_FILES = ('match.rules.json', 'combined.json')
+LEGACY_PROOF_CONTRACT = 'legacy-native.v1'
+SUMMARY_KEYS = frozenset({
+    'job', 'pool', 'engine', 'source', 'match', 'hash', 'seconds', 'status', 'winners', 'ending',
+    'subject', 'opponent', 'evidence', 'probes', 'economy', 'diagnostics', 'recording', 'artifact',
+})
+EVIDENCE_KEYS = frozenset({'snapshot', 'execution', 'jobs', 'decisions', 'branches', 'probes'})
+BASE_PROOF_KEYS = frozenset({
+    'summary', 'match', 'snapshot', 'ending', 'frames', 'decisions', 'probes', 'forks', 'branches',
+})
 
 
 def _utc_now():
@@ -248,26 +268,216 @@ def _check_profile(protocol_mod, frozen, profile_dir):
                 rules_digest=digest(rules), book_digest=digest(book))
 
 
+def _producer_kind(producer):
+    """Return 'current' for current formal producer or 'earlier' for a clean registered earlier producer."""
+    if producer.proofs is not None and producer.gate is not None:
+        return 'current'
+    if (producer.proofs is None and producer.gate is None
+            and producer.root != OWN
+            and producer.revision in source.EARLIER
+            and not producer.changed
+            and producer.loop == source.EARLIER[producer.revision]):
+        return 'earlier'
+    raise ValueError('offline sharding requires the current formal producer or a clean registered earlier producer')
+
+
+def expected_proof(producer, frozen, order, job, summary, role, ev_doc):
+    """Build the exact native proof document for this producer (current v2 or earlier 9-field native)."""
+    require(role in (PARENT, FORKS), f'unknown proof role: {role}')
+    if producer.proofs is not None:
+        return producer.proofs.expected(frozen, order, job, summary, role, ev_doc)
+    body = producer.protocol.unseal(ev_doc['snapshot'])
+    starts = [p for p in ev_doc['probes'] if p['status'] == 'branched']
+    groups = ev_doc['branches']
+    require(producer.digest(ev_doc['probes']) == producer.digest(summary['probes'])
+            and len(starts) == len(groups) and body['branch'] == summary['match'],
+            'evidence mismatch while building native earlier proof')
+    return dict(
+        summary=producer.digest(summary),
+        match=summary['match'],
+        snapshot=ev_doc['snapshot']['sha256'],
+        ending=summary['ending'],
+        frames=len(body['tape']),
+        decisions=len(ev_doc['decisions']),
+        probes=len(starts),
+        forks=sum(map(len, groups)) if role == FORKS else 0,
+        branches=role == FORKS,
+    )
+
+
+def proof_differs(producer, found, wanted, *, whole=True):
+    """Field names where found differs from wanted, distinguishing bool vs int via canonical digest."""
+    if producer.proofs is not None:
+        return producer.proofs.differs(found, wanted, whole=whole)
+    if not isinstance(found, dict):
+        return ['form']
+    keys = {*found, *wanted} if whole else wanted
+    return sorted(k for k in keys
+                  if k not in found or k not in wanted
+                  or producer.digest(found[k]) != producer.digest(wanted[k]))
+
+
+def _needs_fork_replay(require_fork_replay, summary, ev_doc, stored_rec, options):
+    """True whenever fork replay is mandatory OR the game carries any Q forks, interventions, or payments."""
+    if require_fork_replay:
+        return True
+    if ev_doc.get('branches'):
+        return True
+    if any(p.get('status') == 'branched' for p in ev_doc.get('probes', ())):
+        return True
+    if any(p.get('status') == 'branched' for p in summary.get('probes', ())):
+        return True
+    if isinstance(stored_rec, dict) and stored_rec.get('q'):
+        return True
+    if 'q' in options.get('tasks', ()):
+        if any('effect' in p or 'execution' in p for p in ev_doc.get('probes', ())):
+            return True
+    return False
+
+
+def _run_authoritative_prove(part, ref_root, job, summary, options, *, branches, ev_doc):
+    """Run the producer's real proof.prove(...) while also checking economy, diagnostics and screen-switch."""
+    proof_mod = part.source.proof
+    games_mod = part.source.games
+    digest = part.source.digest
+    runner_cls = proof_mod.Runner
+    orig_reopen = proof_mod.reopen
+    orig_cls_step = runner_cls.step
+    economy_s = options.get('economy_s', 900)
+    seat = job['seat']
+    no_pay_probes = {
+        p['tick']: p for p in ev_doc.get('probes', ())
+        if p.get('trigger') == 'screen-switch' and p.get('status') == 'no-payment-difference'
+    }
+    captured = {}
+
+    def tracked_reopen(*a, **kw):
+        run, bindings = orig_reopen(*a, **kw)
+        captured['run'] = run
+        captured['economy'] = None
+        captured['checked_no_pay'] = set()
+        return run, bindings
+
+    def tracked_step(self, *sa, **skw):
+        if self is captured.get('run'):
+            tick_before = self.session.tick
+            if tick_before in no_pay_probes and tick_before not in captured['checked_no_pay']:
+                p = no_pay_probes[tick_before]
+                eff = games_mod.production_effect(self, seat, p['choices'])
+                require(digest(eff) == digest(p.get('effect')),
+                        'screen-switch production effect disagrees with authoritative replay')
+                captured['checked_no_pay'].add(tick_before)
+            res = orig_cls_step(self, *sa, **skw)
+            if captured['economy'] is None and self.session.time >= economy_s:
+                ec = games_mod._outcomes(self, seat)
+                captured['economy'] = dict(second=self.session.time, **{k: ec[k] for k in (
+                    'workers', 'income', 'military', 'losses', 'age', 'opportunities', 'completed')})
+            return res
+        return orig_cls_step(self, *sa, **skw)
+
+    proof_mod.reopen = tracked_reopen
+    runner_cls.step = tracked_step
+    try:
+        found = proof_mod.prove(ref_root, part.pool(), summary, branches=branches, options=options)
+    finally:
+        proof_mod.reopen = orig_reopen
+        runner_cls.step = orig_cls_step
+
+    require('run' in captured, 'authoritative replay did not execute reopen')
+    require(captured['checked_no_pay'] == set(no_pay_probes),
+            'screen-switch no-payment-difference probe not reached during authoritative replay')
+    run = captured['run']
+    expected_economy = captured['economy']
+    expected_diag = {str(k): a.report() for k, (a, _) in run.agents.items()
+                     if run.players[k].get('diagnostic')}
+    return found, expected_economy, expected_diag
+
+
+def verify_staged_game(part, position, item_stage, raw_game_files, *, require_fork_replay,
+                       remote_proof_path=None):
+    """Authoritatively verify one staged remote game via Part.check_game + mandatory proof.prove.
+
+    Never trusts remote summary outcomes, π/V/Q labels, Q forks, payments, remote proofs, or seals.
+    """
+    row = part.check_game(position, item_stage, raw_game_files)
+    require(row['state'] in ('played', 'failed'), f'unexpected checked state for position {position}')
+    if row['state'] == 'failed':
+        require(remote_proof_path is None, f'unexpected proof file for failed position {position}')
+        return dict(row=row, state='failed', replay_branches=False,
+                    proof_role=None, wanted_proof=None, proof_digest=None)
+
+    archive, digest = part.source.archive, part.source.digest
+    job = part.jobs[position - 1]
+    sp = job['split']
+    options = part.options(sp)
+    gfolder = item_stage/part.folder(position)
+    summary = archive.read(gfolder/'summary.json.gz')
+    require(isinstance(summary, dict) and set(summary) == SUMMARY_KEYS,
+            f'unexpected summary fields at pos {position}')
+    ev_doc = archive.read(gfolder/'evidence.json.gz', summary['evidence'])
+    require(isinstance(ev_doc, dict) and set(ev_doc) == EVIDENCE_KEYS,
+            f'unexpected evidence fields at pos {position}')
+    stored_rec = archive.read(gfolder/'recording.json.gz', summary['recording'])
+
+    replay_branches = _needs_fork_replay(require_fork_replay, summary, ev_doc, stored_rec, options)
+    proof_role = FORKS if replay_branches else PARENT
+    found_proof, expected_economy, expected_diag = _run_authoritative_prove(
+        part, item_stage/'reference'/sp, job, summary, options, branches=replay_branches, ev_doc=ev_doc)
+    require(digest(summary['economy']) == digest(expected_economy),
+            f'summary economy snapshot disagrees with authoritative replay at pos {position}')
+    require(digest(summary['diagnostics']) == digest(expected_diag),
+            f'summary diagnostics disagrees with authoritative replay at pos {position}')
+
+    wanted_proof = expected_proof(part.source, part.frozen, part.order, job, summary, proof_role, ev_doc)
+    other = sorted(k for k in found_proof
+                   if k not in wanted_proof or digest(found_proof[k]) != digest(wanted_proof[k]))
+    require(set(found_proof) == BASE_PROOF_KEYS and not other,
+            f'authoritative replay proof disagrees with recording at pos {position}: {", ".join(other)}')
+
+    if require_fork_replay:
+        require(remote_proof_path is not None and Path(remote_proof_path).is_file(),
+                f'missing remote fork proof for position {position}')
+        remote_proof = archive.read(remote_proof_path)
+        diff = proof_differs(part.source, remote_proof, wanted_proof, whole=True)
+        require(not diff, f'remote fork proof disagrees with authoritative proof at pos {position}: {", ".join(diff)}')
+    else:
+        require(remote_proof_path is None, f'unexpected remote proof file for position {position}')
+
+    return dict(
+        row=row,
+        state='played',
+        replay_branches=replay_branches,
+        proof_role=proof_role,
+        wanted_proof=wanted_proof,
+        proof_digest=digest(wanted_proof),
+    )
+
+
 def _require_formal_part(part):
     require(part.sheet is not None and part.name == part.source.tool.FORMAL,
             'offline sharding supports only a registered formal open study (--part formal)')
-    require(part.source.proofs is not None and part.source.gate is not None,
-            'offline sharding requires the current formal producer')
+    return _producer_kind(part.source)
 
 
 def _registration_binding(part):
     """Live formal registration binding read directly from authoritative study files.
 
+    Supports both current v2 registration (with gate/selection.json.gz) and registered earlier
+    producer 52e5426e v1 registration (without gate/selection.json.gz, explicitly marked).
     Includes only the SHA-256 digest of open/sealed-schedule.json, never the sealed schedule itself.
     """
     _require_formal_part(part)
-    tool, gate, archive, digest = part.source.tool, part.source.gate, part.source.archive, part.source.digest
+    tool, archive, digest = part.source.tool, part.source.archive, part.source.digest
+    reg_path = part.home/'open'/'registration.json.gz'
+    sealed_path = part.home/'open'/tool.SEALED
+    _plain(reg_path, stat.S_ISREG)
+    _plain(sealed_path, stat.S_ISREG)
     reg = tool.registered(part.sheet, part.home)
-    sel_path = part.home/'open'/gate.SELECTION
-    _plain(sel_path, stat.S_ISREG)
-    sel = archive.read(sel_path)
-    require(reg['selection'] == digest(sel), 'registration selection digest mismatch')
-    return dict(
+    step = part.step()
+    require(step['status'] == 'selected' and step['cell'] == reg['cell']
+            and step['mode'] == reg['mode'] and digest(step) == digest(reg['decision']),
+            'live diagnosis no longer matches the formal registration')
+    out = dict(
         schema=reg['schema'],
         sheet_name=part.sheet['name'],
         sheet_digest=reg['sheet'],
@@ -275,22 +485,64 @@ def _registration_binding(part):
         cell=reg['cell'],
         mode=reg['mode'],
         decision=deepcopy(reg['decision']),
-        selection_digest=reg['selection'],
         registration_digest=digest(reg),
         sealed_digest=reg['sealed'],
-        diagnosis_code=deepcopy(sel['diagnosis']),
-        diagnosis_digest=digest(sel['diagnosis']),
     )
+    if part.source.gate is not None:
+        sel_path = part.home/'open'/part.source.gate.SELECTION
+        _plain(sel_path, stat.S_ISREG)
+        sel = archive.read(sel_path)
+        require(reg['selection'] == digest(sel), 'registration selection digest mismatch')
+        out.update(
+            gate='v2',
+            selection_digest=reg['selection'],
+            diagnosis_code=deepcopy(sel['diagnosis']),
+            diagnosis_digest=digest(sel['diagnosis']),
+        )
+    else:
+        require('selection' not in reg, 'earlier v1 registration unexpectedly contains selection')
+        diag_codes = []
+        for c in part.sheet['matrix']['cells']:
+            chome = tool._home(part.base, part.source.sheets.cell(part.sheet, c['name']))
+            if chome is not None:
+                corder_path = chome/'pilot/order.json.gz'
+                _plain(corder_path, stat.S_ISREG)
+                corder = archive.read(corder_path)
+                diag_codes.append(corder['code'])
+        require(diag_codes, 'incomplete source: no diagnostic cell found behind earlier formal study')
+        require(len({digest(code) for code in diag_codes}) == 1,
+                'diagnostic cells behind earlier formal study have mixed producer codes')
+        diag_code = diag_codes[0]
+        require(diag_code == part.order['code'],
+                'earlier formal study producer code differs from its diagnostic cells')
+        out.update(
+            gate='none-legacy-v1',
+            selection_digest=None,
+            diagnosis_code=deepcopy(diag_code),
+            diagnosis_digest=digest(diag_code),
+        )
+    return out
 
 
 def _producer_binding(part):
-    _require_formal_part(part)
-    who = part.source.proofs.producer(part.frozen, part.order)
-    require(who == 'current', f'formal study belongs to producer {who}, not current')
+    kind = _require_formal_part(part)
     live_code = part.source.pool.build_id()
     require(part.order['code'] == live_code, 'frozen order code differs from live producer')
+    require(part.frozen['engine'] == part.source.digest(part.order['code']),
+            'frozen protocol engine differs from frozen order code')
+    if kind == 'current':
+        who = part.source.proofs.producer(part.frozen, part.order)
+        require(who == 'current', f'formal study belongs to producer {who}, not current')
+        proof_contract = part.source.proofs.SCHEMA
+    else:
+        require(part.source.revision in source.EARLIER
+                and not part.source.changed
+                and part.source.loop == source.EARLIER[part.source.revision] == part.order['code']['loop'],
+                'earlier formal producer checkout does not match registered earlier revision')
+        proof_contract = LEGACY_PROOF_CONTRACT
     return dict(
-        role='current',
+        role=kind,
+        proof_contract=proof_contract,
         code=deepcopy(part.order['code']),
         loop=part.source.loop,
         siege=part.order['code']['siege'],
@@ -407,8 +659,9 @@ def _next_attempt_number(desk, protocol_mod, position, job):
     return max(known, default=0) + 1
 
 
-def _next_fork_attempt_name(desk, position, job):
-    prefix = f'forks-{position:04}-{job[:16]}-'
+def _next_proof_attempt_name(desk, role, position, job):
+    require(role in (PARENT, FORKS), f'unknown proof role: {role}')
+    prefix = f'{role}-{position:04}-{job[:16]}-'
     known = []
     attempts_dir = desk.folder/'attempts'
     if attempts_dir.is_dir():
@@ -456,6 +709,8 @@ def _validate_task_body(body):
     require(isinstance(body['registration'], dict) and _is_hex64(body['protocol_digest'])
             and _is_hex64(body['order_digest']) and isinstance(body['engine'], dict)
             and isinstance(body['profile'], dict) and isinstance(body['producer'], dict)
+            and body['producer'].get('role') in ('current', 'earlier')
+            and isinstance(body['producer'].get('proof_contract'), str)
             and type(body['retry_failed']) is bool,
             'invalid shard metadata fields')
     tasks = body['tasks']
@@ -476,6 +731,8 @@ def _validate_task_body(body):
                 and type(t['retry']) is bool and type(t['fork_proof_mandatory']) is bool
                 and type(t['require_fork_replay']) is bool and isinstance(t['job_spec'], dict),
                 'invalid task entry fields')
+        require(not t['fork_proof_mandatory'] or t['require_fork_replay'],
+                f'task {pos} relaxes mandatory formal fork proof requirement')
         require(t['attempt'] == f'game-{pos:04}-{t["job"][:16]}-{t["attempt_number"]}',
                 'attempt name does not match ordinal, job and attempt_number')
         require(pos not in seen_pos and t['job'] not in seen_jobs, 'duplicate task in shard')
@@ -572,6 +829,9 @@ def _authoritative_prologue(coord, part):
         coord._survey()
         require(not coord.repair, f'games {coord.repair} lack files, run collect first')
         require(not part.source.pilot._later(part.home), 'a later stage already used this study')
+        for pos in sorted(part.recorded()):
+            part.proved(pos, PARENT, describe=coord.evidence.describe_path)
+            part.proved(pos, FORKS, describe=coord.evidence.describe_path)
     except BaseException:
         coord.desk.close()
         raise
@@ -623,8 +883,10 @@ def export_shard(part, select, *, engine, profile, output, split=None, upto=None
             eligible.append(p)
 
         if positions is not None:
+            require(count is None and skip == 0, '--positions cannot be combined with --count or --skip')
             require(isinstance(positions, (list, tuple)) and positions, '--positions cannot be empty')
-            req_list = [int(p) for p in positions]
+            require(all(type(p) is int for p in positions), '--positions must contain integers')
+            req_list = list(positions)
             require(len(set(req_list)) == len(req_list), 'duplicate positions requested')
             for p in req_list:
                 require(1 <= p <= len(part.jobs) and p in scope_set,
@@ -633,10 +895,10 @@ def export_shard(part, select, *, engine, profile, output, split=None, upto=None
                 require(st != 'played', f'position {p} is already played')
                 require(st != 'failed' or retry_failed,
                         f'position {p} is failed; pass --retry-failed to re-export it')
-                require(p not in leased,
-                        f'position {p} is already leased by active shard {leased[p]}')
-                require(p not in active_attempts,
-                        f'position {p} already has an active/staged attempt {active_attempts[p]}')
+                if p in leased:
+                    raise ValueError(f'position {p} is already leased by active shard {leased[p]}')
+                if p in active_attempts:
+                    raise ValueError(f'position {p} already has an active/staged attempt {active_attempts[p]}')
             chosen = sorted(req_list)
         else:
             pool_positions = eligible[skip:]
@@ -652,6 +914,8 @@ def export_shard(part, select, *, engine, profile, output, split=None, upto=None
             att_num = _next_attempt_number(coord.desk, protocol_mod, pos, job_key)
             att_name = f'game-{pos:04}-{job_key[:16]}-{att_num}'
             mandatory = pos in fork_mandatory
+            require(not (mandatory and fork_replay == 'none'),
+                    f'position {pos} requires a mandatory formal fork proof; --fork-replay none cannot relax it')
             req_forks = mandatory if fork_replay == 'auto' else (fork_replay == 'all')
             tasks.append(dict(
                 split=sp,
@@ -755,6 +1019,9 @@ def export_shard(part, select, *, engine, profile, output, split=None, upto=None
             splits=splits_count,
             require_fork_replay=req_fork_positions,
             expires_at=expires,
+            producer_role=prod['role'],
+            proof_contract=prod['proof_contract'],
+            registration_gate=reg['gate'],
             binding=part.binding(),
             registration=reg,
             tasks=tasks,
@@ -799,7 +1066,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
     limits = limits or coordinator.Limits()
     producer = producer if producer is not None else source.Source(producer_root)
     protocol_mod, archive, digest = producer.protocol, producer.archive, producer.digest
-    require(producer.proofs is not None, 'remote shard execution requires the current formal producer')
+    remote_role = _producer_kind(producer)
 
     shard_dir = Path(shard_dir).resolve()
     work_dir = Path(work_dir).resolve()
@@ -812,11 +1079,23 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
     task_body, actual_seal = _read_task_pack(shard_dir, protocol_mod, seal)
     require(actual_seal == seal, 'task seal mismatch')
 
-    # Verify producer code matches task binding before touching work_dir.
-    require(producer.loop == task_body['producer']['loop'],
+    # Strictly verify remote producer role & code match task binding before touching work_dir
+    # (refuses current producer masquerading as earlier 52e5426e, and vice versa).
+    want_prod = task_body['producer']
+    require(remote_role == want_prod['role'],
+            f'task pack belongs to {want_prod["role"]} producer ({want_prod.get("revision")}), not {remote_role}')
+    require(producer.loop == want_prod['loop'],
             'remote checkout training/loop differs from task pack producer')
-    if not task_body['producer']['changed']:
-        require(not producer.changed, 'remote checkout has uncommitted changes while task pack was clean')
+    if remote_role == 'earlier':
+        require(producer.revision == want_prod['revision'] and producer.revision in source.EARLIER
+                and not producer.changed and producer.loop == source.EARLIER[producer.revision]
+                and want_prod['proof_contract'] == LEGACY_PROOF_CONTRACT,
+                'remote earlier producer checkout does not exactly match task pack revision')
+    else:
+        require(want_prod['proof_contract'] == producer.proofs.SCHEMA,
+                'task pack proof contract does not match current producer')
+        if not want_prod['changed']:
+            require(not producer.changed, 'remote checkout has uncommitted changes while task pack was clean')
 
     # Acquire exclusive lock on remote work_dir.
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -848,6 +1127,10 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         require(digest(order) == task_body['order_digest'], 'order digest mismatch against task pack')
         require(order['code'] == task_body['binding']['code'] == task_body['producer']['code'],
                 'order code mismatch against task pack')
+        require(frozen['engine'] == digest(order['code']), 'frozen protocol engine differs from order code')
+        if remote_role == 'current':
+            require(producer.proofs.producer(frozen, order) == 'current',
+                    'task pack study belongs to another producer, not current')
         require(frozen['plan'].get('engine') == task_body['engine'], 'engine identity mismatch')
 
         if sheet is not None:
@@ -1213,6 +1496,7 @@ def _check_authoritative_record_live(part, record, live_reg, live_prof, live_pro
     """Cross-check an authoritative shard record against the live study on disk."""
     body = _validate_task_body(record['task_body'])
     digest = part.source.digest
+    rec_prod = body['producer']
     require(body['study_folder'] == part.home.name
             and body['binding'] == part.binding()
             and body['registration'] == live_reg
@@ -1220,9 +1504,12 @@ def _check_authoritative_record_live(part, record, live_reg, live_prof, live_pro
             and body['order_digest'] == digest(part.order)
             and body['engine'] == part.frozen['plan']['engine']
             and body['profile'] == live_prof
-            and body['producer']['code'] == live_prod['code']
-            and body['producer']['loop'] == live_prod['loop']
-            and body['producer']['role'] == 'current',
+            and rec_prod['role'] == live_prod['role']
+            and rec_prod['proof_contract'] == live_prod['proof_contract']
+            and rec_prod['code'] == live_prod['code']
+            and rec_prod['loop'] == live_prod['loop']
+            and rec_prod['siege'] == live_prod['siege']
+            and (live_prod['role'] != 'earlier' or rec_prod.get('revision') == live_prod['revision']),
             'shard record does not match the live authoritative study registration or code')
     fork_mandatory = _fork_proof_positions(part, live_reg['mode'])
     for t in body['tasks']:
@@ -1234,7 +1521,8 @@ def _check_authoritative_record_live(part, record, live_reg, live_prof, live_pro
                 and part._split_positions[sp].index(pos) + 1 == t['split_ordinal']
                 and part.keys[pos - 1] == t['job']
                 and part.folder(pos).name == t['artifact']
-                and t['fork_proof_mandatory'] == (pos in fork_mandatory),
+                and t['fork_proof_mandatory'] == (pos in fork_mandatory)
+                and (not t['fork_proof_mandatory'] or t['require_fork_replay']),
                 f'shard record task {pos} diverges from live frozen schedule')
         for k, v in t['job_spec'].items():
             require(job.get(k) == v, f'shard record task {pos} job_spec differs in {k}')
@@ -1263,19 +1551,20 @@ def _verify_duplicate_intact(coord, part, record):
                         f'accepted staged file changed: {rel}')
             else:
                 raise ValueError(f'accepted file missing for already-imported position {pos}: {rel}')
-        if entry.get('fork_attempt'):
-            f_rel = entry['fork_file']
-            f_desc = entry['fork_desc']
-            f_home = part.home/f_rel
-            f_stage = coord.desk.folder/'attempts'/entry['fork_attempt']/'study'/f_rel
-            if f_home.is_file():
-                require(ledger.describe(f_home) == f_desc,
-                        f'accepted fork proof changed in study: {f_rel}')
-            elif f_stage.is_file():
-                require(ledger.describe(f_stage) == f_desc,
-                        f'accepted staged fork proof changed: {f_rel}')
+        p_att = entry.get('proof_attempt') or entry.get('fork_attempt')
+        if p_att:
+            p_rel = entry.get('proof_file') or entry.get('fork_file')
+            p_desc = entry.get('proof_desc') or entry.get('fork_desc')
+            p_home = part.home/p_rel
+            p_stage = coord.desk.folder/'attempts'/p_att/'study'/p_rel
+            if p_home.is_file():
+                require(ledger.describe(p_home) == p_desc,
+                        f'accepted proof changed in study: {p_rel}')
+            elif p_stage.is_file():
+                require(ledger.describe(p_stage) == p_desc,
+                        f'accepted staged proof changed: {p_rel}')
             else:
-                raise ValueError(f'accepted fork proof missing for position {pos}: {f_rel}')
+                raise ValueError(f'accepted proof missing for position {pos}: {p_rel}')
 
 
 def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files, *, allow_existing=False):
@@ -1322,14 +1611,14 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
 
 
 def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_rows=None, newly_retry_positions=()):
-    """Publish staged verified game attempts (and paired fork proofs) strictly in frozen split order."""
+    """Publish staged verified game attempts (and paired authoritative proofs) strictly in frozen split order."""
     newly_verified_rows = newly_verified_rows or {}
     retry_set = set(newly_retry_positions)
     rows = ledger.events(coord.desk.folder)[0]
     closed = {r['attempt'] for r in rows if r['event'] in ('published', 'refused', 'superseded')}
 
     game_waiting = {}   # pos -> Attempt
-    fork_waiting = {}   # pos -> Attempt
+    proof_waiting = {}  # pos -> {role: Attempt}
     for a in coord.desk.attempts(skip_closed=closed):
         if a.result is None or a.folder.name in closed:
             continue
@@ -1347,21 +1636,37 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
                 continue
             require(pos not in game_waiting, f'duplicate unclosed staged game attempt for position {pos}')
             game_waiting[pos] = a
-        elif kind == FORKS:
+        elif kind in (PARENT, FORKS):
             if part.state(pos) == 'played' and a.installed(part.home, describe=coord.evidence.describe_path):
                 coord._published(a, recovered=True)
                 closed.add(a.folder.name)
                 continue
-            if part.state(pos) == 'played' and part.proved(pos, FORKS, describe=coord.evidence.describe_path):
-                coord.desk.add('superseded', kind=FORKS, position=pos, attempt=a.folder.name, files=a.files)
+            if part.state(pos) == 'played' and part.proved(pos, kind, describe=coord.evidence.describe_path):
+                coord.desk.add('superseded', kind=kind, position=pos, attempt=a.folder.name, files=a.files)
                 closed.add(a.folder.name)
                 continue
-            require(pos not in fork_waiting, f'duplicate unclosed staged fork proof attempt for position {pos}')
-            fork_waiting[pos] = a
+            by_role = proof_waiting.setdefault(pos, {})
+            require(kind not in by_role, f'duplicate unclosed staged {kind} proof attempt for position {pos}')
+            by_role[kind] = a
 
     published_games = []
-    published_proofs = []
+    published_fork_proofs = []
+    published_parent_proofs = []
     closed_splits = []
+
+    def _publish_proofs_for(pos):
+        by_role = proof_waiting.pop(pos, None)
+        if not by_role:
+            return
+        for role in (PARENT, FORKS):
+            pa = by_role.get(role)
+            if pa is None:
+                continue
+            _install_proof_attempt(coord, part, pos, role, pa)
+            if role == FORKS:
+                published_fork_proofs.append(pos)
+            else:
+                published_parent_proofs.append(pos)
 
     for sp in SPLITS:
         if sp not in touched_splits:
@@ -1369,11 +1674,8 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
         for pos in part._split_positions[sp]:
             cur_state = part.state(pos)
             if cur_state == 'played':
-                # If a paired fork proof was waiting for an already-played game (e.g., crash recovery), publish it.
-                if pos in fork_waiting:
-                    fa = fork_waiting.pop(pos)
-                    _install_fork_attempt(coord, part, pos, fa)
-                    published_proofs.append(pos)
+                # If a paired authoritative proof was waiting for an already-played game (e.g., crash recovery), publish it.
+                _publish_proofs_for(pos)
                 continue
             if cur_state == 'failed' and pos not in retry_set and pos not in game_waiting:
                 continue
@@ -1408,11 +1710,9 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
             coord.say(dict(stage='published', kind=GAME, position=pos, job=part.keys[pos - 1],
                            **({k: row[k] for k in ('state', 'status', 'ending') if k in row} if row else {})))
 
-            # Immediately publish paired verified fork proof if present and game is now played.
-            if pos in fork_waiting and part.state(pos) == 'played':
-                fa = fork_waiting.pop(pos)
-                _install_fork_attempt(coord, part, pos, fa)
-                published_proofs.append(pos)
+            # Immediately publish paired verified authoritative proof(s) if present and game is now played.
+            if part.state(pos) == 'played':
+                _publish_proofs_for(pos)
 
         # Close partition once all positions of this split are played.
         if (not (part.home/'reference'/sp/'counts.json.gz').is_file()
@@ -1421,34 +1721,53 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
             closed_splits.append(sp)
 
     waiting_games = sorted(game_waiting)
-    return published_games, published_proofs, waiting_games, closed_splits
+    return published_games, published_fork_proofs, published_parent_proofs, waiting_games, closed_splits
 
 
-def _install_fork_attempt(coord, part, position, fork_attempt):
-    """Install one authoritative verified fork proof attempt into part.home without overwriting."""
+def _install_proof_attempt(coord, part, position, role, proof_attempt):
+    """Install one authoritative verified proof attempt (PARENT or FORKS) into part.home without overwriting."""
+    require(role in (PARENT, FORKS), f'unknown proof role: {role}')
     part.claim()
-    coord._unchanged(fork_attempt)
+    coord._unchanged(proof_attempt)
     coord._unmoved()
-    expected_rel = part.proof_path(position, FORKS).as_posix()
-    require(list(fork_attempt.files) == [expected_rel]
-            and part.proved(position, FORKS, fork_attempt.stage),
-            f'staged fork proof is invalid for position {position}')
-    staged = fork_attempt.stage/expected_rel
+    expected_rel = part.proof_path(position, role).as_posix()
+    require(list(proof_attempt.files) == [expected_rel]
+            and part.proved(position, role, proof_attempt.stage),
+            f'staged {role} proof is invalid for position {position}')
+    staged = proof_attempt.stage/expected_rel
     final = part.home/expected_rel
     if final.exists():
         coord._same(staged, final)
     coord._link(staged, final)
     coord._same(staged, final)
     # Record proof in events.jsonl and drop duplicate hardlink.
-    coord.desk.add('published', kind=FORKS, position=position,
-                   attempt=fork_attempt.folder.name, files=fork_attempt.files)
-    coord._drop(fork_attempt)
-    coord.say(dict(stage='published', kind=FORKS, position=position, job=part.keys[position - 1]))
+    coord.desk.add('published', kind=role, position=position,
+                   attempt=proof_attempt.folder.name, files=proof_attempt.files)
+    coord._drop(proof_attempt)
+    coord.say(dict(stage='published', kind=role, position=position, job=part.keys[position - 1]))
 
 
-def import_shard(part, select, *, engine, profile, result_dir, seal, verify_replay=False,
+def _verify_worker_count(coord, count):
+    """Safe parallel worker count for authoritative shard-import replay under Limits."""
+    if count <= 1 or coord.limits.workers <= 1:
+        return 1, False
+    requested = min(coord.limits.workers, count)
+    cap = min(requested, max(1, guard.cpus()))
+    if cap < 2:
+        return 1, requested > 1
+    if coordinator._disk_free(coord.part.home) < coord.limits.disk:
+        return 1, True
+    free = guard.memory()
+    by_mem = int((free - coord.limits.reserve) // max(1, coord.limits.worker))
+    chosen = max(1, min(cap, by_mem))
+    return chosen, chosen < requested
+
+
+def import_shard(part, select, *, engine, profile, result_dir, seal, verify_replay=True,
                  limits=None, launch=None, say=None):
-    """Authoritative coordinator: verify raw recordings from a result pack and merge in frozen order."""
+    """Authoritative coordinator: mandatorily verify raw recordings by independent replay and merge in frozen order."""
+    require(verify_replay is True,
+            'authoritative independent replay verification is mandatory and cannot be disabled')
     _require_formal_part(part)
     result_dir = Path(result_dir).resolve()
     _plain(result_dir, stat.S_ISDIR)
@@ -1456,6 +1775,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
     coord = _make_coord(part, select, engine, profile, limits, launch, say)
     _authoritative_prologue(coord, part)
     tmp_dir = None
+    before_sig = None
     try:
         protocol_mod, archive, digest = part.source.protocol, part.source.archive, part.source.digest
         live_reg = _registration_binding(part)
@@ -1479,14 +1799,19 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         by_prefix = {_expected_item_prefix(t): t for t in task_body['tasks']}
 
         # 3. Verify result metadata binds to authoritative shard record.
+        res_prod, task_prod = result_body['producer'], task_body['producer']
         require(result_body['task_seal'] == record['task_seal']
                 and result_body['study_folder'] == task_body['study_folder']
                 and result_body['binding'] == task_body['binding']
                 and result_body['registration'] == task_body['registration']
                 and result_body['engine'] == task_body['engine']
                 and result_body['profile'] == task_body['profile']
-                and result_body['producer']['code'] == task_body['producer']['code']
-                and result_body['producer']['loop'] == task_body['producer']['loop'],
+                and res_prod.get('role') == task_prod['role']
+                and res_prod.get('proof_contract') == task_prod['proof_contract']
+                and res_prod.get('code') == task_prod['code']
+                and res_prod.get('loop') == task_prod['loop']
+                and res_prod.get('siege') == task_prod['siege']
+                and (task_prod['role'] != 'earlier' or res_prod.get('revision') == task_prod['revision']),
                 'result pack metadata does not match authoritative shard record')
 
         # 4. Check lease state: revoked / idempotent duplicate / crash-recovery / open.
@@ -1507,8 +1832,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 result_seal=actual_seal,
                 published=[],
                 published_proofs=[],
+                published_parent_proofs=[],
                 waiting=record.get('waiting', []),
                 closed_splits=[],
+                verified_replay=record.get('verified_replay'),
                 progress=part.progress(),
             )
 
@@ -1533,16 +1860,13 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
 
         # Verify no overlap against live study state or active attempts (except our own crash recovery).
         active_attempts = _active_attempt_positions(coord.desk)
-        already_installed_in_recovery = set()
         for t in task_body['tasks']:
             pos = t['ordinal']
             cur_state = part.state(pos)
             if cur_state == 'played':
                 require(recovering_staging, f'position {pos} is already played; overlapping data refused')
-                already_installed_in_recovery.add(pos)
             elif cur_state == 'failed' and not t['retry']:
                 require(recovering_staging, f'position {pos} is already failed and shard is not a retry')
-                already_installed_in_recovery.add(pos)
             if pos in active_attempts:
                 require(recovering_staging and active_attempts[pos] == t['attempt'],
                         f'position {pos} already has an active/staged attempt {active_attempts[pos]}')
@@ -1554,12 +1878,13 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         _verify_tar(result_dir/RESULT_TAR, result_body['tar'],
                     allowed_fn=_result_member_allowed(by_prefix), extract_to=extracted)
 
-        verified_items = []
+        # Phase 1a: Prepare isolated verification stages and perform structural/identity checks.
+        prepared_items = []
+        to_verify = []
         for item, t in zip(result_body['items'], task_body['tasks']):
             pos = t['ordinal']
             sp = t['split']
             job = part.jobs[pos - 1]
-            job_key = t['job']
             prefix = _expected_item_prefix(t)
             item_dir = extracted/prefix
             require(item_dir.is_dir(), f'missing extracted item folder for position {pos}')
@@ -1608,74 +1933,196 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 archive.write(sched_stage, part.schedule(sp))
             game_files = {rel: ledger.describe(item_stage/rel) for rel in sorted(game_rels)}
 
-            # Real authoritative fork-replay proof verification (NEVER trusting remote proof files!).
-            fork_rel = part.proof_path(pos, FORKS).as_posix()
-            proof_stage = None
-            fork_attempt_name = None
-            fork_files = None
-            if t['require_fork_replay'] and row['state'] == 'played':
-                require(proof_rels == [fork_rel],
-                        f'missing or unexpected fork proof for position {pos}: {proof_rels}')
-                gfolder = item_stage/part.folder(pos)
-                summary = archive.read(gfolder/'summary.json.gz')
-                ev_doc = archive.read(gfolder/'evidence.json.gz', summary['evidence'])
-                found_proof = part.source.proof.prove(
-                    item_stage/'reference'/sp, part.pool(), summary,
-                    branches=True, options=part.options(sp))
-                wanted_proof = part.source.proofs.expected(
-                    part.frozen, part.order, job, summary, FORKS, ev_doc)
-                other = sorted(k for k in found_proof
-                               if k not in wanted_proof or digest(found_proof[k]) != digest(wanted_proof[k]))
-                require(not other, f'authoritative fork replay disagrees with recording at pos {pos}: {", ".join(other)}')
-                remote_proof = archive.read(item_dir/fork_rel)
-                diff = part.source.proofs.differs(remote_proof, wanted_proof, whole=True)
-                require(not diff, f'remote fork proof disagrees with authoritative proof at pos {pos}: {", ".join(diff)}')
-
-                pending_forks = record.get('pending_fork_attempts') or {}
-                fork_attempt_name = (pending_forks.get(str(pos)) if recovering_staging else None) or _next_fork_attempt_name(
-                    coord.desk, pos, job_key)
-                proof_stage = tmp_dir/'proof_stages'/fork_attempt_name/'study'
-                archive.write(proof_stage/fork_rel, wanted_proof)
-                if (part.home/fork_rel).exists():
-                    coord._same(proof_stage/fork_rel, part.home/fork_rel)
-                fork_files = {fork_rel: ledger.describe(proof_stage/fork_rel)}
-            else:
-                require(not proof_rels,
-                        f'unexpected proof files in result pack for position {pos}: {proof_rels}')
-                if verify_replay and row['state'] == 'played':
-                    gfolder = item_stage/part.folder(pos)
-                    summary = archive.read(gfolder/'summary.json.gz')
-                    ev_doc = archive.read(gfolder/'evidence.json.gz', summary['evidence'])
-                    found_parent = part.source.proof.prove(
-                        item_stage/'reference'/sp, part.pool(), summary,
-                        branches=False, options=part.options(sp))
-                    wanted_parent = part.source.proofs.expected(
-                        part.frozen, part.order, job, summary, source.PARENT, ev_doc)
-                    other = sorted(k for k in found_parent
-                                   if k not in wanted_parent or digest(found_parent[k]) != digest(wanted_parent[k]))
-                    require(not other, f'authoritative parent replay disagrees at pos {pos}: {", ".join(other)}')
-
-            verified_items.append(dict(
+            entry = dict(
                 task=t,
                 row=row,
                 item_stage=item_stage,
                 game_files=game_files,
+                replay_branches=False,
+                proof_role=None,
+                wanted_proof=None,
+                wanted_proof_digest=None,
+                remote_proof_path=None,
+                proof_stage=None,
+                proof_attempt_name=None,
+                proof_rel=None,
+                proof_files=None,
+            )
+
+            fork_rel = part.proof_path(pos, FORKS).as_posix()
+            if row['state'] == 'played':
+                if t['require_fork_replay']:
+                    require(proof_rels == [fork_rel],
+                            f'missing or unexpected fork proof for position {pos}: {proof_rels}')
+                    entry['remote_proof_path'] = item_dir/fork_rel
+                else:
+                    require(not proof_rels,
+                            f'unexpected proof files in result pack for position {pos}: {proof_rels}')
+                gfolder = item_stage/part.folder(pos)
+                summary_doc = archive.read(gfolder/'summary.json.gz')
+                require(isinstance(summary_doc, dict) and set(summary_doc) == SUMMARY_KEYS,
+                        f'unexpected summary fields at pos {pos}')
+                ev_doc = archive.read(gfolder/'evidence.json.gz', summary_doc['evidence'])
+                require(isinstance(ev_doc, dict) and set(ev_doc) == EVIDENCE_KEYS,
+                        f'unexpected evidence fields at pos {pos}')
+                stored_rec = archive.read(gfolder/'recording.json.gz', summary_doc['recording'])
+                replay_branches = _needs_fork_replay(
+                    t['require_fork_replay'], summary_doc, ev_doc, stored_rec, part.options(sp))
+                proof_role = FORKS if replay_branches else PARENT
+                wanted_proof = expected_proof(
+                    part.source, part.frozen, part.order, job, summary_doc, proof_role, ev_doc)
+                if t['require_fork_replay']:
+                    remote_proof = archive.read(entry['remote_proof_path'])
+                    diff = proof_differs(part.source, remote_proof, wanted_proof, whole=True)
+                    require(not diff,
+                            f'remote fork proof disagrees with authoritative proof at pos {pos}: {", ".join(diff)}')
+                entry.update(
+                    replay_branches=replay_branches,
+                    proof_role=proof_role,
+                    wanted_proof=wanted_proof,
+                    wanted_proof_digest=digest(wanted_proof),
+                )
+                to_verify.append(entry)
+            else:
+                require(not proof_rels,
+                        f'unexpected proof files in result pack for position {pos}: {proof_rels}')
+            prepared_items.append(entry)
+
+        # Phase 1b: MANDATORY independent authoritative replay of EVERY played game (parent + all Q forks).
+        # Never trusts remote seal, summary, labels, Q forks, payments, or remote proof files.
+        t_verify = time.monotonic()
+        verify_workers, verify_degraded = _verify_worker_count(coord, len(to_verify))
+        verify_proc_s = 0.0
+        if to_verify:
+            before_sig = {s: signal.signal(s, coord._signal) for s in (signal.SIGINT, signal.SIGTERM)}
+            if verify_workers == 1:
+                r0 = resource.getrusage(resource.RUSAGE_SELF)
+                for entry in to_verify:
+                    require(not coord.signals, 'stopped by a signal during authoritative replay verification')
+                    t = entry['task']
+                    pos = t['ordinal']
+                    checked = verify_staged_game(
+                        part, pos, entry['item_stage'], entry['game_files'],
+                        require_fork_replay=t['require_fork_replay'],
+                        remote_proof_path=entry['remote_proof_path'],
+                    )
+                    require(checked['state'] == 'played'
+                            and checked['replay_branches'] == entry['replay_branches']
+                            and checked['proof_role'] == entry['proof_role']
+                            and checked['proof_digest'] == entry['wanted_proof_digest'],
+                            f'authoritative replay verification mismatch at pos {pos}')
+                r1 = resource.getrusage(resource.RUSAGE_SELF)
+                verify_proc_s = round((r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime), 3)
+            else:
+                buckets = [[] for _ in range(verify_workers)]
+                for idx, entry in enumerate(to_verify):
+                    buckets[idx % verify_workers].append(entry)
+                helper_tasks = [
+                    dict(coord.task, kind=worker.SHARD_VERIFY,
+                         positions=[e['task']['ordinal'] for e in batch],
+                         items=[dict(
+                             position=e['task']['ordinal'],
+                             item_stage=str(e['item_stage']),
+                             game_files=e['game_files'],
+                             require_fork_replay=e['task']['require_fork_replay'],
+                             remote_proof_path=str(e['remote_proof_path']) if e['remote_proof_path'] else None,
+                         ) for e in batch])
+                    for batch in buckets if batch
+                ]
+                proc_before = coord.processor
+                done = coord._run_helpers(worker.SHARD_VERIFY, helper_tasks)
+                verify_proc_s = round(coord.processor - proc_before, 3)
+                folders_to_clean = [h_folder for h_folder, _, _ in done]
+                try:
+                    by_pos = {}
+                    for _, payload, expected_batch in done:
+                        seen_batch = []
+                        for h_item in payload['items']:
+                            require(isinstance(h_item, dict) and type(h_item.get('position')) is int,
+                                    'shard-verify helper returned malformed item')
+                            p_num = h_item['position']
+                            require(p_num in expected_batch and p_num not in by_pos,
+                                    f'shard-verify helper returned unexpected position {p_num}')
+                            by_pos[p_num] = h_item
+                            seen_batch.append(p_num)
+                        require(set(seen_batch) == set(expected_batch),
+                                'shard-verify helper omitted assigned positions')
+                    for entry in to_verify:
+                        pos = entry['task']['ordinal']
+                        h_item = by_pos.get(pos)
+                        if h_item is None or h_item.get('ok') is not True:
+                            err = h_item.get('error', 'missing verification result') if h_item else 'missing verification result'
+                            raise ValueError(f'authoritative replay failed at pos {pos}: {err}')
+                        cur_files = {rel: ledger.describe(entry['item_stage']/rel)
+                                     for rel in sorted(entry['game_files'])}
+                        require(cur_files == entry['game_files'] == h_item.get('files'),
+                                f'staged files changed during authoritative verification at pos {pos}')
+                        require(h_item.get('state') == 'played'
+                                and h_item.get('replay_branches') == entry['replay_branches']
+                                and h_item.get('proof_role') == entry['proof_role']
+                                and h_item.get('proof_digest') == entry['wanted_proof_digest'],
+                                f'shard-verify helper result disagrees with coordinator at pos {pos}')
+                finally:
+                    for hf in folders_to_clean:
+                        shutil.rmtree(hf, ignore_errors=True)
+        verify_wall_s = round(time.monotonic() - t_verify, 3)
+
+        # Stage authoritative proof files (written ONLY by the coordinator after replay passed!).
+        pending_proofs_prev = record.get('pending_proof_attempts') or {}
+        pending_forks_prev = record.get('pending_fork_attempts') or {}
+        for entry in prepared_items:
+            if entry['proof_role'] is None:
+                continue
+            t = entry['task']
+            pos = t['ordinal']
+            job_key = t['job']
+            role = entry['proof_role']
+            proof_rel = part.proof_path(pos, role).as_posix()
+            prev = pending_proofs_prev.get(str(pos)) if recovering_staging else None
+            if isinstance(prev, dict) and prev.get('role') == role and prev.get('attempt'):
+                proof_attempt_name = prev['attempt']
+            elif recovering_staging and role == FORKS and pending_forks_prev.get(str(pos)):
+                proof_attempt_name = pending_forks_prev[str(pos)]
+            else:
+                proof_attempt_name = _next_proof_attempt_name(coord.desk, role, pos, job_key)
+            proof_stage = tmp_dir/'proof_stages'/proof_attempt_name/'study'
+            archive.write(proof_stage/proof_rel, entry['wanted_proof'])
+            if (part.home/proof_rel).exists():
+                coord._same(proof_stage/proof_rel, part.home/proof_rel)
+            entry.update(
                 proof_stage=proof_stage,
-                fork_attempt_name=fork_attempt_name,
-                fork_rel=fork_rel if proof_stage is not None else None,
-                fork_files=fork_files,
-            ))
+                proof_attempt_name=proof_attempt_name,
+                proof_rel=proof_rel,
+                proof_files={proof_rel: ledger.describe(proof_stage/proof_rel)},
+            )
+
+        verified_replay = dict(
+            mandatory=True,
+            parent_only=sorted(e['task']['ordinal'] for e in to_verify if not e['replay_branches']),
+            with_forks=sorted(e['task']['ordinal'] for e in to_verify if e['replay_branches']),
+            failed_records=sorted(e['task']['ordinal'] for e in prepared_items if e['row']['state'] == 'failed'),
+            requested_workers=coord.limits.workers,
+            observed_workers=verify_workers if to_verify else 0,
+            degraded=verify_degraded if to_verify else False,
+            seconds=verify_wall_s,
+            processor_seconds=verify_proc_s,
+        )
 
         # Final re-check of authoritative claim & existing files right before ANY commit!
         part.claim()
         coord._unmoved()
 
         # 6. PHASE 2: Atomic staging commit + per-split ordered publication + partition closure.
+        pending_proof_attempts = {
+            str(vi['task']['ordinal']): dict(role=vi['proof_role'], attempt=vi['proof_attempt_name'])
+            for vi in prepared_items if vi['proof_attempt_name'] is not None
+        }
         pending_fork_attempts = {
-            str(vi['task']['ordinal']): vi['fork_attempt_name']
-            for vi in verified_items if vi['fork_attempt_name'] is not None
+            str(vi['task']['ordinal']): vi['proof_attempt_name']
+            for vi in prepared_items if vi['proof_attempt_name'] is not None and vi['proof_role'] == FORKS
         }
         staging_record = dict(record, state='staging', pending_result_seal=actual_seal,
+                              pending_proof_attempts=pending_proof_attempts,
                               pending_fork_attempts=pending_fork_attempts)
         _save_record(coord.desk, protocol_mod, staging_record)
 
@@ -1685,7 +2132,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         newly_verified_rows = {}
         newly_retry_positions = []
         accepted_files = {}
-        for vi in verified_items:
+        for vi in prepared_items:
             t = vi['task']
             pos = t['ordinal']
             job_key = t['job']
@@ -1710,29 +2157,34 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 newly_retry_positions.append(pos)
 
             acc_entry = dict(attempt=ga.folder.name, files=vi['game_files'],
+                             proof_role=None, proof_attempt=None, proof_file=None, proof_desc=None,
                              fork_attempt=None, fork_file=None, fork_desc=None)
             if vi['proof_stage'] is not None:
-                fork_task = dict(
-                    kind=FORKS,
+                p_role = vi['proof_role']
+                proof_task = dict(
+                    kind=p_role,
                     position=pos,
                     job=job_key,
                     binding=part.binding(),
                     shard_id=shard_id,
                     source='shard-import',
-                    claim=str(coord.desk.claim(FORKS, job_key)),
+                    claim=str(coord.desk.claim(p_role, job_key)),
                 )
-                fa = _materialize_attempt(
-                    coord.desk, vi['fork_attempt_name'], fork_task, vi['proof_stage'], vi['fork_files'],
+                pa = _materialize_attempt(
+                    coord.desk, vi['proof_attempt_name'], proof_task, vi['proof_stage'], vi['proof_files'],
                     allow_existing=recovering_staging)
-                if fa.folder.name not in prior_seen:
-                    coord.desk.add('staged', kind=FORKS, position=pos, attempt=fa.folder.name,
-                                   files=fa.files, shard_id=shard_id)
-                acc_entry.update(fork_attempt=fa.folder.name, fork_file=vi['fork_rel'],
-                                 fork_desc=vi['fork_files'][vi['fork_rel']])
+                if pa.folder.name not in prior_seen:
+                    coord.desk.add('staged', kind=p_role, position=pos, attempt=pa.folder.name,
+                                   files=pa.files, shard_id=shard_id)
+                p_desc = vi['proof_files'][vi['proof_rel']]
+                acc_entry.update(proof_role=p_role, proof_attempt=pa.folder.name,
+                                 proof_file=vi['proof_rel'], proof_desc=p_desc)
+                if p_role == FORKS:
+                    acc_entry.update(fork_attempt=pa.folder.name, fork_file=vi['proof_rel'], fork_desc=p_desc)
             accepted_files[str(pos)] = acc_entry
 
         touched_splits = {t['split'] for t in task_body['tasks']}
-        published_games, published_proofs, waiting_games, closed_splits = _drain_ordered_publication(
+        published_games, published_proofs, published_parent_proofs, waiting_games, closed_splits = _drain_ordered_publication(
             coord, part, touched_splits,
             newly_verified_rows=newly_verified_rows,
             newly_retry_positions=newly_retry_positions,
@@ -1742,18 +2194,23 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             staging_record,
             state='imported',
             pending_result_seal=None,
+            pending_proof_attempts=None,
             pending_fork_attempts=None,
             result_seal=actual_seal,
             imported_at=_iso(_utc_now()),
             published=published_games,
+            published_proofs=published_proofs,
+            published_parent_proofs=published_parent_proofs,
             waiting=waiting_games,
+            verified_replay=verified_replay,
             accepted_files=accepted_files,
         )
         _save_record(coord.desk, protocol_mod, final_record)
         coord.desk.add('shard_imported', shard_id=shard_id, task_seal=record['task_seal'],
                        result_seal=actual_seal, published=published_games,
-                       published_proofs=published_proofs, waiting=waiting_games,
-                       closed_splits=closed_splits)
+                       published_proofs=published_proofs, published_parent_proofs=published_parent_proofs,
+                       waiting=waiting_games, closed_splits=closed_splits,
+                       verified_replay=verified_replay)
         return dict(
             status='imported',
             duplicate=False,
@@ -1763,8 +2220,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             result_seal=actual_seal,
             published=published_games,
             published_proofs=published_proofs,
+            published_parent_proofs=published_parent_proofs,
             waiting=waiting_games,
             closed_splits=closed_splits,
+            verified_replay=verified_replay,
             progress=part.progress(),
         )
     except BaseException as e:
@@ -1775,6 +2234,9 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 pass
         raise
     finally:
+        if before_sig is not None:
+            for s, old in before_sig.items():
+                signal.signal(s, old)
         if tmp_dir is not None:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         coord.desk.close()
@@ -1859,13 +2321,19 @@ def summary(part):
             imported_at=rec.get('imported_at'),
             released_at=rec.get('released_at'),
             release_reason=rec.get('release_reason'),
+            producer_role=body['producer'].get('role'),
+            proof_contract=body['producer'].get('proof_contract'),
+            registration_gate=body['registration'].get('gate'),
             task_seal=rec['task_seal'],
             result_seal=rec.get('result_seal'),
             positions=pos_list,
             splits=dict(Counter(t['split'] for t in body['tasks'])),
             require_fork_replay=[t['ordinal'] for t in body['tasks'] if t['require_fork_replay']],
             published=rec.get('published', []),
+            published_proofs=rec.get('published_proofs', []),
+            published_parent_proofs=rec.get('published_parent_proofs', []),
             waiting=live_waiting,
+            verified_replay=rec.get('verified_replay'),
         ))
     return dict(
         counts=dict(counts),

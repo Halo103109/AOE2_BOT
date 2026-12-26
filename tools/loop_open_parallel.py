@@ -8,7 +8,7 @@
     python -B tools/loop_open_parallel.py bench   --plan PILOT --engine DIR --profile DIR --output NEW_DIR
     python -B tools/loop_open_parallel.py shard-export  --part formal --engine DIR --profile DIR --data-root DIR --output NEW_DIR [--split S] [--upto N] [--count N] [--skip N] [--positions P ...] [--retry-failed] [--fork-replay auto|all|none] [--ttl-hours H]
     python -B tools/loop_open_parallel.py shard-run     --shard TASK_DIR --seal SHA256 --engine DIR --profile DIR --work-dir DIR --output NEW_DIR [--workers 2] [--max-games N] [--max-minutes M]
-    python -B tools/loop_open_parallel.py shard-import  --part formal --engine DIR --profile DIR --data-root DIR --result RESULT_DIR --seal SHA256 [--verify-replay]
+    python -B tools/loop_open_parallel.py shard-import  --part formal --engine DIR --profile DIR --data-root DIR --result RESULT_DIR --seal SHA256 [--workers N] [--verify-replay]
     python -B tools/loop_open_parallel.py shard-release --part formal --engine DIR --profile DIR --data-root DIR (--shard ID | --expired) [--reason TEXT]
     python -B tools/loop_open_parallel.py shard-status  --part formal --data-root DIR
 
@@ -122,7 +122,7 @@ def arguments(argv):
             sub.add_argument('--result', type=Path, required=True, help='sealed result pack folder')
             sub.add_argument('--seal', required=True, help='SHA-256 seal printed by shard-run')
             sub.add_argument('--verify-replay', action='store_true',
-                             help='also run authoritative parent replay on tasks without fork replay')
+                             help='authoritative replay (parent + all recorded Q forks) is now mandatory by default; kept as a compatibility no-op')
         if name == 'shard-release':
             target = sub.add_mutually_exclusive_group(required=True)
             target.add_argument('--shard', dest='shard_id', help='open shard_id to revoke and release')
@@ -182,7 +182,7 @@ def main(argv=None, *, launch=None):
     if args.stage == 'shard-import':
         done = code.shard.import_shard(
             part, select, engine=args.engine, profile=args.profile, result_dir=args.result,
-            seal=args.seal, verify_replay=args.verify_replay, limits=limits, launch=launch, say=progress)
+            seal=args.seal, verify_replay=True, limits=limits, launch=launch, say=progress)
         emit(done)
         return 0
     if args.stage == 'shard-release':

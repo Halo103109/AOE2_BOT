@@ -34,7 +34,9 @@ def decree(world, producer):
         producer.sheets.FOLDER = Path(world['sheets'])
     engines.checkout = lambda *_: None
 
-    if world.get('real_short_end'):
+    if world.get('real_sim'):
+        pass
+    elif world.get('real_short_end'):
         orig_step = Session.step
         cutoff_s = float(world['real_short_end'])
 

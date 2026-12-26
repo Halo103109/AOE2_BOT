@@ -304,51 +304,53 @@ class ShardContinuationAfter20Tests(ShardCase):
         self.assertEqual(self.snapshot_files(self.formal_home('auth')), snap_20)
 
         # Now 21..22 arrives -> real authoritative full-fork replay + frozen-order publish 21..24 + train closure!
-        imp_t1 = self.shard_import('auth', 'results/rt1', res_t1['result_seal'])
+        imp_t1 = self.shard_import('auth', 'results/rt1', res_t1['result_seal'], '--workers', '2')
         self.assertEqual((imp_t1['published'], imp_t1['published_proofs'], imp_t1['waiting'], imp_t1['closed_splits']),
-                         ([21, 22, 23, 24], [21, 22], [], ['train']))
+                         ([21, 22, 23, 24], [21, 22, 23, 24], [], ['train']))
+        self.assertEqual(imp_t1['verified_replay']['with_forks'], [21, 22])
 
         # Out-of-order import in dev (27..28 before 25..26) -> frozen-order publish 25..28 + dev closure!
         imp_d2 = self.shard_import('auth', 'results/rd2', res_d2['result_seal'])
         self.assertEqual((imp_d2['published'], imp_d2['waiting'], imp_d2['closed_splits']), ([], [27, 28], []))
         imp_d1 = self.shard_import('auth', 'results/rd1', res_d1['result_seal'])
         self.assertEqual((imp_d1['published'], imp_d1['published_proofs'], imp_d1['waiting'], imp_d1['closed_splits']),
-                         ([25, 26, 27, 28], [25, 26], [], ['dev']))
+                         ([25, 26, 27, 28], [25, 26, 27, 28], [], ['dev']))
 
-        # Calibration import -> closes calibration!
-        imp_c1 = self.shard_import('auth', 'results/rc1', res_c1['result_seal'])
-        self.assertEqual((imp_c1['published'], imp_c1['published_proofs'], imp_c1['waiting'], imp_c1['closed_splits']),
-                         ([29, 30, 31, 32], [], [], ['calibration']))
+        # Calibration import -> authoritative parent replay + parent proofs + closes calibration!
+        imp_c1 = self.shard_import('auth', 'results/rc1', res_c1['result_seal'], '--workers', '2')
+        self.assertEqual((imp_c1['published'], imp_c1['published_proofs'], imp_c1['published_parent_proofs'],
+                          imp_c1['waiting'], imp_c1['closed_splits']),
+                         ([29, 30, 31, 32], [], [29, 30, 31, 32], [], ['calibration']))
+        self.assertEqual(imp_c1['verified_replay']['parent_only'], [29, 30, 31, 32])
 
         # Verify ALL pre-existing files of games 1..20 stayed byte/mtime/inode identical (never touched!).
         after_auth = self.snapshot_files(self.formal_home('auth'))
         self.assertEqual({k: after_auth[k] for k in snap_20}, snap_20)
 
-        # Prove pre-existing games 1..20 with branches on auth; verify 21..22 & 25..26 need ZERO rework!
+        # Prove pre-existing games 1..20 with branches on auth; verify 21..32 need ZERO replay rework!
         self.run_cli('original', 'replay', *orig_common, '--data-root', str(self.root/'auth'),
                      '--split', 'train', '--upto', '20', '--branches')
-        rep_t_check = self.run_cli('parallel', 'replay', *self.auth_args('auth'),
-                                   '--split', 'train', '--upto', '22', '--branches')
-        rep_d_check = self.run_cli('parallel', 'replay', *self.auth_args('auth'),
-                                   '--split', 'dev', '--upto', '2', '--branches')
-        self.assertEqual((rep_t_check['started'], rep_d_check['started']), (0, 0))
+        rep_t_check = self.run_cli('parallel', 'replay', *self.auth_args('auth'), '--split', 'train', '--branches')
+        rep_d_check = self.run_cli('parallel', 'replay', *self.auth_args('auth'), '--split', 'dev', '--branches')
+        rep_c_check = self.run_cli('parallel', 'replay', *self.auth_args('auth'), '--split', 'calibration')
+        self.assertEqual((rep_t_check['started'], rep_d_check['started'], rep_c_check['started']), (0, 0, 0))
 
         # Complete single-machine original command baseline on `single` from the exact same 20-game state.
         self.run_cli('original', 'collect', *orig_common, '--data-root', str(self.root/'single'))
         self.run_cli('original', 'replay', *orig_common, '--data-root', str(self.root/'single'),
-                     '--split', 'train', '--upto', '22', '--branches')
+                     '--split', 'train', '--branches')
         self.run_cli('original', 'replay', *orig_common, '--data-root', str(self.root/'single'),
-                     '--split', 'dev', '--upto', '2', '--branches')
+                     '--split', 'dev', '--branches')
+        self.run_cli('original', 'replay', *orig_common, '--data-root', str(self.root/'single'),
+                     '--split', 'calibration')
 
         # Byte-for-byte comparison of the ENTIRE formal study directory!
         cmp_res = code.report.compare(archive, self.formal_home('auth'), self.formal_home('single'))
         self.assertTrue(cmp_res['identical'], cmp_res)
-        self.assertEqual((cmp_res['games'], cmp_res['proofs']), (32, 24))   # 22 train + 2 dev fork proofs
+        self.assertEqual((cmp_res['games'], cmp_res['proofs']), (32, 32))   # 24 train + 4 dev fork proofs + 4 cal parent proofs
         self.assertGreater(cmp_res['forks'], 0)                             # real Q forks verified!
 
-        # Prove all parents and compare formal quality / admission verdicts identically!
-        self.run_cli('original', 'replay', *orig_common, '--data-root', str(self.root/'auth'))
-        self.run_cli('original', 'replay', *orig_common, '--data-root', str(self.root/'single'))
+        # Formal quality / admission verdicts match identically WITHOUT any second replay pass on games 21..32!
         q_auth = self.run_cli('original', 'quality', '--sheet', str(self.path),
                               '--data-root', str(self.root/'auth'), code=3)
         q_single = self.run_cli('original', 'quality', '--sheet', str(self.path),
@@ -401,13 +403,189 @@ class ShardEarlierProducerTests(ShardCase):
         res = self.shard_run('packs/s1', exp['task_seal'], 'remote/w1', 'results/r1', '--workers', '2')
         imp = self.shard_import('auth', 'results/r1', res['result_seal'])
         self.assertEqual((imp['published'], imp['published_proofs'], imp['closed_splits']),
-                         ([1, 2, 3, 4], [1, 2], ['train']))
+                         ([1, 2, 3, 4], [1, 2, 3, 4], ['train']))
 
         common_s = ['--part', 'formal', '--sheet', str(self.path), '--data-root', str(self.root/'single'),
                     '--engine', self.engine, '--profile', str(self.profile)]
         self.run_cli('original', 'collect', *common_s, '--split', 'train')
-        self.run_cli('original', 'replay', *common_s, '--split', 'train', '--upto', '2', '--branches')
+        self.run_cli('original', 'replay', *common_s, '--split', 'train', '--branches')
         self.assertTrue(code.report.compare(archive, self.formal_home('auth'), self.formal_home('single'))['identical'])
+        # Clean 52e5426e checkout stayed completely untouched.
+        self.assertEqual(subprocess.run(['git', '-C', str(old), 'status', '--porcelain', '--ignored'],
+                                        env=env, capture_output=True).stdout, b'')
+
+    def test_earlier_producer_52e5426e_formal_study_sharded_continuation_and_impersonation_refusal(self):
+        """Genuine 52e5426e frozen & registered formal study continues via sharding; rejects new producer impersonation."""
+        old = self.root/'old-52e5426e-formal'
+        env = dict(self.env, GIT_CONFIG_GLOBAL=os.devnull)
+        made = subprocess.run(['git', 'clone', '-q', '-s', '-n', str(ROOT), str(old)], env=env, capture_output=True)
+        if made.returncode or subprocess.run(['git', '-C', str(old), 'cat-file', '-e', EARLIER],
+                                             env=env, capture_output=True).returncode:
+            self.skipTest('earlier revision 52e5426e is not in this clone')
+        for step in (['sparse-checkout', 'set', 'training', 'tools', 'experiments'],
+                     ['checkout', '-q', '--detach', EARLIER]):
+            subprocess.run(['git', '-C', str(old), *step], env=env, check=True, capture_output=True)
+
+        # Freeze & register diagnostic cell AND formal study with 52e5426e itself, and pre-record games 1..2 + proofs.
+        old_world = self.world(producer=str(old))
+        common_a = ['--sheet', str(self.path), '--data-root', str(self.root/'auth'),
+                    '--engine', self.engine, '--profile', str(self.profile)]
+        self.run_cli('original', 'freeze', *common_a, world=old_world)
+        self.run_cli('original', 'collect', '--part', self.cell, *common_a, world=old_world)
+        self.run_cli('original', 'replay', '--part', self.cell, *common_a, '--branches', world=old_world)
+        self.run_cli('original', 'freeze', '--part', 'formal', *common_a, world=old_world)
+        self.run_cli('original', 'collect', '--part', 'formal', *common_a, '--upto', '2', world=old_world)
+        self.run_cli('original', 'replay', '--part', 'formal', *common_a, '--upto', '2', '--branches', world=old_world)
+
+        home = self.formal_home('auth')
+        reg_doc = archive.read(home/'open/registration.json.gz')
+        self.assertEqual(reg_doc['schema'], 'ab.loop.open-registration.v1')
+        self.assertFalse((home/'open/selection.json.gz').exists())
+
+        shutil.copytree(self.root/'auth', self.root/'single')
+        snap_before = self.snapshot_files(home)
+        diag_home = next((self.root/'auth'/'training/rl-loop').glob(self.cell+'-*'))
+        diag_snap = self.snapshot_files(diag_home)
+
+        # Negative 1: Current producer MUST NOT hijack or impersonate the 52e5426e formal study!
+        self.shard_export('auth', 'packs/bad_new_on_old', '--split', 'train', code=1)
+
+        # Negative 2: 52e5426e producer MUST NOT export a current-frozen formal study!
+        self.clone_frozen('curr_auth')
+        self.producer = str(old)
+        self.shard_export('curr_auth', 'packs/bad_old_on_new', '--split', 'train', world=old_world, code=1)
+
+        # Negative 3: Incomplete source (missing v1 registration or sealed schedule) refused cleanly (tested on clone so auth inodes stay untouched)!
+        shutil.copytree(self.root/'auth', self.root/'auth_incomplete')
+        inc_home = self.formal_home('auth_incomplete')
+        reg_p, sealed_p = inc_home/'open/registration.json.gz', inc_home/'open/sealed-schedule.json'
+        reg_raw, sealed_raw = reg_p.read_bytes(), sealed_p.read_bytes()
+        reg_p.unlink()
+        self.shard_export('auth_incomplete', 'packs/bad_no_reg', '--split', 'train', world=old_world, code=1)
+        reg_p.write_bytes(reg_raw)
+        sealed_p.unlink()
+        self.shard_export('auth_incomplete', 'packs/bad_no_sealed', '--split', 'train', world=old_world, code=1)
+        sealed_p.write_bytes(sealed_raw)
+        inc_diag = next((self.root/'auth_incomplete'/'training/rl-loop').glob(self.cell+'-*'))
+        shutil.rmtree(inc_diag)
+        self.shard_export('auth_incomplete', 'packs/bad_no_diag', '--split', 'train', world=old_world, code=1)
+
+        # Positive: Export remaining formal train/dev/calibration with genuine 52e5426e producer!
+        exp_t = self.shard_export('auth', 'packs/old_t', '--split', 'train', '--positions', '4', '3', world=old_world)
+        self.assertEqual((exp_t['positions'], exp_t['producer_role'], exp_t['proof_contract'], exp_t['registration_gate']),
+                         ([3, 4], 'earlier', shard.LEGACY_PROOF_CONTRACT, 'none-legacy-v1'))
+        self.assertEqual(exp_t['binding']['code']['loop'], code.source.EARLIER[EARLIER])
+        exp_d = self.shard_export('auth', 'packs/old_d', '--split', 'dev', world=old_world)
+        self.assertEqual(exp_d['require_fork_replay'], [5, 6])
+        # Mandatory fork proof on 52e5426e cannot be relaxed via --fork-replay none!
+        exp_c = self.shard_export('auth', 'packs/old_c', '--split', 'calibration', world=old_world)
+        self.assertEqual(exp_c['require_fork_replay'], [])
+
+        # Negative 4: Remote current producer MUST NOT masquerade as 52e5426e to run a 52e5426e task pack!
+        self.run_cli('parallel', 'shard-run',
+                     '--shard', str(self.root/'packs/old_t'), '--seal', exp_t['task_seal'],
+                     '--engine', self.engine, '--profile', str(self.profile),
+                     '--work-dir', str(self.root/'remote/w_impersonate'),
+                     '--output', str(self.root/'results/r_impersonate'), *FEW,
+                     world=self.world(), code=1)
+        self.assertIn('earlier', self.said)
+
+        # Positive: Run all 3 shards on isolated remote root using clean 52e5426e producer!
+        res_t = self.shard_run('packs/old_t', exp_t['task_seal'], 'remote/wt', 'results/rt',
+                               '--producer', str(old), '--workers', '2', world=old_world)
+        res_d = self.shard_run('packs/old_d', exp_d['task_seal'], 'remote/wd', 'results/rd',
+                               '--producer', str(old), '--workers', '2', world=old_world)
+        res_c = self.shard_run('packs/old_c', exp_c['task_seal'], 'remote/wc', 'results/rc',
+                               '--producer', str(old), '--workers', '2', world=old_world)
+
+        # Negative 5: Forged parent-as-fork proof on 52e5426e MUST be rejected even though 52e5426e lacks proofs.py!
+        forged_p = self.root/'results/old_forged_parent_as_fork'
+        shutil.copytree(self.root/'results/rd', forged_p)
+        def parent_as_fork(extracted, body):
+            it = body['items'][0]
+            pf = extracted/f'items/{it["ordinal"]:04}-{it["job"]}/pilot/replayed-forks/{it["job"]}.json.gz'
+            doc = archive.read(pf)
+            pf.unlink()
+            archive.write(pf, dict(doc, branches=False, forks=0))
+        bad_pf_seal = _repack_result(forged_p, parent_as_fork)
+        self.shard_import('auth', 'results/old_forged_parent_as_fork', bad_pf_seal, world=old_world, code=1)
+        self.assertIn('branches', self.said)
+        self.assertEqual(self.snapshot_files(home), snap_before)
+
+        # Negative 6: Forged summary outcome on 52e5426e calibration pack MUST be rejected by default authoritative replay!
+        forged_cal = self.root/'results/old_forged_cal'
+        shutil.copytree(self.root/'results/rc', forged_cal)
+        def forge_cal_win(extracted, body):
+            it = body['items'][0]
+            gdir = extracted/f'items/{it["ordinal"]:04}-{it["job"]}/reference/{it["split"]}/games/{it["artifact"]}'
+            s_doc = archive.read(gdir/'summary.json.gz')
+            r_doc = archive.read(gdir/'recording.json.gz', s_doc['recording'])
+            seat = s_doc['job']['seat']
+            alt_seat = s_doc['job']['against']
+            new_winner = alt_seat if s_doc['winners'] == [seat] else seat
+            new_target = 'win' if new_winner == seat else 'loss'
+            opp_target = 'loss' if new_target == 'win' else 'win'
+            s_doc['winners'] = [new_winner]
+            s_doc['subject']['target'] = new_target
+            s_doc['opponent']['target'] = opp_target
+            for task_name in ('value', 'clone'):
+                if task_name in r_doc:
+                    rows_t, audit_t = r_doc[task_name][0]
+                    for r in rows_t:
+                        r['target'] = new_target
+                    audit_t['target'] = new_target
+            (gdir/'recording.json.gz').unlink()
+            (gdir/'summary.json.gz').unlink()
+            s_doc['recording'] = archive.write(gdir/'recording.json.gz', r_doc)
+            archive.write(gdir/'summary.json.gz', s_doc)
+        bad_cal_seal = _repack_result(forged_cal, forge_cal_win)
+        self.shard_import('auth', 'results/old_forged_cal', bad_cal_seal, world=old_world, code=1)
+        self.assertIn('the replay ended differently', self.said)
+        self.assertEqual(self.snapshot_files(home), snap_before)
+
+        # Positive: Authoritative import with --workers 2 on 52e5426e closes all 3 splits with native 9-field proofs!
+        imp_t = self.shard_import('auth', 'results/rt', res_t['result_seal'], '--workers', '2', world=old_world)
+        self.assertEqual((imp_t['published'], imp_t['published_proofs'], imp_t['closed_splits']),
+                         ([3, 4], [3, 4], ['train']))
+        self.assertEqual(imp_t['verified_replay']['observed_workers'], 2)
+        imp_d = self.shard_import('auth', 'results/rd', res_d['result_seal'], '--workers', '2', world=old_world)
+        self.assertEqual((imp_d['published'], imp_d['published_proofs'], imp_d['closed_splits']),
+                         ([5, 6, 7, 8], [5, 6, 7, 8], ['dev']))
+        imp_c = self.shard_import('auth', 'results/rc', res_c['result_seal'], '--workers', '2', world=old_world)
+        self.assertEqual((imp_c['published'], imp_c['published_proofs'], imp_c['published_parent_proofs'],
+                          imp_c['closed_splits']),
+                         ([9, 10, 11, 12], [], [9, 10, 11, 12], ['calibration']))
+
+        # No fabricated selection.json.gz, no rewritten pre-existing games/proofs/registration/diagnostic cell!
+        self.assertFalse((home/'open/selection.json.gz').exists())
+        after_home = self.snapshot_files(home)
+        for k, v in snap_before.items():
+            self.assertEqual(after_home[k], v, f'pre-existing file changed: {k}')
+        self.assertEqual(self.snapshot_files(diag_home), diag_snap)
+
+        # Complete single-machine 52e5426e baseline from same 2-game snapshot & verify byte-for-byte + quality parity!
+        common_s = ['--part', 'formal', '--sheet', str(self.path), '--data-root', str(self.root/'single'),
+                    '--engine', self.engine, '--profile', str(self.profile)]
+        self.run_cli('original', 'collect', *common_s, world=old_world)
+        self.run_cli('original', 'replay', *common_s, '--split', 'train', '--branches', world=old_world)
+        self.run_cli('original', 'replay', *common_s, '--split', 'dev', '--branches', world=old_world)
+        self.run_cli('original', 'replay', *common_s, '--split', 'calibration', world=old_world)
+        cmp_res = code.report.compare(archive, home, self.formal_home('single'))
+        self.assertTrue(cmp_res['identical'], cmp_res)
+
+        q_auth = self.run_cli('original', 'quality', '--sheet', str(self.path),
+                              '--data-root', str(self.root/'auth'), world=old_world, code=3)
+        q_single = self.run_cli('original', 'quality', '--sheet', str(self.path),
+                                '--data-root', str(self.root/'single'), world=old_world, code=3)
+        q_auth.pop('home')
+        q_single.pop('home')
+        self.assertEqual(q_auth, q_single)
+        for head in ('clone', 'value', 'q'):
+            for sp in ('train', 'dev', 'calibration'):
+                self.assertNotIn(f'unproved-parents/{sp}', q_auth['admission']['heads'][head]['reasons'])
+        self.assertNotIn('unproved-forks/train', q_auth['admission']['heads']['q']['reasons'])
+        self.assertNotIn('unproved-forks/dev', q_auth['admission']['heads']['q']['reasons'])
+
         # Clean 52e5426e checkout stayed completely untouched.
         self.assertEqual(subprocess.run(['git', '-C', str(old), 'status', '--porcelain', '--ignored'],
                                         env=env, capture_output=True).stdout, b'')
@@ -519,14 +697,14 @@ class ShardRecoveryFailureAndOverlapTests(ShardCase):
         res2 = self.shard_run('packs/f2', exp2['task_seal'], 'remote/w2', 'results/r2', '--workers', '2')
         imp2 = self.shard_import('auth', 'results/r2', res2['result_seal'])
         self.assertEqual((imp2['published'], imp2['published_proofs'], imp2['closed_splits']),
-                         ([1, 3, 4], [1], ['train']))
+                         ([1, 3, 4], [1, 3, 4], ['train']))
 
         # Compare against original single-machine failure + retry-failed!
         common_s = ['--part', 'formal', '--sheet', str(self.path), '--data-root', str(self.root/'single'),
                     '--engine', self.engine, '--profile', str(self.profile)]
         self.run_cli('original', 'collect', *common_s, '--split', 'train', '--upto', '2', world=fail_world)
         self.run_cli('original', 'collect', *common_s, '--split', 'train', '--retry-failed')
-        self.run_cli('original', 'replay', *common_s, '--split', 'train', '--upto', '2', '--branches')
+        self.run_cli('original', 'replay', *common_s, '--split', 'train', '--branches')
         self.assertTrue(code.report.compare(archive, self.formal_home('auth'), self.formal_home('single'))['identical'])
 
     def test_sigkill_mid_import_recovers_cleanly_and_duplicate_import_is_idempotent(self):
@@ -870,6 +1048,346 @@ class ShardSecurityAndForgeryTests(ShardCase):
         self.run_cli('parallel', 'shard-export', '--part', self.cell, '--sheet', str(self.path),
                      '--data-root', str(self.root/'auth'), '--engine', self.engine, '--profile', str(self.profile),
                      '--output', str(self.root/'packs/diag_bad'), *FEW, code=2)
+
+
+@SIM
+class ShardMandatoryReplayAndPositionsTests(ShardCase):
+    """Real unmodified 60s a4d23fc2 timeout forgery, Q-fork/payment forgery without require_fork_replay, and --positions."""
+
+    def test_real_unmodified_60s_timeout_summary_forgery_rejected_by_default_import(self):
+        """Real unmodified a4d23fc2 60s timeout/unresolved parent forged as conquest/win is rejected by default."""
+        base = self.root/'real60'
+        base.mkdir()
+        s = small(1)
+        s['common']['learner']['min_families'] = 1
+        s['matrix']['cells'][0].update(limit_s=60, probes=[30])
+        # Diagnostic cell runs 100% unmodified 60s real_sim games -> naturally ends in timeout/unresolved -> mode='parents'.
+        s['matrix']['rules'] = dict(max_unresolved=1.0, min_outcome_families=0,
+                                    max_undecided=0.0, min_contrast_families=1)
+        s['matrix']['families'].update(train=1, dev=1, calibration=1)
+        s['matrix']['policy']['families_per_update'] = 1
+        s['formal']['families'].update(train=1, dev=1, calibration=1)
+        s['formal']['policy']['families_per_update'] = 1
+        s['formal']['fork_proof_families'] = dict(train=1, dev=1)
+        sheets_dir = base/'sheets'
+        sheets_dir.mkdir()
+        sheet_p = sheets_dir/'open-study-real60.json'
+        sheet_p.write_text(json.dumps(s), encoding='utf8')
+        cell = s['matrix']['cells'][0]['name']
+
+        real_world = base/'world-real60.json'
+        real_world.write_text(json.dumps(dict(sheets=str(sheets_dir), producer=str(ROOT), real_sim=True)))
+        common = ['--sheet', str(sheet_p), '--engine', self.engine, '--profile', str(self.profile)]
+
+        # Freeze, collect, replay diagnostic cell with 100% unmodified AOE2_sim a4d23fc2, then freeze formal.
+        _run_host(real_world, self.env, 'original', 'freeze', *common, '--data-root', str(base/'auth'))
+        _run_host(real_world, self.env, 'original', 'collect', '--part', cell, *common, '--data-root', str(base/'auth'))
+        _run_host(real_world, self.env, 'original', 'replay', '--part', cell, *common,
+                  '--data-root', str(base/'auth'), '--branches')
+        st, _ = _run_host(real_world, self.env, 'original', 'status', '--sheet', str(sheet_p),
+                          '--data-root', str(base/'auth'))
+        self.assertEqual((st['status'], st['mode']), ('selected', 'parents'))
+        _run_host(real_world, self.env, 'original', 'freeze', '--part', 'formal', *common,
+                  '--data-root', str(base/'auth'))
+        shutil.copytree(base/'auth', base/'single')
+
+        auth_cli = ['--part', 'formal', '--sheet', str(sheet_p), '--data-root', str(base/'auth'),
+                    '--engine', self.engine, '--profile', str(self.profile), *FEW]
+        # Explicit --positions 1 export (also verifies Fix #3 with zero KeyError!).
+        exp, _ = _run_host(real_world, self.env, 'parallel', 'shard-export', *auth_cli,
+                           '--positions', '1', '--output', str(base/'packs/p1'))
+        self.assertEqual((exp['positions'], exp['require_fork_replay']), ([1], []))
+
+        # Remote isolated run in 100% unmodified AOE2_sim a4d23fc2 -> real 60s timeout/unresolved!
+        res, _ = _run_host(real_world, self.env, 'parallel', 'shard-run',
+                           '--shard', str(base/'packs/p1'), '--seal', exp['task_seal'],
+                           '--engine', self.engine, '--profile', str(self.profile),
+                           '--work-dir', str(base/'remote/w1'), '--output', str(base/'results/r1'), *FEW)
+        self.assertEqual(res['played'], [1])
+
+        # Copy legitimate pack and forge ONLY summary (timeout->conquest/win) + π/V targets, keeping evidence & checksum intact!
+        forged = base/'results/r1_forged_win'
+        shutil.copytree(base/'results/r1', forged)
+        orig_ev_bytes = []
+
+        def forge_timeout_to_win(extracted, body):
+            it = body['items'][0]
+            gdir = extracted/f'items/{it["ordinal"]:04}-{it["job"]}/reference/{it["split"]}/games/{it["artifact"]}'
+            orig_ev_bytes.append((gdir/'evidence.json.gz').read_bytes())
+            s_doc = archive.read(gdir/'summary.json.gz')
+            self.assertEqual((s_doc['status'], s_doc['ending'], s_doc['subject']['target']),
+                             ('timeout', 'timeout', 'unresolved'))
+            r_doc = archive.read(gdir/'recording.json.gz', s_doc['recording'])
+            seat = s_doc['job']['seat']
+            s_doc['status'] = 'win'
+            s_doc['winners'] = [seat]
+            s_doc['ending'] = 'conquest'
+            s_doc['subject']['target'] = 'win'
+            s_doc['opponent']['target'] = 'loss'
+            for task_name in ('value', 'clone'):
+                if task_name in r_doc:
+                    rows_t, audit_t = r_doc[task_name][0]
+                    for r in rows_t:
+                        r['target'] = 'win'
+                    audit_t['target'] = 'win'
+                    audit_t['ending'] = 'conquest'
+            (gdir/'recording.json.gz').unlink()
+            (gdir/'summary.json.gz').unlink()
+            s_doc['recording'] = archive.write(gdir/'recording.json.gz', r_doc)
+            archive.write(gdir/'summary.json.gz', s_doc)
+            self.assertEqual((gdir/'evidence.json.gz').read_bytes(), orig_ev_bytes[0])
+
+        forged_seal = _repack_result(forged, forge_timeout_to_win)
+
+        fhome = next((base/'auth'/'training/rl-loop').glob(s['formal']['name']+'-*'))
+        fdesk = base/'auth'/'training/rl-loop-parallel'/fhome.name
+        snap_home = self.snapshot_files(fhome)
+        snap_attempts = self.snapshot_files(fdesk/'attempts')
+        status_before, _ = _run_host(real_world, self.env, 'parallel', 'shard-status',
+                                     '--part', 'formal', '--sheet', str(sheet_p), '--data-root', str(base/'auth'))
+
+        # DEFAULT shard-import (NO --verify-replay flag!) MUST REJECT the forged conquest/win pack!
+        _, err_out = _run_host(real_world, self.env, 'parallel', 'shard-import', *auth_cli,
+                               '--result', str(forged), '--seal', forged_seal, code=1)
+        self.assertIn('the replay ended differently', err_out)
+        self.assertEqual(self.snapshot_files(fhome), snap_home)
+        self.assertEqual(self.snapshot_files(fdesk/'attempts'), snap_attempts)
+        status_after, _ = _run_host(real_world, self.env, 'parallel', 'shard-status',
+                                    '--part', 'formal', '--sheet', str(sheet_p), '--data-root', str(base/'auth'))
+        self.assertEqual(status_after, status_before)
+
+        # Python API MUST also refuse disabling verify_replay=False!
+        with self.assertRaises(ValueError):
+            shard.import_shard(object(), {}, engine=self.engine, profile=self.profile,
+                               result_dir=forged, seal=forged_seal, verify_replay=False)
+
+        # Importing the UNMODIFIED legitimate pack succeeds with real timeout/unresolved preserved and parent proof written!
+        imp, _ = _run_host(real_world, self.env, 'parallel', 'shard-import', *auth_cli,
+                           '--result', str(base/'results/r1'), '--seal', res['result_seal'])
+        self.assertEqual((imp['published'], imp['published_proofs'], imp['published_parent_proofs']),
+                         ([1], [], [1]))
+        self.assertEqual(imp['verified_replay']['parent_only'], [1])
+        self.assertEqual(imp['progress']['splits']['train']['unresolved'], 1)
+        self.assertEqual(imp['progress']['splits']['train']['replayed'], 1)
+
+        # Compare byte-for-byte against single-machine unmodified a4d23fc2 original collect + replay!
+        _run_host(real_world, self.env, 'original', 'collect', '--part', 'formal', *common,
+                  '--data-root', str(base/'single'), '--upto', '1')
+        _run_host(real_world, self.env, 'original', 'replay', '--part', 'formal', *common,
+                  '--data-root', str(base/'single'), '--upto', '1')
+        shome = next((base/'single'/'training/rl-loop').glob(s['formal']['name']+'-*'))
+        self.assertTrue(code.report.compare(archive, fhome, shome)['identical'])
+
+    def test_non_mandatory_q_fork_outcome_and_payment_forgeries_and_economy_forgery_rejected_by_default(self):
+        """Even when require_fork_replay=False, Q-fork outcome/payment forgeries & economy forgery are rejected by default."""
+        self.clone_frozen('auth')
+        # Positions 1..2 are mandatory fork proof; 3..4 have require_fork_replay=False yet carry real Q forks & payments!
+        self.shard_export('auth', 'packs/forbid_relax', '--positions', '1', '--fork-replay', 'none', code=1)
+        self.assertIn('mandatory formal fork proof', self.said)
+
+        exp = self.shard_export('auth', 'packs/s34', '--positions', '4', '3', '--fork-replay', 'none')
+        self.assertEqual((exp['positions'], exp['require_fork_replay']), ([3, 4], []))
+        res = self.shard_run('packs/s34', exp['task_seal'], 'remote/w34', 'results/r34', '--workers', '2')
+        self.assertEqual(res['forks_replayed'], [])
+
+        snap_home = self.snapshot_files(self.formal_home('auth'))
+        snap_attempts = self.snapshot_files(self.formal_desk('auth')/'attempts')
+        status_before = self.shard_status('auth')
+        full_status_before = self.run_cli('parallel', 'status', *self.auth_args('auth', need_engine=False, need_few=False))
+
+        def assert_untouched():
+            self.assertEqual(self.snapshot_files(self.formal_home('auth')), snap_home)
+            self.assertEqual(self.snapshot_files(self.formal_desk('auth')/'attempts'), snap_attempts)
+            self.assertEqual(self.shard_status('auth'), status_before)
+            self.assertEqual(
+                self.run_cli('parallel', 'status', *self.auth_args('auth', need_engine=False, need_few=False)),
+                full_status_before)
+
+        # Attack A: Tamper Q-fork outcome (final/target) on require_fork_replay=False pack while parent evidence/checksum unchanged!
+        c_out = self.root/'results/forged_q_outcome_nofork'
+        shutil.copytree(self.root/'results/r34', c_out)
+        mut_out = [False]
+
+        def mutate_q_outcome(extracted, body):
+            from training.loop import comparison
+            from training.loop.branches import execution_group
+            for it in body['items']:
+                pos, sp, art, job_key = it['ordinal'], it['split'], it['artifact'], it['job']
+                gdir = extracted/f'items/{pos:04}-{job_key}/reference/{sp}/games/{art}'
+                s_doc = archive.read(gdir/'summary.json.gz')
+                ev = archive.read(gdir/'evidence.json.gz', s_doc['evidence'])
+                rec = archive.read(gdir/'recording.json.gz', s_doc['recording'])
+                if not ev['branches']:
+                    continue
+                ev_snap_before = digest(ev['snapshot'])
+                r0 = ev['branches'][0][0]
+                r0['final'] = 'a' * 64 if r0['final'] != 'a' * 64 else 'b' * 64
+                r0['target'] = 'loss' if r0['target'] == 'win' else 'win'
+                r0['score'] = 1.0 if r0['target'] == 'win' else -1.0
+                rec['q'] = deepcopy(ev['branches'])
+                for p in ev['probes']:
+                    if p['status'] == 'branched':
+                        p['attempts'] = digest([attempt_record(r) for r in ev['branches'][0]])
+                        p['comparison'] = comparison.compare(ev['branches'][0])
+                        p['execution'] = execution_group(ev['branches'][0], p['tick'])
+                        break
+                self.assertEqual(digest(ev['snapshot']), ev_snap_before)
+                s_doc['probes'] = deepcopy(ev['probes'])
+                (gdir/'evidence.json.gz').unlink()
+                (gdir/'recording.json.gz').unlink()
+                (gdir/'summary.json.gz').unlink()
+                s_doc['evidence'] = archive.write(gdir/'evidence.json.gz', ev)
+                s_doc['recording'] = archive.write(gdir/'recording.json.gz', rec)
+                archive.write(gdir/'summary.json.gz', s_doc)
+                mut_out[0] = True
+                break
+
+        seal_out = _repack_result(c_out, mutate_q_outcome)
+        self.assertTrue(mut_out[0])
+        # Reject under BOTH serial (--workers 1) and parallel (--workers 2) default import!
+        self.shard_import('auth', 'results/forged_q_outcome_nofork', seal_out, code=1)
+        self.assertIn('a replayed fork ended differently', self.said)
+        assert_untouched()
+        self.shard_import('auth', 'results/forged_q_outcome_nofork', seal_out, '--workers', '2', code=1)
+        self.assertIn('a replayed fork ended differently', self.said)
+        assert_untouched()
+
+        # Attack B: Tamper Q-fork payment receipt (`execution`) on require_fork_replay=False pack while parent unchanged!
+        c_pay = self.root/'results/forged_q_payment_nofork'
+        shutil.copytree(self.root/'results/r34', c_pay)
+        mut_pay = [False]
+
+        def mutate_q_payment(extracted, body):
+            from training.loop import comparison
+            from training.loop.branches import execution_group
+            for it in body['items']:
+                pos, sp, art, job_key = it['ordinal'], it['split'], it['artifact'], it['job']
+                gdir = extracted/f'items/{pos:04}-{job_key}/reference/{sp}/games/{art}'
+                s_doc = archive.read(gdir/'summary.json.gz')
+                ev = archive.read(gdir/'evidence.json.gz', s_doc['evidence'])
+                rec = archive.read(gdir/'recording.json.gz', s_doc['recording'])
+                if not ev['branches']:
+                    continue
+                ev_snap_before = digest(ev['snapshot'])
+                r0 = ev['branches'][0][0]
+                ex = r0['execution']
+                # Valid payment modification keeping valid_execution schema & invariants intact!
+                ex['submitted'] += 1
+                ex['accepted'] += 1
+                ex['paid'] += 1
+                ex['line_paid'] += 1
+                ex['charged'] += 1
+                ex['accepted_digest'] = digest(['forged-accepted', pos])
+                ex['paid_digest'] = digest(['forged-paid', pos])
+                ex['line_paid_digest'] = digest(['forged-line-paid', pos])
+                # Append a valid charged turn within (0, stop - tick)
+                tick = next(p['tick'] for p in ev['probes'] if p['status'] == 'branched')
+                span = ex['stop'] - tick
+                t_rel = max(0, span - 1)
+                ex['turns'] = list(ex['turns']) + [[t_rel, digest(['forged-turn', pos]), digest(['forged-pay', pos]), []]]
+                rec['q'] = deepcopy(ev['branches'])
+                for p in ev['probes']:
+                    if p['status'] == 'branched':
+                        p['attempts'] = digest([attempt_record(r) for r in ev['branches'][0]])
+                        p['comparison'] = comparison.compare(ev['branches'][0])
+                        p['execution'] = execution_group(ev['branches'][0], p['tick'])
+                        break
+                self.assertEqual(digest(ev['snapshot']), ev_snap_before)
+                s_doc['probes'] = deepcopy(ev['probes'])
+                (gdir/'evidence.json.gz').unlink()
+                (gdir/'recording.json.gz').unlink()
+                (gdir/'summary.json.gz').unlink()
+                s_doc['evidence'] = archive.write(gdir/'evidence.json.gz', ev)
+                s_doc['recording'] = archive.write(gdir/'recording.json.gz', rec)
+                archive.write(gdir/'summary.json.gz', s_doc)
+                mut_pay[0] = True
+                break
+
+        seal_pay = _repack_result(c_pay, mutate_q_payment)
+        self.assertTrue(mut_pay[0])
+        self.shard_import('auth', 'results/forged_q_payment_nofork', seal_pay, code=1)
+        self.assertIn('a replayed fork ended differently', self.said)
+        assert_untouched()
+
+        # Attack C: Tamper summary['economy'] and re-seal -> rejected by default import!
+        c_eco = self.root/'results/forged_economy'
+        shutil.copytree(self.root/'results/r34', c_eco)
+
+        def mutate_economy(extracted, body):
+            it = body['items'][0]
+            gdir = extracted/f'items/{it["ordinal"]:04}-{it["job"]}/reference/{it["split"]}/games/{it["artifact"]}'
+            s_doc = archive.read(gdir/'summary.json.gz')
+            s_doc['economy'] = dict(second=10, workers=99, income=9999, military=50, losses=0,
+                                    age=3, opportunities=1, completed=1)
+            (gdir/'summary.json.gz').unlink()
+            archive.write(gdir/'summary.json.gz', s_doc)
+
+        seal_eco = _repack_result(c_eco, mutate_economy)
+        self.shard_import('auth', 'results/forged_economy', seal_eco, code=1)
+        self.assertIn('economy snapshot disagrees', self.said)
+        assert_untouched()
+
+        # Legitimate unmodified r34 imports cleanly with parallel --workers 2 and stays staged (waiting) until 1..2!
+        imp34 = self.shard_import('auth', 'results/r34', res['result_seal'], '--workers', '2')
+        self.assertEqual((imp34['published'], imp34['waiting'], imp34['verified_replay']['with_forks'],
+                          imp34['verified_replay']['observed_workers']),
+                         ([], [3, 4], [3, 4], 2))
+        self.assertEqual(self.snapshot_files(self.formal_home('auth')), snap_home)
+
+    def test_explicit_positions_single_multiple_unordered_leased_active_duplicate_and_default_count(self):
+        """Explicit --positions (1, multiple, out-of-order) works; leased/active/duplicate/mixed-flags refused."""
+        self.clone_frozen('auth')
+
+        # 1. Single legal unleased --positions 1 (previously crashed with KeyError: 1!).
+        exp1 = self.shard_export('auth', 'packs/p1', '--positions', '1')
+        self.assertEqual((exp1['positions'], exp1['require_fork_replay']), ([1], [1]))
+
+        # 2. Multiple out-of-order legal --positions 4 2 -> sorted ascending [2, 4]!
+        exp24 = self.shard_export('auth', 'packs/p24', '--positions', '4', '2')
+        self.assertEqual((exp24['positions'], exp24['require_fork_replay']), ([2, 4], [2]))
+
+        # 3. Already-leased position refused with clean ValueError citing shard_id (never KeyError!).
+        self.shard_export('auth', 'packs/bad_leased', '--positions', '1', code=1)
+        self.assertIn('already leased by active shard', self.said)
+        self.assertIn(exp1['shard_id'], self.said)
+        self.assertNotIn('KeyError', self.said)
+
+        # 4. Duplicate --positions refused cleanly.
+        self.shard_export('auth', 'packs/bad_dup', '--positions', '3', '3', code=1)
+        self.assertIn('duplicate positions', self.said)
+
+        # 5. Combining --positions with --count or --skip refused cleanly.
+        self.shard_export('auth', 'packs/bad_cnt', '--positions', '3', '--count', '1', code=1)
+        self.assertIn('cannot be combined', self.said)
+        self.shard_export('auth', 'packs/bad_skip', '--positions', '3', '--skip', '1', code=1)
+        self.assertIn('cannot be combined', self.said)
+
+        # 6. Out-of-scope --split train --positions 5 refused cleanly.
+        self.shard_export('auth', 'packs/bad_scope', '--split', 'train', '--positions', '5', code=1)
+        self.assertIn('outside requested formal', self.said)
+
+        # 7. Import [2, 4] out-of-order while [1] is still open -> [2, 4] become active staged attempts (waiting)!
+        res24 = self.shard_run('packs/p24', exp24['task_seal'], 'remote/w24', 'results/r24', '--workers', '2')
+        imp24 = self.shard_import('auth', 'results/r24', res24['result_seal'])
+        self.assertEqual((imp24['published'], imp24['waiting']), ([], [2, 4]))
+
+        # 8. Requesting staged waiting position 2 hits active_attempts[2] refusal cleanly (never KeyError!).
+        self.shard_export('auth', 'packs/bad_active', '--positions', '2', code=1)
+        self.assertIn('already has an active/staged attempt', self.said)
+        self.assertNotIn('KeyError', self.said)
+
+        # 9. Default count (no --count, no --positions) on --split train picks remaining unclaimed [3]!
+        exp3 = self.shard_export('auth', 'packs/p3', '--split', 'train')
+        self.assertEqual(exp3['positions'], [3])
+
+        # 10. End-to-end completion of --positions 1 and [3] publishes [1, 2, 3, 4] in frozen order and closes train!
+        res1 = self.shard_run('packs/p1', exp1['task_seal'], 'remote/w1', 'results/r1', '--workers', '1')
+        res3 = self.shard_run('packs/p3', exp3['task_seal'], 'remote/w3', 'results/r3', '--workers', '1')
+        imp3 = self.shard_import('auth', 'results/r3', res3['result_seal'])
+        self.assertEqual((imp3['published'], imp3['waiting']), ([], [2, 3, 4]))
+        imp1 = self.shard_import('auth', 'results/r1', res1['result_seal'])
+        self.assertEqual((imp1['published'], imp1['published_proofs'], imp1['waiting'], imp1['closed_splits']),
+                         ([1, 2, 3, 4], [1, 2, 3, 4], [], ['train']))
 
 
 if __name__ == '__main__':

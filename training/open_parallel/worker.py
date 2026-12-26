@@ -13,7 +13,7 @@ import time
 from . import closure, guard, ledger, source
 
 HELD = 75
-INSPECT, CLOSURE, SHARD_GAME = 'inspect', 'closure', 'shard-game'
+INSPECT, CLOSURE, SHARD_GAME, SHARD_VERIFY = 'inspect', 'closure', 'shard-game', 'shard-verify'
 
 
 def fenced(archive, folder):
@@ -140,15 +140,57 @@ def _shard_game(folder, task):
             raise
     s, _ = producer.pilot._state(stage, frozen, job)
     if s is not None and task.get('require_fork_replay'):
-        source.require(producer.proofs is not None, 'producer cannot create formal fork proofs')
+        from . import shard
         ev_doc = producer.archive.read(root/'games'/s['artifact']/'evidence.json.gz', s['evidence'])
         found = producer.proof.prove(root, study.pool(), s, branches=True, options=options)
-        wanted = producer.proofs.expected(frozen, order, job, s, source.FORKS, ev_doc)
+        wanted = shard.expected_proof(producer, frozen, order, job, s, source.FORKS, ev_doc)
         other = sorted(k for k in found if k not in wanted or producer.digest(found[k]) != producer.digest(wanted[k]))
-        source.require(not other, f'the replay and the archive disagree: {", ".join(other)}')
+        source.require(set(found) == shard.BASE_PROOF_KEYS and not other,
+                       f'the replay and the archive disagree: {", ".join(other)}')
         producer.archive.write(stage/'pilot'/source.FOLDERS[source.FORKS]/f'{task["job"]}.json.gz', wanted)
     names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
     return {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
+
+
+def _shard_verify(folder, task):
+    """Authoritatively verify staged remote recordings via Part.check_game + proof.prove (zero writes)."""
+    from . import shard
+    producer = source.Source(task['producer'])
+    source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
+    producer.archive.write = fenced(producer.archive, None)
+    part = source.Part(producer, task['base'], engine=task['engine'], profile=task['profile'],
+                       for_worker=True, **task['select'])
+    source.require(part.binding() == task['binding'], 'task of another study')
+    items = task['items']
+    source.require(isinstance(items, list) and items, 'invalid shard-verify batch')
+    results = []
+    for item in items:
+        pos = item['position']
+        item_stage = Path(item['item_stage'])
+        expected_files = item['game_files']
+        remote_proof = Path(item['remote_proof_path']) if item.get('remote_proof_path') else None
+        try:
+            before = {rel: ledger.describe(item_stage/rel) for rel in sorted(expected_files)}
+            source.require(before == expected_files, f'staged files changed before verify at pos {pos}')
+            checked = shard.verify_staged_game(
+                part, pos, item_stage, expected_files,
+                require_fork_replay=bool(item['require_fork_replay']),
+                remote_proof_path=remote_proof,
+            )
+            after = {rel: ledger.describe(item_stage/rel) for rel in sorted(expected_files)}
+            source.require(after == expected_files, f'staged files changed during verify at pos {pos}')
+            results.append(dict(
+                position=pos,
+                ok=True,
+                state=checked['state'],
+                replay_branches=checked['replay_branches'],
+                proof_role=checked['proof_role'],
+                proof_digest=checked['proof_digest'],
+                files=after,
+            ))
+        except Exception as e:
+            results.append(dict(position=pos, ok=False, error=str(e)))
+    return results
 
 
 def work(folder, task):
@@ -161,6 +203,8 @@ def work(folder, task):
         return _closure_batch(folder, task)
     if kind == SHARD_GAME:
         return _shard_game(folder, task)
+    if kind == SHARD_VERIFY:
+        return _shard_verify(folder, task)
     source.require(kind in source.KINDS, 'unknown kind of job')
     stage, position = folder/'study', task['position']
     producer = source.Source(task['producer'])
@@ -200,7 +244,7 @@ def main(path):
     finally:
         if held is not None:
             held.close()
-    if kind in (INSPECT, CLOSURE):
+    if kind in (INSPECT, CLOSURE, SHARD_VERIFY):
         ledger.dump(folder/'result.json', dict(kind=kind, items=output, seconds=round(time.monotonic()-begun, 3)))
     else:
         ledger.dump(folder/'result.json', dict(job=task['job'], kind=kind, files=output,
