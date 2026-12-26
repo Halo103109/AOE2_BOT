@@ -58,7 +58,10 @@
 5. **只读旁路会话、日志分离与完整保存恢复（`ShadowBypassSession` & `ShadowJournal`）**：
    - `ShadowBypassSession` 不持有 `World`、`CommandControl` 或底座控制器引用，输出 `ShadowStepReport(host_control_modified=False)`；记录底座订单与提案时严格校验当前会话的 `match_id`、`match_generation`、`seat`、当前观测帧与存活本席单位及组槽身份，拒收跨席位帧或其他席位单位。
    - `ShadowJournal` 将 5 条日志流严格分离：`observations`、`events`、`base_actual_orders`、`shadow_candidates`（每条强制 `executed_on_host=False`、`execution_stage="shadow_candidate_only"`、`control_authority="base_only"`）、`readback_correlations`，并提供关联检索与 `verify_separation_invariants()` 不变量校验。
-   - `to_dict`/`from_dict` 与 `to_json`/`from_json` 完整保存并恢复当前观测帧 `last_frame`、显式时钟恢复后待观测下一帧的中间状态 `awaiting_post_recovery_frame` 及全部追踪/事件/相关器/状态机/日志状态，正常读写及 `recover_clock` 后立即保存恢复严格幂等；反序列化不以自封 SHA-256 摘要作为语义可信依据，逐项跨组件核查宿主能力、未派发候选、来源、回执、T0 授权/任务/订单内容、组槽及关联身份、具体命令与吊销编号双向可审查关联（拒绝仅剩部分撤销成员或缺失关联字段的历史快照）、时钟与 `last_frame` 合法性，任何非法删除 `last_frame`、仅改订单目标并重封摘要或 time/seat/match/lease 错位均失败关闭拒收。
+   - `to_dict`/`from_dict` 与 `to_json`/`from_json` 完整保存并恢复当前观测帧 `last_frame`、显式时钟恢复后待观测下一帧的中间状态 `awaiting_post_recovery_frame` 及全部追踪/事件/相关器/状态机/日志状态，正常读写及 `recover_clock` 后立即保存恢复严格幂等；反序列化不以自封 SHA-256 摘要作为语义可信依据，逐项跨组件核查宿主能力、未派发候选、来源、回执、T0 授权/任务/订单内容、组槽及关联身份、具体命令与吊销编号双向可审查关联（拒绝仅剩部分撤销成员或缺失关联字段的历史快照）、时钟与 `last_frame` 合法性，以及日志保留窗口（`max_entries`）与计数/序号一致性：
+     - `readback_correlations` 严格区分正常回执编号 `corr-{seat}-{seq}`（正十进制 ASCII 整数 `seq >= 1`，跨局单调递增不随 `reset_for_new_match` 归零）与时钟回拨特殊编号 `corr-rb-{seat}-{tick}-{readback_id}`（不推进 `corr_seq`，仅允许携带 `reason="clock_rollback"` / `status="unknown"` / 无回执与无 `command_origin`，并须具备观测历史；在未淘汰 `observations` 窗口内须有对应 `clock_rollback=True` 拍观测），绝不将特殊编号盲目并入正常序列。
+     - 当 `len(readback_correlations) < max_entries`（未触发容量淘汰）时，正常记录数必须严格等于 `correlator.corr_seq` 且精确连续覆盖 `1..corr_seq`；当 `len(readback_correlations) == max_entries`（满窗/合法 FIFO 淘汰）时，保留的 `m` 条正常记录必须满足 `m <= corr_seq` 且精确连续构成尾部后缀 `(corr_seq - m + 1)..corr_seq`（允许合法 FIFO 淘汰头部旧记录或由回拨特殊记录挤出正常记录）；同步核查 `shadow_candidates`（`scand-{seat}-{seq}` vs `cand_seq`）与 `base_actual_orders`（`border-{seat}-{seq}` vs `base_order_seq`）保留窗口及当前局完备性（含精确满窗零淘汰与跨局保留前局记录情形），任何头/中/尾缺失、重复、乱序、计数不符、伪造特殊编号、非法/歧义序号或非法扩容迁移均据可得证据拒绝。
+     - **缺失检测边界（不虚称任意防篡改）**：上述校验面向可检测的表示不一致与日志截断缺失（例如保留 `corr_seq=6` 却删去头部两条日志仅留 `3..6`，或删去中间/末尾/撤销关联成员后重算外层摘要），不抵抗外部持有完全写权限时将全部关联状态与序号整体重造为另一份自洽合法历史快照的情形，也不构成实机运行安全证明。
 
 ---
 

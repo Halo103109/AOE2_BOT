@@ -3608,6 +3608,753 @@ class TaskHostAdapterStdlibTests(unittest.TestCase):
                     s_rest.to_dict(),
                 )
 
+    def _build_p2_same_command_two_conflicts_session(
+        self,
+        *,
+        match_id: str = "m-p2-156",
+        seat: int = 2,
+        max_seen_readback_ids: int = 2,
+        max_journal_entries: int = 2048,
+    ) -> tuple[ha.ShadowBypassSession, ha.ObservedBaseOrder]:
+        """Reproduce the P2 offline session: one command, two independent conflicts, then cache eviction."""
+        sess = ha.ShadowBypassSession(
+            match_id,
+            seat,
+            max_seen_readback_ids=max_seen_readback_ids,
+            max_journal_entries=max_journal_entries,
+        )
+        r0 = sess.observe_step(
+            ha.HostRawSnapshot(match_id, seat, 0, time_ms=0, own_units=(_u(10), _u(11))),
+            auto_correlate_frame=False,
+        )
+        bo1 = sess.record_base_order(UnitOrderSpec(10, "move", point=(12.0, 10.0)), r0.frame)
+
+        # Conflict 1 on bo1 ("rb-p2-c1") -> corr-{seat}-1, corr-{seat}-2
+        sess.observe_step(
+            ha.HostRawSnapshot(match_id, seat, 1, time_ms=1000, own_units=(_u(10), _u(11))),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-p2-c1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, match_id, 1, seat, 1,
+                    unit_id=10, unit_generation=1, command_id=bo1.command_id,
+                    observed_order=UnitOrderSpec(10, "move", point=(12.0, 10.0)),
+                ),
+                ha.ReadbackEvidence(
+                    "rb-p2-c1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, match_id, 1, seat, 1,
+                    unit_id=10, unit_generation=1, command_id=bo1.command_id,
+                    observed_order=UnitOrderSpec(10, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        # Conflict 2 on the SAME command bo1 ("rb-p2-c2") -> corr-{seat}-3, corr-{seat}-4
+        sess.observe_step(
+            ha.HostRawSnapshot(match_id, seat, 2, time_ms=2000, own_units=(_u(10), _u(11))),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-p2-c2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, match_id, 1, seat, 2,
+                    unit_id=10, unit_generation=1, command_id=bo1.command_id,
+                    observed_order=UnitOrderSpec(10, "move", point=(12.0, 10.0)),
+                ),
+                ha.ReadbackEvidence(
+                    "rb-p2-c2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, match_id, 1, seat, 2,
+                    unit_id=10, unit_generation=1, command_id=bo1.command_id,
+                    observed_order=UnitOrderSpec(10, "guard"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        # Evict both revoked IDs from bounded seen cache -> corr-{seat}-5, corr-{seat}-6
+        sess.observe_step(
+            ha.HostRawSnapshot(match_id, seat, 3, time_ms=3000, own_units=(_u(10), _u(11))),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-p2-ev1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, match_id, 1, seat, 3,
+                    unit_id=11, unit_generation=1, observed_order=UnitOrderSpec(11, "idle"),
+                ),
+                ha.ReadbackEvidence(
+                    "rb-p2-ev2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, match_id, 1, seat, 3,
+                    unit_id=11, unit_generation=1, observed_order=UnitOrderSpec(11, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        return sess, bo1
+
+    def test_p2_same_command_two_conflicts_head_log_deletion_and_detection_boundary(self):
+        """P2 regression (#156): 6 real history correlations (corr_seq=6, max_entries=2048); deleting head 2 rejected."""
+        sess, bo1 = self._build_p2_same_command_two_conflicts_session(
+            max_seen_readback_ids=2, max_journal_entries=2048
+        )
+        raw = sess.to_dict()
+        self.assertEqual(raw["body"]["correlator"]["corr_seq"], 6)
+        self.assertEqual(raw["body"]["journal"]["max_entries"], 2048)
+        self.assertEqual(
+            [r["correlation_id"] for r in raw["body"]["journal"]["readback_correlations"]],
+            ["corr-2-1", "corr-2-2", "corr-2-3", "corr-2-4", "corr-2-5", "corr-2-6"],
+        )
+        self.assertNotIn("rb-p2-c1", raw["body"]["correlator"]["seen_readback_ids"])
+        self.assertNotIn("rb-p2-c2", raw["body"]["correlator"]["seen_readback_ids"])
+        self.assertEqual(set(raw["body"]["correlator"]["revoked_readback_ids"]), {"rb-p2-c1", "rb-p2-c2"})
+
+        # Clean consecutive restore passes identically
+        r1 = ha.ShadowBypassSession.from_dict(raw)
+        r2 = ha.ShadowBypassSession.from_json(r1.to_json())
+        self.assertEqual(r2.to_dict(), raw)
+
+        def _reseal(mutator):
+            d = json.loads(json.dumps(raw))
+            mutator(d["body"])
+            d["sha256"] = canonical_digest(d["body"])
+            return d
+
+        def _strip_c1_revocation(body: dict) -> None:
+            body["correlator"]["revoked_readback_ids"] = ["rb-p2-c2"]
+            del body["correlator"]["revoked_readback_links"]["rb-p2-c1"]
+            for c in body["correlator"]["commands"]:
+                if c["command_id"] == bo1.command_id:
+                    c["revoked_readback_ids"] = ["rb-p2-c2"]
+
+        # Step 1 (PR #155): delete rb-p2-c1 from revoked set/links/command, keep 6 original logs -> REJECTED
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(_strip_c1_revocation))
+
+        # Step 2 (EXACT P2 counterexample!): ALSO delete the 2 original logs for rb-p2-c1 (corr-2-1, corr-2-2),
+        # keeping corr_seq=6, remaining normal logs 3..6, and all other state, re-seal -> MUST REJECT!
+        def _p2_delete_head_two_logs(body: dict) -> None:
+            _strip_c1_revocation(body)
+            body["journal"]["readback_correlations"] = body["journal"]["readback_correlations"][2:]
+
+        p2_tamper = _reseal(_p2_delete_head_two_logs)
+        self.assertEqual(p2_tamper["body"]["correlator"]["corr_seq"], 6)
+        self.assertEqual(
+            [r["correlation_id"] for r in p2_tamper["body"]["journal"]["readback_correlations"]],
+            ["corr-2-3", "corr-2-4", "corr-2-5", "corr-2-6"],
+        )
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(p2_tamper)
+
+        # Step 3: Even if corr_seq is lowered to 4 while keeping 3..6 (missing 1..2 in non-full window) -> REJECTED!
+        def _p2_lower_seq_keep_3_to_6(body: dict) -> None:
+            _p2_delete_head_two_logs(body)
+            body["correlator"]["corr_seq"] = 4
+
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(_p2_lower_seq_keep_3_to_6))
+
+        # Step 4 (Explicitly bounded detection scope — NOT claiming arbitrary full-state anti-tampering):
+        # A completely rewritten consistent state (rb-p2-c1 erased everywhere, logs 3..6 renumbered 1..4,
+        # corr_seq rewritten to 4, outer digest re-sealed) is observationally identical to a real session
+        # where only conflict 2 + evictions ever happened, so it restores as a 4-record session while
+        # still preserving rb-p2-c2 revocation.
+        def _fully_rewritten_consistent_state(body: dict) -> None:
+            _p2_delete_head_two_logs(body)
+            body["correlator"]["corr_seq"] = 4
+            for idx, row in enumerate(body["journal"]["readback_correlations"], start=1):
+                row["correlation_id"] = f"corr-2-{idx}"
+
+        rewritten = ha.ShadowBypassSession.from_dict(_reseal(_fully_rewritten_consistent_state))
+        self.assertEqual(rewritten.correlator.corr_seq, 4)
+        self.assertEqual(rewritten.correlator.revoked_readback_ids, frozenset({"rb-p2-c2"}))
+
+    def test_journal_correlation_window_missing_duplicate_out_of_order_count_and_illegal_ids(self):
+        """Reject missing head/middle/tail, duplicate, out-of-order, count mismatch, migration expansion, and illegal IDs."""
+        sess_full, _ = self._build_p2_same_command_two_conflicts_session(
+            max_seen_readback_ids=2, max_journal_entries=2048
+        )
+        raw_full = sess_full.to_dict()
+
+        sess_evict, _ = self._build_p2_same_command_two_conflicts_session(
+            max_seen_readback_ids=2, max_journal_entries=4
+        )
+        raw_evict = sess_evict.to_dict()
+        self.assertEqual(
+            [r["correlation_id"] for r in raw_evict["body"]["journal"]["readback_correlations"]],
+            ["corr-2-3", "corr-2-4", "corr-2-5", "corr-2-6"],
+        )
+
+        sess_exact, _ = self._build_p2_same_command_two_conflicts_session(
+            max_seen_readback_ids=2, max_journal_entries=6
+        )
+        raw_exact = sess_exact.to_dict()
+        self.assertEqual(len(raw_exact["body"]["journal"]["readback_correlations"]), 6)
+
+        def _reseal(base_raw: dict, mutator):
+            d = json.loads(json.dumps(base_raw))
+            mutator(d["body"])
+            d["sha256"] = canonical_digest(d["body"])
+            return d
+
+        def _make_fake_rb_row(base_row: dict, cid: str, *, tick: int | None = None,
+                              rid: str | None = "rb-fake", reason: str = "clock_rollback",
+                              origin: str | None = None, status: str = "unknown") -> dict:
+            r = json.loads(json.dumps(base_row))
+            r["correlation_id"] = cid
+            if tick is not None:
+                r["tick"] = tick
+            r["readback_id"] = rid
+            r["reason"] = reason
+            r["command_origin"] = origin
+            r["status"] = status
+            r["emitted_host_receipt"] = False
+            r["host_receipt_status"] = None
+            r["readback_latency_ticks"] = None
+            return r
+
+        non_full_rejects = (
+            # Head / middle / tail omissions
+            ("non_full_delete_head", lambda b: b["journal"]["readback_correlations"].pop(0)),
+            ("non_full_delete_middle", lambda b: b["journal"]["readback_correlations"].pop(2)),
+            ("non_full_delete_tail", lambda b: b["journal"]["readback_correlations"].pop(-1)),
+            ("non_full_empty_with_seq6", lambda b: b["journal"]["readback_correlations"].clear()),
+            # Tail deletion + lowered corr_seq caught via seen_readback_ids in complete window!
+            ("non_full_tail_drop_with_lowered_seq_caught_by_seen", lambda b: (
+                b["journal"].__setitem__("readback_correlations", b["journal"]["readback_correlations"][:4]),
+                b["correlator"].__setitem__("corr_seq", 4),
+            )),
+            # Duplicate normal sequence numbers
+            ("non_full_duplicate_seq_replace", lambda b: b["journal"]["readback_correlations"][2].__setitem__("correlation_id", "corr-2-2")),
+            ("non_full_duplicate_seq_insert", lambda b: (
+                b["journal"]["readback_correlations"].insert(2, json.loads(json.dumps(b["journal"]["readback_correlations"][1]))),
+                b["correlator"].__setitem__("corr_seq", 7),
+            )),
+            # Out-of-order normal sequence numbers
+            ("non_full_out_of_order", lambda b: b["journal"].__setitem__(
+                "readback_correlations",
+                [
+                    b["journal"]["readback_correlations"][0],
+                    b["journal"]["readback_correlations"][2],
+                    b["journal"]["readback_correlations"][1],
+                    b["journal"]["readback_correlations"][3],
+                    b["journal"]["readback_correlations"][4],
+                    b["journal"]["readback_correlations"][5],
+                ],
+            )),
+            # Count mismatches & extreme corr_seq values
+            ("non_full_corr_seq_too_high", lambda b: b["correlator"].__setitem__("corr_seq", 7)),
+            ("non_full_corr_seq_too_low", lambda b: b["correlator"].__setitem__("corr_seq", 5)),
+            ("non_full_corr_seq_huge_empty", lambda b: (
+                b["journal"]["readback_correlations"].clear(),
+                b["correlator"].__setitem__("corr_seq", 10**18),
+            )),
+            ("non_full_corr_seq_bool", lambda b: b["correlator"].__setitem__("corr_seq", True)),
+            # Illegal / ambiguous correlation IDs
+            ("illegal_seq_zero", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-0")),
+            ("illegal_seq_leading_zero", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-01")),
+            ("illegal_seq_negative", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2--1")),
+            ("illegal_seq_plus", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-+1")),
+            ("illegal_seq_trailing_space", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-1 ")),
+            ("illegal_seq_leading_space", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", " corr-2-1")),
+            ("illegal_seq_alpha", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-abc")),
+            ("illegal_seq_unicode_digit", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-\u0661")),
+            ("illegal_seq_extra_suffix", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-1-extra")),
+            ("illegal_wrong_seat", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-7-1")),
+            ("illegal_arbitrary_id", lambda b: b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "custom-1")),
+            ("ambiguous_normal_id_with_clock_rollback_reason", lambda b: (
+                b["journal"]["readback_correlations"][5].__setitem__("reason", "clock_rollback"),
+                b["journal"]["readback_correlations"][5].__setitem__("command_origin", None),
+            )),
+            # Spoofed / malformed rollback special IDs
+            ("spoofed_rollback_without_rollback_obs", lambda b: b["journal"]["readback_correlations"].append(
+                _make_fake_rb_row(b["journal"]["readback_correlations"][5], "corr-rb-2-1-rb-fake", tick=1, rid="rb-fake")
+            )),
+            ("spoofed_rollback_wrong_seat_id", lambda b: b["journal"]["readback_correlations"].append(
+                _make_fake_rb_row(b["journal"]["readback_correlations"][5], "corr-rb-7-1-rb-fake", tick=1, rid="rb-fake")
+            )),
+            ("spoofed_rollback_wrong_tick_in_id", lambda b: b["journal"]["readback_correlations"].append(
+                _make_fake_rb_row(b["journal"]["readback_correlations"][5], "corr-rb-2-99-rb-fake", tick=1, rid="rb-fake")
+            )),
+            ("spoofed_rollback_wrong_rid_in_id", lambda b: b["journal"]["readback_correlations"].append(
+                _make_fake_rb_row(b["journal"]["readback_correlations"][5], "corr-rb-2-1-rb-other", tick=1, rid="rb-fake")
+            )),
+            ("spoofed_rollback_none_rid", lambda b: b["journal"]["readback_correlations"].append(
+                _make_fake_rb_row(b["journal"]["readback_correlations"][5], "corr-rb-2-1-None", tick=1, rid=None)
+            )),
+            ("spoofed_rollback_conflict_reason", lambda b: b["journal"]["readback_correlations"].append(
+                _make_fake_rb_row(
+                    b["journal"]["readback_correlations"][0],
+                    "corr-rb-2-1-rb-p2-c1",
+                    tick=1,
+                    rid="rb-p2-c1",
+                    reason="conflicting_duplicate_readback_id",
+                )
+            )),
+            ("spoofed_rollback_with_origin", lambda b: b["journal"]["readback_correlations"].append(
+                _make_fake_rb_row(
+                    b["journal"]["readback_correlations"][5],
+                    "corr-rb-2-1-rb-fake",
+                    tick=1,
+                    rid="rb-fake",
+                    origin="base_controller",
+                )
+            )),
+            # base_actual_orders sequence tamper
+            ("base_order_head_deleted", lambda b: b["journal"]["base_actual_orders"].clear()),
+            ("base_order_bad_id", lambda b: b["journal"]["base_actual_orders"][0].__setitem__("base_order_id", "border-2-01")),
+            ("base_order_seq_mismatch", lambda b: b.__setitem__("base_order_seq", 2)),
+        )
+        for name, mut in non_full_rejects:
+            with self.subTest(case=name):
+                with self.assertRaises(ValueError, msg=f"case {name} should be rejected"):
+                    ha.ShadowBypassSession.from_dict(_reseal(raw_full, mut))
+
+        # Bounded / evicted full-window negative cases (max_entries=4, corr_seq=6, valid suffix [3, 4, 5, 6])
+        evicted_rejects = (
+            ("evicted_middle_gap_2_3_5_6", lambda b: (
+                b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-2"),
+                b["journal"]["readback_correlations"][1].__setitem__("correlation_id", "corr-2-3"),
+                b["journal"]["readback_correlations"][2].__setitem__("correlation_id", "corr-2-5"),
+                b["journal"]["readback_correlations"][3].__setitem__("correlation_id", "corr-2-6"),
+            )),
+            ("evicted_tail_missing_2_3_4_5", lambda b: (
+                b["journal"]["readback_correlations"][0].__setitem__("correlation_id", "corr-2-2"),
+                b["journal"]["readback_correlations"][1].__setitem__("correlation_id", "corr-2-3"),
+                b["journal"]["readback_correlations"][2].__setitem__("correlation_id", "corr-2-4"),
+                b["journal"]["readback_correlations"][3].__setitem__("correlation_id", "corr-2-5"),
+            )),
+            ("evicted_duplicate_3_4_4_6", lambda b: b["journal"]["readback_correlations"][2].__setitem__("correlation_id", "corr-2-4")),
+            ("evicted_out_of_order_3_5_4_6", lambda b: b["journal"].__setitem__(
+                "readback_correlations",
+                [
+                    b["journal"]["readback_correlations"][0],
+                    b["journal"]["readback_correlations"][2],
+                    b["journal"]["readback_correlations"][1],
+                    b["journal"]["readback_correlations"][3],
+                ],
+            )),
+            ("evicted_corr_seq_lowered_to_5", lambda b: b["correlator"].__setitem__("corr_seq", 5)),
+            ("evicted_corr_seq_inflated_to_7", lambda b: b["correlator"].__setitem__("corr_seq", 7)),
+            # Migration tamper: artificially expand max_entries from 4 to 2048 on an evicted snapshot -> REJECTED!
+            ("evicted_migration_expand_max_entries", lambda b: b["journal"].__setitem__("max_entries", 2048)),
+        )
+        for name, mut in evicted_rejects:
+            with self.subTest(case=name):
+                with self.assertRaises(ValueError, msg=f"case {name} should be rejected"):
+                    ha.ShadowBypassSession.from_dict(_reseal(raw_evict, mut))
+
+        # Exact-capacity boundary (len == max_entries == 6 == corr_seq): ZERO eviction occurred, so
+        # cur_match_corr_complete MUST be True and missing seen/revoked entries MUST still be rejected!
+        self.assertEqual(ha.ShadowBypassSession.from_dict(raw_exact).to_dict(), raw_exact)
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                raw_exact,
+                lambda b: (
+                    b["journal"]["readback_correlations"].pop(-1),
+                    b["correlator"].__setitem__("corr_seq", 5),
+                ),
+            ))
+
+        # Empty fresh session with spoofed rollback correlation (no observations at all) -> REJECTED
+        empty_raw = ha.ShadowBypassSession("m-empty-rb", 2).to_dict()
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                empty_raw,
+                lambda b: b["journal"]["readback_correlations"].append({
+                    "correlation_id": "corr-rb-2-0-rb-fake",
+                    "match_id": "m-empty-rb",
+                    "match_generation": 1,
+                    "seat": 2,
+                    "tick": 0,
+                    "command_id": None,
+                    "command_origin": None,
+                    "readback_id": "rb-fake",
+                    "source_kind": "offline_simulator_observation",
+                    "unit_id": None,
+                    "unit_generation": None,
+                    "group_slot": None,
+                    "group_generation": None,
+                    "lease_id": None,
+                    "lease_grant_seq": None,
+                    "command_seq": 0,
+                    "status": "unknown",
+                    "reason": "clock_rollback",
+                    "emitted_host_receipt": False,
+                    "host_receipt_status": None,
+                    "readback_latency_ticks": None,
+                }),
+            ))
+
+        # shadow_candidates sequence deletion / out-of-order / bad ID -> REJECTED
+        cand_sess = ha.ShadowBypassSession("m-cand-seq", 2)
+        cr0 = cand_sess.observe_step(
+            ha.HostRawSnapshot("m-cand-seq", 2, 0, own_units=(_u(10),)),
+            auto_correlate_frame=False,
+        )
+        cand_sess.register_goal(Goal("g-c", "m-cand-seq", 2, "move", preferred_units=(10,)))
+        cand_sess.propose_shadow_candidate(
+            TaskProposalRequest("g-c", "t-c", (10,), LeaseKind.SQUAD, PlanCandidate("p-c", (UnitOrderSpec(10, "move", point=(12.0, 10.0)),))),
+            cr0.frame,
+        )
+        cand_raw = cand_sess.to_dict()
+        self.assertGreaterEqual(cand_raw["body"]["cand_seq"], 2)
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                cand_raw, lambda b: b["journal"]["shadow_candidates"].pop(0)
+            ))
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(_reseal(
+                cand_raw, lambda b: b["journal"]["shadow_candidates"][0].__setitem__("record_id", "scand-2-01")
+            ))
+
+        # Standalone ReadbackCorrelator corr_seq lower-bound rejection
+        corr_snap = raw_full["body"]["correlator"]
+        corr_too_low = json.loads(json.dumps(corr_snap))
+        corr_too_low["corr_seq"] = 3  # seen={"rb-p2-ev1","rb-p2-ev2"} | revoked={"rb-p2-c1","rb-p2-c2"} => min 4
+        with self.assertRaises(ValueError):
+            ha.ReadbackCorrelator.from_dict(corr_too_low)
+
+    def test_journal_retention_window_legal_complete_eviction_rollback_reset_and_extremes(self):
+        """Legal complete, capacity-evicted, rollback special IDs, match reset, and extreme (0 / 1) windows all pass."""
+        def _roundtrip(session: ha.ShadowBypassSession) -> ha.ShadowBypassSession:
+            raw = session.to_dict()
+            r1 = ha.ShadowBypassSession.from_dict(raw)
+            self.assertEqual(r1.to_dict(), raw)
+            r2 = ha.ShadowBypassSession.from_json(r1.to_json())
+            self.assertEqual(r2.to_dict(), raw)
+            return r2
+
+        # 1. Extreme empty sessions (corr_seq=0, seat=0 and seat=2, max_entries=1 and 2048)
+        for seat, cap in ((0, 1), (0, 2048), (2, 1)):
+            with self.subTest(empty_seat=seat, cap=cap):
+                s0 = ha.ShadowBypassSession("m-empty", seat, max_journal_entries=cap)
+                self.assertEqual(s0.correlator.corr_seq, 0)
+                _roundtrip(s0)
+
+        # 2. Legal FIFO capacity eviction (max_journal_entries=4, corr_seq=6 -> retains 3..6)
+        #    Evicted conflict rb-p2-c1 remains permanently revoked and rejected after restore!
+        s_ev, bo1 = self._build_p2_same_command_two_conflicts_session(
+            max_seen_readback_ids=2, max_journal_entries=4
+        )
+        self.assertEqual(s_ev.correlator.corr_seq, 6)
+        self.assertEqual(
+            [r["correlation_id"] for r in s_ev.journal.readback_correlations],
+            ["corr-2-3", "corr-2-4", "corr-2-5", "corr-2-6"],
+        )
+        s_ev = _roundtrip(s_ev)
+        self.assertEqual(s_ev.correlator.revoked_readback_ids, frozenset({"rb-p2-c1", "rb-p2-c2"}))
+        rep_reuse = s_ev.observe_step(
+            ha.HostRawSnapshot("m-p2-156", 2, 4, time_ms=4000, own_units=(_u(10), _u(11))),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-p2-c1", ha.ReadbackSourceKind.REAL_HOST_READBACK, "m-p2-156", 1, 2, 4,
+                    unit_id=10, unit_generation=1, command_id=bo1.command_id,
+                    observed_order=UnitOrderSpec(10, "move", point=(12.0, 10.0)),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(rep_reuse.readback_correlations[0].status, ha.CorrelationStatus.UNKNOWN)
+        self.assertEqual(rep_reuse.readback_correlations[0].reason, "conflicting_duplicate_readback_id")
+        self.assertEqual(
+            [r["correlation_id"] for r in s_ev.journal.readback_correlations],
+            ["corr-2-4", "corr-2-5", "corr-2-6", "corr-2-7"],
+        )
+        _roundtrip(s_ev)
+
+        # 3. Exact capacity boundary (max_journal_entries=6, corr_seq=6 -> zero eviction), then 1 more evicts head
+        s_ex, _ = self._build_p2_same_command_two_conflicts_session(
+            max_seen_readback_ids=2, max_journal_entries=6
+        )
+        s_ex = _roundtrip(s_ex)
+        s_ex.observe_step(
+            ha.HostRawSnapshot("m-p2-156", 2, 4, time_ms=4000, own_units=(_u(10), _u(11))),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-ex-7", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-p2-156", 1, 2, 4,
+                    unit_id=11, unit_generation=1, observed_order=UnitOrderSpec(11, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(
+            [r["correlation_id"] for r in s_ex.journal.readback_correlations],
+            ["corr-2-2", "corr-2-3", "corr-2-4", "corr-2-5", "corr-2-6", "corr-2-7"],
+        )
+        _roundtrip(s_ex)
+
+        # 4. Extreme max_journal_entries=1 across 0 -> 1 -> 6 -> rollback pushing normal out
+        s_one = ha.ShadowBypassSession("m-one", 0, max_seen_readback_ids=1, max_journal_entries=1)
+        _roundtrip(s_one)
+        s_one.observe_step(
+            ha.HostRawSnapshot("m-one", 0, 0, time_ms=0, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-o1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-one", 1, 0, 0,
+                    unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual([r["correlation_id"] for r in s_one.journal.readback_correlations], ["corr-0-1"])
+        s_one = _roundtrip(s_one)
+        for t in (1, 2, 3):
+            s_one.observe_step(
+                ha.HostRawSnapshot("m-one", 0, t, time_ms=t * 1000, own_units=(_u(10),)),
+                extra_readbacks=(
+                    ha.ReadbackEvidence(
+                        f"rb-o{t + 1}", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-one", 1, 0, t,
+                        unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                    ),
+                ),
+                auto_correlate_frame=False,
+            )
+        self.assertEqual([r["correlation_id"] for r in s_one.journal.readback_correlations], ["corr-0-4"])
+        s_one = _roundtrip(s_one)
+        # Clock rollback pushes corr-0-4 out -> window has ONLY [corr-rb-0-1-rb-push] while corr_seq=4!
+        s_one.observe_step(
+            ha.HostRawSnapshot("m-one", 0, 1, time_ms=1000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-push", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-one", 1, 0, 1,
+                    unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(s_one.correlator.corr_seq, 4)
+        self.assertEqual([r["correlation_id"] for r in s_one.journal.readback_correlations], ["corr-rb-0-1-rb-push"])
+        s_one = _roundtrip(s_one)
+        # Recover & advance 2 ticks with zero readbacks so observations evicts rollback obs, while corr-rb remains!
+        s_one.recover_clock(4, time_ms=4000)
+        s_one = _roundtrip(s_one)
+        s_one.observe_step(ha.HostRawSnapshot("m-one", 0, 4, time_ms=4000, own_units=(_u(10),)), auto_correlate_frame=False)
+        self.assertEqual([r["correlation_id"] for r in s_one.journal.readback_correlations], ["corr-rb-0-1-rb-push"])
+        _roundtrip(s_one)
+
+        # 5. Clock rollback special IDs: corr_seq=0 rollback-only (including duplicate corr-rb),
+        #    interleaved before/between/after normal corr-2-k (tick & time_ms rollbacks), hyphenated & numeric readback_ids,
+        #    leased command reference during rollback, AND bounded eviction with interleaved rollback!
+        s_rb = ha.ShadowBypassSession("m-rb", 2, max_journal_entries=2048)
+        r0 = s_rb.observe_step(
+            ha.HostRawSnapshot("m-rb", 2, 1, time_ms=1000, own_units=(_u(10),)),
+            auto_correlate_frame=False,
+        )
+        s_rb.register_goal(Goal("g-rb", "m-rb", 2, "move", preferred_units=(10,)))
+        out_b = s_rb.propose_observed_base_task(
+            TaskProposalRequest("g-rb", "t-rb", (10,), LeaseKind.SQUAD, PlanCandidate("p-rb", (UnitOrderSpec(10, "move", point=(12.0, 10.0)),))),
+            r0.frame,
+            base_orders=(UnitOrderSpec(10, "move", point=(12.0, 10.0)),),
+        )
+        self.assertTrue(out_b.accepted)
+        leased_cid = next(iter(s_rb.correlator.commands().keys()))
+        # Rollback at corr_seq=0 (with duplicate corr-rb ID + hyphenated & digit readback_ids + leased command_id without lease fields)
+        s_rb.observe_step(
+            ha.HostRawSnapshot("m-rb", 2, 0, time_ms=0, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-dup-a", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb", 1, 2, 0,
+                    unit_id=10, unit_generation=1, command_id=leased_cid, observed_order=UnitOrderSpec(10, "idle"),
+                ),
+                ha.ReadbackEvidence(
+                    "rb-dup-a", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb", 1, 2, 0,
+                    unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                ),
+                ha.ReadbackEvidence(
+                    "123", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb", 1, 2, 0,
+                    unit_id=10, unit_generation=1, observed_order=UnitOrderSpec(10, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(s_rb.correlator.corr_seq, 0)
+        self.assertEqual(
+            [r["correlation_id"] for r in s_rb.journal.readback_correlations],
+            ["corr-rb-2-0-rb-dup-a", "corr-rb-2-0-rb-dup-a", "corr-rb-2-0-123"],
+        )
+        s_rb = _roundtrip(s_rb)
+        s_rb.recover_clock(2, time_ms=2000)
+        s_rb = _roundtrip(s_rb)
+        # Normal records corr-2-1, corr-2-2
+        s_rb.observe_step(
+            ha.HostRawSnapshot("m-rb", 2, 2, time_ms=2000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-n1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb", 1, 2, 2),
+                ha.ReadbackEvidence("rb-n2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb", 1, 2, 2),
+            ),
+            auto_correlate_frame=False,
+        )
+        # time_ms-only rollback at tick=2 (2000 -> 1500) -> corr-rb-2-2-rb-ms-x interleaved between 2 and 3!
+        s_rb.observe_step(
+            ha.HostRawSnapshot("m-rb", 2, 2, time_ms=1500, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-ms-x", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb", 1, 2, 2),
+            ),
+            auto_correlate_frame=False,
+        )
+        s_rb = _roundtrip(s_rb)
+        s_rb.recover_clock(3, time_ms=3000)
+        s_rb.observe_step(
+            ha.HostRawSnapshot("m-rb", 2, 3, time_ms=3000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-n3", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb", 1, 2, 3),
+            ),
+            auto_correlate_frame=False,
+        )
+        # Note: tick 3 also expires the tick-1 pending base command (max_delay=2) -> corr-2-4!
+        self.assertEqual(s_rb.correlator.corr_seq, 4)
+        self.assertEqual(
+            [r["correlation_id"] for r in s_rb.journal.readback_correlations],
+            [
+                "corr-rb-2-0-rb-dup-a",
+                "corr-rb-2-0-rb-dup-a",
+                "corr-rb-2-0-123",
+                "corr-2-1",
+                "corr-2-2",
+                "corr-rb-2-2-rb-ms-x",
+                "corr-2-3",
+                "corr-2-4",
+            ],
+        )
+        _roundtrip(s_rb)
+
+        # Bounded eviction WITH interleaved rollback: max_entries=4 -> retains [corr-2-2, corr-rb-2-0-rb-mid, corr-2-3, corr-2-4]
+        s_rbev = ha.ShadowBypassSession("m-rbev", 2, max_journal_entries=4)
+        s_rbev.observe_step(
+            ha.HostRawSnapshot("m-rbev", 2, 1, time_ms=1000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rbev", 1, 2, 1),
+                ha.ReadbackEvidence("rb-2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rbev", 1, 2, 1),
+            ),
+            auto_correlate_frame=False,
+        )
+        s_rbev.observe_step(
+            ha.HostRawSnapshot("m-rbev", 2, 0, time_ms=0, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-mid", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rbev", 1, 2, 0),
+            ),
+            auto_correlate_frame=False,
+        )
+        s_rbev.recover_clock(2, time_ms=2000)
+        s_rbev.observe_step(
+            ha.HostRawSnapshot("m-rbev", 2, 2, time_ms=2000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-3", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rbev", 1, 2, 2),
+                ha.ReadbackEvidence("rb-4", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rbev", 1, 2, 2),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(
+            [r["correlation_id"] for r in s_rbev.journal.readback_correlations],
+            ["corr-2-2", "corr-rb-2-0-rb-mid", "corr-2-3", "corr-2-4"],
+        )
+        _roundtrip(s_rbev)
+
+        # Bounded eviction where rollback records push ALL normal records out (m=0, L=M=2, corr_seq=3)
+        s_rb_all = ha.ShadowBypassSession("m-rb-all", 2, max_journal_entries=2)
+        s_rb_all.observe_step(
+            ha.HostRawSnapshot("m-rb-all", 2, 2, time_ms=2000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-a1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb-all", 1, 2, 2),
+                ha.ReadbackEvidence("rb-a2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb-all", 1, 2, 2),
+                ha.ReadbackEvidence("rb-a3", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb-all", 1, 2, 2),
+            ),
+            auto_correlate_frame=False,
+        )
+        s_rb_all.observe_step(
+            ha.HostRawSnapshot("m-rb-all", 2, 1, time_ms=1000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-out1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb-all", 1, 2, 1),
+                ha.ReadbackEvidence("rb-out2", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rb-all", 1, 2, 1),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(s_rb_all.correlator.corr_seq, 3)
+        self.assertEqual(
+            [r["correlation_id"] for r in s_rb_all.journal.readback_correlations],
+            ["corr-rb-2-1-rb-out1", "corr-rb-2-1-rb-out2"],
+        )
+        _roundtrip(s_rb_all)
+
+        # 6. Match reset semantics (explicit reset_for_new_match AND implicit new_match_reset),
+        #    both non-full and bounded eviction (with retained prior-match record & with Match 2 self-eviction + stale_match_readback)
+        s_rst, _ = self._build_p2_same_command_two_conflicts_session(
+            match_id="m-rst-1", max_seen_readback_ids=2, max_journal_entries=4
+        )
+        s_rst.reset_for_new_match("m-rst-2")
+        # Immediately after reset: corr_seq=6, Match 1 rows [3..6] retained, Match 2 empty -> roundtrips!
+        s_rst = _roundtrip(s_rst)
+        r2_0 = s_rst.observe_step(
+            ha.HostRawSnapshot("m-rst-2", 2, 0, time_ms=0, own_units=(_u(10),)),
+            auto_correlate_frame=False,
+        )
+        bo_m2 = s_rst.record_base_order(UnitOrderSpec(10, "move", point=(12.0, 10.0)), r2_0.frame)
+        s_rst.observe_step(
+            ha.HostRawSnapshot("m-rst-2", 2, 1, time_ms=1000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence(
+                    "rb-m2-c1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rst-2", 2, 2, 1,
+                    unit_id=10, unit_generation=1, command_id=bo_m2.command_id,
+                    observed_order=UnitOrderSpec(10, "move", point=(12.0, 10.0)),
+                ),
+                ha.ReadbackEvidence(
+                    "rb-m2-c1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rst-2", 2, 2, 1,
+                    unit_id=10, unit_generation=1, command_id=bo_m2.command_id,
+                    observed_order=UnitOrderSpec(10, "idle"),
+                ),
+            ),
+            auto_correlate_frame=False,
+        )
+        # Window now holds [corr-2-5 (mg=1), corr-2-6 (mg=1), corr-2-7 (mg=2), corr-2-8 (mg=2)]!
+        self.assertEqual(
+            [(r["correlation_id"], r["match_generation"]) for r in s_rst.journal.readback_correlations],
+            [("corr-2-5", 1), ("corr-2-6", 1), ("corr-2-7", 2), ("corr-2-8", 2)],
+        )
+        s_rst = _roundtrip(s_rst)
+
+        # Non-monotonic match_generation tamper on non-stale normal rows -> REJECTED!
+        bad_mg = json.loads(json.dumps(s_rst.to_dict()))
+        bad_mg["body"]["journal"]["readback_correlations"][0]["match_generation"] = 2
+        bad_mg["body"]["journal"]["readback_correlations"][0]["match_id"] = "m-rst-2"
+        bad_mg["sha256"] = canonical_digest(bad_mg["body"])
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(bad_mg)
+
+        # Prior-match normal rows still in window -> Match 2 is proven non-evicted (cur_match_corr_complete=True),
+        # so missing Match 2 seen_readback_id MUST still be rejected!
+        bad_m2_seen = json.loads(json.dumps(s_rst.to_dict()))
+        bad_m2_seen["body"]["correlator"]["seen_readback_ids"].append("rb-m2-ghost")
+        bad_m2_seen["body"]["correlator"]["seen_readback_digests"]["rb-m2-ghost"] = "deadbeef"
+        bad_m2_seen["sha256"] = canonical_digest(bad_m2_seen["body"])
+        with self.assertRaises(ValueError):
+            ha.ShadowBypassSession.from_dict(bad_m2_seen)
+
+        # Match 2 evicts its own earlier conflict rows [7, 8] AND receives a stale_match_readback (mg=1)!
+        s_rst.observe_step(
+            ha.HostRawSnapshot("m-rst-2", 2, 2, time_ms=2000, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-m2-a", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rst-2", 2, 2, 2),
+                ha.ReadbackEvidence("rb-m2-b", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rst-2", 2, 2, 2),
+                ha.ReadbackEvidence("rb-m2-c", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rst-2", 2, 2, 2),
+                ha.ReadbackEvidence("rb-stale-m1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rst-1", 1, 2, 2),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(
+            [(r["correlation_id"], r["match_generation"], r["reason"]) for r in s_rst.journal.readback_correlations],
+            [
+                ("corr-2-9", 2, "no_matching_pending_command"),
+                ("corr-2-10", 2, "no_matching_pending_command"),
+                ("corr-2-11", 2, "no_matching_pending_command"),
+                ("corr-2-12", 1, "stale_match_readback"),
+            ],
+        )
+        s_rst = _roundtrip(s_rst)
+
+        # Implicit new_match_reset via observe_step(match_id="m-rst-3") continues corr_seq=13 cleanly!
+        s_rst.observe_step(
+            ha.HostRawSnapshot("m-rst-3", 2, 0, time_ms=0, own_units=(_u(10),)),
+            extra_readbacks=(
+                ha.ReadbackEvidence("rb-m3-1", ha.ReadbackSourceKind.OFFLINE_SIMULATOR_OBSERVATION, "m-rst-3", 3, 2, 0),
+            ),
+            auto_correlate_frame=False,
+        )
+        self.assertEqual(s_rst.match_generation, 3)
+        self.assertEqual(s_rst.correlator.corr_seq, 13)
+        self.assertEqual(
+            [r["correlation_id"] for r in s_rst.journal.readback_correlations],
+            ["corr-2-10", "corr-2-11", "corr-2-12", "corr-2-13"],
+        )
+        _roundtrip(s_rst)
+
 
 if __name__ == "__main__":
     unittest.main()

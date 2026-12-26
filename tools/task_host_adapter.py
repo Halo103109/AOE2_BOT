@@ -387,6 +387,18 @@ def _require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
+def _parse_sequenced_id(raw_id: Any, prefix: str) -> int | None:
+    """Parse ``f'{prefix}{seq}'`` where ``seq`` is a canonical positive ASCII int (>= 1)."""
+    if not isinstance(raw_id, str) or not raw_id.startswith(prefix):
+        return None
+    seq_part = raw_id[len(prefix):]
+    if not seq_part or seq_part[0] == "0":
+        return None
+    if not all("0" <= ch <= "9" for ch in seq_part):
+        return None
+    return int(seq_part)
+
+
 def _norm_point(point: Any) -> tuple[float, float] | None:
     if point is None:
         return None
@@ -4601,6 +4613,27 @@ class ReadbackCorrelationRecord:
         _require(_is_int(data["command_seq"]) and data["command_seq"] >= 0, "invalid command_seq")
         _require(isinstance(data["reason"], str), "invalid reason")
         _require(isinstance(data["emitted_host_receipt"], bool), "invalid emitted_host_receipt")
+        cid = data["command_id"]
+        _require(cid is None or (isinstance(cid, str) and bool(cid.strip())), "invalid command_id")
+        rid = data["readback_id"]
+        _require(rid is None or (isinstance(rid, str) and bool(rid.strip())), "invalid readback_id")
+        uid = data["unit_id"]
+        _require(uid is None or (_is_int(uid) and uid >= 0), "invalid unit_id")
+        ugen = data["unit_generation"]
+        _require(ugen is None or (_is_int(ugen) and ugen >= 1), "invalid unit_generation")
+        gslot = data["group_slot"]
+        _require(
+            gslot is None or (_is_int(gslot) and PER_GROUP_SLOT_MIN <= gslot <= PER_GROUP_SLOT_MAX),
+            "invalid group_slot",
+        )
+        ggen = data["group_generation"]
+        _require(ggen is None or (_is_int(ggen) and ggen >= 1), "invalid group_generation")
+        lid = data["lease_id"]
+        _require(lid is None or _is_int(lid), "invalid lease_id")
+        lgs = data["lease_grant_seq"]
+        _require(lgs is None or _is_int(lgs), "invalid lease_grant_seq")
+        lat = data["readback_latency_ticks"]
+        _require(lat is None or (_is_int(lat) and lat >= 0), "invalid readback_latency_ticks")
         sk = ReadbackSourceKind(data["source_kind"])
         st = CorrelationStatus(data["status"])
         origin = data["command_origin"]
@@ -4828,6 +4861,18 @@ class ReadbackCorrelator:
     @property
     def max_seen(self) -> int:
         return self._max_seen
+
+    @property
+    def corr_seq(self) -> int:
+        return self._corr_seq
+
+    @property
+    def rcpt_seq(self) -> int:
+        return self._rcpt_seq
+
+    @property
+    def seen_readback_ids(self) -> tuple[str, ...]:
+        return tuple(self._seen_readback_ids)
 
     @property
     def revoked_readback_ids(self) -> frozenset[str]:
@@ -6445,6 +6490,7 @@ class ReadbackCorrelator:
         _require(isinstance(data["commands"], list), "commands must be list")
         seen_proven_rids: set[str] = set()
         seen_revoked_proven_rids: set[str] = set()
+        undispatched_cmd_count = 0
         for item in data["commands"]:
             cmd = TrackedCommand.from_dict(item)
             _require(
@@ -6455,6 +6501,7 @@ class ReadbackCorrelator:
             )
             _require(cmd.command_id not in corr._commands, "duplicate command_id in correlator snapshot")
             if not cmd.dispatched_to_host:
+                undispatched_cmd_count += 1
                 _require(
                     cmd.status == CorrelationStatus.UNKNOWN
                     and cmd.proven_tick is None
@@ -6571,6 +6618,29 @@ class ReadbackCorrelator:
                     rid in p_cmd.revoked_proven_readback_ids,
                     "revoked_readback_links proven_command_id missing rid in cmd.revoked_proven_readback_ids",
                 )
+        distinct_recorded_rids = (
+            corr._seen_readback_set
+            | corr._revoked_readback_ids
+            | seen_proven_rids
+        )
+        extra_conflict_rec = (
+            1
+            if seen_revoked_proven_rids
+            and all(
+                corr._revoked_readback_links[rid]["proven_command_id"] is not None
+                for rid in corr._revoked_readback_ids
+            )
+            else 0
+        )
+        min_corr_seq = (
+            len(distinct_recorded_rids)
+            + extra_conflict_rec
+            + undispatched_cmd_count
+        )
+        _require(
+            corr._corr_seq >= min_corr_seq,
+            "corr_seq smaller than minimum correlation count implied by correlator state",
+        )
         return corr
 
 
@@ -7037,6 +7107,7 @@ class ShadowBypassSession:
         evaluator: TaskEvaluator | None = None,
         max_readback_delay_ticks: int = 2,
         max_seen_readback_ids: int = 512,
+        max_journal_entries: int = 2048,
         route_blocked_ticks: int = 3,
         progress_stall_ticks: int = 5,
         hazard_margin: float = 1.5,
@@ -7064,7 +7135,7 @@ class ShadowBypassSession:
             config=task_config,
             evaluator=evaluator,
         )
-        self._journal = ShadowJournal()
+        self._journal = ShadowJournal(max_entries_per_stream=max_journal_entries)
         self._cand_seq = 0
         self._base_order_seq = 0
         self._cmd_seq = 0
@@ -8160,7 +8231,16 @@ class ShadowBypassSession:
                                 "undispatched shadow candidate action cannot be CONFIRMED in machine",
                             )
 
-            # 6. Journal <-> Machine <-> Correlator <-> Tracker cross-component consistency
+            # 6. Sequence counters & Journal <-> Machine <-> Correlator <-> Tracker consistency
+            for attr in ("cand_seq", "base_order_seq", "cmd_seq"):
+                val = body[attr]
+                _require(_is_int(val) and val >= 0, f"invalid {attr}")
+            cand_seq = body["cand_seq"]
+            base_order_seq = body["base_order_seq"]
+            cmd_seq = body["cmd_seq"]
+            _require(cmd_seq >= len(all_cmds),
+                     "cmd_seq smaller than correlator command count")
+
             for stream_name in (
                 "observations",
                 "events",
@@ -8194,8 +8274,16 @@ class ShadowBypassSession:
                             f"future tick in journal.{stream_name}",
                         )
 
+            cand_prefix = f"scand-{machine.seat}-"
+            cand_seqs: list[int] = []
             matched_proposal_cmd_ids: set[str] = set()
             for row in journal.shadow_candidates:
+                cseq = _parse_sequenced_id(row["record_id"], cand_prefix)
+                _require(
+                    cseq is not None,
+                    "invalid or wrong-seat record_id in journal.shadow_candidates",
+                )
+                cand_seqs.append(cseq)
                 if (
                     row["match_id"] == machine.match_id
                     and row["match_generation"] == machine.match_generation
@@ -8299,7 +8387,25 @@ class ShadowBypassSession:
                             "order_proposal group slots/generations disagree with correlator commands",
                         )
 
-            if len(journal.shadow_candidates) < journal.max_entries:
+            expected_cand_len = min(cand_seq, journal.max_entries)
+            _require(
+                len(cand_seqs) == expected_cand_len,
+                "journal.shadow_candidates count disagrees with cand_seq and max_entries",
+            )
+            expected_cand_start = cand_seq - len(cand_seqs) + 1
+            for offset, cseq in enumerate(cand_seqs):
+                _require(
+                    cseq == expected_cand_start + offset,
+                    "journal.shadow_candidates sequence gap, duplicate, out-of-order, or cand_seq mismatch",
+                )
+            cand_stream_complete = (
+                len(cand_seqs) == cand_seq
+                or any(
+                    row["match_generation"] < machine.match_generation
+                    for row in journal.shadow_candidates
+                )
+            )
+            if cand_stream_complete:
                 for cmd in all_cmds.values():
                     if cmd.lease_id is not None and cmd.action_id is not None:
                         _require(
@@ -8307,9 +8413,17 @@ class ShadowBypassSession:
                             "leased correlator command missing matching order_proposal in journal",
                         )
 
+            base_order_prefix = f"border-{machine.seat}-"
+            base_order_seqs: list[int] = []
             seen_base_order_ids: set[str] = set()
             seen_cur_base_cmd_ids: set[str] = set()
             for row in journal.base_actual_orders:
+                bseq = _parse_sequenced_id(row["base_order_id"], base_order_prefix)
+                _require(
+                    bseq is not None,
+                    "invalid or wrong-seat base_order_id in journal.base_actual_orders",
+                )
+                base_order_seqs.append(bseq)
                 _require(
                     row["base_order_id"] not in seen_base_order_ids,
                     "duplicate base_order_id in journal.base_actual_orders",
@@ -8347,7 +8461,25 @@ class ShadowBypassSession:
                         "journal base_actual_order disagrees with correlator command",
                     )
 
-            if len(journal.base_actual_orders) < journal.max_entries:
+            expected_base_len = min(base_order_seq, journal.max_entries)
+            _require(
+                len(base_order_seqs) == expected_base_len,
+                "journal.base_actual_orders count disagrees with base_order_seq and max_entries",
+            )
+            expected_base_start = base_order_seq - len(base_order_seqs) + 1
+            for offset, bseq in enumerate(base_order_seqs):
+                _require(
+                    bseq == expected_base_start + offset,
+                    "journal.base_actual_orders sequence gap, duplicate, out-of-order, or base_order_seq mismatch",
+                )
+            base_order_stream_complete = (
+                len(base_order_seqs) == base_order_seq
+                or any(
+                    row["match_generation"] < machine.match_generation
+                    for row in journal.base_actual_orders
+                )
+            )
+            if base_order_stream_complete:
                 for cmd in all_cmds.values():
                     if cmd.origin == "base_controller":
                         _require(
@@ -8355,8 +8487,19 @@ class ShadowBypassSession:
                             "correlator base_controller command missing from journal.base_actual_orders",
                         )
 
-            corr_rows_by_cmd: dict[str, list[dict[str, Any]]] = {}
-            cur_match_corr_rows: list[dict[str, Any]] = []
+            # Strict classification & retention-window verification for readback_correlations:
+            # - Normal records use canonical `corr-{seat}-{seq}` (`seq >= 1`), strictly sequential
+            #   and contiguous up to `correlator.corr_seq` across matches (never reset).
+            # - Clock-rollback special records use `corr-rb-{seat}-{tick}-{readback_id}` without
+            #   advancing `correlator.corr_seq`, and may legally interleave or occupy slots inside
+            #   the bounded FIFO retention window `journal.max_entries`.
+            normal_corr_prefix = f"corr-{machine.seat}-"
+            rollback_corr_prefix = f"corr-rb-{machine.seat}-"
+            normal_corr_rows: list[dict[str, Any]] = []
+            normal_corr_seqs: list[int] = []
+            rollback_corr_rows: list[dict[str, Any]] = []
+            normal_corr_rows_by_cmd: dict[str, list[dict[str, Any]]] = {}
+            cur_match_normal_corr_rows: list[dict[str, Any]] = []
             revoked_links = correlator.revoked_readback_links
             strict_identity_corr_reasons = frozenset((
                 "shadow_candidate_not_executed_on_host",
@@ -8365,6 +8508,45 @@ class ShadowBypassSession:
                 "ambiguous_multi_command_match",
             ))
             for row in journal.readback_correlations:
+                raw_cid = row["correlation_id"]
+                is_rollback_row = raw_cid.startswith(rollback_corr_prefix)
+                if is_rollback_row:
+                    row_rid = row.get("readback_id")
+                    _require(
+                        isinstance(row_rid, str) and bool(row_rid.strip()),
+                        "clock_rollback correlation record requires non-empty readback_id",
+                    )
+                    expected_rb_cid = f"corr-rb-{machine.seat}-{row['tick']}-{row_rid}"
+                    _require(
+                        raw_cid == expected_rb_cid,
+                        "malformed or mismatched clock_rollback correlation_id",
+                    )
+                    _require(
+                        row["reason"] == "clock_rollback"
+                        and row["status"] == CorrelationStatus.UNKNOWN.value
+                        and row.get("command_origin") is None
+                        and row["emitted_host_receipt"] is False
+                        and row.get("host_receipt_status") is None
+                        and row.get("readback_latency_ticks") is None,
+                        "clock_rollback correlation_id requires clock_rollback UNKNOWN non-receipt semantics",
+                    )
+                    rollback_corr_rows.append(row)
+                else:
+                    cseq = _parse_sequenced_id(raw_cid, normal_corr_prefix)
+                    _require(
+                        cseq is not None,
+                        "invalid, ambiguous, or wrong-seat correlation_id in journal.readback_correlations",
+                    )
+                    _require(
+                        not (
+                            row["status"] == CorrelationStatus.UNKNOWN.value
+                            and row["reason"] == "clock_rollback"
+                        ),
+                        "normal correlation_id cannot carry clock_rollback UNKNOWN record",
+                    )
+                    normal_corr_rows.append(row)
+                    normal_corr_seqs.append(cseq)
+
                 if not expected_can_prove:
                     _require(
                         row["status"] not in (
@@ -8383,10 +8565,11 @@ class ShadowBypassSession:
                         "offline session journal cannot contain proven host receipt status",
                     )
                 if (
-                    row["match_id"] == machine.match_id
+                    not is_rollback_row
+                    and row["match_id"] == machine.match_id
                     and row["match_generation"] == machine.match_generation
                 ):
-                    cur_match_corr_rows.append(row)
+                    cur_match_normal_corr_rows.append(row)
                     cid = row.get("command_id")
                     if (
                         row["reason"] in _REVOCATION_REASONS
@@ -8417,7 +8600,7 @@ class ShadowBypassSession:
                         )
                     if cid is not None and cid in all_cmds:
                         cmd = all_cmds[cid]
-                        corr_rows_by_cmd.setdefault(cid, []).append(row)
+                        normal_corr_rows_by_cmd.setdefault(cid, []).append(row)
                         if row.get("command_origin") is not None:
                             _require(row["command_origin"] == cmd.origin,
                                      "journal correlation command_origin disagrees with correlator")
@@ -8494,14 +8677,81 @@ class ShadowBypassSession:
                                 "shadow_candidate_not_executed_on_host correlation disagrees with command",
                             )
 
-            corr_stream_complete = len(journal.readback_correlations) < journal.max_entries
-            if corr_stream_complete:
+            if rollback_corr_rows:
+                _require(
+                    bool(journal.observations),
+                    "clock_rollback correlation record requires observation history",
+                )
+                if len(journal.observations) < journal.max_entries:
+                    rollback_obs_ticks = {
+                        obs_row["tick"]
+                        for obs_row in journal.observations
+                        if obs_row["clock_rollback"] is True
+                    }
+                    for rb_row in rollback_corr_rows:
+                        _require(
+                            rb_row["tick"] in rollback_obs_ticks,
+                            "clock_rollback correlation record lacks matching clock_rollback observation",
+                        )
+
+            corr_seq = correlator.corr_seq
+            total_corr_retained = len(journal.readback_correlations)
+            normal_corr_count = len(normal_corr_seqs)
+            _require(
+                normal_corr_count <= corr_seq,
+                "journal.readback_correlations normal record count exceeds correlator corr_seq",
+            )
+            if total_corr_retained < journal.max_entries:
+                _require(
+                    normal_corr_count == corr_seq,
+                    "non-full journal.readback_correlations missing normal correlation records relative to corr_seq",
+                )
+            expected_normal_start = corr_seq - normal_corr_count + 1
+            for offset, seq in enumerate(normal_corr_seqs):
+                _require(
+                    seq == expected_normal_start + offset,
+                    "journal.readback_correlations normal sequence gap, duplicate, out-of-order, or corr_seq mismatch",
+                )
+
+            prev_normal_mg = 0
+            mg_to_match_id: dict[int, str] = {machine.match_generation: machine.match_id}
+            for row in normal_corr_rows:
+                if row["reason"] not in ("stale_match_readback", "obs_tick_clock_rollback"):
+                    mg = row["match_generation"]
+                    mid = row["match_id"]
+                    _require(
+                        mg >= prev_normal_mg,
+                        "non-monotonic match_generation in journal.readback_correlations",
+                    )
+                    prev_normal_mg = mg
+                    if mg in mg_to_match_id:
+                        _require(
+                            mg_to_match_id[mg] == mid,
+                            "inconsistent match_id for same match_generation in journal.readback_correlations",
+                        )
+                    else:
+                        mg_to_match_id[mg] = mid
+
+            has_retained_prior_match_normal = any(
+                row["match_generation"] < machine.match_generation
+                and row["reason"] not in ("stale_match_readback", "obs_tick_clock_rollback")
+                for row in normal_corr_rows
+            )
+            cur_match_corr_complete = (
+                normal_corr_count == corr_seq
+                or has_retained_prior_match_normal
+            )
+            if cur_match_corr_complete:
                 for cmd in all_cmds.values():
-                    rows_for_cmd = corr_rows_by_cmd.get(cmd.command_id, [])
+                    rows_for_cmd = normal_corr_rows_by_cmd.get(cmd.command_id, [])
                     if not cmd.dispatched_to_host:
                         _require(
                             bool(rows_for_cmd)
-                            and all(r["status"] == CorrelationStatus.UNKNOWN.value for r in rows_for_cmd),
+                            and all(r["status"] == CorrelationStatus.UNKNOWN.value for r in rows_for_cmd)
+                            and any(
+                                r["reason"] == "shadow_candidate_not_executed_on_host"
+                                for r in rows_for_cmd
+                            ),
                             "undispatched command missing UNKNOWN journal correlation",
                         )
                     elif cmd.status == CorrelationStatus.PROVEN_EFFECTIVE:
@@ -8513,6 +8763,32 @@ class ShadowBypassSession:
                                 for r in rows_for_cmd
                             ),
                             "correlator PROVEN_EFFECTIVE missing matching real_host_readback journal entry",
+                        )
+                    elif cmd.status == CorrelationStatus.PROVEN_REJECTED:
+                        _require(
+                            any(
+                                r["status"] == CorrelationStatus.PROVEN_REJECTED.value
+                                and r["source_kind"] == ReadbackSourceKind.REAL_HOST_READBACK.value
+                                and r["readback_id"] == cmd.proven_readback_id
+                                for r in rows_for_cmd
+                            ),
+                            "correlator PROVEN_REJECTED missing matching real_host_readback journal entry",
+                        )
+                    elif (
+                        cmd.status == CorrelationStatus.UNKNOWN
+                        and cmd.status_reason in (
+                            "readback_timeout_missing",
+                            "readback_lease_expired",
+                            "ambiguous_multi_command_match",
+                        )
+                    ):
+                        _require(
+                            any(
+                                r["status"] == CorrelationStatus.UNKNOWN.value
+                                and r["reason"] == cmd.status_reason
+                                for r in rows_for_cmd
+                            ),
+                            "correlator UNKNOWN command missing matching timeout/ambiguity journal entry",
                         )
                     for rev_prid in cmd.revoked_proven_readback_ids:
                         _require(
@@ -8548,7 +8824,7 @@ class ShadowBypassSession:
                             any(
                                 r["readback_id"] == rev_rid
                                 and r["reason"] in link["reasons"]
-                                for r in cur_match_corr_rows
+                                for r in cur_match_normal_corr_rows
                             ),
                             "correlator revoked_readback_id missing matching conflict journal entry",
                         )
@@ -8561,29 +8837,29 @@ class ShadowBypassSession:
                                     CorrelationStatus.PROVEN_EFFECTIVE.value,
                                     CorrelationStatus.PROVEN_REJECTED.value,
                                 )
-                                for r in cur_match_corr_rows
+                                for r in cur_match_normal_corr_rows
                             ),
                             "correlator revoked proven_command_id missing proven journal entry",
                         )
-
-            # 7. Sequence counter monotonicity
-            for attr in ("cand_seq", "base_order_seq", "cmd_seq"):
-                val = body[attr]
-                _require(_is_int(val) and val >= 0, f"invalid {attr}")
-            if len(journal.shadow_candidates) < journal.max_entries:
-                _require(body["cand_seq"] >= len(journal.shadow_candidates),
-                         "cand_seq smaller than journal shadow_candidates count")
-            if len(journal.base_actual_orders) < journal.max_entries:
-                _require(body["base_order_seq"] >= len(journal.base_actual_orders),
-                         "base_order_seq smaller than journal base_actual_orders count")
-            _require(body["cmd_seq"] >= len(all_cmds),
-                     "cmd_seq smaller than correlator command count")
+                cur_match_normal_rids = {
+                    r["readback_id"]
+                    for r in cur_match_normal_corr_rows
+                    if r.get("readback_id") is not None
+                }
+                for seen_rid in correlator.seen_readback_ids:
+                    _require(
+                        seen_rid in cur_match_normal_rids,
+                        "correlator seen_readback_id missing from complete journal.readback_correlations",
+                    )
 
             session = cls(
                 machine.match_id,
                 machine.seat,
                 task_config=machine.config,
                 evaluator=evaluator,
+                max_readback_delay_ticks=correlator.max_delay,
+                max_seen_readback_ids=correlator.max_seen,
+                max_journal_entries=journal.max_entries,
                 host_profile=host_profile,
             )
             session._obs_adapter = obs_adapter
@@ -8593,9 +8869,9 @@ class ShadowBypassSession:
             session._journal = journal
             session._last_frame = last_frame
             session._awaiting_post_recovery_frame = awaiting_post_recovery
-            session._cand_seq = body["cand_seq"]
-            session._base_order_seq = body["base_order_seq"]
-            session._cmd_seq = body["cmd_seq"]
+            session._cand_seq = cand_seq
+            session._base_order_seq = base_order_seq
+            session._cmd_seq = cmd_seq
             return session
         except (KeyError, TypeError) as exc:
             raise ValueError(f"malformed shadow session snapshot: {exc}") from exc
