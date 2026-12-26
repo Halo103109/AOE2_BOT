@@ -30,7 +30,7 @@ def verifier(producer):
     """Also cover the producer files outside its frozen loop, including a legacy checkout."""
     root = producer.root
     paths = [root/'tools'/name for name in ('loop_open_study.py', 'loop_reference_pilot.py', 'loop_reference.py')]
-    for folder in (Path(__file__).parent, root/'training/open_data', root/'training/referee_data'):
+    for folder in (Path(__file__).parent, root/'training/open_data', Path(producer.seats.__file__).parent):
         paths.extend(sorted(folder.rglob('*.py')))
     # build_id is memoized in the producer. Re-read its actual loop and micro sources.
     paths.extend(sorted(p for p in (root/'training/loop').rglob('*') if p.suffix in ('.py', '.json')))
@@ -196,10 +196,13 @@ class History(Diagnosis):
         self.cell_names = [p.name for p in self.diagnostic.stamps if p.parent == part.base]
         homes = inventory.homes(part.base, part.sheet['formal']['name'])
         self.formal_files = set()
+        self.migration_files = set()
         if homes:
             home, = homes
             files = [*(home/n for n in source.COPIES), *self._registration_files(home)]
             self.formal_files = {part._inputs.pin(path) for path in files}
+            if part.marker is not None:
+                self.migration_files = {part.marker, home/'open'/part.source.gate.REGISTRATION}
             self._load(ledger.Desk(part.base, home))
 
     def _registration_files(self, home):
@@ -213,6 +216,8 @@ class History(Diagnosis):
 
     def _allowed(self, path):
         path = Path(path)
+        if path in self.migration_files:
+            return self.part._inputs.stamp(path)
         if path in self.formal_files:
             # Initialization binds one identity from discovery through prepare.
             # Subsequent claims must still be able to retry a valid recompression.
@@ -226,7 +231,17 @@ class History(Diagnosis):
         paths = [p.path, desk.folder/'binding.json', *(home/n for n in source.COPIES),
                  *self._registration_files(home)]
         dirs = _dirs(p.base, home, home/'open', home/'pilot', desk.folder.parent, desk.folder)
-        return cache._digest([self.code, self.sheet, dirs, Snapshot(lambda: paths, self.stats).digest()])
+
+        def controls():
+            stamps = _tree(paths)
+            # Both copies of the provenance stay pinned, including on a cold
+            # survey and at pack boundaries that do not run another claim.
+            for path in self.migration_files:
+                p._inputs.pin(path)
+                stamps[path] = p._inputs.stamp(path)
+            return stamps
+
+        return cache._digest([self.code, self.sheet, dirs, Snapshot(controls, self.stats).digest()])
 
     def _load(self, desk):
         secret = local.key()

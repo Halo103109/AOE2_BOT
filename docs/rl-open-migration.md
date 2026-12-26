@@ -43,7 +43,85 @@ python3 -B -m tests.open_migration_clock "$OLD_SOURCE" "$NEW_SOURCE"
 | 支付与结局 | 无生产扣款，12 tick 超时未决。没有真实支付或自然终局证据 |
 | 首差 | 合成父局两拍、分叉窗口和终态摘要未发现差异。旧、新 match 分别为 `51423ebe…` 和 `12144396…` |
 
-**待独立验收**　VPS 没有启动真实对局、训练或读取实际研究。源码导出只用于上述静止测试。完整 Git 准入、原研究实际恢复、真实推进的支付和逐拍差异、正式部署环境下的时间与内存尚未实测。任何一项测试通过都不授权训练。
+**Dot 对 #195 的独立验收**　仅适用于 `e3c61685c774022219e6e044bc543faa3b8a5817`。Dot 报告 53/53 通过。新旧 SIM 各跑 6 秒一父局、三分叉，4 行命令及回执、7 条训练单位或研究科技的扣款记录、8 个比较通道均相同，各自重放通过且无资源降级。这一结果没有覆盖 #196 联合候选、正式研究恢复、训练或长局速度。
+
+## #196 联合验收
+
+在上述协调器基点上保留 #193 的 `345b93ef34cf512008544f94b4529bfa331ed34d` 和 #195 的完整历史。注册前先锁定联合 PR 记录的 BOT 提交和 Git tree。预检报告中的 `coordinator_base` 仍指协议基点。正式注册时写入的 `producer.revision` 及三组源码摘要来自最终选定的干净版本。后续并行恢复使用同一提交。不要在两份原 PR 或中间合成树上预先注册。
+
+只有 v2 表摘要匹配时，并行诊断和正式研究才会固定本根的 `training/rl-loop/open-migration.json.gz`。校验归档封印、注册合同、版本、生产者、研究 ID 和正式登记内的来源副本。初始化至 claim、历史调查和每个分片边界都保护文件身份，正式控制清单还复核字节摘要。标记缺失时权威端拒绝使用交接副本替代它。单独的正式交接沿用原流程，远端任务包仍仅携带协议和顺序文件，登记通过摘要绑定。旧表和独立 QA 计划不要求标记。
+
+### 轻量复核
+
+在联合提交的仓库根目录使用已有 Python。临时 HOME 隔离本机签名。下列命令不启动对局或训练。
+
+```bash
+set -euo pipefail
+export HOME="$(mktemp -d)" PYTHONPATH=tests
+python3 -B -m tools.loop_open_migrate preflight | cmp - docs/rl-open-migration-preflight.json
+python3 -B -m unittest \
+  tests.test_open_history tests.test_open_proofs tests.test_open_shard_batch \
+  tests.test_open_shard_joint tests.test_shard_branch tests.test_open_shard_guard.GuardedReplayTests \
+  tests.test_open_shard_space.BillTests tests.test_open_parallel.GuardTests \
+  tests.test_open_parallel.StopRuleTests tests.test_open_initialization tests.test_open_joint_audit \
+  tests.test_referee_export.SeparationTests tests.test_referee_export.ManifestTests \
+  tests.test_referee_seats.VersionTests tests.test_referee_value.Reader.test_rejects_unknown_schema_and_subjects \
+  tests.test_open_migration tests.test_open_migration_parallel
+```
+
+新增夹具使用完整 v2 表、公开预检合同、手写来源元数据和模拟选格，替代引擎构造。走原生预约、登记、首次与缓存 claim、worker 初始化和恢复。分片用两包手写失败记录检查批量派发、权威导入、首包保留、第二包拒绝及原租约续办。未生成成功对局或重放证明。另测错版、来源不符、重封、损坏、丢失、重定向及同内容替换。旧生产者初始化、历史签名和合成重放由原套件覆盖。
+
+### Dot 真实验收顺序
+
+以下命令分阶段在 Dot 执行。使用已有干净 checkout 和公开 profile，路径均为绝对路径。`BOT_COMMIT`、`BOT_TREE` 取自联合 PR 的候选记录，`QA` 是仓库和所有研究根之外的新空目录。`OLD_SIM`、`NEW_SIM` 对应上表两版 SIM，`EARLIER` 是旧 BOT `52e5426e…`。先核对身份，再做独立短局和[完整跨机分片验收](rl-open-shard-joint.md#dot-公开短局)。后者需要至少 5 核、9 GiB 可用内存和超过 6 GiB 可用磁盘。
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$BOT_COMMIT"
+test "$(git rev-parse 'HEAD^{tree}')" = "$BOT_TREE"
+test -z "$(git status --porcelain)"
+git merge-base --is-ancestor 345b93ef34cf512008544f94b4529bfa331ed34d HEAD
+git merge-base --is-ancestor e3c61685c774022219e6e044bc543faa3b8a5817 HEAD
+python3 -B -m tools.loop_open_compare --old-engine "$OLD_SIM" --new-engine "$NEW_SIM" \
+  --profile "$PROFILE" --workload smoke --workers 1 --games 1 --output "$QA/joint-smoke"
+PYTHONPATH=tests python3 -B -m tests.bench_open_shard_joint \
+  --engine "$OLD_SIM" --earlier "$EARLIER" --output "$QA/joint-shards"
+```
+
+保留 `joint-smoke/comparison.json` 并核对 `MATCHED`、通道计数、各侧重放和零任务历史复查。第二项使用旧 SIM 上的两个 BOT 生产者和公开短表，要求完整 `PASS`，保留 `inputs.json`、`timings.json` 和各组报告。两项都没有运行真实 v2 正式研究。
+
+在候选固定并获准做隔离注册检查后，以下命令只用新建的公开 QA 目录。先在旧 SIM 上冻结一个 v1 单元充当来源，再在新 SIM 上注册并冻结 v2 的第一个诊断单元。两个独立解释器分别核对首次 claim 和恢复，全程不采集。QA 根永不转作正式研究。
+
+```bash
+set -euo pipefail
+test "$(git rev-parse HEAD)" = "$BOT_COMMIT"
+test "$(git rev-parse 'HEAD^{tree}')" = "$BOT_TREE"
+test -z "$(git status --porcelain)"
+test ! -e "$QA/v1" && test ! -L "$QA/v1" || exit 1
+test ! -e "$QA/v2" && test ! -L "$QA/v2" || exit 1
+python3 -B -m tools.loop_open_study freeze --part open-matrix-v1-3000-early \
+  --data-root "$QA/v1" --engine "$OLD_SIM" --profile "$PROFILE"
+inputs=(--old-root "$QA/v1" --engine "$NEW_SIM" --profile "$PROFILE")
+python3 -B -m tools.loop_open_migrate preflight "${inputs[@]}" > "$QA/checked.json"
+python3 -B -m tools.loop_open_migrate register "${inputs[@]}" --data-root "$QA/v2" > "$QA/registered.json"
+python3 -B -m tools.loop_open_study freeze --sheet experiments/learning/open-study-v2.json \
+  --part open-matrix-v2-3000-early --data-root "$QA/v2" --engine "$NEW_SIM" --profile "$PROFILE"
+for pass in 1 2; do
+  python3 -B - "$QA/v2" "$NEW_SIM" "$PROFILE" <<'PY'
+import sys
+from tools.loop_open_parallel import package
+source = package().source
+producer = source.Source()
+part = source.Part(producer, producer.base(sys.argv[1]), sheet=producer.tool.migration.TARGET,
+                   part='open-matrix-v2-3000-early', engine=sys.argv[2], profile=sys.argv[3])
+part.claim()
+part.claim()
+print(part.binding())
+PY
+done
+```
+
+核对两次输出的研究 ID 和代码相同。真实 v2 正式 claim 和权威导入还需独立研究按原规则选格、冻结、获得采集许可后另行验证。不要为验收改写诊断结果或提前冻结正式变体。
 
 ## Dot 同负载对照
 
@@ -60,7 +138,8 @@ compare=(python3 -B -m tools.loop_open_compare --old-engine "$OLD_SIM" --new-eng
 - 每侧都是独立的 reference-pilot，沿用正式配置和内置控制器。仅两侧 QA 互用同一个独立编号族，4 个任务覆盖两个已知对手和镜像。正式采集及封存不使用该族。禁止从 QA 导入任何样本。默认关闭分叉并行，先隔离 SIM 版本变量。
 - 两侧串行。按 CPU affinity 和容器整核配额额外留 1 核，数值库线程各 1。每 worker 预留 2 GiB，另留 1 GiB，磁盘保留 5 GiB，每任务 180 分钟。预留值不等于硬上限。记录机器实际配额，检查 `peak`、`observed_workers`、`degraded`、磁盘与交换情况。资源不足、降级、超时、并发度不同或重用已有任务的轮次不能作为速度证据。
 - `initial.json` 比较初始状态、原序配置、任务、种子和镜像。每侧的 `collect.json` 包含父局及 Q 续局，`replay.json` 对本侧完整重放，`history.json` 再执行相同重放请求且须启动零个任务。观察各文件 `body.seconds` 的端到端墙钟时间、CPU 秒与 `parallel.phases.survey`。历史耗时含启动和历史证明检查，survey 已包含在各次时间内，勿重复相加。
-- `comparison.json` 按任务分别比较命令、回执、合法菜单和选择、训练单位与科技的实扣、每拍 SIM 帧、探测和终局原因。分叉另比首个决策窗口的命令与支付证据、停拍、标签和终态。分叉差异定位到探测拍，原始归档没有分叉全程逐拍轨迹。缺证、不同初始条件、重放失败、缺任务或无应有分叉都不通过。不同则查 `first_difference` 的序号和两侧值，帧的首列为该步起点 tick。首次差异不等于根因。
+- `comparison.json` 的 `observations` 说明取样边界。`frames` 比较父局每次会话记录的起点 tick、步长及日志帧摘要。一个记录步可跨多个物理拍，帧一致不能证明每个物理拍都相同。`production_paid` 只比较训练单位和研究科技的实扣记录，无法推断建造、续种、退款、采集等全部经济事件一致。
+- 其余通道比较命令、回执、合法菜单和选择、探测、终局原因与分叉。分叉核对首个决策窗口的命令与支付证据、停拍、标签和终态。分叉差异定位到探测拍，原始归档没有分叉全程逐拍轨迹。缺证、不同初始条件、重放失败、缺任务或无应有分叉都不通过。不同则查 `first_difference` 的序号和两侧值，首次可见差异未必是根因。
 - 只在同工作量且所有配对均为 MATCHED 时比较时间。轨迹差异标为 DIFFERENT，缺少预期分叉标为 NO_FORK，降级或采集、重放未达到请求并发度标为 RESOURCE_MISMATCH。分别列出 AB、BA 的旧值、新值和旧耗时除以新耗时。两个顺序方向相反时结论为未确定，不能只报最快一次。若发生语义变化，单列差异和实耗，重新诊断，不能声称等价加速。即便全相同，两版的证明仍不得互用。
 
 ## Dot 注册与恢复

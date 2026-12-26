@@ -417,6 +417,7 @@ class Part:
     engine=None gives a view for reports. It can neither play nor check a worker's files.
     """
     history = None
+    marker = None
 
     def __init__(self, source, base, *, sheet=None, part=None, plan=None, engine=None, profile=None,
                  session=None, read_cache=None, for_worker=False, read_only=False):
@@ -435,6 +436,12 @@ class Part:
         else:
             self.path = Path(sheet or sheets.DEFAULT).absolute()
             self.sheet = inputs.sheet(self.path)
+            migration = getattr(tool, 'migration', None)
+            if migration is not None and source.digest(self.sheet) == migration.TARGET_ID:
+                # A coordinator owns the registered root. It must never fall back
+                # to the registration-only copy used by a transferred study.
+                self.marker = inputs.pin(self.base/migration.MARKER)
+                require(safeio.info(self.marker).st_nlink == 1, 'linked migration marker')
             if part == tool.FORMAL:
                 from .history import History
                 self.history = History(self)
@@ -453,6 +460,8 @@ class Part:
         require(self.home is not None, 'freeze this part first')
         for rel in COPIES:
             inputs.pin(self.home/rel)
+        if self.marker is not None:
+            self._check_migration(wanted)
         frozen_override = None
         if engine is not None:
             with inputs.reference(profile, home=self.home, plan=wanted) as read:
@@ -481,6 +490,17 @@ class Part:
                 and self.order == dict(source.pilot._order(self.frozen, self.jobs), code=self.order['code']),
                 'unexpected frozen study or order')
         inputs.check()
+
+    def _check_migration(self, plan):
+        prod = self.source
+        frozen = self._inputs.archive(self.home/'protocol.json.gz')
+        expected = None
+        if self.history is not None:
+            registration = self._inputs.archive(self.home/'open'/prod.gate.REGISTRATION)
+            expected = prod.digest(registration['migration'])
+        record = self._inputs.archive(self.marker, expected)
+        prod.tool.migration.check_record(record, plan, prod.digest(frozen), frozen['engine'])
+        require(record['producer']['revision'] == prod.revision, 'other migration producer revision')
 
     def refresh_watch(self):
         with self._inputs.cells(self.base, [self.name]):
@@ -656,8 +676,15 @@ class Part:
 
     def claim(self):
         """What the producer asks before every game: the frozen order, its code and the right to play."""
-        with self._inputs.sheets(), self.history.gate_reads() if self.history else nullcontext():
-            return self._claim()
+        reads = self.history.gate_reads() if self.history else nullcontext()
+        if self.marker is not None:
+            self._inputs.pin(self.marker)
+            if self.history is None:  # A diagnostic cell has no formal history.
+                reads = self._inputs.cell_reads({self.marker, self.home/'pilot/order.json.gz'})
+        with self._inputs.sheets(), reads:
+            self._claim()
+        if self.marker is not None:
+            self._inputs.pin(self.marker)
 
     def _claim(self):
         require(not self._read_only, 'a read-only part may not be claimed for writing')

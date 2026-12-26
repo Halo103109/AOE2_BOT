@@ -22,6 +22,12 @@ from training.referee_data import schema
 ROOT = Path(__file__).resolve().parents[1]
 PINS = dict(old=schema.PIN_V2, new=schema.PIN_V4)
 CELLS = ('3000-early', '3000-late', '5400-early', '5400-late', '3000-parents', '5400-parents')
+OBSERVATIONS = dict(
+    frames='Session log digest per recorded step. A step can span multiple physical ticks. '
+           'Matching frames do not establish equality at every tick.',
+    production_paid='Recorded charges for training units and researching technologies only. '
+                    'Other economic events are outside this comparison.',
+    forks='Probe, first decision window and terminal evidence. Intermediate ticks are unobserved.')
 
 
 def plan(arm, workload):
@@ -190,7 +196,7 @@ def run(args):
     status = verdict(pairs, arms, args.workload, workers)
     report = dict(schema='ab.loop.open-comparison.v1', producer=commit, arms=arms, pairs=pairs, status=status,
                   workers=workers, cpu_slots=guard.cpu_slots(), new_first=args.new_first, workload=args.workload,
-                  training_eligible=False)
+                  observations=OBSERVATIONS, training_eligible=False)
     save(output/'comparison.json', report)
     return report
 

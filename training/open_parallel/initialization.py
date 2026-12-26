@@ -59,7 +59,6 @@ class Inputs:
             finally:
                 sheets.load = original
 
-    @contextmanager
     def cells(self, base, names, *, orders=False):
         """The producer's _home, _own and Watch constructor need only these controls."""
         allowed = set()
@@ -67,7 +66,10 @@ class Inputs:
             for home in inventory.homes(base, name):
                 for rel in source.COPIES if orders else source.COPIES[:1]:
                     allowed.add(self.pin(home/rel))
+        return self.cell_reads(allowed)
 
+    @contextmanager
+    def cell_reads(self, allowed):
         def stamp(path):
             require(Path(path).absolute() in allowed, f'unexpected cell control {path}')
             return self.stamp(path)
