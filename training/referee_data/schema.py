@@ -182,18 +182,28 @@ V2 = Profile(FEATURE_SCHEMA, FEATURE_NAMES, UNITS, GRID_CHANNELS,
 # The same games. training/loop now asks training/open_data before it plays or fits a preregistered study.
 V3 = replace(V2, package=SCHEMA_V3, sources=dict(
     V2.sources, loop='5db6822165e4f44b3362489809be9270040c97fd9d8b23b8dcd4897e8d737069'))
-PROFILES = dict(v1=V1, v2=V2, v3=V3)
+# New simulator, same public rule fingerprint and loop. Keep a separate package,
+# even if a particular recording happens to have the same session checksum.
+PIN_V4 = dict(revision='4f4f11335e6a52b9cc2819c3f1f46eacc21fa0fc', tree='5e22ac0bd5fa5b735b93fa679ad80cd22309dd81',
+              kernel='01390cbc0c3527c1006fb931146b1ec2c120f6c67010b38ab5fd136729092cb8',
+              build='fb9fba1fc83c1ee3a88d091203d862cc628e59183c668095f5bb2ae6daacda1e',
+              rules=bridge.PUBLIC_RULES, openings='22f95ae3af4ff0593fe0810fb4bd77abd8f39b7fd12641e73095b6715dd166a2')
+V4 = replace(V3, package='aoe2.referee.v4', engine={k: PIN_V4[k] for k in V3.engine},
+             sources=dict(V3.sources, sim=PIN_V4['build']))
+PROFILES = dict(v1=V1, v2=V2, v3=V3, v4=V4)
 
 
 def version_for(pin, build=None):
     """The profile version for the engine a frozen plan names and the build that recorded it.
 
-    A plan without an engine is older than this field. An unknown build gets the newest version, which refuses it.
+    Frozen checks the returned profile's build as well. Never select a profile by build across engines.
     """
     if pin is None or pin == engines.ORIGINAL:
         return 'v1'
+    if pin == PIN_V4:
+        return 'v4'
     bridge.need(pin == PIN_V2, 'engine_not_registered', 'BLOCKED')
-    return next((k for k, p in PROFILES.items() if p.build is not None and p.build == build), 'v3')
+    return 'v2' if build == V2.build else 'v3'
 
 
 def number(v):

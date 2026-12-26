@@ -17,8 +17,9 @@ are collected strictly in its order. One stops as soon as its missing games coul
 pass. The formal study can be frozen only after the rules selected its cell, and freezing also plans
 the referee's own sealed openings without recording or opening any.
 
-Games are real and slow. Run them on Dot. A stopped call resumes with the same command. Two processes
-may collect the formal study at once only with different --split.
+Games are real and slow. Run them on Dot. A stopped call resumes with the same command. On v1, two
+processes may collect the formal study at once only with different --split. For v2, register a fresh
+root with tools.loop_open_migrate first. Use one coordinator per study, including serial commands.
 
 quality judges every head by itself. fit repeats that judgement and starts only heads that pass. A
 diagnostic cell never fits. training.loop and every other command ask the same rules before they play or
@@ -32,6 +33,7 @@ No command here opens a test, qualification or sealed game.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from copy import deepcopy
 from functools import lru_cache
 import gzip
@@ -48,7 +50,7 @@ from training.loop import archive
 from training.loop.__main__ import data_root, emit
 from training.loop.experiment import Experiment
 from training.loop.protocol import digest, load, require, save, unseal
-from training.open_data import admission, decision, gate, proofs, sheet as sheets
+from training.open_data import admission, decision, gate, migration, proofs, sheet as sheets
 from training.referee_data import tasks
 
 _RAW_ARCHIVE_READ = archive.read
@@ -412,6 +414,7 @@ def _experiment(plan, args, base):
 def freeze_formal(sheet, run, step, code=None):
     """Fix the study, its order and the referee's sealed openings. Records and opens no game."""
     from training.referee_data import collection
+    origin = migration.guard(run)     # before the selection writes anything
     # Written first: without it neither this nor any other command may freeze the study.
     if code is None:
         code = diagnosed(sheet, run.base)
@@ -425,7 +428,8 @@ def freeze_formal(sheet, run, step, code=None):
         save(path, collection.plan_sealed(run.home, sheet['formal']['sealed_families']))
     archive.write(run.home/'open'/gate.REGISTRATION, dict(
         schema=REGISTRATION, sheet=digest(sheet), study=run.study.id, cell=step['cell'], mode=step['mode'],
-        decision=step, selection=digest(selected), sealed=digest(load(path))))
+        decision=step, selection=digest(selected), sealed=digest(load(path)),
+        **({'migration': origin} if origin else {})))
     return dict(out, sealed_schedule=str(path))
 
 
@@ -485,20 +489,44 @@ def _scope(run, args):
     return dict(upto=count if args.upto is None else args.upto, split=args.split, brief=True)
 
 
+@contextmanager
+def _writer(sheet, run, args):
+    """Serial v2 commands share the coordinator's lock and respect its offline leases."""
+    if digest(sheet) != migration.TARGET_ID:
+        yield
+        return
+    from training.loop import protocol
+    from training.open_parallel import ledger, shard
+    run._permit('reference')
+    binding = dict(study=run.study.id, code=pilot.build_id())
+    desk = ledger.Desk(run.base, run.home).open('serial', binding)
+    try:
+        leased = shard.open_positions(desk, protocol, binding)
+        scope = _scope(run, args)
+        jobs = pilot._jobs(run.study.frozen)
+        positions = [i for i, j in enumerate(jobs, 1) if args.split in (None, j['split'])]
+        require(set(positions[:scope['upto']]).isdisjoint(leased), 'task leased to an offline shard')
+        yield
+    finally:
+        desk.close()
+
+
 def collect(sheet, args, base):
     if args.part != FORMAL:
         step = decided(sheet, base)
         require(step['next'] == args.part, f'the rules do not allow this cell now, next: {step["next"] or step["status"]}')
     run, watch = _run(sheet, args, base)
     budget = Budget(args.max_games, args.max_minutes, watch and (lambda: decision.finished(watch.verdict())))
-    done = pilot.collect(run, retry=args.retry_failed, stop=budget, **_scope(run, args))
+    with _writer(sheet, run, args):
+        done = pilot.collect(run, retry=args.retry_failed, stop=budget, **_scope(run, args))
     return dict(done, started=budget.started, stopped=budget.why, verdict=watch and watch.verdict())
 
 
 def replay(sheet, args, base):
     run, watch = _run(sheet, args, base)
     budget = Budget(args.max_games, args.max_minutes)
-    done = pilot.replay(run, branches=args.branches, stop=budget, **_scope(run, args))
+    with _writer(sheet, run, args):
+        done = pilot.replay(run, branches=args.branches, stop=budget, **_scope(run, args))
     # A row read before its proof existed says so. Read the finished rows once more.
     return dict(done, started=budget.started, stopped=budget.why,
                 verdict=watch and Watch(sheet, args.part, watch.home).verdict())
@@ -514,6 +542,10 @@ def _check_registered(sheet, home):
             and record['selection'] == digest(archive.read(home/'open'/gate.SELECTION))
             and record['sealed'] == digest(load(home/'open'/SEALED)), 'the registration describes another study')
     require(_producer(home)[0] == 'current', 'formal data of another producer, it is never joined with this one')
+    if record['sheet'] == migration.TARGET_ID:
+        migration.check_record(record['migration'], frozen['plan'], record['study'], frozen['engine'])
+        require(load(home/'open'/SEALED)['seeds'] == migration.allocation(sheet)[sheet['formal']['name']]['referee'],
+                'changed referee opening allocation')
     return record
 
 

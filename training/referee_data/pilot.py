@@ -43,19 +43,21 @@ PREPARED = [['range', 8.5, -0.5], ['house', -4, 5]]     # a producer and room fo
 FORKS = dict(forks=dict(name='referee-pilot-forks', salt='referee-pilot-forks-v1', first_seed=10200, known=['pressure']))
 FORKS_BOOK = '88e481a2de75653e152ec599e8dcd48e41eb31e5337e91fda99f11b5dd081ed8'    # digest of the public opening book with PREPARED
 JOINED = {**JOINT, **FORKS}
-STUDIES = dict(v1=PLANS, v2=JOINED, v3=JOINED)       # the same games by the producer of each version
+STUDIES = dict(v1=PLANS, v2=JOINED, v3=JOINED, v4=JOINED)
+FORKS_BOOK_V4 = '0f24be6979639b61c75621dad84b27734874516d5609c26fa145d0c2102c9776'
 # Real, legal games of another configuration, filed under a planned calibration game.
 OTHER_STOCK = [740, 320, 200, 100]
 
 
-def plan(which='single'):
+def plan(which='single', *, version='v3'):
     from training.loop import study
     p = study.load_plan()
     p.update({**PLANS, **JOINED}[which])
     if which in JOINED:
-        pin = schema.PIN_V2
+        pin = schema.PIN_V4 if version == 'v4' else schema.PIN_V2
+        forks = FORKS_BOOK_V4 if version == 'v4' else FORKS_BOOK
         p.update(engine=dict(pin), profile=dict(rules=pin['rules'],
-                                                book=FORKS_BOOK if which in FORKS else pin['openings']))
+                                                book=forks if which in FORKS else pin['openings']))
     p['cases'] = [dict(name='open-duel', lineup=['@', '?'], game=dict(
         teams=[1, 2], terrain='open', interval=3, hz=2, limit_s=240))]
     p['settings'].update(economy_s=120, probes=[60], alternatives=3)
@@ -114,7 +116,7 @@ def record(folder, build, *, version='v1'):
     from training.loop.study import Study
     out = {}
     for which in STUDIES[version]:
-        frozen = Study(plan(which), **(written_out(which) if which in JOINED else {}))
+        frozen = Study(plan(which, version=version), **(written_out(which) if which in JOINED else {}))
         require(frozen.engine == build, 'the study runs on another build')
         seen = []
         run = Experiment(frozen, folder/which, progress=seen.append)
