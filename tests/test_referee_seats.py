@@ -235,9 +235,23 @@ class VersionTests(Forked):
         self.assertEqual(len(list((self.cache/'games').iterdir())), 24)      # nothing was shared
         with self.assertRaisesRegex(ValueError, 'cache of another version'):
             collection.audit(self.home, cache=batches.Cache(self.cache))
-        for bad in ('v1', 'v4', None):
+        for bad in ('v1', 'unknown', None):
             with self.assertRaisesRegex(replay.Refused, 'unknown_profile_version'):
                 replay.request(dict(raw, version=bad), self.root)
+
+    def test_new_engine_has_its_own_package_and_replay_cache(self):
+        self.collect()
+        p = dict(self.frozen.plan, engine=schema.PIN_V4)
+        home = self.study('new', body=protocol(p, engine=schema.V4.build))
+        self.collect('new-engine', home=home, cache=self.cache)
+        m = package.manifest(self.root/'new-engine/package')
+        self.assertEqual((m['schema'], m['engine']), ('aoe2.referee.v4', dict(schema.V4.engine, build=schema.V4.build)))
+        self.assertEqual(collection.confirm(self.root/'new-engine', home)['holds'], [])
+        with self.assertRaisesRegex(ValueError, 'packages from different experiments'):
+            package.compatible([self.root/'out/package', self.root/'new-engine/package'])
+        with self.assertRaisesRegex(ValueError, 'cache of another version'):
+            collection.audit(home, cache=batches.Cache(self.cache, 'v3'))
+        self.assertEqual(len(list((self.cache/'games').iterdir())), 24)
 
     def test_games_of_the_earlier_producer_keep_their_own_version(self):
         """Read under v2 as before. No package, cache or identity is shared with v3."""

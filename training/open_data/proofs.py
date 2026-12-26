@@ -39,6 +39,9 @@ def producer(frozen, order):
     pin = frozen['plan'].get('engine')
     if set(code) != {'sim', 'loop', 'siege'} or pin and code['sim'] != pin['build']:
         return None
+    from training.referee_data import schema
+    if code['sim'] == schema.PIN_V4['build'] and (pin != schema.PIN_V4 or code != schema.V4.sources):
+        return None     # no legacy proof format on this engine
     mine = {k: code[k] for k in ('loop', 'siege')}
     if mine == _here():
         return 'current'

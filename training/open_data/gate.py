@@ -24,7 +24,7 @@ from threading import RLock
 from training.loop import archive
 from training.loop.protocol import digest, require
 
-from . import admission, sheet as sheets
+from . import admission, migration, sheet as sheets
 
 TOOL = Path(__file__).resolve().parents[2]/'tools'/'loop_open_study.py'
 SELECTION, REGISTRATION = 'selection.json.gz', 'registration.json.gz'
@@ -176,6 +176,7 @@ def _admitted(sheet, base, home, study, heads):
 def permit(run, stage, heads=()):
     """Return for every study outside the sheets and for a formal study at its time. Raise otherwise."""
     require(stage in ('freeze', 'play', 'fit'), 'unknown stage')
+    migration.guard(run, freeze=stage == 'freeze')
     found = sheets.claim(run.study.config)
     if found is None:
         return

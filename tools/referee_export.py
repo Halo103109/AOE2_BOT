@@ -14,7 +14,7 @@
     python tools/referee_export.py accept --engine ENGINE --output NEW_DIRECTORY [--version v2] [--long]
     python tools/referee_export.py pilot --engine ENGINE --output NEW_DIRECTORY [--version v2]
 
-v1 is AOE2_sim 85603a49, v2 is a4d23fc2 with the registered producer. A study belongs to the version of
+v1 is AOE2_sim 85603a49, v2 and v3 are a4d23fc2 with distinct producers, v4 is 4f4f1133. A study belongs to the version of
 the engine its plan names, a request says it itself. The versions share no cache, package or model.
 
 STUDY is the folder with the frozen protocol.json.gz. It is only read. collect, export, accept and pilot

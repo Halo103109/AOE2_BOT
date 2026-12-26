@@ -578,7 +578,8 @@ class ManifestTests(Folder):
         refuse('registered schema', lambda m: m['grid_channels'].reverse())
         refuse('registered schema', lambda m: m['feature_units'].update({'stock.food': 'hp'}))
         refuse('unregistered feature schema', lambda m: m.update(feature_schema='aoe2.referee.features.v1/'+'0'*64))
-        refuse('unknown package schema', lambda m: m.update(schema='aoe2.referee.v4'))
+        refuse('unknown package schema', lambda m: m.update(schema='aoe2.referee.unknown'))
+        refuse('another engine', lambda m: m.update(schema='aoe2.referee.v4'))
         refuse('another engine', lambda m: m.update(schema='aoe2.referee.v2'))      # v2 is another engine
         refuse('input schema', lambda m: m.update(input_schema='other'))
         refuse('input schema', lambda m: m.update(grid_layout=['channel', 'column_x', 'row_y']))
@@ -1002,13 +1003,24 @@ class SeparationTests(unittest.TestCase):
                # Prints the referee's own readiness beside the seats' and plans its sealed openings.
                # test_open_study checks that a seat fit gets nothing but the names of its heads.
                ROOT/'tools/loop_open_study.py'}
+        # Exact offline imports only. A new import in any of these files still fails.
+        offline = {
+            'tools/loop_open_transfer.py': {'from training.referee_data import collection, joint, package'},
+            'training/open_parallel/source.py': {
+                "self.seats = import_module('training.referee_data.seats')",
+                "self.tasks = import_module('training.referee_data.tasks')"},
+            'tools/loop_open_migrate.py': {'from training.referee_data import collection, schema'},
+            **{name: {'from training.referee_data import schema'} for name in (
+                'tools/loop_open_compare.py', 'training/open_data/migration.py', 'training/open_data/proofs.py')}}
         found = []
         for folder in ('training', 'tools', 'candidates', 'experiments'):
             for path in (ROOT/folder).rglob('*.py'):
                 if path in own or ROOT/'training/referee_data' in path.parents:
                     continue
                 source = path.read_text(encoding='utf8', errors='replace')
-                if 'referee_data' in source or 'referee_export' in source:
+                imports = {line.strip() for line in source.splitlines()
+                           if 'referee_data' in line or 'referee_export' in line}
+                if imports - offline.get(path.relative_to(ROOT).as_posix(), set()):
                     found.append(str(path.relative_to(ROOT)))
         self.assertEqual(found, [])
 
