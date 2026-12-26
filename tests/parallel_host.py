@@ -34,12 +34,38 @@ def decree(world, producer):
         producer.sheets.FOLDER = Path(world['sheets'])
     engines.checkout = lambda *_: None
 
-    def step(self, orders=None, *, ticks=None):
-        seed, late = self._world.seed, self._world.limit/self._world.hz
-        if seed in world.get('timeout', []):
-            return still._step(late, 'timeout', ())(self, orders, ticks=ticks)
-        return still._step(18, 'win', (1+(seed+1) % 2,))(self, orders, ticks=ticks)
-    Session.step = step
+    if world.get('real_short_end'):
+        orig_step = Session.step
+        cutoff_s = float(world['real_short_end'])
+
+        def step(self, orders=None, *, ticks=None):
+            turn = orig_step(self, orders=orders, ticks=ticks)
+            if not self.done and self._world.tick >= round(cutoff_s * self._world.hz):
+                from training.loop.protocol import digest
+                seed = self._world.seed
+                if seed in world.get('timeout', []):
+                    self._world.outcome = dict(status='timeout', winners=[])
+                else:
+                    # Deterministic outcome from real executed turn log so genuine Q-fork action differences
+                    # produce reproducible real Q-fork contrasts across both play and proof.prove replay.
+                    probe_orders = []
+                    for entry in self._log:
+                        if entry['orders']:
+                            probe_orders.append(entry['orders'])
+                    sig = digest([seed, probe_orders])
+                    # Contrast the two branches deterministically using the final checkpoint + orders.
+                    winner = 1 + (int(sig[:2], 16) % 2)
+                    self._world.outcome = dict(status='win', winners=[winner])
+                turn = self.turn
+            return turn
+        Session.step = step
+    else:
+        def step(self, orders=None, *, ticks=None):
+            seed, late = self._world.seed, self._world.limit/self._world.hz
+            if seed in world.get('timeout', []):
+                return still._step(late, 'timeout', ())(self, orders, ticks=ticks)
+            return still._step(18, 'win', (1+(seed+1) % 2,))(self, orders, ticks=ticks)
+        Session.step = step
 
     def around(work, name):
         def call(*args, **kwargs):

@@ -393,7 +393,7 @@ class Coordinator:
                 buckets[idx % w].append(pos)
             helper_tasks = [
                 dict(self.task, kind=worker.INSPECT, select=select, binding=part.binding(),
-                     positions=batch)
+                     positions=batch, read_only=not mine)
                 for batch in buckets if batch
             ]
             done = self._run_helpers('inspect', helper_tasks)
@@ -440,7 +440,8 @@ class Coordinator:
             return
 
         # Single-process verified inspection (1 game, --workers 1, or memory-degraded to 1).
-        able = part if mine else part.cell(part.name, engine=self.task['engine'], profile=self.task['profile'])
+        able = part if mine else part.cell(part.name, engine=self.task['engine'], profile=self.task['profile'],
+                                           read_only=True)
         study_files = (ledger.describe(part.home/'protocol.json.gz'),
                        ledger.describe(part.home/'pilot/order.json.gz'))
         for pos, folder in unchecked:
@@ -505,7 +506,15 @@ class Coordinator:
                 to_hash.extend([self.part.home/'protocol.json.gz', self.part.home/'pilot/order.json.gz'])
                 self.evidence.prefetch(to_hash)
             return [p for p in played if not self.part.proved(p, self.kind, describe=self.evidence.describe_path)]
-        return [p for p, state in self.found.items() if state is None or self.retry and state == 'failed']
+        todo = [p for p, state in self.found.items() if state is None or self.retry and state == 'failed']
+        if self.part.sheet is not None and self.part.name == self.part.source.tool.FORMAL:
+            from . import shard
+            leased = shard.open_positions(self.desk, self.part.source.protocol, self.part.binding())
+            overlap = sorted(set(todo) & set(leased))
+            require(not overlap, f'positions {overlap} are leased by active offline shards '
+                    f'({", ".join(sorted({leased[p] for p in overlap}))}); '
+                    'use a non-overlapping --split/--upto or import/release those shards first')
+        return todo
 
     def _recover(self):
         """Complete attempts of earlier calls are used as they are, whatever became of their coordinator."""
