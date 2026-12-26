@@ -150,19 +150,32 @@ python -B tools/loop_open_parallel.py bench --plan experiments/learning/referenc
 
 独立干净克隆通过公开 pilot 指定的提交、树与加载指纹检查。默认 `sim` 子模块指向 `472b7a85`，本验收使用下方独立版本。公开 siege course v4 生成的规则与开局簿匹配。只读预览中，首四项都是种子 2241001，依次对 `pressure` 和 `range-pressure` 各换边一次，四个任务摘要互异。短方案摘要为 `65a84630a1ff111430700c382cbf28b56a425f66d6446e65ad298598945cbecb`，预览顺序摘要为 `7f8aca92308043893beb59957255d908fe0b77c427001d8c3d0d20daa2548163`。
 
-在空闲 Linux 上从 BOT 根目录运行[验收工具](../tools/loop_open_four.py)。原守卫至少需要 5 个有效 CPU。工具还会检查一分钟负载加 4 不超过有效 CPU 数。输出放在支持硬链接和纳秒时间的本地文件系统上。
+### 干净 Linux 或 Colab 本地磁盘复测
 
-```sh
-work=$(mktemp -d)
+[验收工具](../tools/loop_open_four.py)需要 Git、Python 3.11 以上版本（含 `venv`）、Linux 的 `/proc/thread-self/children`、`prctl`、硬链接和纳秒文件时间。公开短局仅使用标准库和两个仓库的源码。无需安装模型、GPU 工具包或初始化 BOT 的 `sim` 子模块。原守卫至少需要 5 个有效 CPU、9 GiB 可用内存和 5 GiB 可用磁盘，一分钟平均负载加 4 不能超过有效 CPU 数。Colab 的可用资源随实例变化，请保留预检。
+
+在 Colab 单个 `%%bash` 单元执行下列命令。用本地 `/content`，无需挂载 Drive。普通 Linux 可将 `/content` 换成有足够空间的本地临时目录。复现已交付的提交时，在克隆 BOT 后用 `git -C "$work/bot" checkout --detach 完整提交号` 固定版本。
+
+```bash
+set -euo pipefail
+work=$(mktemp -d /content/open-four.XXXXXXXX)
+echo "$work"
+git clone --single-branch --branch parallel-159-real-four https://github.com/Halo103109/AOE2_BOT.git "$work/bot"
 git clone --no-checkout https://github.com/Halo103109/AOE2_sim.git "$work/engine"
 git -C "$work/engine" checkout --detach a4d23fc2b0dedc8554fe3be6dbf282ea75a53897
-python3 -B -E -m tools.loop_open_four run --engine "$work/engine" --output "$work/run"
-python3 -B -E -m tools.loop_open_four verify --engine "$work/engine" --output "$work/run"
+python3 -m venv --without-pip "$work/venv"
+cd "$work/bot"
+audit=("$work/venv/bin/python" -B -E -m tools.loop_open_four)
+inputs=(--engine "$work/engine" --output "$work/run")
+"${audit[@]}" run "${inputs[@]}" --timeout-seconds 3600 | tee "$work/run.json"
+"${audit[@]}" verify "${inputs[@]}" > "$work/verify.json"
+cmp "$work/run.json" "$work/verify.json"
 ```
 
-- `run` 生成公开 `reference-pilot-v2` 的 120 秒短方案和公开 profile。探针为 30、60、180 秒，三备选，经济窗口 60 秒。调用原 `bench --games 4 --workers 4 --branch-parallel`，不加载 `parallel_host.py`，不设闸门。预检受阻返回 2，不创建输出目录，此时无需运行 `verify`。
-- `verify` 只读复查原现场。只分享标准输出 JSON，原目录含本机路径、PID 与绝对时间。事件序号以各阶段的 `start` 为 0，文件时间以最早的采集 `parent.done.json` 为 0，单位为纳秒。要求四份首探针就绪文件均早于最早的父局快照及完成回执，且各自的就绪事件都早于首次父局收回。期间两次读取同一组进程的 `/proc`，四个不同父局 PID 的 CPU 计数均须增加。首次收回后应启动并完成第 1 局第 0 个探针第 0 个备选。报告同时列出首分支启动前实际收回的父局数。
+- `run` 生成公开 `reference-pilot-v2` 的 120 秒短方案和公开 profile。探针为 30、60、180 秒，三备选，经济窗口 60 秒。调用原 `bench --games 4 --workers 4 --branch-parallel`，不加载 `parallel_host.py`，不设闸门。预检受阻返回 2，不创建输出目录。预检后整次运行（含 profile、顺序、并行和复核）默认限时 3600 秒，允许 1 至 86400 秒。超时返回 `TIMEOUT` 和退出码 124。独立 Linux 子进程托管本次进程树，故障时只清理其直属或收养的后代及其独立会话进程组，另留最多 5 秒回收。清理不使用日志中的 PID。
+- `verify` 只读复查原现场。保持两个干净克隆及验收目录的路径不变，BOT 的 HEAD、实际 loop 指纹、生产者记录和两阶段任务必须匹配。跟踪改动、未跟踪或忽略文件（含字节码缓存）都会被拒绝，请始终使用 `-B`。只分享标准输出 JSON，原目录含本机路径、PID 与绝对时间。事件序号以各阶段的 `start` 为 0，文件时间以最早的采集 `parent.done.json` 为 0，单位为纳秒。要求四份首探针就绪文件均早于最早的父局快照及完成回执，且各自的就绪事件都早于首次父局收回。期间两次读取同一组进程的 `/proc`，四个不同父局 PID 的 CPU 计数均须增加。首次收回后应启动并完成第 1 局第 0 个探针第 0 个备选。报告同时列出首分支启动前实际收回的父局数。
 - 两阶段分别按任务核对启动、成功退出、峰值不超过 4、最终归零和按序唯一发布。重放在启动父局时就知道菜单，会优先派发分支，不要求其父局峰值为 4。两侧逐字节比较，逐局检查录制身份、支付、结局和全分叉证明，逐条核对采集与重放中间回执。预期每阶段 4 个父任务、24 个分支，180 秒探针未到达。局内到时未决与进程被超时终止分别判定。
+- 顺序侧留存正式录制及重放证明。并行侧按冻结顺序固定核对两阶段共 8 份汇总、8 个父任务、48 个分支各自的 `task.json` 和 `result.json`。父回执回查原始快照、探针、证明及来源，分支验证备选与逐条结果。阶段报告必须请求四路、无降级、无未核实项。按事件重算峰值和 CPU，按回执重算耗时。每组 CPU 读数允许各条事件与合计独立舍入各 0.5 毫秒。
 - 只有完整通过才返回 0。证据不足以证明自然重叠时报告 `UNCOVERED`，校验失败也返回非零。重新运行须用新目录。[离线负例](../tests/test_open_four.py)只检验判据，不计入实测。
 
 ## 接续正在进行的诊断
