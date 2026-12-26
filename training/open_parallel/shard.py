@@ -42,6 +42,7 @@ from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from hashlib import file_digest, sha256
+from math import isfinite
 import gzip
 import json
 import os
@@ -112,7 +113,7 @@ def _plain(path, kind):
 
 def _outside(path, *forbidden):
     target = Path(path).absolute()
-    parent = target.parent.resolve() if target.parent.exists() else Path(os.path.abspath(target.parent))
+    parent = target.parent.resolve()
     for root in forbidden:
         if root is None:
             continue
@@ -646,13 +647,27 @@ def _save_record(desk, protocol_mod, record):
     _validate_record_shape(record)
     folder = _shards_dir(desk)
     folder.mkdir(parents=True, exist_ok=True)
-    return _dump_sealed(_record_path(desk, record['shard_id']), protocol_mod, record)
+    seal = _dump_sealed(_record_path(desk, record['shard_id']), protocol_mod, record)
+    _sync_dir(folder)
+    return seal
+
+
+def _sync_dir(folder):
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(handle)
+    finally:
+        os.close(handle)
 
 
 def open_positions(desk, protocol_mod, binding=None):
     """{position: shard_id} currently leased by open or staging shards on this authoritative desk."""
+    return _leases(_load_records(desk, protocol_mod), binding)
+
+
+def _leases(records, binding):
     out = {}
-    for rec in _load_records(desk, protocol_mod):
+    for rec in records:
         body = rec['task_body']
         if binding is not None:
             require(body.get('binding') == binding,
@@ -665,27 +680,18 @@ def open_positions(desk, protocol_mod, binding=None):
     return out
 
 
-def _next_shard_seq(desk, protocol_mod):
-    seqs = [int(r['shard_id'].split('-')[1]) for r in _load_records(desk, protocol_mod)]
-    return max(seqs, default=0) + 1
-
-
-def _next_attempt_number(desk, protocol_mod, position, job):
-    prefix = f'game-{position:04}-{job[:16]}-'
-    known = []
-    attempts_dir = desk.folder/'attempts'
-    if attempts_dir.is_dir():
-        for p in attempts_dir.glob(prefix+'*'):
-            tail = p.name.rpartition('-')[2]
-            if tail.isdigit():
-                known.append(int(tail))
-    for rec in _load_records(desk, protocol_mod):
+def _attempt_numbers(desk, records):
+    """Largest number already used for each game, including revoked leases and lost local attempts."""
+    used = Counter()
+    for rec in records:
         for t in rec['task_body']['tasks']:
-            if t['ordinal'] == position and t['job'] == job:
-                num = t.get('attempt_number')
-                if type(num) is int and num > 0:
-                    known.append(num)
-    return max(known, default=0) + 1
+            key = t['ordinal'], t['job'][:16]
+            used[key] = max(used[key], t['attempt_number'])
+    for path in (desk.folder/'attempts').glob('game-*'):
+        if ATTEMPT_RE.fullmatch(path.name):
+            _, pos, job, number = path.name.split('-')
+            used[int(pos), job] = max(used[int(pos), job], int(number))
+    return used
 
 
 def _next_proof_attempt_name(desk, role, position, job):
@@ -850,17 +856,26 @@ def _make_coord(part, select, engine, profile, limits, launch, say):
 
 def _authoritative_prologue(coord, part):
     """Acquire exclusive coordinator lock, check foreign writers, claim formal registration, and survey disk."""
+    start = time.monotonic()
     _require_formal_part(part)
     part.claim()
     coord._alone()
-    coord.desk.open(f'{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}-{os.getpid()}', part.binding())
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    coord.desk.open(f'{stamp}-{time.time_ns()}-{os.getpid()}', part.binding())
     try:
-        coord._survey()
+        recorded = coord._survey()
+        surveyed = time.monotonic()
         require(not coord.repair, f'games {coord.repair} lack files, run collect first')
         require(not part.source.pilot._later(part.home), 'a later stage already used this study')
-        for pos in sorted(part.recorded()):
-            part.proved(pos, PARENT, describe=coord.evidence.describe_path)
-            part.proved(pos, FORKS, describe=coord.evidence.describe_path)
+        proofs = 0
+        for pos in sorted(recorded):
+            for role in (PARENT, FORKS):
+                proofs += int(part.proved(pos, role, describe=coord.evidence.describe_path))
+        history = dict(recorded=len(recorded), proofs=proofs, checked_cached=coord.stats['checked_cached'],
+                       checked_inspected=coord.stats['checked_inspected'], survey_seconds=round(surveyed-start, 6),
+                       proof_seconds=round(time.monotonic()-surveyed, 6))
+        coord.say(dict(stage='shard-history', run=coord.desk.run, **history))
+        return history
     except BaseException:
         coord.desk.close()
         raise
@@ -872,189 +887,305 @@ def export_shard(part, select, *, engine, profile, output, split=None, upto=None
                  positions=None, retry_failed=False, fork_replay='auto', ttl_hours=DEFAULT_TTL_HOURS,
                  limits=None, launch=None, say=None):
     """Authoritative coordinator: allocate non-overlapping formal tasks and write a minimal sealed task pack."""
-    _require_formal_part(part)
+    spec = dict(output=output, split=split, upto=upto, count=count, skip=skip, positions=positions,
+                retry_failed=retry_failed, fork_replay=fork_replay, ttl_hours=ttl_hours)
+    return _export(part, select, [spec], engine, profile, limits, launch, say, batch=False)
+
+
+def export_shards(part, select, *, engine, profile, packs, limits=None, launch=None, say=None):
+    """Allocate a list of export_shard specifications, in order, under one exclusive desk lock."""
+    return _export(part, select, packs, engine, profile, limits, launch, say, batch=True)
+
+
+def _export_spec(part, desk, *, output, split=None, upto=None, count=None, skip=0, positions=None,
+                 retry_failed=False, fork_replay='auto', ttl_hours=DEFAULT_TTL_HOURS):
     require(fork_replay in FORK_REPLAY_MODES, f'invalid --fork-replay: {fork_replay}')
     require(type(skip) is int and skip >= 0, '--skip must be a non-negative integer')
     require(count is None or (type(count) is int and count > 0), '--count must be a positive integer')
-    require(ttl_hours is None or (isinstance(ttl_hours, (int, float)) and ttl_hours > 0),
+    require(ttl_hours is None or (type(ttl_hours) in (int, float) and isfinite(ttl_hours) and ttl_hours > 0),
             '--ttl-hours must be positive')
     require(split is None or split in SPLITS, 'only train, dev and calibration splits are allowed')
 
-    output = Path(output).absolute()
-    require(not os.path.lexists(output), 'task pack output already exists')
-    desk = ledger.Desk(part.base, part.home)
-    _outside(output, part.base, desk.folder)
+    require(type(retry_failed) is bool, 'retry_failed must be a boolean')
+    if ttl_hours is not None:
+        try:
+            _iso(_utc_now() + timedelta(hours=ttl_hours))
+        except OverflowError as e:
+            raise ValueError('lease expiry is out of range') from e
+    if positions is not None:
+        require(count is None and skip == 0, '--positions cannot be combined with --count or --skip')
+        require(isinstance(positions, (list, tuple)) and positions, '--positions cannot be empty')
+        require(all(type(p) is int for p in positions), '--positions must contain integers')
+        require(len(set(positions)) == len(positions), 'duplicate positions requested')
+    require(isinstance(output, (str, Path)) and str(output), 'invalid task pack path')
+    path = Path(output).absolute()
+    require(path.name not in ('', '..') and not path.is_symlink(), 'invalid task pack path')
+    path = path.parent.resolve()/path.name
+    _outside(path, part.base, desk.folder)
+    return dict(output=str(path), split=split, upto=upto, count=count, skip=skip, positions=positions,
+                retry_failed=retry_failed, fork_replay=fork_replay, ttl_hours=ttl_hours)
 
-    coord = _make_coord(part, select, engine, profile, limits, launch, say)
-    _authoritative_prologue(coord, part)
-    try:
-        protocol_mod, digest = part.source.protocol, part.source.digest
-        reg = _registration_binding(part)
-        prof = _check_profile(protocol_mod, part.frozen, profile)
-        prod = _producer_binding(part)
-        fork_mandatory = _fork_proof_positions(part, reg['mode'])
 
-        scope = part.scope(upto, split)
-        scope_set = set(scope)
-        leased = open_positions(coord.desk, protocol_mod, part.binding())
-        active_attempts = _active_attempt_positions(coord.desk)
-
-        states = {p: part.state(p) for p in scope}
-        eligible = []
-        for p in scope:
+def _choose_tasks(part, leased, active_attempts, states, used, fork_mandatory, *,
+                  split, upto, count, skip, positions, retry_failed, fork_replay, **_):
+    scope = part.scope(upto, split)
+    scope_set = set(scope)
+    for pos in (scope if positions is None else scope_set.intersection(positions)):
+        if pos not in states:
+            states[pos] = part.state(pos)
+    if positions is not None:
+        for p in positions:
+            require(1 <= p <= len(part.jobs) and p in scope_set,
+                    f'position {p} is outside requested formal train/dev/calibration scope')
             st = states[p]
-            if st == 'played':
-                continue
-            if st == 'failed' and not retry_failed:
-                continue
-            if p in leased or p in active_attempts:
-                continue
-            eligible.append(p)
+            require(st != 'played', f'position {p} is already played')
+            require(st != 'failed' or retry_failed,
+                    f'position {p} is failed; pass --retry-failed to re-export it')
+            if p in leased:
+                raise ValueError(f'position {p} is already leased by active shard {leased[p]}')
+            if p in active_attempts:
+                raise ValueError(f'position {p} already has an active/staged attempt {active_attempts[p]}')
+        chosen = sorted(positions)
+    else:
+        pool_positions = [p for p in scope if p not in leased and p not in active_attempts
+                          and states[p] != 'played' and (retry_failed or states[p] != 'failed')][skip:]
+        chosen = pool_positions[:count] if count is not None else pool_positions
+        require(chosen, 'no unclaimed eligible formal positions available in scope')
 
-        if positions is not None:
-            require(count is None and skip == 0, '--positions cannot be combined with --count or --skip')
-            require(isinstance(positions, (list, tuple)) and positions, '--positions cannot be empty')
-            require(all(type(p) is int for p in positions), '--positions must contain integers')
-            req_list = list(positions)
-            require(len(set(req_list)) == len(req_list), 'duplicate positions requested')
-            for p in req_list:
-                require(1 <= p <= len(part.jobs) and p in scope_set,
-                        f'position {p} is outside requested formal train/dev/calibration scope')
-                st = states[p]
-                require(st != 'played', f'position {p} is already played')
-                require(st != 'failed' or retry_failed,
-                        f'position {p} is failed; pass --retry-failed to re-export it')
-                if p in leased:
-                    raise ValueError(f'position {p} is already leased by active shard {leased[p]}')
-                if p in active_attempts:
-                    raise ValueError(f'position {p} already has an active/staged attempt {active_attempts[p]}')
-            chosen = sorted(req_list)
+    tasks = []
+    for pos in chosen:
+        job = part.jobs[pos - 1]
+        sp = job['split']
+        require(sp in SPLITS, f'position {pos} belongs to disallowed split {sp}')
+        job_key = part.keys[pos - 1]
+        att_num = used[pos, job_key[:16]] + 1
+        att_name = f'game-{pos:04}-{job_key[:16]}-{att_num}'
+        mandatory = pos in fork_mandatory
+        require(not (mandatory and fork_replay == 'none'),
+                f'position {pos} requires a mandatory formal fork proof; --fork-replay none cannot relax it')
+        req_forks = mandatory if fork_replay == 'auto' else (fork_replay == 'all')
+        tasks.append(dict(
+            split=sp,
+            ordinal=pos,
+            split_ordinal=part._split_positions[sp].index(pos) + 1,
+            job=job_key,
+            artifact=part.folder(pos).name,
+            attempt=att_name,
+            attempt_number=att_num,
+            retry=states[pos] == 'failed',
+            fork_proof_mandatory=mandatory,
+            require_fork_replay=req_forks,
+            job_spec={k: job[k] for k in ('split', 'family', 'seed', 'opponent', 'reverse', 'seat', 'against')},
+        ))
+
+    return tasks
+
+
+def _export_room(coord, path, size, entries):
+    """Reserve space on the destination filesystem, which may differ from the desk."""
+    while not path.exists():
+        entries += 1
+        path = path.parent
+    if coordinator._disk_free(path) < coord.limits.disk + size + (entries+2)*guard.block(path):
+        raise guard.Paused('low-disk')
+    free = coordinator._inodes_free(path)
+    if free is not None and free < coordinator.INODE_RESERVE + entries:
+        raise guard.Paused('low-inodes')
+
+
+def _export_plan(coord, specs, records, live, batch):
+    """Freeze even count/skip selections before issuing leases. A plan by itself leases nothing."""
+    part, desk = coord.part, coord.desk
+    protocol_mod, digest = part.source.protocol, part.source.digest
+    batch_id = digest(dict(binding=part.binding(), packs=specs)) if batch else None
+    plan_path = desk.folder/'export-batches'/f'{batch_id}.json'
+    if batch and os.path.lexists(plan_path.parent):
+        _plain(plan_path.parent, stat.S_ISDIR)
+    plan = None
+    if batch and plan_path.exists():
+        plan, _ = _load_sealed(plan_path, protocol_mod)
+        require(plan['batch_id'] == batch_id and len(plan['positions']) == len(specs), 'wrong export plan')
+    existing = {}
+    if batch:
+        for r in records:
+            if r.get('batch_id') == batch_id:
+                index = r['batch_index']
+                require(plan and index not in existing and 0 <= index < len(specs), 'inconsistent batch ledger')
+                existing[index] = r
+
+    leased = _leases(records, part.binding())
+    active = _active_attempt_positions(desk)
+    used = _attempt_numbers(desk, records)
+    mandatory = _fork_proof_positions(part, live[0]['mode'])
+    states, groups = {}, []
+    for index, spec in enumerate(specs):
+        record = existing.get(index)
+        output = Path(spec['output'])
+        if record:
+            body = _check_authoritative_record_live(part, record, *live)
+            tasks = body['tasks']
+            if os.path.lexists(output):
+                _read_task_pack(output, protocol_mod, record['task_seal'])
+            else:
+                require(record.get('export_pending') or record['state'] != 'open',
+                        'previously exported task pack is missing, restore it or release its lease')
         else:
-            pool_positions = eligible[skip:]
-            chosen = pool_positions[:count] if count is not None else pool_positions
-            require(chosen, 'no unclaimed eligible formal positions available in scope')
+            require(not os.path.lexists(output), 'task pack output already exists')
+            if plan:
+                spec = dict(spec, positions=[p for p, _ in plan['positions'][index]], count=None, skip=0)
+            tasks = _choose_tasks(part, leased, active, states, used, mandatory, **spec)
+            leased.update({t['ordinal']: f'batch item {index}' for t in tasks})
+        groups.append(tasks)
+    positions = [[[t['ordinal'], t['attempt_number']] for t in tasks] for tasks in groups]
+    if plan:
+        require(plan['positions'] == positions, 'planned assignments changed, use a new export manifest')
+    elif batch:
+        plan = dict(batch_id=batch_id, positions=positions)
+        _export_room(coord, desk.folder, len(json.dumps(plan, indent=1))+1024, 2)
+        plan_path.parent.mkdir(exist_ok=True)
+        _dump_sealed(plan_path, protocol_mod, plan)
+        _sync_dir(plan_path.parent)
+        _sync_dir(desk.folder)
+    return batch_id, groups, existing
 
-        tasks = []
-        for pos in chosen:
-            job = part.jobs[pos - 1]
-            sp = job['split']
-            require(sp in SPLITS, f'position {pos} belongs to disallowed split {sp}')
-            job_key = part.keys[pos - 1]
-            att_num = _next_attempt_number(coord.desk, protocol_mod, pos, job_key)
-            att_name = f'game-{pos:04}-{job_key[:16]}-{att_num}'
-            mandatory = pos in fork_mandatory
-            require(not (mandatory and fork_replay == 'none'),
-                    f'position {pos} requires a mandatory formal fork proof; --fork-replay none cannot relax it')
-            req_forks = mandatory if fork_replay == 'auto' else (fork_replay == 'all')
-            tasks.append(dict(
-                split=sp,
-                ordinal=pos,
-                split_ordinal=part._split_positions[sp].index(pos) + 1,
-                job=job_key,
-                artifact=part.folder(pos).name,
-                attempt=att_name,
-                attempt_number=att_num,
-                retry=states[pos] == 'failed',
-                fork_proof_mandatory=mandatory,
-                require_fork_replay=req_forks,
-                job_spec={k: job[k] for k in ('split', 'family', 'seed', 'opponent', 'reverse', 'seat', 'against')},
-            ))
 
+def _export_one(coord, spec, tasks, live, seq, batch_id, index, record):
+    part, desk = coord.part, coord.desk
+    reg, prof, prod = live
+    protocol_mod, digest = part.source.protocol, part.source.digest
+    output = Path(spec['output'])
+    status = 'exported'
+    if record:
+        body = record['task_body']
+        if record['state'] != 'open' or not record.get('export_pending'):
+            status = 'duplicate' if record['state'] == 'open' else record['state']
+        else:
+            status = 'recovered'
+    else:
         now = _utc_now()
-        expires = _iso(now + timedelta(hours=float(ttl_hours))) if ttl_hours is not None else None
-        seq = _next_shard_seq(coord.desk, protocol_mod)
+        ttl = spec['ttl_hours']
+        expires = _iso(now + timedelta(hours=ttl)) if ttl is not None else None
         core_id = digest(dict(study=part.binding()['study'], seq=seq,
                               tasks=[(t['ordinal'], t['job'], t['attempt_number']) for t in tasks]))
-        shard_id = f'shard-{seq:04}-{core_id[:12]}'
+        body = dict(schema=TASK_SCHEMA, shard_id=f'shard-{seq:04}-{core_id[:12]}',
+                    created_at=_iso(now), expires_at=expires, study_folder=part.home.name,
+                    binding=part.binding(), registration=reg, protocol_digest=digest(part.frozen),
+                    order_digest=digest(part.order), engine=deepcopy(part.frozen['plan']['engine']),
+                    profile=prof, producer=prod, retry_failed=spec['retry_failed'], tasks=tasks)
 
-        # Re-check live claim and immutability right before writing the task pack.
-        part.claim()
-        coord._unmoved()
-        _plain(part.home/'protocol.json.gz', stat.S_ISREG)
-        _plain(part.home/'pilot/order.json.gz', stat.S_ISREG)
-
-        output.parent.mkdir(parents=True, exist_ok=True)
-        pending = Path(mkdtemp(dir=output.parent, prefix='.shard-export-'))
-        record_written = False
+    shard_id = body['shard_id']
+    positions = [t['ordinal'] for t in tasks]
+    splits = dict(Counter(t['split'] for t in tasks))
+    forks = [t['ordinal'] for t in tasks if t['require_fork_replay']]
+    if status in ('exported', 'recovered'):
+        pending = None
+        saved = False
         try:
-            tar_meta = _pack_tar(pending/TASK_TAR, {
-                'protocol.json.gz': part.home/'protocol.json.gz',
-                'pilot/order.json.gz': part.home/'pilot/order.json.gz',
-            })
-            task_body = dict(
-                schema=TASK_SCHEMA,
-                shard_id=shard_id,
-                created_at=_iso(now),
-                expires_at=expires,
-                study_folder=part.home.name,
-                binding=part.binding(),
-                registration=reg,
-                protocol_digest=digest(part.frozen),
-                order_digest=digest(part.order),
-                engine=deepcopy(part.frozen['plan']['engine']),
-                profile=prof,
-                producer=prod,
-                retry_failed=bool(retry_failed),
-                tasks=tasks,
-                tar=tar_meta,
-            )
-            task_seal = _dump_sealed(pending/TASK_INDEX, protocol_mod, task_body)
-            # Self-verify the written task pack before committing lease or publishing output.
-            _read_task_pack(pending, protocol_mod, task_seal)
+            require(output.parent.resolve() == output.parent, 'task pack parent changed during export')
+            if status == 'exported' or not os.path.lexists(output):
+                files = {name: part.home/name for name in source.COPIES}
+                size = sum(_plain(p, stat.S_ISREG).st_size for p in files.values())
+                if batch_id:
+                    _export_room(coord, output.parent, size+len(json.dumps(body, indent=1))+32768, 3)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                pending = Path(mkdtemp(dir=output.parent, prefix='.shard-export-'))
+                tar = _pack_tar(pending/TASK_TAR, files)
+                if record:
+                    require(tar == body['tar'], 'frozen task archive changed during recovery')
+                body['tar'] = tar
+                seal = _dump_sealed(pending/TASK_INDEX, protocol_mod, body)
+                _read_task_pack(pending, protocol_mod, seal)
+                _sync_dir(pending)
+                if record:
+                    require(seal == record['task_seal'], 'recovered task seal differs')
+                else:
+                    record = dict(schema=RECORD_SCHEMA, shard_id=shard_id, state='open',
+                                  created_at=body['created_at'], expires_at=body['expires_at'],
+                                  task_seal=seal, task_body=body, pending_result_seal=None, result_seal=None,
+                                  imported_at=None, released_at=None, release_reason=None,
+                                  published=[], waiting=[], accepted_files={})
+                    if batch_id:
+                        record.update(batch_id=batch_id, batch_index=index, export_pending=True)
+            coord._alone()
             part.claim()
             coord._unmoved()
-
-            record = dict(
-                schema=RECORD_SCHEMA,
-                shard_id=shard_id,
-                state='open',
-                created_at=_iso(now),
-                expires_at=expires,
-                task_seal=task_seal,
-                task_body=task_body,
-                pending_result_seal=None,
-                result_seal=None,
-                imported_at=None,
-                released_at=None,
-                release_reason=None,
-                published=[],
-                waiting=[],
-                accepted_files={},
-            )
-            _save_record(coord.desk, protocol_mod, record)
-            record_written = True
-            require(not os.path.lexists(output), 'task pack output appeared concurrently')
-            os.rename(pending, output)
+            if batch_id:
+                _export_room(coord, desk.folder, 2*len(json.dumps(record, indent=1))+8192, 3)
+            if status == 'exported':
+                _save_record(desk, protocol_mod, record)
+                saved = True
+                _sync_dir(desk.folder)
+            if pending:
+                require(not os.path.lexists(output), 'task pack output appeared concurrently')
+                os.rename(pending, output)
+                pending = None
+            _sync_dir(output.parent)
+            if batch_id:
+                _save_record(desk, protocol_mod, dict(record, export_pending=False))
+            desk.add('shard_exported', shard_id=shard_id, task_seal=record['task_seal'],
+                     positions=positions, splits=splits, require_fork_replay=forks, expires_at=body['expires_at'])
         except BaseException:
-            if record_written:
-                _record_path(coord.desk, shard_id).unlink(missing_ok=True)
-            shutil.rmtree(pending, ignore_errors=True)
+            if not batch_id and saved and pending is not None and pending.exists():
+                _record_path(desk, shard_id).unlink(missing_ok=True)
             raise
+        finally:
+            # Never withdraw a lease after a possibly successful rename. The sealed record owns recovery.
+            if pending is not None:
+                shutil.rmtree(pending, ignore_errors=True)
 
-        splits_count = dict(Counter(t['split'] for t in tasks))
-        req_fork_positions = [t['ordinal'] for t in tasks if t['require_fork_replay']]
-        coord.desk.add('shard_exported', shard_id=shard_id, task_seal=task_seal,
-                       positions=[t['ordinal'] for t in tasks], splits=splits_count,
-                       require_fork_replay=req_fork_positions, expires_at=expires)
-        return dict(
-            status='exported',
-            shard_id=shard_id,
-            task_seal=task_seal,
-            output=str(output),
-            study=part.binding()['study'],
-            study_folder=part.home.name,
-            count=len(tasks),
-            positions=[t['ordinal'] for t in tasks],
-            splits=splits_count,
-            require_fork_replay=req_fork_positions,
-            expires_at=expires,
-            producer_role=prod['role'],
-            proof_contract=prod['proof_contract'],
-            registration_gate=reg['gate'],
-            binding=part.binding(),
-            registration=reg,
-            tasks=tasks,
-        )
+    return dict(status=status, shard_id=shard_id, task_seal=record['task_seal'], output=str(output),
+                study=part.binding()['study'], study_folder=part.home.name, count=len(tasks),
+                positions=positions, splits=splits, require_fork_replay=forks, expires_at=body['expires_at'],
+                producer_role=body['producer']['role'], proof_contract=body['producer']['proof_contract'],
+                registration_gate=reg['gate'], binding=part.binding(), registration=reg, tasks=tasks)
+
+
+def _export(part, select, packs, engine, profile, limits, launch, say, *, batch):
+    _require_formal_part(part)
+    require(isinstance(packs, list) and packs and all(isinstance(p, dict) for p in packs),
+            'expected a non-empty list of export requests')
+    coord = _make_coord(part, select, engine, profile, limits, launch, say)
+    specs = [_export_spec(part, coord.desk, **p) for p in packs]
+    if batch:
+        require(all(s['ttl_hours'] is not None for s in specs), 'batch leases require an expiry')
+    paths = {Path(s['output']) for s in specs}
+    require(len(paths) == len(specs) and not any(paths.intersection(p.parents) for p in paths),
+            'duplicate or nested task pack outputs')
+    results = []
+    try:
+        history = _authoritative_prologue(coord, part)
+    except OSError as e:
+        if not batch or not guard.full(e):
+            raise
+        return dict(status='paused', stopped='no-space', packs=[], resume_index=0)
+    try:
+        start = time.monotonic()
+        live = (_registration_binding(part), _check_profile(part.source.protocol, part.frozen, profile),
+                _producer_binding(part))
+        records = _load_records(coord.desk, part.source.protocol)
+        seq = max((int(r['shard_id'].split('-')[1]) for r in records), default=0) + 1
+        part.claim()
+        coord._unmoved()
+        batch_id, groups, existing = _export_plan(coord, specs, records, live, batch)
+        require(seq + len(specs) - len(existing) <= 10000, 'shard number exceeds v1 range')
+        planned = time.monotonic()
+        for index, (spec, tasks) in enumerate(zip(specs, groups)):
+            before = time.monotonic()
+            result = _export_one(coord, spec, tasks, live, seq, batch_id, index, existing.get(index))
+            if not batch:
+                return result
+            seq += int(index not in existing)
+            result['seconds'] = round(time.monotonic()-before, 6)
+            results.append(result)
+            coord.say(dict(stage='shard-export', index=index, shard_id=result['shard_id'],
+                           status=result['status'], seconds=result['seconds']))
+        return dict(status='exported', batch_id=batch_id, history=history, packs=results,
+                    planning_seconds=round(planned-start, 6))
+    except (guard.Paused, OSError) as e:
+        if not batch or not (isinstance(e, guard.Paused) or guard.full(e)):
+            raise
+        return dict(status='paused', stopped=getattr(e, 'why', 'no-space'), history=history,
+                    packs=results, resume_index=len(results))
     finally:
         coord.desk.close()
 
@@ -1526,7 +1657,8 @@ def _check_authoritative_record_live(part, record, live_reg, live_prof, live_pro
     body = _validate_task_body(record['task_body'])
     digest = part.source.digest
     rec_prod = body['producer']
-    require(body['study_folder'] == part.home.name
+    require(record['task_seal'] == digest(body)
+            and body['study_folder'] == part.home.name
             and body['binding'] == part.binding()
             and body['registration'] == live_reg
             and body['protocol_digest'] == digest(part.frozen)
@@ -1606,6 +1738,8 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
             require(existing.task.get('job') == task_payload['job']
                     and existing.task.get('position') == task_payload['position']
                     and existing.task.get('kind') == task_payload['kind']
+                    and existing.task.get('shard_id') == task_payload['shard_id']
+                    and existing.task.get('binding') == task_payload['binding']
                     and existing.files == rel_files,
                     f'conflicting existing attempt folder: {attempt_name}')
             return existing
@@ -1632,6 +1766,8 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
         ledger.dump(pending/'task.json', task_payload)
         ledger.dump(pending/'result.json', dict(
             job=task_payload['job'], kind=task_payload['kind'], files=rel_files, seconds=0.0))
+        for directory, _, _ in os.walk(pending, topdown=False):
+            _sync_dir(directory)
         os.rename(pending, folder)
         return ledger.Attempt(folder)
     except BaseException:
@@ -1639,8 +1775,8 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
         raise
 
 
-def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_rows=None, newly_retry_positions=(),
-                               room=None):
+def _drain_ordered_publication(coord, part, touched_splits, *, shard_id, newly_verified_rows=None,
+                               newly_retry_positions=(), room=None):
     """Publish staged verified game attempts (and paired authoritative proofs) strictly in frozen split order."""
     newly_verified_rows = newly_verified_rows or {}
     retry_set = set(newly_retry_positions)
@@ -1649,9 +1785,28 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
 
     game_waiting = {}   # pos -> Attempt
     proof_waiting = {}  # pos -> {role: Attempt}
+    other_shards, interrupted = {}, set()
     for a in coord.desk.attempts(skip_closed=closed):
         if a.result is None or a.folder.name in closed:
             continue
+        owner = a.task.get('shard_id')
+        if owner and owner != shard_id:
+            # A killed import may have staged only its game, without the matching proof.
+            if owner not in other_shards:
+                other_shards[owner] = _load_record_file(_record_path(coord.desk, owner), part.source.protocol)
+            if other_shards[owner]['state'] != 'imported':
+                interrupted.add(a.task['position'])
+                continue
+            entry = other_shards[owner]['accepted_files'].get(str(a.task['position']))
+            require(entry is not None, 'staged attempt missing from authoritative shard record')
+            if a.task['kind'] == GAME:
+                require(a.folder.name == entry['attempt'] and a.files == entry['files'],
+                        'staged game differs from authoritative shard record')
+            else:
+                require(a.folder.name == (entry.get('proof_attempt') or entry.get('fork_attempt'))
+                        and a.files == {(entry.get('proof_file') or entry.get('fork_file')):
+                                        entry.get('proof_desc') or entry.get('fork_desc')},
+                        'staged proof differs from authoritative shard record')
         if not coord._ours(a):
             continue
         pos, kind = a.task['position'], a.task['kind']
@@ -1702,6 +1857,8 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
         if sp not in touched_splits:
             continue
         for pos in part._split_positions[sp]:
+            if pos in interrupted:
+                break  # even a visible summary may be waiting for its own import to resume its proof
             cur_state = part.state(pos)
             if cur_state == 'played':
                 if room is not None and pos in proof_waiting:
@@ -1727,6 +1884,10 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
             else:
                 row = part.check_game(pos, ga.stage, ga.files)
 
+            if row['state'] == 'played' and ga.task.get('shard_id'):
+                require(pos in proof_waiting, f'missing paired staged proof for position {pos}')
+                for proof in proof_waiting[pos].values():
+                    coord._unchanged(proof)
             home = part.home
             names = sorted(ga.files, key=lambda n: [r in Path(n).name for r in coordinator.RANK].index(True))
             for name in names:
@@ -1752,7 +1913,8 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
                 room.done('study')
 
         # Close partition once all positions of this split are played.
-        if (not (part.home/'reference'/sp/'counts.json.gz').is_file()
+        if (not interrupted.intersection(part._split_positions[sp])
+                and not (part.home/'reference'/sp/'counts.json.gz').is_file()
                 and all(part.state(p) == 'played' for p in part._split_positions[sp])):
             if room is not None:
                 room.check()
@@ -1945,8 +2107,18 @@ def _placed_now(desk):
 
 
 def _placed_so_far(desk, record):
-    """The same with earlier calls that had to pause while they published."""
+    """Also count this lease's installed attempts if the journal survived but no pause could be recorded."""
     now, earlier = _placed_now(desk), (record.get('paused') or {}).get('placed') or {}
+    if record['state'] == 'staging':
+        attempts = {t['attempt'] for t in record['task_body']['tasks']}
+        attempts.update(p['attempt'] for p in (record.get('pending_proof_attempts') or {}).values())
+        for row in ledger.events(desk.folder)[0]:
+            if row['event'] == 'published' and row['attempt'] in attempts:
+                placed = now[PLACED[row['kind']]]
+                if row['position'] not in placed:
+                    placed.append(row['position'])
+        for placed in now.values():
+            placed.sort()
     return {k: earlier.get(k, [])+[p for p in now[k] if p not in earlier.get(k, [])] for k in now}
 
 
@@ -1986,7 +2158,6 @@ def _pause_import(coord, protocol_mod, record, seal, why, *, replayed=(), doubtf
         limits=coord.limits.describe(),
         peak=coord.peak,
         resume='run the same shard-import again when the machine has room; the result pack stays valid',
-        progress=coord.part.progress(),
     )
 
 
@@ -1996,12 +2167,83 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
     require(verify_replay is True,
             'authoritative independent replay verification is mandatory and cannot be disabled')
     _require_formal_part(part)
-    result_dir = Path(result_dir).resolve()
-    _plain(result_dir, stat.S_ISDIR)
-
-    # Without limits of the caller the ordinary ones hold. The small ones of _make_coord are for calls without replays.
     coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
     _authoritative_prologue(coord, part)
+    try:
+        result = _import_one(coord, profile, Path(result_dir), seal)
+        result['progress'] = part.progress()
+        return result
+    finally:
+        coord.desk.close()
+
+
+def _accepted_state(coord, results):
+    """Final placement for accepted tasks only. An earlier pack may have landed during a later import."""
+    part = coord.part
+    ready, waiting, pending, failed = set(), set(), set(), set()
+    for shard_id in {r['shard_id'] for r in results if r['status'] in ('imported', 'duplicate')}:
+        record = _load_record_file(_record_path(coord.desk, shard_id), part.source.protocol)
+        for pos_str, entry in record['accepted_files'].items():
+            pos = int(pos_str)
+            proof = entry.get('proof_file') or entry.get('fork_file')
+            if not all((part.home/name).is_file() for name in entry['files']):
+                waiting.add(pos)
+            elif any(FAILED_RE.fullmatch(Path(rel).name) for rel in entry['files']):
+                failed.add(pos)
+            elif not proof or not (part.home/proof).is_file():
+                pending.add(pos)
+            else:
+                require(ledger.describe(part.home/proof) == (entry.get('proof_desc') or entry.get('fork_desc')),
+                        f'published proof changed at position {pos}')
+                ready.add(pos)
+    return dict(ready=sorted(ready), waiting=sorted(waiting), pending_proofs=sorted(pending), failed=sorted(failed))
+
+
+def import_shards(part, select, *, engine, profile, packs, limits=None, launch=None, say=None):
+    """Independently verify {result, seal} pairs. Refusals are local, a resource pause stops the batch."""
+    _require_formal_part(part)
+    require(isinstance(packs, list) and packs and all(
+        isinstance(p, dict) and set(p) == {'result', 'seal'} and _is_hex64(p['seal'])
+        and isinstance(p['result'], (str, Path)) and str(p['result']) for p in packs),
+        'expected a non-empty list of result directories with their SHA-256 seals')
+    coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
+    try:
+        history = _authoritative_prologue(coord, part)
+    except OSError as e:
+        if not guard.full(e):
+            raise
+        return dict(status='paused', stopped='no-space', packs=[], unprocessed=list(range(len(packs))))
+    try:
+        leases = open_positions(coord.desk, part.source.protocol, part.binding())
+        run, _, pid = coord.desk.run.rpartition('-')
+        results = []
+        status = 'accepted'
+        for index, spec in enumerate(packs):
+            # One lock and one Evidence throughout. Journal queries, receipts and disk bills are per pack.
+            coord.desk.run = f'{run}-{index}-{pid}'
+            start = time.monotonic()
+            result = _import_one(coord, profile, Path(spec['result']), spec['seal'], leases=leases)
+            result.update(index=index, seconds=round(time.monotonic()-start, 6))
+            results.append(result)
+            coord.say(dict(stage='shard-import', run=coord.desk.run, index=index, shard_id=result.get('shard_id'),
+                           status=result['status'], seconds=result['seconds']))
+            if result['status'] == 'paused':
+                status = 'paused'
+                break
+            if result['status'] == 'refused':
+                status = 'refused'
+        return dict(status=status, history=history, packs=results, unprocessed=list(range(len(results), len(packs))),
+                    **_accepted_state(coord, results))
+    finally:
+        coord.desk.close()
+
+
+def _import_one(coord, profile, result_dir, seal, *, leases=None):
+    """Under the caller's lock. Drop all per-pack state before processing another result."""
+    part = coord.part
+    started = time.monotonic()
+    committing = False
+    checking_result = False
     tmp_dir = None
     before_sig = None
     judged = None               # (shard_id, seal, record) while an error is a verdict on this very pack
@@ -2015,6 +2257,9 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         live_prod = _producer_binding(part)
 
         # 1. Validate result pack directory and unseal result.json against user-supplied seal.
+        checking_result = True
+        _plain(result_dir, stat.S_ISDIR)
+        result_dir = result_dir.resolve()
         dir_names = {p.name for p in result_dir.iterdir()}
         require(dir_names == {RESULT_INDEX, RESULT_TAR},
                 f'result pack must contain only {RESULT_INDEX} and {RESULT_TAR}, found: {sorted(dir_names)}')
@@ -2068,9 +2313,11 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 waiting=record.get('waiting', []),
                 closed_splits=[],
                 verified_replay=record.get('verified_replay'),
-                progress=part.progress(),
             )
 
+        if leases is not None:
+            require(all(leases.get(t['ordinal']) == shard_id for t in task_body['tasks']),
+                    'result does not own every live lease')
         recovering_staging = record['state'] == 'staging'
         if recovering_staging:
             require(actual_seal == record['pending_result_seal'],
@@ -2240,6 +2487,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         # Phase 1b: MANDATORY independent authoritative replay of EVERY played game (parent + all Q forks).
         # Never trusts remote seal, summary, labels, Q forks, payments, or remote proof files.
         # Always in processes of its own, so that the limits of this machine hold for one replay as for many.
+        checking_result = False
         judged = None                               # from here on only a finished replay is a verdict
         t_verify = time.monotonic()
         verifier, own = _verifier(), _own_replays(coord.desk)
@@ -2316,6 +2564,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         room.done('replay', 'locks')
 
         # Stage authoritative proof files (written ONLY by the coordinator after replay passed!).
+        replay_done = time.monotonic()
         pending_proofs_prev = record.get('pending_proof_attempts') or {}
         pending_forks_prev = record.get('pending_fork_attempts') or {}
         for entry in prepared_items:
@@ -2350,6 +2599,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
 
         # Final re-check of room, authoritative claim & existing files right before ANY commit!
         room.check()
+        coord._alone()
         part.claim()
         coord._unmoved()
 
@@ -2365,6 +2615,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         staging_record = dict(record, state='staging', pending_result_seal=actual_seal,
                               pending_proof_attempts=pending_proof_attempts,
                               pending_fork_attempts=pending_fork_attempts)
+        committing = True
         _save_record(coord.desk, protocol_mod, staging_record)
         room.paid('commit', room.record_cost)
 
@@ -2435,13 +2686,15 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
 
         # The last moment at which this import can still leave nothing behind. From here on it can only be finished.
         room.check()
+        _sync_dir(coord.desk.folder/'attempts')
+        _sync_dir(coord.desk.folder)
         made.clear()
         pack = (shard_id, actual_seal, staging_record)
         for row in staged_rows:
             coord.desk.add('staged', **row)
         touched_splits = {t['split'] for t in task_body['tasks']}
         published_games, published_proofs, published_parent_proofs, waiting_games, closed_splits = _drain_ordered_publication(
-            coord, part, touched_splits,
+            coord, part, touched_splits, shard_id=shard_id,
             newly_verified_rows=newly_verified_rows,
             newly_retry_positions=newly_retry_positions,
             room=room,
@@ -2482,12 +2735,20 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             waiting=waiting_games,
             closed_splits=closed_splits,
             verified_replay=verified_replay,
-            progress=part.progress(),
+            **(dict(prepare_seconds=round(t_verify-started, 6),
+                    publish_seconds=round(time.monotonic()-replay_done, 6)) if leases is not None else {}),
         )
     except BaseException as e:
         failure = None
         why = e.why if isinstance(e, guard.Paused) else 'no-space' if guard.full(e) else None
         if why is not None and pack is not None:
+            # A directory flush or journal append may fail *after* the atomic final record replacement.
+            # Never downgrade that lease. The same pack must pass the full duplicate check on restart.
+            if committing and _load_record_file(rec_path, protocol_mod)['state'] == 'imported':
+                return dict(status='paused', stopped=why, lease='imported', shard_id=shard_id,
+                            task_seal=record['task_seal'], result_seal=actual_seal,
+                            duplicate=False, changed=True, noted=False, verified_replay=verified_replay,
+                            **_placed_now(coord.desk), waiting=waiting_games, closed_splits=closed_splits)
             disk = coord.space and coord.space.describe()
             # Only what this call made, and first of all: the notes below may need the room.
             for folder in ([tmp_dir] if tmp_dir else [])+made:
@@ -2514,6 +2775,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 pass
         if failure is not None:
             raise failure
+        local_refusal = (checking_result or judged is not None) and not coord.halt and not coord.signals
+        if leases is not None and local_refusal and isinstance(e, (
+                ValueError, KeyError, TypeError, FileNotFoundError, EOFError, gzip.BadGzipFile, zlib.error)):
+            return dict(status='refused', result_seal=seal, reason=str(e)[:512])
         raise
     finally:
         if before_sig is not None:
@@ -2521,7 +2786,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 signal.signal(s, old)
         if tmp_dir is not None:
             shutil.rmtree(tmp_dir, ignore_errors=True)
-        coord.desk.close()
+        coord.space = None
 
 
 # --- 4. AUTHORITATIVE RELEASE (DISCONNECT / TIMEOUT RECOVERY) ---
@@ -2601,6 +2866,9 @@ def summary(part):
         items.append(dict(
             shard_id=rec['shard_id'],
             state=st,
+            batch_id=rec.get('batch_id'),
+            batch_index=rec.get('batch_index'),
+            export_pending=rec.get('export_pending', False),
             overdue=overdue,
             created_at=rec['created_at'],
             expires_at=rec.get('expires_at'),

@@ -586,11 +586,12 @@ class Coordinator:
             return                  # the replay itself proves far more
         self._check(self.part, recorded, broken)
         for other in [] if broken else self.part.others():
-            recorded = other.recorded()
-            missing = other.broken(recorded)
+            other_recorded = other.recorded()
+            missing = other.broken(other_recorded)
             require(not missing, f'games {missing} of {other.name} lack files, so nobody knows which cell is next. '
                     f'Run collect --part {other.name} first')
-            self._check(other, recorded)
+            self._check(other, other_recorded)
+        return recorded
 
     def _check(self, part, recorded, broken=()):
         """Rule 6 for every whole game of this study or of another cell, each one only once for the same bytes."""
