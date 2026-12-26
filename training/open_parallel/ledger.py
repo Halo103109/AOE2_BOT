@@ -162,6 +162,8 @@ class Desk:
         out = []
         for p in sorted((self.folder/'attempts').glob('*/task.json')):
             folder = p.parent
+            if folder.name.startswith('.pending-'):
+                continue  # shard-import has not atomically installed this attempt yet
             if skip_closed and folder.name in skip_closed and (folder/'result.json').is_file():
                 continue
             out.append(Attempt(folder))

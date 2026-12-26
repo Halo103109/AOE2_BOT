@@ -265,6 +265,73 @@ $P shard-release $AUTH --shard "$SHARD_ID" --reason "remote-disconnected"
 $P shard-release $AUTH --expired --reason "lease-timeout"
 ```
 
+### 批量发包和批量权威导入
+
+同一正式研究可以用两个 JSON 数组各启动一次权威命令。沿用上文的 `P`、`AUTH` 和冻结时的 `--producer`。相对路径从命令的工作目录解析。发包清单只在权威机使用，各远端仍各自接收一个 v1 任务包及其 seal，使用原 `shard-run`。
+
+`exports.json` 示例假定第 1、2 局属于 train 且尚未派发。
+
+```json
+[
+  {"positions": [1, 2], "split": "train", "output": "runs/shards/a", "ttl_hours": 12},
+  {"split": "dev", "count": 2, "output": "runs/shards/b", "fork_replay": "all"}
+]
+```
+
+按数组顺序选取剩余可用局号。单项接受 `output` 及单包选项 `split`、`upto`、`count`、`skip`、`positions`、`retry_failed`、`fork_replay`、`ttl_hours`。默认过期阈值为 24 小时。显式局号不能与数量或跳过偏移混用。整份清单先查越界、封存分区、强制分叉要求、租约冲突和重复或嵌套输出目录。自动分配也扣除前项已选的局号。
+
+`results.json` 的每项填写独立远端返回的目录和实际 64 位小写十六进制 `result_seal`。下面的占位符需替换。可乱序返回，也可以只接收一部分。
+
+```json
+[
+  {"result": "runs/results/b", "seal": "<RESULT_SEAL_B>"},
+  {"result": "runs/results/a", "seal": "<RESULT_SEAL_A>"}
+]
+```
+
+```sh
+$P shard-export-batch $AUTH --manifest exports.json
+$P shard-import-batch $AUTH --manifest results.json --workers 2
+```
+
+Python 入口为 `shard.export_shards(part, select, engine=..., profile=..., packs=...)` 和 `shard.import_shards(...)`。两者接受相同结构的非空列表和可选 `limits`、`launch`、`say`。原单包接口和远端格式继续可用。
+
+每条批量命令只创建一个权威 `Part`，持同一把 `coordinator.lock`，执行一次 `_survey` 和一次既有证明检查。每包仍核对本地登记、版本、租约、seal、归档和文件。新对局逐局走原有隔离重放进程，包含所有适用的 Q 分叉和付款核查。每包重算空间预算，仍在启动和发布等关键点用 `_unmoved` 重读 SHA-256。没有跨命令的历史免检、额外的并行写者或嵌套 worker。导入按清单逐包处理，各分区按冻结顺序发布。
+
+**判读和恢复**
+
+| 情况 | 输出和处理 |
+|---|---|
+| 发包部分成功或断电 | `export-batches/<batch_id>.json` 密封计划局号和尝试编号。计划本身不占租约。每个包先保存独立 `open` 记录，再把已自验目录改名到目标。重跑相同清单，已发包核对后报 `duplicate`，租约已写但输出未确认的报 `recovered` 并沿用原 seal 和到期时间。已导入或释放的包不重派。已确认输出丢失或未派局号被占用时停止，防止自动改派。 |
+| 过期和迟到 | 沿用显式回收规则。到期仍占用，`shard-release --expired` 跳过暂停及提交中的包。吊销后旧结果永久拒绝。重新发包使用新输出目录和新清单。 |
+| 导入有坏包 | 单包证据不合格会报 `refused`，独立的后续包仍可接收。退出 1。公共历史异常或提交异常会中止整次命令。先查 `shard-status` 及 `events.jsonl`，修复后重跑。 |
+| 资源不足或部分发布 | 退出 75。发包看 `resume_index`，导入看 `packs` 和 `unprocessed`，下标从 0 开始。恢复资源后重跑原清单。只复用本机日志与密封回执均吻合的重放。提交中断的包保持 `staging`，必须用原结果继续。批量导入日志的 `run` 带批内下标，末段为协调器 PID。 |
+| 已接收但未发布 | 成功退出 0。导入的 `packs[i].published` 等字段描述该步实际落位，可能包含前面等待的包。批末仅汇总本次成功接收或验证重复的包。只有游戏文件和对应权威证明都落位的局才进 `ready`。另列 `waiting`、`pending_proofs` 和 `failed`。分区闭合另看 `closed_splits`。 |
+
+标准错误流中每个批次各有一行 `shard-init` 和 `shard-history`。后者列出历史局数、证明数、命中和重新检查数。标准输出含初始化、历史检查、发包规划、逐包和总耗时（秒）。新导入还列出 `prepare_seconds`、`verified_replay.seconds` 和 `publish_seconds`。重放计时已包含在逐包总计内。资源峰值覆盖协调器本次运行至该包的区间。
+
+### 批量验收记录（#184）
+
+```sh
+python3 -B -m tests.test_open_shard_batch BatchTests.test_single_and_batch_bytes_and_counts -v
+PYTHONPATH="tests:${PYTHONPATH:-}" python3 -B -m unittest -v tests.test_open_shard_batch tests.test_open_parallel.GuardTests tests.test_open_shard_guard.GuardedReplayTests
+```
+
+VPS 上 25 项轻量测试通过。计时样本使用 1 局既有记录、1 份既有父局证明、2 个各含 1 局的包、1 个重放槽，按第 2 局再第 1 局返回。使用合成生产者、录制与子进程判定，真实执行封包、SHA、锁、资源调度、回执、暂存和硬链接发布。
+
+| 操作 | 权威初始化 / 历史检查次数 | 初始化秒 | 历史检查秒 | 已有证明秒 | 逐包秒 | 总秒 |
+|---|---|---:|---:|---:|---|---:|
+| 批量发包 | 1 / 1 | 0.000176 | 0.018478 | 0.000843 | 0.039354、0.031162 | 0.100191 |
+| 批量导入 | 1 / 1 | 0.000184 | 0.015214 | 0.000666 | 0.201151、0.269452 | 0.491244 |
+
+逐次单包对照发包、导入各出现 2 次历史检查。批量导入的两个合成核验子进程各用时 0.108 秒。固定时钟、相同起始账本和顺序时，任务身份、编号、覆盖、任务包及最终研究文件逐字节一致。独立运行时创建及到期时间会改变任务 seal 和绑定它的结果 seal，账本的运行号、PID、时间和批次字段也会不同。这些数字只用于复核协调流程，不能外推正式吞吐。
+
+Dot 单独运行下列真实短局对照。测试用既有公开 60 秒原生模拟夹具，先导入 2 局及证明，再在两个隔离根上分别执行两次单包和一次双包。逐包独立采集，比对含录制、证据、付款及分叉证明的原始结果归档，逆序导入，核对权威重放、发布顺序、分区闭合及最终研究全目录。VPS 未运行真实对局、旧生产者实机回归、正式研究或长局。
+
+```sh
+PYTHONPATH="tests:$NEW" python3 -B -m unittest -v tests.test_open_shard_space.BatchParityTests
+```
+
 ### 两个本地独立根 / 进程演练（公共短录制、20 局后续跑、旧 52e5426e 正式研究与强制复验回归）
 
 以下演练全部使用公开短录制（含未改写 `Session.step` 的 100% 原生 60 秒 `AOE2_sim a4d23fc2` 真实超时父局）与两个完全独立的本地目录（权威根 `auth` 与隔离远端根 `remote`）和独立子进程（不连接真实 Colab、GPU、用户研究或真实封存）：
