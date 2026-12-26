@@ -100,6 +100,17 @@ def main():
     if command == 'parallel':
         worker_mod = cli.package().worker
         branching_mod = cli.package().branching
+        if world.get('parent_after_probe_waits'):
+            orig_dump = cli.package().branching.ledger.dump
+
+            def wait_after_probe_dump(p, val):
+                orig_dump(p, val)
+                if isinstance(val, dict) and val.get('schema') == branching_mod.PROBE_SCHEMA:
+                    if val.get('probe_idx') == 0:
+                        wait_file = world['parent_after_probe_waits'].get(str(val.get('position')))
+                        while wait_file and not Path(wait_file).exists():
+                            time.sleep(.05)
+            branching_mod.ledger.dump = wait_after_probe_dump
         if any(world.get(k) for k in ('parent_slow', 'parent_waits', 'parent_dies', 'parent_error')):
             for fname in ('run_collect_parent', 'run_replay_parent'):
                 orig_fn = getattr(branching_mod, fname)

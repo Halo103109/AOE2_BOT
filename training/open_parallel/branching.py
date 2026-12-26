@@ -35,6 +35,24 @@ BRANCH_COLLECT_SCHEMA = 'ab.loop.parallel-branch.v1'
 PARENT_REPLAY_SCHEMA = 'ab.loop.parallel-replay-parent.v1'
 BRANCH_REPLAY_SCHEMA = 'ab.loop.parallel-replay-branch.v1'
 
+PARENT_REPLAY_DONE_KEYS = frozenset((
+    'schema', 'status', 'binding', 'job', 'position',
+    'source_files', 'schedule_desc', 'file', 'desc', 'probe_count',
+))
+PARENT_REPLAY_DOC_KEYS = frozenset((
+    'schema', 'binding', 'job', 'position', 'source_files', 'schedule_desc', 'found',
+))
+BRANCH_REPLAY_META_KEYS = frozenset((
+    'schema', 'binding', 'job', 'position', 'probe_idx', 'choice_idx', 'action',
+    'start_sha256', 'tick', 'source_files', 'schedule_desc', 'row_digest', 'file', 'desc',
+))
+BRANCH_REPLAY_DOC_KEYS = frozenset((
+    'schema', 'binding', 'job', 'position', 'probe_idx', 'choice_idx', 'action',
+    'start_sha256', 'tick', 'source_files', 'schedule_desc', 'row', 'row_digest',
+))
+V2_REPLAY_PROOF_SCHEMA = 'ab.loop.replay-proof.v2'
+V2_ENVELOPE_KEYS = frozenset(('schema', 'role', 'study', 'job', 'code', 'groups'))
+
 
 def ordinary_file(root, path):
     """Ensure `path` is an ordinary non-symlink file strictly inside `root` (no symlinked ancestors)."""
@@ -51,11 +69,39 @@ def ordinary_file(root, path):
     return path_abs
 
 
+def _is_desc(value):
+    return (isinstance(value, dict) and set(value) == {'bytes', 'sha256'}
+            and type(value['bytes']) is int and value['bytes'] >= 0
+            and isinstance(value['sha256'], str) and len(value['sha256']) == 64
+            and all(c in '0123456789abcdef' for c in value['sha256']))
+
+
 def _check_desc(root, path, expected_desc, label='file'):
+    source.require(_is_desc(expected_desc), f'malformed {label} descriptor')
     checked = ordinary_file(root, path)
     actual = ledger.describe(checked)
     source.require(actual == expected_desc, f'{label} changed or corrupted: {checked.name}')
     return checked, actual
+
+
+def _diff_exact(found, expected, *, digest):
+    """Return sorted field names that are missing, extra, or differ in value/type (e.g. True != 1)."""
+    if not isinstance(found, dict) or not all(type(k) is str for k in found):
+        return ['form']
+    if not isinstance(expected, dict):
+        return ['form']
+    bad = []
+    for k in sorted({*found, *expected}):
+        if k not in found or k not in expected:
+            bad.append(k)
+            continue
+        try:
+            same = digest(found[k]) == digest(expected[k])
+        except (TypeError, ValueError):
+            same = False
+        if not same:
+            bad.append(k)
+    return bad
 
 
 def rollout_one_branch(producer, child, seat, action, preview):
@@ -699,18 +745,146 @@ def _replay_source_descs(part, position):
     return source_files, schedule_desc
 
 
+def _verified_replay_archive(part, position, *, probe_count=None):
+    """Read and cross-check archived summary and sealed evidence for one recorded game."""
+    prod = part.source
+    require, digest = prod.protocol.require, prod.digest
+    s = part.summary(position)
+    require(s is not None, 'no recorded game to prove')
+    ev_path = part.home/part.folder(position)/'evidence.json.gz'
+    document = prod.archive.read(ev_path, s['evidence'])
+    body = prod.protocol.unseal(document['snapshot'])
+    probes = [p for p in document['probes'] if p['status'] == 'branched']
+    require(digest(document['probes']) == digest(s['probes'])
+            and len(probes) == len(document['branches'])
+            and body['branch'] == s['match']
+            and digest([document['execution'], document['jobs']]) == body['execution']
+            and body['session'] == s['hash'],
+            'evidence mismatch')
+    require(len({p['tape_frames'] for p in probes}) == len(probes), 'two forks at one decision')
+    if probe_count is not None:
+        require(type(probe_count) is int and len(probes) == probe_count, 'probe count mismatch')
+    return s, document, body, probes
+
+
+def _replay_proof_contract(part, position, role, s, document, probes):
+    """Derive exact (expected_core, expected_full, v2_sources) from the producer's real version contract.
+
+    Never hardcodes an assumed set of core `proof.prove` fields: derives the exact required core
+    dictionary from the producer's authoritative proof specification (`proofs.expected` or
+    `part.proof`), separating ONLY the explicitly verified modern v2 outer envelope fields when
+    `proofs.producer(...) == 'current'` and `schema == 'ab.loop.replay-proof.v2'`. Fails closed
+    for unknown producers or unrecognized schemas.
+    """
+    prod = part.source
+    require, digest = prod.protocol.require, prod.digest
+    require(role in (source.PARENT, source.FORKS), 'unknown replay proof role')
+    job, key = part.jobs[position-1], part.keys[position-1]
+    proofs_mod = prod.proofs
+
+    if proofs_mod is not None:
+        origin = proofs_mod.producer(part.frozen, part.order)
+        require(origin is not None, 'unknown replay proof producer')
+        expected_full = proofs_mod.expected(part.frozen, part.order, job, s, role, document)
+        require(isinstance(expected_full, dict), 'invalid producer proof contract')
+        if origin == 'current':
+            schema = expected_full.get('schema')
+            require(schema == V2_REPLAY_PROOF_SCHEMA
+                    and getattr(proofs_mod, 'SCHEMA', None) == V2_REPLAY_PROOF_SCHEMA,
+                    f'unsupported replay proof schema: {schema!r}')
+            expected_groups = (
+                [[p['start'], p['tick'], len(g), p['attempts']] for p, g in zip(probes, document['branches'])]
+                if role == source.FORKS else []
+            )
+            envelope = dict(
+                schema=V2_REPLAY_PROOF_SCHEMA,
+                role=role,
+                study=digest(part.frozen),
+                job=key,
+                code=part.order['code'],
+                groups=expected_groups,
+            )
+            require(set(envelope) == V2_ENVELOPE_KEYS, 'invalid v2 envelope specification')
+            for k, v in envelope.items():
+                require(k in expected_full and digest(expected_full[k]) == digest(v),
+                        f'producer proof envelope mismatch in {k}')
+            expected_core = {k: v for k, v in expected_full.items() if k not in V2_ENVELOPE_KEYS}
+            require(bool(expected_core), 'empty producer proof core contract')
+            require(expected_core.get('branches') is (role == source.FORKS), 'invalid proof branches flag')
+            if role == source.PARENT:
+                require(type(expected_core.get('forks')) is int and expected_core['forks'] == 0,
+                        'invalid parent proof forks count')
+            v2_sources = dict(
+                schema=V2_REPLAY_PROOF_SCHEMA,
+                study=digest(part.frozen),
+                job=key,
+                code=part.order['code'],
+            )
+            return expected_core, dict(expected_full), v2_sources
+        require(not (set(expected_full) & V2_ENVELOPE_KEYS),
+                'earlier producer proof contract unexpectedly contains v2 envelope fields')
+        require(bool(expected_full), 'empty earlier producer proof core contract')
+        require(expected_full.get('branches') is (role == source.FORKS), 'invalid proof branches flag')
+        if role == source.PARENT:
+            require(type(expected_full.get('forks')) is int and expected_full['forks'] == 0,
+                    'invalid parent proof forks count')
+        return dict(expected_full), dict(expected_full), None
+
+    # Earlier producer without `training.open_data.proofs` (e.g. frozen 52e5426e):
+    # `part.proof(position, role)` IS the exact bare producer proof returned by `proof.prove`.
+    expected_full = part.proof(position, role)
+    require(isinstance(expected_full, dict) and bool(expected_full), 'invalid earlier producer proof contract')
+    require(not (set(expected_full) & V2_ENVELOPE_KEYS),
+            'earlier producer proof contract unexpectedly contains v2 envelope fields')
+    require(expected_full.get('branches') is (role == source.FORKS), 'invalid proof branches flag')
+    if role == source.PARENT:
+        require(type(expected_full.get('forks')) is int and expected_full['forks'] == 0,
+                'invalid parent proof forks count')
+    return dict(expected_full), dict(expected_full), None
+
+
+def finalize_replay_proof(part, position, role, found):
+    """Verify exact `proof.prove` facts and assemble the official proof without backfilling core fields."""
+    prod = part.source
+    require, digest = prod.protocol.require, prod.digest
+    s, document, _, probes = _verified_replay_archive(part, position)
+    expected_core, expected_full, v2_sources = _replay_proof_contract(
+        part, position, role, s, document, probes)
+    diff = _diff_exact(found, expected_core, digest=digest)
+    require(not diff, f'the replay and the archive disagree: {", ".join(diff)}')
+
+    assembled = deepcopy(found)
+    if v2_sources is not None:
+        groups = (
+            [[p['start'], p['tick'], len(g), p['attempts']] for p, g in zip(probes, document['branches'])]
+            if role == source.FORKS else []
+        )
+        envelope = dict(
+            schema=v2_sources['schema'],
+            role=role,
+            study=v2_sources['study'],
+            job=v2_sources['job'],
+            code=v2_sources['code'],
+            groups=groups,
+        )
+        require(not (set(assembled) & set(envelope)),
+                'ambiguous overlap between replay proof and v2 envelope')
+        assembled.update(envelope)
+
+    wanted = part.proof(position, role)
+    require(not _diff_exact(expected_full, wanted, digest=digest),
+            'replay proof contract disagrees with producer')
+    other = _diff_exact(assembled, wanted, digest=digest)
+    require(not other, f'the replay and the archive disagree: {", ".join(other)}')
+    return assembled
+
+
 def plan_replay_branches(part, position):
     """Inspect a recorded game to build an immutable branch-replay plan, or None if 0 forks exist."""
     prod = part.source
-    require, digest = prod.protocol.require, prod.digest
-    job, s = part.jobs[position-1], part.summary(position)
-    require(s is not None, 'no recorded game to prove')
+    require = prod.protocol.require
     source_files, schedule_desc = _replay_source_descs(part, position)
-    ev_path = part.home/part.folder(position)/'evidence.json.gz'
-    document = prod.archive.read(ev_path, s['evidence'])
-    probes = [p for p in document['probes'] if p['status'] == 'branched']
-    require(digest(document['probes']) == digest(s['probes']) and len(probes) == len(document['branches'])
-            and document['snapshot']['body']['branch'] == s['match'], 'evidence mismatch')
+    _, document, _, probes = _verified_replay_archive(part, position)
     if not probes:
         return None
     plan = []
@@ -730,17 +904,18 @@ def plan_replay_branches(part, position):
 def run_replay_parent(part, position, run_dir, task):
     """Run the producer's own `proof.prove(..., branches=False)` for full natural parent verification."""
     prod = part.source
-    require = prod.protocol.require
+    require, digest = prod.protocol.require, prod.digest
     job, key = part.jobs[position-1], part.keys[position-1]
     source_files, schedule_desc = _replay_source_descs(part, position)
     require(source_files == task['source_files'] and schedule_desc == task['schedule_desc'],
             'recorded files changed before replay')
-    s = part.summary(position)
-    require(s is not None, 'no recorded game to prove')
+    s, document, _, probes = _verified_replay_archive(part, position, probe_count=task['probe_count'])
     found = prod.proof.prove(part.home/'reference'/job['split'], part.pool(), s,
                              branches=False, options=part.options(job['split']))
-    require(found.get('branches') is False and found.get('forks') == 0
-            and found.get('probes') == task['probe_count'], 'parent replay mismatch')
+    expected_parent_core, _, _ = _replay_proof_contract(
+        part, position, source.PARENT, s, document, probes)
+    diff = _diff_exact(found, expected_parent_core, digest=digest)
+    require(not diff, f'parent replay proof differs in {", ".join(diff)}')
     after_files, after_sched = _replay_source_descs(part, position)
     require(after_files == source_files and after_sched == schedule_desc,
             'recorded files changed during replay')
@@ -851,32 +1026,49 @@ def run_replay_branch(part, position, run_dir, task):
 
 
 def verify_replay_parent(part, position, run_dir, source_files, schedule_desc, probe_count):
-    """Verify completed replay parent receipt against immutable source digests."""
-    require = part.source.protocol.require
+    """Verify completed replay parent receipt against immutable source digests and exact producer proof contract."""
+    prod = part.source
+    require, digest = prod.protocol.require, prod.digest
+    cur_files, cur_sched = _replay_source_descs(part, position)
+    require(cur_files == source_files and cur_sched == schedule_desc,
+            'recorded files changed before replay parent verification')
+
     done_path = ordinary_file(run_dir, Path(run_dir)/'parent.done.json')
     done = ledger.load(done_path)
     key = part.keys[position-1]
-    require(isinstance(done, dict) and done.get('schema') == PARENT_REPLAY_SCHEMA
-            and done.get('status') == 'ok'
-            and done.get('binding') == part.binding()
-            and done.get('job') == key
-            and done.get('position') == position
-            and done.get('source_files') == source_files
-            and done.get('schedule_desc') == schedule_desc
-            and done.get('probe_count') == probe_count,
+    require(isinstance(done, dict) and set(done) == PARENT_REPLAY_DONE_KEYS
+            and done['schema'] == PARENT_REPLAY_SCHEMA
+            and done['status'] == 'ok'
+            and done['binding'] == part.binding()
+            and done['job'] == key
+            and type(done['position']) is int and done['position'] == position
+            and done['source_files'] == source_files
+            and done['schedule_desc'] == schedule_desc
+            and done['file'] == 'parent.json.gz'
+            and _is_desc(done['desc'])
+            and type(done['probe_count']) is int and done['probe_count'] == probe_count,
             'malformed replay parent record')
     parent_path, _ = _check_desc(run_dir, Path(run_dir)/done['file'], done['desc'], 'replay parent')
-    doc = part.source.archive.read(parent_path)
-    require(doc.get('schema') == PARENT_REPLAY_SCHEMA
-            and doc.get('binding') == part.binding()
-            and doc.get('job') == key
-            and doc.get('position') == position
-            and doc.get('source_files') == source_files
-            and doc.get('schedule_desc') == schedule_desc
-            and isinstance(doc.get('found'), dict)
-            and doc['found'].get('branches') is False
-            and doc['found'].get('probes') == probe_count,
+    doc = prod.archive.read(parent_path)
+    require(isinstance(doc, dict) and set(doc) == PARENT_REPLAY_DOC_KEYS
+            and doc['schema'] == PARENT_REPLAY_SCHEMA
+            and doc['binding'] == part.binding()
+            and doc['job'] == key
+            and type(doc['position']) is int and doc['position'] == position
+            and doc['source_files'] == source_files
+            and doc['schedule_desc'] == schedule_desc
+            and isinstance(doc['found'], dict),
             'replay parent content mismatch')
+
+    s, document, _, probes = _verified_replay_archive(part, position, probe_count=probe_count)
+    expected_parent_core, _, _ = _replay_proof_contract(
+        part, position, source.PARENT, s, document, probes)
+    diff = _diff_exact(doc['found'], expected_parent_core, digest=digest)
+    require(not diff, f'replay parent proof differs in {", ".join(diff)}')
+
+    after_files, after_sched = _replay_source_descs(part, position)
+    require(after_files == source_files and after_sched == schedule_desc,
+            'recorded files changed during replay parent verification')
     return done, doc
 
 
@@ -888,41 +1080,47 @@ def verify_replay_branch(part, position, probe_entry, branch_run_dir, source_fil
     branch_run_dir = Path(branch_run_dir)
     res_path = ordinary_file(branch_run_dir, branch_run_dir/'result.json')
     res = ledger.load(res_path)
-    require(isinstance(res, dict) and res.get('kind') == FORKS_BRANCH
+    require(isinstance(res, dict) and set(res) <= {'job', 'kind', 'branch', 'seconds'}
+            and res.get('kind') == FORKS_BRANCH
+            and ('job' not in res or res['job'] == key)
             and isinstance(res.get('branch'), dict), 'malformed replay branch result')
     meta = res['branch']
     probe_idx = probe_entry['probe_idx']
     choice_idx = meta.get('choice_idx')
-    require(meta.get('schema') == BRANCH_REPLAY_SCHEMA
-            and meta.get('binding') == part.binding()
-            and meta.get('job') == key
-            and meta.get('position') == position
-            and meta.get('probe_idx') == probe_idx
+    require(set(meta) == BRANCH_REPLAY_META_KEYS
+            and meta['schema'] == BRANCH_REPLAY_SCHEMA
+            and meta['binding'] == part.binding()
+            and meta['job'] == key
+            and type(meta['position']) is int and meta['position'] == position
+            and type(meta['probe_idx']) is int and meta['probe_idx'] == probe_idx
             and type(choice_idx) is int and 0 <= choice_idx < len(probe_entry['choices'])
-            and meta.get('action') == probe_entry['choices'][choice_idx]
-            and meta.get('start_sha256') == probe_entry['start_sha256']
-            and meta.get('tick') == probe_entry['tick']
-            and meta.get('source_files') == source_files
-            and meta.get('schedule_desc') == schedule_desc,
+            and type(meta['action']) is int and meta['action'] == probe_entry['choices'][choice_idx]
+            and meta['start_sha256'] == probe_entry['start_sha256']
+            and type(meta['tick']) is int and meta['tick'] == probe_entry['tick']
+            and meta['source_files'] == source_files
+            and meta['schedule_desc'] == schedule_desc
+            and meta['file'] == 'branch.json.gz'
+            and _is_desc(meta['desc']),
             f'replay branch metadata mismatch for probe {probe_idx}')
     branch_path, actual_desc = _check_desc(branch_run_dir, branch_run_dir/meta['file'], meta['desc'], 'replay branch')
     doc = prod.archive.read(branch_path)
-    require(doc.get('schema') == BRANCH_REPLAY_SCHEMA
-            and doc.get('binding') == part.binding()
-            and doc.get('job') == key
-            and doc.get('position') == position
-            and doc.get('probe_idx') == probe_idx
-            and doc.get('choice_idx') == choice_idx
-            and doc.get('action') == probe_entry['choices'][choice_idx]
-            and doc.get('start_sha256') == probe_entry['start_sha256']
-            and doc.get('tick') == probe_entry['tick']
-            and doc.get('source_files') == source_files
-            and doc.get('schedule_desc') == schedule_desc
-            and isinstance(doc.get('row'), dict)
+    require(isinstance(doc, dict) and set(doc) == BRANCH_REPLAY_DOC_KEYS
+            and doc['schema'] == BRANCH_REPLAY_SCHEMA
+            and doc['binding'] == part.binding()
+            and doc['job'] == key
+            and type(doc['position']) is int and doc['position'] == position
+            and type(doc['probe_idx']) is int and doc['probe_idx'] == probe_idx
+            and type(doc['choice_idx']) is int and doc['choice_idx'] == choice_idx
+            and type(doc['action']) is int and doc['action'] == probe_entry['choices'][choice_idx]
+            and doc['start_sha256'] == probe_entry['start_sha256']
+            and type(doc['tick']) is int and doc['tick'] == probe_entry['tick']
+            and doc['source_files'] == source_files
+            and doc['schedule_desc'] == schedule_desc
+            and isinstance(doc['row'], dict)
             and doc['row'].get('start') == probe_entry['start_sha256']
             and doc['row'].get('tick') == probe_entry['tick']
             and doc['row'].get('action') == probe_entry['choices'][choice_idx]
-            and digest(doc['row']) == doc.get('row_digest') == meta.get('row_digest'),
+            and digest(doc['row']) == doc['row_digest'] == meta['row_digest'],
             f'replay branch content mismatch for probe {probe_idx} choice {choice_idx}')
     return dict(meta, run_dir=str(branch_run_dir.resolve()), path=str(branch_path), desc=actual_desc,
                 seconds=res.get('seconds', 0.)), doc['row']
@@ -934,7 +1132,7 @@ def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_p
     prod = part.source
     archive, digest, branches_mod, comparison = prod.archive, prod.digest, prod.branches, prod.comparison
     require = prod.protocol.require
-    job, key = part.jobs[position-1], part.keys[position-1]
+    key = part.keys[position-1]
     attempt_dir, parent_run_dir = Path(attempt_dir), Path(parent_run_dir)
 
     cur_files, cur_sched = _replay_source_descs(part, position)
@@ -942,14 +1140,31 @@ def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_p
             'recorded files changed before replay proof assembly')
 
     _, parent_doc = verify_replay_parent(part, position, parent_run_dir, source_files, schedule_desc, len(probe_plan))
-    s = part.summary(position)
-    require(s is not None, 'no recorded game to prove')
-    document = archive.read(part.home/part.folder(position)/'evidence.json.gz', s['evidence'])
-    probes = [p for p in document['probes'] if p['status'] == 'branched']
-    require(len(probes) == len(probe_plan) == len(document['branches']), 'probe count mismatch')
+    s, document, _, probes = _verified_replay_archive(part, position, probe_count=len(probe_plan))
+    expected_parent_core, _, v2_sources = _replay_proof_contract(
+        part, position, source.PARENT, s, document, probes)
+    parent_diff = _diff_exact(parent_doc['found'], expected_parent_core, digest=digest)
+    require(not parent_diff, f'replay parent proof differs in {", ".join(parent_diff)}')
+
+    expected_branch_keys = {
+        (idx, choice_idx)
+        for idx, probe in enumerate(probes)
+        for choice_idx in range(len(probe['choices']))
+    }
+    require(isinstance(branches_by_key, dict) and set(branches_by_key) == expected_branch_keys,
+            'replay branch set mismatch')
 
     total_forks = 0
+    verified_groups = []
     for idx, (probe_entry, probe, group) in enumerate(zip(probe_plan, probes, document['branches'])):
+        expected_entry = dict(
+            probe_idx=idx,
+            start_sha256=probe['start'],
+            tick=probe['tick'],
+            tape_frames=probe['tape_frames'],
+            choices=list(probe['choices']),
+        )
+        require(probe_entry == expected_entry, f'replay probe plan mismatch at {idx}')
         again = []
         for choice_idx in range(len(probe['choices'])):
             entry = branches_by_key.get((idx, choice_idx))
@@ -959,20 +1174,50 @@ def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_p
             again.append(row)
         # Exact `proof._fork` invariants.
         require(digest(again) == digest(group), 'a replayed fork ended differently')
-        require(digest([branches_mod.attempt_record(r) for r in again]) == probe['attempts']
+        attempts_digest = digest([branches_mod.attempt_record(r) for r in again])
+        require(attempts_digest == probe['attempts']
                 and digest(comparison.compare(again)) == digest(probe['comparison'])
                 and digest(branches_mod.execution_group(again, probe['tick'])) == digest(probe['execution']),
                 'a replayed fork contradicts its probe')
+        require(len(again) >= 2
+                and all(r['start'] == probe['start'] and r['tick'] == probe['tick'] for r in again),
+                'replayed fork start/tick mismatch')
+        verified_groups.append([again[0]['start'], again[0]['tick'], len(again), attempts_digest])
         total_forks += len(again)
 
-    found = dict(parent_doc['found'], forks=total_forks, branches=True)
+    # Assemble strictly from verified actual parent replay facts + verified replayed branches;
+    # never backfill missing parent replay facts from the archive.
+    assembled = deepcopy(parent_doc['found'])
+    assembled['forks'] = total_forks
+    assembled['branches'] = True
+    if v2_sources is not None:
+        envelope = dict(
+            schema=v2_sources['schema'],
+            role=source.FORKS,
+            study=v2_sources['study'],
+            job=v2_sources['job'],
+            code=v2_sources['code'],
+            groups=verified_groups,
+        )
+        require(not (set(assembled) & set(envelope)),
+                'ambiguous overlap between parent replay proof and v2 envelope')
+        assembled.update(envelope)
+
+    _, expected_forks_full, _ = _replay_proof_contract(
+        part, position, source.FORKS, s, document, probes)
     wanted = part.proof(position, source.FORKS)
-    other = sorted(k for k in found if k not in wanted or digest(found[k]) != digest(wanted[k]))
+    require(not _diff_exact(expected_forks_full, wanted, digest=digest),
+            'replay forks proof contract disagrees with producer')
+    other = _diff_exact(assembled, wanted, digest=digest)
     require(not other, f'the replay and the archive disagree: {", ".join(other)}')
+
+    after_files, after_sched = _replay_source_descs(part, position)
+    require(after_files == source_files and after_sched == schedule_desc,
+            'recorded files changed during replay proof assembly')
 
     stage = attempt_dir/'study'
     part.prepare_stage(stage)
-    archive.write(stage/part.proof_path(position, source.FORKS), wanted)
+    archive.write(stage/part.proof_path(position, source.FORKS), assembled)
     names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
     files = {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
     ledger.dump(attempt_dir/'result.json', dict(

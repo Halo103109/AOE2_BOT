@@ -747,11 +747,18 @@ class Coordinator:
             state = _BranchGame(attempt, position, key, FORKS, budget_charged=False,
                                 probe_plan=probe_plan, source_files=source_files, schedule_desc=schedule_desc)
             parent_runs = self._run_dirs(attempt.folder/'parent')
-            completed_parent = next((p for p in reversed(parent_runs) if (p/'parent.done.json').is_file()), None)
+            completed_parent = next(
+                (p for p in reversed(parent_runs)
+                 if (p/'parent.done.json').is_file() or (p/'result.json').is_file()), None)
             if completed_parent is not None:
                 try:
                     done, _ = branching.verify_replay_parent(
                         self.part, position, completed_parent, source_files, schedule_desc, len(probe_plan))
+                    if (completed_parent/'result.json').is_file():
+                        res = ledger.load(branching.ordinary_file(completed_parent, completed_parent/'result.json'))
+                        require(isinstance(res, dict) and res.get('kind') == branching.FORKS_PARENT
+                                and res.get('job') == key and res.get('parent') == done,
+                                'malformed replay parent worker result')
                 except Exception as e:
                     self.desk.add('refused', kind=self.kind, position=position, attempt=name, reason=str(e)[:512])
                     raise
@@ -1038,6 +1045,9 @@ class Coordinator:
                         done, _ = branching.verify_replay_parent(
                             self.part, position, w.run_dir, state.source_files, state.schedule_desc,
                             len(state.probe_plan))
+                        require(isinstance(res, dict) and res.get('kind') == branching.FORKS_PARENT
+                                and res.get('job') == state.job and res.get('parent') == done,
+                                'malformed replay parent worker result')
                         state.parent_done = done
                 except Exception as e:
                     self.desk.add('refused', kind=self.kind, position=position,

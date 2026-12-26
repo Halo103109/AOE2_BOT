@@ -2913,6 +2913,190 @@ class BranchParallelTests(Route):
         self.equal('o', 'bp')
         self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
 
+    def test_replay_parent_receipt_tamper_rejected_on_recovery_for_current_and_52e5426e(self):
+        """Tampered/incomplete re-sealed replay parent receipts are refused during recovery for both producers."""
+        old, git, env = self.checkout_earlier()
+        self.producer = None
+        self.sheets_two_probes(self.root/'sheets', cells=1)
+        for label, prod_dir in (('current', None), ('52e5426e', str(old))):
+            with self.subTest(producer=label):
+                self.producer = prod_dir
+                w_base = self.world(end_s=36)
+                orig_name, par_name = f'rp_o_{label}', f'rp_p_{label}'
+                self.freeze(orig_name, par_name)
+                self.call('original', 'collect', orig_name, '--part', self.cell, '--upto', 1, world=w_base)
+                self.call('original', 'replay', orig_name, '--part', self.cell, '--upto', 1, '--branches', world=w_base)
+                self.call('parallel', 'collect', par_name, '--part', self.cell, '--upto', 1,
+                          '--workers', 2, '--branch-parallel', world=w_base)
+
+                # Pause replay mid-flight by killing branch p1-c2 so parent/run-1 finishes and persists on disk.
+                die_key = f'{self.names[0]}-p1-c2'
+                lost = self.call('parallel', 'replay', par_name, '--part', self.cell, '--upto', 1, '--branches',
+                                 '--workers', 2, '--branch-parallel', code=1,
+                                 world=self.world(end_s=36, branch_dies=[die_key]))
+                self.assertEqual((lost['stopped'], lost['parallel']['published']), ('worker-died', []))
+                self.assertFalse((self.home(par_name)/'pilot/replayed-forks').exists())
+
+                base_att = next((self.desk(par_name)/'attempts').glob('forks-0001-*'))
+                saved = self.root/f'saved-replay-att-{label}'
+                shutil.copytree(base_att, saved)
+
+                def reseal_parent(att, mutate):
+                    pdir = att/'parent/run-1'
+                    pdoc = archive.read(pdir/'parent.json.gz')
+                    mutate(pdoc)
+                    (pdir/'parent.json.gz').unlink()
+                    archive.write(pdir/'parent.json.gz', pdoc)
+                    desc = ledger.describe(pdir/'parent.json.gz')
+                    done = ledger.load(pdir/'parent.done.json')
+                    done['desc'] = desc
+                    ledger.dump(pdir/'parent.done.json', done)
+                    if (pdir/'result.json').is_file():
+                        res = ledger.load(pdir/'result.json')
+                        res['parent']['desc'] = desc
+                        ledger.dump(pdir/'result.json', res)
+
+                def expect_refused(tag, mutate_att, expected_substr):
+                    for p in (self.desk(par_name)/'attempts').glob('forks-0001-*'):
+                        shutil.rmtree(p)
+                    target = self.desk(par_name)/'attempts'/f'{base_att.name[:-1]}{expect_refused.n}'
+                    expect_refused.n += 1
+                    shutil.copytree(saved, target)
+                    mutate_att(target)
+                    self.call('parallel', 'replay', par_name, '--part', self.cell, '--upto', 1, '--branches',
+                              '--workers', 2, '--branch-parallel', code=1, world=w_base)
+                    self.assertIn(expected_substr, self.said, tag)
+                    self.assertFalse((self.home(par_name)/'pilot/replayed-forks').exists(), tag)
+                    self.assertFalse((target/'study').exists(), tag)
+                    self.assertFalse((target/'result.json').exists(), tag)
+                    rows, _ = ledger.events(self.desk(par_name))
+                    self.assertTrue(any(r.get('event') == 'refused' and r.get('attempt') == target.name for r in rows), tag)
+                expect_refused.n = 2
+
+                expect_refused('drop_snapshot', lambda a: reseal_parent(a, lambda d: d['found'].pop('snapshot')), 'snapshot')
+                expect_refused('only_two_fields',
+                               lambda a: reseal_parent(a, lambda d: d.__setitem__(
+                                   'found', {k: d['found'][k] for k in ('branches', 'probes')})),
+                               'snapshot')
+                expect_refused('extra_field',
+                               lambda a: reseal_parent(a, lambda d: d['found'].__setitem__('extra', 'ambiguous')),
+                               'extra')
+                expect_refused('wrong_type_bool',
+                               lambda a: reseal_parent(a, lambda d: d['found'].__setitem__('branches', 0)),
+                               'branches')
+                expect_refused('missing_done_partial',
+                               lambda a: (a/'parent/run-1/parent.done.json').unlink(),
+                               'missing ordinary file')
+
+                # Next clean run skips refused attempts and publishes exact byte-for-byte official proof.
+                clean = self.call('parallel', 'replay', par_name, '--part', self.cell, '--upto', 1, '--branches',
+                                  '--workers', 2, '--branch-parallel', world=w_base)
+                self.assertEqual(clean['parallel']['published'], [1])
+                self.equal(orig_name, par_name)
+        self.producer = None
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
+    def test_four_parents_saturate_slots_at_probe_and_one_slot_fallback(self):
+        """Four parents saturating 4 slots at probe 0 never exceed budget; 1 freed slot runs pos-1 branch; 1-slot fallback works."""
+        self.sheets_two_probes(self.root/'sheets', cells=1, probes=(15, 50), limit_s=60)
+        self.freeze('sat_o', 'sat_p', 'fb_o', 'fb_p')
+        w_base = self.world(end_s=24)
+        self.call('original', 'collect', 'sat_o', '--part', self.cell, '--upto', 4, world=w_base)
+
+        gates = {str(pos): str(self.root/f'gate-p{pos}') for pos in range(1, 5)}
+        w_sat = self.world(end_s=24, cpus=8, parent_after_probe_waits=gates,
+                           branch_slow={f'{self.names[0]}-p0-c0': .4, f'{self.names[0]}-p0-c1': .4})
+        proc = subprocess.Popen(
+            self.command('parallel', w_sat, 'collect', 'sat_p', '--part', self.cell, '--upto', 4,
+                         '--workers', 4, '--branch-parallel'),
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(proc.stdout.close)
+        self.addCleanup(proc.stderr.close)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+
+        def wait_events(pred, timeout=30.):
+            until = time.monotonic() + timeout
+            while time.monotonic() < until:
+                rows, _ = ledger.events(self.desk('sat_p'))
+                if pred(rows):
+                    return rows
+                if proc.poll() is not None:
+                    break
+                time.sleep(.05)
+            rows, _ = ledger.events(self.desk('sat_p'))
+            self.fail(f'timed out waiting for coordinator events; saw {[r.get("event") for r in rows]}')
+
+        # 1. All 4 parents fill all 4 slots and simultaneously reach probe 0.
+        rows = wait_events(lambda rs: (
+            len({r['position'] for r in rs if r.get('event') == 'parent_started'}) == 4
+            and len({r['position'] for r in rs if r.get('event') == 'probe_ready'}) == 4))
+        self.assertEqual([r for r in rows if r.get('event') == 'parent_staged'], [])
+        self.assertEqual([r for r in rows if r.get('event') == 'branch_started'], [])
+
+        # 2. Release ONLY parent 4 -> 1 slot frees up -> Priority 1 immediately schedules pos-1's branch (0, 0)
+        #    while parents 1, 2, 3 remain active (3 parents + 1 branch == 4, never over-budget!).
+        Path(gates['4']).write_text('go', encoding='utf8')
+        rows = wait_events(lambda rs: any(r.get('event') == 'branch_started' for r in rs))
+        started_branches = [r for r in rows if r.get('event') == 'branch_started']
+        self.assertEqual((started_branches[0]['position'], started_branches[0]['probe_idx'],
+                          started_branches[0]['choice_idx']), (1, 0, 0))
+        self.assertEqual([r['position'] for r in rows if r.get('event') == 'parent_staged'], [4])
+        # Bounded 1-slot progress: after (1,0,0) completes, (1,0,1) starts in that same 1 freed slot.
+        rows = wait_events(lambda rs: any(
+            r.get('event') == 'branch_started' and (r['position'], r['probe_idx'], r['choice_idx']) == (1, 0, 1)
+            for r in rs))
+        self.assertEqual([r['position'] for r in rows if r.get('event') == 'parent_staged'], [4])
+
+        # 3. Release remaining parents 1, 2, 3 and wait for clean completion.
+        for pos in ('1', '2', '3'):
+            Path(gates[pos]).write_text('go', encoding='utf8')
+        out, err = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 0, err[-3000:])
+        sat_done = json.loads(out.splitlines()[-1])
+        self.assertEqual(sat_done['parallel']['published'], [1, 2, 3, 4])
+        self.assertEqual(sat_done['parallel']['observed_parent_workers'], 4)
+        self.assertEqual(sat_done['parallel']['observed_workers'], 4)
+        self.assertGreaterEqual(sat_done['parallel']['observed_branch_workers'], 2)
+        self.assertGreater(sat_done['parallel']['phases']['parent_branch_overlap'], 0)
+        self.assertGreater(sat_done['parallel']['phases']['branch_overlap'], 0)
+        # Verify active worker count from events.jsonl never exceeded 4 at any point.
+        all_rows, _ = ledger.events(self.desk('sat_p'))
+        active, max_active = 0, 0
+        for r in all_rows:
+            ev = r.get('event')
+            if ev in ('parent_started', 'branch_started'):
+                active += 1
+                max_active = max(max_active, active)
+            elif ev in ('parent_staged', 'parent_lost', 'branch_staged', 'branch_lost'):
+                active -= 1
+        self.assertEqual((active, max_active), (0, 4))
+        self.equal('sat_o', 'sat_p')
+
+        # 4. Deterministic 1-slot fallback under --workers 4 --branch-parallel with memory for only 1 worker.
+        gib = guard.GIB
+        self.call('original', 'collect', 'fb_o', '--part', self.cell, '--upto', 2, world=w_base)
+        fb = self.call('parallel', 'collect', 'fb_p', '--part', self.cell, '--upto', 2,
+                       '--workers', 4, '--branch-parallel',
+                       '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1',
+                       world=self.world(end_s=24, cpus=8, memory_bytes=int(3.5*gib)))
+        self.assertEqual((fb['parallel']['observed_workers'], fb['parallel']['observed_parent_workers'],
+                          fb['parallel']['observed_branch_workers'], fb['parallel']['degraded'],
+                          fb['parallel']['published']),
+                         (1, 1, 1, True, [1, 2]))
+        self.assertIn('memory', fb['parallel']['degradation_reasons'])
+        fb_rows, _ = ledger.events(self.desk('fb_p'))
+        fb_active, fb_max = 0, 0
+        for r in fb_rows:
+            ev = r.get('event')
+            if ev in ('parent_started', 'branch_started'):
+                fb_active += 1
+                fb_max = max(fb_max, fb_active)
+            elif ev in ('parent_staged', 'parent_lost', 'branch_staged', 'branch_lost'):
+                fb_active -= 1
+        self.assertEqual((fb_active, fb_max), (0, 1))
+        self.equal('fb_o', 'fb_p')
+
 
 @SIM
 class RealSimBranchParallelTests(Case):
@@ -3055,6 +3239,335 @@ class RealSimBranchParallelTests(Case):
                     self.assertEqual(assembled_sum['probes'], ref['summary']['probes'])
                     self.assertEqual(assembled_sum['evidence'], ref['summary']['evidence'])
                     self.assertEqual(assembled_sum['probes'][0]['status'], expected_status)
+
+    def test_real_45s_replay_parent_exact_contract_and_reverse_three_arm_parity_both_producers(self):
+        """Real AOE2_sim 45s timeout recording: reverse 3-arm parity + exhaustive replay parent tamper rejection (52e5426e & current)."""
+        old = self.root/'old-52e'
+        git = ['git', '-C', str(old)]
+        git_env = dict(self.env, GIT_CONFIG_GLOBAL=os.devnull)
+        made = subprocess.run(['git', 'clone', '-q', '-s', '-n', str(ROOT), str(old)],
+                              env=git_env, capture_output=True)
+        if made.returncode or subprocess.run([*git, 'cat-file', '-e', EARLIER],
+                                             env=git_env, capture_output=True).returncode:
+            self.skipTest('the earlier revision is not in this clone')
+        for step in (['sparse-checkout', 'set', 'training', 'tools', 'experiments'],
+                     ['checkout', '-q', '--detach', EARLIER]):
+            subprocess.run([*git, *step], env=git_env, check=True, capture_output=True)
+
+        plan = json.loads((PLANS/'reference-pilot-v2.json').read_bytes())
+        plan['cases'][0]['game']['limit_s'] = 45
+        plan['settings']['probes'] = [30]
+        plan['settings']['alternatives'] = 3
+        plan['settings']['economy_s'] = 30
+        plan_path = self.root/'short45-real.json'
+        plan_path.write_text(json.dumps(plan), encoding='utf8')
+
+        probe = r'''
+import json, os, sys
+from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
+
+root, prod_root, sim_dir, prof_dir, plan_file, work_dir, expect_v2 = sys.argv[1:8]
+expect_v2 = expect_v2 == '1'
+root, prod_root, work_dir = Path(root), Path(prod_root), Path(work_dir)
+
+spec = spec_from_file_location('loop_open_parallel', root/'tools/loop_open_parallel.py')
+cli = module_from_spec(spec)
+spec.loader.exec_module(cli)
+pkg = cli.package()
+from open_parallel import ledger
+
+prod = pkg.source.Source(prod_root)
+# Bypass git-clone strict check only if outer env differs; real simulator a4d23fc2 runs unmodified.
+import training.loop.engines as eng
+eng.checkout = lambda *_: None
+
+data_root = work_dir/'data'
+data_root.mkdir(parents=True)
+common = ['--plan', plan_file, '--engine', sim_dir, '--profile', prof_dir, '--data-root', str(data_root)]
+prod.pilot.main(['freeze', *common])
+prod.pilot.main(['collect', *common, '--upto', '1'])
+
+base = prod.base(data_root)
+part = pkg.source.Part(prod, base, plan=plan_file, engine=sim_dir, profile=prof_dir)
+s = part.summary(1)
+assert s['status'] == 'timeout' and s['ending'] == 'timeout', s
+assert s['subject']['target'] == 'unresolved'
+ev = prod.archive.read(part.home/part.folder(1)/'evidence.json.gz', s['evidence'])
+branched = [p for p in ev['probes'] if p['status'] == 'branched']
+assert len(branched) == 1 and len(branched[0]['choices']) == 3
+assert all(r['target'] == 'unresolved' and r['execution']['ending'] == 'timeout' for r in ev['branches'][0])
+
+# 1. Collect-side reverse 3-arm parity & parent snapshot invariance on exact same 45s real game.
+c_par = work_dir/'c_par'
+c_par.mkdir()
+c_done = pkg.branching.run_collect_parent(part, 1, c_par)
+assert c_done['status'] == 'ok' and c_done['branched_count'] == 1
+pm = pkg.branching.verify_probe_ready(part, 1, c_par/'probes/probe-000.ready.json', c_par)
+snap_before = ledger.describe(Path(pm['path']))
+c_branches = {}
+for c_idx in reversed(range(len(pm['choices']))):
+    bdir = work_dir/f'c_br_{c_idx}'
+    bdir.mkdir()
+    btask = dict(
+        probe_idx=0, choice_idx=c_idx, action=pm['choices'][c_idx],
+        probe_root=pm['probe_root'], probe_file=pm['path'], probe_desc=pm['desc'],
+        start_sha256=pm['start_sha256'], tick=pm['tick'],
+        tape_frames=pm['tape_frames'], preview_digest=pm['preview_digest'],
+    )
+    bmeta = pkg.branching.run_collect_branch(part, 1, bdir, btask)
+    ledger.dump(bdir/'result.json', dict(job=part.keys[0], kind=pkg.branching.GAME_BRANCH, branch=bmeta, seconds=0.1))
+    meta_v, _ = pkg.branching.verify_collect_branch(part, 1, pm, bdir)
+    c_branches[(0, c_idx)] = meta_v
+assert ledger.describe(Path(pm['path'])) == snap_before, 'parent probe snapshot mutated'
+c_att = work_dir/'c_att'
+c_att.mkdir()
+pkg.branching.assemble_collect_attempt(part, 1, c_att, c_par, {0: pm}, c_branches, total_seconds=0.5)
+for fname in pkg.source.FILES:
+    orig_f = part.home/part.folder(1)/fname
+    new_f = c_att/'study'/part.folder(1)/fname
+    assert ledger.describe(orig_f) == ledger.describe(new_f), f'collect mismatch on {fname}'
+
+# 2. Replay positive control: original proof.prove + reverse 3-arm run_replay_branch -> exact match.
+orig_prove = prod.proof.prove(part.home/'reference'/part.jobs[0]['split'], part.pool(), s,
+                              branches=True, options=part.options(part.jobs[0]['split']))
+wanted_proof = part.proof(1, pkg.source.FORKS)
+if not expect_v2:
+    assert orig_prove == wanted_proof
+else:
+    assert wanted_proof['schema'] == 'ab.loop.replay-proof.v2'
+    assert all(prod.digest(wanted_proof[k]) == prod.digest(v) for k, v in orig_prove.items())
+
+plan_br = pkg.branching.plan_replay_branches(part, 1)
+source_files, schedule_desc, probe_plan = plan_br['source_files'], plan_br['schedule_desc'], plan_br['probes']
+par_dir = work_dir/'r_par'
+par_dir.mkdir()
+pkg.branching.run_replay_parent(part, 1, par_dir, dict(
+    source_files=source_files, schedule_desc=schedule_desc, probe_count=len(probe_plan)))
+r_branches = {}
+for c_idx in reversed(range(len(probe_plan[0]['choices']))):
+    bdir = work_dir/f'r_br_{c_idx}'
+    bdir.mkdir()
+    rtask = dict(
+        probe_idx=0, choice_idx=c_idx, action=probe_plan[0]['choices'][c_idx],
+        start_sha256=probe_plan[0]['start_sha256'], tick=probe_plan[0]['tick'],
+        tape_frames=probe_plan[0]['tape_frames'],
+        source_files=source_files, schedule_desc=schedule_desc,
+    )
+    bmeta = pkg.branching.run_replay_branch(part, 1, bdir, rtask)
+    ledger.dump(bdir/'result.json', dict(job=part.keys[0], kind=pkg.branching.FORKS_BRANCH, branch=bmeta, seconds=0.1))
+    r_branches[(0, c_idx)] = dict(bmeta, run_dir=str(bdir))
+
+att_ok = work_dir/'att_ok'
+att_ok.mkdir()
+pkg.branching.assemble_replay_attempt(
+    part, 1, att_ok, par_dir, probe_plan, r_branches, source_files, schedule_desc)
+ok_path = att_ok/'study'/part.proof_path(1, pkg.source.FORKS)
+ok_proof = prod.archive.read(ok_path)
+assert prod.digest(ok_proof) == prod.digest(wanted_proof) and ok_proof == wanted_proof
+assert part.proved(1, pkg.source.FORKS, att_ok/'study')
+if not expect_v2:
+    ref_p = work_dir/'orig_proof.json.gz'
+    prod.archive.write(ref_p, orig_prove)
+    assert ledger.describe(ok_path) == ledger.describe(ref_p)
+else:
+    assert prod.proofs.problem(att_ok/'study', part.frozen, part.order, part.jobs[0], s,
+                               pkg.source.FORKS, lambda: ev) is None
+
+# 3. Exhaustive tamper matrix on re-sealed parent.json.gz + updated parent.done.json descriptor digest
+#    (original recording, forks and source identity unchanged).
+orig_pdoc = prod.archive.read(par_dir/'parent.json.gz')
+core_keys = sorted(orig_pdoc['found'].keys())
+cases = [
+    ('drop_snapshot', lambda d, dn: d['found'].pop('snapshot'), 'snapshot'),
+    ('only_two_fields',
+     lambda d, dn: d.__setitem__('found', {k: d['found'][k] for k in ('branches', 'probes')}),
+     'snapshot'),
+]
+for k in core_keys:
+    if k != 'snapshot':
+        cases.append((f'drop_{k}', lambda d, dn, k=k: d['found'].pop(k), k))
+muts = dict(
+    summary='0'*64,
+    match='0'*64,
+    snapshot='0'*64,
+    ending='conquest',        # must never forge natural win on a real timeout game
+    frames=orig_pdoc['found']['frames'] + 1,
+    decisions=orig_pdoc['found']['decisions'] + 1,
+    probes=orig_pdoc['found']['probes'] + 1,
+    forks=1,
+    branches=True,
+)
+assert set(muts) == set(core_keys)
+for k, val in muts.items():
+    cases.append((f'mutate_{k}', lambda d, dn, k=k, v=val: d['found'].__setitem__(k, v), k))
+cases.extend([
+    ('bool_as_int_branches', lambda d, dn: d['found'].__setitem__('branches', 0), 'branches'),
+    ('bool_as_int_forks', lambda d, dn: d['found'].__setitem__('forks', False), 'forks'),
+    ('extra_field', lambda d, dn: d['found'].__setitem__('extra', 'ambiguous'), 'extra'),
+    ('extra_none_field', lambda d, dn: d['found'].__setitem__('note', None), 'note'),
+    ('premature_v2_schema', lambda d, dn: d['found'].__setitem__('schema', 'ab.loop.replay-proof.v2'), 'schema'),
+    ('premature_v2_groups', lambda d, dn: d['found'].__setitem__('groups', []), 'groups'),
+    ('empty_found', lambda d, dn: d.__setitem__('found', {}), 'snapshot'),
+    ('non_dict_found_list', lambda d, dn: d.__setitem__('found', ['bad']), 'replay parent content mismatch'),
+    ('non_dict_found_none', lambda d, dn: d.__setitem__('found', None), 'replay parent content mismatch'),
+    ('extra_outer_doc_key', lambda d, dn: d.__setitem__('ambiguous', 1), 'replay parent content mismatch'),
+    ('extra_done_key', lambda d, dn: dn.__setitem__('ambiguous', 1), 'malformed replay parent record'),
+])
+
+rejected = []
+for idx_c, (label, mut_fn, expect_sub) in enumerate(cases):
+    pdir = work_dir/f'tpar_{idx_c}_{label}'
+    pdir.mkdir()
+    pdoc = prod.archive.read(par_dir/'parent.json.gz')
+    done = ledger.load(par_dir/'parent.done.json')
+    mut_fn(pdoc, done)
+    prod.archive.write(pdir/'parent.json.gz', pdoc)
+    done['desc'] = ledger.describe(pdir/'parent.json.gz')
+    ledger.dump(pdir/'parent.done.json', done)
+
+    # Both verify_replay_parent AND assemble_replay_attempt MUST reject!
+    try:
+        pkg.branching.verify_replay_parent(part, 1, pdir, source_files, schedule_desc, len(probe_plan))
+        raise AssertionError(f'{label}: verify_replay_parent unexpectedly accepted')
+    except ValueError as e:
+        assert expect_sub in str(e), (label, expect_sub, str(e))
+
+    adir = work_dir/f'tatt_{idx_c}_{label}'
+    adir.mkdir()
+    try:
+        pkg.branching.assemble_replay_attempt(
+            part, 1, adir, pdir, probe_plan, r_branches, source_files, schedule_desc)
+        raise AssertionError(f'{label}: assemble_replay_attempt unexpectedly accepted')
+    except ValueError as e:
+        assert expect_sub in str(e), (label, expect_sub, str(e))
+    assert not (adir/'study').exists() and not (adir/'result.json').exists(), label
+    assert not (part.home/'pilot/replayed-forks').exists(), label
+    assert not part.proved(1, pkg.source.FORKS), label
+    rejected.append(label)
+
+print(json.dumps(dict(
+    producer=prod_root.name, expect_v2=expect_v2, ending=s['ending'],
+    choices=branched[0]['choices'], core_keys=core_keys, rejected_count=len(rejected),
+)))
+'''
+        for label, prod_root, expect_v2 in (('52e5426e', old, '0'), ('current', ROOT, '1')):
+            with self.subTest(producer=label):
+                wdir = self.root/f'real45-{label}'
+                wdir.mkdir()
+                clean_env = {k: v for k, v in self.env.items() if not k.startswith('GIT_')}
+                r = subprocess.run(
+                    [sys.executable, '-B', '-c', probe, str(ROOT), str(prod_root), self.engine,
+                     str(self.root), str(plan_path), str(wdir), expect_v2],
+                    env=clean_env, capture_output=True, text=True, timeout=180)
+                self.assertEqual(r.returncode, 0, f'{label}:\n{r.stderr[-3000:]}')
+                res = json.loads(r.stdout.splitlines()[-1])
+                self.assertEqual(res['ending'], 'timeout')
+                self.assertEqual(len(res['choices']), 3)
+                self.assertGreaterEqual(res['rejected_count'], 29)
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'],
+                                        env=git_env, capture_output=True).stdout, b'')
+
+    def test_real_short_late_refund_refusal_positive_control_and_parent_snapshot_invariance(self):
+        """Real AOE2_sim late refund (window stop tick 2, cancel tick 4) refuses refunded group; unrefunded control stays comparable."""
+        from types import SimpleNamespace
+        import loop_cases
+        import loop_refunds
+        from training.loop import games as loop_games
+        from training.loop.protocol import digest as loop_digest
+        from training.loop.runner import Binding, Runner
+        from open_parallel import branching as op_branching
+
+        producer = code.source.Source(ROOT)
+        for case_name, cancel_tick, expected_status in (('late_refund', 4, 'refused'), ('unrefunded_control', None, 'comparable')):
+            with self.subTest(case=case_name):
+                key_bind = loop_digest(['house-late', cancel_tick, 6])
+                bindings = {key_bind: Binding(key_bind, lambda c=cancel_tick: loop_refunds.House(c, 6))}
+
+                def make_run():
+                    return Runner(
+                        loop_refunds.scene(),
+                        {1: dict(kind='base', scope='period', bottom=key_bind), 2: dict(kind='hold')},
+                        mode='scenario', seed=81, family='house', salt='test', source='sim',
+                        interval=1, period=1, engine=loop_cases.ENGINE, bindings=bindings,
+                    )
+
+                r_ref = make_run()
+                job = dict(seat=1, against=2, family=r_ref.family, seed=r_ref.seed, split=r_ref.partition,
+                           salt=r_ref.salt, reverse=False, stage='reference',
+                           opponent='hold', subject='base', actors=['base', 'hold'],
+                           pair=loop_digest('pair'), case=dict(name='house', lineup=['@', '?'], game={}))
+                pool_obj = SimpleNamespace(engine=r_ref.engine, identity=loop_digest('pool'), entries={})
+                opts = dict(tasks=('q',), probes=(0,), alternatives=2, period=1, stream=0,
+                            rules=None, book=None, source='sim', gamma=1., lam=.95,
+                            economy_s=30, screen_probe=False)
+                with patch.object(loop_games, 'setup', return_value=(r_ref, bindings)):
+                    ref = loop_games.play(pool_obj, job, **opts)
+                self.assertEqual(ref['summary']['probes'][0]['status'], 'branched')
+                self.assertEqual(ref['summary']['probes'][0]['comparison']['status'], expected_status)
+                self.assertTrue(all(r['execution']['stop'] == 2 for r in ref['evidence']['branches'][0]))
+                if expected_status == 'refused':
+                    choices = ref['summary']['probes'][0]['choices']
+                    self.assertEqual(len(choices), 2)
+                    self.assertEqual(ref['summary']['probes'][0]['comparison']['refused'],
+                                     {str(a): 'refunded-payment' for a in choices})
+                else:
+                    self.assertEqual(ref['summary']['probes'][0]['comparison']['refused'], {})
+
+                with TemporaryDirectory() as td:
+                    tdir = Path(td)
+                    jkey = loop_digest(job)
+                    part_stub = SimpleNamespace(
+                        source=producer, jobs=[job], keys=[jkey], frozen=dict(pool=pool_obj.identity),
+                        pool=lambda p=pool_obj: p, options=lambda _s, o=opts: o,
+                        binding=lambda: dict(study=loop_digest('s'), code=dict(loop='a', siege='b', sim='c')),
+                        schedule=lambda _s: dict(jobs=[job], pool=pool_obj.identity, entries={},
+                                                 engine=pool_obj.engine, settings=opts),
+                        prepare_stage=lambda stage: stage.mkdir(parents=True, exist_ok=True),
+                        folder=lambda _pos: Path('reference/train/games')/jkey,
+                    )
+                    parent_dir = tdir/'parent'
+                    r_par = make_run()
+                    snap_start = r_par.snapshot()['sha256']
+                    with patch.object(loop_games, 'setup', return_value=(r_par, bindings)):
+                        done = op_branching.run_collect_parent(part_stub, 1, parent_dir)
+                    self.assertEqual((done['status'], done['branched_count']), ('ok', 1))
+                    pm = op_branching.verify_probe_ready(part_stub, 1, parent_dir/'probes/probe-000.ready.json', parent_dir)
+                    self.assertEqual(pm['start_sha256'], snap_start)
+                    probe_desc_before = ledger.describe(Path(pm['path']))
+                    branches_by_key = {}
+                    for c_idx in reversed(range(len(pm['choices']))):
+                        bdir = tdir/f'b-0-{c_idx}'
+                        bdir.mkdir(parents=True)
+                        btask = dict(
+                            kind=op_branching.GAME_BRANCH, position=1, job=jkey, probe_idx=0,
+                            choice_idx=c_idx, action=pm['choices'][c_idx], probe_root=pm['probe_root'],
+                            probe_file=pm['path'], probe_desc=pm['desc'],
+                            start_sha256=pm['start_sha256'], tick=pm['tick'],
+                            tape_frames=pm['tape_frames'], preview_digest=pm['preview_digest'],
+                        )
+                        with patch.object(op_branching, '_restore_natural_prefix',
+                                          return_value=(make_run(), bindings)):
+                            b_meta = op_branching.run_collect_branch(part_stub, 1, bdir, btask)
+                        ledger.dump(bdir/'result.json', dict(
+                            job=jkey, kind=op_branching.GAME_BRANCH, branch=b_meta, seconds=.1))
+                        meta_v, _ = op_branching.verify_collect_branch(part_stub, 1, pm, bdir)
+                        branches_by_key[(0, c_idx)] = meta_v
+                    self.assertEqual(ledger.describe(Path(pm['path'])), probe_desc_before)
+
+                    att_dir = tdir/'attempt'
+                    att_dir.mkdir()
+                    op_branching.assemble_collect_attempt(
+                        part_stub, 1, att_dir, parent_dir, {0: pm}, branches_by_key, total_seconds=.5)
+                    gdir = att_dir/'study/reference/train/games'/jkey
+                    assembled_ev = archive.read(gdir/'evidence.json.gz')
+                    assembled_rec = archive.read(gdir/'recording.json.gz')
+                    assembled_sum = archive.read(gdir/'summary.json.gz')
+                    self.assertEqual(loop_digest(assembled_ev), loop_digest(ref['evidence']))
+                    self.assertEqual(loop_digest(assembled_rec), loop_digest(ref['inputs']))
+                    self.assertEqual(assembled_sum['probes'], ref['summary']['probes'])
+                    self.assertEqual(assembled_sum['evidence'], ref['summary']['evidence'])
+                    self.assertEqual(assembled_sum['probes'][0]['comparison']['status'], expected_status)
 
 
 if __name__ == '__main__':

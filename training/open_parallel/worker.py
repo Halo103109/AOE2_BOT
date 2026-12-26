@@ -42,14 +42,12 @@ def play(part, position, stage):
 
 def prove(part, position, role, stage):
     """The producer's own replay of one recorded game, compared with the only proof it can have."""
-    job, s, digest = part.jobs[position-1], part.summary(position), part.source.digest
+    job, s = part.jobs[position-1], part.summary(position)
     source.require(s is not None, 'no recorded game to prove')
     found = part.source.proof.prove(part.home/'reference'/job['split'], part.run.study.pool(), s,
                                     branches=role == source.FORKS, options=part.options(job['split']))
-    wanted = part.proof(position, role)
-    other = sorted(k for k in found if k not in wanted or digest(found[k]) != digest(wanted[k]))
-    source.require(not other, f'the replay and the archive disagree: {", ".join(other)}')
-    part.source.archive.write(stage/part.proof_path(position, role), wanted)
+    assembled = branching.finalize_replay_proof(part, position, role, found)
+    part.source.archive.write(stage/part.proof_path(position, role), assembled)
 
 
 def _inspect_batch(folder, task):
