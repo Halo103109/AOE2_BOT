@@ -204,3 +204,13 @@ def closing(part, split, recordings, waiting):
         else:
             return None
     return total
+
+
+def reserve_pieces(room, count):
+    """Extra locks, journal lines and simultaneous scratch for independent parent/fork helpers.
+
+    Ordinary replaying() still covers the whole-game notes. Keep this conservative extra
+    allocation until the join, including while a helper is writing its result.
+    """
+    slots = min(count, room.coord.limits.workers)
+    room.bill['pieces'] = room.costs.receipt()*count + room.costs.replay()*slots

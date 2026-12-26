@@ -179,11 +179,53 @@ $P status  --part $CELL --producer "$OLD" --data-root "$DATA"
 - **远端复用既有 worker 与断点恢复：** `shard-run` 仅在远端自己的隔离 `--work-dir` 中运行既有 `worker.py`（`shard-game`，受 `fenced` 写围栏、`Limits` 资源保护与单线程限制）。支持 `--workers`、`--max-games`、`--max-minutes`、`--job-minutes`；断线、超时或 worker 崩溃后重跑同一命令即从 `--work-dir` 接续未完成局，全部完成后原子写出密封结果包（`result.json` + `result.tar` 与 `result_seal`）。
 - **权威端默认强制独立重放（零信任远端自封）：** 远端 `result_seal` 仅保证传输完整性，**绝不作为可信来源**。`shard-import` 不信任远端自述终局、`summary`、π/V/Q 标签、Q 分叉结果/付款、远端 proof、文件哈希或远端审计日志，也不允许结果包夹带 `events.jsonl`、`index.json`、`datasets/`、`open/`、符号链接、越界路径或未要求的证明。导入前先核对权威端实时注册/诊断/既有历史字节与既有证明（`_survey` / `_unmoved`），对照权威本地账本校验任务清单与归档白名单，逐局在临时目录执行 `Part.check_game`（`proof.reopen` + `proof.evidence` + `seats.check` + 精确文件集合），并对**每一局已打对局默认强制执行权威独立 `proof.prove(...)`**（不可关闭）：
   - 逐帧校验父局模拟、真实终局（`status`/`winners`/`ending`/`seconds`）、双边统计与追踪、`recording.json.gz` 全部 π/V/Q 样本头、精确 `summary`/`evidence` 字段集合以及 `economy`/`diagnostics` 快照，拦截“保持 `evidence` 与世界 checksum 不变、仅改 `summary` 终局与 π/V 标签并重封”等伪造。
-  - 凡 `require_fork_replay=true` **或录制携带任何 Q 分叉、付款、干预结果或 Q 证据的对局**，强制执行 `proof.prove(..., branches=True)` 严格重放全部对应分叉并逐字段核对 `attempts`/`comparison`/`execution` 付款回执；`require_fork_replay=true` 时同步全字段比对远端证明（含 `52e5426e` 原生 9 字段，拒绝父局证明冒充）。
+  - 凡 `require_fork_replay=true` **或录制携带任何 Q 分叉、付款、干预结果或 Q 证据的对局**，强制重放全部对应分叉（默认 `proof.prove(..., branches=True)`，启用分叉调度时见下节），逐字段核对 `attempts`/`comparison`/`execution` 付款回执；`require_fork_replay=true` 时同步全字段比对远端证明（含 `52e5426e` 原生 9 字段，拒绝父局证明冒充）。
   - 权威端在重放通过后由协调器亲自写出对应官方证明（`pilot/replayed-forks/` 或 `pilot/replayed/`），后续 `quality` 准入与 `replay` 无需重复重放同一局。
   - 每局重放都在自己的只读 `shard-verify` helper 进程里运行，`--workers 1` 也一样，协调器自己从不重放。保留 `fenced(archive, None)` 零写围栏、单线程与前后文件 SHA-256 二次核对。资源规则见[导入时的资源保护](#导入时的资源保护)。
 - **强制权威复验算力与吞吐代价（如实说明）：** 因为外来原始录制不可信，权威端在 `shard-import` 必须亲自运行真实模拟重放（父局 1×；凡带 Q 分叉的对局还包含对应分叉重放 1×），并在导入输出 `verified_replay` 中如实上报 `parent_only`/`with_forks`、`observed_workers`、`seconds` 与 `processor_seconds`。跨机器分片**不是零算力导入**；由于导入阶段直接生成并发布了权威官方证明，相对单机“先采集再官方重放”两遍流程，权威端真实节省的主要是原本第一遍采集与单独父局重放之间的重复父局算力，且受权威机核数与内存上限约束，不要将远端采集速度直接当作权威吞吐或已验收收益。
 - **隔离、按序发布、幂等与恢复：** 全部未验或核验失败的结果包严格保持隔离，零写入研究目录、`attempts/` 或分片状态，不计入训练/质量/早停。乱序到达且通过全量权威重放的合法包先暂存在 `attempts/`（输出明确区分已发布 `published`、已发布证明 `published_proofs`/`published_parent_proofs` 与仍待前序空缺的 `waiting`，绝不把仅接收/暂存当作可训练数据）；一旦前置空缺补齐（前序分片导入或本机 `collect`），即按冻结分区顺序依次硬链接发布（`summary` 最后落位，已有文件只比对不覆盖）并同步落位对应权威证明，整分区齐备时自动闭合分区（`results`/`datasets`/`counts`）。重复导入完全相同的合法结果包返回 `status: "duplicate", changed: false`（零改动）；同 `shard_id` 内容不同则拒绝。导入中途若遇 `SIGKILL`（`state: "staging"`），重跑同一 `shard-import` 自动恢复；远端彻底断线或超时后，用 `shard-release` 显式回收并永久吊销旧 `shard_id`（拒绝迟到的僵尸结果包），再重新派发（递增 `attempt_number`）或由本机接管。对局自身失败记录沿用原 `failed-<digest>.json.gz` 规则与 `--retry-failed`。
+
+### 分片父局和分叉共用进程限额
+
+`shard-run` 和 `shard-import` 各自接受 `--branch-parallel`。两端可以独立启用，任务包、回传包与租约格式不变。省略开关或使用 `--workers 1` 时，仍由一个进程负责一整局。以下示例沿用已有的导出和传输步骤，在相应机器上分别运行。
+
+```bash
+python3 -B tools/loop_open_parallel.py shard-run --shard "$TASK" --seal "$TASK_SEAL" \
+    --engine "$ENGINE" --profile "$PROFILE" --work-dir "$WORK" --output "$RESULT" \
+    --workers 4 --branch-parallel
+python3 -B tools/loop_open_parallel.py shard-import --part formal --sheet "$SHEET" \
+    --engine "$ENGINE" --profile "$PROFILE" --data-root "$AUTH_ROOT" \
+    --result "$RESULT" --seal "$RESULT_SEAL" --workers 4 --branch-parallel
+```
+
+- **远端**先启动自然父局。每读到一个完整的探针检查点，就核对父状态、预览和候选，为每个选择排入一个隔离任务。释放的槽位优先处理已就绪分叉。父局和分叉都完成后才按原顺序组装录制。需要随包提交证明的局再用同一队列重放父局及分叉。仅在整局成功后写最终回执，未触发、失败和超时未决沿用原有归档语义。
+- **权威端**先依照本地冻结注册和实际录制判定复验范围。有分叉时由独立进程执行 `proof.prove(..., branches=False)`，保留自然逐帧、经济、诊断和无付款差异核验。另为每个候选从自然历史恢复对应状态，重新执行至终局，比较整行摘要。协调器核对所有局号、来源、探针、候选和完整父局事实，再逐组复核支付、比较结论及官方证明。即使远端无需提交证明，带 Q 分叉的录制也必经这一步。没有实际分叉的局走原整局复验。全部通过后仍按冻结顺序由唯一协调器发布。
+- **限额与恢复**以每次命令为单位，所有子任务共用 `--workers`，每个进程受 `--job-minutes` 限制。远端的局数和时间预算只限制新父局。使用原工作目录重试时，远端逐项复查已验收的子任务，重建中断的暂存目录。权威端只复用完整整局回执，还会比对本地日志中该组 `verify_piece_done` 的摘要。部分复验中断时整局重验。导入在解包前按冻结候选上限预算锁、日志、临时文件与 inode，取得实际分叉清单后重新计费。
+- **整合边界**以 `f519927` 为基线。#186 在单包导入的独立复验阶段汇合。与 #184 整合时应在批量事务开始发布前完成每包复验，保留批量事务的提交边界。#185 的历史校验不得替代新录制的复验。调度代码变化会改变本地 verifier 摘要，旧回执须重验。
+
+#### 复现跨机调度验收
+
+轻量回归不需要模拟器，使用手写回执、文件操作和独立 Python 进程，覆盖断点、错位、篡改、限额和资源退让。
+
+```bash
+python3 -B -m unittest -v tests.test_shard_branch tests.test_open_parallel.GuardTests \
+    tests.test_open_parallel.StopRuleTests tests.test_open_shard_guard.GuardedReplayTests \
+    tests.test_open_shard_space.BillTests
+```
+
+真实验收仅在获准运行短局的环境执行。使用已有 `AOE2_sim a4d23fc2` 的父目录作为 `PYTHONPATH`，并将本仓库的 `tests` 目录加入搜索路径。测试只在临时目录生成公开测试表和数据。测试表在冻结前固定诊断条件，允许短局全部超时仍选中带 Q 的变体。正式表与训练准入保持原样。
+
+```bash
+PYTHONPATH="$ENGINE:$PWD/tests" python3 -B -m unittest -v \
+    tests.test_open_shard.ShardBranchParallelTests \
+    tests.test_open_shard.ShardMandatoryReplayAndPositionsTests.test_non_mandatory_q_fork_outcome_and_payment_forgeries_and_economy_forgery_rejected_by_default
+```
+
+第一项基准使用原模拟器的 60 秒自然时限和 30 秒探针。四个不同父局各要求三个合法候选，前两局随包提交证明，权威端复验四局全部十二个分叉。对同一份导出租约分别使用旧入口和 1、2、4 路，资源允许时再试 8 路。逐字节比较 `result.tar`、`result.json` 和完整发布目录，包含支付证据、未决原因、官方证明和分区闭合产物。同一租约无需排除时间或运行标识。另测重复导入、缺口补齐、进程死亡恢复和降级。
+
+基准在标准错误输出每组 JSON，包括命令墙钟时间、峰值 RSS、线程数、每个 PID 的工作起止时刻与 CPU 增量。远端读 `activity`，权威端读 `verified_replay.activity`。其中 `tasks` 按局号与任务名去重，`peak` 和 `peak_branches` 按加载生产者后的工作区间统计。`parent_branch_seconds` 和 `branch_overlap_seconds` 是相应区间的重叠秒数。`cpu_peak`、`cpu_mixed` 和 `cpu_forks` 保留相邻两轮轮询中用户态加内核态时钟计数同时增长的 PID 和增量，分别对应全部进程、父局与分叉、多个分叉。短于采样间隔的任务可能没有样本。每种任务的 `processor_seconds` 来自 `wait4`，包含进程初始化。独立恢复前缀也会消耗 CPU，提速须以实测为准。
+
+本次开发环境只执行轻量回归。真实对局、逐字节对照、实际并行峰值和速度尚未验收。
 
 ### 导入时的资源保护
 

@@ -34,7 +34,7 @@ import sys
 import time
 import zlib
 
-from . import branching, cache, closure, guard, ledger, source, worker
+from . import branching, cache, closure, guard, ledger, shard_branch, source, worker
 from .evidence import CHECK, Evidence
 from .source import FORKS, GAME, PARENT, require
 
@@ -507,7 +507,7 @@ class Coordinator:
             return 'low-memory'
         return None
 
-    def _run_replays(self, prefix, tasks, accept, *, room=None, **facts):
+    def _run_replays(self, prefix, tasks, accept, *, room=None, activity=None, **facts):
         """Authoritative replays of games that are not published, each in a process of its own.
 
         The rules are those of games: the same slots, every start asks for processor, memory and disk, the
@@ -528,6 +528,8 @@ class Coordinator:
                     row = dict(facts, position=h.position, pid=h.process.pid, exit=code, peak=h.peak, threads=h.threads,
                                processor_seconds=round(h.processor, 3), seconds=round(time.monotonic()-h.begun, 3))
                     try:
+                        if activity is not None:
+                            row.update(activity.record(h.folder, h.payload, h.process.pid, h.processor))
                         items = self._helper_result(prefix, h)['items']
                         require(len(items) == 1 and isinstance(items[0], dict)
                                 and items[0].get('position') == h.position, f'{prefix} helper answered for another game')
@@ -540,8 +542,14 @@ class Coordinator:
                         self.halt = self.halt or why
                     else:
                         ok = items[0].get('ok') is True
-                        self.desk.add('verify_done', ok=ok, **row)
-                        self.say(dict(stage='verify-done', ok=ok, **row))
+                        # A single fork is never a reusable replay, even after a clean exit.
+                        event = 'verify_piece_done' if 'piece' in h.payload else 'verify_done'
+                        if 'piece' in h.payload and ok:
+                            row['report_digest'] = self.part.source.digest(items[0])
+                            if 'row_digest' in items[0]:
+                                row['row_digest'] = items[0]['row_digest']
+                        self.desk.add(event, ok=ok, **row)
+                        self.say(dict(stage=event.replace('_', '-'), ok=ok, **row))
                         accept(h.payload, items[0], row)
                     finally:
                         shutil.rmtree(h.folder, ignore_errors=True)
@@ -552,6 +560,8 @@ class Coordinator:
                         h.kill('signal')
                 while waiting and not self.halt:
                     slots = min(self.limits.workers, guard.cpu_slots())
+                    if slots < self.limits.workers:
+                        self.degradation_reasons.add('cpu')
                     if slots < 1 and not self._active_count():
                         self.halt = 'low-cpu'
                     if self._active_count() >= slots or not self._room():
@@ -566,10 +576,14 @@ class Coordinator:
                     h = self._launch_helper(prefix, payload, resumable=True)
                     most = max(most, len(self._helpers))
                     row = dict(facts, position=h.position, pid=h.process.pid)
+                    if 'piece' in payload:
+                        row['unit'] = shard_branch.piece_name(payload['piece'])
                     self.desk.add('verify_started', **row)
                     self.say(dict(stage='verify-started', **row))
                 if not self._helpers:
                     return lost, most
+                if activity is not None:
+                    activity.sample(self._helpers)
                 self._measure()
                 time.sleep(POLL)
         finally:
