@@ -1,6 +1,9 @@
 """Static contact priority for the pinned AB-NetK script. All positions here are 1/100 tile."""
 
+import re
+
 from tools import net_per as p
+from tools.audit_ai import TOKENS
 from tools.learned_priority import copy
 from tools.net_per import eq, same, put, inc
 
@@ -24,9 +27,19 @@ FAR = 65535
 ROUTE = 13000
 OLD, KNOWN = 13072, tuple(range(13074, 13078))
 PTR, EARLY, OTHER_ID = range(13078, 13081)
-INCOMPLETE = -2  # OTHER_ID: the visible scan cannot be represented by two positions/radii.
+INCOMPLETE = -2  # OTHER_ID / MEM_SCAN: the scan cannot be represented by two positions/radii.
+# The two nearest REMEMBERED (fogged) towers of this scan. A memory is not live activity:
+# it never triggers a tactic or an early order, it only rules out destinations.
+MEM_ID, MEM_GAP, MEM_REACH, MEM_POS = (13081, 13082), (13083, 13084), (13085, 13086), (13087, 13089)
+MEM_SCAN, SINCE, MS, MEM_OLD, TRIED = 13091, 13092, 13093, (13094, 13095), 13096
+# Three more fields per group: remembered IDs at issue time, then the chain's first order.
+ROUTE_MORE = 13140
+ROUTE_GOALS = (*range(ROUTE, TRIED+1), *range(ROUTE_MORE, ROUTE_MORE+3*12))
+CHAIN = 2800  # Early orders never hold back normal decisions longer than this after the first one.
 SAFE = 50  # Same clearance K1 already requires halfway along a route.
 REROUTE = 10  # Not in REASONS: the frozen K1 reader must refuse candidate logs.
+RECORDERS = 'abContactRecord', 'abScoutRecord'
+ROUTE_RECORDERS = 'abRouteRecord', 'abRouteScoutRecord'  # Candidate records are never K1's.
 NATIVE = '(up-jump-direct g: ___ra2___)'
 MELEE, RANGED = 1560, 2902
 MODE, GROUP, SIZE, CENTER = 'var121', 'var103', 'var104', 'vec223'
@@ -43,6 +56,18 @@ TRACE = (p.SELF, NOW, 12218, 343, 345, 346, 344, REASON, TOWER, REACH, DIST,
 # A dedicated scout is outside the native group state machine.
 SCOUT_TRACE = (p.SELF, NOW, '0', 16, '-1', '-1', '1', REASON, '-1', '0', '-1',
                '0', '0', '0', HIT, '-1', 84, 85, DEST, DEST+1)
+# Candidate records append this evidence (ROUTE_FIELDS in the link module).
+ROUTE_TRACE = (*TRACE, OTHER_ID, MEM_SCAN, *MEM_ID, SINCE, MS, UNTIL)
+ROUTE_SCOUT_TRACE = (*SCOUT_TRACE, '-1', '0', '-1', '-1', '-1', '-1', UNTIL)
+# Goals touched from each literal operand, per the pinned community command reference
+# (docs/net-scout-identity.md). Unlisted commands count as SPREAD, its largest value.
+SPREAD = 4
+WIDTH = {'up-get-point-distance': (2, 2, 1), 'up-get-path-distance': (2, 1, 1),  # by operand
+         **dict.fromkeys(('goal', 'set-goal', 'up-modify-goal', 'up-compare-goal', 'up-get-object-data',
+                          'up-get-indirect-goal', 'up-set-indirect-goal'), (1,)*4),
+         **dict.fromkeys(('up-get-point', 'up-copy-point', 'up-add-point', 'up-bound-point',
+                          'up-bound-precise-point', 'up-cross-tiles', 'up-lerp-tiles', 'up-lerp-percent',
+                          'up-point-explored', 'up-target-point', 'up-set-target-point'), (2,)*4)}
 
 
 def op(g, sign, value, kind='c'):
@@ -104,12 +129,39 @@ class Program:
     def rule(self, facts, *actions):
         self.rows.append(p.rule(facts or (p.TRUE,), *actions))
 
+    def scout_inputs(self):
+        """What the host's #7393 must read for this program's scout section."""
+        return scout_inputs()
+
     def render(self):
-        import re
         def address(match):
             key = match[1]
             return str(self.labels[key] if not key.isdecimal() else int(key))
         return re.sub(r'@(\w+)', address, ''.join(self.rows))
+
+
+def occupied(source, goals):
+    """Goals of a private block that a base script may touch through LITERAL operands.
+
+    Includes multi-goal commands that start below the block. Indirect addressing cannot be
+    seen here, so an empty result is necessary for linking but no proof of a free block.
+    """
+    used = {int(n) for n in re.findall(r'(?<![\w.-])\d{5}(?![\w.])', source)}
+    forms = []
+    for token in TOKENS.findall(source.lower()):
+        if token == '(':
+            forms.append([])
+        elif token == ')':
+            forms = forms[:-1]
+        else:
+            head, *before = (*forms[-1], token) if forms else ('', token)
+            if forms:
+                forms[-1].append(token)
+            if before and token.isascii() and token.isdecimal():
+                widths = WIDTH.get(head, ())
+                at = len(before) - 1
+                used.update(range(int(token), int(token) + (widths[at] if at < len(widths) else SPREAD)))
+    return sorted(used & set(goals))
 
 
 def reset():
@@ -126,29 +178,35 @@ def damage():
             get('attacker-count', TEMP), op(HIT, 'max', TEMP, 'g'))
 
 
+def fresh_scan():
+    return (put(OTHER_ID, -1), put(MEM_SCAN, 0), *[put(g, -1) for g in MEM_ID],
+            *[put(g, FAR) for g in MEM_GAP])
+
+
 def scan_towers(q, recheck=False):
     """Use the existing enemy building scan, before it discounts ungarrisoned towers."""
     add = q.rule
     q.mark('tower')
     add([eq(MODE, 1, '>')], jump(2078))
     if recheck:
-        # reset() leaves TOWER=-1. Initialise candidate coverage on the first
-        # scan, including scans that contain only remembered/ineligible objects.
-        # TOWER=0 means an unclassifiable tower preceded the first valid one.
-        add([eq(TOWER, -1)], put(OTHER_ID, -1))
         add([either(obj('class-id', '!=', 'class-tower'), obj('hitpoints', '==', 0))], jump(2078))
+        # reset() leaves TOWER=-1. The first live tower of a scan, visible or not,
+        # initialises the candidate's coverage. TOWER=0: no valid visible tower so far.
+        add([eq(TOWER, -1)], put(TOWER, 0), *fresh_scan())
         add([], f'(up-get-point position-curr-object {TILE})')
         add([negative(TILE)], jump('tower_incomplete'))
-        add([f'(not (up-point-explored {TILE} c:== explored-visible))'], jump(2078))
         add([], *xy(POS), get('unique-id', ID), copy(R, 'varTmp3265'), op(R, '*', 100))
         add([either(eq('varTmp3265', 0, '<='), eq(ID, 0, '<='), same(ID, 'varTmp3264', '!='),
                     obj('hitpoints', '<', 0), negative(POS))], jump('tower_incomplete'))
         # Deduplicate BEFORE ranking. Conflicting observations of the same ID
         # are not reliable evidence on which to overwrite an existing order.
-        for uid, pos, radius in ((TOWER, FORT, REACH), (OTHER_ID, OTHER, RADIUS2)):
+        for uid, pos, radius in ((TOWER, FORT, REACH), (OTHER_ID, OTHER, RADIUS2),
+                                 *zip(MEM_ID, MEM_POS, MEM_REACH)):
             add([same(ID, uid), either(same(POS, pos, '!='), same(POS+1, pos+1, '!='),
                                       same(R, radius, '!='))], jump('tower_incomplete'))
-            add([same(ID, uid)], jump(2078))
+            if uid not in MEM_ID:
+                add([same(ID, uid)], jump(2078))
+        add([f'(not (up-point-explored {TILE} c:== explored-visible))'], jump('tower_memory'))
         # We only have two complete geometries. A third visible tower, even
         # one that won't rank among the closest two, disables early rechecks.
         add([eq(OTHER_ID, 0, '>')], put(OTHER_ID, INCOMPLETE))
@@ -172,8 +230,19 @@ def scan_towers(q, recheck=False):
     add([], copy(TOWER, 'varTmp3264'), copy(GAP, TEMP), point(FORT, POS),
         copy(REACH, R), copy(DIST, D), jump(2078))
     if recheck:
+        # Rank memories apart, so they never displace a visible tower.
+        q.mark('tower_memory')
+        add([either(*(same(ID, uid) for uid in MEM_ID))], jump(2078))
+        add([], distance(CENTER, POS, D), copy(TEMP, D), op(TEMP, '-', R, 'g'))
+        add([eq(TEMP, FAR, '>=')], jump('tower_incomplete'))
+        add([eq(MEM_ID[1], 0, '>')], put(MEM_SCAN, INCOMPLETE))
+        near, far = zip(MEM_ID, MEM_GAP, MEM_REACH, MEM_POS)
+        def keep(slot, uid, gap, radius, pos):
+            return copy(slot[0], uid), copy(slot[1], gap), copy(slot[2], radius), point(slot[3], pos)
+        add([same(TEMP, far[1], '>=')], jump(2078))
+        add([same(TEMP, near[1], '>=')], *keep(far, ID, TEMP, R, POS), jump(2078))
+        add([], *keep(far, *near), *keep(near, ID, TEMP, R, POS), jump(2078))
         q.mark('tower_incomplete')
-        add([eq(TOWER, -1)], put(TOWER, 0))
         add([], put(OTHER_ID, INCOMPLETE), jump(2078))
 
     # At #2094 K has saved our roster and emptied the local list. It next runs
@@ -243,6 +312,11 @@ def scan_units(q):
     add([], back)
 
 
+def leave(pos, gap):
+    return (point(SOURCE, pos), copy(DELTA, gap), op(DELTA, '-', 350),
+            op(DELTA, 'min', -250), op(DELTA, 'max', -1500))
+
+
 def engage(q, recheck=False):
     """Run at #2480 after native lure processing. Return normally on every pass-through."""
     add = q.rule
@@ -260,9 +334,8 @@ def engage(q, recheck=False):
     # Re-entry is suppressed only after we actually sent an escape order. Slots are
     # indexed by the original AI's group numbers, not player count or player IDs.
     if recheck:
-        add([], put(EARLY, 0))
-        # No call to tower() (or only invisible towers) since the group reset.
-        add([eq(TOWER, -1)], put(OTHER_ID, -1))
+        add([], put(EARLY, 0), put(TRIED, 0), copy(SINCE, CLOCK), copy(MS, CLOCK))
+        add([eq(TOWER, -1)], *fresh_scan())  # No live tower scanned since the group reset.
     add([same(UNTIL, CLOCK, '>')], jump('recheck' if recheck else 'finish'))
     add([eq(BOW, 1), eq(GAP, 150, '<=')], put(REASON, 1), jump('leave_tower'))
     add([eq(BOW, 1), eq(GAP, 300, '<='), either(eq(SKIRMS, 0, '>'), eq(HIT, 0, '>'))],
@@ -319,17 +392,25 @@ def engage(q, recheck=False):
     add([eq(TOWER, 0, '>'), eq(D, 100, '<=')], jump('invalid'))
     add([eq(SECOND, FAR, '<')], distance(OTHER, DEST, D), op(D, '-', RADIUS2, 'g'))
     add([eq(SECOND, FAR, '<'), eq(D, 100, '<=')], jump('invalid'))
+    if recheck:
+        for gap, pos, radius in zip(MEM_GAP, MEM_POS, MEM_REACH):
+            add([eq(gap, FAR, '<')], distance(pos, DEST, D), op(D, '-', radius, 'g'))
+            add([eq(gap, FAR, '<'), eq(D, 100, '<=')], jump('invalid'))
     # Do not restart the wind-up of units already attacking this target.
     add([], f'(up-remove-objects search-local object_data-target-unique-id g:== {TARGET})',
         f'(up-get-search-state {STATE})')
     add([eq(STATE, 0, '<=')], jump('finish'))
     add([], f'(up-set-target-by-id g: {TARGET})', get('unique-id', ID))
     add([same(ID, TARGET, '==')], '(up-target-objects _true action-default formation-ignore stance-stand-ground)',
-        '(xs-script-call "abContactRecord")', jump('finish'))
+        record(recheck), jump('finish'))
     add([], jump('finish'))
     q.mark('invalid')
     add([eq(HIT, 0, '>')], put(REASON, 7), put(TARGET, -1), jump('home'))
     add([], NATIVE)
+
+
+def record(recheck, scout=False):
+    return f'(xs-script-call "{(ROUTE_RECORDERS if recheck else RECORDERS)[scout]}")'
 
 
 def slots():
@@ -337,15 +418,31 @@ def slots():
     return copy(PTR, INDEX), op(PTR, '+', ROUTE - SLOT)
 
 
+def fields(command, first, more):
+    """Visit all nine fields of one group, in both blocks."""
+    def visit(goals):
+        return [cmd for g in goals for cmd in (command(g), op(PTR, '+', 12))]
+    return (*slots(), *visit(first), op(PTR, '+', ROUTE_MORE - ROUTE - 12*len(first)), *visit(more))
+
+
+def unknown_scan():
+    return either(eq(OTHER_ID, INCOMPLETE), eq(MEM_SCAN, INCOMPLETE))
+
+
 def recheck_route(q):
     """Replace a retreat only with complete (bounded) visible-scan evidence."""
     add = q.rule
     q.mark('recheck')
-    add([eq(OTHER_ID, INCOMPLETE)], jump('finish'))
-    add([], *slots(), *[cmd for g in (OLD, OLD+1, *KNOWN) for cmd in
-                        (f'(up-get-indirect-goal g: {PTR} {g})', op(PTR, '+', 12))])
+    add([unknown_scan()], jump('finish'))
+    add([], *fields(lambda g: f'(up-get-indirect-goal g: {PTR} {g})',
+                    (OLD, OLD+1, *KNOWN), (*MEM_OLD, SINCE)))
     add([negative(OLD)], jump('finish'))  # Hold, or issued with incomplete scan coverage.
-    # Revalidate EVERY recorded tower, not just the one triggering a recheck.
+    add([same(SINCE, MS, '>')], jump('finish'))  # The clock went back. Its bound is unknown.
+    # A tower that shaped this chain but is absent from this scan has no geometry to
+    # avoid. The old order may exist because of it, so keep that order.
+    for g in (*KNOWN, *MEM_OLD):
+        add([eq(g, 0, '>'), *(same(g, uid, '!=') for uid in (TOWER, OTHER_ID, *MEM_ID))], jump('finish'))
+    # Revalidate EVERY recorded visible tower, not just the one triggering a recheck.
     for uid, pos in ((TOWER, FORT), (OTHER_ID, OTHER)):
         skip = f'validate_{uid}_done'
         add([eq(uid, 0, '<=')], jump(skip))
@@ -393,22 +490,29 @@ def recheck_route(q):
 
     q.mark('remember')
     # Never infer novelty later from a scan that was incomplete at issue time.
-    add([eq(OTHER_ID, INCOMPLETE)], *slots(), f'(up-set-indirect-goal g: {PTR} c: -1)', jump('finish'))
+    add([unknown_scan()], *slots(), f'(up-set-indirect-goal g: {PTR} c: -1)', jump('finish'))
     add([eq(EARLY, 1)], jump('save_route'))
     add([], copy(KNOWN[0], TOWER), copy(KNOWN[1], OTHER_ID), put(KNOWN[2], -1), put(KNOWN[3], -1))
     q.mark('save_route')
-    add([], *slots(),
-        *[cmd for g in (DEST, DEST+1, *KNOWN) for cmd in
-          (f'(up-set-indirect-goal g: {PTR} g: {g})', op(PTR, '+', 12))], jump('finish'))
+    add([], *fields(lambda g: f'(up-set-indirect-goal g: {PTR} g: {g})',
+                    (DEST, DEST+1, *KNOWN), (*MEM_ID, SINCE)), jump('finish'))
 
 
-def recheck_geometry(q, gap, pos, radius):
-    """Conservative straight-segment clearance, not a prediction of the engine path."""
+def recheck_geometry(q, gap, pos, radius, *, memory=False):
+    """Conservative straight-segment clearance, not a prediction of the engine path.
+
+    A visible tower must be cleared. A remembered one may not be exposed any deeper than
+    by the order being replaced, and not at all if that order was clear of it.
+    """
     add = q.rule
     done = f'geometry_{gap}_done'
     add([either(eq(EARLY, 0), eq(gap, FAR, '>='))], jump(done))
     add([], distance(DEST, pos, D), op(D, '-', radius, 'g'))
-    add([eq(D, SAFE, '<=')], jump('reject'))
+    if memory:
+        add([], distance(OLD, pos, LIMIT), op(LIMIT, '-', radius, 'g'), op(LIMIT, 'min', SAFE))
+        add([same(D, LIMIT, '<')], jump('reject'))
+    else:
+        add([eq(D, SAFE, '<=')], jump('reject'))
     # No worse midpoint than the old route, up to the safe clearance. Together
     # with the endpoint and the unsafe trigger this gives a strict improvement
     # for at least the newly observed tower.
@@ -442,8 +546,7 @@ def escape(q, recheck=False):
     add = q.rule
     q.mark('leave_tower')
     # Move outward until the group has roughly 3.5 tiles of clearance.
-    add([], point(SOURCE, FORT), copy(DELTA, GAP), op(DELTA, '-', 350),
-        op(DELTA, 'min', -250), op(DELTA, 'max', -1500))
+    add([], *leave(FORT, GAP))
     q.mark('escape')
     add([], distance(ORIGIN, SOURCE, TEMP))
     add([eq(TEMP, 0, '<=')], jump('home'))
@@ -472,7 +575,8 @@ def escape(q, recheck=False):
         op(TEST, '/', 2), op(TEST+1, '/', 2), distance(DEST, ORIGIN, SPAN))
     add([eq(SPAN, 75, '<')], jump('reject'))
     # Check the midpoint too. These are geometric samples, not the engine's path.
-    for gap, pos, radius in ((GAP, FORT, REACH), (SECOND, OTHER, RADIUS2)):
+    towers = ((GAP, FORT, REACH), (SECOND, OTHER, RADIUS2))
+    for gap, pos, radius in (*towers, *(zip(MEM_GAP, MEM_POS, MEM_REACH) if recheck else ())):
         add([eq(gap, FAR, '<')], distance(DEST, pos, D), op(D, '-', radius, 'g'),
             copy(LIMIT, gap), op(LIMIT, 'min', 200))
         add([eq(gap, FAR, '<'), same(D, LIMIT, '<=')], jump('reject'))
@@ -480,7 +584,7 @@ def escape(q, recheck=False):
             op(LIMIT, 'min', 50))
         add([eq(gap, FAR, '<'), same(D, LIMIT, '<')], jump('reject'))
         if recheck:
-            recheck_geometry(q, gap, pos, radius)
+            recheck_geometry(q, gap, pos, radius, memory=gap in MEM_GAP)
     # Path distances are measured in tiles from the selected soldier. Reject
     # unreachable destinations and excessive detours before moving the group.
     add([], point(TILE, DEST), op(TILE, '/', 100), op(TILE+1, '/', 100),
@@ -488,13 +592,16 @@ def escape(q, recheck=False):
         f'(up-get-path-distance {TILE} _true {PATH})', copy(LIMIT, SPAN),
         op(LIMIT, '/', 100), op(LIMIT, '*', 2), op(LIMIT, '+', 5))
     add([either(eq(PATH, 0, '<'), same(PATH, LIMIT, '>'))], jump('reject'))
+    deadline = (copy(UNTIL, CLOCK), op(UNTIL, '+', 1400))
+    if recheck:
+        # SINCE is this order's own time, or the first order's time in a recheck chain.
+        add([], *deadline, copy(LIMIT, SINCE), op(LIMIT, '+', CHAIN), op(UNTIL, 'min', LIMIT, 'g'))
+        deadline = ()
     add([], op(SAVED, '=', 'sn-target-point-adjustment', 's'),
         '(up-modify-sn sn-target-point-adjustment c:= 6)',
         f'(up-target-point {DEST} action-move formation-line stance-no-attack)',
-        f'(up-modify-sn sn-target-point-adjustment g:= {SAVED})',
-        copy(UNTIL, CLOCK), op(UNTIL, '+', 1400),
-        f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})',
-        '(xs-script-call "abContactRecord")', jump('remember' if recheck else 'finish'))
+        f'(up-modify-sn sn-target-point-adjustment g:= {SAVED})', *deadline,
+        f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})', record(recheck), jump('remember' if recheck else 'finish'))
     q.mark('reject')
     add([eq(STAGE, 2, '<')], inc(STAGE), jump('offset'))
     add([eq(STAGE, 2)], jump('home'))
@@ -502,12 +609,16 @@ def escape(q, recheck=False):
     forget = ()
     if recheck:
         add([eq(EARLY, 1)], jump('aside'))
+        # A live threat already decided this retreat, and every direction above failed. Before
+        # halting there, try once to leave a remembered tower that K1 would have left by now.
+        add([eq(TRIED, 0), either(eq(BOW, 1), eq(RIDER, 1)), eq(MEM_GAP[0], 300, '<=')],
+            put(TRIED, 1), *leave(MEM_POS[0], MEM_GAP[0]), jump('escape'))
         forget = (*slots(), f'(up-set-indirect-goal g: {PTR} c: -1)')
     add([], put(REASON, 9), point(DEST, ORIGIN),
         '(up-target-point 0 action-stop formation-ignore stance-stand-ground)',
         copy(UNTIL, CLOCK), op(UNTIL, '+', 650),
         f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})', *forget,
-        '(xs-script-call "abContactRecord")', jump('finish'))
+        record(recheck), jump('finish'))
     q.mark('finish')
     # Both paths have already unpacked state in #1879 and must repack it once.
     add([eq(MODE, 1)], jump(3029))
@@ -521,7 +632,7 @@ def scout_inputs():
             get('action', BASE), get('target-class-id', ID))
 
 
-def scout(q):
+def scout(q, recheck=False):
     add = q.rule
     q.mark('scout')
     add([either(same(SCOUT_ID, 'var72', '!='), eq('var72', 0, '<='),
@@ -555,7 +666,7 @@ def scout(q):
         f'(up-modify-sn sn-target-point-adjustment g:= {SAVED})',
         copy(UNTIL, CLOCK), op(UNTIL, '+', 2000),
         f'(up-set-indirect-goal g: {INDEX} g: {UNTIL})',
-        put(REASON, 8), '(xs-script-call "abScoutRecord")', jump(7630))
+        put(REASON, 8), record(recheck, scout=True), jump(7630))
 
 
 def program(*, recheck=False):
@@ -567,5 +678,5 @@ def program(*, recheck=False):
     escape(q, recheck)
     if recheck:
         recheck_route(q)
-    scout(q)
+    scout(q, recheck)
     return q
