@@ -2,7 +2,7 @@
 
 Requires ZERO ``sim``, ``tools.command_control``, ``training.loop``, ``numpy``, or ``torch``
 dependencies. Verifies:
-- AST isolation: core ``training/tasks/{__init__,schema,menu,scorers,evidence,controller}.py``
+- AST isolation: core ``training/tasks/{__init__,schema,progress,menu,scorers,evidence,controller}.py``
   contain zero forbidden imports and zero private-attribute bypasses on ``tools.task_model``
   or ``tools.task_host_adapter``.
 - Independent squad-level candidate menus, legal masks, features, and decisions for the
@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import dataclasses
 import json
 from pathlib import Path
 import unittest
@@ -243,6 +244,7 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             "schema.py",
             "evidence.py",
             "menu.py",
+            "progress.py",
             "scorers.py",
             "controller.py",
         ]
@@ -934,15 +936,18 @@ class TrainingTasksCoreStdlibTests(unittest.TestCase):
             SeatTaskDecisionController.from_dict(bad_lease_ref)
 
         # Empty all-False legal_mask -> fail-closed no_legal_candidates fallback
-        m_dict = p.moment.to_dict()
-        for c in m_dict["candidates"]:
-            c["legal"] = False
-            c["illegal_reason"] = "forced_empty_menu_test"
-            c["candidate_digest"] = ""
-        m_dict["legal_mask"] = [False] * len(CANDIDATE_SLOTS)
-        m_dict["legal_indices"] = []
-        m_dict["moment_id"] = ""
-        empty_moment = TaskDecisionMoment.from_dict(m_dict)
+        empty_moment = dataclasses.replace(
+            p.moment,
+            candidates=tuple(
+                dataclasses.replace(
+                    c, legal=False, illegal_reason="forced_empty_menu_test", candidate_digest=""
+                )
+                for c in p.moment.candidates
+            ),
+            legal_mask=(False,) * len(CANDIDATE_SLOTS),
+            legal_indices=(),
+            moment_id="",
+        )
         res_empty = select_with_guards(
             empty_moment, ContinueHoldBaselineScorer(), suggestion_record_id="sug-empty"
         )

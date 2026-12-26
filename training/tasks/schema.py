@@ -15,8 +15,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+import json
 import math
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence, TypeVar
 
 from tools.task_host_adapter import ObservationSource
 from tools.task_model import (
@@ -27,13 +28,14 @@ from tools.task_model import (
     TaskState,
     UnitOrderSpec,
     canonical_digest,
+    canonical_encode,
 )
 
 PACKAGE_SCHEMA_VERSION = "aoe2.training.tasks.v1"
-MOMENT_SCHEMA_VERSION = "aoe2.training.tasks.moment.v1"
-EVIDENCE_SCHEMA_VERSION = "aoe2.training.tasks.evidence.v1"
-CONTROLLER_SCHEMA_VERSION = "aoe2.training.tasks.controller.v1"
-SURROGATE_SCHEMA_VERSION = "aoe2.training.tasks.surrogate.v1"
+MOMENT_SCHEMA_VERSION = "aoe2.training.tasks.moment.v2"
+EVIDENCE_SCHEMA_VERSION = "aoe2.training.tasks.evidence.v2"
+CONTROLLER_SCHEMA_VERSION = "aoe2.training.tasks.controller.v2"
+SURROGATE_SCHEMA_VERSION = "aoe2.training.tasks.surrogate.v2"
 
 USES_TRAINED_WEIGHTS = False
 LIVE_HOST_VERIFIED = False
@@ -45,12 +47,53 @@ def is_int(value: Any) -> bool:
 
 
 def is_finite_number(value: Any) -> bool:
-    return (type(value) is int or type(value) is float) and math.isfinite(value)
+    if type(value) is not int and type(value) is not float:
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        # An int too large for a float cannot be a usable score or feature.
+        return False
 
 
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
+
+
+_T = TypeVar("_T")
+
+
+def strict_restore(label: str, data: Any, build: Callable[[dict[str, Any]], _T]) -> _T:
+    """Rebuild a record and require its canonical form to equal the input field for field.
+
+    Missing, extra, or silently coerced fields (``1`` for ``true``, ``"2"`` for ``2``) are
+    rejected with ``ValueError`` rather than repaired.
+    """
+    require(isinstance(data, dict), f"{label} must be dict")
+    try:
+        restored = build(data)
+        same = canonical_encode(restored.to_dict()) == canonical_encode(data)  # type: ignore[attr-defined]
+    except (KeyError, TypeError, AttributeError, IndexError, OverflowError) as exc:
+        raise ValueError(f"malformed {label}: {type(exc).__name__}: {exc}") from exc
+    require(same, f"{label} restore mismatch: missing, unknown, or non-canonical fields")
+    return restored
+
+
+def strict_json_loads(raw: str) -> Any:
+    """Parse JSON, rejecting duplicate object keys and non-finite constants."""
+    def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for key, value in pairs:
+            require(key not in out, f"duplicate JSON key: {key!r}")
+            out[key] = value
+        return out
+
+    def _constant(name: str) -> Any:
+        raise ValueError(f"non-finite JSON constant: {name}")
+
+    require(isinstance(raw, str), "expected JSON string")
+    return json.loads(raw, object_pairs_hook=_pairs, parse_constant=_constant)
 
 
 def clamp01(value: float) -> float:
@@ -88,9 +131,22 @@ class AcceptanceProvenance(str, Enum):
     UNPROVEN_SOURCE = "unproven_source"
 
 
+class AuthorityVerdict(str, Enum):
+    """What the authoritative T0 state machine (or the adapter in front of it) made of a receipt."""
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+    DUPLICATE_IGNORED = "duplicate_ignored"
+    CONFLICTING = "conflicting"
+    UNPROVEN = "unproven"
+    NOT_SUBMITTED = "not_submitted"
+
+
 class CausalAttributionStatus(str, Enum):
     """Explicit causal boundary between a suggested decision and observed battlefield effects."""
     EXECUTED_AND_OBSERVED = "executed_and_observed"
+    ACCEPTED_EFFECT_UNOBSERVED = "accepted_effect_unobserved"
+    PENDING_HOST_OUTCOME = "pending_host_outcome"
+    NO_HOST_ACTION_REQUIRED = "no_host_action_required"
     CONTINUE_NO_NEW_ORDER_OBSERVED = "continue_no_new_order_observed"
     NOT_EXECUTED_ON_HOST = "not_executed_on_host"
     REJECTED_BY_HOST = "rejected_by_host"
@@ -216,12 +272,12 @@ CANDIDATE_SCHEMA_ID: str = canonical_digest(list(CANDIDATE_FEATURE_NAMES))
 
 
 def _check_feature_vector(values: Sequence[float], expected_len: int, label: str) -> tuple[float, ...]:
-    vec = tuple(float(v) for v in values)
-    require(len(vec) == expected_len, f"{label}: expected {expected_len} features, got {len(vec)}")
-    for idx, v in enumerate(vec):
+    raw = tuple(values)
+    require(len(raw) == expected_len, f"{label}: expected {expected_len} features, got {len(raw)}")
+    for idx, v in enumerate(raw):
         require(is_finite_number(v) and -1.0 <= v <= 1.0,
                 f"{label}[{idx}] out of bounded finite range [-1, 1]: {v!r}")
-    return vec
+    return tuple(float(v) for v in raw)
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,7 +331,10 @@ class SquadIdentity:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> SquadIdentity:
-        require(isinstance(data, dict), "SquadIdentity must be dict")
+        return strict_restore("SquadIdentity", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> SquadIdentity:
         raw_gens = data.get("unit_generations", {})
         require(isinstance(raw_gens, dict), "unit_generations must be dict")
         return cls(
@@ -389,7 +448,10 @@ class TaskIntentSummary:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> TaskIntentSummary:
-        require(isinstance(data, dict), "TaskIntentSummary must be dict")
+        return strict_restore("TaskIntentSummary", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> TaskIntentSummary:
         ic = data.get("interrupt_cause")
         return cls(
             task_id=data.get("task_id"),
@@ -418,6 +480,13 @@ class TaskIntentSummary:
             own_history_digest=data["own_history_digest"],
             own_history_count=data["own_history_count"],
         )
+
+
+def _required_digest(data: dict[str, Any], key: str) -> str:
+    """A restored record must carry its identity; only live construction may derive it."""
+    value = data.get(key)
+    require(isinstance(value, str) and len(value) == 64, f"missing or invalid {key}")
+    return value
 
 
 def _plan_candidate_to_dict(plan: PlanCandidate) -> dict[str, Any]:
@@ -481,20 +550,24 @@ class TaskCandidateSpec:
         object.__setattr__(self, "features", vec)
         tags = {str(k): str(v) for k, v in sorted(self.tags.items())}
         object.__setattr__(self, "tags", tags)
-        dig = self.candidate_digest
-        if not dig:
-            dig = canonical_digest({
-                "slot_index": self.slot_index,
-                "candidate_id": self.candidate_id,
-                "decision_kind": self.decision_kind.value,
-                "legal": self.legal,
-                "illegal_reason": self.illegal_reason,
-                "plan": _plan_candidate_to_dict(self.plan) if self.plan is not None else None,
-                "features": list(vec),
-                "tags": tags,
-            })
-        require(isinstance(dig, str) and len(dig) == 64, "invalid candidate_digest")
-        object.__setattr__(self, "candidate_digest", dig)
+        computed = self.compute_digest()
+        if self.candidate_digest:
+            require(self.candidate_digest == computed,
+                    f"candidate_digest mismatch for slot {self.slot_index} ({self.candidate_id})")
+        object.__setattr__(self, "candidate_digest", computed)
+
+    def compute_digest(self) -> str:
+        """Digest of the candidate's actual current content; never trusts the stored digest."""
+        return canonical_digest({
+            "slot_index": self.slot_index,
+            "candidate_id": self.candidate_id,
+            "decision_kind": self.decision_kind.value,
+            "legal": self.legal,
+            "illegal_reason": self.illegal_reason,
+            "plan": _plan_candidate_to_dict(self.plan) if self.plan is not None else None,
+            "features": list(self.features),
+            "tags": dict(self.tags),
+        })
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -511,7 +584,10 @@ class TaskCandidateSpec:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> TaskCandidateSpec:
-        require(isinstance(data, dict), "TaskCandidateSpec must be dict")
+        return strict_restore("TaskCandidateSpec", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> TaskCandidateSpec:
         raw_plan = data.get("plan")
         return cls(
             slot_index=data["slot_index"],
@@ -522,7 +598,7 @@ class TaskCandidateSpec:
             plan=_plan_candidate_from_dict(raw_plan) if raw_plan is not None else None,
             features=tuple(data["features"]),
             tags=dict(data.get("tags", {})),
-            candidate_digest=data.get("candidate_digest", ""),
+            candidate_digest=_required_digest(data, "candidate_digest"),
         )
 
 
@@ -614,12 +690,12 @@ class TaskDecisionMoment:
         mask = tuple(self.legal_mask)
         expected_mask = tuple(c.legal for c in cands)
         require(mask == expected_mask, "legal_mask mismatches candidate legal flags")
-        object.__setattr__(self, "legal_mask", mask)
+        object.__setattr__(self, "legal_mask", expected_mask)
 
         indices = tuple(self.legal_indices)
         expected_indices = tuple(i for i, ok in enumerate(mask) if ok)
         require(indices == expected_indices, "legal_indices mismatches legal_mask")
-        object.__setattr__(self, "legal_indices", indices)
+        object.__setattr__(self, "legal_indices", expected_indices)
 
         require(isinstance(self.authority_proven, bool), "authority_proven must be bool")
         require(isinstance(self.authority_issue, str), "authority_issue must be str")
@@ -630,31 +706,26 @@ class TaskDecisionMoment:
         require(isinstance(self.evidence_source, str) and bool(self.evidence_source.strip()),
                 "invalid evidence_source")
 
-        computed_id = canonical_digest({
-            "schema": self.schema,
-            "match_id": self.match_id,
-            "match_generation": self.match_generation,
-            "seat": self.seat,
-            "tick": self.tick,
-            "decision_seq": self.decision_seq,
-            "squad": self.squad.to_dict(),
-            "intent": self.intent.to_dict(),
-            "trigger_kind": self.trigger_kind.value,
-            "trigger_reason": self.trigger_reason,
-            "trigger_event_ids": list(ev_ids),
-            "trigger_cause_keys": list(ckeys),
-            "active_squad_hazards": list(shaz),
-            "observation_digest": self.observation_digest,
-            "observation_features": list(obs_vec),
-            "candidate_digests": [c.candidate_digest for c in cands],
-            "legal_mask": list(mask),
-            "authority_proven": self.authority_proven,
-            "authority_issue": self.authority_issue,
-        })
+        computed_id = self.compute_moment_id()
         if self.moment_id:
             require(self.moment_id == computed_id, "moment_id digest mismatch")
-        else:
-            object.__setattr__(self, "moment_id", computed_id)
+        object.__setattr__(self, "moment_id", computed_id)
+
+    def compute_moment_id(self) -> str:
+        """Digest over every field except ``moment_id``, after re-deriving each candidate digest."""
+        digests = [c.compute_digest() for c in self.candidates]
+        for c, digest in zip(self.candidates, digests):
+            require(c.candidate_digest == digest,
+                    f"candidate_digest mismatch for slot {c.slot_index} ({c.candidate_id})")
+        return canonical_digest({**self._body_dict(), "candidate_digests": digests})
+
+    def verify_identity(self) -> None:
+        """Reject content that no longer matches its candidate digests or ``moment_id``.
+
+        Detects partial edits and in-place mutation. It is an integrity check, not a
+        signature: a fully re-derived, self-consistent forgery is out of scope.
+        """
+        require(self.moment_id == self.compute_moment_id(), "moment_id digest mismatch")
 
     def candidate_by_id(self, candidate_id: str) -> TaskCandidateSpec | None:
         idx = CANDIDATE_SLOT_INDEX.get(candidate_id)
@@ -665,8 +736,15 @@ class TaskDecisionMoment:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema": self.schema,
+            **self._body_dict(),
             "moment_id": self.moment_id,
+            "candidates": [c.to_dict() for c in self.candidates],
+        }
+
+    def _body_dict(self) -> dict[str, Any]:
+        """Every serialized field other than ``moment_id`` and the candidate bodies."""
+        return {
+            "schema": self.schema,
             "observation_schema_id": self.observation_schema_id,
             "candidate_schema_id": self.candidate_schema_id,
             "candidate_catalog_id": self.candidate_catalog_id,
@@ -688,7 +766,6 @@ class TaskDecisionMoment:
             "observation_source": self.observation_source,
             "unknown_fields": list(self.unknown_fields),
             "observation_features": list(self.observation_features),
-            "candidates": [c.to_dict() for c in self.candidates],
             "legal_mask": list(self.legal_mask),
             "legal_indices": list(self.legal_indices),
             "authority_proven": self.authority_proven,
@@ -698,10 +775,13 @@ class TaskDecisionMoment:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> TaskDecisionMoment:
-        require(isinstance(data, dict), "TaskDecisionMoment must be dict")
+        return strict_restore("TaskDecisionMoment", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> TaskDecisionMoment:
         return cls(
             schema=data["schema"],
-            moment_id=data["moment_id"],
+            moment_id=_required_digest(data, "moment_id"),
             observation_schema_id=data["observation_schema_id"],
             candidate_schema_id=data["candidate_schema_id"],
             candidate_catalog_id=data["candidate_catalog_id"],

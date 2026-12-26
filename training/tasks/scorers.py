@@ -6,13 +6,15 @@ Strict T5 preparation boundaries:
 - Explicitly does NOT load or use trained pi/V/Q weights (``uses_trained_weights = False``).
 - Never claims trained AI strength.
 - Fails closed to ``DecisionKind.YIELD_TO_BASE`` on unproven authority, expired lease,
-  clock fault, missing input, no legal candidates, scorer exceptions, NaN/Inf/non-numeric
-  scores, illegal masked picks, or forbidden trained-weight claims.
+  clock fault, missing input, no legal candidates, scorer exceptions, any malformed field of
+  the scorer output, illegal masked picks, or forbidden trained-weight claims. Only
+  ``Exception`` is contained; ``KeyboardInterrupt``/``SystemExit`` still propagate.
 - Does NOT hardcode one universal tactic for all tasks: pluggable scorers and profiles
   produce independent squad-level selections over the same canonical feature space.
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Protocol, Sequence
 
@@ -21,8 +23,10 @@ from tools.task_model import (
     EvaluationDecision,
     EventKind,
     InterruptCause,
+    canonical_encode,
 )
 from .evidence import SuggestionRecord
+from .progress import PROGRESS_UNKNOWN_FIELD
 from .schema import (
     CANDIDATE_FEATURE_NAMES,
     CANDIDATE_SLOT_IDS,
@@ -159,38 +163,149 @@ def _normalize_scores(
     return None, "invalid_scores_type"
 
 
+MAX_REASON_CHARS = 512
+
+
+class _ScorerRejected(Exception):
+    """A scorer output that must fall back to the base controller, with an exact reason."""
+
+    def __init__(self, reason: str, scores: dict[str, float] | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.scores = scores
+
+
+def _printable(text: str) -> str:
+    """Bounded text that always survives UTF-8 serialization (lone surrogates are escaped)."""
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")[:MAX_REASON_CHARS]
+
+
+def _is_plain_text(value: Any) -> bool:
+    if type(value) is not str or len(value) > MAX_REASON_CHARS:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _scorer_identity(scorer: Any) -> tuple[str, str, bool, str]:
+    """``(scorer_id, version, claims_trained_weights, error)``; unreadable claims count as trained."""
+    try:
+        sid, version = scorer.scorer_id, scorer.scorer_version
+        trained = scorer.uses_trained_weights
+    except Exception as exc:
+        return "unknown_scorer", "unknown", True, f"invalid_scorer_identity:{type(exc).__name__}"
+    if not (_is_plain_text(sid) and sid.strip() and _is_plain_text(version) and version.strip()):
+        return "unknown_scorer", "unknown", trained is not False, "invalid_scorer_identity"
+    return sid, version, trained is not False, ""
+
+
+def _decide(
+    moment: TaskDecisionMoment,
+    output: Any,
+    *,
+    scorer_id: str,
+    uses_trained: bool,
+    max_commitment_ticks: int | None,
+    observed_progress: float | None,
+) -> tuple[TaskCandidateSpec, EvaluationDecision, dict[str, float]]:
+    """Validate every field of a scorer output and build the T0 decision from it."""
+    if not isinstance(output, ScorerOutput):
+        raise _ScorerRejected("invalid_scorer_output_type")
+    score_map, err = _normalize_scores(output.scores, moment)
+    if score_map is None:
+        raise _ScorerRejected(f"invalid_scores:{err}")
+
+    commitment = output.commitment_ticks
+    if commitment is not None and (
+        not is_int(commitment) or commitment <= 0
+        or (max_commitment_ticks is not None and commitment > max_commitment_ticks)
+    ):
+        raise _ScorerRejected("invalid_commitment_ticks", score_map)
+    if not _is_plain_text(output.reason):
+        raise _ScorerRejected("invalid_reason", score_map)
+    try:
+        metadata_ok = type(output.metadata) is dict
+        canonical_encode(output.metadata)
+    except Exception:
+        metadata_ok = False
+    if not metadata_ok:
+        raise _ScorerRejected("invalid_metadata", score_map)
+
+    # Resolve the selection strictly inside legal_mask
+    selected = output.selected_candidate_id
+    if selected is not None:
+        if type(selected) is not str:
+            raise _ScorerRejected("invalid_selected_candidate_type", score_map)
+        idx = CANDIDATE_SLOT_INDEX.get(selected)
+        if idx is None or not moment.legal_mask[idx]:
+            raise _ScorerRejected(f"illegal_candidate_selected:{selected}", score_map)
+        chosen = moment.candidates[idx]
+    else:
+        best_idx = max(
+            moment.legal_indices,
+            key=lambda i: (score_map[moment.candidates[i].candidate_id], -i),
+        )
+        chosen = moment.candidates[best_idx]
+
+    kind = chosen.decision_kind
+    if kind in (DecisionKind.ADJUST, DecisionKind.RESUME):
+        if chosen.plan is None or not chosen.plan.route_safe:
+            raise _ScorerRejected("selected_plan_missing_or_unsafe", score_map)
+
+    reason = output.reason if output.reason.strip() else f"selected:{chosen.candidate_id}"
+    extra: dict[str, Any] = {}
+    if kind in (DecisionKind.ADJUST, DecisionKind.RESUME):
+        extra = {"candidate": chosen.plan, "commitment_ticks": commitment}
+    elif kind == DecisionKind.CONTINUE:
+        # Continuing is not progress: report only effects this seat has actually observed.
+        extra = {"commitment_ticks": commitment, "progress_metric": observed_progress}
+    elif kind == DecisionKind.INTERRUPT_PAUSE:
+        extra = {"interrupt_cause": _infer_interrupt_cause(moment, reason)}
+    elif kind not in (DecisionKind.YIELD_TO_BASE, DecisionKind.COMPLETE, DecisionKind.ABANDON):
+        raise _ScorerRejected(f"unsupported_decision_kind:{kind.value}", score_map)
+    decision = EvaluationDecision(
+        kind=kind,
+        compared_plan_ids=moment.legal_candidate_ids(),
+        reason=reason,
+        metadata={
+            "moment_id": moment.moment_id,
+            "candidate_id": chosen.candidate_id,
+            "scorer_id": scorer_id,
+            "uses_trained_weights": uses_trained,
+        },
+        **extra,
+    )
+    return chosen, decision, score_map
+
+
 def select_with_guards(
     moment: TaskDecisionMoment,
     scorer: CandidateScorer,
     *,
     suggestion_record_id: str,
     allow_trained_weights: bool = False,
+    max_commitment_ticks: int | None = None,
+    observed_progress: float | None = None,
 ) -> ScorerDecisionResult:
     """Evaluate a decision moment through a pluggable scorer with strict fail-closed guards.
 
-    Always returns a valid ``ScorerDecisionResult``. Any missing input, unproven authority,
-    no legal candidates, scorer exception, NaN/Inf/invalid score, illegal masked choice,
-    or disallowed trained-weight claim falls back cleanly to ``yield_to_base``.
+    Everything the scorer controls, from its identity attributes to the construction of the T0
+    decision and the Layer 1 record, happens inside one failure boundary. Any fault there falls
+    back to ``yield_to_base`` with an explicit reason. ``observed_progress`` is the caller's
+    seat-visible progress metric; without it a CONTINUE claims no progress.
     """
     require(isinstance(moment, TaskDecisionMoment), "expected TaskDecisionMoment")
     fallback_spec = moment.candidates[0]
     require(fallback_spec.candidate_id == "yield_to_base", "slot 0 must be yield_to_base")
-
-    scorer_id = str(getattr(scorer, "scorer_id", "unknown_scorer") or "unknown_scorer")
-    scorer_version = str(getattr(scorer, "scorer_version", "unknown") or "unknown")
-    uses_trained = getattr(scorer, "uses_trained_weights", True)
-    uses_trained_bool = uses_trained if isinstance(uses_trained, bool) else True
-
+    moment.verify_identity()
     legal_ids = moment.legal_candidate_ids()
+    scorer_id, scorer_version, uses_trained, identity_error = _scorer_identity(scorer)
 
-    def _make_fallback(reason: str, scores_map: dict[str, float] | None = None) -> ScorerDecisionResult:
-        decision = EvaluationDecision(
-            kind=DecisionKind.YIELD_TO_BASE,
-            compared_plan_ids=legal_ids,
-            reason=reason,
-            metadata={"fallback": True, "moment_id": moment.moment_id},
-        )
-        rec = SuggestionRecord(
+    def _record(chosen: TaskCandidateSpec, scores: dict[str, float], fallback: str) -> SuggestionRecord:
+        return SuggestionRecord(
             record_id=suggestion_record_id,
             moment_id=moment.moment_id,
             match_id=moment.match_id,
@@ -202,172 +317,70 @@ def select_with_guards(
             tick=moment.tick,
             scorer_id=scorer_id,
             scorer_version=scorer_version,
-            uses_trained_weights=False if not allow_trained_weights else uses_trained_bool,
+            uses_trained_weights=uses_trained and allow_trained_weights,
             legal_candidate_ids=legal_ids,
-            scores=scores_map or {},
-            suggested_candidate_id="yield_to_base",
-            suggested_decision_kind=DecisionKind.YIELD_TO_BASE,
-            fallback_triggered=True,
-            fallback_reason=reason,
+            scores=scores,
+            suggested_candidate_id=chosen.candidate_id,
+            suggested_decision_kind=chosen.decision_kind,
+            fallback_triggered=bool(fallback),
+            fallback_reason=fallback,
             is_static_suggestion_only=True,
         )
+
+    def _make_fallback(raw_reason: str, scores: dict[str, float] | None = None) -> ScorerDecisionResult:
+        reason = _printable(raw_reason)
         return ScorerDecisionResult(
             moment=moment,
             selected_candidate=fallback_spec,
-            evaluation_decision=decision,
-            suggestion_record=rec,
+            evaluation_decision=EvaluationDecision(
+                kind=DecisionKind.YIELD_TO_BASE,
+                compared_plan_ids=legal_ids,
+                reason=reason,
+                metadata={"fallback": True, "moment_id": moment.moment_id},
+            ),
+            suggestion_record=_record(fallback_spec, scores or {}, reason),
             fallback_triggered=True,
             fallback_reason=reason,
         )
 
-    # Guard 1: forbid trained weights in T5 prep unless explicitly unlocked
-    if not allow_trained_weights and uses_trained is not False:
+    if identity_error:
+        return _make_fallback(identity_error)
+    if uses_trained and not allow_trained_weights:
         return _make_fallback("trained_weights_forbidden_in_t5_prep")
-
-    # Guard 2: unproven authority / expired lease / clock fault / invalid goal or units
     if not moment.authority_proven:
         return _make_fallback(f"authority_unproven:{moment.authority_issue}")
-
-    # Guard 3: empty legal mask
     if not moment.legal_indices:
         return _make_fallback("no_legal_candidates")
-
-    # Guard 4: only base fallback is legal
     if moment.legal_indices == (0,):
         return _make_fallback("no_active_legal_candidate")
 
-    # Guard 5: invoke scorer safely
+    # The scorer sees a private copy, so it cannot edit the candidates it is judged against.
+    view = copy.deepcopy(moment)
     try:
-        output = scorer.score(moment)
+        output = scorer.score(view)
     except Exception as exc:
         return _make_fallback(f"scorer_exception:{type(exc).__name__}")
-
-    if not isinstance(output, ScorerOutput):
-        return _make_fallback("invalid_scorer_output_type")
-
-    score_map, err = _normalize_scores(output.scores, moment)
-    if score_map is None:
-        return _make_fallback(f"invalid_scores:{err}")
-
-    if output.commitment_ticks is not None:
-        if not is_int(output.commitment_ticks) or output.commitment_ticks <= 0:
-            return _make_fallback("invalid_commitment_ticks")
-
-    # Guard 6: resolve selection strictly inside legal_mask
-    if output.selected_candidate_id is not None:
-        if not isinstance(output.selected_candidate_id, str):
-            return _make_fallback("invalid_selected_candidate_type", score_map)
-        idx = CANDIDATE_SLOT_INDEX.get(output.selected_candidate_id)
-        if idx is None or not moment.legal_mask[idx]:
-            return _make_fallback(
-                f"illegal_candidate_selected:{output.selected_candidate_id}",
-                score_map,
-            )
-        chosen = moment.candidates[idx]
-    else:
-        best_idx = max(
-            moment.legal_indices,
-            key=lambda i: (score_map[moment.candidates[i].candidate_id], -i),
+    try:
+        if view != moment:
+            raise _ScorerRejected("scorer_mutated_moment")
+        chosen, decision, scores = _decide(
+            moment,
+            output,
+            scorer_id=scorer_id,
+            uses_trained=uses_trained,
+            max_commitment_ticks=max_commitment_ticks,
+            observed_progress=observed_progress,
         )
-        chosen = moment.candidates[best_idx]
-
-    # Guard 7: double-check candidate invariants before returning to TaskStateMachine
-    if chosen.decision_kind in (DecisionKind.ADJUST, DecisionKind.RESUME):
-        if chosen.plan is None or not chosen.plan.route_safe:
-            return _make_fallback("selected_plan_missing_or_unsafe", score_map)
-
-    reason = output.reason or f"selected:{chosen.candidate_id}"
-    meta = {
-        "moment_id": moment.moment_id,
-        "candidate_id": chosen.candidate_id,
-        "scorer_id": scorer_id,
-        "uses_trained_weights": uses_trained_bool,
-    }
-    if chosen.decision_kind == DecisionKind.YIELD_TO_BASE:
-        decision = EvaluationDecision(
-            kind=DecisionKind.YIELD_TO_BASE,
-            compared_plan_ids=legal_ids,
-            reason=reason,
-            metadata=meta,
-        )
-    elif chosen.decision_kind == DecisionKind.CONTINUE:
-        decision = EvaluationDecision(
-            kind=DecisionKind.CONTINUE,
-            compared_plan_ids=legal_ids,
-            commitment_ticks=output.commitment_ticks,
-            progress_metric=float(moment.tick),
-            reason=reason,
-            metadata=meta,
-        )
-    elif chosen.decision_kind == DecisionKind.ADJUST:
-        decision = EvaluationDecision(
-            kind=DecisionKind.ADJUST,
-            candidate=chosen.plan,
-            compared_plan_ids=legal_ids,
-            commitment_ticks=output.commitment_ticks,
-            reason=reason,
-            metadata=meta,
-        )
-    elif chosen.decision_kind == DecisionKind.INTERRUPT_PAUSE:
-        decision = EvaluationDecision(
-            kind=DecisionKind.INTERRUPT_PAUSE,
-            compared_plan_ids=legal_ids,
-            interrupt_cause=_infer_interrupt_cause(moment, reason),
-            reason=reason,
-            metadata=meta,
-        )
-    elif chosen.decision_kind == DecisionKind.RESUME:
-        decision = EvaluationDecision(
-            kind=DecisionKind.RESUME,
-            candidate=chosen.plan,
-            compared_plan_ids=legal_ids,
-            commitment_ticks=output.commitment_ticks,
-            reason=reason,
-            metadata=meta,
-        )
-    elif chosen.decision_kind == DecisionKind.COMPLETE:
-        decision = EvaluationDecision(
-            kind=DecisionKind.COMPLETE,
-            compared_plan_ids=legal_ids,
-            reason=reason,
-            metadata=meta,
-        )
-    elif chosen.decision_kind == DecisionKind.ABANDON:
-        decision = EvaluationDecision(
-            kind=DecisionKind.ABANDON,
-            compared_plan_ids=legal_ids,
-            reason=reason,
-            metadata=meta,
-        )
-    else:
-        return _make_fallback(f"unsupported_decision_kind:{chosen.decision_kind.value}", score_map)
-
-    rec = SuggestionRecord(
-        record_id=suggestion_record_id,
-        moment_id=moment.moment_id,
-        match_id=moment.match_id,
-        match_generation=moment.match_generation,
-        seat=moment.seat,
-        task_id=moment.intent.task_id,
-        goal_id=moment.intent.goal_id,
-        squad_id=moment.squad.squad_id,
-        tick=moment.tick,
-        scorer_id=scorer_id,
-        scorer_version=scorer_version,
-        uses_trained_weights=uses_trained_bool,
-        legal_candidate_ids=legal_ids,
-        scores=score_map,
-        suggested_candidate_id=chosen.candidate_id,
-        suggested_decision_kind=chosen.decision_kind,
-        fallback_triggered=False,
-        fallback_reason="",
-        is_static_suggestion_only=True,
-    )
+        record = _record(chosen, scores, "")
+    except _ScorerRejected as exc:
+        return _make_fallback(exc.reason, exc.scores)
+    except Exception as exc:
+        return _make_fallback(f"invalid_scorer_output:{type(exc).__name__}")
     return ScorerDecisionResult(
         moment=moment,
         selected_candidate=chosen,
         evaluation_decision=decision,
-        suggestion_record=rec,
+        suggestion_record=record,
         fallback_triggered=False,
         fallback_reason="",
     )
@@ -443,7 +456,12 @@ class DeterministicFeatureScorer:
     def score(self, moment: TaskDecisionMoment) -> ScorerOutput:
         obs_f = moment.observation_features
         hazard = obs_f[_OBS_IDX["squad_hazard_active"]] > 0.5 or obs_f[_OBS_IDX["trigger_hazard"]] > 0.5
-        blocked = obs_f[_OBS_IDX["trigger_route_blocked"]] > 0.5 or obs_f[_OBS_IDX["is_stalled"]] > 0.5
+        # A stall timer that ran out while progress was not visible is not evidence of a blockage.
+        stalled = (
+            obs_f[_OBS_IDX["is_stalled"]] > 0.5
+            and PROGRESS_UNKNOWN_FIELD not in moment.unknown_fields
+        )
+        blocked = obs_f[_OBS_IDX["trigger_route_blocked"]] > 0.5 or stalled
         target_invis = obs_f[_OBS_IDX["trigger_target_invisible"]] > 0.5
         has_target = obs_f[_OBS_IDX["has_target_contact"]] > 0.5
         target_vis = obs_f[_OBS_IDX["target_visible"]] > 0.5

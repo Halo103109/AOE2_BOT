@@ -32,13 +32,44 @@ class TrainingTasksSurrogateTests(unittest.TestCase):
         cls.rules = Rules.load()
         cls.sur = sur
 
-    def test_all_six_acceptance_scenarios_pass_multi_seed(self):
-        for seed in (1, 11, 42):
-            with self.subTest(seed=seed):
-                reports = self.sur.run_all_task_decision_scenarios(self.rules, seed=seed)
-                self.assertEqual(len(reports), 6)
-                for rep in reports:
-                    self.assertTrue(rep.passed, msg=f"{rep.scenario} failed on seed={seed}: {rep.summary}")
+    def _assert_all_scenarios_pass(self, seed):
+        reports = self.sur.run_all_task_decision_scenarios(self.rules, seed=seed)
+        self.assertEqual(len(reports), 8)
+        for rep in reports:
+            with self.subTest(seed=seed, scenario=rep.scenario):
+                self.assertTrue(rep.passed, msg=str(rep.summary))
+
+    # One method per seed so the slow part can be split across processes
+    def test_all_scenarios_pass_seed_1(self):
+        self._assert_all_scenarios_pass(1)
+
+    def test_all_scenarios_pass_seed_11(self):
+        self._assert_all_scenarios_pass(11)
+
+    def test_all_scenarios_pass_seed_42(self):
+        self._assert_all_scenarios_pass(42)
+
+    def test_blocked_vs_real_progress_details(self):
+        rep = self.sur.run_blocked_vs_real_progress(self.rules, seed=11)
+        walled, open_ground = rep.summary["walled"], rep.summary["open_ground"]
+        self.assertEqual((walled["moved"], walled["progress_metric"], walled["last_progress_tick"]), (0.0, 0.0, 0))
+        self.assertEqual(walled["first_stalled_tick"], 12)
+        self.assertGreater(open_ground["progress_metric"], 1.0)
+        self.assertIsNone(open_ground["first_stalled_tick"])
+        for run in (walled, open_ground):
+            self.assertEqual(run["order_proposals"], 1)
+            self.assertGreaterEqual(run["continue_noops"], 3)
+
+    def test_receipt_authority_details(self):
+        rep = self.sur.run_receipt_authority_audit(self.rules, seed=11)
+        verdicts = dict(rep.summary["verdicts"])
+        self.assertEqual(verdicts.pop("genuine"), "proven")
+        self.assertTrue(rep.summary["genuine_effect_observed"])
+        self.assertEqual(len(verdicts), 8)
+        self.assertNotIn("proven", verdicts.values())
+        self.assertEqual(rep.summary["second_command_genuine"], "proven")
+        self.assertNotEqual(rep.summary["second_command_late_first_receipt"], "proven")
+        self.assertTrue(rep.summary["late_receipt_unbound"])
 
     def test_independent_squads_same_goal_type_details(self):
         rep = self.sur.run_independent_squads_same_goal_type(self.rules, seed=11)
@@ -176,7 +207,7 @@ class TrainingTasksSurrogateTests(unittest.TestCase):
         self.assertFalse(payload["uses_trained_weights"])
         self.assertFalse(payload["live_verified"])
         self.assertFalse(payload["formal_tactical_q_labels"])
-        self.assertEqual(len(payload["scenarios"]), 6)
+        self.assertEqual(len(payload["scenarios"]), 8)
 
 
 if __name__ == "__main__":

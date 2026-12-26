@@ -17,23 +17,25 @@ from __future__ import annotations
 
 import argparse
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from math import hypot
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from sim import Order, Rules, Slot, View, World
 from sim.economy import audit
 from sim.map import Grid
 from tools.command_control import CommandControl
-from tools.task_host_adapter import ObservationSource
 from tools.task_model import (
     DecisionKind,
     EventKind,
     Goal,
     HostReceipt,
+    LeaseDirective,
     LeaseKind,
-    LeaseState,
+    OrderProposal,
+    ReceiptStatus,
+    SeatObservation,
     TaskConfig,
     TaskEvent,
     TaskState,
@@ -45,12 +47,17 @@ from tools.task_surrogate import CommandControlHostBridge
 
 from .controller import SeatTaskDecisionController, SquadProposalReport, TaskStepReport
 from .evidence import (
+    DIRECTIVE_REQUEST_KINDS,
     AcceptanceRecord,
     ActionRequestRecord,
     CausalBoundary,
+    ExecutionProof,
     ObservedEffectRecord,
     StateTransitionEvidence,
     SuggestionRecord,
+    attribute_execution,
+    request_effect_visible,
+    units_visibly_holding,
 )
 from .menu import TaskMenuConfig
 from .schema import (
@@ -108,6 +115,24 @@ def _squad_positions_and_hp(
             total_hp += float(u.hp)
             alive += 1
     return pos, round(total_hp, 4), alive
+
+
+def _request_effect_observed(
+    ctrl: SeatTaskDecisionController,
+    proof: ExecutionProof,
+    unit_ids: Sequence[int],
+    later_frames: Sequence[SeatObservation],
+) -> bool:
+    """Whether a frame at or after the proving receipts shows the request in force."""
+    if not proof.proven:
+        return False
+    request = next(r for r in ctrl.ledger.action_requests if r.record_id == proof.request_record_id)
+    proving = set(proof.acceptance_record_ids)
+    since = max(a.recorded_tick for a in ctrl.ledger.acceptances if a.record_id in proving)
+    frames = [obs for obs in later_frames if obs.tick >= since]
+    if request.request_kind in DIRECTIVE_REQUEST_KINDS:
+        return any(units_visibly_holding(unit_ids, obs) for obs in frames)
+    return any(request_effect_visible(request, obs) for obs in frames)
 
 
 class TaskSurrogateEnv:
@@ -205,15 +230,12 @@ class TaskSurrogateEnv:
         outcome = rep.proposal_outcome
         if outcome is not None and outcome.accepted:
             if execute_on_host:
-                bridge = self.bridges[seat]
-                if outcome.lease_directive is not None:
-                    bridge.apply_directives((outcome.lease_directive,))
-                if outcome.order_proposal is not None:
-                    bridge.submit_proposals((outcome.order_proposal,))
-                    ctrl.mark_proposals_submitted(
-                        (outcome.order_proposal.proposal_id,),
-                        execution_stage="submitted_to_offline_surrogate",
-                    )
+                self._dispatch(
+                    seat,
+                    (outcome.lease_directive,) if outcome.lease_directive is not None else (),
+                    (outcome.order_proposal,) if outcome.order_proposal is not None else (),
+                    tick=snap.tick,
+                )
             elif outcome.order_proposal is not None:
                 ctrl.record_unexecuted_proposals(
                     (outcome.order_proposal.proposal_id,),
@@ -222,6 +244,32 @@ class TaskSurrogateEnv:
                     reason="not_submitted_to_host",
                 )
         return rep
+
+    def _dispatch(
+        self,
+        seat: int,
+        directives: Sequence[LeaseDirective],
+        proposals: Sequence[OrderProposal],
+        *,
+        tick: int,
+    ) -> None:
+        """Hand requests to the host and mark as submitted only what the bridge really sent."""
+        ctrl, bridge = self.controllers[seat], self.bridges[seat]
+        bridge.apply_directives(directives)
+        ungranted = {lease_id for lease_id, _ in bridge.grant_errors}
+        ctrl.mark_directives_submitted([d for d in directives if d.lease_id not in ungranted])
+        already = len(bridge.sent_proposals)
+        bridge.submit_proposals(proposals)
+        sent = {p.proposal_id for p in bridge.sent_proposals[already:]}
+        ctrl.mark_proposals_submitted([p.proposal_id for p in proposals if p.proposal_id in sent])
+        unsent = [p.proposal_id for p in proposals if p.proposal_id not in sent]
+        if unsent:
+            ctrl.record_unexecuted_proposals(
+                unsent,
+                tick=tick,
+                provenance=AcceptanceProvenance.NOT_SUBMITTED_TO_HOST,
+                reason="host_lease_unavailable",
+            )
 
     def step_all(
         self,
@@ -232,6 +280,7 @@ class TaskSurrogateEnv:
         tick_overrides: Mapping[int, int] | None = None,
         time_ms_overrides: Mapping[int, int] | None = None,
         advance_world: bool = True,
+        receipt_filter: Callable[[int, tuple[HostReceipt, ...]], tuple[HostReceipt, ...]] | None = None,
     ) -> dict[int, TaskStepReport]:
         cc_receipts = self.bus.step() if advance_world else ()
         reports: dict[int, TaskStepReport] = {}
@@ -240,6 +289,8 @@ class TaskSurrogateEnv:
             ctrl = self.controllers[seat]
             bridge = self.bridges[seat]
             receipts = bridge.translate_receipts(cc_receipts) if advance_world else ()
+            if receipt_filter is not None:
+                receipts = receipt_filter(seat, receipts)
             snap = self.snapshot_for_seat(
                 seat,
                 tick_override=(tick_overrides or {}).get(seat),
@@ -254,13 +305,12 @@ class TaskSurrogateEnv:
             )
             do_exec = exec_map.get(seat, True)
             if do_exec:
-                bridge.apply_directives(rep.machine_result.lease_directives)
-                bridge.submit_proposals(rep.machine_result.order_proposals)
-                if rep.machine_result.order_proposals:
-                    ctrl.mark_proposals_submitted(
-                        tuple(p.proposal_id for p in rep.machine_result.order_proposals),
-                        execution_stage="submitted_to_offline_surrogate",
-                    )
+                self._dispatch(
+                    seat,
+                    rep.machine_result.lease_directives,
+                    rep.machine_result.order_proposals,
+                    tick=snap.tick,
+                )
             else:
                 if rep.machine_result.order_proposals:
                     ctrl.record_unexecuted_proposals(
@@ -295,6 +345,7 @@ class BranchComparisonArm:
     action_requests: tuple[ActionRequestRecord, ...]
     acceptances: tuple[AcceptanceRecord, ...]
     state_transitions: tuple[StateTransitionEvidence, ...]
+    execution_proof: ExecutionProof
     observed_effect: ObservedEffectRecord
     final_world_checksum: str
     final_controller_digest: str
@@ -411,6 +462,9 @@ def compare_same_parent_candidates(
         if arm_sug.suggested_decision_kind == DecisionKind.CONTINUE:
             duplicate_orders += len(initial_decision_proposals)
 
+        # Layer 5 is judged from this seat's own later frames, never from the request itself.
+        later_frames = []
+
         # Collect any unexecuted Layer 3 logs recorded at decision tick
         if not spec.execute_on_host:
             for acc in ctrl.ledger.acceptances:
@@ -425,6 +479,8 @@ def compare_same_parent_candidates(
                 execute_on_host_by_seat={seat: spec.execute_on_host},
             )[seat]
             clock_fault_seen |= step_rep.clock_rollback
+            if not step_rep.clock_rollback:
+                later_frames.append(step_rep.frame.observation)
             hazards_seen.update(step_rep.frame.observation.active_hazards)
             all_reqs.extend(r for r in step_rep.action_requests if r.task_id == task_id)
             all_accs.extend(a for a in step_rep.acceptances if a.task_id == task_id)
@@ -467,54 +523,18 @@ def compare_same_parent_candidates(
             r.request_kind == "base_yield" for r in all_reqs
         ) or final_state in (TaskState.ABANDONED.value, TaskState.OUT_OF_CONTROL.value, TaskState.INVALIDATED.value)
 
-        # Determine exact causal attribution boundary (never conflating suggestion & execution!)
-        moment_proposals = [
-            r for r in ctrl.ledger.action_requests
-            if r.moment_id == parent_moment.moment_id and r.request_kind == "order_proposal"
-        ]
-        moment_accepts = [
-            a for a in ctrl.ledger.acceptances
-            if a.moment_id == parent_moment.moment_id
-        ]
-        if clock_fault_seen:
-            attr = CausalAttributionStatus.CLOCK_FAULT_INVALIDATED
-            sug_exec, unexec = False, True
-        elif control_lost:
-            attr = CausalAttributionStatus.CONTROL_LOST_OR_INVALIDATED
-            sug_exec, unexec = False, not spec.execute_on_host
-        elif arm_sug.fallback_triggered:
-            attr = CausalAttributionStatus.BLOCKED_BEFORE_DISPATCH
-            sug_exec, unexec = False, True
-        elif arm_sug.suggested_decision_kind == DecisionKind.CONTINUE:
-            attr = CausalAttributionStatus.CONTINUE_NO_NEW_ORDER_OBSERVED
-            sug_exec, unexec = True, False
-        elif not spec.execute_on_host and (moment_proposals or arm_sug.suggested_decision_kind in (
-            DecisionKind.ADJUST, DecisionKind.RESUME, DecisionKind.INTERRUPT_PAUSE,
-        )):
-            attr = CausalAttributionStatus.NOT_EXECUTED_ON_HOST
-            sug_exec, unexec = False, True
-        elif any(a.status == "rejected" for a in moment_accepts):
-            attr = CausalAttributionStatus.REJECTED_BY_HOST
-            sug_exec, unexec = False, True
-        elif any(a.status == "unknown" for a in moment_accepts):
-            attr = CausalAttributionStatus.UNKNOWN_HOST_OUTCOME
-            sug_exec, unexec = False, True
-        elif moment_proposals:
-            accepted_ok = any(a.status == "accepted" for a in moment_accepts)
-            if accepted_ok:
-                attr = CausalAttributionStatus.EXECUTED_AND_OBSERVED
-                sug_exec, unexec = True, False
-            else:
-                attr = CausalAttributionStatus.NOT_EXECUTED_ON_HOST
-                sug_exec, unexec = False, True
-        else:
-            # Pause/abandon/complete/yield directive executed cleanly on host
-            if spec.execute_on_host:
-                attr = CausalAttributionStatus.EXECUTED_AND_OBSERVED
-                sug_exec, unexec = True, False
-            else:
-                attr = CausalAttributionStatus.NOT_EXECUTED_ON_HOST
-                sug_exec, unexec = False, True
+        # Attribute only what Layers 2-4 prove for this exact request, plus a seat-visible effect.
+        proof = ctrl.ledger.prove_execution(parent_moment.moment_id)
+        effect_observed = _request_effect_observed(ctrl, proof, unit_ids, later_frames)
+        attr, sug_exec, unexec = attribute_execution(
+            proof,
+            effect_observed=effect_observed,
+            clock_fault=clock_fault_seen,
+            control_lost=control_lost,
+        )
+        if arm_sug.fallback_triggered and not (clock_fault_seen or control_lost):
+            # The scorer's own choice was refused; what ran is the base fallback, not a suggestion.
+            attr, sug_exec, unexec = CausalAttributionStatus.BLOCKED_BEFORE_DISPATCH, False, True
 
         payment_occurred = any(
             child.world.counts.get(k, 0) > pre_counts.get(k, 0)
@@ -565,6 +585,7 @@ def compare_same_parent_candidates(
                 not_full_match_outcome=True,
                 evidence_source="offline_public_sim_surrogate",
                 live_verified=False,
+                effect_observed=effect_observed,
             ),
         )
         ctrl.ledger.add_effect(effect)
@@ -591,6 +612,7 @@ def compare_same_parent_candidates(
             action_requests=tuple(all_reqs),
             acceptances=tuple(all_accs),
             state_transitions=tuple(all_trns),
+            execution_proof=proof,
             observed_effect=effect,
             final_world_checksum=child.world.checksum(),
             final_controller_digest=ctrl.state_digest(),
@@ -647,9 +669,28 @@ def verify_same_parent_comparison(report: SameParentComparisonReport) -> None:
         cb = eff.causal_boundary
         require(cb.is_formal_q_label is False and cb.not_full_match_outcome is True
                 and cb.live_verified is False, "causal boundary flag violated")
-        if not arm.execute_on_host and arm.suggestion.suggested_decision_kind != DecisionKind.CONTINUE:
-            require(cb.unexecuted_proposal is True and cb.suggested_plan_executed is False,
-                    "unexecuted arm falsely marked as executed")
+        if cb.suggested_plan_executed:
+            accs = {a.record_id: a for a in arm.acceptances}
+            trns = {t.record_id: t for t in arm.state_transitions}
+            require(
+                arm.execute_on_host and arm.execution_proof.proven
+                and arm.execution_proof.moment_id == pm.moment_id
+                and bool(arm.execution_proof.acceptance_record_ids)
+                and set(arm.execution_proof.acceptance_record_ids) <= set(accs)
+                and set(arm.execution_proof.transition_record_ids) <= set(trns),
+                "arm claims execution without its own verified receipts and transitions",
+            )
+        if not arm.execute_on_host:
+            require(cb.suggested_plan_executed is False, "unexecuted arm falsely marked as executed")
+            require(
+                cb.unexecuted_proposal is True
+                or cb.attribution_status in (
+                    CausalAttributionStatus.CONTINUE_NO_NEW_ORDER_OBSERVED,
+                    CausalAttributionStatus.NO_HOST_ACTION_REQUIRED,
+                )
+                or arm.suggestion.suggested_decision_kind == DecisionKind.CONTINUE,
+                "unexecuted arm must be recorded as unexecuted",
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1449,6 +1490,203 @@ def run_hidden_opponent_invariance(
     )
 
 
+def run_blocked_vs_real_progress(
+    rules: Rules | None = None, *, seed: int = 11
+) -> TaskSurrogateScenarioReport:
+    """Scenario 7: CONTINUE behind an impassable wall stalls; the same CONTINUE on open ground does not."""
+    rules = rules or Rules.load()
+
+    def _run(walled: bool) -> dict[str, Any]:
+        match_id = f"t5-progress-{'walled' if walled else 'open'}-{seed}"
+        row = "." * 14 + ("#" if walled else ".") + "." * 21
+        world = World(
+            Grid([row] * 24),
+            [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+            seed=seed,
+            rules=rules,
+            hz=4,
+            limit_s=20.0,
+        )
+        knight = world.spawn(2, "knight", (12.0, 12.0))
+        villager = world.spawn(7, "villager", (16.5, 12.0))
+        world.issue({7: [Order(villager, "idle")]})
+        ctrl = SeatTaskDecisionController(
+            match_id,
+            2,
+            task_config=TaskConfig(event_debounce_ticks=1, default_stall_limit_ticks=12),
+            # Always continues, so nothing but the progress evidence can tell the two runs apart.
+            scorer=ContinueHoldBaselineScorer(),
+            evidence_source="offline_public_sim_surrogate",
+        )
+        env = TaskSurrogateEnv(match_id, world, rules, {2: ctrl}, unit_group_maps={2: {knight: 1}})
+        target = _find_visible_contact_near(world.observe(2), kind="villager", near=(16.5, 12.0))
+        ctrl.register_goal(Goal(
+            "g-prog", match_id, 2, "raid", target_contact_id=target, preferred_units=(knight,),
+        ))
+        rep = env.propose_squad_task(
+            2, goal_id="g-prog", squad_id="prog_sq", unit_ids=(knight,), commitment_ticks=4,
+        )
+        assert rep.proposal_outcome and rep.proposal_outcome.accepted
+        tid = rep.proposal_outcome.task.task_id
+        stalled_ticks = []
+        for _ in range(28):
+            env.step_all()
+            if ctrl.machine.get_task(tid).progress.stalled:
+                stalled_ticks.append(int(world.tick))
+        audit(world)
+        ctrl.ledger.verify_layer_separation()
+        task = ctrl.machine.get_task(tid)
+        requests = [r.request_kind for r in ctrl.ledger.action_requests]
+        return {
+            "task_state": task.state.value,
+            "moved": round(hypot(world.units[knight].pos[0] - 12.0, world.units[knight].pos[1] - 12.0), 4),
+            "progress_metric": task.progress.metric,
+            "last_progress_tick": task.progress.last_progress_tick,
+            "first_stalled_tick": stalled_ticks[0] if stalled_ticks else None,
+            "order_proposals": requests.count("order_proposal"),
+            "continue_noops": requests.count("no_order_continue"),
+        }
+
+    walled, open_ground = _run(True), _run(False)
+    passed = (
+        walled["moved"] == 0.0
+        and walled["progress_metric"] == 0.0
+        and walled["last_progress_tick"] == 0
+        and walled["first_stalled_tick"] == 12
+        and open_ground["moved"] > 1.0
+        and open_ground["progress_metric"] > 0.0
+        and open_ground["first_stalled_tick"] is None
+        and all(r["order_proposals"] == 1 and r["continue_noops"] >= 3 for r in (walled, open_ground))
+    )
+    return TaskSurrogateScenarioReport(
+        scenario="blocked_vs_real_progress",
+        passed=passed,
+        summary={"walled": walled, "open_ground": open_ground},
+    )
+
+
+def run_receipt_authority_audit(
+    rules: Rules | None = None, *, seed: int = 11
+) -> TaskSurrogateScenarioReport:
+    """Scenario 8: faulted copies of a real CommandControl receipt never prove the decision executed."""
+    rules = rules or Rules.load()
+    match_id = f"t5-receipts-{seed}"
+    world = World(
+        Grid.plain(36, 24),
+        [Slot(2, team=1, age=3), Slot(7, team=2, age=3)],
+        seed=seed,
+        rules=rules,
+        hz=4,
+        limit_s=20.0,
+    )
+    knight = world.spawn(2, "knight", (12.0, 12.0))
+    villager = world.spawn(7, "villager", (18.0, 12.0))
+    world.issue({7: [Order(villager, "idle")]})
+    ctrl = SeatTaskDecisionController(
+        match_id,
+        2,
+        task_config=TaskConfig(event_debounce_ticks=1),
+        scorer=ContinueHoldBaselineScorer(),
+        evidence_source="offline_public_sim_surrogate",
+    )
+    env = TaskSurrogateEnv(match_id, world, rules, {2: ctrl}, unit_group_maps={2: {knight: 1}})
+    target = _find_visible_contact_near(world.observe(2), kind="villager", near=(18.0, 12.0))
+    ctrl.register_goal(Goal(
+        "g-rcpt", match_id, 2, "raid", target_contact_id=target, preferred_units=(knight,),
+    ))
+    rep = env.propose_squad_task(
+        2, goal_id="g-rcpt", squad_id="rcpt_sq", unit_ids=(knight,), commitment_ticks=20,
+    )
+    assert rep.proposal_outcome and rep.proposal_outcome.accepted
+    tid = rep.proposal_outcome.task.task_id
+    first_moment = rep.moment.moment_id
+
+    def _swap(**changes: Any):
+        return lambda _seat, rcs: tuple(
+            replace(r, **changes) if r.status == ReceiptStatus.ACCEPTED else r for r in rcs
+        )
+
+    faults = {
+        "genuine": None,
+        "future_tick": _swap(tick=world.tick + 50),
+        "wrong_command_seq": _swap(command_seq=9),
+        "wrong_action": _swap(action_id="act-999"),
+        "wrong_verb": _swap(order_verb="move"),
+        "wrong_grant": _swap(lease_grant_seq=99),
+        "missing": lambda _seat, _rcs: (),
+        "reused_id_conflict": lambda _seat, rcs: rcs + tuple(
+            replace(r, status=ReceiptStatus.REJECTED, reason="late_reject") for r in rcs
+        ),
+        "contradictory_outcomes": lambda _seat, rcs: rcs + tuple(
+            replace(r, receipt_id=r.receipt_id + "-b", status=ReceiptStatus.REJECTED) for r in rcs
+        ),
+    }
+    verdicts: dict[str, str] = {}
+    effects: dict[str, bool] = {}
+    for name, fault in faults.items():
+        arm = env.fork()
+        step = arm.step_all(receipt_filter=fault)[2]
+        ledger = arm.controllers[2].ledger
+        ledger.verify_layer_separation()
+        proof = ledger.prove_execution(first_moment)
+        verdicts[name] = proof.verdict.value
+        effects[name] = _request_effect_observed(
+            arm.controllers[2], proof, (knight,), [step.frame.observation]
+        )
+
+    # A second command on the same lease, answered only by a late copy of the first receipt.
+    captured: list[HostReceipt] = []
+
+    def _capture(_seat: int, rcs: tuple[HostReceipt, ...]) -> tuple[HostReceipt, ...]:
+        captured.extend(rcs)
+        return rcs
+
+    env.step_all(receipt_filter=_capture)
+    adjust_event = TaskEvent(
+        "ev-adjust", match_id, 2, world.tick + 1, EventKind.CUSTOM,
+        cause_key="adjust_probe", subject_units=(knight,), task_id=tid,
+    )
+    adjusted = env.step_all(
+        seat_events={2: [adjust_event]},
+        seat_scorers={2: ForcedCandidateScorer("adjust_detour_north")},
+    )[2]
+    second = next(r for r in adjusted.action_requests if r.request_kind == "order_proposal")
+    genuine_late = env.fork()
+    genuine_late.step_all()
+    late = env.fork()
+    late_rep = late.step_all(receipt_filter=lambda _seat, _rcs: tuple(
+        replace(r, receipt_id=r.receipt_id + "-late") for r in captured
+        if r.status == ReceiptStatus.ACCEPTED
+    ))[2]
+    second_genuine = genuine_late.controllers[2].ledger.prove_execution(second.moment_id)
+    second_late = late.controllers[2].ledger.prove_execution(second.moment_id)
+    late_unbound = all(
+        a.status == "not_authoritative" and a.moment_id is None for a in late_rep.acceptances
+    ) and len(late_rep.acceptances) == 1
+
+    passed = (
+        verdicts["genuine"] == "proven"
+        and effects["genuine"]
+        and all(v != "proven" and not effects[k] for k, v in verdicts.items() if k != "genuine")
+        and len(captured) == 1
+        and second.command_seq == 2
+        and second_genuine.proven
+        and not second_late.proven
+        and late_unbound
+    )
+    return TaskSurrogateScenarioReport(
+        scenario="receipt_authority_audit",
+        passed=passed,
+        summary={
+            "verdicts": verdicts,
+            "genuine_effect_observed": effects["genuine"],
+            "second_command_genuine": second_genuine.verdict.value,
+            "second_command_late_first_receipt": second_late.verdict.value,
+            "late_receipt_unbound": late_unbound,
+        },
+    )
+
+
 def run_all_task_decision_scenarios(
     rules: Rules | None = None, *, seed: int = 11
 ) -> tuple[TaskSurrogateScenarioReport, ...]:
@@ -1460,6 +1698,8 @@ def run_all_task_decision_scenarios(
         run_same_parent_counterfactual_audit(rules, seed=seed),
         run_counterexamples_audit(rules, seed=seed),
         run_hidden_opponent_invariance(rules, seed=seed),
+        run_blocked_vs_real_progress(rules, seed=seed),
+        run_receipt_authority_audit(rules, seed=seed),
     )
 
 

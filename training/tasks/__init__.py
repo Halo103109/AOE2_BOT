@@ -20,12 +20,16 @@ from .evidence import (
     AcceptanceRecord,
     ActionRequestRecord,
     CausalBoundary,
+    ExecutionProof,
+    ExecutionVerdict,
     ObservedEffectRecord,
     StateTransitionEvidence,
     SuggestionRecord,
     TaskEvidenceLedger,
+    attribute_execution,
 )
 from .menu import TaskMenuBuilder, TaskMenuConfig, classify_trigger_kind
+from .progress import TaskProgressTracker
 from .schema import (
     CANDIDATE_CATALOG_ID,
     CANDIDATE_FEATURE_NAMES,
@@ -44,6 +48,7 @@ from .schema import (
     SURROGATE_SCHEMA_VERSION,
     USES_TRAINED_WEIGHTS,
     AcceptanceProvenance,
+    AuthorityVerdict,
     CausalAttributionStatus,
     SquadIdentity,
     TaskCandidateSpec,
@@ -81,6 +86,7 @@ __all__ = (
     "CANDIDATE_SCHEMA_ID",
     "TriggerKind",
     "AcceptanceProvenance",
+    "AuthorityVerdict",
     "CausalAttributionStatus",
     "SquadIdentity",
     "TaskIntentSummary",
@@ -93,6 +99,10 @@ __all__ = (
     "CausalBoundary",
     "ObservedEffectRecord",
     "TaskEvidenceLedger",
+    "ExecutionVerdict",
+    "ExecutionProof",
+    "attribute_execution",
+    "TaskProgressTracker",
     "TaskMenuConfig",
     "TaskMenuBuilder",
     "classify_trigger_kind",

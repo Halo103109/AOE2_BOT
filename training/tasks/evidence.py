@@ -3,7 +3,8 @@
 Explicitly separates five layers that MUST NEVER be conflated:
 1. ``SuggestionRecord``      -- static scorer recommendation (proves NOTHING about execution)
 2. ``ActionRequestRecord``   -- reference OrderProposal / LeaseDirective / BaseYield / no-op
-3. ``AcceptanceRecord``      -- host receipt or readback feedback (never claims live proof offline)
+3. ``AcceptanceRecord``      -- raw host claim (``host_status``) kept apart from the T0 verdict on it
+   (``authority_verdict``); only a verified claim bound to one exact request is ``accepted``
 4. ``StateTransitionEvidence`` -- authentic ``TaskStateMachine`` transition & authority journal
 5. ``ObservedEffectRecord`` + ``CausalBoundary`` -- independent seat-visible factual outcomes
    (positions, HP delta, completion/failure, visible enemy/hazard state, payment flag, and
@@ -13,19 +14,29 @@ Pure Python standard library ONLY.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
+from enum import Enum
 from typing import Any, Sequence
 
-from tools.task_model import DecisionKind, UnitOrderSpec, canonical_digest
+from tools.task_model import (
+    DecisionKind,
+    ReceiptStatus,
+    SeatObservation,
+    TransitionKind,
+    UnitOrderSpec,
+    canonical_digest,
+)
 from .schema import (
     CANDIDATE_SLOT_IDS,
     EVIDENCE_SCHEMA_VERSION,
     AcceptanceProvenance,
+    AuthorityVerdict,
     CausalAttributionStatus,
     TaskDecisionMoment,
     is_finite_number,
     is_int,
     require,
+    strict_restore,
 )
 
 VALID_REQUEST_KINDS = frozenset((
@@ -44,7 +55,23 @@ VALID_ACCEPTANCE_STATUSES = frozenset((
     "revoked",
     "released",
     "not_submitted",
+    "fallback_reply",      # admitted reply to the host's own seq-0 fallback order, not to our command
+    "not_authoritative",   # raw claim kept for audit; T0 (or the adapter) did not admit it
 ))
+COMMAND_STATUSES = frozenset(("accepted", "rejected", "cancelled", "unknown"))
+HOST_STATUSES = frozenset(s.value for s in ReceiptStatus)
+UNADMITTED_VERDICTS = frozenset((
+    AuthorityVerdict.REJECTED,
+    AuthorityVerdict.DUPLICATE_IGNORED,
+    AuthorityVerdict.CONFLICTING,
+    AuthorityVerdict.UNPROVEN,
+))
+# Host-side closures that are not an answer to our own revoke directive.
+HOST_CLOSURE_REASONS = frozenset((
+    "timeout", "actor_lost", "control_lost", "stale_command", "queue_changed", "dispatch_failed",
+))
+DIRECTIVE_REQUEST_KINDS = frozenset(("lease_directive", "base_yield"))
+VALID_TRANSITION_ATTRIBUTIONS = frozenset(("decision", "confirmed_command", "unattributed"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,8 +156,11 @@ class SuggestionRecord:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> SuggestionRecord:
-        require(isinstance(data, dict) and data.get("layer") == "1_static_suggestion",
-                "invalid SuggestionRecord")
+        return strict_restore("SuggestionRecord", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> SuggestionRecord:
+        require(data["layer"] == "1_static_suggestion", "invalid SuggestionRecord")
         return cls(
             record_id=data["record_id"],
             moment_id=data["moment_id"],
@@ -203,8 +233,11 @@ class ActionRequestRecord:
             require(not self.emits_new_order and not orders,
                     "no_order_continue must emit zero new orders")
         if self.request_kind == "order_proposal":
-            require(self.emits_new_order and bool(orders) and self.proposal_id is not None,
-                    "order_proposal requires proposal_id and non-empty orders")
+            require(self.emits_new_order and bool(orders) and self.proposal_id is not None
+                    and self.action_id is not None and self.task_id is not None
+                    and self.lease_id is not None and self.lease_grant_seq is not None
+                    and self.command_seq > 0,
+                    "order_proposal requires orders and its exact task, lease, command and action")
         require(isinstance(self.execution_stage, str) and bool(self.execution_stage.strip()),
                 "invalid execution_stage")
         if self.submitted_to_host:
@@ -213,27 +246,7 @@ class ActionRequestRecord:
         require(isinstance(self.reason, str), "invalid reason")
 
     def with_submission(self, *, submitted_to_host: bool, execution_stage: str) -> ActionRequestRecord:
-        return ActionRequestRecord(
-            record_id=self.record_id,
-            moment_id=self.moment_id,
-            match_id=self.match_id,
-            match_generation=self.match_generation,
-            seat=self.seat,
-            task_id=self.task_id,
-            squad_id=self.squad_id,
-            tick=self.tick,
-            request_kind=self.request_kind,
-            proposal_id=self.proposal_id,
-            action_id=self.action_id,
-            lease_id=self.lease_id,
-            lease_grant_seq=self.lease_grant_seq,
-            command_seq=self.command_seq,
-            orders=self.orders,
-            emits_new_order=self.emits_new_order,
-            submitted_to_host=submitted_to_host,
-            execution_stage=execution_stage,
-            reason=self.reason,
-        )
+        return replace(self, submitted_to_host=submitted_to_host, execution_stage=execution_stage)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -261,8 +274,11 @@ class ActionRequestRecord:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ActionRequestRecord:
-        require(isinstance(data, dict) and data.get("layer") == "2_action_request",
-                "invalid ActionRequestRecord")
+        return strict_restore("ActionRequestRecord", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> ActionRequestRecord:
+        require(data["layer"] == "2_action_request", "invalid ActionRequestRecord")
         return cls(
             record_id=data["record_id"],
             moment_id=data.get("moment_id"),
@@ -288,7 +304,13 @@ class ActionRequestRecord:
 
 @dataclass(frozen=True, slots=True)
 class AcceptanceRecord:
-    """Layer 3: Host acceptance / rejection / unknown / not-submitted feedback."""
+    """Layer 3: one raw host claim plus the separate authoritative verdict on it.
+
+    ``host_status`` (with the lease, sequence, unit and tick fields) is what the host claimed.
+    ``status`` is what may be relied on: it equals ``host_status`` only when T0 admitted the
+    receipt and the adapter bound it to one exact earlier request. Any other claim is
+    ``not_authoritative`` and carries no ``moment_id``, so it cannot support a suggestion.
+    """
     record_id: str
     moment_id: str | None
     match_id: str
@@ -307,6 +329,15 @@ class AcceptanceRecord:
     provenance: AcceptanceProvenance
     can_prove_real_live_execution: bool = False
     reason: str = ""
+    host_status: str | None = None
+    authority_verdict: AuthorityVerdict = AuthorityVerdict.UNPROVEN
+    authority_reason: str = ""
+    recorded_tick: int | None = None
+    host_match_id: str | None = None
+    host_action_id: str | None = None
+    request_record_id: str | None = None
+    proposal_id: str | None = None
+    action_id: str | None = None
 
     def __post_init__(self) -> None:
         require(isinstance(self.record_id, str) and bool(self.record_id.strip()), "invalid record_id")
@@ -344,6 +375,55 @@ class AcceptanceRecord:
             require(self.status != "accepted",
                     "unsubmitted, shadow, or unproven proposal MUST NOT record status='accepted'")
         require(isinstance(self.reason, str), "invalid reason")
+        require(isinstance(self.authority_verdict, AuthorityVerdict), "invalid authority_verdict")
+        require(isinstance(self.authority_reason, str), "invalid authority_reason")
+        if self.recorded_tick is not None:
+            require(is_int(self.recorded_tick) and self.recorded_tick >= 0, "invalid recorded_tick")
+        for name in ("host_match_id", "host_action_id", "request_record_id", "proposal_id", "action_id"):
+            val = getattr(self, name)
+            require(val is None or (isinstance(val, str) and bool(val.strip())), f"invalid {name}")
+        self._check_verdict()
+
+    def _check_verdict(self) -> None:
+        verdict, status = self.authority_verdict, self.status
+        if self.can_prove_real_live_execution:
+            require(status == "accepted", "only a verified acceptance can carry live execution proof")
+        if verdict == AuthorityVerdict.NOT_SUBMITTED or status == "not_submitted":
+            require(verdict == AuthorityVerdict.NOT_SUBMITTED and status == "not_submitted"
+                    and self.host_status is None and self.receipt_id is None,
+                    "not_submitted must carry no host claim")
+            return
+        require(self.host_status in HOST_STATUSES and self.receipt_id is not None
+                and self.recorded_tick is not None,
+                "a host claim needs receipt_id, raw host_status, and recorded_tick")
+        if verdict in UNADMITTED_VERDICTS:
+            require(status == "not_authoritative" and bool(self.authority_reason.strip()),
+                    "an unadmitted claim must be not_authoritative and explain why")
+            require(self.moment_id is None and self.request_record_id is None
+                    and self.proposal_id is None and self.action_id is None,
+                    "an unadmitted claim cannot be attributed to a decision or request")
+            return
+        require(status != "not_authoritative", "a verified claim cannot be not_authoritative")
+        require(self.host_match_id == self.match_id and self.lease_id is not None
+                and self.lease_grant_seq is not None and self.tick <= self.recorded_tick,
+                "a verified claim needs this match, an exact lease grant, and a non-future tick")
+        if status == "fallback_reply":
+            require(self.command_seq == 0 and self.moment_id is None and self.request_record_id is None,
+                    "a fallback reply cannot be attributed to our command")
+            return
+        require(status == self.host_status, "verified status must equal the raw host_status")
+        if status in COMMAND_STATUSES:
+            require(self.command_seq > 0 and self.moment_id is not None
+                    and self.request_record_id is not None and self.proposal_id is not None
+                    and self.action_id is not None,
+                    f"verified {status} must be bound to one exact command and action")
+            require(self.host_action_id is None or self.host_action_id == self.action_id,
+                    "host_action_id mismatches the bound action")
+            if status == "accepted":
+                require(self.unit_id is not None, "accepted requires the exact unit")
+        else:
+            require(self.command_seq == 0 and self.proposal_id is None and self.action_id is None,
+                    "a lifecycle receipt cannot name a command")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -366,12 +446,24 @@ class AcceptanceRecord:
             "provenance": self.provenance.value,
             "can_prove_real_live_execution": self.can_prove_real_live_execution,
             "reason": self.reason,
+            "host_status": self.host_status,
+            "authority_verdict": self.authority_verdict.value,
+            "authority_reason": self.authority_reason,
+            "recorded_tick": self.recorded_tick,
+            "host_match_id": self.host_match_id,
+            "host_action_id": self.host_action_id,
+            "request_record_id": self.request_record_id,
+            "proposal_id": self.proposal_id,
+            "action_id": self.action_id,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> AcceptanceRecord:
-        require(isinstance(data, dict) and data.get("layer") == "3_host_acceptance",
-                "invalid AcceptanceRecord")
+        return strict_restore("AcceptanceRecord", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> AcceptanceRecord:
+        require(data["layer"] == "3_host_acceptance", "invalid AcceptanceRecord")
         return cls(
             record_id=data["record_id"],
             moment_id=data.get("moment_id"),
@@ -391,12 +483,26 @@ class AcceptanceRecord:
             provenance=AcceptanceProvenance(data["provenance"]),
             can_prove_real_live_execution=data["can_prove_real_live_execution"],
             reason=data.get("reason", ""),
+            host_status=data["host_status"],
+            authority_verdict=AuthorityVerdict(data["authority_verdict"]),
+            authority_reason=data["authority_reason"],
+            recorded_tick=data["recorded_tick"],
+            host_match_id=data["host_match_id"],
+            host_action_id=data["host_action_id"],
+            request_record_id=data["request_record_id"],
+            proposal_id=data["proposal_id"],
+            action_id=data["action_id"],
         )
 
 
 @dataclass(frozen=True, slots=True)
 class StateTransitionEvidence:
-    """Layer 4: Authentic TaskStateMachine transition and authority journal evidence."""
+    """Layer 4: Authentic TaskStateMachine transition and authority journal evidence.
+
+    ``attribution`` states why a ``moment_id`` is present: the transition was applied by that
+    moment's decision, or T0 confirmed that moment's exact command. Anything else (timeouts,
+    deadlines, receipt faults, control loss) stays ``unattributed``.
+    """
     record_id: str
     moment_id: str | None
     match_id: str
@@ -412,6 +518,9 @@ class StateTransitionEvidence:
     to_state: str | None
     reason: str
     event_ids: tuple[str, ...] = ()
+    attribution: str = ""
+    proposal_id: str | None = None
+    command_seq: int | None = None
 
     def __post_init__(self) -> None:
         require(isinstance(self.record_id, str) and bool(self.record_id.strip()), "invalid record_id")
@@ -431,6 +540,20 @@ class StateTransitionEvidence:
                 "invalid transition_kind")
         require(isinstance(self.reason, str), "invalid reason")
         object.__setattr__(self, "event_ids", tuple(str(e) for e in self.event_ids))
+        if not self.attribution:
+            object.__setattr__(self, "attribution", "decision" if self.moment_id else "unattributed")
+        require(self.attribution in VALID_TRANSITION_ATTRIBUTIONS, "invalid transition attribution")
+        require((self.moment_id is None) == (self.attribution == "unattributed"),
+                "transition moment_id must match its attribution")
+        if self.attribution == "confirmed_command":
+            require(self.transition_kind == TransitionKind.EXECUTE.value
+                    and self.lease_id is not None and self.proposal_id is not None
+                    and is_int(self.command_seq) and self.command_seq > 0
+                    and self.reason == f"confirmed_seq={self.command_seq}",
+                    "confirmed_command requires the exact T0 EXECUTE transition")
+        else:
+            require(self.proposal_id is None and self.command_seq is None,
+                    "only a confirmed_command transition may name a command")
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -450,12 +573,18 @@ class StateTransitionEvidence:
             "to_state": self.to_state,
             "reason": self.reason,
             "event_ids": list(self.event_ids),
+            "attribution": self.attribution,
+            "proposal_id": self.proposal_id,
+            "command_seq": self.command_seq,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> StateTransitionEvidence:
-        require(isinstance(data, dict) and data.get("layer") == "4_state_transition",
-                "invalid StateTransitionEvidence")
+        return strict_restore("StateTransitionEvidence", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> StateTransitionEvidence:
+        require(data["layer"] == "4_state_transition", "invalid StateTransitionEvidence")
         return cls(
             record_id=data["record_id"],
             moment_id=data.get("moment_id"),
@@ -472,6 +601,9 @@ class StateTransitionEvidence:
             to_state=data.get("to_state"),
             reason=data["reason"],
             event_ids=tuple(data.get("event_ids", ())),
+            attribution=data["attribution"],
+            proposal_id=data["proposal_id"],
+            command_seq=data["command_seq"],
         )
 
 
@@ -490,6 +622,7 @@ class CausalBoundary:
     not_full_match_outcome: bool = True
     evidence_source: str = "offline_public_sim_surrogate"
     live_verified: bool = False
+    effect_observed: bool = False
 
     def __post_init__(self) -> None:
         require(isinstance(self.attribution_status, CausalAttributionStatus),
@@ -498,7 +631,7 @@ class CausalBoundary:
             "suggested_plan_executed", "unexecuted_proposal",
             "control_contended", "control_lost", "clock_fault",
             "payment_occurred", "is_formal_q_label", "not_full_match_outcome",
-            "live_verified",
+            "live_verified", "effect_observed",
         ):
             require(isinstance(getattr(self, flag), bool), f"{flag} must be bool")
         require(is_int(self.duplicate_orders_emitted) and self.duplicate_orders_emitted >= 0,
@@ -509,6 +642,11 @@ class CausalBoundary:
                 "short-horizon task effect MUST NOT be treated as a full-match win/loss outcome")
         require(self.live_verified is False,
                 "offline surrogate evidence MUST NOT claim live_verified=True")
+        executed = self.attribution_status == CausalAttributionStatus.EXECUTED_AND_OBSERVED
+        require(self.suggested_plan_executed == executed,
+                "suggested_plan_executed must agree with EXECUTED_AND_OBSERVED")
+        if executed:
+            require(self.effect_observed, "EXECUTED_AND_OBSERVED requires an observed effect")
         if self.unexecuted_proposal:
             require(not self.suggested_plan_executed,
                     "unexecuted_proposal cannot also claim suggested_plan_executed=True")
@@ -531,11 +669,15 @@ class CausalBoundary:
             "not_full_match_outcome": self.not_full_match_outcome,
             "evidence_source": self.evidence_source,
             "live_verified": self.live_verified,
+            "effect_observed": self.effect_observed,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CausalBoundary:
-        require(isinstance(data, dict), "CausalBoundary must be dict")
+        return strict_restore("CausalBoundary", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> CausalBoundary:
         return cls(
             attribution_status=CausalAttributionStatus(data["attribution_status"]),
             suggested_plan_executed=data["suggested_plan_executed"],
@@ -549,6 +691,7 @@ class CausalBoundary:
             not_full_match_outcome=data.get("not_full_match_outcome", True),
             evidence_source=data.get("evidence_source", "offline_public_sim_surrogate"),
             live_verified=data.get("live_verified", False),
+            effect_observed=data["effect_observed"],
         )
 
 
@@ -663,8 +806,11 @@ class ObservedEffectRecord:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ObservedEffectRecord:
-        require(isinstance(data, dict) and data.get("layer") == "5_observed_effect",
-                "invalid ObservedEffectRecord")
+        return strict_restore("ObservedEffectRecord", data, cls._build)
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> ObservedEffectRecord:
+        require(data["layer"] == "5_observed_effect", "invalid ObservedEffectRecord")
         return cls(
             record_id=data["record_id"],
             moment_id=data["moment_id"],
@@ -698,6 +844,103 @@ class ObservedEffectRecord:
             target_visible_end=data.get("target_visible_end"),
             causal_boundary=CausalBoundary.from_dict(data["causal_boundary"]),
         )
+
+
+class ExecutionVerdict(str, Enum):
+    """What the evidence proves about one decision moment's own request."""
+    PROVEN = "proven"
+    NO_NEW_ORDER = "no_new_order"
+    STATE_ONLY = "state_only"
+    BLOCKED = "blocked"
+    NOT_SUBMITTED = "not_submitted"
+    PENDING = "pending"
+    REJECTED = "rejected"
+    CANCELLED = "cancelled"
+    UNKNOWN = "unknown"
+    UNPROVEN = "unproven"
+
+
+# Verdicts that positively establish the suggested command never took effect on the host.
+NEVER_EXECUTED_VERDICTS = frozenset((
+    ExecutionVerdict.BLOCKED,
+    ExecutionVerdict.NOT_SUBMITTED,
+    ExecutionVerdict.REJECTED,
+    ExecutionVerdict.CANCELLED,
+))
+
+_VERDICT_ATTRIBUTION = {
+    ExecutionVerdict.NO_NEW_ORDER: CausalAttributionStatus.CONTINUE_NO_NEW_ORDER_OBSERVED,
+    ExecutionVerdict.STATE_ONLY: CausalAttributionStatus.NO_HOST_ACTION_REQUIRED,
+    ExecutionVerdict.BLOCKED: CausalAttributionStatus.BLOCKED_BEFORE_DISPATCH,
+    ExecutionVerdict.NOT_SUBMITTED: CausalAttributionStatus.NOT_EXECUTED_ON_HOST,
+    ExecutionVerdict.CANCELLED: CausalAttributionStatus.NOT_EXECUTED_ON_HOST,
+    ExecutionVerdict.REJECTED: CausalAttributionStatus.REJECTED_BY_HOST,
+    ExecutionVerdict.PENDING: CausalAttributionStatus.PENDING_HOST_OUTCOME,
+    ExecutionVerdict.UNKNOWN: CausalAttributionStatus.UNKNOWN_HOST_OUTCOME,
+    ExecutionVerdict.UNPROVEN: CausalAttributionStatus.UNKNOWN_HOST_OUTCOME,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ExecutionProof:
+    """Layer 2-4 chain for one moment. Says nothing about the Layer 5 battlefield effect."""
+    moment_id: str
+    verdict: ExecutionVerdict
+    reason: str
+    request_record_id: str | None = None
+    acceptance_record_ids: tuple[str, ...] = ()
+    transition_record_ids: tuple[str, ...] = ()
+
+    @property
+    def proven(self) -> bool:
+        return self.verdict == ExecutionVerdict.PROVEN
+
+
+def request_effect_visible(
+    request: ActionRequestRecord,
+    observation: SeatObservation,
+) -> bool:
+    """Whether this seat can see the request in force on every unit it covers.
+
+    An order counts only as the exact requested order; a withdrawal only as units holding
+    (``guard``/``idle``). Production queues expose no per-order identity, so they never count.
+    """
+    if observation.match_id != request.match_id or observation.seat != request.seat:
+        return False
+    if observation.tick <= request.tick:
+        return False
+    for order in request.orders:
+        unit = observation.own_unit(order.unit_id)
+        if unit is None or unit.is_producer or unit.observed_order_spec() != order:
+            return False
+    return bool(request.orders)
+
+
+def units_visibly_holding(unit_ids: Sequence[int], observation: SeatObservation) -> bool:
+    units = [observation.own_unit(uid) for uid in unit_ids]
+    return bool(units) and all(
+        u is not None and not u.is_producer and u.order_verb in ("guard", "idle") for u in units
+    )
+
+
+def attribute_execution(
+    proof: ExecutionProof,
+    *,
+    effect_observed: bool,
+    clock_fault: bool = False,
+    control_lost: bool = False,
+) -> tuple[CausalAttributionStatus, bool, bool]:
+    """Map a proof to ``(status, suggested_plan_executed, unexecuted_proposal)``."""
+    unexecuted = proof.verdict in NEVER_EXECUTED_VERDICTS
+    if clock_fault:
+        return CausalAttributionStatus.CLOCK_FAULT_INVALIDATED, False, unexecuted
+    if control_lost:
+        return CausalAttributionStatus.CONTROL_LOST_OR_INVALIDATED, False, unexecuted
+    if proof.proven:
+        if effect_observed:
+            return CausalAttributionStatus.EXECUTED_AND_OBSERVED, True, False
+        return CausalAttributionStatus.ACCEPTED_EFFECT_UNOBSERVED, False, False
+    return _VERDICT_ATTRIBUTION[proof.verdict], False, unexecuted
 
 
 class TaskEvidenceLedger:
@@ -771,23 +1014,179 @@ class TaskEvidenceLedger:
         require(isinstance(record, ActionRequestRecord), "expected ActionRequestRecord")
         self._append_bounded(self._action_requests, record)
 
-    def mark_proposal_submitted(
+    def find_requests(
         self,
-        proposal_id: str,
         *,
-        submitted_to_host: bool = True,
+        match_id: str,
+        match_generation: int,
+        proposal_id: str | None = None,
+        lease_id: int | None = None,
+        lease_grant_seq: int | None = None,
+        command_seq: int | None = None,
+        request_kinds: Sequence[str] = ("order_proposal",),
+    ) -> tuple[ActionRequestRecord, ...]:
+        """Requests matching every given identity. T0 ids restart per match, so match is required."""
+        return tuple(
+            r for r in self._action_requests
+            if r.match_id == match_id
+            and r.match_generation == match_generation
+            and r.request_kind in request_kinds
+            and (proposal_id is None or r.proposal_id == proposal_id)
+            and (lease_id is None or r.lease_id == lease_id)
+            and (lease_grant_seq is None or r.lease_grant_seq == lease_grant_seq)
+            and (command_seq is None or r.command_seq == command_seq)
+        )
+
+    def has_unsubmitted_record(self, request: ActionRequestRecord) -> bool:
+        return any(
+            a.status == "not_submitted" and a.request_record_id == request.record_id
+            for a in self._acceptances
+        )
+
+    def mark_request_submitted(
+        self,
+        record_id: str,
+        *,
         execution_stage: str = "submitted_to_offline_surrogate",
-    ) -> ActionRequestRecord | None:
+    ) -> ActionRequestRecord:
+        """Record that an external adapter really dispatched this request."""
         for idx in range(len(self._action_requests) - 1, -1, -1):
             rec = self._action_requests[idx]
-            if rec.proposal_id == proposal_id:
-                updated = rec.with_submission(
-                    submitted_to_host=submitted_to_host,
-                    execution_stage=execution_stage,
-                )
+            if rec.record_id == record_id:
+                require(not self.has_unsubmitted_record(rec),
+                        "request already recorded as not submitted")
+                updated = rec.with_submission(submitted_to_host=True, execution_stage=execution_stage)
                 self._action_requests[idx] = updated
                 return updated
-        return None
+        raise ValueError(f"unknown request record: {record_id!r}")
+
+    def prove_execution(self, moment_id: str) -> ExecutionProof:
+        """Decide what Layers 2-4 prove about the request made at ``moment_id``.
+
+        ``PROVEN`` needs one submitted request, a verified receipt for exactly that command on
+        every unit it covers, and T0's own matching transition. Missing links are reported as
+        pending, unknown or unproven, never as success.
+        """
+        reqs = [r for r in self._action_requests if r.moment_id == moment_id]
+
+        def _proof(verdict: ExecutionVerdict, reason: str, accs=(), trns=()) -> ExecutionProof:
+            return ExecutionProof(
+                moment_id=moment_id,
+                verdict=verdict,
+                reason=reason,
+                request_record_id=reqs[0].record_id if len(reqs) == 1 else None,
+                acceptance_record_ids=tuple(a.record_id for a in accs),
+                transition_record_ids=tuple(t.record_id for t in trns),
+            )
+
+        if len(reqs) != 1:
+            return _proof(ExecutionVerdict.UNPROVEN, "missing_request" if not reqs else "ambiguous_request")
+        req = reqs[0]
+        if req.request_kind == "no_order_continue":
+            return _proof(ExecutionVerdict.NO_NEW_ORDER, "continue_issues_no_order")
+        if req.request_kind == "blocked_no_request":
+            return _proof(ExecutionVerdict.BLOCKED, req.reason or "blocked")
+        if req.lease_id is None or req.lease_grant_seq is None:
+            return _proof(ExecutionVerdict.STATE_ONLY, "no_lease_to_withdraw")
+        if not req.submitted_to_host:
+            return _proof(ExecutionVerdict.NOT_SUBMITTED, "request_not_submitted")
+
+        def _same_epoch(rec: Any) -> bool:
+            return rec.match_id == req.match_id and rec.match_generation == req.match_generation
+
+        claims = [
+            a for a in self._acceptances
+            if _same_epoch(a) and a.lease_id == req.lease_id and a.lease_grant_seq == req.lease_grant_seq
+        ]
+        trns = sorted(
+            (t for t in self._transitions if _same_epoch(t) and t.lease_id == req.lease_id),
+            key=lambda t: t.transition_seq,
+        )
+        if req.request_kind == "order_proposal":
+            return self._prove_command(req, claims, trns, _proof)
+        return self._prove_withdrawal(req, claims, trns, _proof)
+
+    @staticmethod
+    def _prove_command(req, claims, trns, _proof) -> ExecutionProof:
+        bound = [a for a in claims if a.request_record_id == req.record_id]
+        receipt_ids = {a.receipt_id for a in bound}
+        if any(
+            a.authority_verdict == AuthorityVerdict.CONFLICTING
+            and (a.command_seq == req.command_seq or a.receipt_id in receipt_ids)
+            for a in claims
+        ):
+            return _proof(ExecutionVerdict.UNPROVEN, "conflicting_receipts", bound)
+        for status, verdict in (
+            ("unknown", ExecutionVerdict.UNKNOWN),
+            ("rejected", ExecutionVerdict.REJECTED),
+            ("cancelled", ExecutionVerdict.CANCELLED),
+        ):
+            hits = [a for a in bound if a.status == status]
+            if hits:
+                if any(a.status == "accepted" for a in bound):
+                    return _proof(ExecutionVerdict.UNPROVEN, f"partial_batch_{status}", bound)
+                return _proof(verdict, hits[0].reason or status, hits)
+
+        accepted = [a for a in bound if a.status == "accepted"]
+        executes = [
+            t for t in trns
+            if t.attribution == "confirmed_command" and t.proposal_id == req.proposal_id
+            and t.command_seq == req.command_seq and t.task_id == req.task_id
+            and t.moment_id == req.moment_id
+        ]
+        # Only T0 transitions up to the next command on this lease can speak about this one.
+        start = executes[0].transition_seq if executes else 0
+        tail = []
+        for t in trns:
+            if t.transition_seq <= start or t.tick < req.tick:
+                continue
+            if t.transition_kind == TransitionKind.ADJUST.value and t.moment_id != req.moment_id:
+                break
+            tail.append(t)
+        lost = [
+            t for t in tail
+            if (t.transition_kind == TransitionKind.OUT_OF_CONTROL.value
+                and (not executes or t.reason.startswith("receipt_unknown")))
+            or (not executes and t.transition_kind in (
+                TransitionKind.LEASE_HOLD_UNKNOWN.value, TransitionKind.INVALIDATE.value))
+        ]
+        if lost:
+            return _proof(ExecutionVerdict.UNKNOWN, lost[0].reason, accepted, lost)
+        units = {o.unit_id for o in req.orders}
+        if {a.unit_id for a in accepted} != units:
+            return _proof(ExecutionVerdict.PENDING,
+                          "partial_batch_pending" if accepted else "awaiting_host_receipt", accepted)
+        if len(accepted) != len(units) or len(executes) != 1:
+            return _proof(ExecutionVerdict.UNPROVEN, "no_unique_execute_transition", accepted, executes)
+        return _proof(ExecutionVerdict.PROVEN, "verified_receipts_and_execute_transition", accepted, executes)
+
+    @staticmethod
+    def _prove_withdrawal(req, claims, trns, _proof) -> ExecutionProof:
+        if any(a.authority_verdict == AuthorityVerdict.CONFLICTING and a.command_seq == 0 for a in claims):
+            return _proof(ExecutionVerdict.UNPROVEN, "conflicting_receipts")
+        decided = [
+            t for t in trns
+            if t.attribution == "decision" and t.moment_id == req.moment_id
+            and t.transition_kind == TransitionKind.LEASE_REVOKE.value
+        ]
+        if len(decided) != 1:
+            return _proof(ExecutionVerdict.UNPROVEN, "no_unique_revoke_transition", (), decided)
+        later = [t for t in trns if t.transition_seq > decided[0].transition_seq]
+        lost = [t for t in later if t.transition_kind == TransitionKind.LEASE_HOLD_UNKNOWN.value]
+        if lost:
+            return _proof(ExecutionVerdict.UNKNOWN, lost[0].reason, (), lost)
+        bound = [a for a in claims if a.request_record_id == req.record_id]
+        closed = [a for a in bound if a.reason in HOST_CLOSURE_REASONS]
+        if closed:
+            return _proof(ExecutionVerdict.UNPROVEN, f"host_closed_lease:{closed[0].reason}", closed)
+        released = [a for a in bound if a.status == "released"]
+        settled = [t for t in later if t.transition_kind == TransitionKind.LEASE_RELEASE.value]
+        if not released and not settled:
+            return _proof(ExecutionVerdict.PENDING, "awaiting_host_release", bound, decided)
+        if len(released) != 1 or len(settled) != 1:
+            return _proof(ExecutionVerdict.UNPROVEN, "no_unique_release_transition", bound, settled)
+        return _proof(ExecutionVerdict.PROVEN, "verified_release_and_transition",
+                      released, (decided[0], settled[0]))
 
     def add_acceptance(self, record: AcceptanceRecord) -> None:
         require(isinstance(record, AcceptanceRecord), "expected AcceptanceRecord")
@@ -842,7 +1241,20 @@ class TaskEvidenceLedger:
     def verify_layer_separation(self, *, allow_trained_weights: bool = False) -> None:
         """Verify strict 5-layer separation and cross-layer identity invariants."""
         moment_by_id = {m.moment_id: m for m in self._moments}
+        require(len(moment_by_id) == len(self._moments), "duplicate moment_id in ledger")
+        for name, stream in (
+            ("suggestion", self._suggestions), ("action_request", self._action_requests),
+            ("acceptance", self._acceptances), ("state_transition", self._transitions),
+            ("observed_effect", self._effects),
+        ):
+            require(len({r.record_id for r in stream}) == len(stream), f"duplicate {name} record_id")
+            if len(self._moments) < self._max_entries:
+                # Nothing has been evicted, so every reference must resolve.
+                require(all(r.moment_id is None or r.moment_id in moment_by_id for r in stream),
+                        f"{name} references an unknown moment_id")
+        self._verify_receipt_bindings()
         for m in self._moments:
+            m.verify_identity()
             require(m.uses_referee_state is False, "moment leaked referee state flag")
         for s in self._suggestions:
             require(s.is_static_suggestion_only is True, "suggestion violated static-only invariant")
@@ -857,7 +1269,11 @@ class TaskEvidenceLedger:
                     s.match_id == m.match_id
                     and s.match_generation == m.match_generation
                     and s.seat == m.seat
-                    and s.squad_id == m.squad.squad_id,
+                    and s.squad_id == m.squad.squad_id
+                    and s.tick == m.tick
+                    and s.task_id == m.intent.task_id
+                    and s.goal_id == m.intent.goal_id
+                    and s.legal_candidate_ids == m.legal_candidate_ids(),
                     "suggestion identity mismatch against moment",
                 )
         for r in self._action_requests:
@@ -898,6 +1314,11 @@ class TaskEvidenceLedger:
             require(cb.live_verified is False, "offline effect cannot claim live_verified=True")
             if cb.unexecuted_proposal:
                 require(not cb.suggested_plan_executed, "unexecuted proposal marked executed")
+            if cb.suggested_plan_executed and len(self._action_requests) < self._max_entries \
+                    and len(self._acceptances) < self._max_entries \
+                    and len(self._transitions) < self._max_entries:
+                require(self.prove_execution(e.moment_id).proven,
+                        "effect claims execution without a verified receipt and transition")
             m = moment_by_id.get(e.moment_id)
             if m is not None:
                 require(
@@ -908,7 +1329,55 @@ class TaskEvidenceLedger:
                     "observed_effect identity mismatch against moment",
                 )
 
+    def _verify_receipt_bindings(self) -> None:
+        """Cross-check every bound receipt and confirmed command against its Layer 2 request."""
+        req_by_id = {r.record_id: r for r in self._action_requests}
+        complete = len(self._action_requests) < self._max_entries
+        seen: set[tuple[Any, ...]] = set()
+        for a in self._acceptances:
+            if a.request_record_id is None:
+                continue
+            r = req_by_id.get(a.request_record_id)
+            if r is None:
+                require(not complete, "acceptance references an unknown request")
+                continue
+            require(
+                a.match_id == r.match_id and a.match_generation == r.match_generation
+                and a.seat == r.seat and a.task_id == r.task_id and a.squad_id == r.squad_id
+                and a.moment_id == r.moment_id and a.lease_id == r.lease_id
+                and a.lease_grant_seq == r.lease_grant_seq and a.tick >= r.tick,
+                "acceptance identity mismatch against its request",
+            )
+            if a.status in COMMAND_STATUSES:
+                verbs = {o.unit_id: o.verb for o in r.orders}
+                require(
+                    a.proposal_id == r.proposal_id and a.action_id == r.action_id
+                    and a.command_seq == r.command_seq
+                    and (a.unit_id is None or a.unit_id in verbs)
+                    and (not a.order_verb or a.order_verb in (
+                        (verbs[a.unit_id],) if a.unit_id is not None else tuple(verbs.values()))),
+                    "acceptance command mismatch against its request",
+                )
+                if a.status == "accepted":
+                    key = (r.record_id, a.unit_id)
+                    require(key not in seen, "duplicate verified acceptance for one unit command")
+                    seen.add(key)
+        for t in self._transitions:
+            if t.attribution != "confirmed_command":
+                continue
+            hits = [
+                r for r in self.find_requests(
+                    match_id=t.match_id, match_generation=t.match_generation, proposal_id=t.proposal_id,
+                )
+                if r.moment_id == t.moment_id and r.task_id == t.task_id
+                and r.lease_id == t.lease_id and r.command_seq == t.command_seq
+            ]
+            require(len(hits) == 1 or (not hits and not complete),
+                    "confirmed transition mismatches its request")
+
     def to_dict(self) -> dict[str, Any]:
+        for m in self._moments:
+            m.verify_identity()
         return {
             "schema": EVIDENCE_SCHEMA_VERSION,
             "max_entries": self._max_entries,
@@ -925,26 +1394,36 @@ class TaskEvidenceLedger:
         return canonical_digest(self.to_dict())
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> TaskEvidenceLedger:
+    def from_dict(
+        cls,
+        data: dict[str, Any],
+        *,
+        allow_trained_weights: bool = False,
+    ) -> TaskEvidenceLedger:
         require(isinstance(data, dict) and data.get("schema") == EVIDENCE_SCHEMA_VERSION,
                 "unsupported TaskEvidenceLedger schema")
+        ledger = strict_restore("TaskEvidenceLedger", data, cls._build)
+        ledger.verify_layer_separation(allow_trained_weights=allow_trained_weights)
+        return ledger
+
+    @classmethod
+    def _build(cls, data: dict[str, Any]) -> TaskEvidenceLedger:
         ledger = cls(max_entries_per_stream=data["max_entries"])
-        raw_seq = data.get("seq", {})
+        raw_seq = data["seq"]
         require(isinstance(raw_seq, dict) and set(raw_seq) == set(ledger._seq), "invalid ledger seq")
         for k, v in raw_seq.items():
             require(is_int(v) and v >= 0, f"invalid ledger seq[{k}]")
             ledger._seq[k] = v
-        for m in data["moments"]:
-            ledger.add_moment(TaskDecisionMoment.from_dict(m))
-        for s in data["suggestions"]:
-            ledger.add_suggestion(SuggestionRecord.from_dict(s))
-        for r in data["action_requests"]:
-            ledger.add_action_request(ActionRequestRecord.from_dict(r))
-        for a in data["acceptances"]:
-            ledger.add_acceptance(AcceptanceRecord.from_dict(a))
-        for t in data["state_transitions"]:
-            ledger.add_transition(StateTransitionEvidence.from_dict(t))
-        for e in data["observed_effects"]:
-            ledger.add_effect(ObservedEffectRecord.from_dict(e))
-        ledger.verify_layer_separation()
+        for key, build, add in (
+            ("moments", TaskDecisionMoment.from_dict, ledger.add_moment),
+            ("suggestions", SuggestionRecord.from_dict, ledger.add_suggestion),
+            ("action_requests", ActionRequestRecord.from_dict, ledger.add_action_request),
+            ("acceptances", AcceptanceRecord.from_dict, ledger.add_acceptance),
+            ("state_transitions", StateTransitionEvidence.from_dict, ledger.add_transition),
+            ("observed_effects", ObservedEffectRecord.from_dict, ledger.add_effect),
+        ):
+            require(isinstance(data[key], list) and len(data[key]) <= ledger.max_entries,
+                    f"ledger {key} is not a bounded list")
+            for item in data[key]:
+                add(build(item))
         return ledger

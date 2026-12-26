@@ -9,13 +9,14 @@ Strict boundaries:
   or ``training/loop/**``.
 - Never executes commands directly on a live host or simulator ``World``.
 - Separates all 5 evidence layers in ``TaskEvidenceLedger``.
-- Canonicalizes duplicate and out-of-order incoming events to eliminate decision jitter.
+- Canonicalizes duplicate and out-of-order incoming events to eliminate decision jitter, and
+  rejects every copy of an event or receipt id that arrives with differing content.
+- Logs a host receipt only after T0 has ruled on it, bound to the exact command it answers.
 - Supports full fail-closed save/restore serialization (``to_dict``/``from_dict``).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
-import json
+from dataclasses import dataclass, replace
 from typing import Any, Mapping, Sequence
 
 from tools.task_host_adapter import (
@@ -34,20 +35,25 @@ from tools.task_model import (
     EvaluationDecision,
     Goal,
     HostReceipt,
+    LeaseDirective,
     LeaseKind,
     ProposalOutcome,
+    ReceiptStatus,
     SeatObservation,
     StepResult,
     TaskConfig,
     TaskEvent,
     TaskProposalRequest,
-    TaskState,
     TaskStateMachine,
+    TERMINAL_TASK_STATES,
     TransitionKind,
+    TransitionRecord,
     canonical_digest,
     canonical_encode,
 )
 from .evidence import (
+    COMMAND_STATUSES,
+    DIRECTIVE_REQUEST_KINDS,
     AcceptanceRecord,
     ActionRequestRecord,
     StateTransitionEvidence,
@@ -55,13 +61,16 @@ from .evidence import (
     TaskEvidenceLedger,
 )
 from .menu import TaskMenuBuilder, TaskMenuConfig
+from .progress import TaskProgressTracker
 from .schema import (
     CONTROLLER_SCHEMA_VERSION,
     AcceptanceProvenance,
+    AuthorityVerdict,
     SquadIdentity,
     TaskDecisionMoment,
     is_int,
     require,
+    strict_json_loads,
 )
 from .scorers import (
     CandidateScorer,
@@ -84,9 +93,18 @@ CONTROLLER_SNAPSHOT_KEYS = frozenset((
     "last_moment_by_task",
     "proposal_to_moment",
     "lease_to_task",
-    "lease_to_moment",
+    "progress_by_task",
+    "event_identities",
+    "receipt_identities",
     "last_frame",
 ))
+
+RECEIPT_PROVENANCES = frozenset((
+    AcceptanceProvenance.OFFLINE_COMMAND_CONTROL_SURROGATE,
+    AcceptanceProvenance.REAL_HOST_READBACK,
+))
+# Stored instead of a content digest once an id has been seen with differing content.
+CONFLICTED = "conflicted"
 
 
 def raw_snapshot_from_observation(
@@ -167,28 +185,66 @@ def raw_snapshot_from_observation(
     )
 
 
+def event_content_digest(ev: TaskEvent) -> str:
+    return canonical_digest({
+        "match_id": ev.match_id,
+        "seat": ev.seat,
+        "tick": ev.tick,
+        "kind": ev.kind.value,
+        "cause_key": ev.cause_key,
+        "subject_units": list(ev.subject_units),
+        "task_id": ev.task_id,
+        "goal_id": ev.goal_id,
+        "payload": ev.payload,
+    })
+
+
+def receipt_content_digest(rc: HostReceipt) -> str:
+    return canonical_digest({
+        "match_id": rc.match_id,
+        "seat": rc.seat,
+        "tick": rc.tick,
+        "lease_id": rc.lease_id,
+        "lease_grant_seq": rc.lease_grant_seq,
+        "command_seq": rc.command_seq,
+        "status": rc.status.value,
+        "unit_id": rc.unit_id,
+        "order_verb": rc.order_verb,
+        "reason": rc.reason,
+        "action_id": rc.action_id,
+    })
+
+
 def canonicalize_events(
     events: Sequence[TaskEvent],
     *,
     seat: int,
-) -> tuple[tuple[TaskEvent, ...], tuple[str, ...]]:
-    """Validate seat isolation, deduplicate in-batch event_ids, and sort canonically.
+    known: Mapping[str, str] | None = None,
+) -> tuple[tuple[TaskEvent, ...], tuple[str, ...], tuple[str, ...]]:
+    """Return ``(events, exact_duplicate_ids, conflicting_ids)``, independent of input order.
 
-    Canonical ordering guarantees that out-of-order submission of events in the same tick
-    or lag window produces bit-for-bit identical evaluation contexts, moment IDs, and
-    decisions without jitter.
+    Exact repeats collapse to one event. An id carrying differing content, within the batch or
+    against ``known`` (id -> content digest of earlier steps), identifies nothing: every copy in
+    the batch is dropped and the id reported, rather than letting the first arrival win.
     """
-    seen: set[str] = set()
-    unique: list[TaskEvent] = []
-    batch_dups: list[str] = []
+    by_id: dict[str, dict[str, TaskEvent]] = {}
+    duplicates: list[str] = []
     for ev in events:
         require(isinstance(ev, TaskEvent), "expected TaskEvent")
         require(ev.seat == seat, "cross-seat event rejected")
-        if ev.event_id in seen:
-            batch_dups.append(ev.event_id)
-            continue
-        seen.add(ev.event_id)
-        unique.append(ev)
+        variants = by_id.setdefault(ev.event_id, {})
+        digest = event_content_digest(ev)
+        if digest in variants:
+            duplicates.append(ev.event_id)
+        variants[digest] = ev
+    unique: list[TaskEvent] = []
+    conflicts: list[str] = []
+    for event_id, variants in by_id.items():
+        digest = next(iter(variants))
+        if len(variants) > 1 or (known or {}).get(event_id, digest) != digest:
+            conflicts.append(event_id)
+        else:
+            unique.append(variants[digest])
     unique.sort(key=lambda e: (
         e.tick,
         e.kind.value,
@@ -198,7 +254,12 @@ def canonicalize_events(
         e.subject_units,
         e.event_id,
     ))
-    return tuple(unique), tuple(batch_dups)
+    dropped = set(conflicts)
+    return (
+        tuple(unique),
+        tuple(sorted(d for d in duplicates if d not in dropped)),
+        tuple(sorted(conflicts)),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,6 +287,7 @@ class TaskStepReport:
     machine_result: StepResult
     clock_rollback: bool
     new_match_reset: bool
+    conflicting_event_ids: tuple[str, ...] = ()
 
 
 class _GuardedControllerEvaluator:
@@ -245,8 +307,21 @@ class _GuardedControllerEvaluator:
         self._allow_trained_weights = allow_trained_weights
         self.results: list[ScorerDecisionResult] = []
         self.by_task_id: dict[str, ScorerDecisionResult] = {}
+        self._windows: list[tuple[int, str, str]] = []
+
+    def deciding_moment(self, tr: TransitionRecord) -> str | None:
+        """The moment whose decision T0 was applying when it wrote ``tr``, if any.
+
+        T0 applies each decision before evaluating the next task and evaluates last in a step, so
+        a transition belongs to the latest evaluation that started before it.
+        """
+        for start_seq, task_id, moment_id in reversed(self._windows):
+            if tr.seq > start_seq:
+                return moment_id if tr.task_id == task_id else None
+        return None
 
     def evaluate(self, ctx: EvaluationContext) -> EvaluationDecision:
+        start_seq = self._controller._last_transition_seq()
         res = self._controller._evaluate_task_context(
             ctx,
             self._frame,
@@ -255,6 +330,7 @@ class _GuardedControllerEvaluator:
         )
         self.results.append(res)
         self.by_task_id[ctx.task.task_id] = res
+        self._windows.append((start_seq, ctx.task.task_id, res.moment.moment_id))
         return res.evaluation_decision
 
 
@@ -301,7 +377,9 @@ class SeatTaskDecisionController:
         self._last_moment_by_task: dict[str, str] = {}
         self._proposal_to_moment: dict[str, str] = {}
         self._lease_to_task: dict[int, str] = {}
-        self._lease_to_moment: dict[int, str] = {}
+        self._progress_by_task: dict[str, TaskProgressTracker] = {}
+        self._event_identities: dict[str, str] = {}
+        self._receipt_identities: dict[str, str] = {}
         self._last_frame: ObservedHostFrame | None = None
 
     @property
@@ -366,13 +444,20 @@ class SeatTaskDecisionController:
         self._obs_adapter.reset_for_new_match(new_match_id)
         self._event_extractor.reset()
         self._machine.reset_for_new_match(new_match_id, reason=reason)
-        self._squad_by_task.clear()
-        self._squad_specs.clear()
-        self._last_moment_by_task.clear()
-        self._proposal_to_moment.clear()
-        self._lease_to_task.clear()
-        self._lease_to_moment.clear()
+        self._clear_match_scope()
         self._last_frame = None
+
+    def _clear_match_scope(self) -> None:
+        for scoped in (
+            self._squad_by_task, self._squad_specs, self._last_moment_by_task,
+            self._proposal_to_moment, self._lease_to_task, self._progress_by_task,
+            self._event_identities, self._receipt_identities,
+        ):
+            scoped.clear()
+
+    def _last_transition_seq(self) -> int:
+        transitions = self._machine.transitions()
+        return transitions[-1].seq if transitions else 0
 
     def recover_clock(self, tick: int, *, time_ms: int | None = None) -> None:
         self._obs_adapter.recover_clock(tick, time_ms=time_ms)
@@ -446,6 +531,7 @@ class SeatTaskDecisionController:
         task = ctx.task
         squad_id = self.squad_id_for_task(task.task_id)
         squad = self._build_squad_identity(squad_id, task.lease_kind, task.unit_ids, frame)
+        progress = self._progress_by_task.get(task.task_id)
         self._decision_seq += 1
         moment = self._menu.build_moment(
             observation=ctx.observation,
@@ -469,6 +555,7 @@ class SeatTaskDecisionController:
             ),
             owner_lookup=self._machine.owner_of,
             evidence_source=self._evidence_source,
+            progress=progress,
         )
         active_scorer = override_scorer if override_scorer is not None else self.scorer_for_squad(squad_id)
         sug_id = self._ledger.next_id("sug", self.seat)
@@ -477,6 +564,8 @@ class SeatTaskDecisionController:
             active_scorer,
             suggestion_record_id=sug_id,
             allow_trained_weights=allow_trained_weights,
+            max_commitment_ticks=self._machine.config.max_commitment_ticks,
+            observed_progress=progress.metric if progress is not None and progress.metric > 0.0 else None,
         )
         self._ledger.add_moment(moment)
         self._ledger.add_suggestion(res.suggestion_record)
@@ -537,6 +626,7 @@ class SeatTaskDecisionController:
             active_scorer,
             suggestion_record_id=sug_id,
             allow_trained_weights=self._allow_trained_weights,
+            max_commitment_ticks=self._machine.config.max_commitment_ticks,
         )
         self._ledger.add_moment(moment)
         self._ledger.add_suggestion(sres.suggestion_record)
@@ -544,7 +634,7 @@ class SeatTaskDecisionController:
         requests: list[ActionRequestRecord] = []
         transitions: list[StateTransitionEvidence] = []
         chosen = sres.selected_candidate
-        pre_tr_seq = self._machine.transitions()[-1].seq if self._machine.transitions() else 0
+        pre_tr_seq = self._last_transition_seq()
 
         if chosen.decision_kind == DecisionKind.YIELD_TO_BASE or chosen.plan is None:
             outcome = self._machine.propose_task(
@@ -599,7 +689,6 @@ class SeatTaskDecisionController:
                 self._squad_specs[squad_id] = (lease_kind.value, uids)
                 self._last_moment_by_task[tid] = moment.moment_id
                 self._lease_to_task[outcome.lease.lease_id] = tid
-                self._lease_to_moment[outcome.lease.lease_id] = moment.moment_id
                 if outcome.order_proposal is not None:
                     prop = outcome.order_proposal
                     self._proposal_to_moment[prop.proposal_id] = moment.moment_id
@@ -682,14 +771,32 @@ class SeatTaskDecisionController:
         execution_stage: str = "submitted_to_offline_surrogate",
     ) -> tuple[ActionRequestRecord, ...]:
         """Explicitly record Layer 2 proposals actually dispatched to an external host adapter."""
-        updated: list[ActionRequestRecord] = []
-        for pid in proposal_ids:
-            rec = self._ledger.mark_proposal_submitted(
-                pid, submitted_to_host=True, execution_stage=execution_stage
+        return tuple(
+            self._ledger.mark_request_submitted(req.record_id, execution_stage=execution_stage)
+            for pid in proposal_ids
+            for req in self._requests(proposal_id=pid)
+        )
+
+    def mark_directives_submitted(
+        self,
+        directives: Sequence[LeaseDirective],
+        *,
+        execution_stage: str = "submitted_to_offline_surrogate",
+    ) -> tuple[ActionRequestRecord, ...]:
+        """Record that decision-made lease withdrawals were really handed to the host adapter."""
+        return tuple(
+            self._ledger.mark_request_submitted(req.record_id, execution_stage=execution_stage)
+            for d in directives
+            if d.directive_kind == "revoke" and d.match_id == self.match_id and d.seat == self.seat
+            for req in self._requests(
+                lease_id=d.lease_id, lease_grant_seq=d.grant_seq, request_kinds=DIRECTIVE_REQUEST_KINDS,
             )
-            if rec is not None:
-                updated.append(rec)
-        return tuple(updated)
+        )
+
+    def _requests(self, **identity: Any) -> tuple[ActionRequestRecord, ...]:
+        return self._ledger.find_requests(
+            match_id=self.match_id, match_generation=self.match_generation, **identity
+        )
 
     def record_unexecuted_proposals(
         self,
@@ -708,9 +815,11 @@ class SeatTaskDecisionController:
             "unexecuted proposal provenance must be NOT_SUBMITTED_TO_HOST or SHADOW_UNEXECUTED",
         )
         out: list[AcceptanceRecord] = []
-        req_by_pid = {r.proposal_id: r for r in self._ledger.action_requests if r.proposal_id}
         for pid in proposal_ids:
-            req = req_by_pid.get(pid)
+            found = self._requests(proposal_id=pid)
+            req = found[0] if len(found) == 1 else None
+            require(req is None or not req.submitted_to_host,
+                    f"proposal {pid!r} was already submitted to the host")
             rec = AcceptanceRecord(
                 record_id=self._ledger.next_id("acc", self.seat),
                 moment_id=req.moment_id if req is not None else self._proposal_to_moment.get(pid),
@@ -730,10 +839,234 @@ class SeatTaskDecisionController:
                 provenance=provenance,
                 can_prove_real_live_execution=False,
                 reason=reason,
+                authority_verdict=AuthorityVerdict.NOT_SUBMITTED,
+                request_record_id=req.record_id if req is not None else None,
+                proposal_id=pid,
+                action_id=req.action_id if req is not None else None,
             )
             self._ledger.add_acceptance(rec)
             out.append(rec)
         return tuple(out)
+
+    def _remember_identities(self, store: dict[str, str], seen: Mapping[str, str], limit: int) -> None:
+        for key, digest in seen.items():
+            store[key] = digest if store.get(key, digest) == digest else CONFLICTED
+        while len(store) > limit:
+            del store[next(iter(store))]
+
+    def _screen_receipts(
+        self,
+        receipts: Sequence[HostReceipt],
+        provenance: AcceptanceProvenance,
+    ) -> tuple[tuple[HostReceipt, ...], dict[int, tuple[AuthorityVerdict, str]]]:
+        """Withhold from T0 what cannot identify one host outcome; T0 judges all the rest.
+
+        Returns the receipts to forward, in arrival order, and the ruling for each withheld index.
+        """
+        ruled: dict[int, tuple[AuthorityVerdict, str]] = {}
+        if provenance not in RECEIPT_PROVENANCES:
+            reason = f"unproven_provenance:{provenance.value}"
+            return (), {i: (AuthorityVerdict.UNPROVEN, reason) for i in range(len(receipts))}
+
+        # Receipt ids and leases are scoped to a match, so a stale-match receipt is only T0's to
+        # reject and must not poison the current match's ids.
+        current = {i: rc for i, rc in enumerate(receipts) if rc.match_id == self._current_match_id()}
+        digests = {i: receipt_content_digest(rc) for i, rc in current.items()}
+        variants: dict[str, set[str]] = {}
+        outcomes: dict[tuple[int, int, int, int], set[ReceiptStatus]] = {}
+        for i, rc in current.items():
+            variants.setdefault(rc.receipt_id, set()).add(digests[i])
+            if rc.status.value in COMMAND_STATUSES and rc.command_seq > 0 and rc.unit_id is not None:
+                key = (rc.lease_id, rc.lease_grant_seq, rc.command_seq, rc.unit_id)
+                outcomes.setdefault(key, set()).add(rc.status)
+
+        forwarded_ids: set[str] = set()
+        for i, rc in enumerate(receipts):
+            if i not in current:
+                if rc.receipt_id in variants or rc.receipt_id in forwarded_ids:
+                    ruled[i] = (AuthorityVerdict.REJECTED, "stale_match_receipt")
+                    continue
+            elif (
+                len(variants[rc.receipt_id]) > 1
+                or self._receipt_identities.get(rc.receipt_id, digests[i]) != digests[i]
+            ):
+                ruled[i] = (AuthorityVerdict.CONFLICTING, "receipt_id_reused_with_different_content")
+                continue
+            elif len(outcomes.get(
+                (rc.lease_id, rc.lease_grant_seq, rc.command_seq, rc.unit_id), ()  # type: ignore[arg-type]
+            )) > 1:
+                ruled[i] = (AuthorityVerdict.CONFLICTING, "contradictory_command_outcomes")
+                continue
+            elif rc.receipt_id in forwarded_ids:
+                ruled[i] = (AuthorityVerdict.DUPLICATE_IGNORED, "duplicate_receipt_id")
+                continue
+            forwarded_ids.add(rc.receipt_id)
+
+        for receipt_id, seen in variants.items():
+            self._remember_identities(
+                self._receipt_identities,
+                {receipt_id: next(iter(seen)) if len(seen) == 1 else CONFLICTED},
+                self._machine.config.max_seen_receipt_ids,
+            )
+        return tuple(rc for i, rc in enumerate(receipts) if i not in ruled), ruled
+
+    def _current_match_id(self) -> str:
+        """The match being stepped: the adapter sees a new match before the machine does."""
+        return self._obs_adapter.tracker.match_id
+
+    def _bind_receipt(self, rc: HostReceipt) -> tuple[ActionRequestRecord | None, str]:
+        """Find the one earlier request a T0-admitted receipt answers, or say why there is none."""
+        is_command = rc.status.value in COMMAND_STATUSES
+        found = self._requests(
+            lease_id=rc.lease_id,
+            lease_grant_seq=rc.lease_grant_seq,
+            command_seq=rc.command_seq if is_command else None,
+            request_kinds=("order_proposal",) if is_command else DIRECTIVE_REQUEST_KINDS,
+        )
+        if not is_command:
+            # The host may close a lease on its own; that answers no directive of ours.
+            earlier = [r for r in found if r.tick <= rc.tick]
+            return (earlier[0] if len(earlier) == 1 else None), ""
+        if len(found) != 1:
+            return None, "no_unique_matching_request"
+        req = found[0]
+        verbs = {o.unit_id: o.verb for o in req.orders}
+        if rc.tick < req.tick:
+            return None, "receipt_before_request"
+        if rc.action_id is not None and rc.action_id != req.action_id:
+            return None, "action_mismatch"
+        if rc.unit_id is not None and rc.unit_id not in verbs:
+            return None, "unit_mismatch"
+        if rc.order_verb and rc.order_verb not in (
+            (verbs[rc.unit_id],) if rc.unit_id is not None else tuple(verbs.values())
+        ):
+            return None, "order_verb_mismatch"
+        if req.moment_id is None:
+            return None, "request_has_no_moment"
+        if self._ledger.has_unsubmitted_record(req):
+            return None, "request_recorded_as_not_submitted"
+        return req, ""
+
+    def _record_receipts(
+        self,
+        receipts: Sequence[HostReceipt],
+        ruled: Mapping[int, tuple[AuthorityVerdict, str]],
+        mres: StepResult,
+        provenance: AcceptanceProvenance,
+    ) -> tuple[AcceptanceRecord, ...]:
+        """Layer 3: log each raw claim with T0's verdict. Runs after T0, before new requests."""
+        rejected = dict(mres.rejected_receipts)
+        ignored = set(mres.ignored_duplicate_receipt_ids)
+        out: list[AcceptanceRecord] = []
+        for i, rc in enumerate(receipts):
+            verdict, why = ruled.get(i, (AuthorityVerdict.VERIFIED, ""))
+            if verdict == AuthorityVerdict.VERIFIED and rc.receipt_id in rejected:
+                verdict, why = AuthorityVerdict.REJECTED, rejected[rc.receipt_id]
+            elif verdict == AuthorityVerdict.VERIFIED and rc.receipt_id in ignored:
+                verdict, why = AuthorityVerdict.DUPLICATE_IGNORED, "duplicate_receipt_id"
+
+            status, req = "not_authoritative", None
+            if verdict == AuthorityVerdict.VERIFIED:
+                if rc.status.value in COMMAND_STATUSES and rc.command_seq == 0:
+                    status = "fallback_reply"
+                else:
+                    req, why = self._bind_receipt(rc)
+                    if why:
+                        verdict = AuthorityVerdict.UNPROVEN
+                    else:
+                        status = rc.status.value
+            is_command = req is not None and req.request_kind == "order_proposal"
+            lease = self._machine.get_lease(rc.lease_id) if rc.match_id == self.match_id else None
+            tid = lease.task_id if lease is not None and lease.grant_seq == rc.lease_grant_seq else None
+            acc = AcceptanceRecord(
+                record_id=self._ledger.next_id("acc", self.seat),
+                moment_id=req.moment_id if req is not None else None,
+                match_id=self.match_id,
+                match_generation=self.match_generation,
+                seat=rc.seat,
+                task_id=tid,
+                squad_id=self.squad_id_for_task(tid),
+                tick=rc.tick,
+                receipt_id=rc.receipt_id,
+                lease_id=rc.lease_id,
+                lease_grant_seq=rc.lease_grant_seq,
+                command_seq=rc.command_seq,
+                unit_id=rc.unit_id,
+                order_verb=rc.order_verb,
+                status=status,
+                provenance=provenance,
+                can_prove_real_live_execution=(
+                    status == "accepted" and provenance == AcceptanceProvenance.REAL_HOST_READBACK
+                ),
+                reason=rc.reason,
+                host_status=rc.status.value,
+                authority_verdict=verdict,
+                authority_reason=why,
+                recorded_tick=mres.tick,
+                host_match_id=rc.match_id,
+                host_action_id=rc.action_id,
+                request_record_id=req.record_id if req is not None else None,
+                proposal_id=req.proposal_id if is_command else None,
+                action_id=req.action_id if is_command else None,
+            )
+            self._ledger.add_acceptance(acc)
+            out.append(acc)
+        return tuple(out)
+
+    def _record_step_transition(
+        self,
+        tr: TransitionRecord,
+        evaluator: _GuardedControllerEvaluator | None,
+    ) -> StateTransitionEvidence:
+        """Layer 4: mirror one T0 transition, attributed only to the decision or command it proves."""
+        attribution, mid, req = "unattributed", None, None
+        if tr.kind == TransitionKind.EXECUTE and tr.lease_id is not None:
+            lease = self._machine.get_lease(tr.lease_id)
+            prefix, _, seq = tr.reason.partition("=")
+            if lease is not None and prefix == "confirmed_seq" and seq.isdigit():
+                found = self._requests(
+                    lease_id=tr.lease_id, lease_grant_seq=lease.grant_seq, command_seq=int(seq),
+                )
+                if len(found) == 1 and found[0].moment_id is not None:
+                    attribution, req = "confirmed_command", found[0]
+                    mid = req.moment_id
+        elif evaluator is not None:
+            mid = evaluator.deciding_moment(tr)
+            attribution = "decision" if mid is not None else "unattributed"
+        rec = StateTransitionEvidence(
+            record_id=self._ledger.next_id("trn", self.seat),
+            moment_id=mid,
+            match_id=tr.match_id,
+            match_generation=self.match_generation,
+            seat=tr.seat,
+            task_id=tr.task_id,
+            squad_id=self.squad_id_for_task(tr.task_id),
+            lease_id=tr.lease_id,
+            tick=tr.tick,
+            transition_seq=tr.seq,
+            transition_kind=tr.kind.value,
+            from_state=tr.from_state,
+            to_state=tr.to_state,
+            reason=tr.reason,
+            event_ids=tr.event_ids,
+            attribution=attribution,
+            proposal_id=req.proposal_id if req is not None else None,
+            command_seq=req.command_seq if req is not None else None,
+        )
+        self._ledger.add_transition(rec)
+        return rec
+
+    def _observe_progress(self, frame: ObservedHostFrame) -> None:
+        tasks = self._machine.tasks()
+        self._progress_by_task = {
+            tid: tracker for tid, tracker in self._progress_by_task.items()
+            if tid in tasks and tasks[tid].state not in TERMINAL_TASK_STATES
+        }
+        for tid, task in tasks.items():
+            if task.state not in TERMINAL_TASK_STATES:
+                self._progress_by_task.setdefault(tid, TaskProgressTracker()).observe(
+                    task, frame.observation
+                )
 
     def step(
         self,
@@ -758,6 +1091,10 @@ class SeatTaskDecisionController:
         for rc in receipts:
             require(isinstance(rc, HostReceipt), "expected HostReceipt")
             require(rc.seat == self.seat, "cross-seat receipt rejected")
+        for ev in external_events:
+            require(isinstance(ev, TaskEvent), "expected TaskEvent")
+            require(ev.seat == self.seat, "cross-seat event rejected")
+        require(isinstance(receipt_provenance, AcceptanceProvenance), "invalid receipt_provenance")
 
         frame = self._obs_adapter.adapt(snapshot)
         self._last_frame = frame
@@ -765,12 +1102,7 @@ class SeatTaskDecisionController:
 
         if frame.new_match_reset:
             self._event_extractor.reset()
-            self._squad_by_task.clear()
-            self._squad_specs.clear()
-            self._last_moment_by_task.clear()
-            self._proposal_to_moment.clear()
-            self._lease_to_task.clear()
-            self._lease_to_moment.clear()
+            self._clear_match_scope()
 
         extracted: tuple[AnnotatedEvent, ...] = ()
         if extract_events and not frame.clock_rollback:
@@ -781,45 +1113,29 @@ class SeatTaskDecisionController:
             )
 
         raw_events = tuple(e.event for e in extracted) + tuple(external_events)
-        canonical_evs, batch_dups = canonicalize_events(raw_events, seat=self.seat)
-
-        # Layer 3: log authentic host receipts before machine step (strictly separated from Layer 1/2)
-        step_acceptances: list[AcceptanceRecord] = []
-        for rc in receipts:
-            tid = self._lease_to_task.get(rc.lease_id)
-            mid = self._lease_to_moment.get(rc.lease_id) or (
-                self._last_moment_by_task.get(tid) if tid is not None else None
-            )
-            acc = AcceptanceRecord(
-                record_id=self._ledger.next_id("acc", self.seat),
-                moment_id=mid,
-                match_id=rc.match_id,
-                match_generation=frame.match_generation,
-                seat=rc.seat,
-                task_id=tid,
-                squad_id=self.squad_id_for_task(tid),
-                tick=rc.tick,
-                receipt_id=rc.receipt_id,
-                lease_id=rc.lease_id,
-                lease_grant_seq=rc.lease_grant_seq,
-                command_seq=rc.command_seq,
-                unit_id=rc.unit_id,
-                order_verb=rc.order_verb,
-                status=rc.status.value,
-                provenance=receipt_provenance,
-                can_prove_real_live_execution=(
-                    receipt_provenance == AcceptanceProvenance.REAL_HOST_READBACK
-                ),
-                reason=rc.reason,
-            )
-            self._ledger.add_acceptance(acc)
-            step_acceptances.append(acc)
+        # Ids are scoped to a match; T0 drops stale-match events, so they must not claim an id here.
+        live_events = tuple(e for e in raw_events if e.match_id == obs.match_id)
+        canonical_evs, batch_dups, conflicts = canonicalize_events(
+            live_events, seat=self.seat, known=self._event_identities
+        )
+        self._remember_identities(
+            self._event_identities,
+            {
+                **{e.event_id: event_content_digest(e) for e in canonical_evs},
+                **{event_id: CONFLICTED for event_id in conflicts},
+            },
+            self._machine.config.max_seen_event_ids,
+        )
+        stale_events = tuple((e.event_id, "stale_match_event") for e in raw_events if e.match_id != obs.match_id)
+        t0_receipts, ruled_receipts = self._screen_receipts(receipts, receipt_provenance)
+        if not frame.clock_rollback and not frame.new_match_reset:
+            self._observe_progress(frame)
 
         # Handle time_ms rollback even if tick did not move backwards (fail-closed!)
         if frame.clock_rollback and not self._machine.clock_fault and (
             self._machine.last_tick is None or obs.tick >= self._machine.last_tick
         ):
-            pre_seq = self._machine.transitions()[-1].seq if self._machine.transitions() else 0
+            pre_seq = self._last_transition_seq()
             mres = self._machine.step(obs, events=(), receipts=(), evaluator=None)
             extra_directives = list(mres.lease_directives)
             extra_yields = list(mres.base_yields)
@@ -844,7 +1160,7 @@ class SeatTaskDecisionController:
                 debounced_event_ids=mres.debounced_event_ids,
                 dropped_events=tuple((e.event_id, "time_ms_rollback") for e in canonical_evs),
                 ignored_duplicate_receipt_ids=mres.ignored_duplicate_receipt_ids,
-                rejected_receipts=tuple((r.receipt_id, "time_ms_rollback") for r in receipts),
+                rejected_receipts=tuple((r.receipt_id, "time_ms_rollback") for r in t0_receipts),
                 evaluated_task_ids=(),
             )
             eval_adapter = None
@@ -858,17 +1174,19 @@ class SeatTaskDecisionController:
             mres = self._machine.step(
                 obs,
                 events=canonical_evs,
-                receipts=receipts,
+                receipts=t0_receipts,
                 evaluator=eval_adapter,
             )
+        if stale_events:
+            mres = replace(mres, dropped_events=mres.dropped_events + stale_events)
+
+        # Layer 3: receipts answer requests of earlier steps, so log them before this step's own
+        step_acceptances = self._record_receipts(receipts, ruled_receipts, mres, receipt_provenance)
 
         # Track newly granted leases (e.g., on RESUME)
         for d in mres.lease_directives:
             if d.directive_kind == "grant":
                 self._lease_to_task[d.lease_id] = d.task_id
-                mid = self._last_moment_by_task.get(d.task_id)
-                if mid is not None:
-                    self._lease_to_moment[d.lease_id] = mid
 
         step_moments = tuple(r.moment for r in eval_adapter.results) if eval_adapter else ()
         step_suggestions = tuple(r.suggestion_record for r in eval_adapter.results) if eval_adapter else ()
@@ -880,7 +1198,6 @@ class SeatTaskDecisionController:
             mid = self._last_moment_by_task.get(prop.task_id)
             if mid is not None:
                 self._proposal_to_moment[prop.proposal_id] = mid
-                self._lease_to_moment[prop.lease_id] = mid
             self._lease_to_task[prop.lease_id] = prop.task_id
             req = ActionRequestRecord(
                 record_id=self._ledger.next_id("req", self.seat),
@@ -942,28 +1259,7 @@ class SeatTaskDecisionController:
                 step_requests.append(req)
 
         # Layer 4: record exact TaskStateMachine transitions
-        step_transitions: list[StateTransitionEvidence] = []
-        for tr in mres.transitions:
-            mid = self._last_moment_by_task.get(tr.task_id) if tr.task_id is not None else None
-            ev_rec = StateTransitionEvidence(
-                record_id=self._ledger.next_id("trn", self.seat),
-                moment_id=mid,
-                match_id=tr.match_id,
-                match_generation=frame.match_generation,
-                seat=tr.seat,
-                task_id=tr.task_id,
-                squad_id=self.squad_id_for_task(tr.task_id),
-                lease_id=tr.lease_id,
-                tick=tr.tick,
-                transition_seq=tr.seq,
-                transition_kind=tr.kind.value,
-                from_state=tr.from_state,
-                to_state=tr.to_state,
-                reason=tr.reason,
-                event_ids=tr.event_ids,
-            )
-            self._ledger.add_transition(ev_rec)
-            step_transitions.append(ev_rec)
+        step_transitions = [self._record_step_transition(tr, eval_adapter) for tr in mres.transitions]
 
         return TaskStepReport(
             frame=frame,
@@ -978,6 +1274,7 @@ class SeatTaskDecisionController:
             machine_result=mres,
             clock_rollback=frame.clock_rollback or mres.clock_rollback,
             new_match_reset=frame.new_match_reset or mres.new_match_reset,
+            conflicting_event_ids=conflicts,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -997,7 +1294,10 @@ class SeatTaskDecisionController:
             "last_moment_by_task": dict(sorted(self._last_moment_by_task.items())),
             "proposal_to_moment": dict(sorted(self._proposal_to_moment.items())),
             "lease_to_task": {str(k): v for k, v in sorted(self._lease_to_task.items())},
-            "lease_to_moment": {str(k): v for k, v in sorted(self._lease_to_moment.items())},
+            "progress_by_task": {k: v.to_dict() for k, v in sorted(self._progress_by_task.items())},
+            # Lists, not objects: eviction order is part of the state.
+            "event_identities": [[k, v] for k, v in self._event_identities.items()],
+            "receipt_identities": [[k, v] for k, v in self._receipt_identities.items()],
             "last_frame": self._last_frame.to_dict() if self._last_frame is not None else None,
         }
         return {
@@ -1036,7 +1336,9 @@ class SeatTaskDecisionController:
             machine = TaskStateMachine.from_dict(body["machine"])
             obs_adapter = PerXsObservationAdapter.from_dict(body["obs_adapter"])
             extractor = HostEventExtractor.from_dict(body["event_extractor"])
-            ledger = TaskEvidenceLedger.from_dict(body["ledger"])
+            ledger = TaskEvidenceLedger.from_dict(
+                body["ledger"], allow_trained_weights=allow_trained_weights
+            )
             require(
                 machine.match_id == body["match_id"]
                 and machine.seat == body["seat"]
@@ -1052,6 +1354,11 @@ class SeatTaskDecisionController:
             for m in ledger.moments:
                 require(m.seat == machine.seat, "cross-seat moment in controller ledger")
                 require(m.decision_seq <= body["decision_seq"], "ledger moment decision_seq exceeds controller")
+                require(
+                    m.match_generation < machine.match_generation
+                    or (m.match_generation == machine.match_generation and m.match_id == machine.match_id),
+                    "ledger moment match identity mismatch",
+                )
             for stream in (
                 ledger.suggestions, ledger.action_requests, ledger.acceptances,
                 ledger.state_transitions, ledger.observed_effects,
@@ -1108,10 +1415,23 @@ class SeatTaskDecisionController:
                 require(lid in known_leases and known_leases[lid].task_id == tid,
                         f"lease_to_task mismatch for lease {lid}")
 
-            ctrl._lease_to_moment = {int(k): str(v) for k, v in body["lease_to_moment"].items()}
-            for lid, mid in ctrl._lease_to_moment.items():
-                require(lid in known_leases and len(mid) == 64,
-                        f"lease_to_moment mismatch for lease {lid}")
+            for tid, raw in body["progress_by_task"].items():
+                require(tid in known_tasks, "progress_by_task references unknown task")
+                tracker = TaskProgressTracker.from_dict(raw)
+                require(tracker.last_effect_tick is None or (
+                    machine.last_tick is not None and tracker.last_effect_tick <= machine.last_tick
+                ), "progress effect lies in the future")
+                ctrl._progress_by_task[tid] = tracker
+            for name, store, limit in (
+                ("event_identities", ctrl._event_identities, machine.config.max_seen_event_ids),
+                ("receipt_identities", ctrl._receipt_identities, machine.config.max_seen_receipt_ids),
+            ):
+                require(isinstance(body[name], list) and len(body[name]) <= limit, f"invalid {name}")
+                for key, digest in body[name]:
+                    require(isinstance(key, str) and bool(key.strip()) and key not in store
+                            and isinstance(digest, str) and (len(digest) == 64 or digest == CONFLICTED),
+                            f"invalid {name} entry")
+                    store[key] = digest
 
             ctrl._last_frame = (
                 ObservedHostFrame.from_dict(body["last_frame"])
@@ -1125,9 +1445,17 @@ class SeatTaskDecisionController:
                     and ctrl._last_frame.match_generation == machine.match_generation,
                     "last_frame seat/match/generation mismatch",
                 )
-            ledger.verify_layer_separation(allow_trained_weights=allow_trained_weights)
+            if len(ledger.moments) < ledger.max_entries:
+                recorded = {m.moment_id for m in ledger.moments}
+                require(
+                    recorded.issuperset(ctrl._last_moment_by_task.values())
+                    and recorded.issuperset(ctrl._proposal_to_moment.values()),
+                    "controller references a moment missing from the ledger",
+                )
+            # Every restored field must reproduce the saved bytes; nothing is coerced or dropped.
+            require(ctrl.state_digest() == data["sha256"], "controller restore mismatch")
             return ctrl
-        except (KeyError, TypeError) as exc:
+        except (KeyError, TypeError, AttributeError, IndexError, OverflowError) as exc:
             raise ValueError(f"malformed controller snapshot: {exc}") from exc
 
     @classmethod
@@ -1140,9 +1468,8 @@ class SeatTaskDecisionController:
         menu_config: TaskMenuConfig | None = None,
         allow_trained_weights: bool = False,
     ) -> SeatTaskDecisionController:
-        require(isinstance(raw, str), "expected JSON string")
         return cls.from_dict(
-            json.loads(raw),
+            strict_json_loads(raw),
             scorer=scorer,
             squad_scorers=squad_scorers,
             menu_config=menu_config,

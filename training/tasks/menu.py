@@ -12,7 +12,6 @@ from typing import Callable, Sequence
 
 from tools.task_host_adapter import ObservationSource
 from tools.task_model import (
-    ActionStatus,
     DecisionKind,
     EventKind,
     Goal,
@@ -34,6 +33,7 @@ from tools.task_model import (
     UnitOrderSpec,
     canonical_digest,
 )
+from .progress import PROGRESS_UNKNOWN_FIELD, TaskProgressTracker
 from .schema import (
     CANDIDATE_FEATURE_NAMES,
     CANDIDATE_SLOTS,
@@ -234,6 +234,7 @@ class TaskMenuBuilder:
         clock_fault: bool = False,
         owner_lookup: Callable[[int], UnitLease | None] | None = None,
         evidence_source: str = "offline_stdlib_unit",
+        progress: TaskProgressTracker | None = None,
     ) -> TaskDecisionMoment:
         """Build a canonical, seat-visible-only TaskDecisionMoment with legal mask & features."""
         require(observation.match_id == squad.match_id and observation.seat == squad.seat,
@@ -413,7 +414,11 @@ class TaskMenuBuilder:
             is_paused=is_paused,
             within_commitment=within_commitment,
             cause_cleared=cause_cleared,
+            progress=progress,
         )
+        moment_unknowns = set(unknown_fields)
+        if is_executing and progress is not None and not progress.measurable:
+            moment_unknowns.add(PROGRESS_UNKNOWN_FIELD)
 
         # Build canonical 13-slot candidate menu
         candidates = self._build_candidates(
@@ -459,7 +464,7 @@ class TaskMenuBuilder:
             active_squad_hazards=squad_hazards,
             observation_digest=observation.digest(),
             observation_source=observation_source.value,
-            unknown_fields=tuple(unknown_fields),
+            unknown_fields=tuple(moment_unknowns),
             observation_features=obs_features,
             candidates=candidates,
             legal_mask=legal_mask,
@@ -493,6 +498,7 @@ class TaskMenuBuilder:
         is_paused: bool,
         within_commitment: bool,
         cause_cleared: bool,
+        progress: TaskProgressTracker | None,
     ) -> tuple[float, ...]:
         n = len(squad_units)
         if n > 0:
@@ -540,11 +546,17 @@ class TaskMenuBuilder:
         )
         lease_rem = max(0, lease.expires_tick - observation.tick) if lease is not None else 0
         commit_rem = max(0, task.commitment_until_tick - observation.tick) if task is not None else 0
-        since_prog = (
-            max(0, observation.tick - task.progress.last_progress_tick)
-            if task is not None
-            else 0
-        )
+        # Prefer the tick of the last effect this seat saw over the tick T0 was told about it.
+        last_effect = progress.last_effect_tick if progress is not None else None
+        since_prog = 0
+        stalled = False
+        if task is not None:
+            since_prog = max(0, observation.tick - (
+                last_effect if last_effect is not None else task.progress.last_progress_tick
+            ))
+            stalled = task.progress.stalled and (
+                last_effect is None or since_prog >= task.progress.stall_limit_ticks
+            )
         pop_ratio = clamp01(observation.pop / max(1, observation.pop_limit))
 
         recent_continue = sum(1 for h in history if h.kind == TransitionKind.CONTINUE)
@@ -584,7 +596,7 @@ class TaskMenuBuilder:
             norm_pos(lease_rem, 40.0),
             norm_pos(task.progress.metric, 40.0) if task is not None else 0.0,
             norm_pos(since_prog, 24.0),
-            1.0 if (task is not None and task.progress.stalled) else 0.0,
+            1.0 if stalled else 0.0,
             norm_pos(task.resume_count, 4.0) if task is not None else 0.0,
             norm_pos(task.adjust_count, 6.0) if task is not None else 0.0,
             1.0 if cause_cleared else 0.0,
