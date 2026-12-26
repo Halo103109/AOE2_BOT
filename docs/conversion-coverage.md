@@ -199,6 +199,8 @@ py -3.11 -B -E -m tools.conversion_release notes --build 188329
 3. 在登记表中补官方页面、日期和改动，再运行 `notes` 核对。未登记的版本会在 `missing_inputs` 中列出 `official_notes`。
 4. 审阅差异后，再建立该版本的锁定清单。
 
+`local` 只拒绝未知操作码，不核对已知操作码的新属性。导入新 Build 前，另行运行[操作码与属性审查](effect-pairs.md)。
+
 读取时先做[严格检查](sim-data.md#dat-严格读入)。DAT 版本未登记、文件不完整、出现未知操作码或单位线有误时，不会建立目录。未锁定的版本在 `source` 中多两份文件：`unitlines.json` 保存单位线原表，`intake.json` 是绑定回执。188329 的目录内容不变。
 
 已写入的目录不会被覆盖，读取时核对 Build 和每个文件的摘要。用旧版程序生成过未锁定版本 `source` 的电脑，重新导入时需要用 `--root` 另选目录。旧普查仍可读取，缺少的字段按未核对处理。
