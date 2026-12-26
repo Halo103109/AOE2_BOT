@@ -21,9 +21,11 @@ class Inputs:
         self.producer = producer
         self.stamps = {}
 
-    def pin(self, path):
+    def pin(self, path, *, single=False):
         path = Path(path).absolute()
-        stamp = safeio.stamp(safeio.info(path))
+        info = safeio.info(path)
+        require(not single or info.st_nlink == 1, f'linked migration control: {path}')
+        stamp = safeio.stamp(info)
         require(not stamp[0] and stamp == self.stamps.get(path, stamp), f'initialization input changed: {path}')
         self.stamps[path] = stamp
         return path

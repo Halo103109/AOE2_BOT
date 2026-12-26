@@ -51,6 +51,19 @@ python3 -B -m tests.open_migration_clock "$OLD_SOURCE" "$NEW_SOURCE"
 
 只有 v2 表摘要匹配时，并行诊断和正式研究才会固定本根的 `training/rl-loop/open-migration.json.gz`。校验归档封印、注册合同、版本、生产者、研究 ID 和正式登记内的来源副本。初始化至 claim、历史调查和每个分片边界都保护文件身份，正式控制清单还复核字节摘要。标记缺失时权威端拒绝使用交接副本替代它。单独的正式交接沿用原流程，远端任务包仍仅携带协议和顺序文件，登记通过摘要绑定。旧表和独立 QA 计划不要求标记。
 
+### #198 串行和并行共用的注册检查
+
+在 #197 的 `5a26353eb2b5b5ffd3036bc24b53053149eba974` 上，删除临时夹具的根标记后，并行 `Part.claim()` 拒绝，串行 `_writer` 仍可进入。修复后，v2 冻结、播放许可、采集和重放都要求根标记。正式登记存在时，还必须逐项对应同一份迁移记录。串行命令和并行协调器持有同一研究锁，在取得锁和发布前复核文件身份。运行中即使原样替换文件也须停止。恢复时重新验证，不能用登记副本补建根标记。
+
+只有正式训练交接的 `loop_open_transfer check` 与 `loop_open_study fit` 可以在没有根标记的恢复目录验证登记副本。二者都要复核交接索引、研究、登记摘要和证据判定。拟合内部对既有协议的复核仍可执行，播放许可始终要求根标记。
+
+快速复验可在修复提交的仓库根目录运行下列命令。夹具使用临时目录、公开表和手写记录，替代引擎、训练判定和模型更新。测试实际执行文件校验、锁、登记和交接门禁，不启动对局或训练。
+
+```bash
+HOME="$(mktemp -d)" PYTHONPATH=tests python3 -B -m unittest -v \
+  tests.test_open_migration_parallel.MigratedTests -k serial -k transferred -k cell_writers
+```
+
 ### 轻量复核
 
 在联合提交的仓库根目录使用已有 Python。临时 HOME 隔离本机签名。下列命令不启动对局或训练。

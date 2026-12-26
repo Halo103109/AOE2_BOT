@@ -461,6 +461,7 @@ class Part:
         for rel in COPIES:
             inputs.pin(self.home/rel)
         if self.marker is not None:
+            self.check_migration()
             self._check_migration(wanted)
         frozen_override = None
         if engine is not None:
@@ -482,6 +483,8 @@ class Part:
             self.frozen = self.run.study.frozen
         else:
             self.frozen = inputs.archive(self.home/'protocol.json.gz')
+        if self.marker is not None and self.run is not None:
+            self.run._migration_inputs = inputs
         self.order = inputs.archive(self.home/'pilot/order.json.gz')
         self._index_jobs()
         require(source.digest(self.frozen['plan']) == source.digest(wanted)
@@ -683,8 +686,13 @@ class Part:
                 reads = self._inputs.cell_reads({self.marker, self.home/'pilot/order.json.gz'})
         with self._inputs.sheets(), reads:
             self._claim()
+        self.check_migration()
+
+    def check_migration(self):
         if self.marker is not None:
-            self._inputs.pin(self.marker)
+            self._inputs.pin(self.marker, single=True)
+            if self.history is not None:
+                self._inputs.pin(self.home/'open'/self.source.gate.REGISTRATION, single=True)
 
     def _claim(self):
         require(not self._read_only, 'a read-only part may not be claimed for writing')

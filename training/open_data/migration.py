@@ -1,9 +1,13 @@
 """An independent successor to open-study-v1. No rewriting or importing old evidence."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from functools import lru_cache
+import os
 from pathlib import Path
+import subprocess
 
+from training import loop
 from training.loop import archive, pool, study
 from training.loop.protocol import digest, require
 from training.referee_data import schema
@@ -16,6 +20,7 @@ TARGET_ID = 'e81233f14b6292d1887998aa681860e36ff672c3a96e702b760610649afc5302'
 LEGACY = '52e5426e4158b34be2e2a225127cae9f64ab4703'
 COORDINATOR = 'f51992775d0042ebd5c5d0f71275d8ca5f641bc3'
 MARKER = 'open-migration.json.gz'
+REGISTRATION = 'registration.json.gz'
 # digest of the published preflight with status=registered. Workers check it
 # without enumerating both complete reference schedules on every process start.
 CONTRACT = 'e5a7851ee3e8c997a13cb10d48dd242596761f90e05b71dbbfb35ac7cf187c25'
@@ -92,8 +97,64 @@ def check_record(record, plan, study_id, engine):
             'other migration, producer or study')
 
 
-def guard(run, *, freeze=True):
-    """Before any freeze (including the formal selection), and on resuming migrated work."""
+@lru_cache(maxsize=1)
+def producer_revision():
+    root = Path(__file__).resolve().parents[2]
+    return subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True,
+                                   env={k: v for k, v in os.environ.items() if not k.startswith('GIT_')}).strip()
+
+
+def pin(base):
+    """Bind serial preparation to the same descriptor-checked inputs used by Part."""
+    from training.open_parallel.initialization import Inputs
+    inputs = Inputs(loop)
+    try:
+        inputs.pin(Path(base)/MARKER, single=True)
+    except FileNotFoundError as exc:
+        raise ValueError('register a new data root with tools.loop_open_migrate') from exc
+    return inputs
+
+
+def recheck(run):
+    """Only the two migration controls are immutable across all writes of this run."""
+    inputs = getattr(run, '_migration_inputs', None)
+    if inputs is not None:
+        inputs.pin(run.base/MARKER, single=True)
+        registration = run.home/'open'/REGISTRATION
+        if registration.absolute() in inputs.stamps:
+            inputs.pin(registration, single=True)
+
+
+@contextmanager
+def writes(run):
+    """Fence the pinned producer's two write bindings during a serial v2 command.
+
+    A game can take hours between permission and publication. Experiment imports
+    write by value, whereas collection and dataset assembly use archive.write.
+    """
+    from training.loop import experiment
+    from training.open_parallel import initialization
+
+    def checked(write):
+        def publish(path, value):
+            if Path(path).is_relative_to(run.base):
+                recheck(run)
+            return write(path, value)
+        return publish
+
+    with initialization._LOCK:
+        recheck(run)
+        previous = archive.write, experiment.write
+        try:
+            archive.write, experiment.write = map(checked, previous)
+            yield
+            recheck(run)
+        finally:
+            archive.write, experiment.write = previous
+
+
+def guard(run, *, freeze=True, handoff=None):
+    """Authority is the default, including play and re-freeze. Handoffs bind a checked registration digest."""
     path = Path(run.base)/MARKER
     plan = run.study.config
     if plan.get('engine') != schema.PIN_V4 and (not freeze or not path.exists()):
@@ -105,15 +166,29 @@ def guard(run, *, freeze=True):
     if not member:
         require(not path.exists(), 'dedicated open-study-v2 root')
         return
-    # A formal handoff carries the registration, never the original coordinator root.
-    registration = run.home/'open/registration.json.gz'
-    if not path.exists() and plan['name'] == sheet['formal']['name'] and registration.is_file():
-        record = archive.read(registration)['migration']
+    formal = plan['name'] == sheet['formal']['name']
+    registration = run.home/'open'/REGISTRATION
+    if handoff is not None:
+        require(formal and not os.path.lexists(path), 'expected a transferred formal study')
+        record = archive.read(registration, handoff)['migration']
     else:
-        require(path.is_file() and not path.is_symlink(), 'register a new data root with tools.loop_open_migrate')
-        record = archive.read(path)
+        inputs = getattr(run, '_migration_inputs', None)
+        if inputs is None:
+            run._migration_inputs = inputs = pin(run.base)
+        marker = inputs.pin(path, single=True)
+        # The first freeze creates the registration. Once present, its provenance
+        # must match the root even if the selection or admission is cached.
+        registered = formal and (os.path.lexists(registration) or registration.absolute() in inputs.stamps)
+        if registered:
+            inputs.pin(registration, single=True)
+        record = inputs.archive(marker)
+        require(record['producer']['revision'] == producer_revision(), 'other migration producer revision')
+        if registered:
+            require(digest(inputs.archive(registration)['migration']) == digest(record),
+                    'migration marker differs from registration')
     check_record(record, plan, run.study.id, run.study.engine)
     if not freeze:
+        recheck(run)
         return record
     # A foreign reservation must not displace the referee schedule, even with an equal split.
     groups = allocation(sheet)
@@ -121,4 +196,5 @@ def guard(run, *, freeze=True):
     allowed = seeds(groups)
     require(all(int(p.name.split('.')[0]) in allowed for p in (run.base/'openings').glob('*.json.gz')),
             'foreign reservation in migrated root')
+    recheck(run)
     return record

@@ -125,7 +125,7 @@ class Isolation(unittest.TestCase):
         self.assertFalse(self.new.exists())
         record = dict(migration.preflight(), status='registered', previous=dict(studies={'unit': {}}),
                       studies={digest(CELL): run.study.id, digest(FORMAL): digest('formal')},
-                      producer=dict(revision=migration.COORDINATOR, sources=pair.transfer.sources()))
+                      producer=dict(revision=migration.producer_revision(), sources=pair.transfer.sources()))
         archive.write(base/migration.MARKER, record)
         gate.permit(run, 'freeze')
         gate.permit(run, 'play')

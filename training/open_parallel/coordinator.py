@@ -256,7 +256,8 @@ class Coordinator:
         """Work until the scope is settled, a limit is reached or a worker is lost. Returns plain facts."""
         self.part.claim()
         self._alone()
-        self.desk.open(f'{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}-{os.getpid()}', self.part.binding())
+        self.desk.open(f'{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}-{os.getpid()}', self.part.binding(),
+                       recheck=self.part.check_migration)
         before = {s: signal.signal(s, self._signal) for s in (signal.SIGINT, signal.SIGTERM)}
         begun = time.monotonic()
         ru_start = resource.getrusage(resource.RUSAGE_SELF)
@@ -769,6 +770,7 @@ class Coordinator:
     def _unmoved(self):
         """Rule 8. Nothing is judged, started or published on files that changed after their check."""
         lost = self.evidence.lost()
+        self.part.check_migration()
         require(not lost, 'files changed after they were checked: '+', '.join(f'game {i} of {name}' for name, i in lost))
 
     def _todo(self):
@@ -1449,6 +1451,7 @@ class Coordinator:
 
     def _link(self, staged, final):
         """Give the finished file its place, as the archive does: whole, and only if nothing is there."""
+        self.part.check_migration()
         final.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.link(staged, final)

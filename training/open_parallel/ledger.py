@@ -112,11 +112,13 @@ class Desk:
         self.folder = Path(base).parent/ROOT/self.home.name
         self.held = self.log = None
 
-    def open(self, run, binding):
+    def open(self, run, binding, *, recheck=None):
         self.held = guard.lock(self.folder/'coordinator.lock')
         if self.held is None:
             raise ValueError(f'another coordinator works on {self.home.name}')
         try:
+            if recheck is not None:
+                recheck()
             return self._open(run, binding)
         except BaseException:
             self.close()

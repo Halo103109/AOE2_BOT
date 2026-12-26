@@ -933,7 +933,7 @@ def _authoritative_prologue(coord, part):
     part.claim()
     coord._alone()
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    coord.desk.open(f'{stamp}-{time.time_ns()}-{os.getpid()}', part.binding())
+    coord.desk.open(f'{stamp}-{time.time_ns()}-{os.getpid()}', part.binding(), recheck=part.check_migration)
     try:
         # The previous coordinator may have died while a helper was still exiting.
         # Do this before even the survey can occupy a slot on the new desk.

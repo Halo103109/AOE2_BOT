@@ -40,7 +40,7 @@ from training.loop.experiment import Experiment
 from training.loop.pool import build_id
 from training.loop.protocol import NATURAL, digest, recorded, require
 from training.loop.study import PILOT
-from training.open_data import proofs, sheet as sheets
+from training.open_data import migration, proofs, sheet as sheets
 
 
 def _sibling(name):
@@ -99,7 +99,9 @@ def freeze(run):
     """Fix the study, its openings, the order and the code before any game."""
     frozen = _pilot(run.study.frozen)
     run.freeze()
-    archive.write(run.home/'pilot'/'order.json.gz', dict(_order(frozen, _jobs(frozen)), code=build_id()))
+    order = dict(_order(frozen, _jobs(frozen)), code=build_id())
+    migration.recheck(run)
+    archive.write(run.home/'pilot'/'order.json.gz', order)
     return dict(preview(run.study), status='frozen', home=str(run.home))
 
 
@@ -169,6 +171,7 @@ def collect(run, upto, *, retry=False, split=None, stop=None, brief=False):
             continue
         if stop is not None and stop():
             break
+        migration.recheck(run)
         try:
             run._reference_games(job['split'], select=[digest(job)])
         except Exception as e:
@@ -214,11 +217,13 @@ def replay(run, upto, *, branches=False, split=None, stop=None, brief=False):
             continue
         if stop is not None and stop():
             break
+        migration.recheck(run)
         found = proof.prove(run.home/'reference'/job['split'], pool, s, branches=branches,
                             options=proof.planned_options(run, job['split']))
         wanted = proofs.expected(frozen, order, job, s, role, _evidence(run.home, s))
         other = proofs.differs(wanted, found, whole=False)
         require(not other, f'the replay and the archive disagree: {", ".join(other)}')
+        migration.recheck(run)
         archive.write(path, wanted)
         emit(dict(stage='replayed', job=digest(job), **{k: found[k] for k in ('ending', 'probes', 'forks')}))
     return progress(run.home, frozen) if brief else report(run.home)

@@ -411,41 +411,73 @@ def _experiment(plan, args, base):
     return Experiment(pilot.reference.build(plan, args.profile), base, progress=emit)
 
 
+@contextmanager
+def _freezing(sheet, run):
+    """A first freeze has no study folder yet. Take the same lock without opening a desk."""
+    if digest(sheet) != migration.TARGET_ID:
+        yield migration.guard(run)
+        return
+    from training.open_parallel import guard, ledger
+    migration.guard(run)
+    held = guard.lock(ledger.Desk(run.base, run.home).folder/'coordinator.lock')
+    require(held is not None, f'another coordinator works on {run.home.name}')
+    with held, migration.writes(run):
+        yield migration.guard(run)
+
+
 def freeze_formal(sheet, run, step, code=None):
     """Fix the study, its order and the referee's sealed openings. Records and opens no game."""
     from training.referee_data import collection
-    origin = migration.guard(run)     # before the selection writes anything
     # Written first: without it neither this nor any other command may freeze the study.
-    if code is None:
-        code = diagnosed(sheet, run.base)
-    selected = gate.selection(sheet, run.study.id, step, code)
-    archive.write(run.home/'open'/gate.SELECTION, selected)
-    out = pilot.freeze(run)
-    path = run.home/'open'/SEALED
-    if path.exists():
-        collection.check_sealed_schedule(load(path), collection.Frozen.open(run.home))
-    else:
-        save(path, collection.plan_sealed(run.home, sheet['formal']['sealed_families']))
-    archive.write(run.home/'open'/gate.REGISTRATION, dict(
-        schema=REGISTRATION, sheet=digest(sheet), study=run.study.id, cell=step['cell'], mode=step['mode'],
-        decision=step, selection=digest(selected), sealed=digest(load(path)),
-        **({'migration': origin} if origin else {})))
-    return dict(out, sealed_schedule=str(path))
+    with _freezing(sheet, run) as origin:
+        if code is None:
+            code = diagnosed(sheet, run.base)
+        selected = gate.selection(sheet, run.study.id, step, code)
+        archive.write(run.home/'open'/gate.SELECTION, selected)
+        out = pilot.freeze(run)
+        path = run.home/'open'/SEALED
+        if path.exists():
+            collection.check_sealed_schedule(load(path), collection.Frozen.open(run.home))
+        else:
+            schedule = collection.plan_sealed(run.home, sheet['formal']['sealed_families'])
+            migration.recheck(run)
+            save(path, schedule)
+        record = dict(
+            schema=REGISTRATION, sheet=digest(sheet), study=run.study.id, cell=step['cell'], mode=step['mode'],
+            decision=step, selection=digest(selected), sealed=digest(load(path)),
+            **({'migration': origin} if origin else {}))
+        archive.write(run.home/'open'/gate.REGISTRATION, record)
+        return dict(out, sealed_schedule=str(path))
 
 
 def freeze(sheet, args, base):
+    inputs = migration.pin(base) if digest(sheet) == migration.TARGET_ID else None
+
+    def experiment(plan):
+        run = _experiment(plan, args, base)
+        if inputs is not None:
+            run._migration_inputs = inputs
+        return run
+
     if args.part == FORMAL:
         step, code = diagnosis(sheet, base)
         plan, home = _formal(sheet, base, step)
-        run = _experiment(plan, args, base)
+        if inputs is not None and home is not None and os.path.lexists(home/'open'/gate.REGISTRATION):
+            inputs.pin(home/'open'/gate.REGISTRATION, single=True)
+        run = experiment(plan)
         require(home in (None, run.home), f'{home} holds this study from another producer, use another data root')
         return freeze_formal(sheet, run, step, code=code)
     names = [c['name'] for c in sheet['matrix']['cells']]
     require(args.part is None or args.part in names, 'no such part of this sheet')
     _own(sheet, base)
     # Reserves openings only. Which cell may play is decided later, by the rules.
-    return dict(status='frozen', cells=[pilot.freeze(_experiment(sheets.cell(sheet, n), args, base))
-                                        for n in names if args.part in (None, n)])
+    cells = []
+    for name in names:
+        if args.part in (None, name):
+            run = experiment(sheets.cell(sheet, name))
+            with _freezing(sheet, run):
+                cells.append(pilot.freeze(run))
+    return dict(status='frozen', cells=cells)
 
 
 class Budget:
@@ -467,8 +499,9 @@ class Budget:
         return self.why is not None
 
 
-def _run(sheet, args, base):
+def _run(sheet, args, base, *, fit=False):
     """(experiment, watch or None) of a frozen part, rebuilt from its inputs and compared before any write."""
+    inputs = migration.pin(base) if not fit and digest(sheet) == migration.TARGET_ID else None
     if args.part == FORMAL:
         plan, home = _formal(sheet, base, decided(sheet, base))
         watch = None
@@ -479,9 +512,14 @@ def _run(sheet, args, base):
         watch = home and Watch(sheet, args.part, home)
     require(home is not None, 'freeze this part first')
     if args.part == FORMAL:
+        if inputs is not None:
+            inputs.pin(home/'open'/gate.REGISTRATION, single=True)
         registered(sheet, home)
-    return pilot.reference.prepare(home, 'train', plan=plan, engine=args.engine, profile=args.profile,
-                                   progress=emit), watch
+    run = pilot.reference.prepare(home, 'train', plan=plan, engine=args.engine, profile=args.profile, progress=emit)
+    if inputs is not None:
+        inputs.check()
+        run._migration_inputs = inputs
+    return run, watch
 
 
 def _scope(run, args):
@@ -499,14 +537,16 @@ def _writer(sheet, run, args):
     from training.open_parallel import ledger, shard
     run._permit('reference')
     binding = dict(study=run.study.id, code=pilot.build_id())
-    desk = ledger.Desk(run.base, run.home).open('serial', binding)
+    desk = ledger.Desk(run.base, run.home).open('serial', binding, recheck=lambda: migration.recheck(run))
     try:
         leased = shard.open_positions(desk, protocol, binding)
         scope = _scope(run, args)
         jobs = pilot._jobs(run.study.frozen)
         positions = [i for i, j in enumerate(jobs, 1) if args.split in (None, j['split'])]
         require(set(positions[:scope['upto']]).isdisjoint(leased), 'task leased to an offline shard')
-        yield
+        run._permit('reference')
+        with migration.writes(run):
+            yield
     finally:
         desk.close()
 
@@ -602,10 +642,19 @@ def fit(sheet, args, base):
     """Start the asked policy, value and Q fits, if every one of them is admitted now."""
     found = quality(sheet, base, args.collection)
     admission.allow(found['admission'], args.heads)
-    run, _ = _run(sheet, argparse.Namespace(part=FORMAL, engine=args.engine, profile=args.profile), base)
-    record = gate.admitted(found['admission'], args.heads, args.collection and Path(args.collection).resolve())
-    archive.write(run.home/'open'/f'admission-{digest(record)[:16]}.json.gz', record)
-    return dict(status='fitted', heads=run.fit_heads(tasks=tuple(args.heads), parallel=args.parallel_heads))
+    run, _ = _run(sheet, argparse.Namespace(part=FORMAL, engine=args.engine, profile=args.profile), base, fit=True)
+    if digest(sheet) == migration.TARGET_ID:
+        if os.path.lexists(base/migration.MARKER):
+            migration.guard(run, freeze=False)
+        else:
+            run._fit_registration = _sibling('loop_open_transfer').fit_registration(run)
+    try:
+        record = gate.admitted(found['admission'], args.heads, args.collection and Path(args.collection).resolve())
+        archive.write(run.home/'open'/f'admission-{digest(record)[:16]}.json.gz', record)
+        return dict(status='fitted', heads=run.fit_heads(tasks=tuple(args.heads), parallel=args.parallel_heads))
+    finally:
+        if hasattr(run, '_fit_registration'):
+            del run._fit_registration
 
 
 def arguments(argv):

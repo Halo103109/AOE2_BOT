@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -84,6 +85,159 @@ class MigratedTests(unittest.TestCase):
         return source.Part(self.prod, self.base, sheet=migration.TARGET, part=name,
                            engine=self.root, profile=self.root, **kwargs)
 
+    def serial_args(self, part='formal'):
+        return SimpleNamespace(part=part, engine=self.root, profile=self.root, split='train', upto=1,
+                               retry_failed=False, max_games=1, max_minutes=None, branches=True)
+
+    def test_serial_and_parallel_require_the_root_even_with_a_warm_registration(self):
+        tool, args = self.prod.tool, self.serial_args()
+        part = self.part()
+        run, _ = tool._run(self.sheet, args, self.base)
+        part.claim()
+        with tool._writer(self.sheet, run, args):
+            self.assertEqual(run.study.id, part.run.study.id)
+        self.marker.unlink()
+        with self.assertRaises(FileNotFoundError):
+            part.claim()
+        for current in (run, part.run, self.run_for(run.study.config)):
+            with self.assertRaises((ValueError, FileNotFoundError)), tool._writer(self.sheet, current, args):
+                self.fail('missing marker admitted a serial writer')
+            for stage in ('freeze', 'play', 'fit'):
+                with self.subTest(stage=stage), self.assertRaises((ValueError, FileNotFoundError)):
+                    gate.permit(current, stage)
+        for stage in ('freeze', 'collect', 'replay'):
+            with self.subTest(stage=stage), patch.object(tool.pilot, stage) as work:
+                with self.assertRaisesRegex(ValueError, 'register a new data root'):
+                    getattr(tool, stage)(self.sheet, args, self.base)
+                work.assert_not_called()
+
+    def test_serial_rejects_replacement_during_prepare_and_under_lock(self):
+        from training.open_parallel import guard as locks, shard as leases
+        tool, args = self.prod.tool, self.serial_args()
+        prepare = tool.pilot.reference.prepare
+
+        def swap(*a, **kw):
+            run = prepare(*a, **kw)
+            self.replace_marker()
+            return run
+
+        with patch.object(tool.pilot.reference, 'prepare', swap), self.assertRaisesRegex(ValueError, 'changed'):
+            tool._run(self.sheet, args, self.base)
+
+        def lock_and_swap(path):
+            handle = lock(path)
+            self.replace_marker()
+            return handle
+
+        def swap_registration(*_):
+            path = self.home/'open'/gate.REGISTRATION
+            pending = self.root/'new-registration'
+            pending.write_bytes(path.read_bytes())
+            pending.replace(path)
+            return set()
+
+        lock = locks.lock
+        run, _ = tool._run(self.sheet, args, self.base)
+        desk = ledger.Desk(self.base, self.home)
+        with patch.object(locks, 'lock', lock_and_swap), self.assertRaisesRegex(ValueError, 'changed'):
+            with tool._writer(self.sheet, run, args):
+                self.fail('lock admitted a replacement marker')
+        self.assertFalse((desk.folder/'binding.json').exists())
+        run, _ = tool._run(self.sheet, args, self.base)
+        with patch.object(leases, 'open_positions', swap_registration), self.assertRaisesRegex(ValueError, 'changed'):
+            with tool._writer(self.sheet, run, args):
+                self.fail('lease check admitted a replacement registration')
+        # Both failure paths release the lock. A new command verifies the new files afresh.
+        run, _ = tool._run(self.sheet, args, self.base)
+        with tool._writer(self.sheet, run, args):
+            pass
+
+    def test_serial_rejects_other_provenance_before_selection_or_play(self):
+        tool, args = self.prod.tool, self.serial_args()
+        plan = self.part().run.study.config
+        self.marker.unlink()
+        archive.write(self.marker, dict(self.record, previous=dict(studies={'other': {}})))
+        with patch.object(archive, 'write') as write:
+            with self.assertRaisesRegex(ValueError, 'differs from registration'):
+                tool.freeze(self.sheet, args, self.base)
+            with self.assertRaisesRegex(ValueError, 'differs from registration'):
+                self.run_for(plan)._permit('reference')
+            write.assert_not_called()
+        self.marker.unlink()
+        archive.write(self.marker, dict(self.record, producer=dict(self.record['producer'], revision='0'*40)))
+        with self.assertRaisesRegex(ValueError, 'producer revision'):
+            self.run_for(sheets.cell(self.sheet, self.cell)).freeze()
+
+    def test_cell_writers_recheck_immediately_before_publication(self):
+        from training.loop import experiment
+        tool, args = self.prod.tool, self.serial_args(self.cell)
+        with patch.object(tool.pilot, 'preview', return_value={}):
+            self.assertEqual(tool.freeze(self.sheet, args, self.base)['status'], 'frozen')
+        run = self.run_for(sheets.cell(self.sheet, self.cell))
+        part = self.part(self.cell)
+        part.claim()
+        originals = archive.write, experiment.write
+        target = run.home/'pilot/unpublished.json.gz'
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            with tool._writer(self.sheet, run, args):
+                self.replace_marker()
+                archive.write(target, {})
+        self.assertFalse(target.exists())
+        self.assertEqual((archive.write, experiment.write), originals)
+        staged = self.root/'staged.json.gz'
+        archive.write(staged, {})
+        with self.assertRaisesRegex(ValueError, 'changed'):
+            coordinator.Coordinator._link(SimpleNamespace(part=part), staged, target)
+        self.assertFalse(target.exists())
+
+    def test_transferred_formal_registration_is_for_check_and_fit_only(self):
+        tool = self.prod.tool
+        transfer = tool._sibling('loop_open_transfer')
+        place = self.root/'restored'
+        base = place/'data/training/rl-loop'
+        shutil.copytree(self.base, base, ignore=shutil.ignore_patterns(migration.MARKER))
+        home = base/self.home.name
+        for name in transfer.PROFILE:
+            (place/name).parent.mkdir(exist_ok=True)
+            (place/name).write_bytes(b'{}')
+        frozen = archive.read(home/'protocol.json.gz')
+        key = digest(frozen)
+        # Invent only the bundle counts, profile and evidence verdict. Exercise the real
+        # transfer index, reservations, registration, engine precheck and admission path.
+        report = dict(study=key, heads={h: dict(admitted=h == 'value', reasons=[])
+                                       for h in (*transfer.handoff.HEADS, 'referee')})
+        quality = dict(home=str(home), admission=report, rejected_proofs=[])
+        for module in (tool, gate._tool()):
+            self.enterContext(patch.object(module, 'quality', side_effect=lambda *a: deepcopy(quality)))
+        ref = gate._tool().pilot.reference
+        self.enterContext(patch.object(ref, 'use_engine'))
+        self.enterContext(patch.object(ref, 'build', tool.pilot.reference.build))
+        self.enterContext(patch.object(transfer, '_check_profile'))
+        index = dict(schema=transfer.SCHEMA, kind=transfer.FORMAL, folder=home.name, study=key,
+                     engine=frozen['plan']['engine'], profile=frozen['profile'], heads=['value'],
+                     code=dict(migration.producer_sources(), commit=self.prod.revision),
+                     registration=transfer._registration(home, self.sheet),
+                     verdict=digest(transfer.judge(home, place/'collection')),
+                     parts=[dict(file='study.tar', folder=home.name, manifest=key, bytes=1, count=1)],
+                     carried={n: dict(size=1, sha256=key) for n in transfer.CARRIED})
+        protocol.save(place/transfer.INDEX, index)
+        self.assertEqual(transfer.check(place, self.root)['status'], 'READY')
+
+        def fit_checks(run, *, tasks, parallel):
+            run._permit('fit', tasks)
+            run.freeze()  # fit_heads checks its existing protocol again
+            with self.assertRaisesRegex(ValueError, 'register a new data root'):
+                run._permit('reference')
+            return {}
+
+        args = SimpleNamespace(engine=self.root, profile=place/'profile', collection=place/'collection',
+                               heads=['value'], parallel_heads=1)
+        with patch.object(tool, '_sibling', return_value=transfer), patch.object(tool.Experiment, 'fit_heads', fit_checks):
+            tool.fit(self.sheet, args, base)
+        self.assertFalse((base/migration.MARKER).exists())
+        with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+            gate.verify_handoff(tool.Experiment(self.studies[digest(frozen['plan'])], base), digest('different'))
+
     def test_formal_claim_and_resume(self):
         original = archive.read
         with patch.object(safeio, 'reader', wraps=safeio.reader) as reader:
@@ -139,7 +293,10 @@ class MigratedTests(unittest.TestCase):
         part.claim()
         self.marker.unlink()
         # The native handoff fallback is never sufficient on an authority.
-        self.assertEqual(migration.guard(part.run, freeze=False), self.record)
+        with self.assertRaises(FileNotFoundError):
+            migration.guard(part.run, freeze=False)
+        transferred = self.run_for(part.run.study.config)
+        self.assertEqual(migration.guard(transferred, freeze=False, handoff=digest(self.registration)), self.record)
         with self.assertRaises(FileNotFoundError):
             part.claim()
         with self.assertRaises(FileNotFoundError):
@@ -172,6 +329,7 @@ class MigratedTests(unittest.TestCase):
             part.claim()
 
     def test_redirected_corrupt_or_wrong_marker(self):
+        plan = sheets.cell(self.sheet, self.cell)
         raw = self.marker.read_bytes()
         saved = self.root/'original'
         self.marker.rename(saved)
@@ -179,10 +337,14 @@ class MigratedTests(unittest.TestCase):
             redirect()
             with self.assertRaisesRegex(ValueError, 'unsafe'):
                 self.part()
+            with self.assertRaisesRegex(ValueError, 'unsafe'):
+                self.run_for(plan)._permit('reference')
             self.marker.unlink()
         self.marker.hardlink_to(saved)
         with self.assertRaisesRegex(ValueError, 'linked migration marker'):
             self.part()
+        with self.assertRaisesRegex(ValueError, 'linked migration control'):
+            self.run_for(plan)._permit('reference')
         self.marker.unlink()
         self.marker.write_bytes(b'not gzip')
         with self.assertRaises(gzip.BadGzipFile):
