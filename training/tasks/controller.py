@@ -13,6 +13,8 @@ Strict boundaries:
   rejects every copy of an event or receipt id that arrives with differing content.
 - Withholds from T0 any receipt for a command not yet submitted, whose id is ambiguous, or that
   may repeat under a new id a claim seen before the submission.
+- Treats the receipts of one call as a set: every fact in the batch is known before any of them is
+  ruled on, and T0 and the ledger see them in one canonical order whatever the arrival order.
 - Logs a host receipt only after T0 has ruled on it, bound to the exact command it answers.
 - Supports full fail-closed save/restore serialization (``to_dict``/``from_dict``).
 """
@@ -59,6 +61,7 @@ from .evidence import (
     RECEIPT_PROVENANCES,
     AcceptanceRecord,
     ActionRequestRecord,
+    ClaimOrder,
     StateTransitionEvidence,
     SuggestionRecord,
     TaskEvidenceLedger,
@@ -104,6 +107,32 @@ CONTROLLER_SNAPSHOT_KEYS = frozenset((
 
 # Stored instead of a content digest once an id has been seen with differing content.
 CONFLICTED = "conflicted"
+
+# T0 refuses these receipts without remembering their ids, so the same receipt may still count later.
+_T0_UNREAD_REASONS = frozenset(("future_tick_receipt", "time_rollback", "time_ms_rollback"))
+
+# Canonical order of same-tick claims about one lease. The answer to a command comes before the
+# closure that ends its lease, and the reply to the host's own seq-0 fallback order lies between
+# the revocation that caused it and the release. Partial acceptances precede a refusal, so that
+# the refusal of one unit cannot hide that another unit had accepted.
+_LIFECYCLE_RANK = {ReceiptStatus.REVOKED: 1, ReceiptStatus.RELEASED: 3}
+_OUTCOME_RANK = {
+    ReceiptStatus.ACCEPTED: 0, ReceiptStatus.REJECTED: 1,
+    ReceiptStatus.CANCELLED: 2, ReceiptStatus.UNKNOWN: 3,
+}
+
+
+def _receipt_sort_key(rc: HostReceipt) -> tuple[Any, ...]:
+    """Orders receipts by content alone, so that arrival order inside a batch decides nothing.
+
+    An id is only a label: of claims that differ in nothing else, the first to arrive counts.
+    """
+    return (
+        rc.match_id, rc.tick, rc.lease_id, rc.lease_grant_seq,
+        _LIFECYCLE_RANK.get(rc.status, 0 if rc.command_seq else 2),
+        rc.command_seq, _OUTCOME_RANK.get(rc.status, 0),
+        rc.unit_id is None, rc.unit_id or 0, receipt_content_digest(rc),
+    )
 
 
 def raw_snapshot_from_observation(
@@ -863,7 +892,20 @@ class SeatTaskDecisionController:
         while len(store) > limit:
             del store[next(iter(store))]
 
-    def _unsent_reason(self, rc: HostReceipt, now: int) -> str:
+    def _claim_orders(self, receipts: Sequence[HostReceipt], now: int) -> dict[str, ClaimOrder]:
+        """Date facts of every request this batch names, the whole batch included."""
+        orders: dict[str, ClaimOrder] = {}
+        if receipts:
+            for req in self._requests(request_kinds=("order_proposal", *DIRECTIVE_REQUEST_KINDS)):
+                dates = [
+                    (rc.tick, now) for rc in receipts
+                    if rc.match_id == req.match_id and req.named_by(rc, rc.status.value)
+                ]
+                if dates:
+                    orders[req.record_id] = self._ledger.claim_order(req, dates)
+        return orders
+
+    def _unsent_reason(self, rc: HostReceipt, orders: Mapping[str, ClaimOrder]) -> str:
         """Why ``rc`` cannot answer a command this seat had really sent, or "" if T0 may judge it.
 
         T0 opens a command as in flight when it proposes it and does not know whether the adapter
@@ -875,12 +917,7 @@ class SeatTaskDecisionController:
             lease_id=rc.lease_id, lease_grant_seq=rc.lease_grant_seq, command_seq=rc.command_seq,
         )
         if len(found) != 1:
-            lease = self._machine.get_lease(rc.lease_id)
-            in_flight = (
-                lease is not None and lease.grant_seq == rc.lease_grant_seq
-                and lease.in_flight_seq == rc.command_seq
-            )
-            return "no_unique_matching_request" if in_flight else ""
+            return "no_unique_matching_request" if self._in_flight(rc) else ""
         if self._ledger.has_unsubmitted_record(found[0]):
             return "request_recorded_as_not_submitted"
         if not found[0].submitted_to_host:
@@ -888,65 +925,104 @@ class SeatTaskDecisionController:
         if not found[0].sent_by(rc.tick):
             return "receipt_before_submission"
         # With an early claim on record a date must prove the order, so it cannot lie ahead either.
-        doubtful = found[0].early_receipt_tick is not None and rc.tick > now
-        return "receipt_order_ambiguous" if doubtful or not found[0].answerable_at(rc.tick) else ""
+        return "" if orders[found[0].record_id].answerable_at(rc.tick) else "receipt_order_ambiguous"
+
+    def _in_flight(self, rc: HostReceipt) -> bool:
+        """Whether T0 still waits for the outcome of the command ``rc`` names."""
+        lease = self._machine.get_lease(rc.lease_id)
+        return (
+            lease is not None and lease.grant_seq == rc.lease_grant_seq
+            and lease.in_flight_seq is not None and lease.in_flight_seq == rc.command_seq
+        )
+
+    def _contradictory(self, claims: Mapping[int, HostReceipt]) -> set[int]:
+        """Indices of claims that give one unit of an open command more than one outcome.
+
+        A claim without a unit speaks for the whole command. Once T0 has settled the command it
+        judges further claims by itself.
+        """
+        by_command: dict[tuple[int, int, int], dict[int, HostReceipt]] = {}
+        for i, rc in claims.items():
+            if rc.status.value in COMMAND_STATUSES and rc.command_seq > 0 and self._in_flight(rc):
+                key = (rc.lease_id, rc.lease_grant_seq, rc.command_seq)
+                by_command.setdefault(key, {})[i] = rc
+        return {
+            i for group in by_command.values() for i, rc in group.items()
+            if any(
+                other.status != rc.status
+                and (rc.unit_id is None or other.unit_id is None or other.unit_id == rc.unit_id)
+                for other in group.values()
+            )
+        }
 
     def _screen_receipts(
         self,
         receipts: Sequence[HostReceipt],
         provenance: AcceptanceProvenance,
         now: int,
-    ) -> tuple[tuple[HostReceipt, ...], dict[int, tuple[AuthorityVerdict, str]]]:
+    ) -> tuple[tuple[HostReceipt, ...], dict[int, tuple[AuthorityVerdict, str]], dict[str, ClaimOrder]]:
         """Withhold from T0 what cannot identify one outcome of a sent command; T0 judges the rest.
 
-        Returns the receipts to forward, in arrival order, and the ruling for each withheld index.
+        ``receipts`` is the whole batch in canonical order. Its facts (id contents, date order,
+        contradictions) are collected before the first ruling, so no ruling depends on position.
+        Returns the receipts to forward, the ruling for each withheld index, and the date facts.
         """
         ruled: dict[int, tuple[AuthorityVerdict, str]] = {}
         if provenance not in RECEIPT_PROVENANCES:
             reason = f"unproven_provenance:{provenance.value}"
-            return (), {i: (AuthorityVerdict.UNPROVEN, reason) for i in range(len(receipts))}
+            return (), {i: (AuthorityVerdict.UNPROVEN, reason) for i in range(len(receipts))}, {}
 
         # Receipt ids and leases are scoped to a match, so a stale-match receipt is only T0's to
         # reject and must not poison the current match's ids.
-        current = {i: rc for i, rc in enumerate(receipts) if rc.match_id == self._current_match_id()}
+        match_id = self._current_match_id()
+        current = {i: rc for i, rc in enumerate(receipts) if rc.match_id == match_id}
         digests = {i: receipt_content_digest(rc) for i, rc in current.items()}
         variants: dict[str, set[str]] = {}
-        outcomes: dict[tuple[int, int, int, int], set[ReceiptStatus]] = {}
         for i, rc in current.items():
             variants.setdefault(rc.receipt_id, set()).add(digests[i])
-            if rc.status.value in COMMAND_STATUSES and rc.command_seq > 0 and rc.unit_id is not None:
-                key = (rc.lease_id, rc.lease_grant_seq, rc.command_seq, rc.unit_id)
-                outcomes.setdefault(key, set()).add(rc.status)
-
+        reused = {
+            i for i, rc in current.items()
+            if len(variants[rc.receipt_id]) > 1
+            or self._receipt_identities.get(rc.receipt_id, digests[i]) != digests[i]
+        }
         void = self._ledger.void_receipt_ids(
-            match_id=self._current_match_id(), match_generation=self.match_generation
+            match_id=match_id, match_generation=self.match_generation
         ) if current else {}
+        orders = self._claim_orders(tuple(current.values()), now)
+        unsent = {i: self._unsent_reason(rc, orders) for i, rc in current.items()}
+        # Only claims that could still settle a command can contradict each other. One that is void,
+        # misdated or already read by T0 would be ignored in a batch of its own, so it is here too.
+        read = {
+            a.receipt_id for a in self._ledger.acceptances
+            if a.host_match_id == match_id and a.match_generation == self.match_generation
+            and a.provenance in RECEIPT_PROVENANCES and a.authority_reason not in _T0_UNREAD_REASONS
+        } if current else set()
+        contradictory = self._contradictory({
+            i: rc for i, rc in current.items()
+            if not unsent[i] and rc.tick <= now and (i in reused or rc.receipt_id not in read)
+        })
+
         forwarded_ids: set[str] = set()
         for i, rc in enumerate(receipts):
             if i not in current:
                 if rc.receipt_id in variants or rc.receipt_id in forwarded_ids:
                     ruled[i] = (AuthorityVerdict.REJECTED, "stale_match_receipt")
                     continue
-            elif (
-                len(variants[rc.receipt_id]) > 1
-                or self._receipt_identities.get(rc.receipt_id, digests[i]) != digests[i]
-            ):
+            elif i in reused:
                 ruled[i] = (AuthorityVerdict.CONFLICTING, "receipt_id_reused_with_different_content")
-                continue
-            elif len(outcomes.get(
-                (rc.lease_id, rc.lease_grant_seq, rc.command_seq, rc.unit_id), ()  # type: ignore[arg-type]
-            )) > 1:
-                ruled[i] = (AuthorityVerdict.CONFLICTING, "contradictory_command_outcomes")
                 continue
             elif void.get(rc.receipt_id) == "conflicting_receipts":
                 ruled[i] = (AuthorityVerdict.CONFLICTING, "receipt_id_already_conflicting")
                 continue
+            elif i in contradictory:
+                ruled[i] = (AuthorityVerdict.CONFLICTING, "contradictory_command_outcomes")
+                continue
             elif rc.receipt_id in forwarded_ids or rc.receipt_id in void:
                 ruled[i] = (AuthorityVerdict.DUPLICATE_IGNORED, "duplicate_receipt_id")
                 continue
-            elif unsent := self._unsent_reason(rc, now):
-                ruled[i] = (AuthorityVerdict.UNPROVEN, unsent)
-                void[rc.receipt_id] = unsent
+            elif unsent[i]:
+                ruled[i] = (AuthorityVerdict.UNPROVEN, unsent[i])
+                void[rc.receipt_id] = unsent[i]
                 continue
             forwarded_ids.add(rc.receipt_id)
 
@@ -956,13 +1032,15 @@ class SeatTaskDecisionController:
                 {receipt_id: next(iter(seen)) if len(seen) == 1 else CONFLICTED},
                 self._machine.config.max_seen_receipt_ids,
             )
-        return tuple(rc for i, rc in enumerate(receipts) if i not in ruled), ruled
+        return tuple(rc for i, rc in enumerate(receipts) if i not in ruled), ruled, orders
 
     def _current_match_id(self) -> str:
         """The match being stepped: the adapter sees a new match before the machine does."""
         return self._obs_adapter.tracker.match_id
 
-    def _bind_receipt(self, rc: HostReceipt) -> tuple[ActionRequestRecord | None, str]:
+    def _bind_receipt(
+        self, rc: HostReceipt, orders: Mapping[str, ClaimOrder],
+    ) -> tuple[ActionRequestRecord | None, str]:
         """Find the one earlier request a T0-admitted receipt answers, or say why there is none."""
         is_command = rc.status.value in COMMAND_STATUSES
         found = self._requests(
@@ -973,7 +1051,7 @@ class SeatTaskDecisionController:
         )
         if not is_command:
             # The host may close a lease on its own; that answers no directive of ours.
-            earlier = [r for r in found if r.answerable_at(rc.tick)]
+            earlier = [r for r in found if orders[r.record_id].answerable_at(rc.tick)]
             return (earlier[0] if len(earlier) == 1 else None), ""
         if len(found) != 1:
             return None, "no_unique_matching_request"
@@ -991,7 +1069,7 @@ class SeatTaskDecisionController:
             return None, "request_has_no_moment"
         if not req.sent_by(rc.tick):
             return None, "receipt_before_submission"
-        if not req.answerable_at(rc.tick):
+        if not orders[req.record_id].answerable_at(rc.tick):
             return None, "receipt_order_ambiguous"
         return req, ""
 
@@ -999,6 +1077,7 @@ class SeatTaskDecisionController:
         self,
         receipts: Sequence[HostReceipt],
         ruled: Mapping[int, tuple[AuthorityVerdict, str]],
+        orders: Mapping[str, ClaimOrder],
         mres: StepResult,
         provenance: AcceptanceProvenance,
     ) -> tuple[AcceptanceRecord, ...]:
@@ -1018,7 +1097,7 @@ class SeatTaskDecisionController:
                 if rc.status.value in COMMAND_STATUSES and rc.command_seq == 0:
                     status = "fallback_reply"
                 else:
-                    req, why = self._bind_receipt(rc)
+                    req, why = self._bind_receipt(rc, orders)
                     if why:
                         verdict = AuthorityVerdict.UNPROVEN
                     else:
@@ -1057,8 +1136,8 @@ class SeatTaskDecisionController:
                 proposal_id=req.proposal_id if is_command else None,
                 action_id=req.action_id if is_command else None,
             )
-            self._ledger.add_acceptance(acc)
             out.append(acc)
+        self._ledger.add_acceptances(out)
         return tuple(out)
 
     def _record_step_transition(
@@ -1175,7 +1254,12 @@ class SeatTaskDecisionController:
             self._machine.config.max_seen_event_ids,
         )
         stale_events = tuple((e.event_id, "stale_match_event") for e in raw_events if e.match_id != obs.match_id)
-        t0_receipts, ruled_receipts = self._screen_receipts(receipts, receipt_provenance, obs.tick)
+        # Arrival positions in canonical order; the sort is stable, so equal contents keep theirs.
+        arrival = sorted(range(len(receipts)), key=lambda i: _receipt_sort_key(receipts[i]))
+        batch = tuple(receipts[i] for i in arrival)
+        t0_receipts, ruled_receipts, claim_orders = self._screen_receipts(
+            batch, receipt_provenance, obs.tick
+        )
         if not frame.clock_rollback and not frame.new_match_reset:
             self._observe_progress(frame)
 
@@ -1229,7 +1313,9 @@ class SeatTaskDecisionController:
             mres = replace(mres, dropped_events=mres.dropped_events + stale_events)
 
         # Layer 3: receipts answer requests of earlier steps, so log them before this step's own
-        step_acceptances = self._record_receipts(receipts, ruled_receipts, mres, receipt_provenance)
+        logged = self._record_receipts(batch, ruled_receipts, claim_orders, mres, receipt_provenance)
+        # The report answers the caller position by position; the ledger keeps the canonical order.
+        step_acceptances = tuple(acc for _, acc in sorted(zip(arrival, logged), key=lambda p: p[0]))
 
         # Track newly granted leases (e.g., on RESUME)
         for d in mres.lease_directives:

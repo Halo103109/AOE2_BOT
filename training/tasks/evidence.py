@@ -16,10 +16,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import Any, Sequence
+from typing import Any, Iterable, Sequence
 
 from tools.task_model import (
     DecisionKind,
+    HostReceipt,
     ReceiptStatus,
     SeatObservation,
     TransitionKind,
@@ -291,6 +292,17 @@ class ActionRequestRecord:
             return False
         return self.early_receipt_tick is None or tick > max(self.submitted_tick, self.early_receipt_tick)
 
+    def named_by(self, claim: HostReceipt | AcceptanceRecord, host_status: str) -> bool:
+        """Whether a claim of this request's own match names exactly this request."""
+        if (
+            self.lease_id is None or claim.lease_id != self.lease_id
+            or claim.lease_grant_seq != self.lease_grant_seq
+        ):
+            return False
+        if self.request_kind == "order_proposal":
+            return host_status in COMMAND_STATUSES and claim.command_seq == self.command_seq
+        return self.request_kind in DIRECTIVE_REQUEST_KINDS and host_status not in COMMAND_STATUSES
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "layer": "2_action_request",
@@ -476,17 +488,12 @@ class AcceptanceRecord:
 
     def names_request(self, req: ActionRequestRecord) -> bool:
         """Whether this is a trusted host claim, admitted or not, about exactly ``req``."""
-        if (
-            self.host_status is None or self.provenance not in RECEIPT_PROVENANCES
-            or self.lease_id is None or self.lease_id != req.lease_id
-            or self.lease_grant_seq != req.lease_grant_seq
-            or self.match_id != req.match_id or self.host_match_id != req.match_id
-            or self.match_generation != req.match_generation
-        ):
-            return False
-        if req.request_kind == "order_proposal":
-            return self.host_status in COMMAND_STATUSES and self.command_seq == req.command_seq
-        return req.request_kind in DIRECTIVE_REQUEST_KINDS and self.host_status not in COMMAND_STATUSES
+        return (
+            self.host_status is not None and self.provenance in RECEIPT_PROVENANCES
+            and self.match_id == req.match_id and self.host_match_id == req.match_id
+            and self.match_generation == req.match_generation
+            and req.named_by(self, self.host_status)
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1013,6 +1020,26 @@ def attribute_execution(
     return _VERDICT_ATTRIBUTION[proof.verdict], False, unexecuted
 
 
+@dataclass(frozen=True, slots=True)
+class ClaimOrder:
+    """What every known host claim about one request says about dates, whatever their order.
+
+    ``early_tick`` is the latest date of a claim known to precede the submission. ``false_dates``
+    are dates claimed before they had come. They matter only once an early claim exists, because
+    only then does the date itself have to prove that a claim follows the submission.
+    """
+    request: ActionRequestRecord
+    early_tick: int | None
+    false_dates: frozenset[int]
+
+    def answerable_at(self, tick: int) -> bool:
+        if not self.request.sent_by(tick):
+            return False
+        return self.early_tick is None or (
+            tick > max(self.request.submitted_tick, self.early_tick) and tick not in self.false_dates
+        )
+
+
 class TaskEvidenceLedger:
     """Bounded, seat-correlatable, 5-layer separated audit store for task decision evidence."""
 
@@ -1067,6 +1094,19 @@ class TaskEvidenceLedger:
         self._seq[prefix] += 1
         return f"{prefix}-{seat}-{self._seq[prefix]}"
 
+    def claim_order(
+        self, req: ActionRequestRecord, incoming: Iterable[tuple[int, int]] = (),
+    ) -> ClaimOrder:
+        """Fold every held claim about ``req``, plus ``incoming`` (date, arrival tick) pairs."""
+        early, false_dates = req.early_receipt_tick, set()
+        held = [(a.tick, a.recorded_tick) for a in self._acceptances if a.names_request(req)]
+        for tick, seen in (*held, *incoming):
+            if req.submitted_tick is None or tick < req.submitted_tick:
+                early = tick if early is None else max(early, tick)
+            elif tick > seen:
+                false_dates.add(tick)
+        return ClaimOrder(req, early, frozenset(false_dates))
+
     def _append_bounded(self, stream: list[Any], item: Any) -> None:
         stream.append(item)
         if len(stream) > self._max_entries:
@@ -1092,16 +1132,14 @@ class TaskEvidenceLedger:
     def _with_early_receipt(req: ActionRequestRecord, claim: AcceptanceRecord) -> ActionRequestRecord:
         """``req`` after learning of ``claim``, which must be new to the ledger or to ``req``.
 
-        A claim precedes the submission if it arrived first or is dated earlier. Once one has, a
-        claim that arrives ahead of its own date is a false date and rules that date out as well.
+        A claim precedes the submission if it arrived first or is dated earlier.
         """
-        if not claim.names_request(req):
-            return req
         known = req.early_receipt_tick
-        if not (
-            req.submitted_tick is None or claim.tick < req.submitted_tick
-            or (known is not None and claim.tick > claim.recorded_tick)
-        ) or (known is not None and claim.tick <= known):
+        if (
+            not claim.names_request(req)
+            or not (req.submitted_tick is None or claim.tick < req.submitted_tick)
+            or (known is not None and claim.tick <= known)
+        ):
             return req
         return replace(req, early_receipt_tick=claim.tick, early_receipt_record_id=claim.record_id)
 
@@ -1229,8 +1267,11 @@ class TaskEvidenceLedger:
         voided = sorted(void[a.receipt_id] for a in bound if a.receipt_id in void)
         if voided:
             return _proof(ExecutionVerdict.UNPROVEN, voided[0], bound)
-        # The early claim may surface only after a receipt from the submission tick was admitted.
-        if req.early_receipt_tick is not None and any(a.tick <= req.submitted_tick for a in bound):
+        # The early claim may surface only after T0 admitted a receipt that it makes doubtful.
+        false_dates = self.claim_order(req).false_dates
+        if req.early_receipt_tick is not None and any(
+            a.tick <= req.submitted_tick or a.tick in false_dates for a in bound
+        ):
             return _proof(ExecutionVerdict.UNPROVEN, "receipt_order_ambiguous", bound)
         trns = sorted(
             (t for t in self._transitions if _same_epoch(t) and t.lease_id == req.lease_id),
@@ -1323,10 +1364,32 @@ class TaskEvidenceLedger:
                       released, (decided[0], settled[0]))
 
     def add_acceptance(self, record: AcceptanceRecord) -> None:
-        require(isinstance(record, AcceptanceRecord), "expected AcceptanceRecord")
+        self.add_acceptances((record,))
+
+    def add_acceptances(self, records: Sequence[AcceptanceRecord]) -> None:
+        """Log one batch as a whole: nothing is evicted before every record in it is known."""
+        for record in records:
+            require(isinstance(record, AcceptanceRecord), "expected AcceptanceRecord")
+        for record in records:
+            for idx, req in enumerate(self._action_requests):
+                self._action_requests[idx] = self._with_early_receipt(req, record)
+        stream = [*self._acceptances, *records]
+        excess = max(0, len(stream) - self._max_entries)
+        answered = {a.request_record_id for a in stream}
+        for leaving in stream[:excess]:
+            self._keep_false_date(leaving, answered)
+        self._acceptances[:] = stream[excess:]
+
+    def _keep_false_date(self, leaving: AcceptanceRecord, answered: set[str | None]) -> None:
+        """Move a false date about to be evicted into the mark of each request still unanswered."""
+        if leaving.recorded_tick is None or leaving.tick <= leaving.recorded_tick:
+            return
         for idx, req in enumerate(self._action_requests):
-            self._action_requests[idx] = self._with_early_receipt(req, record)
-        self._append_bounded(self._acceptances, record)
+            known = req.early_receipt_tick
+            if (known is not None and leaving.tick > known and req.record_id not in answered
+                    and leaving.names_request(req)):
+                self._action_requests[idx] = replace(
+                    req, early_receipt_tick=leaving.tick, early_receipt_record_id=leaving.record_id)
 
     def add_transition(self, record: StateTransitionEvidence) -> None:
         require(isinstance(record, StateTransitionEvidence), "expected StateTransitionEvidence")
