@@ -76,6 +76,10 @@ HOST_CLOSURE_REASONS = frozenset((
     "timeout", "actor_lost", "control_lost", "stale_command", "queue_changed", "dispatch_failed",
 ))
 DIRECTIVE_REQUEST_KINDS = frozenset(("lease_directive", "base_yield"))
+# Rulings which state that a claim came before the submission of the request it names.
+EARLY_RECEIPT_REASONS = frozenset((
+    "request_not_submitted", "request_recorded_as_not_submitted", "receipt_before_submission",
+))
 VALID_TRANSITION_ATTRIBUTIONS = frozenset(("decision", "confirmed_command", "unattributed"))
 
 
@@ -212,6 +216,10 @@ class ActionRequestRecord:
     execution_stage: str = "reference_proposal_only"
     reason: str = ""
     submitted_tick: int | None = None   # this seat's clock when the adapter reported the dispatch
+    # Latest date of a host claim about this request known to precede its submission, and the
+    # Layer 3 record that set it. Kept here so it outlives that record and any receipt id.
+    early_receipt_tick: int | None = None
+    early_receipt_record_id: str | None = None
 
     def __post_init__(self) -> None:
         require(isinstance(self.record_id, str) and bool(self.record_id.strip()), "invalid record_id")
@@ -240,6 +248,14 @@ class ActionRequestRecord:
         if self.submitted_tick is not None:
             require(is_int(self.submitted_tick) and self.submitted_tick >= self.tick,
                     "submitted_tick must not precede the request")
+        require((self.early_receipt_tick is None) == (self.early_receipt_record_id is None),
+                "an early receipt needs both its tick and its record")
+        if self.early_receipt_tick is not None:
+            require(is_int(self.early_receipt_tick) and self.early_receipt_tick >= 0
+                    and isinstance(self.early_receipt_record_id, str)
+                    and bool(self.early_receipt_record_id.strip())
+                    and self.lease_id is not None and self.lease_grant_seq is not None,
+                    "invalid early receipt")
         if self.request_kind == "no_order_continue":
             require(not self.emits_new_order and not orders,
                     "no_order_continue must emit zero new orders")
@@ -264,6 +280,17 @@ class ActionRequestRecord:
         """Whether this request had already been handed to the host at ``tick``."""
         return self.submitted_tick is not None and self.submitted_tick <= tick
 
+    def answerable_at(self, tick: int) -> bool:
+        """Whether a host claim dated ``tick`` provably follows the submission.
+
+        Ticks cannot order events within one tick. That is harmless until a claim is known to
+        precede the submission: the host may then repeat it under a new id, so only a tick later
+        than both the submission and every such claim will do.
+        """
+        if not self.sent_by(tick):
+            return False
+        return self.early_receipt_tick is None or tick > max(self.submitted_tick, self.early_receipt_tick)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "layer": "2_action_request",
@@ -285,6 +312,8 @@ class ActionRequestRecord:
             "emits_new_order": self.emits_new_order,
             "submitted_to_host": self.submitted_to_host,
             "submitted_tick": self.submitted_tick,
+            "early_receipt_tick": self.early_receipt_tick,
+            "early_receipt_record_id": self.early_receipt_record_id,
             "execution_stage": self.execution_stage,
             "reason": self.reason,
         }
@@ -315,6 +344,8 @@ class ActionRequestRecord:
             emits_new_order=data["emits_new_order"],
             submitted_to_host=data["submitted_to_host"],
             submitted_tick=data["submitted_tick"],
+            early_receipt_tick=data["early_receipt_tick"],
+            early_receipt_record_id=data["early_receipt_record_id"],
             execution_stage=data["execution_stage"],
             reason=data.get("reason", ""),
         )
@@ -442,6 +473,20 @@ class AcceptanceRecord:
         else:
             require(self.command_seq == 0 and self.proposal_id is None and self.action_id is None,
                     "a lifecycle receipt cannot name a command")
+
+    def names_request(self, req: ActionRequestRecord) -> bool:
+        """Whether this is a trusted host claim, admitted or not, about exactly ``req``."""
+        if (
+            self.host_status is None or self.provenance not in RECEIPT_PROVENANCES
+            or self.lease_id is None or self.lease_id != req.lease_id
+            or self.lease_grant_seq != req.lease_grant_seq
+            or self.match_id != req.match_id or self.host_match_id != req.match_id
+            or self.match_generation != req.match_generation
+        ):
+            return False
+        if req.request_kind == "order_proposal":
+            return self.host_status in COMMAND_STATUSES and self.command_seq == req.command_seq
+        return req.request_kind in DIRECTIVE_REQUEST_KINDS and self.host_status not in COMMAND_STATUSES
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -1035,9 +1080,30 @@ class TaskEvidenceLedger:
         require(isinstance(record, SuggestionRecord), "expected SuggestionRecord")
         self._append_bounded(self._suggestions, record)
 
-    def add_action_request(self, record: ActionRequestRecord) -> None:
+    def add_action_request(self, record: ActionRequestRecord) -> ActionRequestRecord:
+        """Store a request, marked with any claim about it that arrived before it even existed."""
         require(isinstance(record, ActionRequestRecord), "expected ActionRequestRecord")
+        for claim in self._acceptances:
+            record = self._with_early_receipt(record, claim)
         self._append_bounded(self._action_requests, record)
+        return record
+
+    @staticmethod
+    def _with_early_receipt(req: ActionRequestRecord, claim: AcceptanceRecord) -> ActionRequestRecord:
+        """``req`` after learning of ``claim``, which must be new to the ledger or to ``req``.
+
+        A claim precedes the submission if it arrived first or is dated earlier. Once one has, a
+        claim that arrives ahead of its own date is a false date and rules that date out as well.
+        """
+        if not claim.names_request(req):
+            return req
+        known = req.early_receipt_tick
+        if not (
+            req.submitted_tick is None or claim.tick < req.submitted_tick
+            or (known is not None and claim.tick > claim.recorded_tick)
+        ) or (known is not None and claim.tick <= known):
+            return req
+        return replace(req, early_receipt_tick=claim.tick, early_receipt_record_id=claim.record_id)
 
     def find_requests(
         self,
@@ -1124,8 +1190,8 @@ class TaskEvidenceLedger:
 
         ``PROVEN`` needs one submitted request, a verified receipt for exactly that command on
         every unit it covers, and T0's own matching transition, in that order. No receipt may
-        carry a void id. Missing links are reported as pending, unknown or unproven, never as
-        success.
+        carry a void id or leave its order to the submission ambiguous. Missing links are reported
+        as pending, unknown or unproven, never as success.
         """
         reqs = [r for r in self._action_requests if r.moment_id == moment_id]
 
@@ -1163,6 +1229,9 @@ class TaskEvidenceLedger:
         voided = sorted(void[a.receipt_id] for a in bound if a.receipt_id in void)
         if voided:
             return _proof(ExecutionVerdict.UNPROVEN, voided[0], bound)
+        # The early claim may surface only after a receipt from the submission tick was admitted.
+        if req.early_receipt_tick is not None and any(a.tick <= req.submitted_tick for a in bound):
+            return _proof(ExecutionVerdict.UNPROVEN, "receipt_order_ambiguous", bound)
         trns = sorted(
             (t for t in self._transitions if _same_epoch(t) and t.lease_id == req.lease_id),
             key=lambda t: t.transition_seq,
@@ -1255,6 +1324,8 @@ class TaskEvidenceLedger:
 
     def add_acceptance(self, record: AcceptanceRecord) -> None:
         require(isinstance(record, AcceptanceRecord), "expected AcceptanceRecord")
+        for idx, req in enumerate(self._action_requests):
+            self._action_requests[idx] = self._with_early_receipt(req, record)
         self._append_bounded(self._acceptances, record)
 
     def add_transition(self, record: StateTransitionEvidence) -> None:
@@ -1283,7 +1354,10 @@ class TaskEvidenceLedger:
             if e.causal_boundary.attribution_status not in _PROOF_DEPENDENT_ATTRIBUTIONS:
                 continue
             proof = self.prove_execution(e.moment_id)
-            if proof.proven or not (self._links_complete() or proof.reason == "conflicting_receipts"):
+            if proof.proven or not (
+                self._links_complete()
+                or proof.reason in ("conflicting_receipts", "receipt_order_ambiguous")
+            ):
                 continue
             status, executed, unexecuted = attribute_execution(
                 proof, effect_observed=e.causal_boundary.effect_observed
@@ -1348,6 +1422,7 @@ class TaskEvidenceLedger:
                 require(all(r.moment_id is None or r.moment_id in moment_by_id for r in stream),
                         f"{name} references an unknown moment_id")
         self._verify_receipt_bindings()
+        self._verify_receipt_order()
         for m in self._moments:
             m.verify_identity()
             require(m.uses_referee_state is False, "moment leaked referee state flag")
@@ -1473,6 +1548,34 @@ class TaskEvidenceLedger:
             require(len(hits) == 1 or (not hits and not complete),
                     "confirmed transition mismatches its request")
 
+    def _verify_receipt_order(self) -> None:
+        """Cross-check every early-receipt mark against the Layer 3 claims still held."""
+        position = {a.record_id: i for i, a in enumerate(self._acceptances)}
+        complete = len(self._acceptances) < self._max_entries
+        by_lease: dict[tuple[Any, ...], list[tuple[int, AcceptanceRecord]]] = {}
+        for i, a in enumerate(self._acceptances):
+            by_lease.setdefault((a.lease_id, a.lease_grant_seq), []).append((i, a))
+        for r in self._action_requests:
+            known, source = r.early_receipt_tick, position.get(r.early_receipt_record_id)
+            if known is not None:
+                require(source is not None or not complete, "early receipt references an unknown record")
+                if source is not None:
+                    claim = self._acceptances[source]
+                    require(claim.names_request(r) and claim.tick == known,
+                            "early receipt mismatches its record")
+            for i, a in by_lease.get((r.lease_id, r.lease_grant_seq), ()):
+                if not a.names_request(r):
+                    continue
+                if a.authority_reason in EARLY_RECEIPT_REASONS or r.submitted_tick is None or (
+                    a.tick < r.submitted_tick
+                ):
+                    require(known is not None and a.tick <= known,
+                            "request does not carry the early receipt recorded for it")
+                if a.authority_reason == "receipt_order_ambiguous":
+                    require(known is not None, "ambiguous receipt without an early one")
+                if a.request_record_id == r.record_id and known is not None and (source is None or i > source):
+                    require(r.answerable_at(a.tick), "receipt bound although its order is ambiguous")
+
     def to_dict(self) -> dict[str, Any]:
         for m in self._moments:
             m.verify_identity()
@@ -1515,8 +1618,9 @@ class TaskEvidenceLedger:
         for key, build, add in (
             ("moments", TaskDecisionMoment.from_dict, ledger.add_moment),
             ("suggestions", SuggestionRecord.from_dict, ledger.add_suggestion),
-            ("action_requests", ActionRequestRecord.from_dict, ledger.add_action_request),
-            ("acceptances", AcceptanceRecord.from_dict, ledger.add_acceptance),
+            # Stored as saved: re-deriving early receipts here would hide a snapshot that lost them.
+            ("action_requests", ActionRequestRecord.from_dict, ledger._action_requests.append),
+            ("acceptances", AcceptanceRecord.from_dict, ledger._acceptances.append),
             ("state_transitions", StateTransitionEvidence.from_dict, ledger.add_transition),
             ("observed_effects", ObservedEffectRecord.from_dict, ledger.add_effect),
         ):

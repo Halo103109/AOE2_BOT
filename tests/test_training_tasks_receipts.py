@@ -1,12 +1,14 @@
-"""Receipt authority regressions for training.tasks (#169). Standard library only, no simulator.
+"""Receipt authority regressions for training.tasks (#169, #173). Standard library only, no simulator.
 
 Several squads of one seat run real T0 leases through one controller; the test plays the host.
-Covers a receipt id shared by two squads, and host claims about commands that were never sent
-or not sent yet. Every negative case has an untouched counterpart that must succeed.
+Covers a receipt id shared by two squads, host claims about commands that were never sent or not
+sent yet, and the same claim re-labelled after the submission (two T0 steps may share one tick).
+Every negative case has an untouched counterpart that must succeed.
 """
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import unittest
 
@@ -56,22 +58,27 @@ class Squad:
 class Field:
     """One seat, one squad per name, each with its own unit, goal, task and lease."""
 
-    def __init__(self, names="ab", *, submit=None, units_each=1, **config):
+    def __init__(self, names="ab", *, submit=None, units_each=1, propose=None, ledger=2048, **config):
         config = {"event_debounce_ticks": 1, "receipt_timeout_ticks": 20, **config}
         self.ctrl = SeatTaskDecisionController(
-            MATCH, 2, task_config=TaskConfig(**config), scorer=ContinueHoldBaselineScorer()
+            MATCH, 2, task_config=TaskConfig(**config), scorer=ContinueHoldBaselineScorer(),
+            max_ledger_entries=ledger,
         )
         self.units = {n: tuple(10 * (i + 1) + k for k in range(units_each)) for i, n in enumerate(names)}
         self.squads = {}
-        for name, units in self.units.items():
-            self.ctrl.register_goal(
-                Goal(f"g-{name}", MATCH, 2, "raid", target_contact_id=50, preferred_units=units)
-            )
-            self.squads[name] = Squad(name, units, self.ctrl.propose_squad_task(
-                goal_id=f"g-{name}", squad_id=name, unit_ids=units, lease_kind=LeaseKind.SQUAD,
-                observation_or_frame=self.obs(0, verb="idle"), lease_ttl_ticks=80, commitment_ticks=40,
-            ))
+        for name in names if propose is None else propose:
+            self.propose(name, 0)
         self.submit(*(names if submit is None else submit))
+
+    def propose(self, name, tick):
+        units = self.units[name]
+        self.ctrl.register_goal(
+            Goal(f"g-{name}", MATCH, 2, "raid", target_contact_id=50, preferred_units=units)
+        )
+        self.squads[name] = Squad(name, units, self.ctrl.propose_squad_task(
+            goal_id=f"g-{name}", squad_id=name, unit_ids=units, lease_kind=LeaseKind.SQUAD,
+            observation_or_frame=self.obs(tick, verb="idle"), lease_ttl_ticks=80, commitment_ticks=40,
+        ))
 
     def __getitem__(self, name):
         return self.squads[name]
@@ -440,14 +447,14 @@ class UnsentCommandTests(unittest.TestCase):
         f.step(2, f.rc("a"))
         self.assertEqual(f.verdict("a"), ExecutionVerdict.PROVEN)
 
-    def test_v2_snapshots_are_refused(self):
+    def test_older_snapshots_are_refused(self):
         f = Field("a")
-        for part in ("controller", "evidence"):
+        for part, version in itertools.product(("controller", "evidence"), ("v2", "v3")):
             snap = json.loads(f.ctrl.to_json())
             target = snap if part == "controller" else snap["body"]["ledger"]
-            target["schema"] = f"aoe2.training.tasks.{part}.v2"
+            target["schema"] = f"aoe2.training.tasks.{part}.{version}"
             snap["sha256"] = canonical_digest(snap["body"])
-            with self.subTest(part=part), self.assertRaisesRegex(ValueError, "unsupported .* schema"):
+            with self.subTest(part=part, version=version), self.assertRaisesRegex(ValueError, "unsupported .* schema"):
                 SeatTaskDecisionController.from_dict(snap)
 
     def test_restored_receipt_cannot_predate_or_lack_its_submission(self):
@@ -465,6 +472,270 @@ class UnsentCommandTests(unittest.TestCase):
         proof = TaskEvidenceLedger.from_dict(raw).prove_execution(f["a"].moment_id)
         self.assertEqual((proof.verdict, proof.reason),
                          (ExecutionVerdict.UNPROVEN, "transition_before_receipt"))
+
+
+class PreSubmissionOrderTests(unittest.TestCase):
+    """#173: a claim seen before the submission, repeated under a new id after it."""
+
+    def assertNoExecution(self, f, name, verdict=ExecutionVerdict.PENDING):
+        for _ in range(2):
+            self.assertEqual(f.verdict(name), verdict)
+            self.assertEqual((f.state(name), f.executes(name)), (TaskState.PROPOSED, []))
+            self.assertFalse([t for t in f.ctrl.ledger.state_transitions
+                              if t.attribution == "confirmed_command" and t.moment_id == f[name].moment_id])
+            f.restore()
+
+    def assertWithheld(self, rep, reason="receipt_order_ambiguous"):
+        for acc in rep.acceptances:
+            self.assertEqual((acc.authority_verdict, acc.authority_reason, acc.status, acc.moment_id),
+                             (AuthorityVerdict.UNPROVEN, reason, "not_authoritative", None))
+
+    def early(self, f, name="a", **changes):
+        """Tick 1: the host claim arrives, then the adapter reports the submission."""
+        first = f.rc(name, rid="A", **changes)
+        self.assertWithheld(f.step(1, first), "request_not_submitted")
+        f.submit(name)
+        self.assertEqual(f.ctrl.ledger.action_requests[0].submitted_tick, 1)
+        return first
+
+    def test_same_fact_relabelled_after_submission_proves_nothing(self):
+        for status, again, restore in itertools.product(COMMAND_OUTCOMES, (1, 2), (False, True)):
+            with self.subTest(status=status.value, redelivered_at=again, restore=restore):
+                f = Field("a", submit="")
+                first = self.early(f, status=status)
+                if restore:
+                    f.restore()
+                rep = f.step(again, dataclasses.replace(first, receipt_id="B"))
+                self.assertNoExecution(f, "a")
+                self.assertWithheld(rep)
+                # The order is then visibly in force and the unit advances: still not our proof
+                f.step(3)
+                effect = f.record_effect("a", 4)
+                self.assertTrue(effect.effect_observed)
+                self.assertFalse(effect.suggested_plan_executed)
+                self.assertNoExecution(f, "a")
+
+    def test_only_a_later_tick_recovers(self):
+        f = Field("a", submit="")
+        first = self.early(f)
+        f.step(2, dataclasses.replace(first, receipt_id="B"))
+        f.step(3, f.rc("a", tick=2, rid="C"))
+        self.assertEqual((f.verdict("a"), f.state("a")), (ExecutionVerdict.PROVEN, TaskState.EXECUTING))
+        self.assertTrue(f.record_effect("a", 4).suggested_plan_executed)
+        f.restore()
+        self.assertEqual(f.verdict("a"), ExecutionVerdict.PROVEN)
+
+    def test_without_an_early_claim_the_submission_tick_still_counts(self):
+        for again in (1, 2):
+            f = Field("a", submit="")
+            f.step(1)
+            f.submit("a")
+            f.step(again, f.rc("a"))
+            self.assertEqual((f.verdict("a"), f.state("a")), (ExecutionVerdict.PROVEN, TaskState.EXECUTING))
+            f.restore()
+        # An early copy from an untrusted source is no host claim and creates no ambiguity
+        f = Field("a", submit="")
+        f.step(1, f.rc("a", rid="A"), receipt_provenance=AcceptanceProvenance.UNPROVEN_SOURCE)
+        f.submit("a")
+        f.step(1, f.rc("a", rid="B"))
+        self.assertEqual(f.verdict("a"), ExecutionVerdict.PROVEN)
+
+    def test_repeats_are_idempotent_in_any_order(self):
+        for order in itertools.permutations("ABC"):
+            with self.subTest(order="".join(order)):
+                f = Field("a", submit="")
+                first = self.early(f)
+                request = f.ctrl.ledger.action_requests[0]
+                for tick in (1, 2, 3):
+                    rep = f.step(tick, *(dataclasses.replace(first, receipt_id=i) for i in order))
+                    f.restore()
+                self.assertEqual({a.authority_verdict for a in rep.acceptances},
+                                 {AuthorityVerdict.DUPLICATE_IGNORED})
+                self.assertEqual(f.ctrl.ledger.action_requests[0], request)
+                self.assertNoExecution(f, "a")
+
+    def test_a_different_outcome_of_the_same_tick_is_no_better(self):
+        f = Field("a", submit="")
+        self.early(f, status=ReceiptStatus.REJECTED)
+        self.assertWithheld(f.step(2, f.rc("a", rid="B")))
+        self.assertNoExecution(f, "a")
+
+    def test_ambiguity_covers_the_whole_command(self):
+        f = Field("a", submit="", units_each=2)
+        r1, r2 = _accept_receipts(f.ctrl, (f["a"].proposal,), tick=1)
+        f.step(1, r1)
+        f.submit("a")
+        self.assertWithheld(f.step(2, dataclasses.replace(r1, receipt_id="B"), r2))
+        self.assertNoExecution(f, "a")
+        f.step(3, *(dataclasses.replace(r, receipt_id=f"late-{r.unit_id}", tick=3) for r in (r1, r2)))
+        self.assertEqual(f.verdict("a"), ExecutionVerdict.PROVEN)
+        f.restore()
+
+    def test_other_squads_are_unaffected(self):
+        for early, other in ("ab", "ba"):
+            with self.subTest(early=early):
+                f = Field(submit="")
+                f.step(1, f.rc(early, rid="A"))
+                f.submit("a", "b")
+                rep = f.step(1, f.rc(early, rid="B"), f.rc(other, rid="O"))
+                self.assertEqual({a.squad_id: a.status for a in rep.acceptances},
+                                 {early: "not_authoritative", other: "accepted"})
+                f.restore()
+                self.assertNoExecution(f, early)
+                self.assertEqual((f.verdict(other), f.state(other)),
+                                 (ExecutionVerdict.PROVEN, TaskState.EXECUTING))
+                marks = {r.squad_id: r.early_receipt_tick for r in f.ctrl.ledger.action_requests
+                         if r.request_kind == "order_proposal"}
+                self.assertEqual(marks, {early: 1, other: None})
+                # Ids still name one outcome seat-wide: the ambiguous squad reusing one voids both
+                f.step(3, f.rc(early, tick=3, rid="O"))
+                self.assertNoExecution(f, early, ExecutionVerdict.UNPROVEN)
+                self.assertEqual(f.verdict(other), ExecutionVerdict.UNPROVEN)
+
+    def test_a_false_date_does_not_recover_it(self):
+        # Seen before the submission, but dated two ticks ahead
+        f = Field("a", submit="")
+        self.early(f, tick=3)
+        f.step(3, f.rc("a", tick=3, rid="B"), f.rc("a", tick=2, rid="C"))
+        self.assertNoExecution(f, "a")
+        # Relabelled after the submission with a date that had not come yet, then delivered again
+        g = Field("a", submit="")
+        self.early(g)
+        ahead = g.rc("a", tick=2, rid="B")
+        self.assertWithheld(g.step(1, ahead))
+        g.step(2, ahead, g.rc("a", tick=2, rid="C"))
+        self.assertNoExecution(g, "a")
+        for field in (f, g):
+            field.step(4, field.rc("a", tick=4, rid="real"))
+            self.assertEqual(field.verdict("a"), ExecutionVerdict.PROVEN)
+            field.restore()
+
+    def test_claim_seen_before_the_command_exists(self):
+        claim = Field("ab").rc("b", rid="A")
+        f = Field("ab", propose="a", submit="a")
+        f.step(1, claim)
+        f.propose("b", 1)
+        self.assertEqual(f["b"].proposal.lease_id, claim.lease_id)
+        f.submit("b")
+        f.step(2, dataclasses.replace(claim, receipt_id="B", action_id=None))
+        self.assertNoExecution(f, "b")
+        f.step(3, f.rc("b", tick=3, rid="real"))
+        self.assertEqual(f.verdict("b"), ExecutionVerdict.PROVEN)
+        f.restore()
+
+    def test_claims_already_in_conflict_before_submission(self):
+        f = Field("a", submit="")
+        f.step(1, f.rc("a", rid="A"), f.rc("a", rid="A", status=ReceiptStatus.REJECTED))
+        f.submit("a")
+        self.assertWithheld(f.step(2, f.rc("a", rid="B")))
+        self.assertNoExecution(f, "a", ExecutionVerdict.UNPROVEN)
+
+    def test_claim_dated_before_the_submission_but_delivered_after_it(self):
+        def _field():
+            f = Field("a", submit="")
+            f.step(2)
+            f.submit("a")
+            return f
+        old = {"tick": 1, "rid": "old"}
+        f = _field()
+        self.assertWithheld(f.step(2, f.rc("a", **old)), "receipt_before_submission")
+        self.assertWithheld(f.step(3, f.rc("a", tick=2, rid="B")))
+        self.assertNoExecution(f, "a")
+        # Reverse arrival: the proof resting on the submission tick is withdrawn, T0 is not rewound
+        f = _field()
+        f.step(3, f.rc("a", tick=2, rid="B"))
+        self.assertTrue(f.record_effect("a", 4).suggested_plan_executed)
+        f.step(4, f.rc("a", **old))
+        for _ in range(2):
+            proof = f.ctrl.ledger.prove_execution(f["a"].moment_id)
+            self.assertEqual((proof.verdict, proof.reason),
+                             (ExecutionVerdict.UNPROVEN, "receipt_order_ambiguous"))
+            self.assertFalse(f.effect("a").suggested_plan_executed)
+            f.restore()
+        # Control: a proof from a later tick does not depend on that order
+        f = _field()
+        f.step(3, f.rc("a", tick=3, rid="B"))
+        f.step(4, f.rc("a", **old))
+        self.assertEqual(f.verdict("a"), ExecutionVerdict.PROVEN)
+        f.restore()
+
+    def test_pause_answered_before_it_was_sent(self):
+        for early, late, verdict in ((True, 3, ExecutionVerdict.UNPROVEN), (False, 3, ExecutionVerdict.PROVEN),
+                                     (True, 4, ExecutionVerdict.PROVEN)):
+            with self.subTest(early=early, answered=late):
+                f = Field("a")
+                f.step(1, f.rc("a"))
+                directives, mid = f.pause("a", 2)
+                release = _release_receipts(f.ctrl, directives, tick=3)[0]
+                if early:   # dated ahead, so T0 rejects it and keeps the lease open
+                    f.step(2, release, verb="guard")
+                f.ctrl.mark_directives_submitted(directives)
+                f.step(late, dataclasses.replace(release, receipt_id="B", tick=late), verb="guard")
+                self.assertEqual(f.ctrl.ledger.prove_execution(mid).verdict, verdict)
+                f.restore()
+                self.assertEqual(f.ctrl.ledger.prove_execution(mid).verdict, verdict)
+
+    def test_wrong_sequence_falls_back_without_becoming_proof(self):
+        f = Field("a", submit="")
+        f.step(1, f.rc("a", rid="A", command_seq=2))
+        self.assertEqual(f.state("a"), TaskState.OUT_OF_CONTROL)
+        f.submit("a")
+        f.step(1, f.rc("a", rid="B"))
+        self.assertNotEqual(f.verdict("a"), ExecutionVerdict.PROVEN)
+        self.assertEqual(f.executes("a"), [])
+        f.restore()
+
+    def test_submission_is_dated_by_the_latest_tick_this_seat_has_seen(self):
+        f = Field("ab", propose="a", submit="", max_active_tasks_per_seat=1)
+        f.step(1, f.rc("a", rid="A"))
+        f.ctrl.register_goal(Goal("g-b", MATCH, 2, "raid", target_contact_id=50, preferred_units=f.units["b"]))
+        denied = f.ctrl.propose_squad_task(
+            goal_id="g-b", squad_id="b", unit_ids=f.units["b"], lease_kind=LeaseKind.SQUAD,
+            observation_or_frame=f.obs(5, verb="idle"),
+        )
+        self.assertFalse(denied.proposal_outcome.accepted)
+        self.assertEqual(f.ctrl.machine.last_tick, 1)
+        f.submit("a")
+        self.assertWithheld(f.step(5, f.rc("a", tick=2, rid="B")), "receipt_before_submission")
+        self.assertNoExecution(f, "a")
+
+    def test_ambiguity_outlives_the_evicted_receipt(self):
+        f = Field("a", submit="", ledger=4)
+        first = self.early(f)
+        noise = [f.rc("a", rid=f"n{i}") for i in range(4)]
+        f.step(1, *noise, receipt_provenance=AcceptanceProvenance.UNPROVEN_SOURCE)
+        self.assertNotIn("A", {a.receipt_id for a in f.ctrl.ledger.acceptances})
+        f.restore()
+        self.assertWithheld(f.step(2, dataclasses.replace(first, receipt_id="B")))
+        self.assertEqual(f.executes("a"), [])
+
+    def test_order_facts_cannot_be_edited_out_of_a_snapshot(self):
+        f = Field("a", submit="")
+        first = self.early(f)
+        f.step(2, dataclasses.replace(first, receipt_id="B"))
+        f.step(3, f.rc("a", tick=3, rid="real"))
+        request = f.ctrl.ledger.action_requests[0]
+        self.assertEqual(request.early_receipt_tick, 1)
+        self.assertEqual(request.early_receipt_record_id, f.ctrl.ledger.acceptances[0].record_id)
+        for change in (
+            {"early_receipt_tick": None, "early_receipt_record_id": None},
+            {"early_receipt_tick": None},
+            {"early_receipt_tick": 0},
+            {"early_receipt_tick": 3},
+            {"early_receipt_record_id": "acc-2-99"},
+            {"early_receipt_record_id": f.ctrl.ledger.acceptances[-1].record_id},
+            {"submitted_tick": 3},
+        ):
+            snap = json.loads(f.ctrl.to_json())
+            snap["body"]["ledger"]["action_requests"][0].update(change)
+            snap["sha256"] = canonical_digest(snap["body"])
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                SeatTaskDecisionController.from_dict(snap)
+        snap = json.loads(f.ctrl.to_json())
+        del snap["body"]["ledger"]["action_requests"][0]["early_receipt_tick"]
+        snap["sha256"] = canonical_digest(snap["body"])
+        with self.assertRaises(ValueError):
+            SeatTaskDecisionController.from_dict(snap)
 
 
 if __name__ == "__main__":

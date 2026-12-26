@@ -11,7 +11,8 @@ Strict boundaries:
 - Separates all 5 evidence layers in ``TaskEvidenceLedger``.
 - Canonicalizes duplicate and out-of-order incoming events to eliminate decision jitter, and
   rejects every copy of an event or receipt id that arrives with differing content.
-- Withholds from T0 any receipt for a command not yet submitted, or whose id is ambiguous.
+- Withholds from T0 any receipt for a command not yet submitted, whose id is ambiguous, or that
+  may repeat under a new id a claim seen before the submission.
 - Logs a host receipt only after T0 has ruled on it, bound to the exact command it answers.
 - Supports full fail-closed save/restore serialization (``to_dict``/``from_dict``).
 """
@@ -664,7 +665,7 @@ class SeatTaskDecisionController:
                 execution_stage="reference_proposal_only",
                 reason=sres.fallback_reason or outcome.reason,
             )
-            self._ledger.add_action_request(req)
+            req = self._ledger.add_action_request(req)
             requests.append(req)
         else:
             outcome = self._machine.propose_task(
@@ -711,7 +712,7 @@ class SeatTaskDecisionController:
                         execution_stage="reference_proposal_only",
                         reason=f"plan={prop.plan_id}",
                     )
-                    self._ledger.add_action_request(req)
+                    req = self._ledger.add_action_request(req)
                     requests.append(req)
             else:
                 req = ActionRequestRecord(
@@ -729,7 +730,7 @@ class SeatTaskDecisionController:
                     execution_stage="reference_proposal_only",
                     reason=outcome.reason,
                 )
-                self._ledger.add_action_request(req)
+                req = self._ledger.add_action_request(req)
                 requests.append(req)
 
         for tr in self._machine.transitions():
@@ -792,9 +793,12 @@ class SeatTaskDecisionController:
         )
 
     def _mark_submitted(self, req: ActionRequestRecord, execution_stage: str) -> ActionRequestRecord:
+        # A denied proposal shows the adapter a later tick without advancing T0's clock.
+        frame = self._last_frame
+        seen = frame.observation.tick if frame is not None and not frame.clock_rollback else 0
         return self._ledger.mark_request_submitted(
             req.record_id,
-            submitted_tick=max(req.tick, self._machine.last_tick or 0),
+            submitted_tick=max(req.tick, self._machine.last_tick or 0, seen),
             execution_stage=execution_stage,
         )
 
@@ -859,7 +863,7 @@ class SeatTaskDecisionController:
         while len(store) > limit:
             del store[next(iter(store))]
 
-    def _unsent_reason(self, rc: HostReceipt) -> str:
+    def _unsent_reason(self, rc: HostReceipt, now: int) -> str:
         """Why ``rc`` cannot answer a command this seat had really sent, or "" if T0 may judge it.
 
         T0 opens a command as in flight when it proposes it and does not know whether the adapter
@@ -881,12 +885,17 @@ class SeatTaskDecisionController:
             return "request_recorded_as_not_submitted"
         if not found[0].submitted_to_host:
             return "request_not_submitted"
-        return "" if found[0].sent_by(rc.tick) else "receipt_before_submission"
+        if not found[0].sent_by(rc.tick):
+            return "receipt_before_submission"
+        # With an early claim on record a date must prove the order, so it cannot lie ahead either.
+        doubtful = found[0].early_receipt_tick is not None and rc.tick > now
+        return "receipt_order_ambiguous" if doubtful or not found[0].answerable_at(rc.tick) else ""
 
     def _screen_receipts(
         self,
         receipts: Sequence[HostReceipt],
         provenance: AcceptanceProvenance,
+        now: int,
     ) -> tuple[tuple[HostReceipt, ...], dict[int, tuple[AuthorityVerdict, str]]]:
         """Withhold from T0 what cannot identify one outcome of a sent command; T0 judges the rest.
 
@@ -935,7 +944,7 @@ class SeatTaskDecisionController:
             elif rc.receipt_id in forwarded_ids or rc.receipt_id in void:
                 ruled[i] = (AuthorityVerdict.DUPLICATE_IGNORED, "duplicate_receipt_id")
                 continue
-            elif unsent := self._unsent_reason(rc):
+            elif unsent := self._unsent_reason(rc, now):
                 ruled[i] = (AuthorityVerdict.UNPROVEN, unsent)
                 void[rc.receipt_id] = unsent
                 continue
@@ -964,7 +973,7 @@ class SeatTaskDecisionController:
         )
         if not is_command:
             # The host may close a lease on its own; that answers no directive of ours.
-            earlier = [r for r in found if r.sent_by(rc.tick)]
+            earlier = [r for r in found if r.answerable_at(rc.tick)]
             return (earlier[0] if len(earlier) == 1 else None), ""
         if len(found) != 1:
             return None, "no_unique_matching_request"
@@ -982,6 +991,8 @@ class SeatTaskDecisionController:
             return None, "request_has_no_moment"
         if not req.sent_by(rc.tick):
             return None, "receipt_before_submission"
+        if not req.answerable_at(rc.tick):
+            return None, "receipt_order_ambiguous"
         return req, ""
 
     def _record_receipts(
@@ -1064,7 +1075,7 @@ class SeatTaskDecisionController:
                 found = self._requests(
                     lease_id=tr.lease_id, lease_grant_seq=lease.grant_seq, command_seq=int(seq),
                 )
-                if len(found) == 1 and found[0].moment_id is not None and found[0].sent_by(tr.tick):
+                if len(found) == 1 and found[0].moment_id is not None and found[0].answerable_at(tr.tick):
                     attribution, req = "confirmed_command", found[0]
                     mid = req.moment_id
         elif evaluator is not None:
@@ -1164,7 +1175,7 @@ class SeatTaskDecisionController:
             self._machine.config.max_seen_event_ids,
         )
         stale_events = tuple((e.event_id, "stale_match_event") for e in raw_events if e.match_id != obs.match_id)
-        t0_receipts, ruled_receipts = self._screen_receipts(receipts, receipt_provenance)
+        t0_receipts, ruled_receipts = self._screen_receipts(receipts, receipt_provenance, obs.tick)
         if not frame.clock_rollback and not frame.new_match_reset:
             self._observe_progress(frame)
 
@@ -1257,7 +1268,7 @@ class SeatTaskDecisionController:
                 execution_stage="reference_proposal_only",
                 reason=f"plan={prop.plan_id}",
             )
-            self._ledger.add_action_request(req)
+            req = self._ledger.add_action_request(req)
             step_requests.append(req)
 
         if eval_adapter is not None:
@@ -1292,7 +1303,7 @@ class SeatTaskDecisionController:
                     execution_stage="reference_proposal_only",
                     reason=sres.fallback_reason or sres.evaluation_decision.reason,
                 )
-                self._ledger.add_action_request(req)
+                req = self._ledger.add_action_request(req)
                 step_requests.append(req)
 
         # Layer 4: record exact TaskStateMachine transitions
