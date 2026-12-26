@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
-from typing import Any, Iterable, Sequence
+from typing import Any, Sequence
 
 from tools.task_model import (
     DecisionKind,
@@ -81,7 +81,13 @@ DIRECTIVE_REQUEST_KINDS = frozenset(("lease_directive", "base_yield"))
 EARLY_RECEIPT_REASONS = frozenset((
     "request_not_submitted", "request_recorded_as_not_submitted", "receipt_before_submission",
 ))
+# T0 refuses these acceptances only because the lease is no longer open: the host still did it.
+CLOSED_LEASE_REASONS = frozenset(("accepted_for_non_active_lease", "stale_closed_lease"))
 VALID_TRANSITION_ATTRIBUTIONS = frozenset(("decision", "confirmed_command", "unattributed"))
+# Exact false dates kept per request. Beyond that every date from the first dropped one is void.
+MAX_FALSE_DATES = 256
+# Conflicting receipt ids kept per request. Once full, no further receipt can answer the request.
+MAX_CONFLICTING_IDS = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,7 +202,13 @@ class SuggestionRecord:
 
 @dataclass(frozen=True, slots=True)
 class ActionRequestRecord:
-    """Layer 2: Action request emitted by TaskStateMachine (or explicit no-op / blocked)."""
+    """Layer 2: Action request emitted by TaskStateMachine (or explicit no-op / blocked).
+
+    The last block of fields is everything host claims have established about this request that can
+    withhold a receipt or refuse a proof. It is learned when a claim is logged and kept as long as
+    the request itself, whatever became of its units. Evicting a Layer 3 record can therefore only
+    remove support for a proof; it never lifts a doubt.
+    """
     record_id: str
     moment_id: str | None
     match_id: str
@@ -221,6 +233,16 @@ class ActionRequestRecord:
     # Layer 3 record that set it. Kept here so it outlives that record and any receipt id.
     early_receipt_tick: int | None = None
     early_receipt_record_id: str | None = None
+    # Dates claimed after the submission but before they had come, and the first of those that no
+    # longer fitted. They matter only once an early claim exists: only then must a date by itself
+    # prove that a claim follows the submission.
+    false_dates: tuple[int, ...] = ()
+    false_dates_from: int | None = None
+    receipts_conflict: bool = False             # a claim about it, or an id it rests on, is in conflict
+    conflicting_ids: tuple[str, ...] = ()       # ids of such claims, none of which may count later
+    accepted_units: tuple[int, ...] = ()        # units the host reported as having taken this order
+    host_closure: str | None = None             # the host closed the lease by itself, for this reason
+    declared_unsent: bool = False               # recorded as never submitted; it cannot be sent later
 
     def __post_init__(self) -> None:
         require(isinstance(self.record_id, str) and bool(self.record_id.strip()), "invalid record_id")
@@ -257,6 +279,31 @@ class ActionRequestRecord:
                     and bool(self.early_receipt_record_id.strip())
                     and self.lease_id is not None and self.lease_grant_seq is not None,
                     "invalid early receipt")
+        for name in ("false_dates", "accepted_units"):
+            values = tuple(getattr(self, name))
+            require(all(is_int(v) and v >= 0 for v in values)
+                    and all(a < b for a, b in zip(values, values[1:])), f"invalid {name}")
+            object.__setattr__(self, name, values)
+        require(len(self.false_dates) <= MAX_FALSE_DATES
+                and (not self.false_dates or (
+                    self.submitted_tick is not None and self.false_dates[0] > self.submitted_tick)),
+                "invalid false_dates")
+        require(self.false_dates_from is None or (
+            is_int(self.false_dates_from) and len(self.false_dates) == MAX_FALSE_DATES
+            and self.false_dates_from > self.false_dates[-1]), "invalid false_dates_from")
+        require(set(self.accepted_units) <= {o.unit_id for o in orders}, "invalid accepted_units")
+        ids = tuple(self.conflicting_ids)
+        require(len(ids) <= MAX_CONFLICTING_IDS and all(isinstance(i, str) and bool(i.strip()) for i in ids)
+                and all(a < b for a, b in zip(ids, ids[1:])) and (not ids or self.receipts_conflict),
+                "invalid conflicting_ids")
+        object.__setattr__(self, "conflicting_ids", ids)
+        require(isinstance(self.receipts_conflict, bool) and isinstance(self.declared_unsent, bool),
+                "receipts_conflict and declared_unsent must be bool")
+        require(not (self.declared_unsent and self.submitted_to_host),
+                "request already recorded as not submitted")
+        require(self.host_closure is None or (
+            self.host_closure in HOST_CLOSURE_REASONS and self.request_kind in DIRECTIVE_REQUEST_KINDS),
+            "invalid host_closure")
         if self.request_kind == "no_order_continue":
             require(not self.emits_new_order and not orders,
                     "no_order_continue must emit zero new orders")
@@ -281,8 +328,13 @@ class ActionRequestRecord:
         """Whether this request had already been handed to the host at ``tick``."""
         return self.submitted_tick is not None and self.submitted_tick <= tick
 
-    def answerable_at(self, tick: int) -> bool:
-        """Whether a host claim dated ``tick`` provably follows the submission.
+    def is_false_date(self, tick: int) -> bool:
+        return tick in self.false_dates or (
+            self.false_dates_from is not None and tick >= self.false_dates_from
+        )
+
+    def follows_early_claims(self, tick: int) -> bool:
+        """Whether ``tick`` is late enough to follow the submission and every earlier claim.
 
         Ticks cannot order events within one tick. That is harmless until a claim is known to
         precede the submission: the host may then repeat it under a new id, so only a tick later
@@ -291,6 +343,31 @@ class ActionRequestRecord:
         if not self.sent_by(tick):
             return False
         return self.early_receipt_tick is None or tick > max(self.submitted_tick, self.early_receipt_tick)
+
+    def answerable_at(self, tick: int) -> bool:
+        """Whether a host claim dated ``tick`` provably follows the submission."""
+        return self.follows_early_claims(tick) and (
+            self.early_receipt_tick is None or not self.is_false_date(tick)
+        )
+
+    def with_claim_date(self, tick: int, *, seen: int, source: str) -> ActionRequestRecord:
+        """This request after a claim about it dated ``tick`` reached this seat at ``seen``.
+
+        A claim precedes the submission if it arrived first or is dated earlier. The result does
+        not depend on the order in which claims are learned.
+        """
+        if self.submitted_tick is None or tick < self.submitted_tick:
+            if self.early_receipt_tick is not None and tick <= self.early_receipt_tick:
+                return self
+            return replace(self, early_receipt_tick=tick, early_receipt_record_id=source)
+        if tick <= max(seen, self.submitted_tick) or self.is_false_date(tick):
+            return self
+        dates = sorted((*self.false_dates, tick))
+        limit = dates.pop() if len(dates) > MAX_FALSE_DATES else self.false_dates_from
+        return replace(self, false_dates=tuple(dates), false_dates_from=limit)
+
+    def bars_receipt_id(self, receipt_id: str) -> bool:
+        return receipt_id in self.conflicting_ids or len(self.conflicting_ids) == MAX_CONFLICTING_IDS
 
     def named_by(self, claim: HostReceipt | AcceptanceRecord, host_status: str) -> bool:
         """Whether a claim of this request's own match names exactly this request."""
@@ -326,6 +403,13 @@ class ActionRequestRecord:
             "submitted_tick": self.submitted_tick,
             "early_receipt_tick": self.early_receipt_tick,
             "early_receipt_record_id": self.early_receipt_record_id,
+            "false_dates": list(self.false_dates),
+            "false_dates_from": self.false_dates_from,
+            "receipts_conflict": self.receipts_conflict,
+            "conflicting_ids": list(self.conflicting_ids),
+            "accepted_units": list(self.accepted_units),
+            "host_closure": self.host_closure,
+            "declared_unsent": self.declared_unsent,
             "execution_stage": self.execution_stage,
             "reason": self.reason,
         }
@@ -358,6 +442,13 @@ class ActionRequestRecord:
             submitted_tick=data["submitted_tick"],
             early_receipt_tick=data["early_receipt_tick"],
             early_receipt_record_id=data["early_receipt_record_id"],
+            false_dates=tuple(data["false_dates"]),
+            false_dates_from=data["false_dates_from"],
+            receipts_conflict=data["receipts_conflict"],
+            conflicting_ids=tuple(data["conflicting_ids"]),
+            accepted_units=tuple(data["accepted_units"]),
+            host_closure=data["host_closure"],
+            declared_unsent=data["declared_unsent"],
             execution_stage=data["execution_stage"],
             reason=data.get("reason", ""),
         )
@@ -493,6 +584,28 @@ class AcceptanceRecord:
             and self.match_id == req.match_id and self.host_match_id == req.match_id
             and self.match_generation == req.match_generation
             and req.named_by(self, self.host_status)
+        )
+
+    def conflicts_with(self, req: ActionRequestRecord) -> bool:
+        """Whether this claim about ``req`` was withheld because the host contradicted itself."""
+        return (
+            self.authority_verdict == AuthorityVerdict.CONFLICTING
+            and self.match_id == req.match_id and self.match_generation == req.match_generation
+            and req.lease_id is not None and self.lease_id == req.lease_id
+            and self.lease_grant_seq == req.lease_grant_seq and self.command_seq == req.command_seq
+        )
+
+    def reports_acceptance_of(self, req: ActionRequestRecord) -> bool:
+        """Whether the host took this unit's order of ``req``, even if T0 had closed the lease."""
+        if self.host_status != "accepted" or not self.names_request(req):
+            return False
+        if self.authority_verdict == AuthorityVerdict.VERIFIED:
+            return self.request_record_id == req.record_id
+        return (
+            self.authority_verdict == AuthorityVerdict.REJECTED
+            and self.authority_reason in CLOSED_LEASE_REASONS
+            and self.host_action_id in (None, req.action_id)
+            and any(o.unit_id == self.unit_id and self.order_verb in ("", o.verb) for o in req.orders)
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -1020,26 +1133,6 @@ def attribute_execution(
     return _VERDICT_ATTRIBUTION[proof.verdict], False, unexecuted
 
 
-@dataclass(frozen=True, slots=True)
-class ClaimOrder:
-    """What every known host claim about one request says about dates, whatever their order.
-
-    ``early_tick`` is the latest date of a claim known to precede the submission. ``false_dates``
-    are dates claimed before they had come. They matter only once an early claim exists, because
-    only then does the date itself have to prove that a claim follows the submission.
-    """
-    request: ActionRequestRecord
-    early_tick: int | None
-    false_dates: frozenset[int]
-
-    def answerable_at(self, tick: int) -> bool:
-        if not self.request.sent_by(tick):
-            return False
-        return self.early_tick is None or (
-            tick > max(self.request.submitted_tick, self.early_tick) and tick not in self.false_dates
-        )
-
-
 class TaskEvidenceLedger:
     """Bounded, seat-correlatable, 5-layer separated audit store for task decision evidence."""
 
@@ -1094,19 +1187,6 @@ class TaskEvidenceLedger:
         self._seq[prefix] += 1
         return f"{prefix}-{seat}-{self._seq[prefix]}"
 
-    def claim_order(
-        self, req: ActionRequestRecord, incoming: Iterable[tuple[int, int]] = (),
-    ) -> ClaimOrder:
-        """Fold every held claim about ``req``, plus ``incoming`` (date, arrival tick) pairs."""
-        early, false_dates = req.early_receipt_tick, set()
-        held = [(a.tick, a.recorded_tick) for a in self._acceptances if a.names_request(req)]
-        for tick, seen in (*held, *incoming):
-            if req.submitted_tick is None or tick < req.submitted_tick:
-                early = tick if early is None else max(early, tick)
-            elif tick > seen:
-                false_dates.add(tick)
-        return ClaimOrder(req, early, frozenset(false_dates))
-
     def _append_bounded(self, stream: list[Any], item: Any) -> None:
         stream.append(item)
         if len(stream) > self._max_entries:
@@ -1121,27 +1201,45 @@ class TaskEvidenceLedger:
         self._append_bounded(self._suggestions, record)
 
     def add_action_request(self, record: ActionRequestRecord) -> ActionRequestRecord:
-        """Store a request, marked with any claim about it that arrived before it even existed."""
+        """Store a request together with what claims logged before it existed say about it."""
         require(isinstance(record, ActionRequestRecord), "expected ActionRequestRecord")
-        for claim in self._acceptances:
-            record = self._with_early_receipt(record, claim)
+        record = self._learn(record, (), self._acceptances)
         self._append_bounded(self._action_requests, record)
         return record
 
     @staticmethod
-    def _with_early_receipt(req: ActionRequestRecord, claim: AcceptanceRecord) -> ActionRequestRecord:
-        """``req`` after learning of ``claim``, which must be new to the ledger or to ``req``.
-
-        A claim precedes the submission if it arrived first or is dated earlier.
-        """
-        known = req.early_receipt_tick
-        if (
-            not claim.names_request(req)
-            or not (req.submitted_tick is None or claim.tick < req.submitted_tick)
-            or (known is not None and claim.tick <= known)
-        ):
-            return req
-        return replace(req, early_receipt_tick=claim.tick, early_receipt_record_id=claim.record_id)
+    def _learn(
+        req: ActionRequestRecord,
+        held: Sequence[AcceptanceRecord],
+        claims: Sequence[AcceptanceRecord],
+    ) -> ActionRequestRecord:
+        """``req`` after ``claims``, logged behind the ``held`` ones."""
+        for i, claim in enumerate(claims):
+            if claim.request_record_id == req.record_id and claim.status == "not_submitted":
+                req = replace(req, declared_unsent=True)
+            if claim.conflicts_with(req):
+                ids = sorted({*req.conflicting_ids, claim.receipt_id})[:MAX_CONFLICTING_IDS]
+                req = replace(req, receipts_conflict=True, conflicting_ids=tuple(ids))
+            if not claim.names_request(req):
+                continue
+            req = req.with_claim_date(claim.tick, seen=claim.recorded_tick, source=claim.record_id)
+            if (
+                claim.request_record_id == req.record_id and claim.reason in HOST_CLOSURE_REASONS
+                and req.request_kind in DIRECTIVE_REQUEST_KINDS and req.host_closure is None
+            ):
+                req = replace(req, host_closure=claim.reason)
+            if claim.unit_id in req.accepted_units or not claim.reports_acceptance_of(req):
+                continue
+            # The host may contradict itself about one unit; T0 settled that by the first outcome.
+            if claim.authority_verdict == AuthorityVerdict.VERIFIED or (
+                req.answerable_at(claim.tick) and not any(
+                    a.request_record_id == req.record_id and a.status in ("rejected", "cancelled")
+                    and a.unit_id in (None, claim.unit_id)
+                    for a in (*held, *claims[:i])
+                )
+            ):
+                req = replace(req, accepted_units=tuple(sorted((*req.accepted_units, claim.unit_id))))
+        return req
 
     def find_requests(
         self,
@@ -1166,12 +1264,6 @@ class TaskEvidenceLedger:
             and (command_seq is None or r.command_seq == command_seq)
         )
 
-    def has_unsubmitted_record(self, request: ActionRequestRecord) -> bool:
-        return any(
-            a.status == "not_submitted" and a.request_record_id == request.record_id
-            for a in self._acceptances
-        )
-
     def mark_request_submitted(
         self,
         record_id: str,
@@ -1187,8 +1279,7 @@ class TaskEvidenceLedger:
         for idx in range(len(self._action_requests) - 1, -1, -1):
             rec = self._action_requests[idx]
             if rec.record_id == record_id:
-                require(not self.has_unsubmitted_record(rec),
-                        "request already recorded as not submitted")
+                require(not rec.declared_unsent, "request already recorded as not submitted")
                 updated = rec.with_submission(
                     submitted_tick=submitted_tick if rec.submitted_tick is None else rec.submitted_tick,
                     execution_stage=execution_stage,
@@ -1268,10 +1359,7 @@ class TaskEvidenceLedger:
         if voided:
             return _proof(ExecutionVerdict.UNPROVEN, voided[0], bound)
         # The early claim may surface only after T0 admitted a receipt that it makes doubtful.
-        false_dates = self.claim_order(req).false_dates
-        if req.early_receipt_tick is not None and any(
-            a.tick <= req.submitted_tick or a.tick in false_dates for a in bound
-        ):
+        if not all(req.answerable_at(a.tick) for a in bound):
             return _proof(ExecutionVerdict.UNPROVEN, "receipt_order_ambiguous", bound)
         trns = sorted(
             (t for t in self._transitions if _same_epoch(t) and t.lease_id == req.lease_id),
@@ -1284,10 +1372,7 @@ class TaskEvidenceLedger:
     @staticmethod
     def _prove_command(req, claims, trns, _proof) -> ExecutionProof:
         bound = [a for a in claims if a.request_record_id == req.record_id]
-        if any(
-            a.authority_verdict == AuthorityVerdict.CONFLICTING and a.command_seq == req.command_seq
-            for a in claims
-        ):
+        if req.receipts_conflict:
             return _proof(ExecutionVerdict.UNPROVEN, "conflicting_receipts", bound)
         for status, verdict in (
             ("unknown", ExecutionVerdict.UNKNOWN),
@@ -1296,7 +1381,7 @@ class TaskEvidenceLedger:
         ):
             hits = [a for a in bound if a.status == status]
             if hits:
-                if any(a.status == "accepted" for a in bound):
+                if req.accepted_units:
                     return _proof(ExecutionVerdict.UNPROVEN, f"partial_batch_{status}", bound)
                 return _proof(verdict, hits[0].reason or status, hits)
 
@@ -1324,11 +1409,11 @@ class TaskEvidenceLedger:
                 TransitionKind.LEASE_HOLD_UNKNOWN.value, TransitionKind.INVALIDATE.value))
         ]
         if lost:
-            return _proof(ExecutionVerdict.UNKNOWN, lost[0].reason, accepted, lost)
+            return _proof(ExecutionVerdict.UNKNOWN, lost[0].reason, accepted, (*executes, *lost))
         units = {o.unit_id for o in req.orders}
         if {a.unit_id for a in accepted} != units:
             return _proof(ExecutionVerdict.PENDING,
-                          "partial_batch_pending" if accepted else "awaiting_host_receipt", accepted)
+                          "partial_batch_pending" if req.accepted_units else "awaiting_host_receipt", accepted)
         if len(accepted) != len(units) or len(executes) != 1:
             return _proof(ExecutionVerdict.UNPROVEN, "no_unique_execute_transition", accepted, executes)
         if executes[0].tick < max(a.recorded_tick for a in accepted):
@@ -1337,7 +1422,7 @@ class TaskEvidenceLedger:
 
     @staticmethod
     def _prove_withdrawal(req, claims, trns, _proof) -> ExecutionProof:
-        if any(a.authority_verdict == AuthorityVerdict.CONFLICTING and a.command_seq == 0 for a in claims):
+        if req.receipts_conflict:
             return _proof(ExecutionVerdict.UNPROVEN, "conflicting_receipts")
         decided = [
             t for t in trns
@@ -1351,9 +1436,9 @@ class TaskEvidenceLedger:
         if lost:
             return _proof(ExecutionVerdict.UNKNOWN, lost[0].reason, (), lost)
         bound = [a for a in claims if a.request_record_id == req.record_id]
-        closed = [a for a in bound if a.reason in HOST_CLOSURE_REASONS]
-        if closed:
-            return _proof(ExecutionVerdict.UNPROVEN, f"host_closed_lease:{closed[0].reason}", closed)
+        if req.host_closure is not None:
+            return _proof(ExecutionVerdict.UNPROVEN, f"host_closed_lease:{req.host_closure}",
+                          [a for a in bound if a.reason in HOST_CLOSURE_REASONS])
         released = [a for a in bound if a.status == "released"]
         settled = [t for t in later if t.transition_kind == TransitionKind.LEASE_RELEASE.value]
         if not released and not settled:
@@ -1367,29 +1452,34 @@ class TaskEvidenceLedger:
         self.add_acceptances((record,))
 
     def add_acceptances(self, records: Sequence[AcceptanceRecord]) -> None:
-        """Log one batch as a whole: nothing is evicted before every record in it is known."""
+        """Log one batch as a whole: every request learns from all of it before anything is evicted."""
         for record in records:
             require(isinstance(record, AcceptanceRecord), "expected AcceptanceRecord")
-        for record in records:
-            for idx, req in enumerate(self._action_requests):
-                self._action_requests[idx] = self._with_early_receipt(req, record)
-        stream = [*self._acceptances, *records]
-        excess = max(0, len(stream) - self._max_entries)
-        answered = {a.request_record_id for a in stream}
-        for leaving in stream[:excess]:
-            self._keep_false_date(leaving, answered)
-        self._acceptances[:] = stream[excess:]
-
-    def _keep_false_date(self, leaving: AcceptanceRecord, answered: set[str | None]) -> None:
-        """Move a false date about to be evicted into the mark of each request still unanswered."""
-        if leaving.recorded_tick is None or leaving.tick <= leaving.recorded_tick:
+        if not records:
             return
+        held = tuple(self._acceptances)
+        self._acceptances.extend(records)
+        clashing = self._clashing_requests()
         for idx, req in enumerate(self._action_requests):
-            known = req.early_receipt_tick
-            if (known is not None and leaving.tick > known and req.record_id not in answered
-                    and leaving.names_request(req)):
-                self._action_requests[idx] = replace(
-                    req, early_receipt_tick=leaving.tick, early_receipt_record_id=leaving.record_id)
+            req = self._learn(req, held, records)
+            if req.record_id in clashing and not req.receipts_conflict:
+                req = replace(req, receipts_conflict=True)
+            self._action_requests[idx] = req
+        del self._acceptances[:-self._max_entries]
+
+    def _clashing_requests(self) -> set[str]:
+        """Requests answered by a held receipt whose id the host also used for something else."""
+        void: dict[tuple[str, int], dict[str, str]] = {}
+        out: set[str] = set()
+        for a in self._acceptances:
+            if a.request_record_id is None or a.receipt_id is None:
+                continue
+            epoch = (a.match_id, a.match_generation)
+            if epoch not in void:
+                void[epoch] = self.void_receipt_ids(match_id=epoch[0], match_generation=epoch[1])
+            if void[epoch].get(a.receipt_id) == "conflicting_receipts":
+                out.add(a.request_record_id)
+        return out
 
     def add_transition(self, record: StateTransitionEvidence) -> None:
         require(isinstance(record, StateTransitionEvidence), "expected StateTransitionEvidence")
@@ -1406,6 +1496,15 @@ class TaskEvidenceLedger:
             for stream in (self._action_requests, self._acceptances, self._transitions)
         )
 
+    def _refuted(self, proof: ExecutionProof) -> bool:
+        """Whether held evidence speaks against the proof, rather than some link just being gone."""
+        return proof.reason in ("conflicting_receipts", "receipt_order_ambiguous") or (
+            proof.verdict == ExecutionVerdict.UNKNOWN and any(
+                t.record_id in proof.transition_record_ids and t.attribution == "confirmed_command"
+                for t in self._transitions
+            )
+        )
+
     def withdraw_unsupported_effects(self) -> tuple[ObservedEffectRecord, ...]:
         """Drop the acceptance or execution claim of recorded effects whose proof no longer holds.
 
@@ -1417,10 +1516,7 @@ class TaskEvidenceLedger:
             if e.causal_boundary.attribution_status not in _PROOF_DEPENDENT_ATTRIBUTIONS:
                 continue
             proof = self.prove_execution(e.moment_id)
-            if proof.proven or not (
-                self._links_complete()
-                or proof.reason in ("conflicting_receipts", "receipt_order_ambiguous")
-            ):
+            if proof.proven or not (self._links_complete() or self._refuted(proof)):
                 continue
             status, executed, unexecuted = attribute_execution(
                 proof, effect_observed=e.causal_boundary.effect_observed
@@ -1612,9 +1708,10 @@ class TaskEvidenceLedger:
                     "confirmed transition mismatches its request")
 
     def _verify_receipt_order(self) -> None:
-        """Cross-check every early-receipt mark against the Layer 3 claims still held."""
+        """Cross-check every fact kept on a request against the Layer 3 claims still held."""
         position = {a.record_id: i for i, a in enumerate(self._acceptances)}
         complete = len(self._acceptances) < self._max_entries
+        clashing = self._clashing_requests()
         by_lease: dict[tuple[Any, ...], list[tuple[int, AcceptanceRecord]]] = {}
         for i, a in enumerate(self._acceptances):
             by_lease.setdefault((a.lease_id, a.lease_grant_seq), []).append((i, a))
@@ -1626,7 +1723,8 @@ class TaskEvidenceLedger:
                     claim = self._acceptances[source]
                     require(claim.names_request(r) and claim.tick == known,
                             "early receipt mismatches its record")
-            for i, a in by_lease.get((r.lease_id, r.lease_grant_seq), ()):
+            claims = by_lease.get((r.lease_id, r.lease_grant_seq), ())
+            for i, a in claims:
                 if not a.names_request(r):
                     continue
                 if a.authority_reason in EARLY_RECEIPT_REASONS or r.submitted_tick is None or (
@@ -1634,10 +1732,38 @@ class TaskEvidenceLedger:
                 ):
                     require(known is not None and a.tick <= known,
                             "request does not carry the early receipt recorded for it")
+                elif known is None or a.tick > known:
+                    require(r.with_claim_date(a.tick, seen=a.recorded_tick, source=a.record_id) == r,
+                            "request does not carry the false date recorded for it")
                 if a.authority_reason == "receipt_order_ambiguous":
                     require(known is not None, "ambiguous receipt without an early one")
                 if a.request_record_id == r.record_id and known is not None and (source is None or i > source):
                     require(r.answerable_at(a.tick), "receipt bound although its order is ambiguous")
+            # What is held must be kept on the request; with nothing evicted, nothing else may be.
+            bound = [a for _, a in claims if a.request_record_id == r.record_id]
+            conflicting = {a.receipt_id for _, a in claims if a.conflicts_with(r)}
+            conflict = r.record_id in clashing or bool(conflicting)
+            accepted = {a.unit_id for a in bound if a.status == "accepted"}
+            closures = {a.reason for a in bound if a.reason in HOST_CLOSURE_REASONS
+                        and r.request_kind in DIRECTIVE_REQUEST_KINDS}
+            unsent = any(a.status == "not_submitted" for a in bound)
+            require(
+                conflict <= r.receipts_conflict and all(r.bars_receipt_id(i) for i in conflicting)
+                and accepted <= set(r.accepted_units)
+                and (not closures or r.host_closure is not None) and unsent <= r.declared_unsent,
+                "request does not carry a fact recorded for it",
+            )
+            if complete:
+                ahead = {a.tick for _, a in claims if a.names_request(r) and a.tick > a.recorded_tick}
+                reported = {a.unit_id for _, a in claims if a.reports_acceptance_of(r)}
+                require(
+                    conflict == r.receipts_conflict and set(r.conflicting_ids) <= conflicting
+                    and set(r.accepted_units) <= reported
+                    and (r.host_closure is None or r.host_closure in closures)
+                    and unsent == r.declared_unsent and set(r.false_dates) <= ahead
+                    and (r.false_dates_from is None or r.false_dates_from in ahead),
+                    "request carries a fact that no record supports",
+                )
 
     def to_dict(self) -> dict[str, Any]:
         for m in self._moments:

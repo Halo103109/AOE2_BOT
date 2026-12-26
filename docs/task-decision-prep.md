@@ -1,6 +1,6 @@
 # T5 训练侧任务决策准备：独立编组候选、事件触发与实际执行证据（离线）
 
-[核心契约](../training/tasks/__init__.py) · [决策时刻与特征 Schema](../training/tasks/schema.py) · [编组候选菜单](../training/tasks/menu.py) · [可替换评分器与安全回退](../training/tasks/scorers.py) · [五层证据账本](../training/tasks/evidence.py) · [单席任务决策控制器](../training/tasks/controller.py) · [本席可见进展](../training/tasks/progress.py) · [公开短替身与同父比较](../training/tasks/surrogate.py) · [纯标准库单测](../tests/test_training_tasks.py) · [契约负例回归](../tests/test_training_tasks_contract.py) · [回执权威回归](../tests/test_training_tasks_receipts.py) · [回执批次回归](../tests/test_training_tasks_batches.py) · [短替身验收测试](../tests/test_training_tasks_surrogate.py) · [第一阶段参考状态机](task-model.md) · [第二阶段只读宿主旁路](task-host-shadow.md)
+[核心契约](../training/tasks/__init__.py) · [决策时刻与特征 Schema](../training/tasks/schema.py) · [编组候选菜单](../training/tasks/menu.py) · [可替换评分器与安全回退](../training/tasks/scorers.py) · [五层证据账本](../training/tasks/evidence.py) · [单席任务决策控制器](../training/tasks/controller.py) · [本席可见进展](../training/tasks/progress.py) · [公开短替身与同父比较](../training/tasks/surrogate.py) · [纯标准库单测](../tests/test_training_tasks.py) · [契约负例回归](../tests/test_training_tasks_contract.py) · [回执权威回归](../tests/test_training_tasks_receipts.py) · [回执批次回归](../tests/test_training_tasks_batches.py) · [多单位结算回归](../tests/test_training_tasks_settlement.py) · [短替身验收测试](../tests/test_training_tasks_surrogate.py) · [第一阶段参考状态机](task-model.md) · [第二阶段只读宿主旁路](task-host-shadow.md)
 
 **仅交付独立、离线可验、不改冻结 Runner、不接管实机的训练侧任务决策与证据准备接口（`aoe2.training.tasks.v1`）。**
 
@@ -27,8 +27,8 @@
 
 - 包版本：`aoe2.training.tasks.v1`
 - 决策时刻：`aoe2.training.tasks.moment.v2`（`OBSERVATION_SCHEMA_ID`：54 维有界本席可见特征；`CANDIDATE_SCHEMA_ID`：22 维有界候选特征；`CANDIDATE_CATALOG_ID`：13 槽稳定候选目录）
-- 证据账本：`aoe2.training.tasks.evidence.v4`
-- 控制器快照：`aoe2.training.tasks.controller.v4`
+- 证据账本：`aoe2.training.tasks.evidence.v5`
+- 控制器快照：`aoe2.training.tasks.controller.v5`
 - 公开短替身：`aoe2.training.tasks.surrogate.v2`
 
 #167 返修改变了身份摘要、回执字段和快照键，因此后四项由 `v1` 升为 `v2`。`v1` 快照会被拒绝，不做静默迁移；`v1` 从未接入 Runner，也没有正式数据。
@@ -37,7 +37,9 @@
 
 #173 为动作请求增加了提交前回执的记录（`early_receipt_tick`、`early_receipt_record_id`），证据账本和控制器快照升为 `v4`。`v3` 快照可能已经丢失这项先后事实，同样明确拒绝，不猜测、不迁移。
 
-#175 没有增减字段，仍为 `v4`，已有 `v4` 快照照常加载。例外：快照若把“建议已执行”记在一个按新规则已作废的回执日期上，会因归因无证明而被拒绝。
+#175 没有增减字段，仍为 `v4`。
+
+#177 把一条请求的全部已知疑点移到请求记录上（`false_dates`、`false_dates_from`、`receipts_conflict`、`conflicting_ids`、`accepted_units`、`host_closure`、`declared_unsent`），证据账本和控制器快照升为 `v5`。`v4` 快照可能已随回执淘汰丢失这些事实，按同一原则明确拒绝，不猜测、不迁移。
 
 ### 决策时刻（`TaskDecisionMoment`）与触发分层
 
@@ -121,8 +123,8 @@ T0 状态机未改动，仍是回执的唯一权威。T0 提出命令时就视�
 - **见过提交前回执的命令，只认更晚一拍的回执。** 同一拍内可以先到回执、再登记提交，拍数分不出先后，宿主还可能换新编号重报同一事实。因此请求自身记下最晚的提交前回执日期和对应的第 3 层记录编号：
   - 提交前收到的、日期早于提交的，以及命令生成之前就收到的回执都算，不论当时的裁定。来源不可信的副本不算。
   - 之后的回执日期必须同时晚于提交拍和这个日期，否则裁定为 `receipt_order_ambiguous`，不进入 T0。换编号、换结果、换到后续拍投递都一样；多单位命令整条适用。
-  - 有歧义的命令若收到过日期超前于当时拍数的回执，该日期也作废，到了那一拍重报仍不算数。两者谁先到都一样；其他更晚的真实日期不受影响。
-  - 记录随请求保存，第 3 层回执被淘汰后仍有效。恢复时与仍在账本内的回执逐条核对，删改或缺失即拒绝。
+  - 有歧义的命令若收到过日期超前于当时拍数的回执，该日期也作废，到了那一拍重报仍不算数。两者谁先到都一样；其他真实日期不受影响。
+  - 早期日期和作废日期都随请求保存，第 3 层回执被淘汰后仍有效。恢复时与仍在账本内的回执逐条核对，删改或缺失即拒绝。
   - 若先按提交当拍或已作废日期的回执得到 `proven`，之后才收到日期早于提交的回执，证明和第 5 层执行归因一并撤回。T0 不回滚。
   - 没有这类记录的命令不受影响，提交当拍的回执照常有效；其他编组也不受影响。撤权指令按同样规则判断答复，释放回执仍交给 T0。
 
@@ -136,6 +138,34 @@ T0 状态机未改动，仍是回执的唯一权威。T0 提出命令时就视�
 - 歧义只作用于对应命令。同批的其他编组照常裁定。
 - 明确的撤权、释放或错误序号仍会让 T0 收回控制，但不算有歧义的命令已执行。
 - 分批到达时，后到的事实不能改变已发生的 T0 转移，只能撤回证明。例如同拍回执先单独到达并执行，早期回执下一次才到：T0 仍为执行中，证明降为 `unproven`。两条矛盾结果分两次到达时，先到的那条已由 T0 结算，后到的由 T0 自行拒绝。
+
+### 多单位命令的结算与有限账本（#177）
+
+一条命令的各单位可以先后答复。结算以 T0 的租约为准（`in_flight_seq`、`pending_ack_units`），证据侧据此给出结论：
+
+| 各单位的答复 | T0 | 证明 |
+|---|---|---|
+| 都未答复 | 在途，全部待确认 | `pending`（`awaiting_host_receipt`） |
+| 部分接单，其余未答复 | 仍在途，只剩未答复的单位待确认；已接单的保留 | `pending`（`partial_batch_pending`） |
+| 全部接单 | 执行一次，命令结束 | `proven` |
+| 有拒单、取消或未知，没有单位接单 | 失控或失效，收回租约，其后的答复不再推进命令 | `rejected`、`cancelled` 或 `unknown` |
+| 有拒单、取消或未知，也有单位接单 | 同上 | `unproven`（`partial_batch_*`），绝不写成“未执行” |
+| 回执超时、释放或撤权时仍有单位未答复 | 失控或释放，不执行 | 不会是 `proven` |
+
+**保留规则只有一条：第 3 层回执按先进先出淘汰，请求自己记住所有会扣下回执或否定证明的事实，直到请求记录本身离开账本。** 它不看命令是否已部分或全部确认，因此没有“误判已答复而清掉疑点”的余地。淘汰一条回执只会让证明失去依据，不会改变 T0 的行为，也不会让结论变强。
+
+| 请求记住的事实 | 作用 |
+|---|---|
+| 提交前回执的最晚日期、作废日期 | 换编号重报仍被扣下 |
+| 曾有矛盾，以及相关回执编号 | 命令不可证；这些编号重放仍不进入 T0 |
+| 宿主报告已接单的单位 | 其他单位后来拒单时，不会写成“从未执行”。租约收回后才报告的接单也算 |
+| 宿主自行关闭租约的原因 | 之后的释放不算对撤权指令的答复 |
+| 已记录为从未提交 | 之后不能再登记提交 |
+
+- 事实只在入账时写入：回执入账时，各请求先学完整批再淘汰旧记录；请求入账时，补学仍在账本内的旧回执。裁定同批回执时用同一套日期规则。
+- 占用有上限。每条请求最多记 256 个作废日期，超出后，从被挤掉的最早日期起全部视为作废；最多记 256 个矛盾编号，记满后该命令不再接受任何回执。两者都偏向扣下。
+- 回执本身照常淘汰。已接单单位的回执若在命令结束前被淘汰，T0 仍正常推进，证明因依据不全停在 `pending`。
+- 快照恢复时，仍在账本内的回执所说的事实必须都在请求上；没有发生过淘汰时，请求上也不能有多余的事实。
 
 ### 进展只看本席可见效果
 
@@ -199,7 +229,8 @@ T0 的停滞计时、到期和恢复规则不变。看不到可衡量的效果�
 ```bash
 # 1. 纯标准库单测（零 sim 依赖）
 python3 -m unittest tests.test_training_tasks tests.test_training_tasks_contract \
-  tests.test_training_tasks_receipts tests.test_training_tasks_batches
+  tests.test_training_tasks_receipts tests.test_training_tasks_batches \
+  tests.test_training_tasks_settlement
 
 # 2. 公开模拟器测试与 CLI（子模块已初始化时）
 python3 -m unittest tests.test_training_tasks_surrogate
@@ -229,8 +260,10 @@ PYTHONPATH="$TMPDIR/simpath" python3 -m unittest tests.test_training_tasks_surro
   - `submitted_to_host` 由调用方登记，本模块无法独立证明外部适配器真的发送过。调用方若延迟登记，在登记之前到达的真回执也会被扣下，任务随后按 T0 超时规则失控，不会误记为成功。
   - 宿主若把提交前的结果换新编号，并在真实到达的后续拍标上那一拍的日期，内容上与真回执没有区别，本模块无法识别。回执目前不带宿主侧的提交序号。
   - 见过提交前回执的命令，提交当拍的真回执也会被扣下。宿主若不在后续拍给出新回执，任务按 T0 超时规则失控，不会误记为成功。
-  - 命令生成之前收到的回执若已被账本淘汰（默认保留 2048 条），生成时就看不到它。恢复到收到该回执之前的旧快照也一样。超前日期的回执若在早期回执出现之前就被淘汰，该日期同样无从得知。
+  - 命令生成之前收到的回执若已被账本淘汰（默认保留 2048 条），生成时就看不到它。恢复到收到该回执之前的旧快照也一样。
+  - 请求记录本身也按先进先出淘汰。命令仍在途而请求已被淘汰时，它的回执一律扣下（`no_unique_matching_request`），任务按 T0 超时规则失控。
+  - 多单位命令只收到一个单位的拒单或取消、其余单位始终没有答复时，沿用 T0 的整条结算，报告 `rejected` 或 `cancelled`。未答复的单位是否执行过，本模块无从得知。
   - 同一批内的到达顺序不作为先后证据。宿主若在同一拍既接单又撤权，按先接单、后撤权处理。
   - 未提交命令的租约若收到序号不符的接单或释放/撤权回执，仍按 T0 原规则失控或释放，不会进入 `executing`，也不产生证明。
-  - 编号去重受 `max_seen_receipt_ids` 约束。超出窗口的重用可能再次进入 T0，但只要两条记录仍在账本内，双方都不能 `proven`。
-- **未初始化子模块时的优雅跳过**：若工作树未初始化 `sim/` 且未设置 `PYTHONPATH`，`tests/test_training_tasks_surrogate.py` 会按仓内约定跳过，纯标准库的 `tests/test_training_tasks.py`、`tests/test_training_tasks_contract.py`、`tests/test_training_tasks_receipts.py` 与 `tests/test_training_tasks_batches.py` 始终完整执行。跳过不算通过。
+  - 编号去重受 `max_seen_receipt_ids` 约束。超出窗口的重用可能再次进入 T0，但只要重用发生时先前的记录仍在账本内，双方都不能 `proven`，之后记录被淘汰也一样。
+- **未初始化子模块时的优雅跳过**：若工作树未初始化 `sim/` 且未设置 `PYTHONPATH`，`tests/test_training_tasks_surrogate.py` 会按仓内约定跳过，纯标准库的 `tests/test_training_tasks.py`、`tests/test_training_tasks_contract.py`、`tests/test_training_tasks_receipts.py`、`tests/test_training_tasks_batches.py` 与 `tests/test_training_tasks_settlement.py` 始终完整执行。跳过不算通过。

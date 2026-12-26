@@ -61,7 +61,6 @@ from .evidence import (
     RECEIPT_PROVENANCES,
     AcceptanceRecord,
     ActionRequestRecord,
-    ClaimOrder,
     StateTransitionEvidence,
     SuggestionRecord,
     TaskEvidenceLedger,
@@ -108,8 +107,9 @@ CONTROLLER_SNAPSHOT_KEYS = frozenset((
 # Stored instead of a content digest once an id has been seen with differing content.
 CONFLICTED = "conflicted"
 
-# T0 refuses these receipts without remembering their ids, so the same receipt may still count later.
-_T0_UNREAD_REASONS = frozenset(("future_tick_receipt", "time_rollback", "time_ms_rollback"))
+# Prefix of the digest of a receipt T0 has only refused to date yet. T0 does not remember its id
+# then, so the same receipt may still count later.
+_UNREAD = "unread:"
 
 # Canonical order of same-tick claims about one lease. The answer to a command comes before the
 # closure that ends its lease, and the reply to the host's own seq-0 fallback order lies between
@@ -892,20 +892,19 @@ class SeatTaskDecisionController:
         while len(store) > limit:
             del store[next(iter(store))]
 
-    def _claim_orders(self, receipts: Sequence[HostReceipt], now: int) -> dict[str, ClaimOrder]:
-        """Date facts of every request this batch names, the whole batch included."""
-        orders: dict[str, ClaimOrder] = {}
+    def _claim_orders(self, receipts: Sequence[HostReceipt], now: int) -> dict[str, ActionRequestRecord]:
+        """Every request this batch names, as it will stand once the whole batch is logged."""
+        orders: dict[str, ActionRequestRecord] = {}
         if receipts:
             for req in self._requests(request_kinds=("order_proposal", *DIRECTIVE_REQUEST_KINDS)):
-                dates = [
-                    (rc.tick, now) for rc in receipts
-                    if rc.match_id == req.match_id and req.named_by(rc, rc.status.value)
-                ]
-                if dates:
-                    orders[req.record_id] = self._ledger.claim_order(req, dates)
+                known = req
+                for rc in receipts:
+                    if rc.match_id == req.match_id and req.named_by(rc, rc.status.value):
+                        known = known.with_claim_date(rc.tick, seen=now, source=rc.receipt_id)
+                        orders[req.record_id] = known
         return orders
 
-    def _unsent_reason(self, rc: HostReceipt, orders: Mapping[str, ClaimOrder]) -> str:
+    def _unsent_reason(self, rc: HostReceipt, orders: Mapping[str, ActionRequestRecord]) -> str:
         """Why ``rc`` cannot answer a command this seat had really sent, or "" if T0 may judge it.
 
         T0 opens a command as in flight when it proposes it and does not know whether the adapter
@@ -918,7 +917,7 @@ class SeatTaskDecisionController:
         )
         if len(found) != 1:
             return "no_unique_matching_request" if self._in_flight(rc) else ""
-        if self._ledger.has_unsubmitted_record(found[0]):
+        if found[0].declared_unsent:
             return "request_recorded_as_not_submitted"
         if not found[0].submitted_to_host:
             return "request_not_submitted"
@@ -960,7 +959,8 @@ class SeatTaskDecisionController:
         receipts: Sequence[HostReceipt],
         provenance: AcceptanceProvenance,
         now: int,
-    ) -> tuple[tuple[HostReceipt, ...], dict[int, tuple[AuthorityVerdict, str]], dict[str, ClaimOrder]]:
+        clock_fault: bool,
+    ) -> tuple[tuple[HostReceipt, ...], dict[int, tuple[AuthorityVerdict, str]], dict[str, ActionRequestRecord]]:
         """Withhold from T0 what cannot identify one outcome of a sent command; T0 judges the rest.
 
         ``receipts`` is the whole batch in canonical order. Its facts (id contents, date order,
@@ -980,10 +980,11 @@ class SeatTaskDecisionController:
         variants: dict[str, set[str]] = {}
         for i, rc in current.items():
             variants.setdefault(rc.receipt_id, set()).add(digests[i])
+        known = {rc.receipt_id: self._receipt_identities.get(rc.receipt_id) for rc in current.values()}
         reused = {
             i for i, rc in current.items()
             if len(variants[rc.receipt_id]) > 1
-            or self._receipt_identities.get(rc.receipt_id, digests[i]) != digests[i]
+            or (known[rc.receipt_id] or digests[i]).rpartition(":")[2] != digests[i]
         }
         void = self._ledger.void_receipt_ids(
             match_id=match_id, match_generation=self.match_generation
@@ -992,14 +993,17 @@ class SeatTaskDecisionController:
         unsent = {i: self._unsent_reason(rc, orders) for i, rc in current.items()}
         # Only claims that could still settle a command can contradict each other. One that is void,
         # misdated or already read by T0 would be ignored in a batch of its own, so it is here too.
-        read = {
-            a.receipt_id for a in self._ledger.acceptances
-            if a.host_match_id == match_id and a.match_generation == self.match_generation
-            and a.provenance in RECEIPT_PROVENANCES and a.authority_reason not in _T0_UNREAD_REASONS
-        } if current else set()
+        barred = {
+            i for i, rc in current.items()
+            if void.get(rc.receipt_id) == "conflicting_receipts" or any(
+                req.bars_receipt_id(rc.receipt_id) and req.named_by(rc, rc.status.value)
+                for req in orders.values()
+            )
+        }
         contradictory = self._contradictory({
             i: rc for i, rc in current.items()
-            if not unsent[i] and rc.tick <= now and (i in reused or rc.receipt_id not in read)
+            if not unsent[i] and rc.tick <= now
+            and (i in reused or (i not in barred and known[rc.receipt_id] != digests[i]))
         })
 
         forwarded_ids: set[str] = set()
@@ -1011,7 +1015,7 @@ class SeatTaskDecisionController:
             elif i in reused:
                 ruled[i] = (AuthorityVerdict.CONFLICTING, "receipt_id_reused_with_different_content")
                 continue
-            elif void.get(rc.receipt_id) == "conflicting_receipts":
+            elif i in barred:
                 ruled[i] = (AuthorityVerdict.CONFLICTING, "receipt_id_already_conflicting")
                 continue
             elif i in contradictory:
@@ -1026,12 +1030,15 @@ class SeatTaskDecisionController:
                 continue
             forwarded_ids.add(rc.receipt_id)
 
-        for receipt_id, seen in variants.items():
-            self._remember_identities(
-                self._receipt_identities,
-                {receipt_id: next(iter(seen)) if len(seen) == 1 else CONFLICTED},
-                self._machine.config.max_seen_receipt_ids,
+        identities: dict[str, str] = {}
+        for i, rc in current.items():
+            unread = known[rc.receipt_id] != digests[i] and (clock_fault or rc.tick > now)
+            identities[rc.receipt_id] = (
+                CONFLICTED if i in reused else _UNREAD + digests[i] if unread else digests[i]
             )
+        self._receipt_identities.update(identities)
+        while len(self._receipt_identities) > self._machine.config.max_seen_receipt_ids:
+            del self._receipt_identities[next(iter(self._receipt_identities))]
         return tuple(rc for i, rc in enumerate(receipts) if i not in ruled), ruled, orders
 
     def _current_match_id(self) -> str:
@@ -1039,7 +1046,7 @@ class SeatTaskDecisionController:
         return self._obs_adapter.tracker.match_id
 
     def _bind_receipt(
-        self, rc: HostReceipt, orders: Mapping[str, ClaimOrder],
+        self, rc: HostReceipt, orders: Mapping[str, ActionRequestRecord],
     ) -> tuple[ActionRequestRecord | None, str]:
         """Find the one earlier request a T0-admitted receipt answers, or say why there is none."""
         is_command = rc.status.value in COMMAND_STATUSES
@@ -1077,7 +1084,7 @@ class SeatTaskDecisionController:
         self,
         receipts: Sequence[HostReceipt],
         ruled: Mapping[int, tuple[AuthorityVerdict, str]],
-        orders: Mapping[str, ClaimOrder],
+        orders: Mapping[str, ActionRequestRecord],
         mres: StepResult,
         provenance: AcceptanceProvenance,
     ) -> tuple[AcceptanceRecord, ...]:
@@ -1154,7 +1161,7 @@ class SeatTaskDecisionController:
                 found = self._requests(
                     lease_id=tr.lease_id, lease_grant_seq=lease.grant_seq, command_seq=int(seq),
                 )
-                if len(found) == 1 and found[0].moment_id is not None and found[0].answerable_at(tr.tick):
+                if len(found) == 1 and found[0].moment_id is not None and found[0].follows_early_claims(tr.tick):
                     attribution, req = "confirmed_command", found[0]
                     mid = req.moment_id
         elif evaluator is not None:
@@ -1258,7 +1265,8 @@ class SeatTaskDecisionController:
         arrival = sorted(range(len(receipts)), key=lambda i: _receipt_sort_key(receipts[i]))
         batch = tuple(receipts[i] for i in arrival)
         t0_receipts, ruled_receipts, claim_orders = self._screen_receipts(
-            batch, receipt_provenance, obs.tick
+            batch, receipt_provenance, obs.tick,
+            clock_fault=frame.clock_rollback or self._machine.clock_fault,
         )
         if not frame.clock_rollback and not frame.new_match_reset:
             self._observe_progress(frame)
@@ -1558,14 +1566,15 @@ class SeatTaskDecisionController:
                     machine.last_tick is not None and tracker.last_effect_tick <= machine.last_tick
                 ), "progress effect lies in the future")
                 ctrl._progress_by_task[tid] = tracker
-            for name, store, limit in (
-                ("event_identities", ctrl._event_identities, machine.config.max_seen_event_ids),
-                ("receipt_identities", ctrl._receipt_identities, machine.config.max_seen_receipt_ids),
+            for name, store, limit, mark in (
+                ("event_identities", ctrl._event_identities, machine.config.max_seen_event_ids, ""),
+                ("receipt_identities", ctrl._receipt_identities, machine.config.max_seen_receipt_ids, _UNREAD),
             ):
                 require(isinstance(body[name], list) and len(body[name]) <= limit, f"invalid {name}")
                 for key, digest in body[name]:
                     require(isinstance(key, str) and bool(key.strip()) and key not in store
-                            and isinstance(digest, str) and (len(digest) == 64 or digest == CONFLICTED),
+                            and isinstance(digest, str)
+                            and (len(digest.removeprefix(mark)) == 64 or digest == CONFLICTED),
                             f"invalid {name} entry")
                     store[key] = digest
 
