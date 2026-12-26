@@ -1,0 +1,153 @@
+# T5 训练侧任务决策准备：独立编组候选、事件触发与实际执行证据（离线）
+
+[核心契约](../training/tasks/__init__.py) · [决策时刻与特征 Schema](../training/tasks/schema.py) · [编组候选菜单](../training/tasks/menu.py) · [可替换评分器与安全回退](../training/tasks/scorers.py) · [五层证据账本](../training/tasks/evidence.py) · [单席任务决策控制器](../training/tasks/controller.py) · [公开短替身与同父比较](../training/tasks/surrogate.py) · [纯标准库单测](../tests/test_training_tasks.py) · [短替身验收测试](../tests/test_training_tasks_surrogate.py) · [第一阶段参考状态机](task-model.md) · [第二阶段只读宿主旁路](task-host-shadow.md)
+
+**仅交付独立、离线可验、不改冻结 Runner、不接管实机的训练侧任务决策与证据准备接口（`aoe2.training.tasks.v1`）。**
+
+- `USES_TRAINED_WEIGHTS = False`：仅提供确定性公开测试评分器与简单基线对照，**不使用真实 $\pi/V/Q$ 权重，不宣称 AI 已训练或对局强度提升**。
+- `LIVE_HOST_VERIFIED = False`：不接入实机游戏、不改 K0/K1/PER/XS 生产包、不宣称实机安全或已接管。
+- `FORMAL_TACTICAL_Q_LABELS = False`：纯战术动作不一定付款，**不改旧生产 Q 付款门槛，不生成正式战术 Q 标签，不把短局掉血或位移当整局胜负，不改奖励**。
+- 严格未触碰 `training/loop/**`、现有冻结研究/数据、`tools/task_model.py`、`tools/task_host_adapter.py`、`tools/command_control.py`、`sim` gitlink、#158 跨机接口或 #159 分支调度。
+
+---
+
+## 1. 对既有模块的直接复用（不写平行状态机）
+
+| 已有模块（未修改） | 本模块复用方式 | 隔离保证 |
+|---|---|---|
+| `tools/task_model.py` (`aoe2.task_model.v1`) | 直接通过公开 API 封装 `TaskStateMachine`、`TaskEvaluator` / `EvaluationContext` / `EvaluationDecision`、`PlanCandidate`、`SeatObservation`、`TaskEvent`、`HostReceipt`、`Goal`、`TaskConfig`。所有 10 态生命周期、单写者租约、幂等继续、恢复合法性校验、防抖与时间回拨均由 `TaskStateMachine` 权威驱动 | AST 单测核验零私有属性旁路、零平行状态机 |
+| `tools/task_host_adapter.py` (`aoe2.task_host_shadow.v1`) | 直接复用 `PerXsObservationAdapter`（含 `IdentityTracker`：单位/控制组槽代际、`match_generation`、双时钟 `tick`/`time_ms` 单调检测、按单位隔离的可见防御危害检测）与 `HostEventExtractor`（本席可见事件提取） | 仅调公开 API；保持 `ObservationSource` 与 `unknown_fields` 显式标注 |
+| `tools/command_control.py`、`tools/task_surrogate.py`、`tools/task_shadow_surrogate.py` | 仅在独立的公开短替身模块 `training/tasks/surrogate.py` 中复用 `CommandControl`、`CommandControlHostBridge` 与 `snapshot_from_view` | 核心 `training/tasks/{__init__,schema,menu,scorers,evidence,controller}.py` 经 AST 单测确认**零 `sim` / `command_control` / `training.loop` / `numpy` / `torch` 依赖** |
+
+---
+
+## 2. 独立 Schema、决策时刻与固定候选菜单
+
+`training/tasks/` 使用完全独立的版本与来源身份，与冻结 `training/loop` 解耦：
+
+- 包版本：`aoe2.training.tasks.v1`
+- 决策时刻：`aoe2.training.tasks.moment.v1`（`OBSERVATION_SCHEMA_ID`：54 维有界本席可见特征；`CANDIDATE_SCHEMA_ID`：22 维有界候选特征；`CANDIDATE_CATALOG_ID`：13 槽稳定候选目录）
+- 证据账本：`aoe2.training.tasks.evidence.v1`
+- 控制器快照：`aoe2.training.tasks.controller.v1`
+- 公开短替身：`aoe2.training.tasks.surrogate.v1`
+
+### 决策时刻（`TaskDecisionMoment`）与触发分层
+
+1. **严格区分三类触发（`TriggerKind`）**：
+   - `initial_proposal`：按编组/目标开启新任务实例前的首次候选比较。
+   - `event_recompare`：由本席真实可观测事件（`UNDER_ATTACK`、`HAZARD_DETECTED`、`HAZARD_CLEARED`、`ROUTE_BLOCKED`、`TARGET_NOT_VISIBLE`、`PROGRESS_STALLED`、`RESUME_CHECK` 等）触发的重新比较。
+   - `periodic_review`：承诺窗到期（`commitment_expired`）、动作自然结束（`action_completed`）或暂停超期（`pause_duration_exceeded`）触发的常规低频复查。
+2. **稳定身份与持续意图**：
+   - `moment_id` 由规范 JSON 的 SHA-256 确定性生成，绑定 `(match_id, match_generation, seat, squad_id, unit_ids/generations, group_slot/generation, task_id, goal_id, tick, decision_seq, trigger_kind, trigger_event_ids, observation_digest, intent, candidate_digests, legal_mask, authority_proven)`。
+   - 同一局不同席位、不同对局（或 `reset_for_new_match` 后的新 `match_generation`）、不同编组或不同观测必然产生不同 `moment_id`；改变不可见对手状态时 `moment_id`、特征、掩码和决定逐字节一致。
+   - `TaskIntentSummary` 完整携带持续任务意图（`task_id`、`goal_id`、`plan_signature`、`route_tag`、`commitment_until_tick`、`deadline_tick`、`progress`、`interrupt_cause`、`cause_cleared`、`suspended_*`、活跃授权与本席历史摘要）。
+   - **严禁向数值特征传入原始 ID 或裁判信息**：`uses_referee_state` 强制 `False`，全部数值特征经有界归一化落入 `[-1, 1]` 且严格有限（拒绝 `NaN`/`±Inf`）。
+3. **13 槽稳定编组候选目录（`CANDIDATE_SLOTS`）**：
+   - `0: yield_to_base`（始终存在的安全退回原底座槽位）
+   - `1: continue_current`（保持当前已确认意图，**零重复下令**；暂停态表示继续安全等待）
+   - `2..6`: `adjust_engage_primary`、`adjust_detour_north`、`adjust_detour_south`、`adjust_disengage_safe`、`adjust_guard_hold`
+   - `7: interrupt_pause`（中断并暂停、有序撤权并记录精确 `InterruptCause`）
+   - `8..10`: `resume_primary_cleared`、`resume_detour_north`、`resume_detour_south`（恢复前严格检验：原因未清除时原危险路线/方案强制掩码 `legal=False` 禁止重播；仅允许安全且不同的绕行路线，或在原因清除后重新比较并获取新 `grant_seq` 租约）
+   - `11: complete_task`（仅当本席可见完成证据成立时合法）
+   - `12: abandon_task`（显式放弃并归还原底座）
+   - `LeaseKind.QUEUE` 生产任务自动将编队专属机动槽位掩码为 `squad_only_candidate`，避免越权。
+
+---
+
+## 3. 可替换评分接口、失败关闭守卫与确定性测试评分器
+
+- **统一协议 `CandidateScorer`**：暴露 `scorer_id`、`scorer_version`、`uses_trained_weights` 与 `score(moment) -> ScorerOutput`，可在编组粒度按 `squad_id` 独立替换。
+- **失败关闭守卫 `select_with_guards`**：在任何下列异常下无条件退回 `DecisionKind.YIELD_TO_BASE`（原底座），零非法接管、零重复发令：
+  1. `allow_trained_weights=False`（T5 准备默认）下任何宣称 `uses_trained_weights=True` 的评分器；
+  2. 无法证明控制权或任务失效：`clock_fault`（含 `tick` 与 `time_ms` 双时钟回拨）、目标非 `ACTIVE` 或过期、任务到期/终态、活跃租约缺失/过期/绑定不符、单位不可用或已被竞争占用；
+  3. 空合法掩码（`no_legal_candidates`）或仅剩原底座槽位；
+  4. 评分器抛出异常、返回类型错误、分值含 `NaN`/`±Inf`/`bool`/非数值、长度或合法键缺失、未知键、非法 `commitment_ticks`、或显式选中被掩码禁用的非法候选（如原因未除时强选 `resume_primary_cleared`）。
+- **重复与乱序事件抗抖动**：`canonicalize_events` 对同拍事件做席位核验、批内 `event_id` 去重及确定性字典序规范化，再交 `TaskStateMachine` 做持久去重、防抖与滞后过滤——正序/逆序与重复提交产出逐字节一致的 `moment_id`、决定与 `state_digest`。
+- **内置公开测试评分器与基线（全部 `uses_trained_weights = False`）**：
+  - `BaseYieldBaselineScorer`：纯原底座对照；
+  - `ContinueHoldBaselineScorer`：坚持原方案不重发对照（遇受击不写死撤退）；
+  - `DeterministicFeatureScorer(profile=...)`：支持 `balanced`、`cautious`、`aggressive`、`flank_first` 及自定义槽位偏置，证明系统不把单一战术写死给所有任务/编组；
+  - `ForcedCandidateScorer`：供离线同父反事实比较在目标时刻精确注入单个合法备选。
+
+---
+
+## 4. 严格五层证据分离（绝不混为一谈）
+
+`TaskEvidenceLedger` 将每次任务决策拆为五条独立、按 `(match_id, match_generation, seat, task_id, squad_id, moment_id)` 关联审计的证据流，并提供 `verify_layer_separation()` 不变量核验：
+
+| 层次 | 数据结构 | 语义边界与反混同约束 |
+|---|---|---|
+| **1. 静态建议** | `SuggestionRecord` | 评分器在决策时刻的分数与建议，`is_static_suggestion_only=True`；**建议本身绝不等于已发令、已接单或已生效** |
+| **2. 动作请求** | `ActionRequestRecord` | `TaskStateMachine` 实际产出的参考意图：`order_proposal`（`emits_new_order=True`）、`no_order_continue`（明确记录**零新订单**）、`lease_directive`、`base_yield` 或 `blocked_no_request`；通过 `submitted_to_host` 显式区分是否交由外部宿主派发 |
+| **3. 宿主接单/回执** | `AcceptanceRecord` | 记录 `accepted`/`rejected`/`cancelled`/`unknown`/`revoked`/`released`/`not_submitted` 与 `AcceptanceProvenance`；非 `real_host_readback` 强制 `can_prove_real_live_execution=False`，`not_submitted_to_host`/`shadow_unexecuted`/`unproven_source` 严禁伪造 `status="accepted"` |
+| **4. 实际状态转移** | `StateTransitionEvidence` | 直接镜像 `TaskStateMachine` 的真实状态转移（如仅在匹配 `ACCEPTED` 后 `proposed -> executing`，拒单/超时转 `out_of_control`，回拨转 `invalidated`） |
+| **5. 观察到的实际效果与因果边界** | `ObservedEffectRecord` + `CausalBoundary` | 独立审计事实：起止真实位置与平均位移、总血量起止与 `hp_delta`、阵亡数与受击拍数、任务终态（完成/放弃/暂停/失控/失效）、敌我可见变化与 `visible_hazards_seen`；显式记录 `payment_occurred`（纯战术动作通常为 `False`）、`attribution_status`（区分 `executed_and_observed`、`continue_no_new_order_observed`、`not_executed_on_host`、`rejected_by_host`、`unknown_host_outcome`、`blocked_before_dispatch`、`control_lost_or_invalidated`、`clock_fault_invalidated`），强制 `is_formal_q_label=False`、`not_full_match_outcome=True`、`live_verified=False` |
+
+---
+
+## 5. 公开短替身验收与反例矩阵（离线 `sim` + 未修改 `CommandControl`）
+
+在公开固定规则 `sim/reference.json` 与原封未动的 `CommandControl` 上完成 6 组多随机种子（`seed ∈ {1, 11, 42}`）短场景验收，全部通过 `sim.economy.audit(world)` 复式账本与五层不变量核查：
+
+| 场景 | 验证核心与反例覆盖 | 实测关键指标（`seed=11`） |
+|---|---|---|
+| `independent_squads_same_goal_type` | 同席同目标类型 `"raid"` 下双编组独立选择：`squad_alpha` 遇可见箭塔选 `adjust_detour_north`（无伤）；`squad_beta` 遇孤立村民受击选 `continue_current` 零重发击杀完成 | `alpha_hp=100`, `beta_order_proposals=1`, `beta_continue_noops=6`, `beta_target_killed=True` |
+| `continue_no_reissue_and_event_resilience` | 正序 vs 逆序乱序 + 重复 `event_id` 对比：逐拍 `moment_id`、建议、`state_digest` 与终态 `world.checksum()` 逐字节一致，全程仅 1 笔发令 | `order_proposals=1`, `continue_noops=8`, `dup_ignored=2`, `order_invariance_exact=True` |
+| `observation_change_and_safe_resume` | `t=0` 箭塔在迷雾中不可见 -> 侦察发现触发 `HAZARD_DETECTED` 暂停 -> 未清除时旧路线被掩码禁用且强选被失败关闭拦截 -> 箭塔摧毁清除后重比较以新租约恢复完成 | `tower_visible_at_t0=False`, `paused_tick=9`, `masked_old_resume_seen=True`, `forced_illegal_caught=True`, `resumed_grant_seq=4 > first_revoke_seq=2 > first_grant_seq=1`, `knight_hp=100` |
+| `same_parent_counterfactual_audit` | 同一父状态可逆分叉 4 臂（母态零改动）：`continue_into_fire`（`hp_delta=-30.0`）、`pause_executed`（`hp_delta=0.0`）、`disengage_executed`（`mean_displacement=6.5, hp_delta=0.0`）、**反例 `disengage_unexecuted_counterexample`**（`execute_on_host=False`：建议相同但未执行，实测 `hp_delta=-30.0` 与继续臂相同，`attribution="not_executed_on_host"`）；全部战术臂 `payment_occurred=False` | `parent_unchanged=True`, 4 臂五层审计全通过 |
+| `counterexamples_audit` | 竞争控制权拒绝（`units_already_owned`）、外部覆盖（`control_lost -> out_of_control`）、`NaN` 评分失败关闭、时钟回拨失效、局中 `to_json`/`from_json` 保存恢复等价、同局不同席（席 2 vs 席 7）隔离、不同局（`matchA` vs `matchB`、`match_generation=2`）身份隔离 | 8/8 反例核验全 `True` |
+| `hidden_opponent_invariance` | 对比迷雾空 TC vs 迷雾 8 驻军 TC + 隐藏兵营/弓兵/生产队列 + 盟友单方视野（盟友可见敌数 `1 -> 4`）：本席观测、事件、6 个 `TaskDecisionMoment`、建议与最终 `state_digest` 逐字节完全一致 | `obs/events/moments/suggestions/state_digest` 全一致 |
+
+---
+
+## 6. 未来 T5 实接 Runner 的新版本与指纹边界
+
+当前冻结研究（`training/loop/**`）依赖以下已封存指纹，**本单未作任何修改**，未来正式将 `training/tasks/` 接入 `Runner` 时亦**严禁就地改写旧版本**：
+
+| 既有冻结组件 | 当前冻结身份 | 未来 T5 实接 Runner 时的必须变更边界 |
+|---|---|---|
+| `training/loop/identity.py` / `runner.py` | `ab.loop.runner.v4` | 必须升版为新版本（如 `ab.loop.runner.v5`），在 `Runner._header()` 中显式纳入 `task_moment_schema`（`aoe2.training.tasks.moment.v1`）、`task_catalog_id`（`CANDIDATE_CATALOG_ID`）与 `task_config` 摘要，保证新旧对局 `identity.match()` 永不碰撞；历史 v4 录像继续按 v4 原样重放 |
+| `training/loop/actions.py` | `ACTIONS_ID`（40 固定生产×姿态槽位） | 保持现有生产菜单不变；编组级任务决策以独立任务决策流挂接，不污染原有 40 槽 `ACTIONS_ID` |
+| `training/loop/observation.py` / `representation.py` | `ab.loop.view.v1`、`ab.loop.seat.v3` / `SCHEMA_ID` | 保持既有席位级表示不变；编组任务网络消费 `TaskDecisionMoment`（`OBSERVATION_SCHEMA_ID` + `CANDIDATE_SCHEMA_ID`）并与席位编码显式标注联合版本 |
+| `training/loop/study.py` & `experiments/learning/*.json` | `ab.loop.study.v1` | 新研究须在独立 study schema / 新计划文件中声明任务决策开关、编组上限、回退阈值与独立对照（同底座 `BaseYieldBaselineScorer` vs 任务网络），不混入既有冻结 study 目录 |
+| 下一阶段可集成契约 | `CandidateScorer` + `SeatTaskDecisionController` | 未来神经网络适配器仅需实现 `CandidateScorer`（消费 `TaskDecisionMoment` 的 `observation_features`、`candidates[i].features` 与 `legal_mask`，输出合法有限分数），在通过离线配对评估后再显式解锁 `allow_trained_weights=True` |
+
+---
+
+## 7. T7 战术 Q 研究的前置依赖与非混同边界
+
+1. **绝不复用或修改生产 Q 付款门槛**：`training/loop/comparison.py`（`ab.loop.q-comparison.v2`）与 `ab.loop.q-execution.v3` 要求首个分叉拍存在可证明的资源扣款（`queued`/`foundation`/`reseeding`）差异。纯战术动作（`attack`/`move`/`guard`/`interrupt_pause`/`disengage`）通常不扣资源（`payment_occurred=False`），因此不得降低旧生产 Q 的付款门槛，而需为 T7 单独设计战术执行差异核验器（基于宿主接单 + 真实状态转移 + 可观测物理轨迹分叉，而非资源扣款）。
+2. **短局事实不等于整局 Q 标签**：本单 Layer 5 `ObservedEffectRecord` 仅记录有界短窗内的独立客观事实（位移、掉血、完成/暂停/放弃/失控、可见敌情与因果边界），显式锁定 `is_formal_q_label=False` 与 `not_full_match_outcome=True`。短局少掉血不能代表整局胜利（例如盲目避战可能丢失地图控制与经济）。
+3. **启动 T7 前的必备前置条件**：
+   - T5 完成新版本 Runner（`v5`）接入，支持同父状态下的整局继续策略（full-match continuation）与自然终局归因（`NATURAL` endings，保留未决占比上限核查）；
+   - 建立独立的战术分叉执行证据 schema（区分“未执行/被拒/失控/回拨”与“真实执行差异”），避免把未执行建议或状态机回退计入分叉支持；
+   - 按 [奖励复盘](reward-cycle.md) 完成短局反例与整局续打的联合检验（防消极避战、防无脑冲塔、防重复发令抖动）；
+   - 任何实机接管结论仍须等待获授权后的真实 PER/XS 宿主回读标定（见 [第二阶段只读宿主旁路](task-host-shadow.md)）。
+
+---
+
+## 8. 离线验证命令、跳过项与限制
+
+### 复现命令
+
+```bash
+# 1. 纯标准库单测（零 sim 依赖，可在任意干净环境运行）
+python3 -m unittest discover -s tests -p "test_training_tasks.py" -v
+
+# 2. 公开模拟器短替身验收测试与 CLI（需已初始化 sim 或 PYTHONPATH 指向已钉住的 AOE2_sim 472b7a8）
+PYTHONPATH=/path/to/AOE2_BOT python3 -m unittest discover -s tests -p "test_training_tasks_surrogate.py" -v
+PYTHONPATH=/path/to/AOE2_BOT python3 -m training.tasks.surrogate --seed 11 --json
+
+# 3. 既有任务底座与控制层回归核对（均未改动）
+python3 -m unittest discover -s tests -p "test_task_model.py" -v
+python3 -m unittest discover -s tests -p "test_task_host_adapter.py" -v
+PYTHONPATH=/path/to/AOE2_BOT python3 -m unittest discover -s tests -p "test_task_surrogate.py" -v
+PYTHONPATH=/path/to/AOE2_BOT python3 -m unittest discover -s tests -p "test_task_shadow_surrogate.py" -v
+PYTHONPATH=/path/to/AOE2_BOT python3 -m unittest discover -s tests -p "test_command_control.py" -v
+```
+
+### 跳过项与当前限制
+
+- **未执行项**：未在 VPS 运行长局、未执行 GPU/CPU 模型训练、未启动真实 AoE2 DE 游戏、未接入冻结 `Runner` 或现有研究、未修改任何 PER/XS 生产包。
+- **离线模拟器边界**：`training/tasks/surrogate.py` 使用公开合成规则 `sim/reference.json` 与同步 `CommandControl` 替身；原生 AoE2 DE 的异步扫描时延、对象句柄跨读档稳定性与真实回读证明缺口仍需按 [task-host-shadow.md](task-host-shadow.md) 待用户授权后实机标定。
+- **未初始化子模块时的优雅跳过**：若工作树未初始化 `sim/` 且未设置 `PYTHONPATH`，`tests/test_training_tasks_surrogate.py` 会按仓内约定跳过，纯标准库 `tests/test_training_tasks.py` 始终完整执行。
