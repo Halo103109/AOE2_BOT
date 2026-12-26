@@ -43,7 +43,7 @@ def dump(path, value):
 
 
 def load(path):
-    return json.loads(Path(path).read_bytes())
+    return json.loads(safeio.read(path))
 
 
 def describe(path):

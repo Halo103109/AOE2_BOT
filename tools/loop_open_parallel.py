@@ -155,7 +155,8 @@ def main(argv=None, *, launch=None):
         return code.worker.main(argv[1])
     args = arguments(argv)
     if args.stage in BATCH:
-        packs = json.loads(args.manifest.read_bytes())
+        from open_parallel import ledger
+        packs = ledger.load(args.manifest)
     start = time.monotonic()
     producer = code.source.Source(args.producer)
     if args.stage == 'compare':
@@ -179,7 +180,7 @@ def main(argv=None, *, launch=None):
             launch=launch, say=progress, branch_parallel=args.branch_parallel)
         emit(done)
         return PAUSED if done['status'] == 'paused' else int(bool(done['lost']))
-    select = {k: str(v.resolve()) if isinstance(v, Path) else v
+    select = {k: str(v.absolute()) if isinstance(v, Path) else v
               for k, v in (('sheet', getattr(args, 'sheet', None)), ('part', getattr(args, 'part', None)),
                            ('plan', getattr(args, 'plan', None))) if v is not None}
     base = producer.base(args.data_root)

@@ -60,6 +60,7 @@ import zlib
 
 from . import branching, cache, coordinator, guard, ledger, local, safeio, shard_branch, source, space, worker
 from .evidence import CHECK
+from .initialization import Inputs, PROFILE_FILES
 from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 
 TASK_SCHEMA = 'ab.open-parallel.shard-task.v1'
@@ -77,7 +78,6 @@ HEX64 = re.compile(r'[0-9a-f]{64}')
 FAILED_RE = re.compile(r'failed-[0-9a-f]{64}\.json\.gz')
 ATTEMPT_RE = re.compile(r'game-[0-9]{4}-[0-9a-f]{16}-[1-9][0-9]*')
 FORK_REPLAY_MODES = ('auto', 'all', 'none')
-PROFILE_FILES = ('match.rules.json', 'combined.json')
 LEGACY_PROOF_CONTRACT = 'legacy-native.v1'
 SUMMARY_KEYS = frozenset({
     'job', 'pool', 'engine', 'source', 'match', 'hash', 'seconds', 'status', 'winners', 'ending',
@@ -138,8 +138,8 @@ def _dump_sealed(path, protocol, body):
 
 
 def _load_sealed(path, protocol, expected=None):
-    _plain(path, stat.S_ISREG)
-    record = ledger.load(path)
+    st = _plain(path, stat.S_ISREG)
+    record = json.loads(safeio.read(path, safeio.stamp(st)))
     body = _unseal(protocol, record, expected)
     return body, record['sha256']
 
@@ -207,14 +207,14 @@ def _pack_tar(tar_path, files_map, *, room=None):
                 ti.gid = 0
                 ti.uname = ''
                 ti.gname = ''
-                with disk.open('rb') as f:
+                with safeio.reader(disk, safeio.stamp(info_st)) as f:
                     require(os.fstat(f.fileno()).st_size == info_st.st_size, f'file changed while packing: {arcname}')
                     h = _Hashing(f)
                     tar.addfile(ti, h)
                 members.append(dict(path=arcname, size=ti.size, sha256=h.hash.hexdigest()))
         out.flush()
         os.fsync(out.fileno())
-    with Path(tar_path).open('rb') as f:
+    with safeio.reader(tar_path) as f:
         size = os.fstat(f.fileno()).st_size
         digest_hex = file_digest(f, 'sha256').hexdigest()
     return dict(file=Path(tar_path).name, size=size, sha256=digest_hex, members=members)
@@ -252,10 +252,10 @@ def _verify_tar(tar_path, tar_meta, *, allowed_fn, extract_to=None, room=None):
     room is the bill of an import. It is asked before every folder, file and block that is written.
     """
     tar_path = Path(tar_path)
-    _plain(tar_path, stat.S_ISREG)
+    st = _plain(tar_path, stat.S_ISREG)
     members = _tar_members(tar_path, tar_meta, allowed_fn=allowed_fn)
 
-    with tar_path.open('rb') as raw:
+    with safeio.reader(tar_path, safeio.stamp(st)) as raw:
         require(os.fstat(raw.fileno()).st_size == tar_meta['size']
                 and file_digest(raw, 'sha256').hexdigest() == tar_meta['sha256'],
                 'archive damaged or does not match manifest')
@@ -304,13 +304,13 @@ def _verify_tar(tar_path, tar_meta, *, allowed_fn, extract_to=None, room=None):
             raise ValueError(f'unreadable archive: {e}') from e
 
 
-def _check_profile(protocol_mod, frozen, profile_dir):
+def _check_profile(protocol_mod, frozen, profile_dir, *, inputs=None):
     """Verify profile files exist as ordinary files and match the frozen protocol canonically."""
     profile_dir = Path(profile_dir)
     paths = [profile_dir/name for name in PROFILE_FILES]
     for p in paths:
         _plain(p, stat.S_ISREG)
-    rules, book = (json.loads(safeio.read(p)) for p in paths)
+    rules, book = (json.loads(safeio.read(p, inputs.stamp(p) if inputs else None)) for p in paths)
     digest = protocol_mod.digest
     plan, prof = frozen['plan'], frozen['profile']
     require(digest(rules) == digest(frozen['rules']) and plan['profile']['rules'] == prof['rules'],
@@ -919,7 +919,8 @@ def _bindings(coord, profile):
     part = coord.part
     if part.history is not None:
         part.history.bind_shard([Path(profile)/name for name in PROFILE_FILES])
-    live = (_registration_binding(part), _check_profile(part.source.protocol, part.frozen, profile),
+    inputs = part._inputs if part.history is not None and part.run is not None else None
+    live = (_registration_binding(part), _check_profile(part.source.protocol, part.frozen, profile, inputs=inputs),
             _producer_binding(part))
     _boundary(coord)
     return live
@@ -1305,8 +1306,9 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
     protocol_mod, archive, digest = producer.protocol, producer.archive, producer.digest
     remote_role = _producer_kind(producer)
 
-    shard_dir = Path(shard_dir).resolve()
-    work_dir = Path(work_dir).resolve()
+    shard_dir = Path(shard_dir).absolute()
+    work_dir = Path(work_dir).absolute()
+    require(work_dir.resolve() == work_dir, 'unsafe shard work directory')
     output = Path(output).absolute()
     require(not os.path.lexists(output), 'result pack output already exists')
     _outside(output, shard_dir, work_dir)
@@ -1397,8 +1399,8 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         room.bill.pop('unpack', None)
 
         # Verify protocol, order, committed sheet, engine, profile and every task item.
-        frozen = archive.read(meta_dir/'protocol.json.gz')
-        order = archive.read(meta_dir/'pilot/order.json.gz')
+        inputs = Inputs(producer)
+        frozen, order = inputs.remote(meta_dir, task_body['binding'], task_body['order_digest'])
         require(digest(frozen) == task_body['protocol_digest'] == task_body['binding']['study'],
                 'protocol digest mismatch against task pack')
         require(digest(order) == task_body['order_digest'], 'order digest mismatch against task pack')
@@ -1410,16 +1412,12 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     'task pack study belongs to another producer, not current')
         require(frozen['plan'].get('engine') == task_body['engine'], 'engine identity mismatch')
 
-        if sheet is not None:
-            sheet_path = Path(sheet).resolve()
-            require(producer.sheets.FOLDER in sheet_path.parents, 'only a committed sheet may be used')
-            loaded_sheet = producer.sheets.load(sheet_path)
-            found = producer.sheets.owner(frozen['plan'])
-            require(found is not None and digest(found[0]) == digest(loaded_sheet),
-                    'task pack plan does not belong to the given committed sheet')
-        else:
+        with inputs.sheets():
             found = producer.sheets.owner(frozen['plan'])
             require(found is not None, 'task pack plan is not a formal study of any committed sheet')
+            if sheet is not None:
+                require(digest(found[0]) == digest(inputs.sheet(sheet)),
+                        'task pack plan does not belong to the given committed sheet')
         owner_sheet, owner_cell, owner_mode = found
         reg = task_body['registration']
         require(owner_sheet['name'] == reg['sheet_name'] and digest(owner_sheet) == reg['sheet_digest']
@@ -1429,13 +1427,13 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         require(digest(frozen['plan']) == digest(producer.sheets.formal(owner_sheet, owner_cell, owner_mode)),
                 'task pack plan differs from committed formal variant')
 
-        prof_found = _check_profile(protocol_mod, frozen, profile)
-        require(prof_found == task_body['profile'], 'remote profile does not match task pack')
-
         engine_resolved = str(Path(engine).resolve())
-        profile_resolved = str(Path(profile).resolve())
-        producer.pilot.reference.use_engine(engine_resolved)
-        study = producer.pilot.reference.build(frozen['plan'], profile_resolved)
+        profile_resolved = str(Path(profile).absolute())
+        with inputs.reference(profile_resolved):
+            prof_found = _check_profile(protocol_mod, frozen, profile_resolved, inputs=inputs)
+            require(prof_found == task_body['profile'], 'remote profile does not match task pack')
+            producer.pilot.reference.use_engine(engine_resolved)
+            study = producer.pilot.reference.build(frozen['plan'], profile_resolved)
         require(study.id == task_body['binding']['study'] and digest(study.frozen) == task_body['protocol_digest'],
                 'rebuilt study differs from frozen task pack protocol')
         require(producer.pool.build_id() == task_body['binding']['code'],

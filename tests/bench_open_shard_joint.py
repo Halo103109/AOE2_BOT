@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from functools import wraps
 import gzip
 from hashlib import sha256
@@ -59,9 +60,14 @@ class Meter:
         self.counts = defaultdict(Counter)
         self.history = []
         self.starts = []
+        self.stage(code.source.Part, '__init__', 'part_init')
         self.hook(cache, 'read_snapshot')
         if hasattr(ledger, 'safeio'):
             self.hook(ledger.safeio, 'describe')
+            self.measure_guards(ledger.safeio)
+            from open_parallel.initialization import Inputs
+            self.stage(Inputs, 'pin', 'input_pin')
+            self.stage(Inputs, 'check', 'input_recheck')
         else:
             self.hook(ledger, 'describe')
         parse = json.load
@@ -87,17 +93,37 @@ class Meter:
             if hasattr(module, name):
                 self.stage(module, name)
 
-    def stage(self, module, name):
+    def measure_guards(self, safeio):
+        # Exclude caller work (decompression, parsing and hashing) between entry and exit.
+        reader = safeio.reader
+
+        @contextmanager
+        def measured(*args, **kw):
+            c = self.counts[self.phase]
+            start = time.monotonic()
+            with reader(*args, **kw) as stream:
+                c['reader_entries'] += 1
+                c['reader_enter_seconds'] += time.monotonic()-start
+                try:
+                    yield stream
+                finally:
+                    close = time.monotonic()
+            c['reader_exit_seconds'] += time.monotonic()-close
+
+        safeio.reader = measured
+
+    def stage(self, module, name, label=None):
         fn = getattr(module, name)
+        label = label or name
 
         @wraps(fn)
         def scoped(*args, **kw):
-            old, self.phase = self.phase, name
+            old, self.phase = self.phase, label
             start = time.monotonic()
             try:
                 return fn(*args, **kw)
             finally:
-                c = self.counts[name]
+                c = self.counts[label]
                 c['calls'] += 1
                 c['inclusive_seconds'] += time.monotonic()-start
                 self.phase = old
@@ -144,6 +170,8 @@ def host(config, command, *argv):
     def source_init(self, *args, **kw):
         begin(self, *args, **kw)
         self.sheets.FOLDER = Path(cfg['sheet']).parent
+        meter.stage(self.pilot.reference, 'prepare')
+        meter.stage(self.pilot.reference, 'build')
         if self.gate is not None:
             meter.hook(self.gate, '_file_digest')
         if hasattr(self.tool, '_file_desc'):
@@ -190,7 +218,9 @@ def read(path, expected=None):
 
 
 def evidence(home, legacy):
-    files = {p.relative_to(home).as_posix(): digest(p) for p in home.rglob('*.json.gz') if p.is_file()}
+    from training.loop.branches import execution_group
+    from training.open_data import proofs as contracts
+    files = {p.relative_to(home).as_posix(): digest(p) for p in home.rglob('*') if p.is_file()}
     payments = {}
     for summary in (home/'reference/train/games').glob('*/summary.json.gz'):
         s = read(summary)
@@ -200,14 +230,16 @@ def evidence(home, legacy):
         group, = ev['branches']
         check(probe['status'] == 'branched' and len(set(probe['choices'])) == len(group) == 3
               and [r['action'] for r in group] == probe['choices'] and rec['q'] == ev['branches']
+              and probe['execution'] == execution_group(group, probe['tick'])
               and probe['execution']['paid_variants'] >= 2, 'missing reached Q probe, alternative or payment')
         payments[s['artifact']] = [r['execution'] for r in group]
     proofs = list((home/'pilot/replayed-forks').glob('*.json.gz'))
     check(len(payments) == 4 and len(proofs) == 5, 'wrong number of new games or final proofs')
     for path in proofs:
         proof = read(path)
-        check(proof['branches'] and proof['forks'] == 3 and (len(proof) == 9) == legacy,
-              'wrong producer proof or missing arms')
+        native = (len(proof) == 9 if legacy else
+                  proof.get('schema') == contracts.SCHEMA and proof.get('role') == contracts.FORKS)
+        check(native and proof['branches'] and proof['forks'] == 3, 'wrong producer proof or missing arms')
     return dict(files=files, payments=payments)
 
 
@@ -219,8 +251,13 @@ def audit_workers(rows, reports, n, split, remote):
     check(len(starts) == len(units) == wanted, 'worker missing or repeated on resume')
     for events in (starts, units):
         check(len({(r['position'], r.get('unit')) for r in events}) == wanted, 'duplicate job')
-    check(Counter(r['pid'] for r in starts) == Counter(r['pid'] for r in units), 'wrong PID')
-    check(all(r['processor_seconds'] > 0 for r in units), 'missing worker CPU')
+
+    def identities(events):
+        return Counter((r['position'], r['unit'] if split else None, r['pid']) for r in events)
+
+    check(identities(starts) == identities(units), 'wrong job or PID')
+    check(all(r['exit'] == 0 and r['processor_seconds'] > 0 for r in units), 'failed worker or missing CPU')
+    check({r['position'] for r in units} == {1, 2, 3, 4}, 'wrong parent ordinals')
     activities = [r['activity'] for r in reports if 'activity' in r]
     peak = max(r['peak']['workers'] if remote else r['observed_workers'] for r in reports)
     check(peak <= n and all(x['peak'] <= n for x in activities), 'combined worker cap exceeded')
@@ -228,6 +265,14 @@ def audit_workers(rows, reports, n, split, remote):
     check(all(r['peak']['memory_left'] >= 1 << 30 and r['peak']['disk_left'] >= 5 << 30
               for r in reports), 'resource floor breached')
     if split:
+        kinds = ('game', 'forks') if remote else ('forks',)
+        expected = {f'{kind}_parent' for kind in kinds} | {
+            f'{kind}_branch-p000-c{i:03d}' for kind in kinds for i in range(3)}
+        for pos in range(1, 5):
+            check({r['unit'] for r in units if r['position'] == pos} == expected,
+                  'incomplete parent or wrong Q branch')
+        check(len(activities) == len(reports) and sum(x['measured'] for x in activities) == wanted
+              and all(len(x['cpu_peak']) <= n for x in activities), 'incomplete or excess CPU measurements')
         check(all(r['cpu_ns'] > 0 and r['end_ns'] > r['begin_ns'] for r in units), 'no actual work span')
         check(any(x['parent_branch_seconds'] > 0 and len(x['cpu_mixed']) >= 2 for x in activities)
               and any(x['branch_overlap_seconds'] > 0 and len(x['cpu_forks']) >= 2 for x in activities),
@@ -275,6 +320,7 @@ def trial(run, template, name, n, flag, legacy):
     data = ['--data-root', auth, '--workers', n]
     flags = ['--branch-parallel'] if flag else []
     specs = [dict(output=str(root/f'task-{p}'), positions=[p, p+1], fork_replay='all') for p in (1, 3)]
+    begin = time.monotonic()
     if single:
         packs = [run.call('shard-export', *data, '--positions', *s['positions'], '--fork-replay', 'all',
                           '--output', s['output']) for s in specs]
@@ -299,11 +345,13 @@ def trial(run, template, name, n, flag, legacy):
     save(request, incoming)
     args = ['--manifest', request, *data, *flags]
     replays = []
+    pause_wall = 0.
     if single:
         results = [run.call('shard-import', *data, '--result', p['result'], '--seal', p['seal']) for p in incoming]
     else:
         if name == 'fork4':
             stopped = run.call('shard-import-batch', *args, interrupt=True)
+            pause_wall = run.calls[-1]['wall']
             first, = stopped['packs']
             check(first['stopped'] == 'signal' and first['paused']['replayed'] == [3]
                   and first['paused']['remaining'] == [4] and stopped['unprocessed'] == [1], 'bad pause')
@@ -317,6 +365,7 @@ def trial(run, template, name, n, flag, legacy):
     check([r['published'] for r in results] == [[], [1, 2, 3, 4]], 'publication order')
     replays.extend(p['verified_replay'] for p in results)
     check([r['verified_replay']['with_forks'] for r in results] == [[3, 4], [1, 2]], 'missing fork verification')
+    histories = []
     if single:
         for p in incoming:
             check(run.call('shard-import', *data, '--result', p['result'], '--seal', p['seal'])['duplicate'],
@@ -324,11 +373,14 @@ def trial(run, template, name, n, flag, legacy):
     else:
         for _ in range(2):
             check(all(r['duplicate'] for r in run.call('shard-import-batch', *args)['packs']), 'not idempotent')
-        audits = [m['history'][-1] for c in run.calls for m in c['processes']
-                  if m['role'] == c['command'] and m['history']]
-        check(audits[0]['games_full'] == 1 and audits[1]['games_hit'] == 1
-              and audits[-2]['games_full'] == 4 and audits[-2]['games_hit'] == 1
-              and audits[-1]['games_hit'] == 5, 'expected cold, hot, incremental and hot history')
+        phases = ['cold', 'hot'] + (['resume'] if pause_wall else []) + ['incremental', 'hot_after_append']
+        calls = [c for c in run.calls if c['command'].endswith('-batch')]
+        for phase, call in zip(phases, calls, strict=True):
+            audit, = [h for m in call['processes'] if m['role'] == call['command'] for h in m['history']]
+            histories.append(dict(phase=phase, command_wall=call['wall'], audit=audit))
+        expected = [(1, 0), (0, 1)] + ([(0, 1)] if pause_wall else []) + [(4, 1), (0, 5)]
+        check([(h['audit']['games_full'], h['audit']['games_hit']) for h in histories] == expected,
+              'expected cold, hot, incremental and hot history')
     for i, pack in enumerate(packs):
         events = journal(root/f'work-{i}')
         if single:
@@ -350,7 +402,8 @@ def trial(run, template, name, n, flag, legacy):
     check([(r['kind'], r['position']) for r in events if r['event'] == 'published']
           == [(k, i) for i in range(1, 5) for k in ('game', 'forks')], 'duplicate or missing publication')
     report = dict(arm=name, workers=n, floors=dict(memory=1 << 30, worker=2 << 30, disk=5 << 30, inodes=1024),
-                  remote_wall=returned-start, import_wall=end-returned,
+                  export_wall=start-begin, remote_wall=returned-start, import_wall=end-returned,
+                  export_to_authority_wall=end-begin, pause_wall=pause_wall, histories=histories,
                   remote_to_authority_wall=end-start, wrappers=wrappers, remote=remote, replays=replays,
                   remote_workers=audit_workers(rows, remote, n, split, True),
                   local_workers=audit_workers(events, replays, n, split, False),
@@ -363,6 +416,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('engine', 'earlier', 'output'):
         parser.add_argument('--'+name, type=Path, required=True)
+    parser.add_argument('--only-producer', choices=('earlier', 'current'), help='partial audit, never PASS')
+    parser.add_argument('--only-arm', choices=[a[0] for a in ARMS[1:]],
+                        help='partial audit against single, never PASS')
     args = parser.parse_args()
     engine, earlier, output = (p.resolve() for p in (args.engine, args.earlier, args.output))
     check(git(earlier, 'rev-parse', 'HEAD').decode().strip() == OLD, 'wrong earlier revision')
@@ -391,8 +447,14 @@ def main():
     profile.mkdir()
     siege_profile(profile)
     summary = {}
-    for producer in (earlier, ROOT):
-        legacy = producer == earlier
+    save(output/'inputs.json', dict(base=BASE, earlier=OLD, head=git(ROOT, 'rev-parse', 'HEAD').decode().strip(),
+                                    tree=git(ROOT, 'rev-parse', 'HEAD^{tree}').decode().strip(),
+                                    engine=sheet['common']['engine'], sheet_sha256=digest(path),
+                                    only_producer=args.only_producer, only_arm=args.only_arm))
+    for role, producer in [('earlier', earlier), ('current', ROOT)]:
+        if args.only_producer and args.only_producer != role:
+            continue
+        legacy = role == 'earlier'
         label = '52e5426e' if legacy else 'current'
         root = output/label
         root.mkdir()
@@ -405,15 +467,17 @@ def main():
             setup.call('original', *action, '--data-root', template)
         summary[label] = {}
         for name, workers, flag in ARMS:
+            if args.only_arm and name not in ('single', args.only_arm):
+                continue
             run = Run(root/name, engine, producer, output/'base' if name == 'single' else ROOT, path, profile)
             report = trial(run, template, name, workers, flag, legacy)
             if name == 'single':
                 expected = report['content']
             check(report['content'] == expected, f'{label} {name} byte or payment mismatch')
-            summary[label][name] = {k: report[k] for k in ('remote_wall', 'import_wall', 'remote_to_authority_wall')}
+            summary[label][name] = {k: v for k, v in report.items() if k.endswith('_wall')}
             save(output/'timings.json', summary)
             print(label, name, summary[label][name], flush=True)
-    print('PASS', output)
+    print('PARTIAL' if args.only_producer or args.only_arm else 'PASS', output)
 
 
 if __name__ == '__main__':

@@ -155,10 +155,14 @@ class ShardBranchTests(unittest.TestCase):
         job, sheet = self.key, dict(name='unit')
         study = part.run.study
         study.id, study.frozen = digest(part.frozen), part.frozen
-        prod.pilot.reference = Namespace(use_engine=lambda _: None, build=lambda *_: study)
+        for name in shard.PROFILE_FILES:
+            (self.root/name).write_bytes(b'{}')
+        prod.pilot.reference = Namespace(use_engine=lambda _: None, build=lambda *_: study,
+                                         Path=Path, read=archive.read)
         prod.root, prod.loop, prod.changed, prod.gate = self.root, 'test', False, True
         prod.tool.Budget = Budget
-        prod.sheets = Namespace(owner=lambda _: (sheet, 'cell', 'full'), formal=lambda *_: part.frozen['plan'])
+        prod.sheets = Namespace(load=None, owner=lambda _: (sheet, 'cell', 'full'),
+                                formal=lambda *_: part.frozen['plan'])
         prod.describe = lambda: {}
         prod.proofs = Namespace(SCHEMA='test', producer=lambda *_: 'current')
         prod.pool = Namespace(build_id=lambda: part.order['code'])

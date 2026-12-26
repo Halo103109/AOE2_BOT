@@ -196,7 +196,7 @@ class Coordinator:
         self.upto, self.split = upto, split
         self.branch_parallel_requested = bool(branch_parallel)
         self.branch_parallel = bool(branch_parallel and limits.workers >= 2 and kind in (GAME, FORKS))
-        self.task = dict(select=select, engine=str(Path(engine).resolve()), profile=str(Path(profile).resolve()),
+        self.task = dict(select=select, engine=str(Path(engine).resolve()), profile=str(Path(profile).absolute()),
                          base=str(part.base), producer=str(part.source.root), source=part.source.describe(),
                          binding=part.binding(), parent=os.getpid())
         self.budget = part.source.tool.Budget(max_games, max_minutes, self._enough)
@@ -1838,7 +1838,7 @@ class Coordinator:
         if part.watch is not None:
             # Recreate Watch so newly published proofs (for replay) are reflected, reusing only
             # this process's in-memory verified rows for games whose real input hashes are unchanged.
-            part.watch = part.source.tool.Watch(part.sheet, part.name, part.home)
+            part.refresh_watch()
         why = self.halt or self.budget.why or ('cell-decided' if self.boundary else 'repaired' if self.repair else None)
         verdict = None if broken or unknown else part.verdict()
         return dict(done, started=self.budget.started, stopped=why, verdict=verdict, parallel=dict(

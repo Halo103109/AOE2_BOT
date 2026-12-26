@@ -12,6 +12,7 @@ import sys
 import time
 
 from . import branching, closure, guard, ledger, shard_branch, source
+from .initialization import Inputs
 
 HELD = 75
 SPACE_EXIT = {'low-disk': 76, 'low-inodes': 77, 'no-space': 78}
@@ -120,12 +121,11 @@ def _shard_game(folder, task):
     if room is not None:
         from . import space
         producer.archive.write = space.remote_archive_write(producer.archive.write, room, meta.parent/'writing.lock')
-    frozen = producer.archive.read(meta/'protocol.json.gz')
-    order = producer.archive.read(meta/'pilot/order.json.gz')
-    source.require(producer.digest(frozen) == task['binding']['study']
-                   and order['code'] == task['binding']['code'], 'task of another study')
-    producer.pilot.reference.use_engine(task['engine'])
-    study = producer.pilot.reference.build(frozen['plan'], task['profile'])
+    inputs = Inputs(producer)
+    frozen, order = inputs.remote(meta, task['binding'])
+    with inputs.reference(task['profile']):
+        producer.pilot.reference.use_engine(task['engine'])
+        study = producer.pilot.reference.build(frozen['plan'], task['profile'])
     source.require(study.id == task['binding']['study']
                    and producer.digest(study.frozen) == producer.digest(frozen)
                    and producer.pool.build_id() == task['binding']['code'], 'study or code mismatch')

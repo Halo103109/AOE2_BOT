@@ -19,7 +19,7 @@ import stat
 import sys
 import time
 
-from . import cache, inventory, ledger, local, safeio, source
+from . import cache, initialization, inventory, ledger, local, safeio, source
 
 NAME = 'history-v1.mac'
 DOMAIN = b'formal-history-v1'
@@ -99,30 +99,26 @@ def _journals(desk, cells, expected=None):
     return found
 
 
-class History:
+class Diagnosis:
+    """Short-lived inventory when a diagnostic cell asks for the next step."""
     def __init__(self, part):
         self.part = part
-        self.stats = dict(load='missing', diagnosis_hits=0, diagnosis_full=0, games_hit=0, games_full=0,
-                          hashes=0, bytes=0, hash_seconds=0., diagnosis_seconds=0., survey_seconds=0., proof_seconds=0.,
-                          written=False)
-        self.decided = False
-        self.cells = {}
-        self.candidate = {}
-        self.prefix = None
-        self.active = False
-        self.code = verifier(part.source)
-        self.sheet = cache._digest(part.sheet)
         self.layouts = {}
-        self.diagnostic = Snapshot(self._diagnostics, self.stats)
-        self.cell_names = [p.name for p in self.diagnostic.stamps if p.parent == part.base]
-        homes = inventory.homes(part.base, part.sheet['formal']['name'])
-        self.formal_files = set()
-        if homes:
-            home, = homes
-            self.formal_files.update(home/n for n in source.COPIES)
-            self.formal_files.update(self._registration_files(home))
-            _tree(self.formal_files)
-            self._load(ledger.Desk(part.base, home))
+        self.stamps = self._diagnostics()
+
+    def step(self, decide):
+        scope = self.part.source._diagnosing
+        token = scope.set(self)
+        try:
+            with self.gate_reads():
+                result = decide()
+        finally:
+            scope.reset(token)
+        source.require(self.stamps == self._diagnostics(), 'diagnostic files changed during decision')
+        return result
+
+    def verdict(self, watch, original):
+        return original(watch)
 
     def _diagnostics(self):
         found = {}
@@ -132,22 +128,10 @@ class History:
                 found.update(inventory.public(self.part, home, plan=plan, layouts=self.layouts))
         return found
 
-    def _registration_files(self, home):
-        prod = self.part.source
-        names = {'registration.json.gz', prod.tool.SEALED}
-        if prod.gate is not None:
-            names.add(prod.gate.SELECTION)
-        folder = home/'open'
-        source.require(set(safeio.children(folder)) == names, 'unexpected history registration path')
-        return [folder/n for n in sorted(names)]
-
     def _allowed(self, path):
         path = Path(path)
-        expected = self.diagnostic.stamps.get(path)
-        if expected is None:
-            source.require(path in self.formal_files, f'unexpected history gate path {path}')
-            expected = safeio.stamp(safeio.info(path))
-        return expected
+        source.require(path in self.stamps, f'unexpected history gate path {path}')
+        return self.stamps[path]
 
     def read_archive(self, path, expected=None):
         return inventory.metadata(self.part.source, path, self._allowed(path), expected)
@@ -174,7 +158,7 @@ class History:
 
         # The gate's digest threads finish under this same re-entrant lock. Its tool
         # module and the CLI's are distinct. Load both before changing any globals.
-        with ExitStack() as stack:
+        with initialization._LOCK, ExitStack() as stack:
             def replace(module, name, fn):
                 stack.callback(setattr, module, name, getattr(module, name))
                 setattr(module, name, fn)
@@ -191,6 +175,51 @@ class History:
             replace(prod.archive, 'read', self.read_archive)
             replace(prod.proof, 'read', self.read_archive)
             yield
+
+
+class History(Diagnosis):
+    def __init__(self, part):
+        self.part = part
+        self.stats = dict(load='missing', diagnosis_hits=0, diagnosis_full=0, games_hit=0, games_full=0,
+                          hashes=0, bytes=0, hash_seconds=0., diagnosis_seconds=0., survey_seconds=0., proof_seconds=0.,
+                          written=False)
+        self.decided = False
+        self.cells = {}
+        self.candidate = {}
+        self.prefix = None
+        self.active = False
+        self.code = verifier(part.source)
+        self.sheet = cache._digest(part.sheet)
+        self.layouts = {}
+        self.diagnostic = Snapshot(self._diagnostics, self.stats)
+        self.stamps = self.diagnostic.stamps
+        self.cell_names = [p.name for p in self.diagnostic.stamps if p.parent == part.base]
+        homes = inventory.homes(part.base, part.sheet['formal']['name'])
+        self.formal_files = set()
+        if homes:
+            home, = homes
+            files = [*(home/n for n in source.COPIES), *self._registration_files(home)]
+            self.formal_files = {part._inputs.pin(path) for path in files}
+            self._load(ledger.Desk(part.base, home))
+
+    def _registration_files(self, home):
+        prod = self.part.source
+        names = {'registration.json.gz', prod.tool.SEALED}
+        if prod.gate is not None:
+            names.add(prod.gate.SELECTION)
+        folder = home/'open'
+        source.require(set(safeio.children(folder)) == names, 'unexpected history registration path')
+        return [folder/n for n in sorted(names)]
+
+    def _allowed(self, path):
+        path = Path(path)
+        if path in self.formal_files:
+            # Initialization binds one identity from discovery through prepare.
+            # Subsequent claims must still be able to retry a valid recompression.
+            if not hasattr(self.part, 'order'):
+                return self.part._inputs.stamp(path)
+            return safeio.stamp(safeio.info(path))
+        return super()._allowed(path)
 
     def _controls(self, desk):
         p, home = self.part, desk.home

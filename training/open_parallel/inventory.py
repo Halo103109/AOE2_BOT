@@ -14,6 +14,8 @@ from .source import require
 
 
 def homes(base, name):
+    require(isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,95}', name),
+            'invalid study name')
     matches = [base/n for n in safeio.children(base) if n.startswith(name+'-')]
     require(len(matches) <= 1 and all(re.fullmatch(re.escape(name)+'-[0-9a-f]{16}', p.name)
                                       and stat.S_ISDIR(safeio.info(p).st_mode) for p in matches),
