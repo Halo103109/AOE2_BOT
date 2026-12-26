@@ -8,6 +8,7 @@ from __future__ import annotations
 from argparse import Namespace
 from collections import OrderedDict
 from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
 from importlib import import_module
 from importlib.util import module_from_spec, spec_from_file_location
@@ -105,6 +106,7 @@ class Source:
         self._read_cache = None
         self._session_stats = None
         self._watch_patched = set()
+        self._diagnosing = ContextVar('formal_diagnosis', default=None)
 
     def _mine(self, module):
         path = getattr(module, '__file__', None)
@@ -143,7 +145,7 @@ class Source:
             proof_mod.read = orig_proof_read
 
     def attach_session(self, session, *, read_cache=None, stats=None):
-        """Wire strictly in-process verified reuse into tool.Watch (never persistent disk cache, never gate.py).
+        """Wire the session and the scoped formal diagnosis into the producer's tool.Watch.
 
         Registration and data admission in gate.py remain untouched and always read original files directly.
         """
@@ -158,6 +160,7 @@ class Source:
         if watch_cls in self._watch_patched:
             return
         self._watch_patched.add(watch_cls)
+        orig_verdict = watch_cls.verdict
         orig_rows = watch_cls.rows
         orig_read = watch_cls._read
         src = self
@@ -382,6 +385,11 @@ class Source:
                                          job['split'], folder.name, inputs, row)
             return row
 
+        def verdict(watch):
+            audit = src._diagnosing.get()
+            return orig_verdict(watch) if audit is None else audit.verdict(watch, orig_verdict)
+
+        watch_cls.verdict = verdict
         watch_cls.rows = rows
         watch_cls._read = read_one
 
@@ -402,6 +410,8 @@ class Part:
 
     engine=None gives a view for reports. It can neither play nor check a worker's files.
     """
+    history = None
+
     def __init__(self, source, base, *, sheet=None, part=None, plan=None, engine=None, profile=None,
                  session=None, read_cache=None, for_worker=False, read_only=False):
         self.source, self.base, self.name = source, Path(base), part
@@ -419,6 +429,8 @@ class Part:
             require(sheets.FOLDER in self.path.parents, 'only a committed sheet may be used')
             self.sheet = sheets.load(self.path)
             if part == tool.FORMAL:
+                from .history import History
+                self.history = History(self)
                 wanted, self.home = tool._formal(self.sheet, self.base, self.step())
             else:
                 wanted = sheets.cell(self.sheet, part)
@@ -514,7 +526,10 @@ class Part:
 
     def step(self):
         tool = self.source.tool
-        return (getattr(tool, 'decided', None) or tool._step)(self.sheet, self.base)
+        decide = getattr(tool, 'decided', None) or tool._step
+        if self.history is not None:
+            return self.history.step(lambda: decide(self.sheet, self.base))
+        return decide(self.sheet, self.base)
 
     def allow(self):
         """The rules of the sheet still ask for games of this part."""
@@ -742,25 +757,39 @@ class Part:
 
     def progress(self):
         """Exact equivalent of pilot.progress(self.home, self.frozen) without O(N^2) schedule re-parsing."""
+        if self.history is not None and self.source.proofs is not None:
+            with self.history.report() as lookup:
+                return self._progress(lookup)
+        return self._progress(None)
+
+    def _progress(self, lookup):
         out = {}
         natural = self.source.protocol.NATURAL
         proofs_mod = self.source.proofs
         order = self.order if proofs_mod is None else self.source.archive.read(self.home/'pilot/order.json.gz')
         for split in SPLITS:
             positions = self._split_positions[split]
-            states = [self._state_of(i)[:2] for i in positions]
-            played = [(i, s) for i, (s, _) in zip(positions, states) if s is not None]
+            states = [self._state_of(i) for i in positions]
+            played = [(i, s) for i, (s, _, _) in zip(positions, states) if s is not None]
             if proofs_mod is not None:
-                counts = {folder: sum(proofs_mod.problem(self.home, self.frozen, order, s['job'], s, role) is None
-                                      for _, s in played)
-                          for role, folder in proofs_mod.FOLDERS.items()}
+                counts = dict.fromkeys(proofs_mod.FOLDERS.values(), 0)
+                for i, (summary, _, path) in zip(positions, states):
+                    if summary is None:
+                        continue
+                    verified = lookup(i, path) if lookup else None
+                    for role, folder in proofs_mod.FOLDERS.items():
+                        if verified is not None:
+                            counts[folder] += folder in verified
+                        else:
+                            counts[folder] += proofs_mod.problem(
+                                self.home, self.frozen, order, summary['job'], summary, role) is None
             else:
                 counts = {folder: sum((self.home/'pilot'/folder/f'{self.keys[i-1]}.json.gz').is_file()
                                       for i, _ in played)
                           for folder in ('replayed', 'replayed-forks')}
             out[split] = dict(
                 scheduled=len(positions), played=len(played),
-                failed=sum(s is None and bool(f) for s, f in states),
+                failed=sum(s is None and bool(f) for s, f, _ in states),
                 unresolved=sum(s['ending'] not in natural for _, s in played),
                 finished=(self.home/'reference'/split/'counts.json.gz').is_file(),
                 **counts,

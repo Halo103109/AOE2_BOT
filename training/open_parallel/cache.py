@@ -4,14 +4,14 @@ Security boundary:
 - A SHA-256 that the same storage or process can recompute is only a content identifier. It NEVER
   grants authenticity to a derived row, trajectory, outcome, game identity, proof verdict or
   partition closure result loaded from disk across runs.
-- Therefore NO persistent cross-run index file (such as rl-loop-parallel/<study>/index.json) is
+- No unauthenticated cross-run index (such as rl-loop-parallel/<study>/index.json) is
   ever loaded or trusted to answer referee, routing, stop-rule, registration, admission, proof or
   closure questions.
 - Within a single trusted process, `SessionCache` and `ReadCache` may reuse results that THIS
   process itself just computed and verified from the real original study files, keyed strictly by
   exact real cryptographic file digests ({bytes, sha256}) verified on disk. Any byte change
   (including same-size, preserved-mtime edits or gzip recompression) misses immediately and falls
-  back to full original verification.
+  back to full original verification. See history.py for the separate authenticated formal audit.
 """
 from __future__ import annotations
 
@@ -159,6 +159,7 @@ def proof_inputs(home, split, key, folder, role, *, describe=None, study_files=N
         schedule=schedule_desc,
         summary=describe(folder/'summary.json.gz'),
         evidence=describe(folder/'evidence.json.gz'),
+        recording=describe(folder/'recording.json.gz'),
         proof=describe(pf),
     )
 
