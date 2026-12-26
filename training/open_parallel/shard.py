@@ -43,6 +43,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from hashlib import file_digest, sha256
 import gzip
+import hmac
 import json
 import os
 from pathlib import Path
@@ -56,7 +57,7 @@ from tempfile import mkdtemp
 import time
 import zlib
 
-from . import coordinator, guard, ledger, source, space, worker
+from . import cache, coordinator, guard, ledger, local, source, space, worker
 from .evidence import CHECK
 from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 
@@ -1808,6 +1809,8 @@ def install_proof_attempt(coord, part, position, role, proof_attempt):
         coord._same(staged, final)
     coord._link(staged, final)
     coord._same(staged, final)
+    if part.history is not None:
+        part.history.published(proof_attempt.files)
     # Record proof in events.jsonl and drop duplicate hardlink.
     coord.desk.add('published', kind=role, position=position,
                    attempt=proof_attempt.folder.name, files=proof_attempt.files)
@@ -1848,11 +1851,13 @@ def _wanted_proof(part, t, read):
 
 
 def _receipt_facts(coord, t, game_files, branches, role, proof_digest, seal, verifier):
-    """Everything a replay depended on. The schedule is left out, it is the study's own and checked live."""
+    """Raw pack seal plus the authoritative schedule (its transport encoding may differ)."""
     return dict(schema=RECEIPT_SCHEMA, result_seal=seal, position=t['ordinal'], job=t['job'],
                 require_fork_replay=t['require_fork_replay'], binding=coord.part.binding(),
                 source=coord.task['source'], verifier=verifier,
-                files={k: v for k, v in game_files.items() if not k.endswith('/'+source.SCHEDULE)},
+                audit=(coord.part.history.replay_scope if coord.part.history else
+                       cache._digest([str(coord.desk.folder.absolute()), coord.part.order, coord.part.sheet])),
+                files=game_files,
                 replay_branches=branches, proof_role=role, proof_digest=proof_digest)
 
 
@@ -1862,19 +1867,34 @@ def _own_replays(desk):
             if r.get('event') == 'verify_done' and r.get('ok') is True}
 
 
+def _receipt(coord, facts, replay):
+    """Sign only after accept compared this worker's successful replay to the staged bytes."""
+    body = dict(facts, replay=replay, journal=local.prefix(coord.desk.folder/'events.jsonl'))
+    return dict(body, mac=local.tag(coord.audit_key, b'replay', cache._encode(body)))
+
+
 def _replayed_before(folder, facts, protocol_mod, own):
-    """The note of a finished replay of exactly these bytes by exactly this code on this desk, or None."""
+    """An ordinary seal or a self-consistent verify_done in a rewritten journal is insufficient."""
     try:
-        body, _ = _load_sealed(folder/f'{facts["position"]:04}.json', protocol_mod)
-    except (OSError, ValueError, KeyError, TypeError):
-        return None                                 # missing or damaged: the game is replayed again
-    note = body.get('replay') if isinstance(body, dict) else None
-    if not isinstance(note, dict) or {k: v for k, v in body.items() if k != 'replay'} != facts:
+        secret = local.key()
+        if not secret:
+            return None
+        path = folder/f'{facts["position"]:04}.json'
+        body = _unseal(protocol_mod, json.loads(local.read(path, space.NOTE)))
+        signature = body.pop('mac')
+        if not hmac.compare_digest(signature, local.tag(secret, b'replay', cache._encode(body))):
+            return None
+        prefix = body.pop('journal')
+        if prefix != local.prefix(folder.parent.parent/'events.jsonl', prefix['bytes']):
+            return None
+        note = body.pop('replay')
+        if cache._encode(body) != cache._encode(facts):
+            return None
+        line = own.get((note['run'], note['pid'], facts['position'])) or {}
+        same = all(k in line and line[k] == v for k, v in note.items() if k != 'finished_at')
+        return note if same and line.get('result_seal') == facts['result_seal'] else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return None
-    # A note that was brought here from elsewhere names a replay that this journal never saw.
-    line = own.get((note.get('run'), note.get('pid'), facts['position'])) or {}
-    same = all(k in line and line[k] == v for k, v in note.items() if k != 'finished_at')
-    return note if same and line.get('result_seal') == facts['result_seal'] else None
 
 
 def _proven(coord, part, tar_path, body, tasks, seal):
@@ -1894,6 +1914,11 @@ def _proven(coord, part, tar_path, body, tasks, seal):
         for t in noted:
             pos, prefix = t['ordinal'], _expected_item_prefix(t)+'/'
             files = {k.removeprefix(prefix): v for k, v in sizes.items() if k.startswith(prefix+'reference/')}
+
+            # Import normalizes the schedule before replay. Use the installed bytes if present.
+            schedule = f"reference/{t['split']}/{source.SCHEDULE}"
+            if (part.home/schedule).is_file():
+                files[schedule] = ledger.describe(part.home/schedule)
 
             def read(name, expected):
                 with gzip.open(tar.extractfile(f'{prefix}{part.folder(pos)}/{name}')) as f:
@@ -2280,8 +2305,13 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                     f'shard-verify helper result disagrees with coordinator at pos {pos}')
             judged = None
             replayed[pos] = dict(row, finished_at=_iso(_utc_now()), run=coord.desk.run)
-            receipts.mkdir(parents=True, exist_ok=True)
-            _dump_sealed(receipts/f'{pos:04}.json', protocol_mod, dict(facts, replay=replayed[pos]))
+            if coord.audit_key:
+                note = _sealed(protocol_mod, _receipt(coord, facts, replayed[pos]))
+                # Costs.receipt budgets one NOTE. A very long source path can make
+                # the optional recovery record too large, in which case replay again.
+                if len(json.dumps(note, sort_keys=True, indent=1, allow_nan=False).encode()) <= space.NOTE:
+                    receipts.mkdir(parents=True, exist_ok=True)
+                    ledger.dump(receipts/f'{pos:04}.json', note)
 
         def room_for_replay():
             if coord._helpers or len(replayed) > len(reused):

@@ -5,6 +5,7 @@ a living worker still holds, and for an attempt that already has a result. resul
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import sys
@@ -159,6 +160,8 @@ def _shard_verify(folder, task):
     part = source.Part(producer, task['base'], engine=task['engine'], profile=task['profile'],
                        for_worker=True, **task['select'])
     source.require(part.binding() == task['binding'], 'task of another study')
+    if part.history is not None:
+        print(json.dumps(dict(stage='history', **part.history.stats)), file=sys.stderr, flush=True)
     items = task['items']
     source.require(isinstance(items, list) and items, 'invalid shard-verify batch')
     results = []

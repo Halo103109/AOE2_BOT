@@ -173,11 +173,12 @@ def main(argv=None, *, launch=None):
               for k, v in (('sheet', getattr(args, 'sheet', None)), ('part', getattr(args, 'part', None)),
                            ('plan', getattr(args, 'plan', None))) if v is not None}
     base = producer.base(args.data_root)
-    if args.stage == 'status':
-        emit(code.report.status(code.source.Part(producer, base, **select)))
-        return 0
-    if args.stage == 'shard-status':
-        emit(code.shard.shard_status(code.source.Part(producer, base, **select)))
+    if args.stage in ('status', 'shard-status'):
+        part = code.source.Part(producer, base, **select)
+        view = code.report.status if args.stage == 'status' else code.shard.shard_status
+        emit(view(part))
+        if part.history is not None:
+            progress(dict(stage='history', **part.history.stats))
         return 0
     limits = code.coordinator.Limits(args.workers, ahead=args.ahead, worker_gib=args.worker_gib,
                                      reserve_gib=args.reserve_gib, disk_gib=args.disk_gib, job_minutes=args.job_minutes)

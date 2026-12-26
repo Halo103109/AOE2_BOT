@@ -34,7 +34,7 @@ import sys
 import time
 import zlib
 
-from . import branching, cache, closure, guard, ledger, source, worker
+from . import branching, cache, closure, guard, ledger, local, source, worker
 from .evidence import CHECK, Evidence
 from .source import FORKS, GAME, PARENT, require
 
@@ -205,6 +205,8 @@ class Coordinator:
         self.stats = dict(checked_cached=0, checked_inspected=0, rows_cached=0, rows_computed=0,
                           inspect_workers=0, closure_workers=0)
         part.source.attach_session(self.session, read_cache=part._read_cache, stats=self.stats)
+        if part.history is not None:
+            self.stats['history'] = part.history.stats
         self.running, self.staged, self.rows, self.settled = {}, {}, {}, set()
         self.branch_running, self.active_games = {}, {}
         self.published, self.outside, self.lost, self.branch_lost = [], [], [], []
@@ -577,20 +579,36 @@ class Coordinator:
 
     def _survey(self):
         """Rules 6 to 8 for everything that is already recorded, before any of its results is asked about."""
+        if self.part.sheet is not None and self.part.name == self.part.source.tool.FORMAL:
+            self.audit_key = local.key(self)
+        history = self.part.history
+        if history is not None:
+            history.begin(self)
+        recorded = self._survey_recordings()
+        if history is not None and not self.repair:
+            if self.kind == GAME:
+                history.finish(self, recorded)
+            else:
+                history.replay(recorded, self.kind)
+            self.say(dict(stage='history', **history.stats))
+        return recorded
+
+    def _survey_recordings(self):
         self.evidence = Evidence(self.part)
         recorded = self.part.recorded()
         broken = self.part.broken(recorded)
         require(self.kind == GAME or not broken, f'games {broken} lack files, run collect first')
         self.repair = broken
         if self.kind != GAME:
-            return                  # the replay itself proves far more
+            return recorded         # the replay itself proves far more
         self._check(self.part, recorded, broken)
         for other in [] if broken else self.part.others():
-            recorded = other.recorded()
-            missing = other.broken(recorded)
+            other_recorded = other.recorded()
+            missing = other.broken(other_recorded)
             require(not missing, f'games {missing} of {other.name} lack files, so nobody knows which cell is next. '
                     f'Run collect --part {other.name} first')
-            self._check(other, recorded)
+            self._check(other, other_recorded)
+        return recorded
 
     def _check(self, part, recorded, broken=()):
         """Rule 6 for every whole game of this study or of another cell, each one only once for the same bytes."""
@@ -617,9 +635,12 @@ class Coordinator:
             require(not self.signals, 'stopped by a signal while checking the study, nothing was started')
             files = self.evidence.files(folder)
             files_by_pos[pos] = files
-            if self.evidence.holds(part, pos, folder):
+            history = self.part.history
+            if (history is None or history.match(part, pos, folder)) and self.evidence.holds(part, pos, folder):
                 self.stats['checked_cached'] += 1
                 if not mine:
+                    if history is not None:
+                        history.prime_legacy(part, pos, folder)
                     try:
                         part.trusted(pos, describe=self.evidence.describe_path)
                     except Exception as e:
@@ -703,6 +724,8 @@ class Coordinator:
                     describe=self.evidence.describe_path, study_files=study_files)
                 row = able.inspect_and_row(
                     pos, part.home, check_trusted=check_trusted, want_row=want_row)
+                if mine and self.part.history is not None:
+                    self.part.history.verify(pos)
             except Exception as e:
                 raise ValueError(f'game {pos} of {name} is not the frozen one, nothing was changed. Look at '
                                  f'{folder} and move it away first: {e}') from e
@@ -1345,6 +1368,8 @@ class Coordinator:
     def _published(self, attempt, *, verified_row=None, **facts):
         """Note a result whose files are all in place, a game with the bytes that rule 6 was asked about."""
         position, kind = attempt.task['position'], attempt.task['kind']
+        if self.part.history is not None:
+            self.part.history.published(attempt.files)
         # A recovered game was asked by the survey of this call, and only a call for games has one.
         if kind == self.kind == GAME and self.part.state(position) == 'played':
             folder = self.part.home/self.part.folder(position)
