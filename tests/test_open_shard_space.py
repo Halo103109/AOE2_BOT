@@ -156,6 +156,61 @@ class SpaceCase(unittest.TestCase):
 
 
 @SIM
+class BatchParityTests(SpaceCase):
+    """Dot only. Real 60-second recordings, two prior games and proofs, two independent authorities."""
+    def test_two_singles_and_one_batch(self):
+        self.finishes(reused=[])
+        single = self.root/'single'
+        shutil.copytree(self.auth, single)
+        world = self.root/'real.json'
+        ledger.dump(world, dict(sheets=str(self.p.sheet.parent), producer=str(ROOT), real_sim=True))
+        common = ['--engine', self.p.engine, '--profile', self.p.profile, *base.FEW]
+
+        def call(root, command, *args):
+            study = [] if command == 'shard-run' else ['--data-root', root]
+            out, log = base._run_host(world, self.p.env, 'parallel', command, '--sheet', self.p.sheet,
+                                      *common, *study, *args)
+            if study:
+                self.assertEqual(log.count('"stage": "shard-history"'), 1)
+            if command.endswith('-batch'):
+                self.assertEqual(log.count('"stage": "shard-init"'), 1)
+                self.assertEqual((out['history']['recorded'], out['history']['proofs']), (2, 2))
+            return out
+
+        manifest = self.root/'batch.json'
+        ledger.dump(manifest, [dict(output=str(self.root/f'b-{p}'), positions=[p]) for p in (3, 4)])
+        batch = call(self.auth, 'shard-export-batch', '--manifest', manifest)
+        incoming = []
+        for p, spec in zip((3, 4), batch['packs'], strict=True):
+            first = call(single, 'shard-export', '--positions', p, '--output', self.root/f's-{p}')
+            for key in ('tasks', 'shard_id', 'positions', 'require_fork_replay', 'registration'):
+                self.assertEqual(first[key], spec[key])
+            self.assertEqual((Path(first['output'])/shard.TASK_TAR).read_bytes(),
+                             (Path(spec['output'])/shard.TASK_TAR).read_bytes())
+            pair = []
+            for task in (first, spec):
+                folder = Path(task['output'])
+                result = call(None, 'shard-run', '--shard', folder, '--seal', task['task_seal'],
+                              '--output', str(folder)+'-out', '--work-dir', str(folder)+'-work')
+                self.assertEqual(result['played'], [p])
+                pair.append(dict(result=result['output'], seal=result['result_seal']))
+            # Raw recordings, evidence, payments, summaries and supplied fork proofs.
+            self.assertEqual(*(ledger.describe(Path(r['result'])/shard.RESULT_TAR) for r in pair))
+            incoming.append(pair)
+
+        for old, _ in reversed(incoming):
+            call(single, 'shard-import', '--result', old['result'], '--seal', old['seal'])
+        ledger.dump(manifest, [new for _, new in reversed(incoming)])
+        done = call(self.auth, 'shard-import-batch', '--manifest', manifest)
+        self.assertEqual(done['ready'], [3, 4])
+        self.assertEqual([p['published'] for p in done['packs']], [[], [3, 4]])
+        self.assertEqual([p['verified_replay']['with_forks'] for p in done['packs']], [[4], [3]])
+        self.assertEqual([p['verified_replay']['reused'] for p in done['packs']], [[], []])
+        self.assertEqual(done['packs'][1]['closed_splits'], ['dev'])
+        self.assertTrue(code.report.compare(archive, self.home, next(single.glob(HOME)))['identical'])
+
+
+@SIM
 class FirstLookTests(SpaceCase):
     def test_the_whole_footprint_is_asked_for_before_the_first_byte(self):
         """A little more than the reserve and the archive is not enough. Exactly the bill is."""

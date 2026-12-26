@@ -261,7 +261,9 @@ def publish_partition(coord, part, split, tasks, results_by_pos, shard_roots, *,
     part.claim()
     coord._unmoved()
     coord._spare()
+    part.check_migration()
     archive.write(root/source.SCHEDULE, part.schedule(split))
+    part.check_migration()
     archive.write(root/'results.json.gz', summaries)
 
     reports = {}
@@ -279,6 +281,7 @@ def publish_partition(coord, part, split, tasks, results_by_pos, shard_roots, *,
                 staged_path.unlink()
 
         coord._spare()
+        part.check_migration()
         archive.write(directory/'index.json.gz', index)
         ds = shards_mod.open_index(directory)
         if not ds['audits']:
@@ -295,5 +298,6 @@ def publish_partition(coord, part, split, tasks, results_by_pos, shard_roots, *,
         )
 
     coord._spare()
+    part.check_migration()
     archive.write(root/'counts.json.gz', reports)
     return reports

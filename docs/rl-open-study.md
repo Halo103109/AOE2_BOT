@@ -1,5 +1,7 @@
 # 正式开放训练数据：诊断矩阵与正式研究
 
+新采集使用 [4f4f1133 迁移与同负载验收](rl-open-migration.md) 和独立的 v2 表。下文保留 v1 研究的版本、目录和恢复步骤。
+
 2026-12-24 · [冻结表](../experiments/learning/open-study-v1.json) · [工具](../tools/loop_open_study.py) · [规则代码](../training/open_data/) · [参考试点](rl-reference-pilot.md) · [G 导出](referee-export-v1.md) · [G 模型](referee-value-v1.md) · [Colab 交接](rl-open-colab.md)
 
 先用小规模诊断找出能产生自然终局和可比 Q 分叉的设置，再用全新开局采集可训练的正式数据。**诊断数据永不训练。正式数据也要逐头通过门槛，才能开始拟合。**

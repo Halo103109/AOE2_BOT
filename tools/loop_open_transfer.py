@@ -47,7 +47,7 @@ from training.loop import archive, engines, games, pool, transfer
 from training.loop.protocol import digest, encode, fingerprint, load, require, save
 from training.loop.splits import partition
 from training.loop.study import PILOT, assignments
-from training.open_data import gate, sheet as sheets
+from training.open_data import gate, migration, sheet as sheets
 from training.referee_data import collection, joint, package
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -567,19 +567,40 @@ def _summary(index, found):
                 admitted=[k for k in handoff.HEADS if heads[k]['admitted']], same_verdict=True)
 
 
-def check(place, engine=None, *, heads=()):
-    """Everything a fit here will ask, without starting it. engine is the clean clone of the simulator."""
-    place = Path(place).resolve()
+def _checked(place):
     index = _index(place, json.loads((place/INDEX).read_bytes())['sha256'])
     _same_code(index)
     _roles(index)
-    found, (home, _) = _compare(place, index), _places(place, index)
+    return index, _compare(place, index)
+
+
+def fit_registration(run):
+    """Only the restored study of a fully rechecked handoff can fit without its original root."""
+    place = run.base.parents[2]
+    require(run.base == place/'data'/'training'/transfer.ROOT, 'expected a restored training handoff')
+    index, _ = _checked(place)
+    require(index['kind'] == FORMAL and _places(place, index)[0] == run.home and index['study'] == run.study.id,
+            'another study than the restored handoff')
+    registration = index['registration']['registration']
+    gate.verify_handoff(run, registration)
+    return registration
+
+
+def check(place, engine=None, *, heads=()):
+    """Everything a fit here will ask, without starting it. engine is the clean clone of the simulator."""
+    place = Path(place).resolve()
+    index, found = _checked(place)
+    home, _ = _places(place, index)
     heads, plan = list(heads) or index['heads'], archive.read(home/'protocol.json.gz')['plan']
     if engine is not None:
         require((place/'profile').is_dir(), 'this handoff holds no profile to build the study from')
         # The very study is built again on the pinned engine, and the gate of the execution layer is asked.
         reference = gate._tool().pilot.reference
-        reference.prepare(home, 'train', plan=plan, engine=engine, profile=place/'profile')._permit('reference')
+        run = reference.prepare(home, 'train', plan=plan, engine=engine, profile=place/'profile')
+        if index['kind'] == FORMAL and index['registration']['sheet'] == migration.TARGET_ID:
+            gate.verify_handoff(run, index['registration']['registration'])
+        else:
+            run._permit('reference')
     ready = index['kind'] == FORMAL and engine is not None and heads and all(found['heads'][k]['admitted'] for k in heads)
     from training.referee_value.study import load_plan
     return dict(_summary(index, found), status='READY' if ready else 'HELD', asked=heads,

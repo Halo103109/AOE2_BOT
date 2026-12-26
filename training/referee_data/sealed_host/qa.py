@@ -31,7 +31,7 @@ _watched, _seen = [], []
 
 
 def plan(version):
-    return dict(pilot.plan('single' if version == 'v1' else 'joint'), **NAME)
+    return dict(pilot.plan('single' if version == 'v1' else 'joint', version=version), **NAME)
 
 
 # --- worker, inside the isolated process ---

@@ -1,0 +1,241 @@
+{
+  "coordinator_base": "f51992775d0042ebd5c5d0f71275d8ca5f641bc3",
+  "relation": "independent-recalibration",
+  "schema": "ab.loop.open-migration.v1",
+  "source": {
+    "allocation": "2c3a4378c0c938ab2310c17c34053929932c83ff7148556fb09db841f08f8594",
+    "build": "4670755b1ad7554ca5f4c18cf169f914014c796925b58902b0a04b1ab2a7d985",
+    "code": {
+      "loop": "fc0b8b75755b340b6633433c789dffaeb5f1662f281000b81e04c7f0fe521f1d",
+      "siege": "4ba780ecc6c358bfa01471aad82fd559b7e78d0224f1e670f94ed9b4b0290399",
+      "sim": "af70ecef7f5b7257a35d444ec163c973d30ef88f92ed890021bd50a584b31aee"
+    },
+    "engine": {
+      "build": "af70ecef7f5b7257a35d444ec163c973d30ef88f92ed890021bd50a584b31aee",
+      "kernel": "4bd2dbd71eb9430a3c501b0579daf6962ea53a709383537038b7f7ad31e49ccb",
+      "openings": "4a198f43079fcc739ce845bba6fbdfda3980a386b6aa1d224290b5c7171bc317",
+      "revision": "a4d23fc2b0dedc8554fe3be6dbf282ea75a53897",
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "tree": "6feb0a1a4ed24ff812f8fc3b3f99e8919cc83108"
+    },
+    "name": "open-study-v1",
+    "openings": 924,
+    "parts": [
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v1-3000-early",
+        "order": "74c8941ceb44b72f1150adbf1ba04d7824e1cfd7f7180bfdb4c564367b161289",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v1-3000-late",
+        "order": "e87e3f8c6bc4c220a03133cda60eda6e2f44aa7730a1e6d7d9d93b9cd1cc0e4e",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v1-5400-early",
+        "order": "400ac4becf99b906c2e08937784ee87c7ed124fd92aeaaf5a9a3f61581226872",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v1-5400-late",
+        "order": "0e87c4b11ed68af9ceaddfc5703a7924d874e1fd3276e426042ee568f14bf49d",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 4,
+          "audit-2": 4,
+          "audit-3": 4,
+          "audit-4": 4,
+          "audit-5": 4,
+          "audit-6": 4,
+          "audit-7": 4,
+          "audit-8": 4,
+          "calibration": 48,
+          "dev": 48,
+          "league": 32,
+          "qualification": 32,
+          "referee": 40,
+          "test": 32,
+          "train": 112,
+          "update-1": 8,
+          "update-2": 8,
+          "update-3": 8,
+          "update-4": 8,
+          "update-5": 8,
+          "update-6": 8,
+          "update-7": 8,
+          "update-8": 8
+        },
+        "name": "open-reference-v1",
+        "order": "fb900340ba9ecdb6a608d148d502d0980c226f4edbdc28b0ca94a13fb0139183",
+        "tasks": 832
+      }
+    ],
+    "producer": "52e5426e4158b34be2e2a225127cae9f64ab4703",
+    "profile": {
+      "book": "8459d351dc99b35660a8fa9c3145a04551f3415a8a8b2fd47928433cd3fdd8a3",
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4"
+    },
+    "sheet": "ad9d749a14b9f4b471b536328df9f04193cbc347e6a23e721aca813f26eb6982"
+  },
+  "status": "plans-only",
+  "target": {
+    "allocation": "d04788b685a501ec2956d2acd41aa436a746f4b3e13c83b306a1e3868eb94206",
+    "build": "885b21a33c642a0f56a40e42211f2c7cb7372b9e6b7ff5ddec6ee10c1703408b",
+    "code": {
+      "loop": "5db6822165e4f44b3362489809be9270040c97fd9d8b23b8dcd4897e8d737069",
+      "siege": "4ba780ecc6c358bfa01471aad82fd559b7e78d0224f1e670f94ed9b4b0290399",
+      "sim": "fb9fba1fc83c1ee3a88d091203d862cc628e59183c668095f5bb2ae6daacda1e"
+    },
+    "engine": {
+      "build": "fb9fba1fc83c1ee3a88d091203d862cc628e59183c668095f5bb2ae6daacda1e",
+      "kernel": "01390cbc0c3527c1006fb931146b1ec2c120f6c67010b38ab5fd136729092cb8",
+      "openings": "22f95ae3af4ff0593fe0810fb4bd77abd8f39b7fd12641e73095b6715dd166a2",
+      "revision": "4f4f11335e6a52b9cc2819c3f1f46eacc21fa0fc",
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4",
+      "tree": "5e22ac0bd5fa5b735b93fa679ad80cd22309dd81"
+    },
+    "name": "open-study-v2",
+    "openings": 924,
+    "parts": [
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v2-3000-early",
+        "order": "ebfb16036ce3f5f67d391c4272154e719fd39eec98e737c293ddf1dd8490eba0",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v2-3000-late",
+        "order": "4773ece84158c5556f4e4b7561cd6beb19b85d812194e2b99fb7684f89f5411b",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v2-5400-early",
+        "order": "390253dea64772c5b532682eacf0398262ef2065825cf96112ceefcc883079d1",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 1,
+          "calibration": 4,
+          "dev": 4,
+          "league": 32,
+          "qualification": 32,
+          "test": 32,
+          "train": 8,
+          "update-1": 8
+        },
+        "name": "open-matrix-v2-5400-late",
+        "order": "99b66053a10d21fbff6a8c9f726ffd18c6ea493cacb97dd45e824002e3cb4dec",
+        "tasks": 64
+      },
+      {
+        "groups": {
+          "audit-1": 4,
+          "audit-2": 4,
+          "audit-3": 4,
+          "audit-4": 4,
+          "audit-5": 4,
+          "audit-6": 4,
+          "audit-7": 4,
+          "audit-8": 4,
+          "calibration": 48,
+          "dev": 48,
+          "league": 32,
+          "qualification": 32,
+          "referee": 40,
+          "test": 32,
+          "train": 112,
+          "update-1": 8,
+          "update-2": 8,
+          "update-3": 8,
+          "update-4": 8,
+          "update-5": 8,
+          "update-6": 8,
+          "update-7": 8,
+          "update-8": 8
+        },
+        "name": "open-reference-v2",
+        "order": "5f94b99f5f1537ba3dd8ae72354ac2d9524b226ac8127c31649ee5bf489be8d8",
+        "tasks": 832
+      }
+    ],
+    "profile": {
+      "book": "8459d351dc99b35660a8fa9c3145a04551f3415a8a8b2fd47928433cd3fdd8a3",
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4"
+    },
+    "referee": "aoe2.referee.v4",
+    "sheet": "e81233f14b6292d1887998aa681860e36ff672c3a96e702b760610649afc5302"
+  },
+  "training_eligible": false
+}

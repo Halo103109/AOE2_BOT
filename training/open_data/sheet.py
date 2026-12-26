@@ -102,6 +102,12 @@ def owner(plan):
     return None
 
 
+def referee_seeds(s, taken):
+    """Same allocation as collection.plan_sealed in a dedicated data root."""
+    formal = s['formal']
+    return games.allocate(max(taken)+1, {'test': formal['sealed_families']}, formal['salt'])['test']
+
+
 def claim(plan):
     """What `owner` says, or None for a study that no sheet touches. Any other use of a sheet's openings is an error.
 
@@ -123,8 +129,9 @@ def claim(plan):
         known = [*cells, formal(s, cells[0]['name'], FULL)]
         if seeds is None:
             seeds = {n for group in study.assignments(plan).values() for n in group}
+        taken = {n for k in known for group in study.assignments(k).values() for n in group}
         require(all(plan['name'] != k['name'] and plan['salt'] != k['salt'] for k in known)
-                and seeds.isdisjoint(n for k in known for group in study.assignments(k).values() for n in group),
+                and seeds.isdisjoint(taken) and seeds.isdisjoint(referee_seeds(s, taken)),
                 f'this plan uses a name, salt or opening of {s["name"]} but is not one of its studies')
     return None
 

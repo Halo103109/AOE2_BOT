@@ -5,14 +5,17 @@ a living worker still holds, and for an attempt that already has a result. resul
 """
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import sys
 import time
 
-from . import branching, closure, guard, ledger, source
+from . import branching, closure, guard, ledger, shard_branch, source
+from .initialization import Inputs
 
 HELD = 75
+SPACE_EXIT = {'low-disk': 76, 'low-inodes': 77, 'no-space': 78}
 INSPECT, CLOSURE, SHARD_GAME, SHARD_VERIFY = 'inspect', 'closure', 'shard-game', 'shard-verify'
 
 
@@ -21,7 +24,8 @@ def fenced(archive, folder):
     original = archive.write
 
     def write(path, value):
-        source.require(folder is not None and folder in Path(os.path.abspath(path)).parents,
+        target = Path(os.path.abspath(path))
+        source.require(folder is not None and folder in target.parents and Path(path).resolve() == target,
                        f'a worker may not write {path}')
         return original(path, value)
     return write
@@ -100,6 +104,12 @@ def _closure_batch(folder, task):
     return [closure.build_game_shards(part, split, tasks, pos, shard_root) for pos in positions]
 
 
+def _begin_activity(folder):
+    """Start the measured interval after producer loading and identity checks, before actual work."""
+    ledger.dump(folder/'activity.json', dict(pid=os.getpid(), begin_ns=time.monotonic_ns(),
+                                              initial_cpu_ns=time.process_time_ns()))
+
+
 def _shard_game(folder, task):
     """Play one isolated formal shard job strictly inside folder/study, plus fork replay when required."""
     stage = folder/'study'
@@ -107,12 +117,15 @@ def _shard_game(folder, task):
     source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
     producer.archive.write = fenced(producer.archive, folder)
     meta = Path(task['meta'])
-    frozen = producer.archive.read(meta/'protocol.json.gz')
-    order = producer.archive.read(meta/'pilot/order.json.gz')
-    source.require(producer.digest(frozen) == task['binding']['study']
-                   and order['code'] == task['binding']['code'], 'task of another study')
-    producer.pilot.reference.use_engine(task['engine'])
-    study = producer.pilot.reference.build(frozen['plan'], task['profile'])
+    room = ledger.remote_room.get()
+    if room is not None:
+        from . import space
+        producer.archive.write = space.remote_archive_write(producer.archive.write, room, meta.parent/'writing.lock')
+    inputs = Inputs(producer)
+    frozen, order = inputs.remote(meta, task['binding'])
+    with inputs.reference(task['profile']):
+        producer.pilot.reference.use_engine(task['engine'])
+        study = producer.pilot.reference.build(frozen['plan'], task['profile'])
     source.require(study.id == task['binding']['study']
                    and producer.digest(study.frozen) == producer.digest(frozen)
                    and producer.pool.build_id() == task['binding']['code'], 'study or code mismatch')
@@ -124,6 +137,12 @@ def _shard_game(folder, task):
     job = jobs[position-1]
     split = job['split']
     source.require(split in source.SPLITS and split == task['split'], 'invalid shard split')
+    _begin_activity(folder)
+    if task['kind'] in branching.BRANCH_KINDS:
+        part = shard_branch.RemotePart(producer, study, frozen, order, task['shard_stage'])
+        source.require(part.binding() == task['binding'] and Path(task['shard_stage']) == folder.parent/'study',
+                       'wrong remote shard stage')
+        return _branch_step(part, position, folder, task)
     for name, value in zip(source.COPIES, (frozen, order)):
         producer.archive.write(stage/name, value)
     run = producer.tool.Experiment(study, folder/'unused-base')
@@ -132,7 +151,9 @@ def _shard_game(folder, task):
     try:
         producer.archive.collect(root, study.pool(), study.reference_jobs(split), workers=1,
                                  select=[task['job']], **options)
-    except Exception:
+    except Exception as e:
+        if isinstance(e, guard.Paused) or guard.full(e):
+            raise
         s, failed = producer.pilot._state(stage, frozen, job)
         if not (s is None and failed):
             raise
@@ -159,8 +180,11 @@ def _shard_verify(folder, task):
     part = source.Part(producer, task['base'], engine=task['engine'], profile=task['profile'],
                        for_worker=True, **task['select'])
     source.require(part.binding() == task['binding'], 'task of another study')
+    if part.history is not None:
+        print(json.dumps(dict(stage='history', **part.history.stats)), file=sys.stderr, flush=True)
     items = task['items']
     source.require(isinstance(items, list) and items, 'invalid shard-verify batch')
+    _begin_activity(folder)
     results = []
     for item in items:
         pos = item['position']
@@ -170,6 +194,21 @@ def _shard_verify(folder, task):
         try:
             before = {rel: ledger.describe(item_stage/rel) for rel in sorted(expected_files)}
             source.require(before == expected_files, f'staged files changed before verify at pos {pos}')
+            if 'piece' in task:
+                source.require(part.keys[pos-1] == task['job'], 'wrong shard replay job')
+                view = shard_branch.staged(part, item_stage)
+                piece = task['piece']
+                if piece['kind'] == branching.FORKS_PARENT:
+                    found = shard.verify_staged_parent(view, pos, expected_files, piece)
+                    report = dict(found=found)
+                else:
+                    source.require(piece['kind'] == branching.FORKS_BRANCH, 'unknown shard replay task')
+                    doc = branching.replay_branch_document(view, pos, piece)
+                    report = dict(row_digest=doc['row_digest'])
+                after = {rel: ledger.describe(item_stage/rel) for rel in sorted(expected_files)}
+                source.require(after == expected_files, f'staged files changed during verify at pos {pos}')
+                results.append(dict(position=pos, ok=True, job=task['job'], piece=piece, **report))
+                continue
             checked = shard.verify_staged_game(
                 part, pos, item_stage, expected_files,
                 require_fork_replay=bool(item['require_fork_replay']),
@@ -195,7 +234,7 @@ def _shard_verify(folder, task):
 
 def _branch_work(folder, task):
     """Execute one isolated parent-pass or single-branch worker strictly inside `folder`."""
-    kind, position = task['kind'], task['position']
+    position = task['position']
     producer = source.Source(task['producer'])
     source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
     producer.archive.write = fenced(producer.archive, folder)
@@ -203,6 +242,11 @@ def _branch_work(folder, task):
                        for_worker=True, **task['select'])
     part.claim()
     source.require(part.binding() == task['binding'] and part.keys[position-1] == task['job'], 'task of another study')
+    return _branch_step(part, position, folder, task)
+
+
+def _branch_step(part, position, folder, task):
+    kind = task['kind']
     if kind == branching.GAME_PARENT:
         return branching.run_collect_parent(part, position, folder)
     if kind == branching.GAME_BRANCH:
@@ -222,7 +266,7 @@ def work(folder, task):
         return _inspect_batch(folder, task)
     if kind == CLOSURE:
         return _closure_batch(folder, task)
-    if kind == SHARD_GAME:
+    if kind == SHARD_GAME or (kind in branching.BRANCH_KINDS and 'shard_stage' in task):
         return _shard_game(folder, task)
     if kind == SHARD_VERIFY:
         return _shard_verify(folder, task)
@@ -251,22 +295,48 @@ def main(path):
     task = ledger.load(path)
     guard.die_with(task['parent'])
     kind = task['kind']
-    held = None
-    if 'claim' in task:
-        held = guard.lock(task['claim'])
-        if held is None:
-            print('this job is held by another living worker', file=sys.stderr)
-            return HELD
+    token = held = None
+    try:
+        if kind == SHARD_GAME or 'shard_stage' in task:
+            from . import space
+            room = space.RemoteSpace(folder, int(os.environ['AOE_SHARD_DISK_FLOOR']))
+            room.bill['scratch'] = room.costs.replay()
+            token = ledger.remote_room.set(room)
+            room.check()
+        if 'claim' in task:
+            held = guard.lock(task['claim'])
+            if held is None:
+                print('this job is held by another living worker', file=sys.stderr)
+                return HELD
+        # A delayed child must still have its original parent after obtaining its claim.
+        guard.die_with(task['parent'])
+        return _finish(folder, task, kind)
+    except (guard.Paused, OSError) as e:
+        if token is None or not (isinstance(e, guard.Paused) or guard.full(e)):
+            raise
+        return SPACE_EXIT[getattr(e, 'why', 'no-space')]
+    finally:
+        if held is not None:
+            held.close()
+        if token is not None:
+            ledger.remote_room.reset(token)
+
+
+def _finish(folder, task, kind):
     source.require(not (folder/'result.json').exists(), 'this attempt is already finished')
     begun = time.monotonic()
     try:
         output = work(folder, task)
+        if kind in (SHARD_GAME, SHARD_VERIFY) or 'shard_stage' in task:
+            path = folder/'activity.json'
+            span = ledger.load(path)
+            span.update(end_ns=time.monotonic_ns(), cpu_ns=time.process_time_ns()-span.pop('initial_cpu_ns'))
+            ledger.dump(path, span)
+    except guard.Paused:
+        raise
     except Exception as e:
         ledger.dump(folder/'error.json', dict(error=type(e).__name__, reason=str(e)[:512]))
         raise
-    finally:
-        if held is not None:
-            held.close()
     elapsed = round(time.monotonic()-begun, 3)
     if kind in (INSPECT, CLOSURE, SHARD_VERIFY):
         ledger.dump(folder/'result.json', dict(kind=kind, items=output, seconds=elapsed))

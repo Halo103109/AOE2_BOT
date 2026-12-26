@@ -50,7 +50,7 @@ def setUpModule():
     global CACHE
     temp = TemporaryDirectory()
     unittest.addModuleCleanup(temp.cleanup)
-    CACHE = dict(PYTHONPYCACHEPREFIX=temp.name)
+    CACHE = dict(PYTHONPYCACHEPREFIX=temp.name, HOME=temp.name)
     subprocess.run([sys.executable, '-c', WARM, str(ROOT)], env=dict(os.environ, **CACHE), capture_output=True)
 
 

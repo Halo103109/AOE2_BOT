@@ -22,12 +22,12 @@ from pathlib import Path
 from threading import RLock
 
 from training.loop import archive
-from training.loop.protocol import digest, require
+from training.loop.protocol import digest, fingerprint, require
 
-from . import admission, sheet as sheets
+from . import admission, migration, sheet as sheets
 
 TOOL = Path(__file__).resolve().parents[2]/'tools'/'loop_open_study.py'
-SELECTION, REGISTRATION = 'selection.json.gz', 'registration.json.gz'
+SELECTION, REGISTRATION = 'selection.json.gz', migration.REGISTRATION
 SELECTED, ADMITTED = 'ab.loop.open-selection.v1', 'ab.loop.open-admitted.v1'
 HOW = 'use tools.loop_open_study'
 _LOCK, _KEPT = RLock(), {}
@@ -176,17 +176,30 @@ def _admitted(sheet, base, home, study, heads):
 def permit(run, stage, heads=()):
     """Return for every study outside the sheets and for a formal study at its time. Raise otherwise."""
     require(stage in ('freeze', 'play', 'fit'), 'unknown stage')
+    # fit_heads rechecks its frozen protocol and reservations via Experiment.freeze.
+    # A transferred run may do that, but can never acquire a play permit.
+    handoff = getattr(run, '_fit_registration', None) if stage in ('fit', 'freeze') else None
+    migration.guard(run, freeze=stage == 'freeze', handoff=handoff)
     found = sheets.claim(run.study.config)
-    if found is None:
-        return
-    where = found[0], run.base, run.home, run.study.id
-    if stage == 'freeze':
-        _selected(*where)
-        return
-    _registered(*where)
-    if stage == 'fit':
-        # A policy update continues the imitation, so it needs what the imitation needed.
-        _admitted(*where, {'clone' if h == 'ppo' else h for h in heads})
+    if found is not None:
+        where = found[0], run.base, run.home, run.study.id
+        if stage == 'freeze':
+            _selected(*where)
+        else:
+            _registered(*where)
+            if stage == 'fit':
+                # A policy update continues the imitation, so it needs what the imitation needed.
+                _admitted(*where, {'clone' if h == 'ppo' else h for h in heads})
+    migration.recheck(run)
+
+
+def verify_handoff(run, registration):
+    """Recheck a restored formal study against its transfer index without authorizing play."""
+    found = sheets.claim(run.study.config)
+    require(found and digest(found[0]) == migration.TARGET_ID and fingerprint(registration),
+            'expected a migrated formal study')
+    migration.guard(run, freeze=False, handoff=registration)
+    _registered(found[0], run.base, run.home, run.study.id)
 
 
 def permit_referee(plan, study, home, folder):

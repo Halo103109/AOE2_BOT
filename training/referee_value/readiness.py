@@ -52,7 +52,8 @@ def check_exported(ledger, receipt, matches):
 
 def build(profile):
     """The build with which this checkout records and replays on the pinned simulator, named without loading it."""
-    pin = next(p for p in (engines.ORIGINAL, schema.PIN_V2) if p['revision'] == profile.engine['revision'])
+    pin = next(p for p in (engines.ORIGINAL, schema.PIN_V2, schema.PIN_V4)
+               if p['revision'] == profile.engine['revision'])
     return digest(dict(sim=pin['build'], loop=pool._tree(Path(pool.__file__).resolve().parent), siege=siege.micro_id()))
 
 

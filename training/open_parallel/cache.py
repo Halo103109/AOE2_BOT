@@ -4,14 +4,14 @@ Security boundary:
 - A SHA-256 that the same storage or process can recompute is only a content identifier. It NEVER
   grants authenticity to a derived row, trajectory, outcome, game identity, proof verdict or
   partition closure result loaded from disk across runs.
-- Therefore NO persistent cross-run index file (such as rl-loop-parallel/<study>/index.json) is
+- No unauthenticated cross-run index (such as rl-loop-parallel/<study>/index.json) is
   ever loaded or trusted to answer referee, routing, stop-rule, registration, admission, proof or
   closure questions.
 - Within a single trusted process, `SessionCache` and `ReadCache` may reuse results that THIS
   process itself just computed and verified from the real original study files, keyed strictly by
   exact real cryptographic file digests ({bytes, sha256}) verified on disk. Any byte change
   (including same-size, preserved-mtime edits or gzip recompression) misses immediately and falls
-  back to full original verification.
+  back to full original verification. See history.py for the separate authenticated formal audit.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ import json
 import os
 from pathlib import Path
 
-from . import guard, ledger, source
+from . import guard, ledger, safeio, source
 
 MAX_SESSION_ENTRIES = 4096
 SMALL_CACHE_LIMIT = 128
@@ -51,8 +51,7 @@ def stat_stamp(path):
 
 def read_snapshot(path):
     """Read raw file bytes from a single open descriptor and hash that exact immutable buffer."""
-    with open(path, 'rb') as f:
-        raw = f.read()
+    raw = safeio.read(path)
     return raw, dict(bytes=len(raw), sha256=sha256(raw).hexdigest())
 
 
@@ -75,16 +74,19 @@ def _parse_sealed_bytes(raw, unseal_fn, expected=None):
     return body, record['sha256']
 
 
-def describe_many(paths, *, max_workers=4):
+def describe_many(paths, *, max_workers=4, stamps=None):
     """Hash many files with real SHA-256 in parallel (OpenSSL file_digest releases the GIL)."""
     unique = list(dict.fromkeys(Path(p) for p in paths))
     if not unique:
         return {}
     workers = min(max_workers, len(unique), max(1, guard.cpus()))
+    def describe(path):
+        return ledger.describe(path) if stamps is None else safeio.describe(path, stamps[path])
+
     if workers <= 1 or len(unique) < 4:
-        return {p: ledger.describe(p) for p in unique}
+        return {p: describe(p) for p in unique}
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        results = list(pool.map(ledger.describe, unique))
+        results = list(pool.map(describe, unique))
     return dict(zip(unique, results))
 
 
@@ -159,6 +161,7 @@ def proof_inputs(home, split, key, folder, role, *, describe=None, study_files=N
         schedule=schedule_desc,
         summary=describe(folder/'summary.json.gz'),
         evidence=describe(folder/'evidence.json.gz'),
+        recording=describe(folder/'recording.json.gz'),
         proof=describe(pf),
     )
 
