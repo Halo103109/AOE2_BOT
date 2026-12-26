@@ -1,6 +1,6 @@
 # 冻结对局并行采集与重放
 
-2026-12-25 · [工具](../tools/loop_open_parallel.py) · [代码](../training/open_parallel/) · [测试](../tests/test_open_parallel.py) · [正式开放研究](rl-open-study.md)
+2026-12-26 · [工具](../tools/loop_open_parallel.py) · [代码](../training/open_parallel/) · [测试](../tests/test_open_parallel.py) · [离线分片测试](../tests/test_open_shard.py) · [正式开放研究](rl-open-study.md)
 
 一个协调器同时推进同一项研究里的多局，默认 2 个 worker。**研究目录的最终内容与原单进程命令逐字节相同。** 训练、门槛、选格和封存规则都没有改动。
 
@@ -150,8 +150,60 @@ $P status  --part $CELL --producer "$OLD" --data-root "$DATA"
 
 - 已录的对局不重打，已有文件不重写。随时可以在调用结束后换回原命令。
 - `--data-root` 用绝对路径。相对路径按 producer 的 checkout 解释。
-- 正式研究不带 `--producer`，用 `--part formal`。每次派发和发布前都会问[原准入检查](rl-open-study.md#执行入口的准入)，未注册就拒绝。
+- 正式研究不带 `--producer`，用 `--part formal`。每次派发和发布前都会问[原准入检查](rl-open-study.md#执行入口的准入)，未注册就拒绝。若同数据根里的前置诊断单元由已登记旧 producer（`52e5426e`）录制，正式研究的只读冷核查会按 `52e5426e` 冻结身份重建并逐项核对全部非 `loop` 冻结字段与开局登记，同时继续拒绝用当前代码续跑旧诊断单元。
 - 正式采集原有的“三个分区各开一个进程”与本工具不能同时使用，二选一。
+
+## 跨机器离线任务分片（正式三分区）
+
+让已冻结且已注册的正式开放研究（`--part formal`，仅限 `train` / `dev` / `calibration` 三个开放分区）在另一台已授权 Linux 计算环境（例如 Colab CPU）独立采集不重叠任务，再回到唯一权威协调器严格重验并按原顺序合并。
+
+**安全与不变量边界：**
+- **无网络与无权限扩张：** 所有命令由用户在已授权环境中显式执行；不启动网络服务、不读取账户/密钥、不发起外网回调、不改权限，也不共享跨机锁。
+- **最小任务包（绝不含封存/测试/资格赛/私密数据）：** `shard-export` 仅打包 `shard.json`（带 SHA-256 密封 `task_seal`）和 `task.tar`（仅含 `protocol.json.gz` 与 `pilot/order.json.gz` 两份冻结元数据）。`shard.json` 精确绑定现有正式注册（`sheet`、`cell`、`mode`、`selection`、`registration`、`sealed` 摘要——**不导出** `open/sealed-schedule.json` 本身、诊断单元或 `openings/`）、`study`/`order`/`engine`/`profile`/`producer` 身份、每项任务的 `split`/`ordinal`/`split_ordinal`/`job`/`artifact`/`attempt_number`、是否 `--retry-failed` 以及是否要求全分叉重放（`require_fork_replay`，默认 `--fork-replay auto` 严格按冻结表 `formal.fork_proof_families` 与 `mode == 'full'` 绑定）。
+- **唯一权威协调器与非重叠租约：** 权威端在 `rl-loop-parallel/<研究>/shards/<shard_id>.json` 维护密封的权威分片账本。已被 `open`/`staging` 分片租用的局号同时阻止重叠的 `shard-export` 与重叠的本机 `collect`（互不重叠的分区或区间仍可并发推进）；远端绝不直接写入权威数据根。
+- **远端复用既有 worker 与断点恢复：** `shard-run` 仅在远端自己的隔离 `--work-dir` 中运行既有 `worker.py`（`shard-game`，受 `fenced` 写围栏、`Limits` 资源保护与单线程限制）。支持 `--workers`、`--max-games`、`--max-minutes`、`--job-minutes`；断线、超时或 worker 崩溃后重跑同一命令即从 `--work-dir` 接续未完成局，全部完成后原子写出密封结果包（`result.json` + `result.tar` 与 `result_seal`）。
+- **权威端零信任重验：** `shard-import` 不信任远端自述状态、文件哈希或远端审计日志，也不允许结果包夹带 `events.jsonl`、`index.json`、`datasets/`、`open/`、符号链接、越界路径或未要求的证明。导入前先完整核对权威端实时注册/诊断/既有历史字节（`_survey` / `_unmoved`），对照权威本地账本校验任务清单与归档白名单，逐局在临时目录执行 `Part.check_game`（`proof.reopen` + `proof.evidence` + `seats.check` + 精确文件集合）；凡 `require_fork_replay=true` 的已打对局，权威端**强制亲自运行真实 `proof.prove(..., branches=True)` 全分叉重放**并比对远端证明，任何缺失、篡改、冒名、Q 分叉伪造、父局证明冒充分叉证明或重叠冲突均整包拒绝且零污染。
+- **按原顺序发布、幂等与恢复：** 乱序到达的合法结果包先通过全量核验并暂存在 `attempts/`（标为 `waiting`），绝不越序写入研究目录；一旦前置空缺补齐（无论是前序分片导入还是本机 `collect` 补齐），即按冻结分区顺序依次硬链接发布（`summary` 最后落位，已有文件只比对不覆盖），并同步落位已核验的分叉证明、在整分区齐备时自动闭合分区（`results`/`datasets`/`counts`）。重复导入完全相同的合法结果包返回 `status: "duplicate", changed: false`（零改动）；同 `shard_id` 内容不同则拒绝。导入中途若遇 `SIGKILL`（`state: "staging"`），重跑同一 `shard-import` 自动恢复；远端彻底断线或超时后，用 `shard-release` 显式回收并永久吊销旧 `shard_id`（拒绝迟到的僵尸结果包），再重新派发（递增 `attempt_number`）或由本机接管。对局自身失败记录沿用原 `failed-<digest>.json.gz` 规则与 `--retry-failed`。
+
+### 显式命令
+
+```sh
+P="python -B tools/loop_open_parallel.py"
+AUTH="--part formal --engine $NEW --profile $PROFILE --data-root $DATA"
+
+# 1. 权威端：查看分片与导出不重叠任务包（打印 shard_id 与 task_seal，另行保存）
+$P shard-status --part formal --data-root "$DATA"
+$P shard-export $AUTH --split train --count 8 --output runs/shards/t1      # 默认 --fork-replay auto
+$P shard-export $AUTH --split dev   --count 8 --output runs/shards/d1      # 不与 t1 重叠，可多包并行
+
+# 2. 已授权远端 Linux 环境（独立目录，无权也不需要访问权威 $DATA）：
+#    把 runs/shards/t1 与 task_seal 带到远端（相同代码、a4d23fc2 引擎与规则预设）
+$P shard-run --shard /work/t1 --seal "$TASK_SEAL" \
+    --engine "$REMOTE_NEW" --profile "$REMOTE_PROFILE" \
+    --work-dir /work/w-t1 --output /work/r-t1 --workers 2                  # 断线/暂停后重跑同一命令续跑
+
+# 3. 权威端：严格重验原始录制与真实全分叉重放，按冻结顺序发布（打印 published / waiting / closed_splits）
+$P shard-import $AUTH --result runs/results/r-t1 --seal "$RESULT_SEAL"
+# 可选 --verify-replay：对 require_fork_replay=false 的局在导入时也顺带做权威父局重放核验
+
+# 4. 远端永久断线/超时时：权威端吊销旧租约并释放局号（之后拒绝迟到的旧结果包）
+$P shard-release $AUTH --shard "$SHARD_ID" --reason "remote-disconnected"
+$P shard-release $AUTH --expired --reason "lease-timeout"
+```
+
+### 两个本地独立根 / 进程演练（公共短录制、20 局后续跑与原门槛对比）
+
+以下演练全部使用公开合成短录制与 `AOE2_sim a4d23fc2`（不连接真实 Colab、GPU、用户研究或真实封存），在一台 Linux 机器上用两个完全独立的目录（权威根 `auth` 与隔离远端根 `remote`）和独立子进程验证前 20 局后续跑、乱序到达按原序发布、真实全分叉重放证明、断线/超时/SIGKILL 恢复、幂等去重、17 类伪造/篡改/重叠拒绝以及与单机一致的逐字节与正式 `quality`/准入结论：
+
+```sh
+# 需将 AOE2_sim a4d23fc2 放到 PYTHONPATH（例如 $NEW）
+PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard.ShardContinuationAfter20Tests
+PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard.ShardEarlierProducerTests
+PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard.ShardRecoveryFailureAndOverlapTests
+PYTHONPATH="tests:$NEW" python -B -m unittest -v tests.test_open_shard.ShardSecurityAndForgeryTests
+```
+
+其中 `ShardContinuationAfter20Tests` 显式演示了“冻结正式研究先用单机录完前 20 局，再在 20 局后跨 `train`/`dev`/`calibration` 导出 5 个不重叠分片并在完全独立的 `remote/` 根进程采集、乱序导入、逐字节 `compare` 与 `loop_open_study quality` 正式门槛对比”。**本演练只验证软件调度、重验、证明与合并等价，不替代 Dot 上的真实长局多机实测验收。**
 
 ## 限制
 
@@ -187,3 +239,7 @@ python -B -m unittest tests.test_open_parallel.EqualTests         # 其余类同
 | `ScaleTests` | 832 父局正式研究计划的线性状态/进度扫描回归 |
 | `AtomicReadAndGateDedupTests` | 大小文件同进程原子读竞态（旧 SHA 替换新值再恢复原字节）、同大小同 `mtime`/重压缩/正常更新、`Watch` 同进程合法移走/增改/篡改 proof 立即重验、`Part.claim` 新旧生产者（含无 gate `52e5426e` 与有 gate 现生产者）缓存前原子替换/同长替换/ABA/跨线程竞态/恢复原内容/连续领取及新旧读取次数对比，以及新旧生产者正式 worker 与 `gate.permit` 一次核验同时推导决策与身份的调用计数、计时和拒绝回归 |
 | `GuardTests`、`StopRuleTests` | 锁、资源限制、停止规则的单调性 |
+| `test_open_shard.ShardContinuationAfter20Tests` | 真实短录制 `mode='full'` 正式研究在前 20 局后续跑：跨 `train`/`dev`/`calibration` 5 个不重叠分片在独立远端根采集、乱序导入按原序发布与分区闭合、前 20 局历史文件零改动、全目录逐字节 `compare` 与正式 `quality`/准入结论与单机一致 |
+| `test_open_shard.ShardEarlierProducerTests` | `52e5426e` 诊断单元接续当前 producer 正式研究的分片导出/远端执行/权威导入与逐字节等价，`52e5426e` checkout 零改动 |
+| `test_open_shard.ShardRecoveryFailureAndOverlapTests` | 远端 `--max-games` 暂停/worker SIGKILL/超时断点恢复、权威端 `--expired` 租约释放与僵尸包永久拒绝、对局失败记录与 `--retry-failed`、导入中途真实 SIGKILL 恢复、合法重复包幂等无变更、分片与本机 `collect` 重叠拒绝 |
+| `test_open_shard.ShardSecurityAndForgeryTests` | 篡改 Q 分叉并重算内部摘要与远端 proof 被权威真实 `proof.prove(..., branches=True)` 拦截；以及错 seal、夹带 `events.jsonl`/额外文件/符号链接、缺局/缺文件/缺分叉证明、父局证明冒充分叉证明、未要求证明偷渡、换局冒名、伪造未知 `shard_id`、同 `shard_id` 冲突重导、删 `events.jsonl` 强制重查、历史文件同大小同 `mtime` 篡改、缺注册、错误预设与非正式单元拒绝，全部零污染 |

@@ -13,7 +13,7 @@ import time
 from . import closure, guard, ledger, source
 
 HELD = 75
-INSPECT, CLOSURE = 'inspect', 'closure'
+INSPECT, CLOSURE, SHARD_GAME = 'inspect', 'closure', 'shard-game'
 
 
 def fenced(archive, folder):
@@ -62,7 +62,7 @@ def _inspect_batch(folder, task):
     source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
     producer.archive.write = fenced(producer.archive, None)
     part = source.Part(producer, task['base'], engine=task['engine'], profile=task['profile'],
-                       for_worker=True, **task['select'])
+                       for_worker=True, read_only=bool(task.get('read_only', False)), **task['select'])
     source.require(part.binding() == task['binding'], 'task of another study')
     positions = task['positions']
     source.require(isinstance(positions, list) and positions and len(set(positions)) == len(positions),
@@ -102,6 +102,55 @@ def _closure_batch(folder, task):
     return [closure.build_game_shards(part, split, tasks, pos, shard_root) for pos in positions]
 
 
+def _shard_game(folder, task):
+    """Play one isolated formal shard job strictly inside folder/study, plus fork replay when required."""
+    stage = folder/'study'
+    producer = source.Source(task['producer'])
+    source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
+    producer.archive.write = fenced(producer.archive, folder)
+    meta = Path(task['meta'])
+    frozen = producer.archive.read(meta/'protocol.json.gz')
+    order = producer.archive.read(meta/'pilot/order.json.gz')
+    source.require(producer.digest(frozen) == task['binding']['study']
+                   and order['code'] == task['binding']['code'], 'task of another study')
+    producer.pilot.reference.use_engine(task['engine'])
+    study = producer.pilot.reference.build(frozen['plan'], task['profile'])
+    source.require(study.id == task['binding']['study']
+                   and producer.digest(study.frozen) == producer.digest(frozen)
+                   and producer.pool.build_id() == task['binding']['code'], 'study or code mismatch')
+    jobs = producer.pilot._jobs(frozen)
+    keys = [producer.digest(j) for j in jobs]
+    position = task['position']
+    source.require(order['jobs'] == keys and 1 <= position <= len(jobs) and keys[position-1] == task['job'],
+                   'task of another study')
+    job = jobs[position-1]
+    split = job['split']
+    source.require(split in source.SPLITS and split == task['split'], 'invalid shard split')
+    for name, value in zip(source.COPIES, (frozen, order)):
+        producer.archive.write(stage/name, value)
+    run = producer.tool.Experiment(study, folder/'unused-base')
+    options = producer.proof.planned_options(run, split)
+    root = stage/'reference'/split
+    try:
+        producer.archive.collect(root, study.pool(), study.reference_jobs(split), workers=1,
+                                 select=[task['job']], **options)
+    except Exception:
+        s, failed = producer.pilot._state(stage, frozen, job)
+        if not (s is None and failed):
+            raise
+    s, _ = producer.pilot._state(stage, frozen, job)
+    if s is not None and task.get('require_fork_replay'):
+        source.require(producer.proofs is not None, 'producer cannot create formal fork proofs')
+        ev_doc = producer.archive.read(root/'games'/s['artifact']/'evidence.json.gz', s['evidence'])
+        found = producer.proof.prove(root, study.pool(), s, branches=True, options=options)
+        wanted = producer.proofs.expected(frozen, order, job, s, source.FORKS, ev_doc)
+        other = sorted(k for k in found if k not in wanted or producer.digest(found[k]) != producer.digest(wanted[k]))
+        source.require(not other, f'the replay and the archive disagree: {", ".join(other)}')
+        producer.archive.write(stage/'pilot'/source.FOLDERS[source.FORKS]/f'{task["job"]}.json.gz', wanted)
+    names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
+    return {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
+
+
 def work(folder, task):
     if 'torch' in sys.modules:
         sys.modules['torch'].set_num_threads(1)
@@ -110,6 +159,8 @@ def work(folder, task):
         return _inspect_batch(folder, task)
     if kind == CLOSURE:
         return _closure_batch(folder, task)
+    if kind == SHARD_GAME:
+        return _shard_game(folder, task)
     source.require(kind in source.KINDS, 'unknown kind of job')
     stage, position = folder/'study', task['position']
     producer = source.Source(task['producer'])

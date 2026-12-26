@@ -399,8 +399,9 @@ class Part:
     engine=None gives a view for reports. It can neither play nor check a worker's files.
     """
     def __init__(self, source, base, *, sheet=None, part=None, plan=None, engine=None, profile=None,
-                 session=None, read_cache=None, for_worker=False):
+                 session=None, read_cache=None, for_worker=False, read_only=False):
         self.source, self.base, self.name = source, Path(base), part
+        self._read_only = bool(read_only)
         self.session = session if session is not None else cache.SessionCache()
         self._read_cache = read_cache if read_cache is not None else cache.ReadCache()
         self.source.attach_session(self.session, read_cache=self._read_cache)
@@ -418,14 +419,58 @@ class Part:
             else:
                 wanted = sheets.cell(self.sheet, part)
                 self.home = tool._home(self.base, wanted)
-        if engine is not None and self.sheet is not None and part != tool.FORMAL and hasattr(tool, '_own'):
+        if not self._read_only and engine is not None and self.sheet is not None and part != tool.FORMAL and hasattr(tool, '_own'):
             tool._own(self.sheet, self.base)
         require(self.home is not None, 'freeze this part first')
         self.run = None
+        self._pool = None
+        frozen_override = None
         if engine is None:
             pass
         elif self.sheet is None:
             self.run = source.pilot.reference.prepare(self.home, 'train', plan=wanted, engine=engine, profile=profile)
+        elif self._read_only and part != tool.FORMAL and source.proofs is not None:
+            frozen_disk = source.archive.read(self.home/'protocol.json.gz')
+            order_disk = source.archive.read(self.home/'pilot/order.json.gz')
+            who = source.proofs.producer(frozen_disk, order_disk)
+            if who == 'current':
+                self.run = source.pilot.reference.prepare(
+                    self.home, 'train', plan=wanted, engine=engine, profile=profile, progress=tool.emit)
+            else:
+                require(who in EARLIER, f'{part} was frozen by an unregistered producer: {who}')
+                source.pilot.reference.use_engine(engine)
+                study = source.pilot.reference.build(wanted, profile)
+                live_code = source.pool.build_id()
+                require(order_disk['code']['loop'] == EARLIER[who]
+                        and order_disk['code']['sim'] == live_code['sim']
+                        and order_disk['code']['siege'] == live_code['siege'],
+                        f'{part} earlier producer code mismatch')
+                for k in ('plan', 'openings', 'entries', 'reward', 'incumbent', 'sensors', 'profile', 'rules', 'book'):
+                    require(source.digest(frozen_disk[k]) == source.digest(study.frozen[k]),
+                            f'earlier diagnostic cell {part} differs in {k}')
+                pool = study.pool()
+                pool.engine = frozen_disk['engine']
+                pool.identity = source.digest(dict(entries=pool.entries, engine=pool.engine, receipts={}))
+                expected_ref = source.digest(dict(
+                    engine=pool.engine, cases=wanted['cases'], authority=wanted['settings'],
+                    subject=pool.policy_id(wanted['teach']),
+                    opponents=[pool.policy_id(k) for k in wanted['known']],
+                    seats={n: pool.policy_id(n) for n in study.fixed_partners()},
+                    profile=study.profile,
+                ))
+                require(frozen_disk['engine'] == source.digest(order_disk['code'])
+                        and frozen_disk['pool'] == pool.identity
+                        and frozen_disk['reference'] == expected_ref
+                        and self.home.name == f'{wanted["name"]}-{source.digest(frozen_disk)[:16]}',
+                        f'earlier diagnostic cell {part} has mismatched frozen identity')
+                frozen_id = source.digest(frozen_disk)
+                for seed in (s for group in frozen_disk['openings'].values() for s in group):
+                    sp = source.splits.partition(source.games.family(seed), wanted['salt'])
+                    rec = dict(seed=seed, split=sp, test_owner=frozen_id if sp == 'test' else None)
+                    source.archive.read(self.base/'openings'/f'{seed}.json.gz', source.digest(rec))
+                self._pool = pool
+                self.run = tool.Experiment(study, self.base)
+                frozen_override = frozen_disk
         else:
             if part == tool.FORMAL:
                 tool.registered(self.sheet, self.home)
@@ -433,7 +478,10 @@ class Part:
                 self.home, 'train', plan=wanted, engine=engine, profile=profile, progress=tool.emit)
         if not for_worker and self.sheet is not None and part != tool.FORMAL:
             self.watch = tool.Watch(self.sheet, part, self.home)
-        self.frozen = self.run.study.frozen if self.run is not None else source.archive.read(self.home/'protocol.json.gz')
+        if frozen_override is not None:
+            self.frozen = frozen_override
+        else:
+            self.frozen = self.run.study.frozen if self.run is not None else source.archive.read(self.home/'protocol.json.gz')
         self.order = source.archive.read(self.home/'pilot/order.json.gz')
         self.jobs = source.pilot._jobs(self.frozen)
         self.keys = [source.digest(j) for j in self.jobs]
@@ -443,7 +491,6 @@ class Part:
         self._split_jobs = {s: [j for j in self.jobs if j['split'] == s] for s in SPLITS}
         self._split_positions = {s: [i for i, j in enumerate(self.jobs, 1) if j['split'] == s] for s in SPLITS}
         self._plans = {}
-        self._pool = None
         self._schedules = {}
         self._schedule_digests = {}
         self._folders = {}
@@ -555,6 +602,7 @@ class Part:
 
     def claim(self):
         """What the producer asks before every game: the frozen order, its code and the right to play."""
+        require(not self._read_only, 'a read-only part may not be claimed for writing')
         pilot = self.source.pilot
         order_path = self.home/'pilot/order.json.gz'
         for _ in range(MAX_CLAIM_RETRIES):
