@@ -186,6 +186,8 @@ def _shard_verify(folder, task):
                 proof_digest=checked['proof_digest'],
                 files=after,
             ))
+        except (MemoryError, OSError):
+            raise                   # this machine failed, which says nothing about the recording
         except Exception as e:
             results.append(dict(position=pos, ok=False, error=str(e)))
     return results

@@ -95,6 +95,9 @@ def decree(world, producer):
         producer.games.setup = setup_fail
     if world.get('cpus') is not None:
         sys.modules['open_parallel.guard'].cpus = lambda c=world['cpus']: c
+        sys.modules['open_parallel.guard'].cpu_slots = lambda c=world['cpus']: c
+    if world.get('cpu_slots') is not None:
+        sys.modules['open_parallel.guard'].cpu_slots = lambda c=world['cpu_slots']: c
     if world.get('memory_bytes') is not None:
         sys.modules['open_parallel.guard'].memory = lambda m=world['memory_bytes']: m
     if world.get('disk_bytes') is not None:

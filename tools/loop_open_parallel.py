@@ -24,6 +24,10 @@ A stopped call resumes with the same command, and only missing jobs are played.
 Two of these commands never work on one study at once. The original commands take no lock: do not start one
 while this runs. A running one is noticed and refused. Ctrl-C once lets running games finish, twice ends them.
 
+shard-import replays every game in processes of its own, within the same limits. Without room for one replay, or
+after a timeout, a signal or a lost process it publishes nothing, says "paused" and exits with 75. The shard stays
+reserved and the same command goes on where it stopped.
+
 status, shard-status and compare only read. Offline shards (shard-export/shard-run/shard-import/shard-release)
 let an authorized remote Linux host collect non-overlapping formal train/dev/calibration tasks in its own
 temporary directory while the single authoritative coordinator strictly re-verifies raw recordings and proofs
@@ -38,6 +42,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+PAUSED = 75         # EX_TEMPFAIL: nothing was decided, the same command goes on later
 sys.dont_write_bytecode = True      # neither an older checkout nor the engine clone may change
 
 
@@ -189,7 +194,7 @@ def main(argv=None, *, launch=None):
             part, select, engine=args.engine, profile=args.profile, result_dir=args.result,
             seal=args.seal, verify_replay=True, limits=limits, launch=launch, say=progress)
         emit(done)
-        return 0
+        return PAUSED if done['status'] == 'paused' else 0
     if args.stage == 'shard-release':
         done = code.shard.release_shard(
             part, select, engine=args.engine, profile=args.profile, shard_id=args.shard_id,

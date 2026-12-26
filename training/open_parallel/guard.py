@@ -77,15 +77,20 @@ def memory():
     return max(0, free)
 
 
-def cpus():
-    """Processors this process may use, by affinity and by the quota of a container."""
+def cpu_slots():
+    """Whole processors that work may be given, by affinity and by the quota of a container. 0 is possible."""
     count = len(os.sched_getaffinity(0))
     try:
         quota, period = Path('/sys/fs/cgroup/cpu.max').read_text().split()
-        count = min(count, max(1, int(quota)//int(period)))
+        count = min(count, int(quota)//int(period))
     except (OSError, ValueError):
         pass
-    return count
+    return max(0, count)
+
+
+def cpus():
+    """Processors this process may use, never less than the one it runs on."""
+    return max(1, cpu_slots())
 
 
 def usage(pid):

@@ -24,8 +24,11 @@ Security boundary:
   MANDATORILY executes independent authoritative proof.prove(...) on every played game (with branches=True
   whenever require_fork_replay is set OR the recording carries any Q forks, interventions, payments, or
   Q evidence, plus exact summary/evidence key, economy, and diagnostics verification).
-- Mandatory authoritative replay can be safely parallelized across isolated local worker processes via
-  --workers under Limits resource guards; compute/throughput costs are reported explicitly.
+- Mandatory authoritative replay always runs in isolated local processes, one per game, also with
+  --workers 1. They follow the coordinator's rules for games: slots, processor, memory, disk, deadline and
+  signals. A machine without room for one replay starts none. The import then pauses: nothing is staged or
+  published, the shard keeps its lease, and the same command goes on later. Only whole reports of replays
+  that this desk itself ran are kept for that, never anything the remote host claims.
 - Publication follows frozen split order without replacing any existing file. Re-importing the exact same
   legitimate result pack is an idempotent no-op; missing, conflicting, overlapping, revoked or forged
   packs are refused whole without polluting the study, attempts, or authoritative state.
@@ -40,7 +43,6 @@ import json
 import os
 from pathlib import Path
 import re
-import resource
 import shutil
 import signal
 import stat
@@ -56,7 +58,9 @@ from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 TASK_SCHEMA = 'ab.open-parallel.shard-task.v1'
 RESULT_SCHEMA = 'ab.open-parallel.shard-result.v1'
 RECORD_SCHEMA = 'ab.open-parallel.shard-record.v1'
+RECEIPT_SCHEMA = 'ab.open-parallel.shard-replayed.v1'
 SHARDS_DIR = 'shards'
+RECEIPTS_DIR = 'replayed'
 TASK_INDEX, TASK_TAR = 'shard.json', 'task.tar'
 RESULT_INDEX, RESULT_TAR = 'result.json', 'result.tar'
 DEFAULT_TTL_HOURS = 24.0
@@ -1662,7 +1666,7 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
             pa = by_role.get(role)
             if pa is None:
                 continue
-            _install_proof_attempt(coord, part, pos, role, pa)
+            install_proof_attempt(coord, part, pos, role, pa)
             if role == FORKS:
                 published_fork_proofs.append(pos)
             else:
@@ -1724,7 +1728,35 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
     return published_games, published_fork_proofs, published_parent_proofs, waiting_games, closed_splits
 
 
-def _install_proof_attempt(coord, part, position, role, proof_attempt):
+def waiting_proofs(desk, part):
+    """{position: {role: Attempt}} of proofs that shard-import verified and staged here and the study lacks.
+
+    The authority is this desk's own record of the finished import, never the folder of the attempt alone.
+    """
+    accepted = {}
+    for rec in _load_records(desk, part.source.protocol):
+        if rec['state'] == 'imported' and rec['task_body'].get('binding') == part.binding():
+            for pos, entry in (rec.get('accepted_files') or {}).items():
+                if entry.get('proof_attempt'):
+                    accepted[entry['proof_attempt']] = (int(pos), entry)
+    if not accepted:
+        return {}
+    closed = {r['attempt'] for r in ledger.events(desk.folder)[0] if r['event'] in ('published', 'refused', 'superseded')}
+    out = {}
+    for name, (pos, entry) in sorted(accepted.items()):
+        folder = desk.folder/'attempts'/name
+        if name in closed or not (folder/'task.json').is_file():
+            continue
+        a, role = ledger.Attempt(folder), entry['proof_role']
+        require(a.result is not None and a.task['kind'] == role and a.task['position'] == pos
+                and a.task['binding'] == part.binding() and a.task['job'] == part.keys[pos-1] == a.result.get('job')
+                and a.files == {entry['proof_file']: entry['proof_desc']},
+                f'staged proof {name} differs from the record of its import')
+        out.setdefault(pos, {})[role] = a
+    return out
+
+
+def install_proof_attempt(coord, part, position, role, proof_attempt):
     """Install one authoritative verified proof attempt (PARENT or FORKS) into part.home without overwriting."""
     require(role in (PARENT, FORKS), f'unknown proof role: {role}')
     part.claim()
@@ -1747,20 +1779,80 @@ def _install_proof_attempt(coord, part, position, role, proof_attempt):
     coord.say(dict(stage='published', kind=role, position=position, job=part.keys[position - 1]))
 
 
-def _verify_worker_count(coord, count):
-    """Safe parallel worker count for authoritative shard-import replay under Limits."""
-    if count <= 1 or coord.limits.workers <= 1:
-        return 1, False
-    requested = min(coord.limits.workers, count)
-    cap = min(requested, max(1, guard.cpus()))
-    if cap < 2:
-        return 1, requested > 1
-    if coordinator._disk_free(coord.part.home) < coord.limits.disk:
-        return 1, True
-    free = guard.memory()
-    by_mem = int((free - coord.limits.reserve) // max(1, coord.limits.worker))
-    chosen = max(1, min(cap, by_mem))
-    return chosen, chosen < requested
+# --- replays that are done while their import is not ---
+
+def _receipts(desk, shard_id, seal):
+    """Folder of finished replays of one result pack. It lies beside the attempts and is never one of them."""
+    return desk.folder/RECEIPTS_DIR/f'{shard_id}-{seal[:16]}'
+
+
+def _verifier():
+    """Digest of the code that judges a replay. A receipt of other code is worth nothing."""
+    h = sha256()
+    for p in sorted(Path(__file__).parent.glob('*.py')):
+        h.update(p.name.encode()+b'\0'+p.read_bytes()+b'\0')
+    return h.hexdigest()
+
+
+def _receipt_facts(coord, entry, seal, verifier):
+    """Everything a replay depended on. The schedule is left out, it is the study's own and checked live."""
+    t = entry['task']
+    return dict(schema=RECEIPT_SCHEMA, result_seal=seal, position=t['ordinal'], job=t['job'],
+                require_fork_replay=t['require_fork_replay'], binding=coord.part.binding(),
+                source=coord.task['source'], verifier=verifier,
+                files={k: v for k, v in entry['game_files'].items() if not k.endswith('/'+source.SCHEDULE)},
+                replay_branches=entry['replay_branches'], proof_role=entry['proof_role'],
+                proof_digest=entry['wanted_proof_digest'])
+
+
+def _replayed_before(folder, facts, protocol_mod):
+    """The note of a finished replay of exactly these bytes by exactly this code, or None."""
+    try:
+        body, _ = _load_sealed(folder/f'{facts["position"]:04}.json', protocol_mod)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None                                 # missing or damaged: the game is replayed again
+    return body.get('replay') if {k: v for k, v in body.items() if k != 'replay'} == facts else None
+
+
+def _forget_receipts(desk, shard_id, seal=None):
+    base = desk.folder/RECEIPTS_DIR
+    for p in [_receipts(desk, shard_id, seal)] if seal else sorted(base.glob(f'{shard_id}-*')):
+        shutil.rmtree(p, ignore_errors=True)
+    try:
+        base.rmdir()                                # only when empty
+    except OSError:
+        pass
+
+
+def _pause_import(coord, protocol_mod, record, seal, why, *, replayed=(), remaining=(), lost=(), verified_replay=None):
+    """End this import without a verdict. The lease stays, so nobody else plays or publishes these games."""
+    before = record.get('paused') or {}
+    times = before.get('times', 0)+1 if before.get('result_seal') == seal else 1
+    paused = dict(result_seal=seal, why=why, at=_iso(_utc_now()), times=times, replayed=sorted(replayed),
+                  remaining=sorted(remaining), lost=list(lost))
+    _save_record(coord.desk, protocol_mod, dict(record, paused=paused))
+    coord.desk.add('shard_paused', shard_id=record['shard_id'], **paused)
+    return dict(
+        status='paused',
+        duplicate=False,
+        changed=False,
+        shard_id=record['shard_id'],
+        lease=record['state'],
+        task_seal=record['task_seal'],
+        result_seal=seal,
+        stopped=why,
+        paused=paused,
+        published=[],
+        published_proofs=[],
+        published_parent_proofs=[],
+        waiting=[],
+        closed_splits=[],
+        verified_replay=verified_replay,
+        limits=coord.limits.describe(),
+        peak=coord.peak,
+        resume='run the same shard-import again when the machine has room; the result pack stays valid',
+        progress=coord.part.progress(),
+    )
 
 
 def import_shard(part, select, *, engine, profile, result_dir, seal, verify_replay=True,
@@ -1772,10 +1864,12 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
     result_dir = Path(result_dir).resolve()
     _plain(result_dir, stat.S_ISDIR)
 
-    coord = _make_coord(part, select, engine, profile, limits, launch, say)
+    # Without limits of the caller the ordinary ones hold. The small ones of _make_coord are for calls without replays.
+    coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
     _authoritative_prologue(coord, part)
     tmp_dir = None
     before_sig = None
+    judged = None               # (shard_id, seal, record) while an error is a verdict on this very pack
     try:
         protocol_mod, archive, digest = part.source.protocol, part.source.archive, part.source.digest
         live_reg = _registration_binding(part)
@@ -1870,6 +1964,19 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             if pos in active_attempts:
                 require(recovering_staging and active_attempts[pos] == t['attempt'],
                         f'position {pos} already has an active/staged attempt {active_attempts[pos]}')
+
+        # Too little for one replay: a sound pack waits before anything of it is unpacked or staged.
+        receipts = _receipts(coord.desk, shard_id, actual_seal)
+        to_replay = [t['ordinal'] for item, t in zip(result_body['items'], task_body['tasks'])
+                     if item['state'] == 'played' and not (receipts/f'{t["ordinal"]:04}.json').is_file()]
+        judged = (shard_id, actual_seal, record)
+        why = coord._shortage(extra_disk=result_body['tar']['size'], replay=bool(to_replay))
+        if why:
+            _verify_tar(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=_result_member_allowed(by_prefix))
+            return _pause_import(coord, protocol_mod, record, actual_seal, why, remaining=to_replay,
+                                 replayed=[t['ordinal'] for item, t in zip(result_body['items'], task_body['tasks'])
+                                           if item['state'] == 'played' and t['ordinal'] not in to_replay])
+        before_sig = {s: signal.signal(s, coord._signal) for s in (signal.SIGINT, signal.SIGTERM)}
 
         # Verify tar strictly BEFORE extracting, then extract into temp helper dir on same filesystem.
         tmp_dir = coord.desk.helper_dir(f'shard-import-{shard_id}')
@@ -1990,82 +2097,72 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
 
         # Phase 1b: MANDATORY independent authoritative replay of EVERY played game (parent + all Q forks).
         # Never trusts remote seal, summary, labels, Q forks, payments, or remote proof files.
+        # Always in processes of its own, so that the limits of this machine hold for one replay as for many.
+        judged = None                               # from here on only a finished replay is a verdict
         t_verify = time.monotonic()
-        verify_workers, verify_degraded = _verify_worker_count(coord, len(to_verify))
-        verify_proc_s = 0.0
-        if to_verify:
-            before_sig = {s: signal.signal(s, coord._signal) for s in (signal.SIGINT, signal.SIGTERM)}
-            if verify_workers == 1:
-                r0 = resource.getrusage(resource.RUSAGE_SELF)
-                for entry in to_verify:
-                    require(not coord.signals, 'stopped by a signal during authoritative replay verification')
-                    t = entry['task']
-                    pos = t['ordinal']
-                    checked = verify_staged_game(
-                        part, pos, entry['item_stage'], entry['game_files'],
-                        require_fork_replay=t['require_fork_replay'],
-                        remote_proof_path=entry['remote_proof_path'],
-                    )
-                    require(checked['state'] == 'played'
-                            and checked['replay_branches'] == entry['replay_branches']
-                            and checked['proof_role'] == entry['proof_role']
-                            and checked['proof_digest'] == entry['wanted_proof_digest'],
-                            f'authoritative replay verification mismatch at pos {pos}')
-                r1 = resource.getrusage(resource.RUSAGE_SELF)
-                verify_proc_s = round((r1.ru_utime - r0.ru_utime) + (r1.ru_stime - r0.ru_stime), 3)
-            else:
-                buckets = [[] for _ in range(verify_workers)]
-                for idx, entry in enumerate(to_verify):
-                    buckets[idx % verify_workers].append(entry)
-                helper_tasks = [
-                    dict(coord.task, kind=worker.SHARD_VERIFY,
-                         positions=[e['task']['ordinal'] for e in batch],
-                         items=[dict(
-                             position=e['task']['ordinal'],
-                             item_stage=str(e['item_stage']),
-                             game_files=e['game_files'],
-                             require_fork_replay=e['task']['require_fork_replay'],
-                             remote_proof_path=str(e['remote_proof_path']) if e['remote_proof_path'] else None,
-                         ) for e in batch])
-                    for batch in buckets if batch
-                ]
-                proc_before = coord.processor
-                done = coord._run_helpers(worker.SHARD_VERIFY, helper_tasks)
-                verify_proc_s = round(coord.processor - proc_before, 3)
-                folders_to_clean = [h_folder for h_folder, _, _ in done]
-                try:
-                    by_pos = {}
-                    for _, payload, expected_batch in done:
-                        seen_batch = []
-                        for h_item in payload['items']:
-                            require(isinstance(h_item, dict) and type(h_item.get('position')) is int,
-                                    'shard-verify helper returned malformed item')
-                            p_num = h_item['position']
-                            require(p_num in expected_batch and p_num not in by_pos,
-                                    f'shard-verify helper returned unexpected position {p_num}')
-                            by_pos[p_num] = h_item
-                            seen_batch.append(p_num)
-                        require(set(seen_batch) == set(expected_batch),
-                                'shard-verify helper omitted assigned positions')
-                    for entry in to_verify:
-                        pos = entry['task']['ordinal']
-                        h_item = by_pos.get(pos)
-                        if h_item is None or h_item.get('ok') is not True:
-                            err = h_item.get('error', 'missing verification result') if h_item else 'missing verification result'
-                            raise ValueError(f'authoritative replay failed at pos {pos}: {err}')
-                        cur_files = {rel: ledger.describe(entry['item_stage']/rel)
-                                     for rel in sorted(entry['game_files'])}
-                        require(cur_files == entry['game_files'] == h_item.get('files'),
-                                f'staged files changed during authoritative verification at pos {pos}')
-                        require(h_item.get('state') == 'played'
-                                and h_item.get('replay_branches') == entry['replay_branches']
-                                and h_item.get('proof_role') == entry['proof_role']
-                                and h_item.get('proof_digest') == entry['wanted_proof_digest'],
-                                f'shard-verify helper result disagrees with coordinator at pos {pos}')
-                finally:
-                    for hf in folders_to_clean:
-                        shutil.rmtree(hf, ignore_errors=True)
-        verify_wall_s = round(time.monotonic() - t_verify, 3)
+        verifier = _verifier()
+        wanted = {e['task']['ordinal']: (e, _receipt_facts(coord, e, actual_seal, verifier)) for e in to_verify}
+        replayed = {pos: note for pos, (_, facts) in wanted.items()
+                    if (note := _replayed_before(receipts, facts, protocol_mod)) is not None}
+        reused = sorted(replayed)
+        tasks = [
+            dict(coord.task, kind=worker.SHARD_VERIFY, positions=[pos], shard_id=shard_id,
+                 claim=str(coord.desk.claim(worker.SHARD_VERIFY, e['task']['job'])),
+                 items=[dict(
+                     position=pos,
+                     item_stage=str(e['item_stage']),
+                     game_files=e['game_files'],
+                     require_fork_replay=e['task']['require_fork_replay'],
+                     remote_proof_path=str(e['remote_proof_path']) if e['remote_proof_path'] else None,
+                 )])
+            for pos, (e, _) in wanted.items() if pos not in replayed
+        ]
+
+        def accept(_, h_item, row):
+            nonlocal judged
+            pos = h_item['position']
+            entry, facts = wanted[pos]
+            judged = (shard_id, actual_seal, record)
+            if h_item.get('ok') is not True:
+                raise ValueError(f'authoritative replay failed at pos {pos}: '
+                                 f'{h_item.get("error", "missing verification result")}')
+            cur_files = {rel: ledger.describe(entry['item_stage']/rel) for rel in sorted(entry['game_files'])}
+            require(cur_files == entry['game_files'] == h_item.get('files'),
+                    f'staged files changed during authoritative verification at pos {pos}')
+            require(h_item.get('state') == 'played'
+                    and h_item.get('replay_branches') == entry['replay_branches']
+                    and h_item.get('proof_role') == entry['proof_role']
+                    and h_item.get('proof_digest') == entry['wanted_proof_digest'],
+                    f'shard-verify helper result disagrees with coordinator at pos {pos}')
+            judged = None
+            replayed[pos] = dict(row, finished_at=_iso(_utc_now()), run=coord.desk.run)
+            receipts.mkdir(parents=True, exist_ok=True)
+            _dump_sealed(receipts/f'{pos:04}.json', protocol_mod, dict(facts, replay=replayed[pos]))
+
+        lost, most = coord._run_replays(worker.SHARD_VERIFY, tasks, accept, shard_id=shard_id)
+        remaining = sorted(set(wanted)-set(replayed))
+        verified_replay = dict(
+            mandatory=True,
+            parent_only=sorted(p for p in replayed if not wanted[p][0]['replay_branches']),
+            with_forks=sorted(p for p in replayed if wanted[p][0]['replay_branches']),
+            failed_records=sorted(e['task']['ordinal'] for e in prepared_items if e['row']['state'] == 'failed'),
+            requested_workers=coord.limits.workers,
+            observed_workers=most,
+            degraded=most < min(coord.limits.workers, len(tasks)),
+            degradation_reasons=sorted(coord.degradation_reasons),
+            reused=reused,
+            replays=[replayed[p] for p in sorted(replayed)],
+            seconds=round(time.monotonic() - t_verify, 3),
+            processor_seconds=round(sum(replayed[p]['processor_seconds'] for p in replayed if p not in reused)
+                                    + sum(r['processor_seconds'] for r in lost), 3),
+            peak={k: coord.peak[k] for k in ('one', 'together', 'coordinator', 'total_rss', 'threads',
+                                             'memory_left', 'disk_left')},
+        )
+        why = coord.halt if remaining else 'signal' if coord.signals else coord._shortage(replay=False)
+        if why:
+            return _pause_import(coord, protocol_mod, record, actual_seal, why, replayed=replayed,
+                                 remaining=remaining, lost=lost, verified_replay=verified_replay)
+        require(not remaining, f'positions {remaining} were not replayed')
 
         # Stage authoritative proof files (written ONLY by the coordinator after replay passed!).
         pending_proofs_prev = record.get('pending_proof_attempts') or {}
@@ -2095,18 +2192,6 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 proof_rel=proof_rel,
                 proof_files={proof_rel: ledger.describe(proof_stage/proof_rel)},
             )
-
-        verified_replay = dict(
-            mandatory=True,
-            parent_only=sorted(e['task']['ordinal'] for e in to_verify if not e['replay_branches']),
-            with_forks=sorted(e['task']['ordinal'] for e in to_verify if e['replay_branches']),
-            failed_records=sorted(e['task']['ordinal'] for e in prepared_items if e['row']['state'] == 'failed'),
-            requested_workers=coord.limits.workers,
-            observed_workers=verify_workers if to_verify else 0,
-            degraded=verify_degraded if to_verify else False,
-            seconds=verify_wall_s,
-            processor_seconds=verify_proc_s,
-        )
 
         # Final re-check of authoritative claim & existing files right before ANY commit!
         part.claim()
@@ -2204,8 +2289,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             waiting=waiting_games,
             verified_replay=verified_replay,
             accepted_files=accepted_files,
+            paused=None,
         )
         _save_record(coord.desk, protocol_mod, final_record)
+        _forget_receipts(coord.desk, shard_id)
         coord.desk.add('shard_imported', shard_id=shard_id, task_seal=record['task_seal'],
                        result_seal=actual_seal, published=published_games,
                        published_proofs=published_proofs, published_parent_proofs=published_parent_proofs,
@@ -2228,6 +2315,11 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         )
     except BaseException as e:
         if isinstance(e, Exception) and coord.desk.log is not None and not coord.desk.log.closed:
+            if judged is not None and not isinstance(e, (OSError, MemoryError)):
+                # A refused pack leaves no trace of its sound games either. The lease is as it was before.
+                _forget_receipts(coord.desk, *judged[:2])
+                if (judged[2].get('paused') or {}).get('result_seal') == judged[1]:
+                    _save_record(coord.desk, part.source.protocol, dict(judged[2], paused=None))
             try:
                 coord.desk.add('shard_refused', reason=str(e)[:512], result=str(result_dir))
             except Exception:
@@ -2254,7 +2346,7 @@ def release_shard(part, select, *, engine, profile, shard_id=None, expired=False
     try:
         protocol_mod = part.source.protocol
         now = _utc_now()
-        targets = []
+        targets, kept = [], []
         if shard_id:
             rec_path = _record_path(coord.desk, shard_id)
             require(rec_path.is_file(), f'unknown shard_id: {shard_id}')
@@ -2267,7 +2359,8 @@ def release_shard(part, select, *, engine, profile, shard_id=None, expired=False
                 if rec['state'] != 'open' or rec.get('expires_at') is None:
                     continue
                 if _parse_iso(rec['expires_at']) <= now:
-                    targets.append(rec)
+                    # Its games are back already and only wait for this machine. Nobody shall play them again.
+                    (kept if rec.get('paused') else targets).append(rec)
 
         released = []
         freed_positions = []
@@ -2275,8 +2368,9 @@ def release_shard(part, select, *, engine, profile, shard_id=None, expired=False
         for rec in targets:
             if rec['state'] == 'released':
                 continue
-            updated = dict(rec, state='released', released_at=_iso(now), release_reason=why)
+            updated = dict(rec, state='released', released_at=_iso(now), release_reason=why, paused=None)
             _save_record(coord.desk, protocol_mod, updated)
+            _forget_receipts(coord.desk, rec['shard_id'])
             pos_list = [t['ordinal'] for t in rec['task_body']['tasks']]
             released.append(rec['shard_id'])
             freed_positions.extend(pos_list)
@@ -2286,6 +2380,7 @@ def release_shard(part, select, *, engine, profile, shard_id=None, expired=False
             status='released',
             released=released,
             freed_positions=sorted(freed_positions),
+            kept_paused=[rec['shard_id'] for rec in kept],
             reason=why,
         )
     finally:
@@ -2298,6 +2393,7 @@ def summary(part):
     """Read-only summary of authoritative shards for this study (needs no engine)."""
     desk = ledger.Desk(part.base, part.home)
     records = _load_records(desk, part.source.protocol)
+    proofs = waiting_proofs(desk, part)
     now = _utc_now()
     items = []
     leased = []
@@ -2333,6 +2429,9 @@ def summary(part):
             published_proofs=rec.get('published_proofs', []),
             published_parent_proofs=rec.get('published_parent_proofs', []),
             waiting=live_waiting,
+            pending_proofs=[dict(position=p, kind=role) for p in pos_list if st == 'imported'
+                            for role in sorted(proofs.get(p, ()))],
+            paused=rec.get('paused'),
             verified_replay=rec.get('verified_replay'),
         ))
     return dict(
