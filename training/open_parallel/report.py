@@ -7,11 +7,27 @@ from pathlib import Path
 from . import evidence, guard, ledger, source
 
 
+def _any_sub_claim_held(attempt):
+    if guard.held(attempt.task['claim']):
+        return True
+    if not attempt.task.get('branch_parallel'):
+        return False
+    for pattern in ('parent/run-*/task.json', 'branches/*/run-*/task.json'):
+        for tp in attempt.folder.glob(pattern):
+            try:
+                sub = ledger.load(tp)
+            except (OSError, ValueError):
+                continue
+            if isinstance(sub, dict) and 'claim' in sub and guard.held(sub['claim']):
+                return True
+    return False
+
+
 def status(part):
     """What became of every start. States come from files and locks, the events only explain them."""
     desk = ledger.Desk(part.base, part.home)
     rows, torn = ledger.events(desk.folder)
-    last = {r['attempt']: r for r in rows if r['event'] in ('lost', 'refused', 'superseded', 'outside')}
+    last = {r['attempt']: r for r in rows if r['event'] in ('lost', 'refused', 'superseded', 'outside', 'parent_lost')}
     known, attempts = evidence.Evidence(part), []
     broken, unverified = known.gaps(part)
     judged = not broken and not unverified              # by its summaries alone a game counts for nothing
@@ -26,7 +42,10 @@ def status(part):
     for a in all_attempts:
         note = last.get(a.folder.name, {})
         if a.result is None:
-            state = 'running' if guard.held(a.task['claim']) else 'lost'
+            if note.get('event') in ('refused', 'superseded'):
+                state = note['event']
+            else:
+                state = 'running' if _any_sub_claim_held(a) else 'lost'
         elif (a.installed(part.home, describe=known.describe_path)
               and not (a.task['kind'] == source.GAME and a.task['position'] in broken)):
             state = 'published'
@@ -36,9 +55,14 @@ def status(part):
             state = note['event']
         else:
             state = 'outside' if decided and a.task['kind'] == source.GAME else 'waiting'
+        extra = {}
+        if a.task.get('branch_parallel'):
+            extra['branch_parallel'] = True
+            if a.result is not None and isinstance(a.result.get('branches'), int):
+                extra['branches'] = a.result['branches']
         attempts.append(dict(attempt=a.folder.name, kind=a.task['kind'], position=a.task['position'], job=a.task['job'],
                              state=state, **{k: note[k] for k in ('why', 'reason', 'exit', 'ending') if k in note},
-                             **({'files': a.files} if state in ('outside', 'waiting') else {})))
+                             **({'files': a.files} if state in ('outside', 'waiting') else {}), **extra))
     return dict(status='read-only', home=str(part.home), staging=str(desk.folder), **part.binding(),
                 coordinator_running=guard.held(desk.folder/'coordinator.lock'), decided=decided,
                 verdict=verdict, incomplete=broken, unverified=unverified,

@@ -42,6 +42,11 @@
 - **正式研究单次诊断核验复用与领取原子绑定**：正式研究准入（`training/open_data/gate.py` 与 `tools/loop_open_study.py`）通过同进程单次原始证据核验 `diagnosis()` 同时推导诊断决策与诊断生产者身份，并由真实字节 SHA-256 保护的 `gate.once` 复用，不 patch `gate._tool().Watch`；`Part.__init__` 与 `Part.claim` 对新旧生产者（含 `52e5426e`）均消除同一 worker 启动时的重复诊断/门禁计算，且 `Part.claim` 的已领取订单指纹严格原子绑定于 `pilot._claim` 实际核验的那份不可变字节缓冲并在缓存前二次核对磁盘字节，任何缓存前原子替换、同长替换、并发变更或证据不匹配均拒绝缓存并立即重新完整核验或安全拒绝。
 - **独立并行核查与闭合**：多局冷核查（`_survey`）与分区闭合（`results` + `value/clone/q` 分片）在满足资源与体积门槛时自动拆批交给隔离 helper 进程并行计算。冷核查 helper 只报告身份核验与文件摘要，从不向协调器注入派生行或证明信任结论；分区闭合时 helper 在临时目录并行组装并压缩分片，**在任何文件写入或硬链接进研究目录之前**，协调器必须亲自读取原始 `summary.json.gz` 与 `recording.json.gz`，逐片解封比对真实预期分片摘要与全部跨分片不变量，任何 helper 崩溃、结果缺漏、篡改或替换分片都会整批拒绝且不发布任何产物。
 - **线性规模读盘**：832 父局正式研究的 `schedule.json.gz` 按真实 SHA-256 每分区仅验证一次，消除原 `pilot._state` 的 $O(N^2)$ 重复全表解析；批量文件哈希采用有界线程池并行计算。
+- **父局内分支级真实并行（`--branch-parallel`）**：在 `collect`、`replay --branches` 与 `bench` 上传入 `--branch-parallel`（`--workers >= 2` 时启用，`--workers 1` 保持单进程顺序兼容路径，不传该参数时保持原有 1/2/4 父局并行语义不变）。协调器在外部通过 [`branching.py`](../training/open_parallel/branching.py) 调度，**不修改 `training/loop/` 也不改变任何冻结研究身份**，同时兼容当前生产者与冻结旧生产者 `52e5426e`：
+  - **不可变探针检查点与真隔离**：`collect` 的父局进程每到达一个合法 Q 探针即按原契约执行 `Runner.restore` 校验，将不可变密封探针快照写入自身暂存目录的 `probes/probe-XXX.json.gz` + `probe-XXX.ready.json` 后立即继续推进父局；协调器实时发现就绪探针，并在全局预算允许时立即派发隔离分支进程与尚未结束的父局及其他分支真正并行推演。每个分支进程独立持有自己的 OS 进程空间、`TMPDIR`、受限单线程计算、`PR_SET_PDEATHSIG` 与目录围栏写入，通过 `proof.reopen` 从不可变检查点恢复，绝不共享可变 World/VM/RNG/日志/状态。
+  - **官方全分叉重放分支并行**：`replay --branches --branch-parallel` 复用既有不可变 `evidence.json.gz` / `summary.json.gz` / `schedule.json.gz`，在全局预算下同时运行原 `proof.prove(..., branches=False)` 父局核验进程与各 `(probe_idx, choice_idx)` 分支重放进程；全部通过后由协调器按原顺序聚合重放分支、复核全部 `proof._fork` 不变量（含 `attempts`、`comparison`、`execution_group`）及目标 `proof` 字段，再经原有单写者流程发布逐字节一致的 `pilot/replayed-forks/<job>.json.gz`。
+  - **统一全局预算、零递归超配与确定性降级**：父局进程与分支进程共享同一个全局 `--workers` / `--worker-gib` / `--reserve-gib` / `--disk-gib` / `--job-minutes` 预算（始终满足 `running + branch_running <= workers`，任何 worker 不得再派生子进程）；按最早未结算父局的就绪分支优先排程以缩短发布尾延迟并尽早触发早停；内存不足时确定性降级并记录 `degraded` / `degradation_reasons`，极低内存时优先回收最晚需要的分支进程并保留最后一路；磁盘或单路内存不安全时以 `low-disk` / `low-memory` 清晰停止。
+  - **按序聚合、防篡改与断点无重复恢复**：失败/超时/中断的父局或分支运行记录保留在 `parent/run-N` 与 `branches/pXXX-cYYY/run-N`（永不覆盖旧 `run`），恢复时协调器逐项按真实 SHA-256、绑定身份、`start_sha256`、`tick`、`action`、合法菜单与执行收据复核已有检查点，仅重跑缺失分支（上报 `parent_jobs_reused` / `branch_jobs_reused`），绝不重复跑已完成的父局或兄弟分支；任何损坏文件、截断字节或替换自另一父状态/探针的合法密封分支都会立即 `refused` 且不向研究目录发布任何文件。聚合完成后仍执行完整原 `part.check_game`（`proof.reopen` + `seats.check`）或 `part.proved`，保持原单写者、冻结顺序与早停边界。
 
 这些检查不推进对局，所以不能证明录制的每一步都可重现。那仍由 `replay` 证明。
 
@@ -106,7 +111,7 @@
 | `--disk-gib` | 5 | 低于此值不开新局 |
 | `--max-games`、`--max-minutes` | 无 | 与原命令相同：到限后不开新局，已开的打完 |
 
-每个 worker 的计算线程固定为 1。每次调用的输出和 `events.jsonl` 都写明请求并发数 `requested_workers`、实际观测到的最大同时活跃数 `observed_workers`、是否因资源降级 `degraded`/`degraded_events`、线程数、单 worker / 合并 / 协调器 / 总 RSS 峰值、剩余内存最低值、剩余磁盘最低值 `disk_left`、实际派发/完成作业数、处理器时间、总耗时、有效模拟窗口 `simulation_seconds` 及各阶段耗时 `phases`。配置 `--workers 4` 时，若可用内存只够 2 路则自动降级并在结果中如实上报 `observed_workers: 2` 与 `degraded: true`；连 1 路安全余量都不满足时直接清晰停止（`low-memory` / `low-disk`），不削弱保护。
+每个 worker 的计算线程固定为 1。每次调用的输出和 `events.jsonl` 都写明请求并发数 `requested_workers`、实际观测到的最大同时活跃总数 `observed_workers`、父局/分支并发峰值 `observed_parent_workers`/`observed_branch_workers`（及 `peak.parent_workers`/`peak.branch_workers`）、是否因资源降级 `degraded`/`degraded_events`/`degradation_reasons`、线程数、单 worker / 合并 / 协调器 / 总 RSS 峰值、剩余内存最低值、剩余磁盘最低值 `disk_left`、父局与分支实际派发/完成/复用/丢失计数（`branch_jobs_started`/`branch_jobs_completed`/`branch_jobs_reused`/`branch_jobs_lost`）、处理器时间、每阶段真实 CPU 统计 `phase_cpu`（`parent`/`branch`/`helper`/`coordinator`/`total`）、总耗时、有效模拟窗口 `simulation_seconds` 及各阶段 wall 耗时 `phases`（含 `parent_active`/`branch_active`/`branch_overlap`/`parent_branch_overlap`/`assemble`）。配置 `--workers 4` 时，若可用内存只够 2 路则自动降级并在结果中如实上报 `observed_workers: 2` 与 `degraded: true`；连 1 路安全余量都不满足时直接清晰停止（`low-memory` / `low-disk`），不削弱保护。
 
 ## 先在 Dot 上验收
 
@@ -114,12 +119,18 @@
 
 ```sh
 unset GIT_EDITOR
+# 原父局级并行基准：
 python -B tools/loop_open_parallel.py bench --plan experiments/learning/reference-pilot-v2.json \
     --engine "$NEW" --profile build/siege-profile --games 4 --workers 2 --output runs/parallel-bench-2
+
+# 分支级并行基准（支持 1 局起测，验证单父局多探针内真实分支并发与逐字节一致）：
+python -B tools/loop_open_parallel.py bench --plan experiments/learning/reference-pilot-v2.json \
+    --engine "$NEW" --profile build/siege-profile --games 2 --workers 4 --branch-parallel --output runs/branch-parallel-bench-4
 ```
 
-- 先跑原命令，再跑 2 个 worker，两份原始录制都保留。`bench.json` 给出比较结果、两边耗时、`speedup` 和内存峰值。
-- `status` 为 `PASS` 的条件是：两个研究目录逐字节相同，对局和证明齐全，且确实有两个 worker 同时在跑。速度只报告，不作为条件。
+- 先跑原命令，再跑并行侧，两份原始录制都保留。`bench.json` 给出比较结果、两边耗时、`speedup`、内存峰值及 `observed_workers`/`observed_branch_workers`。
+- `status` 为 `PASS` 的条件是：两个研究目录逐字节相同，对局和证明齐全，且确实有至少两个 worker 同时在跑；启用 `--branch-parallel` 且存在 ≥2 个实际分叉时，另要求 `observed_branch_workers >= 2`。速度只报告，不作为条件。
+- 正式主研究切换至 `--branch-parallel` 前，须在 Dot/Colab 现有授权环境上用同一批真实长场景基准验证逐字节一致、内存峰值与真实加速收益；当前运行中的四路正式实验继续使用已验收旧调度器且数据不修改。
 - 按 PR79 的实测，原命令一侧的采集约 18 分钟，重放另计。
 - 只想快速检查时用 `--games 2`，至少 2 局。
 - 可以在诊断运行时做，数据根互相独立，不必暂停诊断。但两者会争用 CPU 和内存，此时的 `speedup` 偏低，只用来判断一致性。
@@ -186,4 +197,6 @@ python -B -m unittest tests.test_open_parallel.EqualTests         # 其余类同
 | `ConcurrencyAndResourceTests` | 2 路与 4 路同输入逐字节一致、真实 4 路并发与阶段/RSS/磁盘统计、内存不足自动降级与安全停止 |
 | `ScaleTests` | 832 父局正式研究计划的线性状态/进度扫描回归 |
 | `AtomicReadAndGateDedupTests` | 大小文件同进程原子读竞态（旧 SHA 替换新值再恢复原字节）、同大小同 `mtime`/重压缩/正常更新、`Watch` 同进程合法移走/增改/篡改 proof 立即重验、`Part.claim` 新旧生产者（含无 gate `52e5426e` 与有 gate 现生产者）缓存前原子替换/同长替换/ABA/跨线程竞态/恢复原内容/连续领取及新旧读取次数对比，以及新旧生产者正式 worker 与 `gate.permit` 一次核验同时推导决策与身份的调用计数、计时和拒绝回归 |
+| `BranchParallelTests` | 单父局多探针分支级并行采集与全分叉重放（1/2/4 worker 与原命令逐字节一致、真实 ≥2 分支并发与 `branch_overlap`/`phase_cpu` 统计、同种子重跑、重复调用零启动）、分支 SIGKILL/错误/超时/重复锁 75/协调器 SIGKILL 断点无重复恢复、父局失败记录与 `--retry-failed`、损坏/替换自另一父状态或另一探针的分支在采集与重放双侧拒绝、早停边界一致、内存/磁盘确定性降级与低内存回收、以及 `52e5426e` 旧生产者分支并行兼容与洁净 checkout 校验 |
+| `RealSimBranchParallelTests` | 使用真实 `AOE2_sim a4d23fc2`（非走时钟替身）的公开短录制验收：单父局 2 个真实到达探针（6 个真实合法分支，含真实支付差异与无差异对比）+ 1 个 `not-reached` 探针，通过 `bench --branch-parallel --games 1 --workers 2` 在采集与官方全分叉重放双阶段实现 ≥2 个真实分支 worker 同时活跃并与原单进程逐字节一致；另覆盖真实 `screen-switch` 的 `no-payment-difference` 与 `branched` 与 `games.play` 逐字段一致 |
 | `GuardTests`、`StopRuleTests` | 锁、资源限制、停止规则的单调性 |
