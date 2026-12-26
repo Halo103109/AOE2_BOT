@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 import time
 
-from . import closure, guard, ledger, source
+from . import branching, closure, guard, ledger, source
 
 HELD = 75
 INSPECT, CLOSURE = 'inspect', 'closure'
@@ -102,6 +102,27 @@ def _closure_batch(folder, task):
     return [closure.build_game_shards(part, split, tasks, pos, shard_root) for pos in positions]
 
 
+def _branch_work(folder, task):
+    """Execute one isolated parent-pass or single-branch worker strictly inside `folder`."""
+    kind, position = task['kind'], task['position']
+    producer = source.Source(task['producer'])
+    source.require(producer.describe() == task['source'], 'the producer checkout changed since this task was given')
+    producer.archive.write = fenced(producer.archive, folder)
+    part = source.Part(producer, task['base'], engine=task['engine'], profile=task['profile'],
+                       for_worker=True, **task['select'])
+    part.claim()
+    source.require(part.binding() == task['binding'] and part.keys[position-1] == task['job'], 'task of another study')
+    if kind == branching.GAME_PARENT:
+        return branching.run_collect_parent(part, position, folder)
+    if kind == branching.GAME_BRANCH:
+        return branching.run_collect_branch(part, position, folder, task)
+    if kind == branching.FORKS_PARENT:
+        return branching.run_replay_parent(part, position, folder, task)
+    if kind == branching.FORKS_BRANCH:
+        return branching.run_replay_branch(part, position, folder, task)
+    raise ValueError(f'unknown branch worker kind: {kind}')
+
+
 def work(folder, task):
     if 'torch' in sys.modules:
         sys.modules['torch'].set_num_threads(1)
@@ -110,6 +131,8 @@ def work(folder, task):
         return _inspect_batch(folder, task)
     if kind == CLOSURE:
         return _closure_batch(folder, task)
+    if kind in branching.BRANCH_KINDS:
+        return _branch_work(folder, task)
     source.require(kind in source.KINDS, 'unknown kind of job')
     stage, position = folder/'study', task['position']
     producer = source.Source(task['producer'])
@@ -149,9 +172,13 @@ def main(path):
     finally:
         if held is not None:
             held.close()
+    elapsed = round(time.monotonic()-begun, 3)
     if kind in (INSPECT, CLOSURE):
-        ledger.dump(folder/'result.json', dict(kind=kind, items=output, seconds=round(time.monotonic()-begun, 3)))
+        ledger.dump(folder/'result.json', dict(kind=kind, items=output, seconds=elapsed))
+    elif kind in (branching.GAME_PARENT, branching.FORKS_PARENT):
+        ledger.dump(folder/'result.json', dict(job=task['job'], kind=kind, parent=output, seconds=elapsed))
+    elif kind in (branching.GAME_BRANCH, branching.FORKS_BRANCH):
+        ledger.dump(folder/'result.json', dict(job=task['job'], kind=kind, branch=output, seconds=elapsed))
     else:
-        ledger.dump(folder/'result.json', dict(job=task['job'], kind=kind, files=output,
-                                               seconds=round(time.monotonic()-begun, 3)))
+        ledger.dump(folder/'result.json', dict(job=task['job'], kind=kind, files=output, seconds=elapsed))
     return 0

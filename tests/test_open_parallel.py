@@ -2510,5 +2510,552 @@ print(json.dumps(dict(old_outcomes=old_outcomes, new_outcomes=new_outcomes,
         self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
 
 
+@SIM
+class BranchParallelTests(Route):
+    """True intra-parent branch-level parallelism for collect and official replay (--branches)."""
+
+    def sheets_two_probes(self, folder, cells=2, known=None, probes=(15, 30, 50), limit_s=60):
+        self.sheets(folder, cells=cells, known=known)
+        sheet = json.loads(self.path.read_text())
+        for c in sheet['matrix']['cells']:
+            c['probes'] = list(probes)
+            c['limit_s'] = limit_s
+        self.path.write_text(json.dumps(sheet), encoding='utf8')
+        jobs = sheets.jobs(sheets.cell(sheet, self.cell))
+        self.names, self.seeds = [f'{j["seed"]}-{int(j["reverse"])}' for j in jobs], [j['seed'] for j in jobs]
+
+    def checkout_earlier(self):
+        old = self.root/'old-52e'
+        git = ['git', '-C', str(old)]
+        env = dict(self.env, GIT_CONFIG_GLOBAL=os.devnull)
+        made = subprocess.run(['git', 'clone', '-q', '-s', '-n', str(ROOT), str(old)], env=env, capture_output=True)
+        if made.returncode or subprocess.run([*git, 'cat-file', '-e', EARLIER], env=env, capture_output=True).returncode:
+            self.skipTest('the earlier revision is not in this clone')
+        for step in (['sparse-checkout', 'set', 'training', 'tools', 'experiments'], ['checkout', '-q', '--detach', EARLIER]):
+            subprocess.run([*git, *step], env=env, check=True, capture_output=True)
+        self.producer = str(old)
+        return old, git, env
+
+    def test_branch_parallel_collect_and_replay_byte_equal_with_two_probes_and_multi_workers(self):
+        """One parent with 2 reached probes (6 branches) + 1 not-reached probe: 1/2/4 workers & replay match byte-for-byte."""
+        self.sheets_two_probes(self.root/'sheets', cells=1)
+        self.freeze('o', 'w1', 'bp2', 'bp2_again', 'bp4')
+        args = ['--part', self.cell, '--upto', 2]
+        w_base = self.world(end_s=36)
+        self.call('original', 'collect', 'o', *args, world=w_base)
+        self.call('original', 'replay', 'o', *args, '--branches', world=w_base)
+
+        # Single-worker compatibility path (--workers 1 ignores --branch-parallel and runs single-process).
+        c1 = self.call('parallel', 'collect', 'w1', *args, '--workers', 1, '--branch-parallel', world=w_base)
+        r1 = self.call('parallel', 'replay', 'w1', *args, '--branches', '--workers', 1, '--branch-parallel', world=w_base)
+        self.assertFalse(c1['parallel']['branch_parallel'])
+        self.assertEqual((c1['parallel']['observed_workers'], c1['parallel']['branch_jobs_started']), (1, 0))
+        self.assertFalse(r1['parallel']['branch_parallel'])
+
+        # 2 workers with branch-parallel on a single parent first (--upto 1), then second parent (--upto 2).
+        bslow = {f'{self.names[0]}-p{p}-c{c}': .8 for p in (0, 1) for c in range(3)}
+        w2 = self.world(end_s=36, branch_slow=bslow)
+        c2_one = self.call('parallel', 'collect', 'bp2', '--part', self.cell, '--upto', 1,
+                           '--workers', 2, '--branch-parallel', world=w2)
+        self.assertTrue(c2_one['parallel']['branch_parallel'])
+        self.assertEqual(c2_one['parallel']['published'], [1])
+        self.assertEqual(c2_one['parallel']['observed_workers'], 2)
+        self.assertGreaterEqual(c2_one['parallel']['observed_branch_workers'], 2)
+        self.assertEqual((c2_one['parallel']['branch_jobs_started'], c2_one['parallel']['branch_jobs_completed']), (6, 6))
+        self.assertGreater(c2_one['parallel']['phases']['branch_overlap'], 0)
+        self.assertGreater(c2_one['parallel']['phase_cpu']['branch'], 0)
+        self.assertGreater(c2_one['parallel']['phase_cpu']['parent'], 0)
+        self.assertEqual(c2_one['parallel']['peak']['threads'], 1)
+        self.assertGreater(c2_one['parallel']['peak']['total_rss'], 0)
+        self.assertGreater(c2_one['parallel']['peak']['disk_left'], 0)
+
+        r2_one = self.call('parallel', 'replay', 'bp2', '--part', self.cell, '--upto', 1, '--branches',
+                           '--workers', 2, '--branch-parallel', world=w2)
+        self.assertTrue(r2_one['parallel']['branch_parallel'])
+        self.assertEqual(r2_one['parallel']['published'], [1])
+        self.assertGreaterEqual(r2_one['parallel']['observed_branch_workers'], 2)
+        self.assertEqual((r2_one['parallel']['branch_jobs_started'], r2_one['parallel']['branch_jobs_completed']), (6, 6))
+        self.assertGreater(r2_one['parallel']['phases']['branch_overlap'], 0)
+
+        # Finish position 2 as well.
+        self.call('parallel', 'collect', 'bp2', *args, '--workers', 2, '--branch-parallel', world=w_base)
+        self.call('parallel', 'replay', 'bp2', *args, '--branches', '--workers', 2, '--branch-parallel', world=w_base)
+
+        # Same-seed rerun in fresh root produces byte-for-byte identical output.
+        self.call('parallel', 'collect', 'bp2_again', *args, '--workers', 2, '--branch-parallel', world=w_base)
+        self.call('parallel', 'replay', 'bp2_again', *args, '--branches', '--workers', 2, '--branch-parallel', world=w_base)
+
+        # 4 workers with branch-parallel and global worker cap <= 4.
+        w4 = self.world(end_s=36, cpus=8, branch_slow=bslow)
+        c4 = self.call('parallel', 'collect', 'bp4', *args, '--workers', 4, '--branch-parallel', world=w4)
+        r4 = self.call('parallel', 'replay', 'bp4', *args, '--branches', '--workers', 4, '--branch-parallel', world=w4)
+        self.assertLessEqual(c4['parallel']['observed_workers'], 4)
+        self.assertGreaterEqual(c4['parallel']['observed_branch_workers'], 3)
+        self.assertLessEqual(r4['parallel']['observed_workers'], 4)
+        self.assertGreaterEqual(r4['parallel']['observed_branch_workers'], 3)
+
+        self.equal('o', 'w1', 'bp2', 'bp2_again', 'bp4')
+
+        # Re-running on completed study starts 0 games and 0 branches and leaves files untouched.
+        before = self.files('bp2')
+        noop_c = self.call('parallel', 'collect', 'bp2', *args, '--workers', 2, '--branch-parallel', world=w_base)
+        noop_r = self.call('parallel', 'replay', 'bp2', *args, '--branches', '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual((noop_c['started'], noop_c['parallel']['branch_jobs_started']), (0, 0))
+        self.assertEqual((noop_r['started'], noop_r['parallel']['branch_jobs_started']), (0, 0))
+        self.assertEqual(self.files('bp2'), before)
+
+        # Verify strict contract fields (2 branched probes + 1 not-reached, refused comparison under still_engine).
+        home = self.home('bp2')
+        s1 = archive.read(next((home/'reference/train/games').glob('*/summary.json.gz')))
+        self.assertEqual([p['status'] for p in s1['probes']], ['branched', 'branched', 'not-reached'])
+        self.assertEqual(s1['probes'][0]['comparison']['status'], 'refused')
+
+    def test_branch_crash_failure_timeout_and_zero_duplicate_recovery(self):
+        """Branch SIGKILL, error, timeout, coordinator SIGKILL, and parent failure record + --retry-failed."""
+        self.sheets_two_probes(self.root/'sheets', cells=1)
+        self.freeze('o', 'p', 'pf_o', 'pf_p', 'kill')
+        w_base = self.world(end_s=36)
+        self.call('original', 'collect', 'o', '--part', self.cell, '--upto', 1, world=w_base)
+        self.call('original', 'replay', 'o', '--part', self.cell, '--upto', 1, '--branches', world=w_base)
+
+        # 1. Branch p1-c2 dies with SIGKILL -> 5 sibling branches & parent finish and are preserved, nothing published.
+        die_key = f'{self.names[0]}-p1-c2'
+        lost = self.call('parallel', 'collect', 'p', '--part', self.cell, '--upto', 1,
+                         '--workers', 2, '--branch-parallel', code=1,
+                         world=self.world(end_s=36, branch_dies=[die_key]))
+        self.assertEqual((lost['stopped'], lost['parallel']['published'], lost['parallel']['branch_jobs_lost']),
+                         ('worker-died', [], 1))
+        self.assertFalse(list(self.home('p').glob('reference/*/games')))
+        attempt = next((self.desk('p')/'attempts').glob('game-0001-*'))
+        self.assertTrue((attempt/'branches/p001-c002/run-1/worker.log').is_file())
+
+        # Resume -> reuses verified parent + 5 completed branches, runs ONLY p1-c2 in run-2 (no overwrite!).
+        resumed = self.call('parallel', 'collect', 'p', '--part', self.cell, '--upto', 1,
+                            '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual(resumed['parallel']['published'], [1])
+        self.assertEqual(resumed['parallel']['parent_jobs_reused'], 1)
+        self.assertEqual(resumed['parallel']['branch_jobs_reused'], 5)
+        self.assertEqual((resumed['parallel']['branch_jobs_started'], resumed['parallel']['branch_jobs_completed']), (1, 1))
+        self.assertTrue((attempt/'branches/p001-c002/run-1').is_dir())
+        self.assertTrue((attempt/'branches/p001-c002/run-2/result.json').is_file())
+        self.assertFalse((attempt/'branches/p000-c000/run-2').exists())
+
+        # 1b. Branch timeout + duplicate claim refusal (both _recover 'still runs' and worker exit 75) preserve state.
+        self.freeze('to', 'dup')
+        to_lost = self.call('parallel', 'collect', 'to', '--part', self.cell, '--upto', 1,
+                            '--workers', 2, '--branch-parallel', '--job-minutes', '.15', code=1,
+                            world=self.world(end_s=36, branch_slow={die_key: 60}))
+        self.assertEqual((to_lost['stopped'], to_lost['parallel']['published'], to_lost['parallel']['branch_jobs_lost']),
+                         ('timeout', [], 1))
+        # After run-1 exists, holding its claim lock refuses recovery with 'still runs'.
+        job_key = digest(sheets.jobs(sheets.cell(json.loads(self.path.read_text()), self.cell))[0])
+        b_claim = guard.lock(self.desk('to')/'claims'/f'game_branch-{job_key}-p001-c002.lock')
+        try:
+            self.call('parallel', 'collect', 'to', '--part', self.cell, '--upto', 1,
+                      '--workers', 2, '--branch-parallel', code=1, world=w_base)
+            self.assertIn('still runs', self.said)
+        finally:
+            b_claim.close()
+        to_res = self.call('parallel', 'collect', 'to', '--part', self.cell, '--upto', 1,
+                           '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual((to_res['parallel']['published'], to_res['parallel']['parent_jobs_reused'],
+                          to_res['parallel']['branch_jobs_reused'], to_res['parallel']['branch_jobs_started']),
+                         ([1], 1, 5, 1))
+        # On a fresh root where run-1 does not exist yet, holding the branch claim makes the worker exit 75.
+        dup_claim = guard.lock(self.desk('dup')/'claims'/f'game_branch-{job_key}-p001-c002.lock')
+        try:
+            held_lost = self.call('parallel', 'collect', 'dup', '--part', self.cell, '--upto', 1,
+                                  '--workers', 2, '--branch-parallel', code=1, world=w_base)
+            self.assertEqual([g['exit'] for g in held_lost['parallel']['branch_lost']], [75])
+        finally:
+            dup_claim.close()
+        dup_res = self.call('parallel', 'collect', 'dup', '--part', self.cell, '--upto', 1,
+                            '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual((dup_res['parallel']['published'], dup_res['parallel']['parent_jobs_reused'],
+                          dup_res['parallel']['branch_jobs_reused'], dup_res['parallel']['branch_jobs_started']),
+                         ([1], 1, 5, 1))
+
+        # 2. Official replay branch raises error on p1-c2 -> no proof written, resume reuses parent + 5 branches!
+        fail_key = f'{self.names[0]}-p1-c2'
+        r_lost = self.call('parallel', 'replay', 'p', '--part', self.cell, '--upto', 1, '--branches',
+                           '--workers', 2, '--branch-parallel', code=1,
+                           world=self.world(end_s=36, branch_fails=[fail_key]))
+        self.assertEqual((r_lost['stopped'], r_lost['parallel']['published'], r_lost['parallel']['branch_jobs_lost']),
+                         ('worker-error', [], 1))
+        self.assertFalse((self.home('p')/'pilot/replayed-forks').exists())
+        r_res = self.call('parallel', 'replay', 'p', '--part', self.cell, '--upto', 1, '--branches',
+                          '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual(r_res['parallel']['published'], [1])
+        self.assertEqual(r_res['parallel']['parent_jobs_reused'], 1)
+        self.assertEqual(r_res['parallel']['branch_jobs_reused'], 5)
+        self.assertEqual((r_res['parallel']['branch_jobs_started'], r_res['parallel']['branch_jobs_completed']), (1, 1))
+        self.equal('o', 'p')
+
+        # 3. Coordinator SIGKILLed mid-branch -> child branch workers immediately die, resume completes cleanly.
+        slow_all = {f'{self.names[0]}-p{p}-c{c}': 120 for p in (0, 1) for c in range(3)}
+        proc = subprocess.Popen(
+            self.command('parallel', self.world(end_s=36, branch_slow=slow_all), 'collect', 'kill',
+                         '--part', self.cell, '--upto', 1, '--workers', 2, '--branch-parallel'),
+            env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(proc.stderr.close)
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.kill)
+        bpids = []
+        while len(bpids) < 2:
+            row = json.loads(proc.stderr.readline())
+            if row.get('stage') == 'branch_started':
+                bpids.append(row['pid'])
+        proc.kill()
+        proc.wait()
+        until = time.monotonic() + 10
+        while any(Path(f'/proc/{pid}').exists() for pid in bpids):
+            self.assertLess(time.monotonic(), until, 'branch worker outlived killed coordinator')
+            time.sleep(.1)
+        k_done = self.call('parallel', 'collect', 'kill', '--part', self.cell, '--upto', 1,
+                           '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual(k_done['parallel']['published'], [1])
+        self.assertEqual(k_done['parallel']['parent_jobs_reused'], 1)
+        k_rep = self.call('parallel', 'replay', 'kill', '--part', self.cell, '--upto', 1, '--branches',
+                          '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual(k_rep['parallel']['published'], [1])
+        self.equal('o', 'kill')
+
+        # 4. Deterministic parent failure keeps its place and retries only with --retry-failed.
+        pf_world_o = self.world(end_s=36, play_fails=[self.names[1]])
+        pf_world_p = self.world(end_s=36, parent_fails=[self.names[1]])
+        self.call('original', 'collect', 'pf_o', '--part', self.cell, '--upto', 2, world=pf_world_o)
+        pf_res = self.call('parallel', 'collect', 'pf_p', '--part', self.cell, '--upto', 2,
+                           '--workers', 2, '--branch-parallel', world=pf_world_p)
+        self.assertEqual((pf_res['splits']['train']['played'], pf_res['splits']['train']['failed']), (1, 1))
+        self.equal('pf_o', 'pf_p')
+        self.assertEqual(self.call('parallel', 'collect', 'pf_p', '--part', self.cell, '--upto', 2,
+                                   '--workers', 2, '--branch-parallel', world=w_base)['started'], 0)
+        self.call('original', 'collect', 'pf_o', '--part', self.cell, '--upto', 2, '--retry-failed', world=w_base)
+        retried = self.call('parallel', 'collect', 'pf_p', '--part', self.cell, '--upto', 2,
+                            '--workers', 2, '--branch-parallel', '--retry-failed', world=w_base)
+        self.assertEqual((retried['started'], retried['parallel']['published']), (1, [2]))
+        self.equal('pf_o', 'pf_p')
+
+    def test_corrupted_and_swapped_parent_branch_refused_in_collect_and_replay(self):
+        """Corrupted branch files and valid sealed branches swapped from another parent/probe state are refused."""
+        self.sheets_two_probes(self.root/'sheets', cells=1)
+        self.freeze('o', 'donor', 'tamper')
+        w_base = self.world(end_s=36)
+        self.call('original', 'collect', 'o', '--part', self.cell, '--upto', 1, world=w_base)
+        self.call('original', 'replay', 'o', '--part', self.cell, '--upto', 1, '--branches', world=w_base)
+
+        # Build a genuine branch artifact from Game 2 (different parent state / mirror).
+        self.call('parallel', 'collect', 'donor', '--part', self.cell, '--upto', 2,
+                  '--workers', 2, '--branch-parallel', world=w_base)
+        donor_attempt = next((self.desk('donor')/'attempts').glob('game-0002-*'))
+        donor_branch = donor_attempt/'branches/p000-c000/run-1/branch.json.gz'
+        self.assertTrue(donor_branch.is_file())
+
+        # Pause Game 1 in `tamper` with p1-c2 killed so p0-c0..p1-c1 are completed on disk.
+        self.call('parallel', 'collect', 'tamper', '--part', self.cell, '--upto', 1,
+                  '--workers', 2, '--branch-parallel', code=1,
+                  world=self.world(end_s=36, branch_dies=[f'{self.names[0]}-p1-c2']))
+        base_attempt = next((self.desk('tamper')/'attempts').glob('game-0001-*'))
+        saved = self.root/'saved-attempt'
+        shutil.copytree(base_attempt, saved)
+        before_study = self.files('tamper')
+
+        def expect_refused(mutate, expected_msg):
+            for p in (self.desk('tamper')/'attempts').glob('game-0001-*'):
+                shutil.rmtree(p)
+            target = self.desk('tamper')/'attempts'/f'{base_attempt.name[:-1]}{expect_refused.n}'
+            expect_refused.n += 1
+            shutil.copytree(saved, target)
+            mutate(target)
+            self.call('parallel', 'collect', 'tamper', '--part', self.cell, '--upto', 1,
+                      '--workers', 2, '--branch-parallel', code=1, world=w_base)
+            self.assertIn(expected_msg, self.said)
+            self.assertEqual(self.files('tamper'), before_study)
+        expect_refused.n = 2
+
+        # 1. Corrupt bytes of p0-c0 branch artifact.
+        def corrupt_bytes(att):
+            p = att/'branches/p000-c000/run-1/branch.json.gz'
+            p.write_bytes(p.read_bytes()[:-8])
+        expect_refused(corrupt_bytes, 'changed or corrupted')
+
+        # 2. Swap in genuine sealed branch from ANOTHER parent state (Game 2) AND update result.json desc.
+        def swap_other_parent(att):
+            rdir = att/'branches/p000-c000/run-1'
+            shutil.copyfile(donor_branch, rdir/'branch.json.gz')
+            res = ledger.load(rdir/'result.json')
+            res['branch']['desc'] = ledger.describe(rdir/'branch.json.gz')
+            ledger.dump(rdir/'result.json', res)
+        expect_refused(swap_other_parent, 'branch document identity mismatch')
+
+        # 3. Swap in Probe 1's valid branch artifact into Probe 0 slot (same game, wrong parent snapshot!).
+        def swap_other_probe(att):
+            rdir = att/'branches/p000-c000/run-1'
+            p1_file = att/'branches/p001-c000/run-1/branch.json.gz'
+            shutil.copyfile(p1_file, rdir/'branch.json.gz')
+            res = ledger.load(rdir/'result.json')
+            res['branch']['desc'] = ledger.describe(rdir/'branch.json.gz')
+            ledger.dump(rdir/'result.json', res)
+        expect_refused(swap_other_probe, 'branch document identity mismatch')
+
+        # 4. After refusals, next clean run skips refused attempts and publishes exact game!
+        clean = self.call('parallel', 'collect', 'tamper', '--part', self.cell, '--upto', 1,
+                          '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual(clean['parallel']['published'], [1])
+
+        # 5. Replay branch corruption / tampering refuses to write proof.
+        self.call('parallel', 'replay', 'tamper', '--part', self.cell, '--upto', 1, '--branches',
+                  '--workers', 2, '--branch-parallel', code=1,
+                  world=self.world(end_s=36, branch_dies=[f'{self.names[0]}-p1-c2']))
+        rep_att = next((self.desk('tamper')/'attempts').glob('forks-0001-*'))
+        r_p0 = rep_att/'branches/p000-c000/run-1'
+        r_p1 = rep_att/'branches/p001-c000/run-1/branch.json.gz'
+        shutil.copyfile(r_p1, r_p0/'branch.json.gz')
+        r_res = ledger.load(r_p0/'result.json')
+        r_res['branch']['desc'] = ledger.describe(r_p0/'branch.json.gz')
+        ledger.dump(r_p0/'result.json', r_res)
+        self.call('parallel', 'replay', 'tamper', '--part', self.cell, '--upto', 1, '--branches',
+                  '--workers', 2, '--branch-parallel', code=1, world=w_base)
+        self.assertIn('replay branch content mismatch', self.said)
+        self.assertFalse((self.home('tamper')/'pilot/replayed-forks').exists())
+
+        # Clean replay after refusal succeeds and equals original byte-for-byte.
+        rep_ok = self.call('parallel', 'replay', 'tamper', '--part', self.cell, '--upto', 1, '--branches',
+                           '--workers', 2, '--branch-parallel', world=w_base)
+        self.assertEqual(rep_ok['parallel']['published'], [1])
+        self.equal('o', 'tamper')
+
+    def test_early_stop_resource_degradation_and_global_worker_cap(self):
+        """Early stop boundary, global cap across parents+branches, deterministic memory/disk degradation, eviction."""
+        self.sheets_two_probes(self.root/'sheets', cells=1)
+        self.freeze('es_o', 'es_p', 'deg2', 'deg1', 'lowmem', 'lowdisk')
+
+        # 1. Early stop boundary matches original sequential command byte-for-byte.
+        late = [self.seeds[2]]
+        es_o = self.call('original', 'collect', 'es_o', '--part', self.cell,
+                         world=self.world(end_s=36, timeout=late))
+        self.assertEqual((es_o['started'], es_o['stopped']), (4, 'cell-decided'))
+        es_p = self.call('parallel', 'collect', 'es_p', '--part', self.cell, '--workers', 2, '--branch-parallel',
+                         world=self.world(end_s=36, timeout=late, parent_slow={self.names[3]: 4}))
+        self.assertEqual((es_p['stopped'], es_p['verdict']), ('cell-decided', es_o['verdict']))
+        self.assertEqual(es_p['parallel']['published'], [1, 2, 3, 4])
+        self.equal('es_o', 'es_p')
+
+        # 2. Deterministic memory degradation: --workers 4 with 5.5 GiB -> <= 2 workers; 3.5 GiB -> 1 worker.
+        gib = guard.GIB
+        bslow = {f'{self.names[0]}-p{p}-c{c}': .6 for p in (0, 1) for c in range(3)}
+        deg2 = self.call('parallel', 'collect', 'deg2', '--part', self.cell, '--upto', 1,
+                         '--workers', 4, '--branch-parallel',
+                         '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1',
+                         world=self.world(end_s=36, cpus=8, memory_bytes=int(5.5*gib), branch_slow=bslow))
+        self.assertEqual((deg2['parallel']['requested_workers'], deg2['parallel']['degraded'], deg2['parallel']['lost']),
+                         (4, True, []))
+        self.assertLessEqual(deg2['parallel']['observed_workers'], 2)
+        self.assertLessEqual(deg2['parallel']['observed_branch_workers'], 2)
+        self.assertIn('memory', deg2['parallel']['degradation_reasons'])
+
+        deg1 = self.call('parallel', 'collect', 'deg1', '--part', self.cell, '--upto', 1,
+                         '--workers', 4, '--branch-parallel',
+                         '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1',
+                         world=self.world(end_s=36, cpus=8, memory_bytes=int(3.5*gib)))
+        self.assertEqual((deg1['parallel']['observed_workers'], deg1['parallel']['degraded'], deg1['parallel']['lost']),
+                         (1, True, []))
+        self.assertEqual(deg1['parallel']['published'], [1])
+
+        # 3. Unsafe memory (2.5 GiB) and unsafe disk (100 MiB) stop cleanly with 0 starts.
+        lm = self.call('parallel', 'collect', 'lowmem', '--part', self.cell, '--upto', 1,
+                       '--workers', 4, '--branch-parallel',
+                       '--worker-gib', '2.0', '--reserve-gib', '1.0', '--disk-gib', '.1',
+                       world=self.world(end_s=36, cpus=8, memory_bytes=int(2.5*gib)))
+        self.assertEqual((lm['stopped'], lm['started'], lm['parallel']['observed_workers']), ('low-memory', 0, 0))
+        ld = self.call('parallel', 'collect', 'lowdisk', '--part', self.cell, '--upto', 1,
+                       '--workers', 4, '--branch-parallel', '--disk-gib', '5.0',
+                       world=self.world(end_s=36, cpus=8, disk_bytes=100*1024*1024))
+        self.assertEqual((ld['stopped'], ld['started'], ld['parallel']['observed_workers']), ('low-disk', 0, 0))
+
+        # 4. Low-memory eviction kills highest-index branch before its parent, preserving the last worker.
+        with patch.object(guard, 'cpus', return_value=8):
+            limits = code.coordinator.Limits(4, worker_gib=2, reserve_gib=1, disk_gib=0)
+        ended = []
+        host = code.coordinator.Coordinator.__new__(code.coordinator.Coordinator)
+        host.__dict__.update(
+            limits=limits, part=Namespace(home=ROOT), halt=None, degraded_count=0,
+            degradation_reasons=set(),
+            peak=dict(together=0, one=0, threads=0, coordinator=0, memory_left=9*gib),
+            running={1: Namespace(now=gib, peak=0, threads=1, begun=time.monotonic(), watch=lambda: None,
+                                  kill=lambda why: ended.append(('parent', 1, why)))},
+            branch_running={
+                (1, 0, 0): Namespace(now=gib, peak=0, threads=1, begun=time.monotonic(), watch=lambda: None,
+                                     kill=lambda why: ended.append(('branch', (1, 0, 0), why))),
+                (1, 0, 2): Namespace(now=gib, peak=0, threads=1, begun=time.monotonic(), watch=lambda: None,
+                                     kill=lambda why: ended.append(('branch', (1, 0, 2), why))),
+            },
+        )
+        with patch.object(guard, 'memory', return_value=gib//4):
+            host._measure()
+        self.assertEqual(ended, [('branch', (1, 0, 2), 'low-memory')])
+        self.assertIn('low-memory-evict', host.degradation_reasons)
+
+    def test_earlier_producer_52e5426e_branch_parallel_collect_and_replay(self):
+        """Frozen earlier producer 52e5426e runs branch-parallel collect + replay byte-for-byte with clean checkout."""
+        _, git, env = self.checkout_earlier()
+        self.sheets_two_probes(self.root/'sheets', cells=1)
+        self.freeze('o', 'bp')
+        args = ['--part', self.cell, '--upto', 1]
+        bslow = {f'{self.names[0]}-p{p}-c{c}': .6 for p in (0, 1) for c in range(3)}
+        w = self.world(end_s=36, branch_slow=bslow)
+        self.call('original', 'collect', 'o', *args, world=w)
+        self.call('original', 'replay', 'o', *args, '--branches', world=w)
+        c = self.call('parallel', 'collect', 'bp', *args, '--workers', 2, '--branch-parallel', world=w)
+        r = self.call('parallel', 'replay', 'bp', *args, '--branches', '--workers', 2, '--branch-parallel', world=w)
+        self.assertGreaterEqual(c['parallel']['observed_branch_workers'], 2)
+        self.assertGreaterEqual(r['parallel']['observed_branch_workers'], 2)
+        self.equal('o', 'bp')
+        self.assertEqual(subprocess.run([*git, 'status', '--porcelain', '--ignored'], env=env, capture_output=True).stdout, b'')
+
+
+@SIM
+class RealSimBranchParallelTests(Case):
+    """Real AOE2_sim a4d23fc2 short recording (no clock-only stand-in): multi-probe branch concurrency & byte parity."""
+
+    def test_real_short_recording_multi_probe_branch_parallel_collect_replay_and_bench(self):
+        plan = json.loads((PLANS/'reference-pilot-v2.json').read_bytes())
+        plan['cases'][0]['game']['limit_s'] = 120
+        plan['settings']['probes'] = [30, 60, 180]
+        plan['settings']['alternatives'] = 3
+        plan['settings']['economy_s'] = 60
+        plan_path = self.root/'short-real-pilot.json'
+        plan_path.write_text(json.dumps(plan), encoding='utf8')
+        world_path = self.world(real_sim=True)
+        out = self.root/'real-bench'
+        done = subprocess.run(
+            [sys.executable, '-B', str(HOST), str(world_path), 'bench', str(plan_path),
+             self.engine, str(self.root), str(out), '--branch-parallel', '--games', '1', '--workers', '2'],
+            env=self.env, capture_output=True, text=True, timeout=240)
+        self.assertEqual(done.returncode, 0, done.stderr[-3000:])
+        report = json.loads(done.stdout.splitlines()[-1])
+        self.assertEqual(report['status'], 'PASS')
+        self.assertTrue(report['comparison']['identical'])
+        self.assertTrue(report['branch_parallel'])
+        self.assertEqual(report['comparison']['games'], 1)
+        self.assertEqual(report['comparison']['proofs'], 1)
+        self.assertEqual(report['comparison']['forks'], 6)
+        self.assertGreaterEqual(report['observed_workers'], 2)
+        self.assertGreaterEqual(report['observed_branch_workers'], 2)
+        for stage in ('collect', 'replay'):
+            par = report['arms']['parallel'][stage]['parallel']
+            self.assertGreaterEqual(par['observed_branch_workers'], 2, stage)
+            self.assertEqual(par['branch_jobs_completed'], 6, stage)
+            self.assertGreater(par['phases']['branch_overlap'], 0, stage)
+            self.assertGreater(par['phase_cpu']['branch'], 0, stage)
+            self.assertEqual(par['peak']['threads'], 1, stage)
+        # Field-by-field verification of real probes, menus, payments, ending, recording and official proof.
+        from training.open_data import proofs as open_proofs
+        home = Path(report['homes']['parallel'])
+        frozen = archive.read(home/'protocol.json.gz')
+        order = archive.read(home/'pilot/order.json.gz')
+        game_dir = next((home/'reference/train/games').iterdir())
+        summary = archive.read(game_dir/'summary.json.gz')
+        evidence = archive.read(game_dir/'evidence.json.gz', summary['evidence'])
+        self.assertEqual([p['status'] for p in summary['probes']], ['branched', 'branched', 'not-reached'])
+        self.assertEqual(len(evidence['branches']), 2)
+        self.assertTrue(all(len(g) == 3 for g in evidence['branches']))
+        # Probe 0 has real paid production differences (paid_variants >= 2).
+        self.assertGreaterEqual(summary['probes'][0]['execution']['paid_variants'], 2)
+        self.assertEqual(summary['ending'], 'timeout')
+        self.assertIsNone(open_proofs.problem(
+            home, frozen, order, summary['job'], summary, open_proofs.FORKS, lambda: evidence))
+
+    def test_real_short_screen_probe_no_payment_difference_and_branched_parity(self):
+        """Real AOE2_sim screen-switch probes: no-payment-difference (skip=15) & branched (skip=30) match games.play."""
+        from types import SimpleNamespace
+        from test_loop_mandate import bindings as mandate_bindings, scene as mandate_scene, start as mandate_start
+        from training.loop import games as loop_games, response as loop_response
+        from training.loop.protocol import digest as loop_digest
+        from open_parallel import branching as op_branching
+
+        producer = code.source.Source(ROOT)
+        for skip, expected_status in ((15, 'no-payment-difference'), (30, 'branched')):
+            with self.subTest(skip=skip):
+                def make_run():
+                    r = mandate_start(mandate_scene(limit=45))
+                    while r.session.time < skip:
+                        r.step()
+                    return r
+
+                r_ref = make_run()
+                self.assertTrue(loop_response.intents(r_ref.preview(1)))
+                self.assertFalse(loop_response.alternatives(r_ref.preview(1)))
+                job = dict(seat=1, against=2, family=r_ref.family, seed=r_ref.seed, split=r_ref.partition,
+                           salt=r_ref.salt, reverse=False, stage='reference',
+                           opponent='pressure', subject='rule', actors=['rule', 'pressure'],
+                           pair=loop_digest('pair'), case=dict(name='screen', lineup=['@', '?'], game={}))
+                pool_obj = SimpleNamespace(engine=r_ref.engine, identity=loop_digest('pool'), entries={})
+                opts = dict(tasks=('q',), probes=(), alternatives=5, period=15, stream=0,
+                            rules=None, book=None, source='synthetic', gamma=1., lam=.95,
+                            economy_s=30, screen_probe=True)
+                with patch.object(loop_games, 'setup', return_value=(r_ref, mandate_bindings())):
+                    ref = loop_games.play(pool_obj, job, **opts)
+                self.assertEqual(ref['summary']['probes'][0]['status'], expected_status)
+
+                # Now run via branching.run_collect_parent + run_collect_branch + assemble_collect_attempt.
+                with TemporaryDirectory() as td:
+                    tdir = Path(td)
+                    key = loop_digest(job)
+                    part_stub = SimpleNamespace(
+                        source=producer, jobs=[job], keys=[key], frozen=dict(pool=pool_obj.identity),
+                        pool=lambda p=pool_obj: p, options=lambda _s, o=opts: o,
+                        binding=lambda: dict(study=loop_digest('s'), code=dict(loop='a', siege='b', sim='c')),
+                        schedule=lambda _s: dict(jobs=[job], pool=pool_obj.identity, entries={},
+                                                 engine=pool_obj.engine, settings=opts),
+                        prepare_stage=lambda stage: stage.mkdir(parents=True, exist_ok=True),
+                        folder=lambda _pos: Path('reference/train/games')/key,
+                    )
+                    parent_dir = tdir/'parent'
+                    r_par = make_run()
+                    with patch.object(loop_games, 'setup', return_value=(r_par, mandate_bindings())):
+                        done = op_branching.run_collect_parent(part_stub, 1, parent_dir)
+                    self.assertEqual(done['status'], 'ok')
+                    probes_by_idx, branches_by_key = {}, {}
+                    for p_idx in range(done['branched_count']):
+                        pm = op_branching.verify_probe_ready(
+                            part_stub, 1, parent_dir/'probes'/f'probe-{p_idx:03d}.ready.json', parent_dir)
+                        probes_by_idx[p_idx] = pm
+                        for c_idx, action in enumerate(pm['choices']):
+                            bdir = tdir/f'b-{p_idx}-{c_idx}'
+                            bdir.mkdir(parents=True)
+                            task = dict(
+                                kind=op_branching.GAME_BRANCH, position=1, job=key, probe_idx=p_idx,
+                                choice_idx=c_idx, action=action, probe_root=pm['probe_root'],
+                                probe_file=pm['path'], probe_desc=pm['desc'],
+                                start_sha256=pm['start_sha256'], tick=pm['tick'],
+                                tape_frames=pm['tape_frames'], preview_digest=pm['preview_digest'],
+                            )
+                            # Restore using mandate_start + tape prefix via _restore_natural_prefix patch.
+                            r_b = make_run()
+                            with patch.object(op_branching, '_restore_natural_prefix',
+                                              return_value=(r_b, mandate_bindings())):
+                                b_meta = op_branching.run_collect_branch(part_stub, 1, bdir, task)
+                            ledger.dump(bdir/'result.json', dict(
+                                job=key, kind=op_branching.GAME_BRANCH, branch=b_meta, seconds=.1))
+                            meta_v, _ = op_branching.verify_collect_branch(part_stub, 1, pm, bdir)
+                            branches_by_key[(p_idx, c_idx)] = meta_v
+
+                    att_dir = tdir/'attempt'
+                    att_dir.mkdir()
+                    op_branching.assemble_collect_attempt(
+                        part_stub, 1, att_dir, parent_dir, probes_by_idx, branches_by_key, total_seconds=.5)
+                    stage = att_dir/'study'
+                    gdir = stage/'reference/train/games'/key
+                    assembled_ev = archive.read(gdir/'evidence.json.gz')
+                    assembled_rec = archive.read(gdir/'recording.json.gz')
+                    assembled_sum = archive.read(gdir/'summary.json.gz')
+                    self.assertEqual(loop_digest(assembled_ev), loop_digest(ref['evidence']))
+                    self.assertEqual(loop_digest(assembled_rec), loop_digest(ref['inputs']))
+                    self.assertEqual(assembled_sum['probes'], ref['summary']['probes'])
+                    self.assertEqual(assembled_sum['evidence'], ref['summary']['evidence'])
+                    self.assertEqual(assembled_sum['probes'][0]['status'], expected_status)
+
+
 if __name__ == '__main__':
     unittest.main()

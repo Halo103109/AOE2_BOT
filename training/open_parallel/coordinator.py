@@ -26,6 +26,7 @@ from __future__ import annotations
 from copy import deepcopy
 import os
 from pathlib import Path
+import resource
 import shutil
 import signal
 import subprocess
@@ -33,7 +34,7 @@ import sys
 import time
 import zlib
 
-from . import cache, closure, guard, ledger, source, worker
+from . import branching, cache, closure, guard, ledger, source, worker
 from .evidence import CHECK, Evidence
 from .source import FORKS, GAME, PARENT, require
 
@@ -65,9 +66,10 @@ class Limits:
 
 
 class Worker:
-    def __init__(self, attempt, process):
+    def __init__(self, attempt, process, *, worker_kind=None, run_dir=None):
         self.attempt, self.process, self.begun = attempt, process, time.monotonic()
         self.position, self.why, self.peak, self.now, self.threads = attempt.task['position'], None, 0, 0, 0
+        self.worker_kind, self.run_dir = worker_kind, run_dir
 
     def watch(self):
         self.now, peak, threads = guard.usage(self.process.pid)
@@ -89,6 +91,60 @@ class Worker:
         self.process.returncode = os.waitstatus_to_exitcode(status)
         self.peak = max(self.peak, used.ru_maxrss*1024)
         return self.process.returncode, used.ru_utime+used.ru_stime
+
+
+class BranchWorker:
+    """One isolated OS process running a single Q branch (collect or official replay)."""
+    def __init__(self, attempt, position, probe_idx, choice_idx, action, run_dir, process, worker_kind):
+        self.attempt, self.position = attempt, position
+        self.probe_idx, self.choice_idx, self.action = probe_idx, choice_idx, action
+        self.run_dir, self.process, self.worker_kind = Path(run_dir), process, worker_kind
+        self.begun = time.monotonic()
+        self.why, self.peak, self.now, self.threads = None, 0, 0, 0
+
+    def watch(self):
+        self.now, peak, threads = guard.usage(self.process.pid)
+        self.peak, self.threads = max(self.peak, peak), max(self.threads, threads)
+
+    def kill(self, why):
+        self.why = self.why or why
+        try:
+            os.killpg(self.process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def ended(self):
+        pid, status, used = os.wait4(self.process.pid, os.WNOHANG)
+        if not pid:
+            return None
+        self.process.returncode = os.waitstatus_to_exitcode(status)
+        self.peak = max(self.peak, used.ru_maxrss*1024)
+        return self.process.returncode, used.ru_utime+used.ru_stime
+
+
+class _BranchGame:
+    """Coordinator state for one in-flight branch-parallel parent game or fork replay."""
+    def __init__(self, attempt, position, job, kind, *, budget_charged=True,
+                 probe_plan=None, source_files=None, schedule_desc=None):
+        self.attempt, self.position, self.job, self.kind = attempt, position, job, kind
+        self.budget_charged = budget_charged
+        self.parent_run_dir = None
+        self.parent_done = None
+        self.probes = {}               # probe_idx -> verified probe manifest (collect) or entry (replay)
+        self.probe_plan = probe_plan
+        self.source_files = source_files
+        self.schedule_desc = schedule_desc
+        self.branches_done = {}        # (probe_idx, choice_idx) -> verified branch metadata
+        self.recoverable_branches = {} # (probe_idx, choice_idx) -> Path to completed run_dir awaiting parent match
+        self.pending_branches = []     # sorted [(probe_idx, choice_idx), ...] ready to run
+        self.work_seconds = 0.
+        self.cancelled = False
+        if probe_plan is not None:
+            for entry in probe_plan:
+                self.probes[entry['probe_idx']] = entry
+                for c_idx in range(len(entry['choices'])):
+                    self.pending_branches.append((entry['probe_idx'], c_idx))
+            self.pending_branches.sort()
 
 
 class _Helper:
@@ -118,11 +174,13 @@ class _Helper:
 
 class Coordinator:
     def __init__(self, part, select, kind, *, engine, profile, limits, upto=None, split=None, retry=False,
-                 max_games=None, max_minutes=None, launch=None, say=None):
+                 max_games=None, max_minutes=None, launch=None, say=None, branch_parallel=False):
         require(kind in source.KINDS, 'unknown kind of job')
         self.part, self.kind, self.limits, self.retry = part, kind, limits, retry
         self.launch, self.say = launch or LAUNCH, say or (lambda row: None)
         self.upto, self.split = upto, split
+        self.branch_parallel_requested = bool(branch_parallel)
+        self.branch_parallel = bool(branch_parallel and limits.workers >= 2 and kind in (GAME, FORKS))
         self.task = dict(select=select, engine=str(Path(engine).resolve()), profile=str(Path(profile).resolve()),
                          base=str(part.base), producer=str(part.source.root), source=part.source.describe(),
                          binding=part.binding(), parent=os.getpid())
@@ -133,17 +191,30 @@ class Coordinator:
                           inspect_workers=0, closure_workers=0)
         part.source.attach_session(self.session, read_cache=part._read_cache, stats=self.stats)
         self.running, self.staged, self.rows, self.settled = {}, {}, {}, set()
-        self.published, self.outside, self.lost = [], [], []
+        self.branch_running, self.active_games = {}, {}
+        self.published, self.outside, self.lost, self.branch_lost = [], [], [], []
         self.halt, self.boundary, self.signals, self._asked = None, False, 0, {}
         self.repair, self.evidence = [], None
-        self.peak = dict(workers=0, together=0, one=0, coordinator=0, total_rss=0, threads=0,
-                         memory_left=guard.memory(), disk_left=_disk_free(part.home))
+        self.peak = dict(workers=0, parent_workers=0, branch_workers=0, together=0, one=0, coordinator=0,
+                         total_rss=0, threads=0, memory_left=guard.memory(), disk_left=_disk_free(part.home))
         self.processor = 0.
+        self.parent_processor = 0.
+        self.branch_processor = 0.
+        self.helper_processor = 0.
         self.degraded_count = 0
+        self.degradation_reasons = set()
         self.worker_seconds = 0.
+        self.parent_worker_seconds = 0.
+        self.branch_worker_seconds = 0.
+        self.branch_jobs_started = 0
+        self.branch_jobs_completed = 0
+        self.branch_jobs_reused = 0
+        self.parent_jobs_reused = 0
         self.first_start = None
         self.last_publish = None
-        self.phases = dict(survey=0., route=0., todo_recover=0., staging=0., publish=0., closure=0., finish=0.)
+        self.phases = dict(survey=0., route=0., todo_recover=0., parent_active=0., branch_active=0.,
+                           branch_overlap=0., parent_branch_overlap=0., assemble=0., staging=0.,
+                           publish=0., closure=0., finish=0.)
         self._helpers = []
 
     # --- the stop rule ---
@@ -170,9 +241,12 @@ class Coordinator:
         self.desk.open(f'{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}-{os.getpid()}', self.part.binding())
         before = {s: signal.signal(s, self._signal) for s in (signal.SIGINT, signal.SIGTERM)}
         begun = time.monotonic()
+        ru_start = resource.getrusage(resource.RUSAGE_SELF)
         try:
             self.desk.add('start', kind=self.kind, limits=self.limits.describe(), source=self.part.source.describe(),
-                          upto=self.upto, split=self.split, retry=self.retry, max_games=self.budget.games)
+                          upto=self.upto, split=self.split, retry=self.retry, max_games=self.budget.games,
+                          branch_parallel=self.branch_parallel,
+                          branch_parallel_requested=self.branch_parallel_requested)
             t0 = time.monotonic()
             self._survey()
             self.phases['survey'] += time.monotonic()-t0
@@ -182,13 +256,27 @@ class Coordinator:
                 self.phases['route'] += time.monotonic()-t0
             t0 = time.monotonic()
             todo = self._todo()
-            self._recover()
+            self._recover(todo)
             self.phases['todo_recover'] += time.monotonic()-t0
+            last_tick = time.monotonic()
             while True:
+                now_tick = time.monotonic()
+                dt = max(0., now_tick - last_tick)
+                last_tick = now_tick
+                if self.running:
+                    self.phases['parent_active'] += dt
+                if self.branch_running:
+                    self.phases['branch_active'] += dt
+                if len(self.branch_running) >= 2:
+                    self.phases['branch_overlap'] += dt
+                if self.running and self.branch_running:
+                    self.phases['parent_branch_overlap'] += dt
                 self._reap()
+                self._scan_probes()
+                self._assemble_ready()
                 self._publish(todo)
                 self._dispatch(todo)
-                if not self.running:
+                if not self.running and not self.branch_running:
                     break
                 self._measure()
                 time.sleep(POLL)
@@ -197,15 +285,40 @@ class Coordinator:
             done = self._finish(todo)
             self.phases['finish'] += time.monotonic()-t0
             seconds = round(time.monotonic()-begun, 3)
+            ru_end = resource.getrusage(resource.RUSAGE_SELF)
+            coord_cpu = max(0., (ru_end.ru_utime - ru_start.ru_utime) + (ru_end.ru_stime - ru_start.ru_stime))
             sim_seconds = (round(self.last_publish - self.first_start, 3)
                            if self.first_start is not None and self.last_publish is not None else 0.)
+            phase_cpu = dict(
+                parent=round(self.parent_processor, 3),
+                branch=round(self.branch_processor, 3),
+                helper=round(self.helper_processor, 3),
+                coordinator=round(coord_cpu, 3),
+                total=round(self.processor + coord_cpu, 3),
+            )
             facts = dict(
                 done['parallel'], seconds=seconds, processor_seconds=round(self.processor, 3),
                 peak=self.peak, requested_workers=self.limits.workers, observed_workers=self.peak['workers'],
+                observed_parent_workers=self.peak['parent_workers'],
+                observed_branch_workers=self.peak['branch_workers'],
+                branch_parallel=self.branch_parallel,
+                branch_parallel_requested=self.branch_parallel_requested,
                 jobs_started=self.budget.started, jobs_completed=len(self.published)+len(self.outside),
+                branch_jobs_started=self.branch_jobs_started,
+                branch_jobs_completed=self.branch_jobs_completed,
+                branch_jobs_reused=self.branch_jobs_reused,
+                parent_jobs_reused=self.parent_jobs_reused,
+                branch_jobs_lost=len(self.branch_lost),
+                branch_lost=self.branch_lost,
                 degraded=self.degraded_count > 0, degraded_events=self.degraded_count,
+                degradation_reasons=sorted(self.degradation_reasons),
                 simulation_seconds=sim_seconds, worker_seconds=round(self.worker_seconds, 3),
+                parent_worker_seconds=round(self.parent_worker_seconds, 3),
+                branch_worker_seconds=round(self.branch_worker_seconds, 3),
+                parent_processor_seconds=round(self.parent_processor, 3),
+                branch_processor_seconds=round(self.branch_processor, 3),
                 phases={k: round(v, 3) for k, v in self.phases.items()},
+                phase_cpu=phase_cpu,
                 verification=dict(self.stats),
             )
             self.desk.add('end', **facts)
@@ -221,6 +334,9 @@ class Coordinator:
             for w in self.running.values():
                 w.kill('coordinator-stopped')
                 w.process.wait()
+            for bw in self.branch_running.values():
+                bw.kill('coordinator-stopped')
+                bw.process.wait()
             for s, old in before.items():
                 signal.signal(s, old)
             self.desk.close()
@@ -245,11 +361,13 @@ class Coordinator:
         self.peak['memory_left'] = min(self.peak['memory_left'], free)
         if free <= self.limits.reserve:
             self.degraded_count += 1
+            self.degradation_reasons.add('memory')
             return 1
         by_mem = max(1, (free - self.limits.reserve) // max(1, self.limits.worker))
         chosen = min(cap, by_mem)
         if chosen < cap:
             self.degraded_count += 1
+            self.degradation_reasons.add('memory')
         return chosen
 
     def _run_helpers(self, prefix, tasks):
@@ -285,6 +403,7 @@ class Coordinator:
                     else:
                         _, proc_s = ended
                         self.processor += proc_s
+                        self.helper_processor += proc_s
                         self.peak['one'] = max(self.peak['one'], h.peak)
                         self.peak['threads'] = max(self.peak['threads'], h.threads)
                 if still:
@@ -507,20 +626,200 @@ class Coordinator:
             return [p for p in played if not self.part.proved(p, self.kind, describe=self.evidence.describe_path)]
         return [p for p, state in self.found.items() if state is None or self.retry and state == 'failed']
 
-    def _recover(self):
+    def _check_sub_claims(self, attempt):
+        """Ensure no parent or branch sub-worker of an earlier call is still running."""
+        claims = [attempt.task['claim']] if 'claim' in attempt.task else []
+        for pattern in ('parent/run-*/task.json', 'branches/*/run-*/task.json'):
+            for tp in sorted(attempt.folder.glob(pattern)):
+                try:
+                    sub = ledger.load(tp)
+                except (OSError, ValueError):
+                    continue
+                if isinstance(sub, dict) and 'claim' in sub:
+                    claims.append(sub['claim'])
+        for cpath in claims:
+            lock_h = guard.lock(cpath)
+            require(lock_h is not None, f'a worker of an earlier call still runs: {attempt.folder.name}')
+            lock_h.close()
+
+    @staticmethod
+    def _run_dirs(folder):
+        if not folder.is_dir():
+            return []
+        found = []
+        for p in folder.glob('run-*'):
+            tail = p.name.rpartition('-')[2]
+            if p.is_dir() and tail.isdigit():
+                found.append((int(tail), p))
+        found.sort()
+        return [p for _, p in found]
+
+    def _recover_branch_game(self, attempt, known):
+        """Verify and recover an unfinished branch-parallel attempt without repeating completed work."""
+        name, position = attempt.folder.name, attempt.task['position']
+        key = self.part.keys[position-1]
+        if self.kind == GAME:
+            state = _BranchGame(attempt, position, key, GAME, budget_charged=False)
+            parent_runs = self._run_dirs(attempt.folder/'parent')
+            completed_parent = next((p for p in reversed(parent_runs) if (p/'parent.done.json').is_file()), None)
+            if completed_parent is not None:
+                try:
+                    done, _ = branching.verify_collect_parent(self.part, position, completed_parent)
+                    state.parent_run_dir = completed_parent
+                    state.parent_done = done
+                    if done['status'] == 'ok':
+                        for probe_idx in range(done['branched_count']):
+                            ready_path = completed_parent/'probes'/f'probe-{probe_idx:03d}.ready.json'
+                            pm = branching.verify_probe_ready(self.part, position, ready_path, completed_parent)
+                            require(pm['desc'] == done['probes'][probe_idx]['desc']
+                                    and pm['start_sha256'] == done['probes'][probe_idx]['start_sha256'],
+                                    f'recovered probe {probe_idx} differs from parent manifest')
+                            state.probes[probe_idx] = pm
+                except Exception as e:
+                    self.desk.add('refused', kind=self.kind, position=position, attempt=name, reason=str(e)[:512])
+                    raise
+                self.parent_jobs_reused += 1
+                if done['status'] == 'ok':
+                    for probe_idx, pm in sorted(state.probes.items()):
+                        for choice_idx in range(len(pm['choices'])):
+                            b_base = attempt.folder/'branches'/f'p{probe_idx:03d}-c{choice_idx:03d}'
+                            done_run = next((p for p in reversed(self._run_dirs(b_base))
+                                             if (p/'result.json').is_file()), None)
+                            if done_run is not None:
+                                try:
+                                    meta, _ = branching.verify_collect_branch(self.part, position, pm, done_run)
+                                except Exception as e:
+                                    self.desk.add('branch_refused', kind=branching.GAME_BRANCH, position=position,
+                                                  attempt=name, probe_idx=probe_idx, choice_idx=choice_idx,
+                                                  branch_run=done_run.name, reason=str(e)[:512])
+                                    self.desk.add('refused', kind=self.kind, position=position, attempt=name,
+                                                  reason=str(e)[:512])
+                                    raise
+                                state.branches_done[(probe_idx, choice_idx)] = meta
+                                self.branch_jobs_reused += 1
+                            else:
+                                state.pending_branches.append((probe_idx, choice_idx))
+                    state.pending_branches.sort()
+            else:
+                if name not in known:
+                    self.desk.add('lost', why='coordinator-gone', kind=self.kind, position=position, attempt=name)
+                # Inspect any already-completed branches so corrupted files fail closed and valid ones can be reused.
+                b_root = attempt.folder/'branches'
+                if b_root.is_dir():
+                    for slot in sorted(b_root.glob('p*-c*')):
+                        done_run = next((p for p in reversed(self._run_dirs(slot))
+                                         if (p/'result.json').is_file()), None)
+                        if done_run is None:
+                            continue
+                        try:
+                            res_path = branching.ordinary_file(done_run, done_run/'result.json')
+                            res = ledger.load(res_path)
+                            meta = res['branch']
+                            p_idx, c_idx = meta['probe_idx'], meta['choice_idx']
+                            require(res.get('kind') == branching.GAME_BRANCH
+                                    and slot.name == f'p{p_idx:03d}-c{c_idx:03d}'
+                                    and meta.get('binding') == self.part.binding()
+                                    and meta.get('job') == key and meta.get('position') == position,
+                                    f'malformed recovered branch in {slot.name}')
+                            b_path = branching.ordinary_file(done_run, done_run/meta['file'])
+                            require(ledger.describe(b_path) == meta['desc'], 'recovered branch changed')
+                            self.part.source.archive.read(b_path)
+                        except Exception as e:
+                            self.desk.add('branch_refused', kind=branching.GAME_BRANCH, position=position,
+                                          attempt=name, branch_run=done_run.name, reason=str(e)[:512])
+                            self.desk.add('refused', kind=self.kind, position=position, attempt=name,
+                                          reason=str(e)[:512])
+                            raise
+                        state.recoverable_branches[(p_idx, c_idx)] = done_run
+        else:
+            # FORKS replay recovery: reuse only if the recorded source files in home are byte-identical.
+            plan = branching.plan_replay_branches(self.part, position)
+            if (plan is None
+                    or attempt.task.get('source_files') != plan['source_files']
+                    or attempt.task.get('schedule_desc') != plan['schedule_desc']):
+                self.desk.add('superseded', kind=self.kind, position=position, attempt=name, files={})
+                return None
+            source_files, schedule_desc, probe_plan = plan['source_files'], plan['schedule_desc'], plan['probes']
+            if attempt.task.get('probe_plan') != probe_plan:
+                self.desk.add('refused', kind=self.kind, position=position, attempt=name,
+                              reason='replay attempt probe plan differs from recorded evidence')
+                raise ValueError('replay attempt probe plan differs from recorded evidence')
+            state = _BranchGame(attempt, position, key, FORKS, budget_charged=False,
+                                probe_plan=probe_plan, source_files=source_files, schedule_desc=schedule_desc)
+            parent_runs = self._run_dirs(attempt.folder/'parent')
+            completed_parent = next((p for p in reversed(parent_runs) if (p/'parent.done.json').is_file()), None)
+            if completed_parent is not None:
+                try:
+                    done, _ = branching.verify_replay_parent(
+                        self.part, position, completed_parent, source_files, schedule_desc, len(probe_plan))
+                except Exception as e:
+                    self.desk.add('refused', kind=self.kind, position=position, attempt=name, reason=str(e)[:512])
+                    raise
+                state.parent_run_dir = completed_parent
+                state.parent_done = done
+                self.parent_jobs_reused += 1
+            remaining = []
+            for p_idx, c_idx in state.pending_branches:
+                b_base = attempt.folder/'branches'/f'p{p_idx:03d}-c{c_idx:03d}'
+                done_run = next((p for p in reversed(self._run_dirs(b_base))
+                                 if (p/'result.json').is_file()), None)
+                if done_run is not None:
+                    try:
+                        meta, _ = branching.verify_replay_branch(
+                            self.part, position, state.probes[p_idx], done_run, source_files, schedule_desc)
+                    except Exception as e:
+                        self.desk.add('branch_refused', kind=branching.FORKS_BRANCH, position=position,
+                                      attempt=name, probe_idx=p_idx, choice_idx=c_idx,
+                                      branch_run=done_run.name, reason=str(e)[:512])
+                        self.desk.add('refused', kind=self.kind, position=position, attempt=name,
+                                      reason=str(e)[:512])
+                        raise
+                    state.branches_done[(p_idx, c_idx)] = meta
+                    self.branch_jobs_reused += 1
+                else:
+                    remaining.append((p_idx, c_idx))
+            state.pending_branches = remaining
+
+        # If parent + all branches were already finished before an earlier crash, assemble immediately!
+        if state.parent_done is not None and not state.pending_branches:
+            self._assemble_one(state)
+            return None
+        return state
+
+    def _recover(self, todo=()):
         """Complete attempts of earlier calls are used as they are, whatever became of their coordinator."""
         rows = ledger.events(self.desk.folder)[0]
         closed = {r['attempt'] for r in rows if r['event'] in ('published', 'refused', 'superseded')}
         known = {r['attempt'] for r in rows if r['event'] == 'lost'}
+        todo_set = set(todo)
+        unfinished_branch = {}
         for a in self.desk.attempts(skip_closed=closed):
             name, position = a.folder.name, a.task['position']
             facts = dict(kind=a.task['kind'], position=position, attempt=name)
             if a.result is None:
-                claim = guard.lock(a.task['claim'])
-                require(claim is not None, f'a worker of an earlier call still runs: {name}')
-                claim.close()
-                if name not in known:
-                    self.desk.add('lost', why='coordinator-gone', **facts)
+                self._check_sub_claims(a)
+                if name in closed:
+                    continue
+                if a.task.get('branch_parallel'):
+                    if a.task['kind'] == self.kind:
+                        settled = (self.part.proved(position, self.kind, describe=self.evidence.describe_path)
+                                   if self.kind != GAME else
+                                   self.part.state(position) == 'played' and position not in self.repair)
+                        if settled:
+                            self.desk.add('superseded', files={}, **facts)
+                        elif (self.branch_parallel and position in todo_set
+                              and a.task.get('binding') == self.part.binding()
+                              and a.task.get('job') == self.part.keys[position-1]):
+                            if position in unfinished_branch:
+                                prev = unfinished_branch[position]
+                                self.desk.add('superseded', kind=prev.task['kind'], position=position,
+                                              attempt=prev.folder.name, files={})
+                            unfinished_branch[position] = a
+                        elif not self.branch_parallel and name not in known:
+                            self.desk.add('lost', why='coordinator-gone', **facts)
+                else:
+                    if name not in known:
+                        self.desk.add('lost', why='coordinator-gone', **facts)
             elif name in closed:
                 continue
             elif a.installed(self.part.home) and self._ours(a):
@@ -533,6 +832,14 @@ class Coordinator:
                 self.desk.add('superseded', files=a.files, **facts)
             else:
                 self._stage(a, recovered=True)
+
+        for position, a in sorted(unfinished_branch.items()):
+            if position in self.staged:
+                self.desk.add('superseded', kind=a.task['kind'], position=position, attempt=a.folder.name, files={})
+                continue
+            state = self._recover_branch_game(a, known)
+            if state is not None:
+                self.active_games[position] = state
 
     # --- results ---
 
@@ -571,6 +878,103 @@ class Coordinator:
         bad = attempt.changed()
         require(not bad, f'staged files changed: {", ".join(bad)}')
 
+    def _register_probe(self, state, probe_idx, ready_path, run_dir):
+        """Verify a newly emitted probe checkpoint and enqueue its uncompleted branches."""
+        try:
+            pm = branching.verify_probe_ready(self.part, state.position, ready_path, run_dir)
+        except Exception as e:
+            self.desk.add('refused', kind=self.kind, position=state.position,
+                          attempt=state.attempt.folder.name, reason=str(e)[:512])
+            raise
+        state.probes[probe_idx] = pm
+        self.desk.add('probe_ready', kind=self.kind, position=state.position, attempt=state.attempt.folder.name,
+                      probe_idx=probe_idx, tick=pm['tick'], start=pm['start_sha256'], choices=pm['choices'])
+        for choice_idx in range(len(pm['choices'])):
+            bkey = (probe_idx, choice_idx)
+            if bkey in state.branches_done:
+                continue
+            if bkey in state.recoverable_branches:
+                done_run = state.recoverable_branches.pop(bkey)
+                try:
+                    meta, _ = branching.verify_collect_branch(self.part, state.position, pm, done_run)
+                except Exception as e:
+                    self.desk.add('branch_refused', kind=branching.GAME_BRANCH, position=state.position,
+                                  attempt=state.attempt.folder.name, probe_idx=probe_idx, choice_idx=choice_idx,
+                                  branch_run=done_run.name, reason=str(e)[:512])
+                    self.desk.add('refused', kind=self.kind, position=state.position,
+                                  attempt=state.attempt.folder.name, reason=str(e)[:512])
+                    raise
+                state.branches_done[bkey] = meta
+                self.branch_jobs_reused += 1
+                continue
+            if bkey not in state.pending_branches and (state.position, probe_idx, choice_idx) not in self.branch_running:
+                state.pending_branches.append(bkey)
+        state.pending_branches.sort()
+
+    def _scan_probes(self):
+        """Discover newly emitted immutable probe checkpoints from running collect parents."""
+        for position, state in sorted(self.active_games.items()):
+            if state.kind != GAME or state.parent_run_dir is None or state.cancelled:
+                continue
+            probes_dir = state.parent_run_dir/'probes'
+            if not probes_dir.is_dir():
+                continue
+            for ready_path in sorted(probes_dir.glob('probe-*.ready.json')):
+                stem = ready_path.name.removeprefix('probe-').removesuffix('.ready.json')
+                if not stem.isdigit():
+                    continue
+                probe_idx = int(stem)
+                if probe_idx in state.probes:
+                    continue
+                self._register_probe(state, probe_idx, ready_path, state.parent_run_dir)
+
+    def _assemble_one(self, state):
+        """Verify all parent/branch artifacts for one game, write staged files, and stage normally."""
+        t0 = time.monotonic()
+        position, name = state.position, state.attempt.folder.name
+        try:
+            if state.kind == GAME:
+                branching.assemble_collect_attempt(
+                    self.part, position, state.attempt.folder, state.parent_run_dir,
+                    state.probes, state.branches_done, total_seconds=state.work_seconds)
+            else:
+                branching.assemble_replay_attempt(
+                    self.part, position, state.attempt.folder, state.parent_run_dir,
+                    state.probe_plan, state.branches_done, state.source_files, state.schedule_desc,
+                    total_seconds=state.work_seconds)
+        except Exception as e:
+            self.phases['assemble'] += time.monotonic()-t0
+            self.desk.add('refused', kind=self.kind, position=position, attempt=name, reason=str(e)[:512])
+            raise
+        self.phases['assemble'] += time.monotonic()-t0
+        self._stage(ledger.Attempt(state.attempt.folder), branch_parallel=True)
+
+    def _assemble_ready(self):
+        """Assemble any branch-parallel game whose parent pass and all branches have verified."""
+        for position in sorted(list(self.active_games)):
+            state = self.active_games[position]
+            if state.parent_done is None:
+                continue
+            active_for_pos = any(k[0] == position for k in self.branch_running)
+            if state.cancelled:
+                if active_for_pos:
+                    continue
+                self._assemble_one(state)
+                del self.active_games[position]
+                continue
+            if active_for_pos or state.pending_branches:
+                continue
+            if state.kind == GAME:
+                expected = sum(len(pm['choices']) for pm in state.probes.values())
+                if len(state.probes) != state.parent_done['branched_count'] or len(state.branches_done) != expected:
+                    continue
+            else:
+                expected = sum(len(p['choices']) for p in state.probe_plan)
+                if len(state.branches_done) != expected:
+                    continue
+            self._assemble_one(state)
+            del self.active_games[position]
+
     def _reap(self):
         for position, w in sorted(self.running.items()):
             ended = w.ended()
@@ -579,20 +983,138 @@ class Coordinator:
             del self.running[position]
             code, processor = ended
             self.processor += processor
+            self.parent_processor += processor
             self.peak['one'] = max(self.peak['one'], w.peak)
+            self.peak['threads'] = max(self.peak['threads'], w.threads)
             facts = dict(exit=code, peak=w.peak, threads=w.threads, processor_seconds=round(processor, 3))
-            attempt = ledger.Attempt(w.attempt.folder)
-            if attempt.result is not None:          # written last, so it is whole however the process ended
-                self._stage(attempt, **facts)
+            if w.worker_kind is None:
+                attempt = ledger.Attempt(w.attempt.folder)
+                if attempt.result is not None:          # written last, so it is whole however the process ended
+                    secs = attempt.result.get('seconds')
+                    if isinstance(secs, (int, float)):
+                        self.parent_worker_seconds += secs
+                    self._stage(attempt, **facts)
+                    continue
+                error = attempt.folder/'error.json'
+                why = w.why or 'worker-error' if error.is_file() or w.why else 'worker-died'
+                facts.update(ledger.load(error) if error.is_file() else {})
+                row = dict(kind=self.kind, position=position, attempt=attempt.folder.name, why=why, **facts)
+                self.desk.add('lost', **row)
+                self.lost.append(row)
+                self.halt = self.halt or why
+                self.say(dict(stage='lost', **row))
                 continue
-            error = attempt.folder/'error.json'
+
+            # Branch-parallel parent worker (GAME_PARENT or FORKS_PARENT).
+            state = self.active_games[position]
+            res_path = w.run_dir/'result.json'
+            if res_path.is_file():
+                try:
+                    res = ledger.load(branching.ordinary_file(w.run_dir, res_path))
+                    secs = res.get('seconds', 0.)
+                    if isinstance(secs, (int, float)):
+                        self.parent_worker_seconds += secs
+                        state.work_seconds += secs
+                    if w.worker_kind == branching.GAME_PARENT:
+                        done, _ = branching.verify_collect_parent(self.part, position, w.run_dir)
+                        if done['status'] == 'ok':
+                            for probe_idx in range(done['branched_count']):
+                                if probe_idx not in state.probes:
+                                    ready_path = w.run_dir/'probes'/f'probe-{probe_idx:03d}.ready.json'
+                                    self._register_probe(state, probe_idx, ready_path, w.run_dir)
+                                pm = state.probes[probe_idx]
+                                require(pm['desc'] == done['probes'][probe_idx]['desc']
+                                        and pm['start_sha256'] == done['probes'][probe_idx]['start_sha256'],
+                                        f'probe {probe_idx} differs from parent completion manifest')
+                            state.parent_done = done
+                        else:
+                            state.parent_done = done
+                            state.cancelled = True
+                            state.pending_branches.clear()
+                            for bkey, bw in list(self.branch_running.items()):
+                                if bkey[0] == position:
+                                    bw.kill('parent-failed')
+                    else:
+                        done, _ = branching.verify_replay_parent(
+                            self.part, position, w.run_dir, state.source_files, state.schedule_desc,
+                            len(state.probe_plan))
+                        state.parent_done = done
+                except Exception as e:
+                    self.desk.add('refused', kind=self.kind, position=position,
+                                  attempt=w.attempt.folder.name, reason=str(e)[:512])
+                    raise
+                self.desk.add('parent_staged', kind=w.worker_kind, position=position,
+                              attempt=w.attempt.folder.name, parent_run=w.run_dir.name,
+                              status=state.parent_done['status'],
+                              branched_count=state.parent_done.get('branched_count', 0), **facts)
+                continue
+
+            error = w.run_dir/'error.json'
             why = w.why or 'worker-error' if error.is_file() or w.why else 'worker-died'
             facts.update(ledger.load(error) if error.is_file() else {})
-            row = dict(kind=self.kind, position=position, attempt=attempt.folder.name, why=why, **facts)
-            self.desk.add('lost', **row)
+            row = dict(kind=w.worker_kind, position=position, attempt=w.attempt.folder.name,
+                       parent_run=w.run_dir.name, why=why, **facts)
+            self.desk.add('parent_lost', **row)
             self.lost.append(row)
             self.halt = self.halt or why
             self.say(dict(stage='lost', **row))
+
+        for bkey, bw in sorted(self.branch_running.items()):
+            ended = bw.ended()
+            if ended is None:
+                continue
+            del self.branch_running[bkey]
+            position, probe_idx, choice_idx = bkey
+            code, processor = ended
+            self.processor += processor
+            self.branch_processor += processor
+            self.peak['one'] = max(self.peak['one'], bw.peak)
+            self.peak['threads'] = max(self.peak['threads'], bw.threads)
+            facts = dict(exit=code, peak=bw.peak, threads=bw.threads, processor_seconds=round(processor, 3))
+            state = self.active_games.get(position)
+            if state is None or state.cancelled:
+                continue
+            res_path = bw.run_dir/'result.json'
+            if res_path.is_file():
+                try:
+                    if bw.worker_kind == branching.GAME_BRANCH:
+                        meta, _ = branching.verify_collect_branch(
+                            self.part, position, state.probes[probe_idx], bw.run_dir)
+                    else:
+                        meta, _ = branching.verify_replay_branch(
+                            self.part, position, state.probes[probe_idx], bw.run_dir,
+                            state.source_files, state.schedule_desc)
+                except Exception as e:
+                    self.desk.add('branch_refused', kind=bw.worker_kind, position=position,
+                                  attempt=bw.attempt.folder.name, probe_idx=probe_idx, choice_idx=choice_idx,
+                                  action=bw.action, branch_run=bw.run_dir.name, reason=str(e)[:512])
+                    self.desk.add('refused', kind=self.kind, position=position,
+                                  attempt=bw.attempt.folder.name, reason=str(e)[:512])
+                    raise
+                secs = meta.get('seconds', 0.)
+                if isinstance(secs, (int, float)):
+                    self.branch_worker_seconds += secs
+                    state.work_seconds += secs
+                state.branches_done[(probe_idx, choice_idx)] = meta
+                self.branch_jobs_completed += 1
+                self.desk.add('branch_staged', kind=bw.worker_kind, position=position,
+                              attempt=bw.attempt.folder.name, probe_idx=probe_idx, choice_idx=choice_idx,
+                              action=bw.action, branch_run=bw.run_dir.name, seconds=secs, **facts)
+                self.say(dict(stage='branch_staged', kind=bw.worker_kind, position=position,
+                              probe_idx=probe_idx, choice_idx=choice_idx, action=bw.action))
+                continue
+
+            error = bw.run_dir/'error.json'
+            why = bw.why or 'worker-error' if error.is_file() or bw.why else 'worker-died'
+            facts.update(ledger.load(error) if error.is_file() else {})
+            row = dict(kind=bw.worker_kind, position=position, attempt=bw.attempt.folder.name,
+                       probe_idx=probe_idx, choice_idx=choice_idx, action=bw.action,
+                       branch_run=bw.run_dir.name, why=why, **facts)
+            self.desk.add('branch_lost', **row)
+            self.branch_lost.append(row)
+            self.lost.append(row)
+            self.halt = self.halt or why
+            self.say(dict(stage='branch_lost', **row))
 
     def _publish(self, todo):
         """Rules 2 and 4, for as many games as are ready in the frozen order."""
@@ -605,6 +1127,9 @@ class Coordinator:
                 self.boundary = True
                 break
             self._install(position)
+            if any(p not in self.settled for p in todo) and self._finished({}):
+                self.boundary = True
+                break
 
     def _install(self, position):
         """All files or none that counts: everything is compared before the first link and before the last one."""
@@ -716,18 +1241,91 @@ class Coordinator:
 
     # --- new work ---
 
+    def _active_workers(self):
+        return list(self.running.values()) + list(getattr(self, 'branch_running', {}).values())
+
+    def _active_count(self):
+        return len(self.running) + len(getattr(self, 'branch_running', {}))
+
+    def _record_peaks(self):
+        total = self._active_count()
+        self.peak['workers'] = max(self.peak['workers'], total)
+        if 'parent_workers' in self.peak:
+            self.peak['parent_workers'] = max(self.peak['parent_workers'], len(self.running))
+        if 'branch_workers' in self.peak:
+            self.peak['branch_workers'] = max(self.peak['branch_workers'], len(getattr(self, 'branch_running', {})))
+
+    def _use_branch_parallel_for(self, position):
+        if not self.branch_parallel:
+            return False
+        if self.kind == GAME:
+            return branching.has_q_branches(self.part, position)
+        return self.kind == FORKS
+
+    def _next_ready_branch(self):
+        for position in sorted(self.active_games):
+            state = self.active_games[position]
+            if state.cancelled:
+                continue
+            for idx, (p_idx, c_idx) in enumerate(state.pending_branches):
+                if (position, p_idx, c_idx) not in self.branch_running and (p_idx, c_idx) not in state.branches_done:
+                    return state, idx, p_idx, c_idx
+        return None
+
+    def _next_resumed_parent(self):
+        for position in sorted(self.active_games):
+            state = self.active_games[position]
+            if not state.cancelled and state.parent_done is None and position not in self.running:
+                return state
+        return None
+
     def _dispatch(self, todo):
         """Rules 1 and 3 and the limits of the machine, before every single start."""
         while True:
-            open_ = [p for p in todo if p not in self.settled]
-            free = [p for p in open_ if p not in self.staged and p not in self.running]
             if self.signals and not self.halt:
                 self.halt = 'signal'
             if self.signals > 1:
-                for w in self.running.values():
+                for w in self._active_workers():
                     w.kill('signal')
-            if (self.halt or self.boundary or not free or len(self.running) >= self.limits.workers
-                    or open_.index(free[0]) > self.limits.ahead):
+            if self.halt or self.boundary or self._active_count() >= self.limits.workers:
+                return
+
+            # Priority 1: ready branches of already-started parents (earliest unsettled position first).
+            ready = self._next_ready_branch()
+            if ready is not None:
+                state, idx, p_idx, c_idx = ready
+                if not self._room():
+                    return
+                if not state.budget_charged:
+                    if self.budget():
+                        return
+                    state.budget_charged = True
+                self._alone()
+                self.part.claim()
+                self._unmoved()
+                state.pending_branches.pop(idx)
+                self._start_branch(state, p_idx, c_idx)
+                continue
+
+            # Priority 2: resumed unfinished branch-parallel game whose parent pass needs to run.
+            resumed = self._next_resumed_parent()
+            if resumed is not None:
+                if not self._room():
+                    return
+                if not resumed.budget_charged:
+                    if self.budget():
+                        return
+                    resumed.budget_charged = True
+                self._alone()
+                self.part.claim()
+                self._unmoved()
+                self._start_parent(resumed)
+                continue
+
+            # Priority 3: start the next new parent game in frozen order.
+            open_ = [p for p in todo if p not in self.settled]
+            free = [p for p in open_ if p not in self.staged and p not in self.running and p not in self.active_games]
+            if not free or open_.index(free[0]) > self.limits.ahead:
                 return
             if self.budget.why is None and not self._room():
                 return
@@ -736,7 +1334,35 @@ class Coordinator:
             self._alone()
             self.part.claim()
             self._unmoved()
-            self._start(free[0])
+            pos = free[0]
+            if self._use_branch_parallel_for(pos):
+                if self.kind == FORKS:
+                    plan = branching.plan_replay_branches(self.part, pos)
+                    if plan is None:
+                        self._start(pos)
+                        continue
+                    job = self.part.keys[pos-1]
+                    attempt = self.desk.new(
+                        self.kind, pos, job, self.task, branch_parallel=True,
+                        source_files=plan['source_files'], schedule_desc=plan['schedule_desc'],
+                        probe_plan=plan['probes'])
+                    self.desk.add('started', kind=self.kind, position=pos, attempt=attempt.folder.name,
+                                  job=job, branch_parallel=True, probes=len(plan['probes']))
+                    state = _BranchGame(attempt, pos, job, FORKS, budget_charged=True,
+                                        probe_plan=plan['probes'], source_files=plan['source_files'],
+                                        schedule_desc=plan['schedule_desc'])
+                    self.active_games[pos] = state
+                    self._start_parent(state)
+                else:
+                    job = self.part.keys[pos-1]
+                    attempt = self.desk.new(self.kind, pos, job, self.task, branch_parallel=True)
+                    self.desk.add('started', kind=self.kind, position=pos, attempt=attempt.folder.name,
+                                  job=job, branch_parallel=True)
+                    state = _BranchGame(attempt, pos, job, GAME, budget_charged=True)
+                    self.active_games[pos] = state
+                    self._start_parent(state)
+            else:
+                self._start(pos)
 
     def _room(self):
         """Enough disk, and enough memory for one more worker beside what the running ones may still take."""
@@ -745,18 +1371,27 @@ class Coordinator:
             self.peak['disk_left'] = min(self.peak['disk_left'], avail)
         if avail < self.limits.disk:
             self.halt = 'low-disk'
+            reasons = getattr(self, 'degradation_reasons', None)
+            if reasons is not None:
+                reasons.add('low-disk')
             return False
-        for w in self.running.values():
+        active = self._active_workers()
+        for w in active:
             w.watch()
-        owed = sum(max(0, self.limits.worker-w.now) for w in self.running.values())
+        owed = sum(max(0, self.limits.worker-w.now) for w in active)
         free = guard.memory()
         self.peak['memory_left'] = min(self.peak['memory_left'], free)
         if free >= self.limits.reserve+self.limits.worker+owed:
             return True
-        if not self.running:
+        reasons = getattr(self, 'degradation_reasons', None)
+        if not active:
             self.halt = 'low-memory'
+            if reasons is not None:
+                reasons.add('low-memory')
         elif hasattr(self, 'degraded_count'):
             self.degraded_count += 1
+            if reasons is not None:
+                reasons.add('memory')
         return False
 
     def _start(self, position):
@@ -771,28 +1406,107 @@ class Coordinator:
         if self.first_start is None:
             self.first_start = time.monotonic()
         self.running[position] = Worker(attempt, process)
-        self.peak['workers'] = max(self.peak['workers'], len(self.running))
+        self._record_peaks()
         self.say(dict(stage='started', kind=self.kind, position=position, attempt=attempt.folder.name, pid=process.pid))
 
+    def _start_parent(self, state):
+        position, job = state.position, state.job
+        parent_kind = branching.GAME_PARENT if state.kind == GAME else branching.FORKS_PARENT
+        extra = {}
+        if state.kind == FORKS:
+            extra.update(source_files=state.source_files, schedule_desc=state.schedule_desc,
+                         probe_count=len(state.probe_plan))
+        run_dir = self.desk.new_parent_run(state.attempt.folder, parent_kind, position, job, self.task, **extra)
+        state.parent_run_dir = run_dir
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(run_dir/'tmp'),
+                   **dict.fromkeys(guard.THREADS, '1'))
+        with open(run_dir/'worker.log', 'ab') as log:
+            process = subprocess.Popen([*self.launch, str(run_dir/'task.json')], stdin=subprocess.DEVNULL,
+                                       stdout=log, stderr=log, env=env, start_new_session=True)
+        if self.first_start is None:
+            self.first_start = time.monotonic()
+        self.running[position] = Worker(state.attempt, process, worker_kind=parent_kind, run_dir=run_dir)
+        self._record_peaks()
+        self.desk.add('parent_started', kind=parent_kind, position=position, attempt=state.attempt.folder.name,
+                      parent_run=run_dir.name, job=job, pid=process.pid)
+        self.say(dict(stage='started', kind=parent_kind, position=position, attempt=state.attempt.folder.name,
+                      parent_run=run_dir.name, pid=process.pid))
+
+    def _start_branch(self, state, probe_idx, choice_idx):
+        position, job = state.position, state.job
+        pm = state.probes[probe_idx]
+        action = pm['choices'][choice_idx]
+        if state.kind == GAME:
+            branch_kind = branching.GAME_BRANCH
+            extra = dict(
+                action=action,
+                probe_root=pm['probe_root'],
+                probe_file=pm['path'],
+                probe_desc=pm['desc'],
+                start_sha256=pm['start_sha256'],
+                tick=pm['tick'],
+                tape_frames=pm['tape_frames'],
+                preview_digest=pm['preview_digest'],
+            )
+        else:
+            branch_kind = branching.FORKS_BRANCH
+            extra = dict(
+                action=action,
+                start_sha256=pm['start_sha256'],
+                tick=pm['tick'],
+                tape_frames=pm['tape_frames'],
+                source_files=state.source_files,
+                schedule_desc=state.schedule_desc,
+            )
+        run_dir = self.desk.new_branch_run(
+            state.attempt.folder, branch_kind, position, job, probe_idx, choice_idx, self.task, **extra)
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(run_dir/'tmp'),
+                   **dict.fromkeys(guard.THREADS, '1'))
+        with open(run_dir/'worker.log', 'ab') as log:
+            process = subprocess.Popen([*self.launch, str(run_dir/'task.json')], stdin=subprocess.DEVNULL,
+                                       stdout=log, stderr=log, env=env, start_new_session=True)
+        if self.first_start is None:
+            self.first_start = time.monotonic()
+        self.branch_running[(position, probe_idx, choice_idx)] = BranchWorker(
+            state.attempt, position, probe_idx, choice_idx, action, run_dir, process, branch_kind)
+        self.branch_jobs_started += 1
+        self._record_peaks()
+        self.desk.add('branch_started', kind=branch_kind, position=position, attempt=state.attempt.folder.name,
+                      probe_idx=probe_idx, choice_idx=choice_idx, action=action, branch_run=run_dir.name,
+                      job=job, pid=process.pid)
+        self.say(dict(stage='branch_started', kind=branch_kind, position=position, attempt=state.attempt.folder.name,
+                      probe_idx=probe_idx, choice_idx=choice_idx, action=action, pid=process.pid))
+
     def _measure(self):
-        for w in self.running.values():
+        active = self._active_workers()
+        for w in active:
             w.watch()
             if time.monotonic()-w.begun > 60*self.limits.job_minutes:
                 w.kill('timeout')
         mine, free = guard.usage(os.getpid())[1], guard.memory()
-        together = sum(w.now for w in self.running.values())
+        together = sum(w.now for w in active)
         self.peak.update(together=max(self.peak['together'], together),
-                         one=max([self.peak['one'], *(w.peak for w in self.running.values())]),
-                         threads=max([self.peak['threads'], *(w.threads for w in self.running.values())]),
+                         one=max([self.peak['one'], *(w.peak for w in active)]),
+                         threads=max([self.peak['threads'], *(w.threads for w in active)]),
                          coordinator=max(self.peak['coordinator'], mine),
                          memory_left=min(self.peak['memory_left'], free))
         if 'total_rss' in self.peak:
             self.peak['total_rss'] = max(self.peak['total_rss'], mine + together)
         if 'disk_left' in self.peak:
             self.peak['disk_left'] = min(self.peak['disk_left'], _disk_free(self.part.home))
-        if free < self.limits.reserve/2 and len(self.running) > 1:
-            # Give up the game that is needed last, before the system picks a process of its own choice.
-            self.running[max(self.running)].kill('low-memory')
+        if free < self.limits.reserve/2 and len(active) > 1:
+            # Give up the worker needed last (highest position; branches before their parent),
+            # before the OS picks a process of its own choice.
+            candidates = [((pos, 0, -1, -1), w) for pos, w in self.running.items()]
+            candidates.extend(((pos, 1, p_idx, c_idx), bw)
+                              for (pos, p_idx, c_idx), bw in getattr(self, 'branch_running', {}).items())
+            _, victim = max(candidates, key=lambda pair: pair[0])
+            victim.kill('low-memory')
+            if hasattr(self, 'degraded_count'):
+                self.degraded_count += 1
+            reasons = getattr(self, 'degradation_reasons', None)
+            if reasons is not None:
+                reasons.add('low-memory-evict')
 
     # --- the end ---
 
@@ -805,6 +1519,9 @@ class Coordinator:
                 self.outside.append(dict(position=position, attempt=attempt.folder.name,
                                          **{k: row[k] for k in ('state', 'status', 'ending') if k in row}))
                 self.desk.add('outside', kind=self.kind, files=attempt.files, **self.outside[-1])
+            for position, state in sorted(self.active_games.items()):
+                self.desk.add('superseded', kind=state.kind, position=position,
+                              attempt=state.attempt.folder.name, why='cell-decided', files={})
 
     def _close_partition(self, split):
         """Close one completed partition with single-read shard building and strict coordinator publishing."""
