@@ -21,10 +21,10 @@ Security boundary:
 - Before writing a single byte to attempts/ or the study directory, the authoritative coordinator
   re-verifies its live registration/claim/existing-file integrity, validates the archive strictly against
   its own authoritative shard record, checks exact file sets and identities via Part.check_game, and
-  MANDATORILY executes independent authoritative proof.prove(...) on every played game (with branches=True
-  whenever require_fork_replay is set OR the recording carries any Q forks, interventions, payments, or
-  Q evidence, plus exact summary/evidence key, economy, and diagnostics verification).
-- Mandatory authoritative replay always runs in isolated local processes, one per game, also with
+  MANDATORILY executes independent authoritative proof.prove(...) on every played game. Whenever required
+  or carrying Q evidence, all forks are replayed too (inline or individually with --branch-parallel).
+  Both paths verify exact summary/evidence keys, economy and diagnostics.
+- Mandatory authoritative replay always runs in isolated local processes, one per game or parent/fork, also with
   --workers 1. They follow the coordinator's rules for games: slots, processor, memory, disk, deadline and
   signals. A machine without room for one replay starts none. The import then pauses: nothing is staged or
   published, the shard keeps its lease, and the same command goes on later. Only whole reports of replays
@@ -42,7 +42,9 @@ from collections import Counter
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from hashlib import file_digest, sha256
+from math import isfinite
 import gzip
+import hmac
 import json
 import os
 from pathlib import Path
@@ -56,7 +58,7 @@ from tempfile import mkdtemp
 import time
 import zlib
 
-from . import coordinator, guard, ledger, source, space, worker
+from . import branching, cache, coordinator, guard, ledger, local, safeio, shard_branch, source, space, worker
 from .evidence import CHECK
 from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 
@@ -112,7 +114,7 @@ def _plain(path, kind):
 
 def _outside(path, *forbidden):
     target = Path(path).absolute()
-    parent = target.parent.resolve() if target.parent.exists() else Path(os.path.abspath(target.parent))
+    parent = target.parent.resolve()
     for root in forbidden:
         if root is None:
             continue
@@ -156,11 +158,44 @@ class _Hashing:
         return block
 
 
-def _pack_tar(tar_path, files_map):
+class _ReservedTar:
+    """Ask the filesystem again before each tar header, payload block and final padding."""
+    def __init__(self, stream, room):
+        self.stream, self.room = stream, room
+
+    def tell(self):
+        return self.stream.tell()
+
+    def write(self, data):
+        self.room.check()
+        count = self.stream.write(data)
+        self.stream.flush()
+        self.room.spend('tar', count)
+        return count
+
+
+def _result_room(output, files, task, items, floor):
+    room = space.RemoteSpace(output.parent, floor)
+    c = room.costs
+    size = 1024
+    for name, path in files.items():
+        info = tarfile.TarInfo(name)
+        info.size = _plain(path, stat.S_ISREG).st_size
+        size += len(info.tobuf(tarfile.PAX_FORMAT)) + (info.size+511)//512*512
+    size = (size+tarfile.RECORDSIZE-1)//tarfile.RECORDSIZE*tarfile.RECORDSIZE
+    index = len(json.dumps([task, items], indent=1).encode())+sum(len(name)+512 for name in files)
+    room.bill.update(tar=c.file(size), index=c.file(index+space.NOTE),
+                     folders=c.folders(1+sum(not p.exists() for p in output.parents)))
+    room.check()
+    return room
+
+
+def _pack_tar(tar_path, files_map, *, room=None):
     """Write a deterministic PAX tar from {archive_path: disk_path}, returning tar metadata."""
     members = []
     with Path(tar_path).open('xb') as out:
-        with tarfile.open(fileobj=out, mode='w', format=tarfile.PAX_FORMAT) as tar:
+        writer = _ReservedTar(out, room) if room else out
+        with tarfile.open(fileobj=writer, mode='w', format=tarfile.PAX_FORMAT) as tar:
             for arcname in sorted(files_map):
                 disk = Path(files_map[arcname])
                 info_st = _plain(disk, stat.S_ISREG)
@@ -275,7 +310,7 @@ def _check_profile(protocol_mod, frozen, profile_dir):
     paths = [profile_dir/name for name in PROFILE_FILES]
     for p in paths:
         _plain(p, stat.S_ISREG)
-    rules, book = (json.loads(p.read_bytes()) for p in paths)
+    rules, book = (json.loads(safeio.read(p)) for p in paths)
     digest = protocol_mod.digest
     plan, prof = frozen['plan'], frozen['profile']
     require(digest(rules) == digest(frozen['rules']) and plan['profile']['rules'] == prof['rules'],
@@ -422,6 +457,36 @@ def _run_authoritative_prove(part, ref_root, job, summary, options, *, branches,
     return found, expected_economy, expected_diag
 
 
+def _checked_replay(part, position, item_stage, summary, ev_doc, proof_role):
+    """Both replay paths must check economy, diagnostics, no-payment probes and all native facts."""
+    job, digest = part.jobs[position-1], part.source.digest
+    sp = job['split']
+    options = part.options(sp)
+    found_proof, expected_economy, expected_diag = _run_authoritative_prove(
+        part, item_stage/'reference'/sp, job, summary, options, branches=proof_role == FORKS, ev_doc=ev_doc)
+    require(digest(summary['economy']) == digest(expected_economy),
+            f'summary economy snapshot disagrees with authoritative replay at pos {position}')
+    require(digest(summary['diagnostics']) == digest(expected_diag),
+            f'summary diagnostics disagrees with authoritative replay at pos {position}')
+
+    wanted_proof = expected_proof(part.source, part.frozen, part.order, job, summary, proof_role, ev_doc)
+    other = sorted(k for k in found_proof
+                   if k not in wanted_proof or digest(found_proof[k]) != digest(wanted_proof[k]))
+    require(set(found_proof) == BASE_PROOF_KEYS and not other,
+            f'authoritative replay proof disagrees with recording at pos {position}: {", ".join(other)}')
+
+    return found_proof, wanted_proof
+
+
+def verify_staged_parent(part, position, game_files, piece):
+    """An independent natural replay only. Its report cannot authorize any fork or publication."""
+    row = part.check_game(position, part.home, game_files)
+    require(row['state'] == 'played', 'missing staged game for parent verification')
+    summary, document, _, _ = branching._verified_replay_archive(part, position, probe_count=piece['probe_count'])
+    found, _ = _checked_replay(part, position, part.home, summary, document, PARENT)
+    return found
+
+
 def verify_staged_game(part, position, item_stage, raw_game_files, *, require_fork_replay,
                        remote_proof_path=None):
     """Authoritatively verify one staged remote game via Part.check_game + mandatory proof.prove.
@@ -450,18 +515,7 @@ def verify_staged_game(part, position, item_stage, raw_game_files, *, require_fo
 
     replay_branches = _needs_fork_replay(require_fork_replay, summary, ev_doc, stored_rec, options)
     proof_role = FORKS if replay_branches else PARENT
-    found_proof, expected_economy, expected_diag = _run_authoritative_prove(
-        part, item_stage/'reference'/sp, job, summary, options, branches=replay_branches, ev_doc=ev_doc)
-    require(digest(summary['economy']) == digest(expected_economy),
-            f'summary economy snapshot disagrees with authoritative replay at pos {position}')
-    require(digest(summary['diagnostics']) == digest(expected_diag),
-            f'summary diagnostics disagrees with authoritative replay at pos {position}')
-
-    wanted_proof = expected_proof(part.source, part.frozen, part.order, job, summary, proof_role, ev_doc)
-    other = sorted(k for k in found_proof
-                   if k not in wanted_proof or digest(found_proof[k]) != digest(wanted_proof[k]))
-    require(set(found_proof) == BASE_PROOF_KEYS and not other,
-            f'authoritative replay proof disagrees with recording at pos {position}: {", ".join(other)}')
+    _, wanted_proof = _checked_replay(part, position, item_stage, summary, ev_doc, proof_role)
 
     if require_fork_replay:
         require(remote_proof_path is not None and Path(remote_proof_path).is_file(),
@@ -496,12 +550,13 @@ def _registration_binding(part):
     Includes only the SHA-256 digest of open/sealed-schedule.json, never the sealed schedule itself.
     """
     _require_formal_part(part)
-    tool, archive, digest = part.source.tool, part.source.archive, part.source.digest
+    tool, digest = part.source.tool, part.source.digest
     reg_path = part.home/'open'/'registration.json.gz'
     sealed_path = part.home/'open'/tool.SEALED
     _plain(reg_path, stat.S_ISREG)
     _plain(sealed_path, stat.S_ISREG)
-    reg = tool.registered(part.sheet, part.home)
+    with part.history.gate_reads():
+        reg = tool.registered(part.sheet, part.home)
     step = part.step()
     require(step['status'] == 'selected' and step['cell'] == reg['cell']
             and step['mode'] == reg['mode'] and digest(step) == digest(reg['decision']),
@@ -520,7 +575,7 @@ def _registration_binding(part):
     if part.source.gate is not None:
         sel_path = part.home/'open'/part.source.gate.SELECTION
         _plain(sel_path, stat.S_ISREG)
-        sel = archive.read(sel_path)
+        sel = part.history.read_archive(sel_path)
         require(reg['selection'] == digest(sel), 'registration selection digest mismatch')
         out.update(
             gate='v2',
@@ -532,11 +587,12 @@ def _registration_binding(part):
         require('selection' not in reg, 'earlier v1 registration unexpectedly contains selection')
         diag_codes = []
         for c in part.sheet['matrix']['cells']:
-            chome = tool._home(part.base, part.source.sheets.cell(part.sheet, c['name']))
+            with part.history.gate_reads():
+                chome = tool._home(part.base, part.source.sheets.cell(part.sheet, c['name']))
             if chome is not None:
                 corder_path = chome/'pilot/order.json.gz'
                 _plain(corder_path, stat.S_ISREG)
-                corder = archive.read(corder_path)
+                corder = part.history.read_archive(corder_path)
                 diag_codes.append(corder['code'])
         require(diag_codes, 'incomplete source: no diagnostic cell found behind earlier formal study')
         require(len({digest(code) for code in diag_codes}) == 1,
@@ -646,13 +702,27 @@ def _save_record(desk, protocol_mod, record):
     _validate_record_shape(record)
     folder = _shards_dir(desk)
     folder.mkdir(parents=True, exist_ok=True)
-    return _dump_sealed(_record_path(desk, record['shard_id']), protocol_mod, record)
+    seal = _dump_sealed(_record_path(desk, record['shard_id']), protocol_mod, record)
+    _sync_dir(folder)
+    return seal
+
+
+def _sync_dir(folder):
+    handle = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(handle)
+    finally:
+        os.close(handle)
 
 
 def open_positions(desk, protocol_mod, binding=None):
     """{position: shard_id} currently leased by open or staging shards on this authoritative desk."""
+    return _leases(_load_records(desk, protocol_mod), binding)
+
+
+def _leases(records, binding):
     out = {}
-    for rec in _load_records(desk, protocol_mod):
+    for rec in records:
         body = rec['task_body']
         if binding is not None:
             require(body.get('binding') == binding,
@@ -665,27 +735,18 @@ def open_positions(desk, protocol_mod, binding=None):
     return out
 
 
-def _next_shard_seq(desk, protocol_mod):
-    seqs = [int(r['shard_id'].split('-')[1]) for r in _load_records(desk, protocol_mod)]
-    return max(seqs, default=0) + 1
-
-
-def _next_attempt_number(desk, protocol_mod, position, job):
-    prefix = f'game-{position:04}-{job[:16]}-'
-    known = []
-    attempts_dir = desk.folder/'attempts'
-    if attempts_dir.is_dir():
-        for p in attempts_dir.glob(prefix+'*'):
-            tail = p.name.rpartition('-')[2]
-            if tail.isdigit():
-                known.append(int(tail))
-    for rec in _load_records(desk, protocol_mod):
+def _attempt_numbers(desk, records):
+    """Largest number already used for each game, including revoked leases and lost local attempts."""
+    used = Counter()
+    for rec in records:
         for t in rec['task_body']['tasks']:
-            if t['ordinal'] == position and t['job'] == job:
-                num = t.get('attempt_number')
-                if type(num) is int and num > 0:
-                    known.append(num)
-    return max(known, default=0) + 1
+            key = t['ordinal'], t['job'][:16]
+            used[key] = max(used[key], t['attempt_number'])
+    for path in (desk.folder/'attempts').glob('game-*'):
+        if ATTEMPT_RE.fullmatch(path.name):
+            _, pos, job, number = path.name.split('-')
+            used[int(pos), job] = max(used[int(pos), job], int(number))
+    return used
 
 
 def _next_proof_attempt_name(desk, role, position, job):
@@ -848,19 +909,47 @@ def _make_coord(part, select, engine, profile, limits, launch, say):
         part, select, GAME, engine=engine, profile=profile, limits=limits, launch=launch, say=say)
 
 
+def _boundary(coord):
+    coord._unmoved()  # includes History.unchanged, the proofs and all authorized appends
+    if coord.part.history is not None and coord.part.history.profile is not None:
+        coord.part.history.boundary(coord.desk)
+
+
+def _bindings(coord, profile):
+    part = coord.part
+    if part.history is not None:
+        part.history.bind_shard([Path(profile)/name for name in PROFILE_FILES])
+    live = (_registration_binding(part), _check_profile(part.source.protocol, part.frozen, profile),
+            _producer_binding(part))
+    _boundary(coord)
+    return live
+
+
 def _authoritative_prologue(coord, part):
     """Acquire exclusive coordinator lock, check foreign writers, claim formal registration, and survey disk."""
+    start = time.monotonic()
     _require_formal_part(part)
     part.claim()
     coord._alone()
-    coord.desk.open(f'{time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())}-{os.getpid()}', part.binding())
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    coord.desk.open(f'{stamp}-{time.time_ns()}-{os.getpid()}', part.binding())
     try:
-        coord._survey()
+        # The previous coordinator may have died while a helper was still exiting.
+        # Do this before even the survey can occupy a slot on the new desk.
+        guard.idle_claims(coord.desk.folder/'claims', part.keys, remote=False)
+        recorded = coord._survey()
+        surveyed = time.monotonic()
         require(not coord.repair, f'games {coord.repair} lack files, run collect first')
         require(not part.source.pilot._later(part.home), 'a later stage already used this study')
-        for pos in sorted(part.recorded()):
-            part.proved(pos, PARENT, describe=coord.evidence.describe_path)
-            part.proved(pos, FORKS, describe=coord.evidence.describe_path)
+        proofs = 0
+        for pos in sorted(recorded):
+            for role in (PARENT, FORKS):
+                proofs += int(part.proved(pos, role, describe=coord.evidence.describe_path))
+        history = dict(recorded=len(recorded), proofs=proofs, checked_cached=coord.stats['checked_cached'],
+                       checked_inspected=coord.stats['checked_inspected'], survey_seconds=round(surveyed-start, 6),
+                       proof_seconds=round(time.monotonic()-surveyed, 6))
+        coord.say(dict(stage='shard-history', run=coord.desk.run, **history))
+        return history
     except BaseException:
         coord.desk.close()
         raise
@@ -872,189 +961,307 @@ def export_shard(part, select, *, engine, profile, output, split=None, upto=None
                  positions=None, retry_failed=False, fork_replay='auto', ttl_hours=DEFAULT_TTL_HOURS,
                  limits=None, launch=None, say=None):
     """Authoritative coordinator: allocate non-overlapping formal tasks and write a minimal sealed task pack."""
-    _require_formal_part(part)
+    spec = dict(output=output, split=split, upto=upto, count=count, skip=skip, positions=positions,
+                retry_failed=retry_failed, fork_replay=fork_replay, ttl_hours=ttl_hours)
+    return _export(part, select, [spec], engine, profile, limits, launch, say, batch=False)
+
+
+def export_shards(part, select, *, engine, profile, packs, limits=None, launch=None, say=None):
+    """Allocate a list of export_shard specifications, in order, under one exclusive desk lock."""
+    return _export(part, select, packs, engine, profile, limits, launch, say, batch=True)
+
+
+def _export_spec(part, desk, *, output, split=None, upto=None, count=None, skip=0, positions=None,
+                 retry_failed=False, fork_replay='auto', ttl_hours=DEFAULT_TTL_HOURS):
     require(fork_replay in FORK_REPLAY_MODES, f'invalid --fork-replay: {fork_replay}')
     require(type(skip) is int and skip >= 0, '--skip must be a non-negative integer')
     require(count is None or (type(count) is int and count > 0), '--count must be a positive integer')
-    require(ttl_hours is None or (isinstance(ttl_hours, (int, float)) and ttl_hours > 0),
+    require(ttl_hours is None or (type(ttl_hours) in (int, float) and isfinite(ttl_hours) and ttl_hours > 0),
             '--ttl-hours must be positive')
     require(split is None or split in SPLITS, 'only train, dev and calibration splits are allowed')
 
-    output = Path(output).absolute()
-    require(not os.path.lexists(output), 'task pack output already exists')
-    desk = ledger.Desk(part.base, part.home)
-    _outside(output, part.base, desk.folder)
+    require(type(retry_failed) is bool, 'retry_failed must be a boolean')
+    if ttl_hours is not None:
+        try:
+            _iso(_utc_now() + timedelta(hours=ttl_hours))
+        except OverflowError as e:
+            raise ValueError('lease expiry is out of range') from e
+    if positions is not None:
+        require(count is None and skip == 0, '--positions cannot be combined with --count or --skip')
+        require(isinstance(positions, (list, tuple)) and positions, '--positions cannot be empty')
+        require(all(type(p) is int for p in positions), '--positions must contain integers')
+        require(len(set(positions)) == len(positions), 'duplicate positions requested')
+    require(isinstance(output, (str, Path)) and str(output), 'invalid task pack path')
+    path = Path(output).absolute()
+    require(path.name not in ('', '..') and not path.is_symlink(), 'invalid task pack path')
+    path = path.parent.resolve()/path.name
+    _outside(path, part.base, desk.folder)
+    return dict(output=str(path), split=split, upto=upto, count=count, skip=skip, positions=positions,
+                retry_failed=retry_failed, fork_replay=fork_replay, ttl_hours=ttl_hours)
 
-    coord = _make_coord(part, select, engine, profile, limits, launch, say)
-    _authoritative_prologue(coord, part)
-    try:
-        protocol_mod, digest = part.source.protocol, part.source.digest
-        reg = _registration_binding(part)
-        prof = _check_profile(protocol_mod, part.frozen, profile)
-        prod = _producer_binding(part)
-        fork_mandatory = _fork_proof_positions(part, reg['mode'])
 
-        scope = part.scope(upto, split)
-        scope_set = set(scope)
-        leased = open_positions(coord.desk, protocol_mod, part.binding())
-        active_attempts = _active_attempt_positions(coord.desk)
-
-        states = {p: part.state(p) for p in scope}
-        eligible = []
-        for p in scope:
+def _choose_tasks(part, leased, active_attempts, states, used, fork_mandatory, *,
+                  split, upto, count, skip, positions, retry_failed, fork_replay, **_):
+    scope = part.scope(upto, split)
+    scope_set = set(scope)
+    for pos in (scope if positions is None else scope_set.intersection(positions)):
+        if pos not in states:
+            states[pos] = part.state(pos)
+    if positions is not None:
+        for p in positions:
+            require(1 <= p <= len(part.jobs) and p in scope_set,
+                    f'position {p} is outside requested formal train/dev/calibration scope')
             st = states[p]
-            if st == 'played':
-                continue
-            if st == 'failed' and not retry_failed:
-                continue
-            if p in leased or p in active_attempts:
-                continue
-            eligible.append(p)
+            require(st != 'played', f'position {p} is already played')
+            require(st != 'failed' or retry_failed,
+                    f'position {p} is failed; pass --retry-failed to re-export it')
+            if p in leased:
+                raise ValueError(f'position {p} is already leased by active shard {leased[p]}')
+            if p in active_attempts:
+                raise ValueError(f'position {p} already has an active/staged attempt {active_attempts[p]}')
+        chosen = sorted(positions)
+    else:
+        pool_positions = [p for p in scope if p not in leased and p not in active_attempts
+                          and states[p] != 'played' and (retry_failed or states[p] != 'failed')][skip:]
+        chosen = pool_positions[:count] if count is not None else pool_positions
+        require(chosen, 'no unclaimed eligible formal positions available in scope')
 
-        if positions is not None:
-            require(count is None and skip == 0, '--positions cannot be combined with --count or --skip')
-            require(isinstance(positions, (list, tuple)) and positions, '--positions cannot be empty')
-            require(all(type(p) is int for p in positions), '--positions must contain integers')
-            req_list = list(positions)
-            require(len(set(req_list)) == len(req_list), 'duplicate positions requested')
-            for p in req_list:
-                require(1 <= p <= len(part.jobs) and p in scope_set,
-                        f'position {p} is outside requested formal train/dev/calibration scope')
-                st = states[p]
-                require(st != 'played', f'position {p} is already played')
-                require(st != 'failed' or retry_failed,
-                        f'position {p} is failed; pass --retry-failed to re-export it')
-                if p in leased:
-                    raise ValueError(f'position {p} is already leased by active shard {leased[p]}')
-                if p in active_attempts:
-                    raise ValueError(f'position {p} already has an active/staged attempt {active_attempts[p]}')
-            chosen = sorted(req_list)
+    tasks = []
+    for pos in chosen:
+        job = part.jobs[pos - 1]
+        sp = job['split']
+        require(sp in SPLITS, f'position {pos} belongs to disallowed split {sp}')
+        job_key = part.keys[pos - 1]
+        att_num = used[pos, job_key[:16]] + 1
+        att_name = f'game-{pos:04}-{job_key[:16]}-{att_num}'
+        mandatory = pos in fork_mandatory
+        require(not (mandatory and fork_replay == 'none'),
+                f'position {pos} requires a mandatory formal fork proof; --fork-replay none cannot relax it')
+        req_forks = mandatory if fork_replay == 'auto' else (fork_replay == 'all')
+        tasks.append(dict(
+            split=sp,
+            ordinal=pos,
+            split_ordinal=part._split_positions[sp].index(pos) + 1,
+            job=job_key,
+            artifact=part.folder(pos).name,
+            attempt=att_name,
+            attempt_number=att_num,
+            retry=states[pos] == 'failed',
+            fork_proof_mandatory=mandatory,
+            require_fork_replay=req_forks,
+            job_spec={k: job[k] for k in ('split', 'family', 'seed', 'opponent', 'reverse', 'seat', 'against')},
+        ))
+
+    return tasks
+
+
+def _export_room(coord, path, size, entries):
+    """Reserve space on the destination filesystem, which may differ from the desk."""
+    while not path.exists():
+        entries += 1
+        path = path.parent
+    if coordinator._disk_free(path) < coord.limits.disk + size + (entries+2)*guard.block(path):
+        raise guard.Paused('low-disk')
+    free = coordinator._inodes_free(path)
+    if free is not None and free < coordinator.INODE_RESERVE + entries:
+        raise guard.Paused('low-inodes')
+
+
+def _export_plan(coord, specs, records, live, batch):
+    """Freeze even count/skip selections before issuing leases. A plan by itself leases nothing."""
+    part, desk = coord.part, coord.desk
+    protocol_mod, digest = part.source.protocol, part.source.digest
+    batch_id = digest(dict(binding=part.binding(), packs=specs)) if batch else None
+    plan_path = desk.folder/'export-batches'/f'{batch_id}.json'
+    if batch and os.path.lexists(plan_path.parent):
+        _plain(plan_path.parent, stat.S_ISDIR)
+    plan = None
+    if batch and plan_path.exists():
+        plan, _ = _load_sealed(plan_path, protocol_mod)
+        require(plan['batch_id'] == batch_id and len(plan['positions']) == len(specs), 'wrong export plan')
+    existing = {}
+    if batch:
+        for r in records:
+            if r.get('batch_id') == batch_id:
+                index = r['batch_index']
+                require(plan and index not in existing and 0 <= index < len(specs), 'inconsistent batch ledger')
+                existing[index] = r
+
+    leased = _leases(records, part.binding())
+    active = _active_attempt_positions(desk)
+    used = _attempt_numbers(desk, records)
+    mandatory = _fork_proof_positions(part, live[0]['mode'])
+    states, groups = {}, []
+    for index, spec in enumerate(specs):
+        record = existing.get(index)
+        output = Path(spec['output'])
+        if record:
+            body = _check_authoritative_record_live(part, record, *live)
+            tasks = body['tasks']
+            if os.path.lexists(output):
+                _read_task_pack(output, protocol_mod, record['task_seal'])
+            else:
+                require(record.get('export_pending') or record['state'] != 'open',
+                        'previously exported task pack is missing, restore it or release its lease')
         else:
-            pool_positions = eligible[skip:]
-            chosen = pool_positions[:count] if count is not None else pool_positions
-            require(chosen, 'no unclaimed eligible formal positions available in scope')
+            require(not os.path.lexists(output), 'task pack output already exists')
+            if plan:
+                spec = dict(spec, positions=[p for p, _ in plan['positions'][index]], count=None, skip=0)
+            tasks = _choose_tasks(part, leased, active, states, used, mandatory, **spec)
+            leased.update({t['ordinal']: f'batch item {index}' for t in tasks})
+        groups.append(tasks)
+    positions = [[[t['ordinal'], t['attempt_number']] for t in tasks] for tasks in groups]
+    if plan:
+        require(plan['positions'] == positions, 'planned assignments changed, use a new export manifest')
+    elif batch:
+        plan = dict(batch_id=batch_id, positions=positions)
+        _export_room(coord, desk.folder, len(json.dumps(plan, indent=1))+1024, 2)
+        plan_path.parent.mkdir(exist_ok=True)
+        _dump_sealed(plan_path, protocol_mod, plan)
+        _sync_dir(plan_path.parent)
+        _sync_dir(desk.folder)
+    return batch_id, groups, existing
 
-        tasks = []
-        for pos in chosen:
-            job = part.jobs[pos - 1]
-            sp = job['split']
-            require(sp in SPLITS, f'position {pos} belongs to disallowed split {sp}')
-            job_key = part.keys[pos - 1]
-            att_num = _next_attempt_number(coord.desk, protocol_mod, pos, job_key)
-            att_name = f'game-{pos:04}-{job_key[:16]}-{att_num}'
-            mandatory = pos in fork_mandatory
-            require(not (mandatory and fork_replay == 'none'),
-                    f'position {pos} requires a mandatory formal fork proof; --fork-replay none cannot relax it')
-            req_forks = mandatory if fork_replay == 'auto' else (fork_replay == 'all')
-            tasks.append(dict(
-                split=sp,
-                ordinal=pos,
-                split_ordinal=part._split_positions[sp].index(pos) + 1,
-                job=job_key,
-                artifact=part.folder(pos).name,
-                attempt=att_name,
-                attempt_number=att_num,
-                retry=states[pos] == 'failed',
-                fork_proof_mandatory=mandatory,
-                require_fork_replay=req_forks,
-                job_spec={k: job[k] for k in ('split', 'family', 'seed', 'opponent', 'reverse', 'seat', 'against')},
-            ))
 
+def _export_one(coord, spec, tasks, live, seq, batch_id, index, record):
+    part, desk = coord.part, coord.desk
+    reg, prof, prod = live
+    protocol_mod, digest = part.source.protocol, part.source.digest
+    output = Path(spec['output'])
+    status = 'exported'
+    if record:
+        body = record['task_body']
+        if record['state'] != 'open' or not record.get('export_pending'):
+            status = 'duplicate' if record['state'] == 'open' else record['state']
+        else:
+            status = 'recovered'
+    else:
         now = _utc_now()
-        expires = _iso(now + timedelta(hours=float(ttl_hours))) if ttl_hours is not None else None
-        seq = _next_shard_seq(coord.desk, protocol_mod)
+        ttl = spec['ttl_hours']
+        expires = _iso(now + timedelta(hours=ttl)) if ttl is not None else None
         core_id = digest(dict(study=part.binding()['study'], seq=seq,
                               tasks=[(t['ordinal'], t['job'], t['attempt_number']) for t in tasks]))
-        shard_id = f'shard-{seq:04}-{core_id[:12]}'
+        body = dict(schema=TASK_SCHEMA, shard_id=f'shard-{seq:04}-{core_id[:12]}',
+                    created_at=_iso(now), expires_at=expires, study_folder=part.home.name,
+                    binding=part.binding(), registration=reg, protocol_digest=digest(part.frozen),
+                    order_digest=digest(part.order), engine=deepcopy(part.frozen['plan']['engine']),
+                    profile=prof, producer=prod, retry_failed=spec['retry_failed'], tasks=tasks)
 
-        # Re-check live claim and immutability right before writing the task pack.
+    shard_id = body['shard_id']
+    positions = [t['ordinal'] for t in tasks]
+    splits = dict(Counter(t['split'] for t in tasks))
+    forks = [t['ordinal'] for t in tasks if t['require_fork_replay']]
+    if status in ('exported', 'recovered'):
+        pending = None
+        saved = False
+        try:
+            require(output.parent.resolve() == output.parent, 'task pack parent changed during export')
+            if status == 'exported' or not os.path.lexists(output):
+                files = {name: part.home/name for name in source.COPIES}
+                size = sum(_plain(p, stat.S_ISREG).st_size for p in files.values())
+                if batch_id:
+                    _export_room(coord, output.parent, size+len(json.dumps(body, indent=1))+32768, 3)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                pending = Path(mkdtemp(dir=output.parent, prefix='.shard-export-'))
+                tar = _pack_tar(pending/TASK_TAR, files)
+                if record:
+                    require(tar == body['tar'], 'frozen task archive changed during recovery')
+                body['tar'] = tar
+                seal = _dump_sealed(pending/TASK_INDEX, protocol_mod, body)
+                _read_task_pack(pending, protocol_mod, seal)
+                _sync_dir(pending)
+                if record:
+                    require(seal == record['task_seal'], 'recovered task seal differs')
+                else:
+                    record = dict(schema=RECORD_SCHEMA, shard_id=shard_id, state='open',
+                                  created_at=body['created_at'], expires_at=body['expires_at'],
+                                  task_seal=seal, task_body=body, pending_result_seal=None, result_seal=None,
+                                  imported_at=None, released_at=None, release_reason=None,
+                                  published=[], waiting=[], accepted_files={})
+                    if batch_id:
+                        record.update(batch_id=batch_id, batch_index=index, export_pending=True)
+            coord._alone()
+            part.claim()
+            _boundary(coord)
+            if batch_id:
+                _export_room(coord, desk.folder, 2*len(json.dumps(record, indent=1))+8192, 3)
+            if status == 'exported':
+                _save_record(desk, protocol_mod, record)
+                saved = True
+                _sync_dir(desk.folder)
+            if pending:
+                require(not os.path.lexists(output), 'task pack output appeared concurrently')
+                os.rename(pending, output)
+                pending = None
+            _sync_dir(output.parent)
+            if batch_id:
+                _save_record(desk, protocol_mod, dict(record, export_pending=False))
+            desk.add('shard_exported', shard_id=shard_id, task_seal=record['task_seal'],
+                     positions=positions, splits=splits, require_fork_replay=forks, expires_at=body['expires_at'])
+        except BaseException:
+            if not batch_id and saved and pending is not None and pending.exists():
+                _record_path(desk, shard_id).unlink(missing_ok=True)
+            raise
+        finally:
+            # Never withdraw a lease after a possibly successful rename. The sealed record owns recovery.
+            if pending is not None:
+                shutil.rmtree(pending, ignore_errors=True)
+
+    return dict(status=status, shard_id=shard_id, task_seal=record['task_seal'], output=str(output),
+                study=part.binding()['study'], study_folder=part.home.name, count=len(tasks),
+                positions=positions, splits=splits, require_fork_replay=forks, expires_at=body['expires_at'],
+                producer_role=body['producer']['role'], proof_contract=body['producer']['proof_contract'],
+                registration_gate=reg['gate'], binding=part.binding(), registration=reg, tasks=tasks)
+
+
+def _export(part, select, packs, engine, profile, limits, launch, say, *, batch):
+    _require_formal_part(part)
+    require(isinstance(packs, list) and packs and all(isinstance(p, dict) for p in packs),
+            'expected a non-empty list of export requests')
+    coord = _make_coord(part, select, engine, profile, limits, launch, say)
+    specs = [_export_spec(part, coord.desk, **p) for p in packs]
+    if batch:
+        require(all(s['ttl_hours'] is not None for s in specs), 'batch leases require an expiry')
+    paths = {Path(s['output']) for s in specs}
+    require(len(paths) == len(specs) and not any(paths.intersection(p.parents) for p in paths),
+            'duplicate or nested task pack outputs')
+    results = []
+    try:
+        history = _authoritative_prologue(coord, part)
+    except (guard.Paused, OSError) as e:
+        if not batch or not (isinstance(e, guard.Paused) or guard.full(e)):
+            raise
+        return dict(status='paused', stopped=getattr(e, 'why', 'no-space'), packs=[], resume_index=0)
+    try:
+        start = time.monotonic()
+        live = _bindings(coord, profile)
+        records = _load_records(coord.desk, part.source.protocol)
+        seq = max((int(r['shard_id'].split('-')[1]) for r in records), default=0) + 1
         part.claim()
         coord._unmoved()
-        _plain(part.home/'protocol.json.gz', stat.S_ISREG)
-        _plain(part.home/'pilot/order.json.gz', stat.S_ISREG)
-
-        output.parent.mkdir(parents=True, exist_ok=True)
-        pending = Path(mkdtemp(dir=output.parent, prefix='.shard-export-'))
-        record_written = False
-        try:
-            tar_meta = _pack_tar(pending/TASK_TAR, {
-                'protocol.json.gz': part.home/'protocol.json.gz',
-                'pilot/order.json.gz': part.home/'pilot/order.json.gz',
-            })
-            task_body = dict(
-                schema=TASK_SCHEMA,
-                shard_id=shard_id,
-                created_at=_iso(now),
-                expires_at=expires,
-                study_folder=part.home.name,
-                binding=part.binding(),
-                registration=reg,
-                protocol_digest=digest(part.frozen),
-                order_digest=digest(part.order),
-                engine=deepcopy(part.frozen['plan']['engine']),
-                profile=prof,
-                producer=prod,
-                retry_failed=bool(retry_failed),
-                tasks=tasks,
-                tar=tar_meta,
-            )
-            task_seal = _dump_sealed(pending/TASK_INDEX, protocol_mod, task_body)
-            # Self-verify the written task pack before committing lease or publishing output.
-            _read_task_pack(pending, protocol_mod, task_seal)
-            part.claim()
-            coord._unmoved()
-
-            record = dict(
-                schema=RECORD_SCHEMA,
-                shard_id=shard_id,
-                state='open',
-                created_at=_iso(now),
-                expires_at=expires,
-                task_seal=task_seal,
-                task_body=task_body,
-                pending_result_seal=None,
-                result_seal=None,
-                imported_at=None,
-                released_at=None,
-                release_reason=None,
-                published=[],
-                waiting=[],
-                accepted_files={},
-            )
-            _save_record(coord.desk, protocol_mod, record)
-            record_written = True
-            require(not os.path.lexists(output), 'task pack output appeared concurrently')
-            os.rename(pending, output)
-        except BaseException:
-            if record_written:
-                _record_path(coord.desk, shard_id).unlink(missing_ok=True)
-            shutil.rmtree(pending, ignore_errors=True)
+        batch_id, groups, existing = _export_plan(coord, specs, records, live, batch)
+        require(seq + len(specs) - len(existing) <= 10000, 'shard number exceeds v1 range')
+        planned = time.monotonic()
+        for index, (spec, tasks) in enumerate(zip(specs, groups)):
+            before = time.monotonic()
+            if index:
+                _boundary(coord)
+            result = _export_one(coord, spec, tasks, live, seq, batch_id, index, existing.get(index))
+            if not batch:
+                return result
+            seq += int(index not in existing)
+            result['seconds'] = round(time.monotonic()-before, 6)
+            results.append(result)
+            _boundary(coord)
+            coord.say(dict(stage='shard-export', index=index, shard_id=result['shard_id'],
+                           status=result['status'], seconds=result['seconds']))
+        return dict(status='exported', batch_id=batch_id, history=history, packs=results,
+                    planning_seconds=round(planned-start, 6))
+    except (guard.Paused, OSError) as e:
+        if not batch or not (isinstance(e, guard.Paused) or guard.full(e)):
             raise
-
-        splits_count = dict(Counter(t['split'] for t in tasks))
-        req_fork_positions = [t['ordinal'] for t in tasks if t['require_fork_replay']]
-        coord.desk.add('shard_exported', shard_id=shard_id, task_seal=task_seal,
-                       positions=[t['ordinal'] for t in tasks], splits=splits_count,
-                       require_fork_replay=req_fork_positions, expires_at=expires)
-        return dict(
-            status='exported',
-            shard_id=shard_id,
-            task_seal=task_seal,
-            output=str(output),
-            study=part.binding()['study'],
-            study_folder=part.home.name,
-            count=len(tasks),
-            positions=[t['ordinal'] for t in tasks],
-            splits=splits_count,
-            require_fork_replay=req_fork_positions,
-            expires_at=expires,
-            producer_role=prod['role'],
-            proof_contract=prod['proof_contract'],
-            registration_gate=reg['gate'],
-            binding=part.binding(),
-            registration=reg,
-            tasks=tasks,
-        )
+        return dict(status='paused', stopped=getattr(e, 'why', 'no-space'), history=history,
+                    packs=results, resume_index=len(results))
     finally:
         coord.desk.close()
 
@@ -1088,7 +1295,8 @@ def _remote_expected_files(t, stage):
 
 
 def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_root=OWN, producer=None,
-              sheet=None, limits=None, max_games=None, max_minutes=None, launch=None, say=None):
+              sheet=None, limits=None, max_games=None, max_minutes=None, launch=None, say=None,
+              branch_parallel=False):
     """Remote host: run assigned tasks in isolated work_dir using worker.py and pack result bundle."""
     say = say or (lambda row: None)
     launch = launch or coordinator.LAUNCH
@@ -1126,13 +1334,43 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         if not want_prod['changed']:
             require(not producer.changed, 'remote checkout has uncommitted changes while task pack was clean')
 
-    # Acquire exclusive lock on remote work_dir.
-    work_dir.mkdir(parents=True, exist_ok=True)
-    lock_handle = guard.lock(work_dir/'runner.lock')
+    completed = {}
+    started_at = time.monotonic()
+    jobs_left = [t['ordinal'] for t in task_body['tasks']]
+    budget = None
+    peak = dict(workers=0)
+
+    def pause(error):
+        if not isinstance(error, guard.Paused) and not guard.full(error):
+            raise error
+        return dict(status='paused', stopped=getattr(error, 'why', 'no-space'), shard_id=task_body['shard_id'],
+                    task_seal=actual_seal, work_dir=str(work_dir), output=None, result_seal=None,
+                    completed=sorted(completed), remaining=[p for p in jobs_left if p not in completed],
+                    started=budget.started if budget else 0, seconds=round(time.monotonic()-started_at, 3),
+                    peak=peak, lost=[])
+
+    room = space.RemoteSpace(work_dir, limits.disk)
+    costs = room.costs
+    metadata = sum(m['size'] for m in task_body['tar']['members'])
+    room.bill['control'] = costs.folders(6+sum(not p.exists() for p in work_dir.parents))+costs.file(space.NOTE)*6
+    if not (work_dir/'binding.json').exists():
+        room.bill['unpack'] = costs.unpack(task_body['tar']['members'])
+    try:
+        room.check()
+        work_dir.mkdir(parents=True, exist_ok=True)
+        room.path = work_dir
+        room.check()
+        lock_handle = guard.lock(work_dir/'runner.lock')
+    except (guard.Paused, OSError) as e:
+        return pause(e)
     require(lock_handle is not None, f'another shard-run already uses {work_dir}')
     before_sig = None
     running = {}
+    raw_write = archive.write
+    token = ledger.remote_room.set(room)
     try:
+        guard.idle_claims(work_dir/'claims', (t['job'] for t in task_body['tasks']), remote=True)
+        archive.write = space.remote_archive_write(raw_write, room, work_dir/'writing.lock')
         # Bind work_dir to this exact shard_id & task_seal (supports seamless checkpoint resume!).
         meta_dir = work_dir/'meta'
         bound_path = work_dir/'binding.json'
@@ -1144,9 +1382,19 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
             for rel in source.COPIES:
                 require((meta_dir/rel).is_file(), f'corrupt resume work_dir: missing {rel}')
         else:
-            _verify_tar(shard_dir/TASK_TAR, task_body['tar'],
-                        allowed_fn=_task_bundle_allowed, extract_to=meta_dir)
-            ledger.dump(bound_path, expected_bound)
+            pending = Path(mkdtemp(dir=work_dir, prefix='.meta-'))
+            try:
+                _verify_tar(shard_dir/TASK_TAR, task_body['tar'],
+                            allowed_fn=_task_bundle_allowed, extract_to=pending, room=room)
+                room.check()
+                if meta_dir.exists():
+                    meta_dir.rename(work_dir/f'meta.lost-{time.monotonic_ns()}')
+                pending.rename(meta_dir)
+                ledger.dump(bound_path, expected_bound)
+            finally:
+                if pending.exists():
+                    shutil.rmtree(pending, ignore_errors=True)
+        room.bill.pop('unpack', None)
 
         # Verify protocol, order, committed sheet, engine, profile and every task item.
         frozen = archive.read(meta_dir/'protocol.json.gz')
@@ -1218,6 +1466,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
 
         def log_event(event, **facts):
             row = dict(time=_iso(_utc_now()), event=event, shard_id=task_body['shard_id'], **facts)
+            room.check()
             log.write(json.dumps(row, sort_keys=True, allow_nan=False).encode() + b'\n')
             log.flush()
             os.fsync(log.fileno())
@@ -1233,6 +1482,10 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         peak = dict(workers=0, together=0, one=0, coordinator=0, total_rss=0, threads=0,
                     memory_left=guard.memory(), disk_left=coordinator._disk_free(work_dir))
         processor = 0.0
+        split_run = bool(branch_parallel and limits.workers >= 2)
+        active, broken, degraded = {}, set(), set()
+        activity = shard_branch.Activity()
+        reused_units = 0
         halt = None
         lost = []
         completed = {}  # ordinal -> (attempt_folder, state, rel_files)
@@ -1246,9 +1499,6 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         def _check_completed_attempt(t, folder):
             att = ledger.Attempt(folder)
             if att.result is None:
-                claim = guard.lock(att.task['claim'])
-                require(claim is not None, f'a worker of an earlier shard-run still runs: {folder.name}')
-                claim.close()
                 return None
             require(att.task.get('kind') == worker.SHARD_GAME
                     and att.task.get('shard_id') == task_body['shard_id']
@@ -1273,6 +1523,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
             for pos in task_order:
                 t = tasks_by_pos[pos]
                 folder = attempts_root/t['attempt']
+                require(not folder.is_symlink(), 'symlinked remote attempt')
                 if (folder/'task.json').is_file():
                     res = _check_completed_attempt(t, folder)
                     if res is not None:
@@ -1283,8 +1534,13 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 nonlocal halt
                 avail = coordinator._disk_free(work_dir)
                 peak['disk_left'] = min(peak['disk_left'], avail)
-                if avail < limits.disk:
-                    halt = 'low-disk'
+                room.check()
+                slots = guard.cpu_slots()
+                if slots < limits.workers:
+                    degraded.add('cpu')
+                if len(running) >= slots:
+                    if not running:
+                        halt = 'low-cpu'
                     return False
                 for w in running.values():
                     w.watch()
@@ -1293,6 +1549,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 peak['memory_left'] = min(peak['memory_left'], free)
                 if free >= limits.reserve + limits.worker + owed:
                     return True
+                degraded.add('memory')
                 if not running:
                     halt = 'low-memory'
                 return False
@@ -1300,13 +1557,18 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
             def start_one(pos):
                 t = tasks_by_pos[pos]
                 base_folder = attempts_root/t['attempt']
-                # If a prior attempt crashed without result.json, archive it beside as .lost-<n> and start fresh.
-                if base_folder.exists():
+                guard.idle_claims(claims_root, [t['job']], remote=True)
+                room.bill[pos] = room.game(frozen, t, split_run, metadata)
+                room.check()
+                # Only split attempts have independently checked checkpoints.
+                resume = (split_run and (base_folder/'task.json').is_file()
+                          and ledger.load(base_folder/'task.json').get('branch_parallel') is True)
+                if base_folder.exists() and not resume:
                     idx = 1
                     while (attempts_root/f'{t["attempt"]}.lost-{idx}').exists():
                         idx += 1
                     base_folder.rename(attempts_root/f'{t["attempt"]}.lost-{idx}')
-                (base_folder/'tmp').mkdir(parents=True)
+                (base_folder/'tmp').mkdir(parents=True, exist_ok=resume)
                 claim_path = claims_root/f'shard-game-{t["job"]}.lock'
                 payload = dict(
                     kind=worker.SHARD_GAME,
@@ -1324,71 +1586,129 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     parent=os.getpid(),
                     claim=str(claim_path),
                 )
-                ledger.dump(base_folder/'task.json', payload)
-                att = ledger.Attempt(base_folder)
-                env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(base_folder/'tmp'),
+                if split_run:
+                    payload.update(branch_parallel=True, task_seal=actual_seal)
+                if resume:
+                    old = ledger.load(base_folder/'task.json')
+                    require(digest(dict(old, parent=payload['parent'])) == digest(payload),
+                            'changed shard attempt on resume')
+                    # A crash during assembly may leave a partial file or a proof without the
+                    # final report. Rebuild only the stage, from the checked individual runs.
+                    if (base_folder/'study').exists():
+                        (base_folder/'study').rename(base_folder/f'study.lost-{time.monotonic_ns()}')
+                else:
+                    ledger.dump(base_folder/'task.json', payload)
+                if split_run:
+                    part = shard_branch.RemotePart(producer, study, frozen, order, base_folder/'study')
+                    active[pos] = shard_branch.RemoteGame(part, base_folder, payload)
+                    advance(pos)
+                else:
+                    start_worker(ledger.Attempt(base_folder))
+
+            def start_worker(att):
+                folder, pos = att.folder, att.task['position']
+                unit = shard_branch.piece_name(att.task)
+                require((pos, unit) not in running, 'duplicate running shard task')
+                room.check()
+                env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(folder/'tmp'),
+                           AOE_SHARD_DISK_FLOOR=str(limits.disk),
                            **dict.fromkeys(guard.THREADS, '1'))
-                log_event('started', position=pos, attempt=base_folder.name, job=t['job'])
-                with open(base_folder/'worker.log', 'ab') as wlog:
-                    proc = subprocess.Popen([*launch, str(base_folder/'task.json')],
+                with open(folder/'worker.log', 'ab') as wlog:
+                    proc = subprocess.Popen([*launch, str(folder/'task.json')],
                                             stdin=subprocess.DEVNULL, stdout=wlog, stderr=wlog,
                                             env=env, start_new_session=True)
-                running[pos] = coordinator.Worker(att, proc)
+                running[pos, unit] = coordinator.Worker(att, proc)
                 peak['workers'] = max(peak['workers'], len(running))
-                say(dict(stage='shard-started', shard_id=task_body['shard_id'], position=pos,
-                         attempt=base_folder.name, pid=proc.pid))
+                row = dict(position=pos, attempt=tasks_by_pos[pos]['attempt'], job=att.task['job'],
+                           pid=proc.pid, unit=unit)
+                log_event('started', **row)
+                say(dict(stage='shard-started', shard_id=task_body['shard_id'], **row))
+
+            def finish(pos, folder, **facts):
+                res = _check_completed_attempt(tasks_by_pos[pos], folder)
+                require(res is not None, f'worker left incomplete result for pos {pos}')
+                completed[pos] = (folder, res[0], res[1])
+                room.bill.pop(pos, None)
+                log_event('completed', position=pos, attempt=folder.name, state=res[0], **facts)
+                say(dict(stage='shard-completed', shard_id=task_body['shard_id'], position=pos, state=res[0]))
+
+            def advance(pos):
+                nonlocal halt, reused_units
+                state = active[pos]
+                if state.parent and not state.inflight and not state.ready:
+                    room.check(room.assembly(state.folder))
+                else:
+                    room.check()
+                if pos not in broken and state.advance():
+                    finish(pos, state.folder, reused=state.reused)
+                    reused_units += state.reused
+                    del active[pos]
 
             while True:
+                room.check()
                 # Reap finished workers.
-                for pos, w in sorted(list(running.items())):
+                for (pos, unit), w in sorted(list(running.items())):
                     ended = w.ended()
                     if ended is None:
                         continue
-                    del running[pos]
+                    del running[pos, unit]
                     code_rc, proc_s = ended
+                    if code_rc in worker.SPACE_EXIT.values():
+                        raise guard.Paused(next(k for k, v in worker.SPACE_EXIT.items() if v == code_rc))
                     processor += proc_s
                     peak['one'] = max(peak['one'], w.peak)
                     folder = w.attempt.folder
-                    t = tasks_by_pos[pos]
-                    if (folder/'result.json').is_file():
-                        res = _check_completed_attempt(t, folder)
-                        require(res is not None, f'worker left incomplete result for pos {pos}')
-                        completed[pos] = (folder, res[0], res[1])
-                        log_event('completed', position=pos, attempt=folder.name, state=res[0],
-                                  exit=code_rc, peak=w.peak, processor_seconds=round(proc_s, 3))
-                        say(dict(stage='shard-completed', shard_id=task_body['shard_id'],
-                                 position=pos, state=res[0]))
+                    facts = activity.record(folder, w.attempt.task, w.process.pid, proc_s)
+                    facts.update(pid=w.process.pid, exit=code_rc, peak=w.peak, threads=w.threads,
+                                 processor_seconds=round(proc_s, 6), seconds=round(time.monotonic()-w.begun, 6))
+                    if not w.why and code_rc == 0 and (folder/'result.json').is_file():
+                        if split_run:
+                            active[pos].accept(w.attempt)
+                            log_event('piece_done', position=pos, **facts)
+                        else:
+                            finish(pos, folder, **facts)
                     else:
+                        broken.add(pos)
                         err = folder/'error.json'
                         why = w.why or 'worker-error' if err.is_file() or w.why else 'worker-died'
                         extra = ledger.load(err) if err.is_file() else {}
-                        row = dict(position=pos, attempt=folder.name, why=why, exit=code_rc,
-                                   peak=w.peak, processor_seconds=round(proc_s, 3), **extra)
+                        row = dict(position=pos, attempt=folder.name, why=why, **facts, **extra)
                         lost.append(row)
                         halt = halt or why
                         log_event('lost', **row)
                         say(dict(stage='shard-lost', shard_id=task_body['shard_id'], **row))
 
-                # Dispatch new work.
+                for pos in list(active):
+                    advance(pos)
+
+                # Only admission of a new game charges the budget. Finish already admitted
+                # games, including their remote proofs, even when max-games was reached.
                 while True:
                     if signals[0] and not halt:
                         halt = 'signal'
                     if signals[0] > 1:
                         for w in running.values():
                             w.kill('signal')
-                    free_pos = [p for p in task_order if p not in completed and p not in running]
-                    if halt or not free_pos or len(running) >= limits.workers:
+                    if halt or len(running) >= limits.workers:
                         break
-                    if budget.why is None and not has_room():
+                    ready = next((g for g in active.values() if g.ready), None)
+                    if ready is not None:
+                        if not has_room():
+                            break
+                        start_worker(ready.take())
+                        continue
+                    busy = {p for p, _ in running}
+                    free_pos = next((p for p in task_order if p not in completed and p not in active
+                                     and p not in busy), None)
+                    if free_pos is None or budget.why or not has_room() or budget():
                         break
-                    if budget():
-                        break
-                    start_one(free_pos[0])
+                    start_one(free_pos)
 
                 if not running:
                     break
 
                 # Measure resources & enforce per-job timeout.
+                activity.sample(running.values())
                 for w in running.values():
                     w.watch()
                     if time.monotonic() - w.begun > 60 * limits.job_minutes:
@@ -1404,13 +1724,16 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     memory_left=min(peak['memory_left'], free),
                     disk_left=min(peak['disk_left'], coordinator._disk_free(work_dir)),
                 )
-                if free < limits.reserve / 2 and len(running) > 1:
+                if free < limits.reserve / 2 and (split_run or len(running) > 1):
                     running[max(running)].kill('low-memory')
                 time.sleep(coordinator.POLL)
 
             remaining = [p for p in task_order if p not in completed]
             seconds = round(time.monotonic() - begun, 3)
             why_stop = halt or budget.why
+            measured = dict(branch_parallel=split_run, activity=activity.report(),
+                            reused_units=reused_units+sum(g.reused for g in active.values()),
+                            degradation_reasons=sorted(degraded))
             if remaining:
                 out = dict(
                     status='incomplete',
@@ -1426,7 +1749,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     stopped=why_stop,
                     seconds=seconds,
                     processor_seconds=round(processor, 3),
-                    peak=peak,
+                    peak=peak, **measured,
                 )
                 log_event('end', **{k: out[k] for k in ('status', 'completed', 'remaining', 'stopped', 'seconds')})
                 return out
@@ -1455,10 +1778,14 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     files=rels,
                 ))
 
+            result_room = _result_room(output, files_map, task_body, items, limits.disk)
             output.parent.mkdir(parents=True, exist_ok=True)
+            result_room.check()
             pending = Path(mkdtemp(dir=output.parent, prefix='.shard-result-'))
             try:
-                tar_meta = _pack_tar(pending/RESULT_TAR, files_map)
+                result_room.bill.pop('folders')
+                result_room.check()
+                tar_meta = _pack_tar(pending/RESULT_TAR, files_map, room=result_room)
                 result_body = dict(
                     schema=RESULT_SCHEMA,
                     shard_id=task_body['shard_id'],
@@ -1473,10 +1800,18 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     items=items,
                     tar=tar_meta,
                 )
+                result_room.bill['index'] = result_room.costs.file(len(json.dumps(
+                    _sealed(protocol_mod, result_body), sort_keys=True, indent=1).encode()))
+                result_room.check()
                 result_seal = _dump_sealed(pending/RESULT_INDEX, protocol_mod, result_body)
+                result_room.bill.pop('index')
                 # Self-verify result pack before publishing output.
                 by_prefix = {_expected_item_prefix(t): t for t in task_body['tasks']}
                 _verify_tar(pending/RESULT_TAR, tar_meta, allowed_fn=_result_member_allowed(by_prefix))
+                result_room.check()
+                room.check()
+                if signals[0]:
+                    raise guard.Paused('signal')
                 require(not os.path.lexists(output), 'result pack output appeared concurrently')
                 os.rename(pending, output)
             except BaseException:
@@ -1503,9 +1838,14 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 stopped=why_stop,
                 seconds=seconds,
                 processor_seconds=round(processor, 3),
-                peak=peak,
+                peak=peak, **measured,
             )
-            log_event('end', status='completed', result_seal=result_seal, completed=task_order, seconds=seconds)
+            try:
+                log_event('end', status='completed', result_seal=result_seal, completed=task_order, seconds=seconds)
+            except (guard.Paused, OSError) as e:
+                if not isinstance(e, guard.Paused) and not guard.full(e):
+                    raise
+                out['noted'] = False  # the verified result already has its final name
             return out
         finally:
             for w in running.values():
@@ -1515,7 +1855,11 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 for s, old in before_sig.items():
                     signal.signal(s, old)
             log.close()
+    except (guard.Paused, OSError) as e:
+        return pause(e)
     finally:
+        archive.write = raw_write
+        ledger.remote_room.reset(token)
         lock_handle.close()
 
 
@@ -1526,7 +1870,8 @@ def _check_authoritative_record_live(part, record, live_reg, live_prof, live_pro
     body = _validate_task_body(record['task_body'])
     digest = part.source.digest
     rec_prod = body['producer']
-    require(body['study_folder'] == part.home.name
+    require(record['task_seal'] == digest(body)
+            and body['study_folder'] == part.home.name
             and body['binding'] == part.binding()
             and body['registration'] == live_reg
             and body['protocol_digest'] == digest(part.frozen)
@@ -1606,6 +1951,8 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
             require(existing.task.get('job') == task_payload['job']
                     and existing.task.get('position') == task_payload['position']
                     and existing.task.get('kind') == task_payload['kind']
+                    and existing.task.get('shard_id') == task_payload['shard_id']
+                    and existing.task.get('binding') == task_payload['binding']
                     and existing.files == rel_files,
                     f'conflicting existing attempt folder: {attempt_name}')
             return existing
@@ -1632,6 +1979,8 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
         ledger.dump(pending/'task.json', task_payload)
         ledger.dump(pending/'result.json', dict(
             job=task_payload['job'], kind=task_payload['kind'], files=rel_files, seconds=0.0))
+        for directory, _, _ in os.walk(pending, topdown=False):
+            _sync_dir(directory)
         os.rename(pending, folder)
         return ledger.Attempt(folder)
     except BaseException:
@@ -1639,8 +1988,8 @@ def _materialize_attempt(desk, attempt_name, task_payload, stage_src, rel_files,
         raise
 
 
-def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_rows=None, newly_retry_positions=(),
-                               room=None):
+def _drain_ordered_publication(coord, part, touched_splits, *, shard_id, newly_verified_rows=None,
+                               newly_retry_positions=(), room=None):
     """Publish staged verified game attempts (and paired authoritative proofs) strictly in frozen split order."""
     newly_verified_rows = newly_verified_rows or {}
     retry_set = set(newly_retry_positions)
@@ -1649,9 +1998,28 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
 
     game_waiting = {}   # pos -> Attempt
     proof_waiting = {}  # pos -> {role: Attempt}
+    other_shards, interrupted = {}, set()
     for a in coord.desk.attempts(skip_closed=closed):
         if a.result is None or a.folder.name in closed:
             continue
+        owner = a.task.get('shard_id')
+        if owner and owner != shard_id:
+            # A killed import may have staged only its game, without the matching proof.
+            if owner not in other_shards:
+                other_shards[owner] = _load_record_file(_record_path(coord.desk, owner), part.source.protocol)
+            if other_shards[owner]['state'] != 'imported':
+                interrupted.add(a.task['position'])
+                continue
+            entry = other_shards[owner]['accepted_files'].get(str(a.task['position']))
+            require(entry is not None, 'staged attempt missing from authoritative shard record')
+            if a.task['kind'] == GAME:
+                require(a.folder.name == entry['attempt'] and a.files == entry['files'],
+                        'staged game differs from authoritative shard record')
+            else:
+                require(a.folder.name == (entry.get('proof_attempt') or entry.get('fork_attempt'))
+                        and a.files == {(entry.get('proof_file') or entry.get('fork_file')):
+                                        entry.get('proof_desc') or entry.get('fork_desc')},
+                        'staged proof differs from authoritative shard record')
         if not coord._ours(a):
             continue
         pos, kind = a.task['position'], a.task['kind']
@@ -1702,6 +2070,8 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
         if sp not in touched_splits:
             continue
         for pos in part._split_positions[sp]:
+            if pos in interrupted:
+                break  # even a visible summary may be waiting for its own import to resume its proof
             cur_state = part.state(pos)
             if cur_state == 'played':
                 if room is not None and pos in proof_waiting:
@@ -1720,13 +2090,17 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
             ga = game_waiting.pop(pos)
             part.claim()
             coord._unchanged(ga)
-            coord._unmoved()
+            _boundary(coord)
             # Re-verify any previously waiting attempt recovered from an earlier out-of-order import.
             if pos in newly_verified_rows:
                 row = newly_verified_rows[pos]
             else:
                 row = part.check_game(pos, ga.stage, ga.files)
 
+            if row['state'] == 'played' and ga.task.get('shard_id'):
+                require(pos in proof_waiting, f'missing paired staged proof for position {pos}')
+                for proof in proof_waiting[pos].values():
+                    coord._unchanged(proof)
             home = part.home
             names = sorted(ga.files, key=lambda n: [r in Path(n).name for r in coordinator.RANK].index(True))
             for name in names:
@@ -1752,7 +2126,8 @@ def _drain_ordered_publication(coord, part, touched_splits, *, newly_verified_ro
                 room.done('study')
 
         # Close partition once all positions of this split are played.
-        if (not (part.home/'reference'/sp/'counts.json.gz').is_file()
+        if (not interrupted.intersection(part._split_positions[sp])
+                and not (part.home/'reference'/sp/'counts.json.gz').is_file()
                 and all(part.state(p) == 'played' for p in part._split_positions[sp])):
             if room is not None:
                 room.check()
@@ -1797,7 +2172,7 @@ def install_proof_attempt(coord, part, position, role, proof_attempt):
     require(role in (PARENT, FORKS), f'unknown proof role: {role}')
     part.claim()
     coord._unchanged(proof_attempt)
-    coord._unmoved()
+    _boundary(coord)
     expected_rel = part.proof_path(position, role).as_posix()
     require(list(proof_attempt.files) == [expected_rel]
             and part.proved(position, role, proof_attempt.stage),
@@ -1808,6 +2183,8 @@ def install_proof_attempt(coord, part, position, role, proof_attempt):
         coord._same(staged, final)
     coord._link(staged, final)
     coord._same(staged, final)
+    if part.history is not None:
+        part.history.published(proof_attempt.files)
     # Record proof in events.jsonl and drop duplicate hardlink.
     coord.desk.add('published', kind=role, position=position,
                    attempt=proof_attempt.folder.name, files=proof_attempt.files)
@@ -1848,33 +2225,64 @@ def _wanted_proof(part, t, read):
 
 
 def _receipt_facts(coord, t, game_files, branches, role, proof_digest, seal, verifier):
-    """Everything a replay depended on. The schedule is left out, it is the study's own and checked live."""
+    """Raw pack seal plus the authoritative schedule (its transport encoding may differ)."""
     return dict(schema=RECEIPT_SCHEMA, result_seal=seal, position=t['ordinal'], job=t['job'],
                 require_fork_replay=t['require_fork_replay'], binding=coord.part.binding(),
                 source=coord.task['source'], verifier=verifier,
-                files={k: v for k, v in game_files.items() if not k.endswith('/'+source.SCHEDULE)},
+                audit=(coord.part.history.replay_scope if coord.part.history else
+                       cache._digest([str(coord.desk.folder.absolute()), coord.part.order, coord.part.sheet])),
+                files=game_files,
                 replay_branches=branches, proof_role=role, proof_digest=proof_digest)
 
 
-def _own_replays(desk):
-    """{(run, pid, position): line} of every replay that this desk itself saw end well, from its journal."""
-    return {(r['run'], r['pid'], r['position']): r for r in ledger.events(desk.folder)[0]
-            if r.get('event') == 'verify_done' and r.get('ok') is True}
+def _own_replays(desk, digest=cache._digest):
+    """Finished local replays. A split receipt also needs its complete original journal group."""
+    own, pieces = {}, {}
+    for row in ledger.events(desk.folder)[0]:
+        if row.get('ok') is not True or row.get('event') not in ('verify_done', 'verify_piece_done'):
+            continue
+        key = row['run'], row['position'], row.get('result_seal')
+        if row['event'] == 'verify_piece_done':
+            pieces.setdefault(key, {})[row['unit']] = {
+                k: v for k, v in row.items() if k not in ('event', 'run', 'time', 'ok')}
+            continue
+        group = pieces.pop(key, {})
+        if group or 'receipts' in row:
+            if not group or len(group) != row.get('units') or digest(group) != row.get('receipts'):
+                continue
+        own[row['run'], row['pid'], row['position']] = row
+    return own
+
+
+def _receipt(coord, facts, replay):
+    """Sign only after accept compared this worker's successful replay to the staged bytes."""
+    body = dict(facts, replay=replay, journal=local.prefix(coord.desk.folder/'events.jsonl'))
+    return dict(body, mac=local.tag(coord.audit_key, b'replay', cache._encode(body)))
 
 
 def _replayed_before(folder, facts, protocol_mod, own):
-    """The note of a finished replay of exactly these bytes by exactly this code on this desk, or None."""
+    """An ordinary seal or a self-consistent verify_done in a rewritten journal is insufficient."""
     try:
-        body, _ = _load_sealed(folder/f'{facts["position"]:04}.json', protocol_mod)
-    except (OSError, ValueError, KeyError, TypeError):
-        return None                                 # missing or damaged: the game is replayed again
-    note = body.get('replay') if isinstance(body, dict) else None
-    if not isinstance(note, dict) or {k: v for k, v in body.items() if k != 'replay'} != facts:
+        secret = local.key()
+        if not secret:
+            return None
+        path = folder/f'{facts["position"]:04}.json'
+        body = _unseal(protocol_mod, json.loads(local.read(path, space.NOTE)))
+        signature = body.pop('mac')
+        if not hmac.compare_digest(signature, local.tag(secret, b'replay', cache._encode(body))):
+            return None
+        prefix = body.pop('journal')
+        if prefix != local.prefix(folder.parent.parent/'events.jsonl', prefix['bytes']):
+            return None
+        note = body.pop('replay')
+        if cache._encode(body) != cache._encode(facts):
+            return None
+        line = own.get((note['run'], note['pid'], facts['position'])) or {}
+        expected = {k: v for k, v in line.items() if k not in ('event', 'time', 'ok')}
+        same = cache._encode(expected) == cache._encode({k: v for k, v in note.items() if k != 'finished_at'})
+        return note if same and line.get('result_seal') == facts['result_seal'] else None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return None
-    # A note that was brought here from elsewhere names a replay that this journal never saw.
-    line = own.get((note.get('run'), note.get('pid'), facts['position'])) or {}
-    same = all(k in line and line[k] == v for k, v in note.items() if k != 'finished_at')
-    return note if same and line.get('result_seal') == facts['result_seal'] else None
 
 
 def _proven(coord, part, tar_path, body, tasks, seal):
@@ -1888,12 +2296,17 @@ def _proven(coord, part, tar_path, body, tasks, seal):
              if item['state'] == 'played' and os.path.lexists(folder/f'{t["ordinal"]:04}.json')]
     if not noted:
         return proven, doubtful
-    verifier, own, unseal = _verifier(), _own_replays(coord.desk), part.source.protocol.unseal
+    verifier, own, unseal = _verifier(), _own_replays(coord.desk, part.source.digest), part.source.protocol.unseal
     sizes = {m['path']: dict(bytes=m['size'], sha256=m['sha256']) for m in body['tar']['members']}
     with tarfile.open(tar_path, 'r:') as tar:
         for t in noted:
             pos, prefix = t['ordinal'], _expected_item_prefix(t)+'/'
             files = {k.removeprefix(prefix): v for k, v in sizes.items() if k.startswith(prefix+'reference/')}
+
+            # Import normalizes the schedule before replay. Use the installed bytes if present.
+            schedule = f"reference/{t['split']}/{source.SCHEDULE}"
+            if (part.home/schedule).is_file():
+                files[schedule] = ledger.describe(part.home/schedule)
 
             def read(name, expected):
                 with gzip.open(tar.extractfile(f'{prefix}{part.folder(pos)}/{name}')) as f:
@@ -1945,8 +2358,18 @@ def _placed_now(desk):
 
 
 def _placed_so_far(desk, record):
-    """The same with earlier calls that had to pause while they published."""
+    """Also count this lease's installed attempts if the journal survived but no pause could be recorded."""
     now, earlier = _placed_now(desk), (record.get('paused') or {}).get('placed') or {}
+    if record['state'] == 'staging':
+        attempts = {t['attempt'] for t in record['task_body']['tasks']}
+        attempts.update(p['attempt'] for p in (record.get('pending_proof_attempts') or {}).values())
+        for row in ledger.events(desk.folder)[0]:
+            if row['event'] == 'published' and row['attempt'] in attempts:
+                placed = now[PLACED[row['kind']]]
+                if row['position'] not in placed:
+                    placed.append(row['position'])
+        for placed in now.values():
+            placed.sort()
     return {k: earlier.get(k, [])+[p for p in now[k] if p not in earlier.get(k, [])] for k in now}
 
 
@@ -1986,22 +2409,103 @@ def _pause_import(coord, protocol_mod, record, seal, why, *, replayed=(), doubtf
         limits=coord.limits.describe(),
         peak=coord.peak,
         resume='run the same shard-import again when the machine has room; the result pack stays valid',
-        progress=coord.part.progress(),
     )
 
 
 def import_shard(part, select, *, engine, profile, result_dir, seal, verify_replay=True,
-                 limits=None, launch=None, say=None):
+                 limits=None, launch=None, say=None, branch_parallel=False):
     """Authoritative coordinator: mandatorily verify raw recordings by independent replay and merge in frozen order."""
     require(verify_replay is True,
             'authoritative independent replay verification is mandatory and cannot be disabled')
     _require_formal_part(part)
-    result_dir = Path(result_dir).resolve()
-    _plain(result_dir, stat.S_ISDIR)
-
-    # Without limits of the caller the ordinary ones hold. The small ones of _make_coord are for calls without replays.
     coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
-    _authoritative_prologue(coord, part)
+    try:
+        _authoritative_prologue(coord, part)
+    except guard.Paused as e:
+        return dict(status='paused', stopped=e.why, changed=False, result_seal=seal)
+    try:
+        result = _import_one(coord, profile, Path(result_dir), seal, branch_parallel=branch_parallel)
+        result['progress'] = part.progress()
+        return result
+    finally:
+        coord.desk.close()
+
+
+def _accepted_state(coord, results):
+    """Final placement for accepted tasks only. An earlier pack may have landed during a later import."""
+    part = coord.part
+    ready, waiting, pending, failed = set(), set(), set(), set()
+    for shard_id in {r['shard_id'] for r in results if r['status'] in ('imported', 'duplicate')}:
+        record = _load_record_file(_record_path(coord.desk, shard_id), part.source.protocol)
+        for pos_str, entry in record['accepted_files'].items():
+            pos = int(pos_str)
+            proof = entry.get('proof_file') or entry.get('fork_file')
+            if not all((part.home/name).is_file() for name in entry['files']):
+                waiting.add(pos)
+            elif any(FAILED_RE.fullmatch(Path(rel).name) for rel in entry['files']):
+                failed.add(pos)
+            elif not proof or not (part.home/proof).is_file():
+                pending.add(pos)
+            else:
+                require(ledger.describe(part.home/proof) == (entry.get('proof_desc') or entry.get('fork_desc')),
+                        f'published proof changed at position {pos}')
+                ready.add(pos)
+    return dict(ready=sorted(ready), waiting=sorted(waiting), pending_proofs=sorted(pending), failed=sorted(failed))
+
+
+def import_shards(part, select, *, engine, profile, packs, limits=None, launch=None, say=None, branch_parallel=False):
+    """Independently verify {result, seal} pairs. Refusals are local, a resource pause stops the batch."""
+    _require_formal_part(part)
+    require(isinstance(packs, list) and packs and all(
+        isinstance(p, dict) and set(p) == {'result', 'seal'} and _is_hex64(p['seal'])
+        and isinstance(p['result'], (str, Path)) and str(p['result']) for p in packs),
+        'expected a non-empty list of result directories with their SHA-256 seals')
+    coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
+    try:
+        history = _authoritative_prologue(coord, part)
+    except (guard.Paused, OSError) as e:
+        if not (isinstance(e, guard.Paused) or guard.full(e)):
+            raise
+        return dict(status='paused', stopped=getattr(e, 'why', 'no-space'), packs=[],
+                    unprocessed=list(range(len(packs))))
+    try:
+        live = _bindings(coord, profile)
+        leases = open_positions(coord.desk, part.source.protocol, part.binding())
+        run, _, pid = coord.desk.run.rpartition('-')
+        results = []
+        status = 'accepted'
+        for index, spec in enumerate(packs):
+            # One lock and one Evidence throughout. Journal queries, receipts and disk bills are per pack.
+            coord.desk.run = f'{run}-{index}-{pid}'
+            start = time.monotonic()
+            if index:
+                _boundary(coord)
+            result = _import_one(coord, profile, Path(spec['result']), spec['seal'], leases=leases, live=live,
+                                 branch_parallel=branch_parallel)
+            if result['status'] != 'paused':
+                _boundary(coord)
+            result.update(index=index, seconds=round(time.monotonic()-start, 6))
+            results.append(result)
+            coord.say(dict(stage='shard-import', run=coord.desk.run, index=index, shard_id=result.get('shard_id'),
+                           status=result['status'], seconds=result['seconds']))
+            if result['status'] == 'paused':
+                status = 'paused'
+                break
+            if result['status'] == 'refused':
+                status = 'refused'
+        return dict(status=status, history=history, packs=results, unprocessed=list(range(len(results), len(packs))),
+                    **_accepted_state(coord, results))
+    finally:
+        coord.desk.close()
+
+
+def _import_one(coord, profile, result_dir, seal, *, leases=None, live=None, branch_parallel=False):
+    """Under the caller's lock. Drop all per-pack state before processing another result."""
+    part = coord.part
+    split_replay = bool(branch_parallel and coord.limits.workers >= 2)
+    started = time.monotonic()
+    committing = False
+    checking_result = False
     tmp_dir = None
     before_sig = None
     judged = None               # (shard_id, seal, record) while an error is a verdict on this very pack
@@ -2010,11 +2514,12 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
     outcome = dict(lost=[], verified_replay=None)
     try:
         protocol_mod, archive, digest = part.source.protocol, part.source.archive, part.source.digest
-        live_reg = _registration_binding(part)
-        live_prof = _check_profile(protocol_mod, part.frozen, profile)
-        live_prod = _producer_binding(part)
+        live_reg, live_prof, live_prod = live or _bindings(coord, profile)
 
         # 1. Validate result pack directory and unseal result.json against user-supplied seal.
+        checking_result = True
+        _plain(result_dir, stat.S_ISDIR)
+        result_dir = result_dir.resolve()
         dir_names = {p.name for p in result_dir.iterdir()}
         require(dir_names == {RESULT_INDEX, RESULT_TAR},
                 f'result pack must contain only {RESULT_INDEX} and {RESULT_TAR}, found: {sorted(dir_names)}')
@@ -2068,9 +2573,11 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 waiting=record.get('waiting', []),
                 closed_splits=[],
                 verified_replay=record.get('verified_replay'),
-                progress=part.progress(),
             )
 
+        if leases is not None:
+            require(all(leases.get(t['ordinal']) == shard_id for t in task_body['tasks']),
+                    'result does not own every live lease')
         recovering_staging = record['state'] == 'staging'
         if recovering_staging:
             require(actual_seal == record['pending_result_seal'],
@@ -2114,10 +2621,18 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             _verify_tar(result_dir/RESULT_TAR, result_body['tar'], allowed_fn=allowed)
             proven = _proven(coord, part, result_dir/RESULT_TAR, result_body, task_body['tasks'], actual_seal)[0]
         before_sig = {s: signal.signal(s, coord._signal) for s in (signal.SIGINT, signal.SIGTERM)}
+        guard.idle_claims(coord.desk.folder/'claims', (t['job'] for t in task_body['tasks']), remote=False)
         _sweep_dead_import(coord.desk, task_body['tasks'], record)
         room = coord.space = space.plan(
             coord, part, task_body['tasks'], members, {p: t['ordinal'] for p, t in by_prefix.items()},
             record_bytes=rec_path.stat().st_size, replays=len(played)-len(proven))
+        if split_replay:
+            # Before extraction only the frozen menu budget is known. Reprice from actual plans below.
+            settings = part.frozen['plan']['settings']
+            probes = len(settings['probes']) + int(settings.get('screen_probe', False))
+            space.reserve_pieces(room, (len(played)-len(proven)) * (1 + probes*settings['alternatives']))
+            # PID samples go into both the final record and the journal.
+            room.bill['measurements'] = room.costs.lines(2*space.ROW*(1+coord.limits.workers))
         why = room.short(replay=len(proven) < len(played))
         if why:
             raise guard.Paused(why)
@@ -2240,9 +2755,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         # Phase 1b: MANDATORY independent authoritative replay of EVERY played game (parent + all Q forks).
         # Never trusts remote seal, summary, labels, Q forks, payments, or remote proof files.
         # Always in processes of its own, so that the limits of this machine hold for one replay as for many.
+        checking_result = False
         judged = None                               # from here on only a finished replay is a verdict
         t_verify = time.monotonic()
-        verifier, own = _verifier(), _own_replays(coord.desk)
+        verifier, own = _verifier(), _own_replays(coord.desk, part.source.digest)
         wanted = {e['task']['ordinal']: (e, _receipt_facts(
             coord, e['task'], e['game_files'], e['replay_branches'], e['proof_role'], e['wanted_proof_digest'],
             actual_seal, verifier)) for e in to_verify}
@@ -2262,7 +2778,26 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             for pos, (e, _) in wanted.items() if pos not in replayed
         ]
 
-        def accept(_, h_item, row):
+        activity = shard_branch.Activity()
+        groups = {}
+        if split_replay:
+            judged = pack
+            queue = []
+            for task in tasks:
+                pos = task['positions'][0]
+                entry = wanted[pos][0]
+                view = shard_branch.staged(part, entry['item_stage'])
+                plan = branching.plan_replay_branches(view, pos) if entry['replay_branches'] else None
+                if plan:
+                    groups[pos] = shard_branch.SplitReplay(view, pos, plan)
+                    queue.extend(groups[pos].tasks(task, coord.desk))
+                else:
+                    queue.append(task)  # no recorded forks: keep the full original verifier
+            tasks = queue
+            space.reserve_pieces(room, sum(len(g.pieces) for g in groups.values()))
+            judged = None
+
+        def accept(payload, h_item, row):
             nonlocal judged
             pos = h_item['position']
             entry, facts = wanted[pos]
@@ -2270,6 +2805,25 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             if h_item.get('ok') is not True:
                 raise ValueError(f'authoritative replay failed at pos {pos}: '
                                  f'{h_item.get("error", "missing verification result")}')
+            if pos in groups:
+                group = groups[pos]
+                proof = group.accept(payload, h_item, row)
+                if proof is None:
+                    judged = None
+                    return
+                require(not proof_differs(part.source, proof, entry['wanted_proof']),
+                        'assembled authoritative proof disagrees with recording')
+                if entry['remote_proof_path']:
+                    remote = archive.read(entry['remote_proof_path'])
+                    require(not proof_differs(part.source, remote, proof), 'remote proof changed during replay')
+                reports = list(group.received.values())
+                row = dict(shard_id=shard_id, result_seal=actual_seal, position=pos, pid=row['pid'], exit=0,
+                           units=len(reports), receipts=digest(group.received),
+                           peak=max(r['peak'] for r in reports), threads=max(r['threads'] for r in reports),
+                           processor_seconds=round(sum(r['processor_seconds'] for r in reports), 3),
+                           seconds=round(sum(r['seconds'] for r in reports), 3))
+                h_item = dict(files=entry['game_files'], state='played', replay_branches=True,
+                              proof_role=FORKS, proof_digest=digest(proof))
             cur_files = {rel: ledger.describe(entry['item_stage']/rel) for rel in sorted(entry['game_files'])}
             require(cur_files == entry['game_files'] == h_item.get('files'),
                     f'staged files changed during authoritative verification at pos {pos}')
@@ -2278,10 +2832,18 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                     and h_item.get('proof_role') == entry['proof_role']
                     and h_item.get('proof_digest') == entry['wanted_proof_digest'],
                     f'shard-verify helper result disagrees with coordinator at pos {pos}')
+            if pos in groups:
+                coord.desk.add('verify_done', ok=True, **row)
+                coord.say(dict(stage='verify-done', ok=True, **row))
             judged = None
             replayed[pos] = dict(row, finished_at=_iso(_utc_now()), run=coord.desk.run)
-            receipts.mkdir(parents=True, exist_ok=True)
-            _dump_sealed(receipts/f'{pos:04}.json', protocol_mod, dict(facts, replay=replayed[pos]))
+            if coord.audit_key:
+                note = _sealed(protocol_mod, _receipt(coord, facts, replayed[pos]))
+                # Costs.receipt budgets one NOTE. A very long source path can make
+                # the optional recovery record too large, in which case replay again.
+                if len(json.dumps(note, sort_keys=True, indent=1, allow_nan=False).encode()) <= space.NOTE:
+                    receipts.mkdir(parents=True, exist_ok=True)
+                    ledger.dump(receipts/f'{pos:04}.json', note)
 
         def room_for_replay():
             if coord._helpers or len(replayed) > len(reused):
@@ -2290,7 +2852,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             return room.short()
 
         lost, most = coord._run_replays(worker.SHARD_VERIFY, tasks, accept, room=room_for_replay,
-                                        shard_id=shard_id, result_seal=actual_seal)
+                                        activity=activity, shard_id=shard_id, result_seal=actual_seal)
         remaining = sorted(set(wanted)-set(replayed))
         verified_replay = dict(
             mandatory=True,
@@ -2304,8 +2866,9 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             reused=reused,
             replays=[replayed[p] for p in sorted(replayed)],
             seconds=round(time.monotonic() - t_verify, 3),
-            processor_seconds=round(sum(replayed[p]['processor_seconds'] for p in replayed if p not in reused)
-                                    + sum(r['processor_seconds'] for r in lost), 3),
+            processor_seconds=round(sum(activity.cpu.values()), 3),
+            branch_parallel=split_replay,
+            activity=activity.report(),
             peak={k: coord.peak[k] for k in ('one', 'together', 'coordinator', 'total_rss', 'threads',
                                              'memory_left', 'disk_left')},
         )
@@ -2313,9 +2876,12 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         if remaining:
             require(coord.halt, f'positions {remaining} were not replayed')
             raise guard.Paused(coord.halt)
-        room.done('replay', 'locks')
+        room.done('replay', 'locks', 'pieces')
+        if split_replay:
+            room.bill['measurements'] = room.costs.lines(2*len(json.dumps(verified_replay['activity'], indent=1)))
 
         # Stage authoritative proof files (written ONLY by the coordinator after replay passed!).
+        replay_done = time.monotonic()
         pending_proofs_prev = record.get('pending_proof_attempts') or {}
         pending_forks_prev = record.get('pending_fork_attempts') or {}
         for entry in prepared_items:
@@ -2350,8 +2916,9 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
 
         # Final re-check of room, authoritative claim & existing files right before ANY commit!
         room.check()
+        coord._alone()
         part.claim()
-        coord._unmoved()
+        _boundary(coord)
 
         # 6. PHASE 2: Atomic staging commit + per-split ordered publication + partition closure.
         pending_proof_attempts = {
@@ -2365,6 +2932,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
         staging_record = dict(record, state='staging', pending_result_seal=actual_seal,
                               pending_proof_attempts=pending_proof_attempts,
                               pending_fork_attempts=pending_fork_attempts)
+        committing = True
         _save_record(coord.desk, protocol_mod, staging_record)
         room.paid('commit', room.record_cost)
 
@@ -2435,13 +3003,15 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
 
         # The last moment at which this import can still leave nothing behind. From here on it can only be finished.
         room.check()
+        _sync_dir(coord.desk.folder/'attempts')
+        _sync_dir(coord.desk.folder)
         made.clear()
         pack = (shard_id, actual_seal, staging_record)
         for row in staged_rows:
             coord.desk.add('staged', **row)
         touched_splits = {t['split'] for t in task_body['tasks']}
         published_games, published_proofs, published_parent_proofs, waiting_games, closed_splits = _drain_ordered_publication(
-            coord, part, touched_splits,
+            coord, part, touched_splits, shard_id=shard_id,
             newly_verified_rows=newly_verified_rows,
             newly_retry_positions=newly_retry_positions,
             room=room,
@@ -2482,12 +3052,20 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
             waiting=waiting_games,
             closed_splits=closed_splits,
             verified_replay=verified_replay,
-            progress=part.progress(),
+            **(dict(prepare_seconds=round(t_verify-started, 6),
+                    publish_seconds=round(time.monotonic()-replay_done, 6)) if leases is not None else {}),
         )
     except BaseException as e:
         failure = None
         why = e.why if isinstance(e, guard.Paused) else 'no-space' if guard.full(e) else None
         if why is not None and pack is not None:
+            # A directory flush or journal append may fail *after* the atomic final record replacement.
+            # Never downgrade that lease. The same pack must pass the full duplicate check on restart.
+            if committing and _load_record_file(rec_path, protocol_mod)['state'] == 'imported':
+                return dict(status='paused', stopped=why, lease='imported', shard_id=shard_id,
+                            task_seal=record['task_seal'], result_seal=actual_seal,
+                            duplicate=False, changed=True, noted=False, verified_replay=verified_replay,
+                            **_placed_now(coord.desk), waiting=waiting_games, closed_splits=closed_splits)
             disk = coord.space and coord.space.describe()
             # Only what this call made, and first of all: the notes below may need the room.
             for folder in ([tmp_dir] if tmp_dir else [])+made:
@@ -2514,6 +3092,10 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 pass
         if failure is not None:
             raise failure
+        local_refusal = (checking_result or judged is not None) and not coord.halt and not coord.signals
+        if leases is not None and local_refusal and isinstance(e, (
+                ValueError, KeyError, TypeError, FileNotFoundError, EOFError, gzip.BadGzipFile, zlib.error)):
+            return dict(status='refused', result_seal=seal, reason=str(e)[:512])
         raise
     finally:
         if before_sig is not None:
@@ -2521,7 +3103,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
                 signal.signal(s, old)
         if tmp_dir is not None:
             shutil.rmtree(tmp_dir, ignore_errors=True)
-        coord.desk.close()
+        coord.space = None
 
 
 # --- 4. AUTHORITATIVE RELEASE (DISCONNECT / TIMEOUT RECOVERY) ---
@@ -2601,6 +3183,9 @@ def summary(part):
         items.append(dict(
             shard_id=rec['shard_id'],
             state=st,
+            batch_id=rec.get('batch_id'),
+            batch_index=rec.get('batch_index'),
+            export_pending=rec.get('export_pending', False),
             overdue=overdue,
             created_at=rec['created_at'],
             expires_at=rec.get('expires_at'),

@@ -1,11 +1,14 @@
 """Locks, limits and measurements of processes. Linux only, like the hard links of the archive."""
 from __future__ import annotations
 
+from collections import defaultdict
+from contextlib import ExitStack
 import ctypes
 import errno
 import fcntl
 import os
 from pathlib import Path
+import re
 import signal
 
 GIB = 1 << 30
@@ -165,3 +168,33 @@ def foreign(base):
         if command and not _elsewhere(*command, base, cwd):
             found.append((int(entry.name), command[0]))
     return sorted(found)
+
+
+def idle_claims(folder, jobs, *, remote):
+    """Called under the runner/desk lock before any recovery, including a mode change.
+
+    The remote runner names claims unit-job, the desk names them kind-job-unit.
+    Inspect the claims directory independently of potentially torn attempt manifests.
+    """
+    jobs = set(jobs)
+    claims = defaultdict(list)
+    for path in folder.glob('*.lock'):
+        if remote:
+            job = path.stem.rpartition('-')[2]
+        else:
+            match = re.fullmatch(r'shard-verify-([0-9a-f]{64})(?:-.*)?', path.stem)
+            if not match:
+                continue
+            job = match[1]
+        if job in jobs:
+            claims[job].append(path)
+    # Hold one whole group at a time, even on a desk with thousands of closed jobs.
+    for group in claims.values():
+        with ExitStack() as held:
+            for path in sorted(group):
+                if path.is_symlink() or not path.is_file():
+                    raise ValueError('invalid worker claim')
+                handle = lock(path)
+                if handle is None:
+                    raise Paused('worker-held', 'a worker of an earlier run still holds this job')
+                held.enter_context(handle)
