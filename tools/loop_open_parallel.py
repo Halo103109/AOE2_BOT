@@ -8,10 +8,10 @@
     python -B tools/loop_open_parallel.py compare STUDY STUDY
     python -B tools/loop_open_parallel.py bench   --plan PILOT --engine DIR --profile DIR --output NEW_DIR [--branch-parallel]
     python -B tools/loop_open_parallel.py shard-export  --part formal --engine DIR --profile DIR --data-root DIR --output NEW_DIR [--split S] [--upto N] [--count N] [--skip N] [--positions P ...] [--retry-failed] [--fork-replay auto|all|none] [--ttl-hours H]
-    python -B tools/loop_open_parallel.py shard-run     --shard TASK_DIR --seal SHA256 --engine DIR --profile DIR --work-dir DIR --output NEW_DIR [--workers 2] [--max-games N] [--max-minutes M]
-    python -B tools/loop_open_parallel.py shard-import  --part formal --engine DIR --profile DIR --data-root DIR --result RESULT_DIR --seal SHA256 [--workers N] [--verify-replay]
+    python -B tools/loop_open_parallel.py shard-run     --shard TASK_DIR --seal SHA256 --engine DIR --profile DIR --work-dir DIR --output NEW_DIR [--workers 2] [--branch-parallel] [--max-games N] [--max-minutes M]
+    python -B tools/loop_open_parallel.py shard-import  --part formal --engine DIR --profile DIR --data-root DIR --result RESULT_DIR --seal SHA256 [--workers N] [--branch-parallel] [--verify-replay]
     python -B tools/loop_open_parallel.py shard-export-batch --engine DIR --profile DIR --data-root DIR --manifest EXPORTS.json
-    python -B tools/loop_open_parallel.py shard-import-batch --engine DIR --profile DIR --data-root DIR --manifest RESULTS.json [--workers N]
+    python -B tools/loop_open_parallel.py shard-import-batch --engine DIR --profile DIR --data-root DIR --manifest RESULTS.json [--workers N] [--branch-parallel]
     python -B tools/loop_open_parallel.py shard-release --part formal --engine DIR --profile DIR --data-root DIR (--shard ID | --expired) [--reason TEXT]
     python -B tools/loop_open_parallel.py shard-status  --part formal --data-root DIR
 
@@ -105,7 +105,7 @@ def arguments(argv):
             sub.add_argument('--engine', type=Path, required=True)
             sub.add_argument('--profile', type=Path, required=True)
             sub.add_argument('--workers', type=int, default=2 if name in ('collect', 'replay', 'bench', 'shard-run') else 1)
-        if name in ('collect', 'replay', 'bench'):
+        if name in ('collect', 'replay', 'bench', 'shard-run', 'shard-import', 'shard-import-batch'):
             sub.add_argument('--branch-parallel', action='store_true',
                              help='run Q forks in parallel across the shared global worker budget')
         if name in ('collect', 'replay', 'shard-run', 'shard-export', 'shard-import', 'shard-release', *BATCH):
@@ -176,7 +176,7 @@ def main(argv=None, *, launch=None):
             args.shard, seal=args.seal, engine=args.engine, profile=args.profile,
             work_dir=args.work_dir, output=args.output, producer_root=args.producer, producer=producer,
             sheet=args.sheet, limits=limits, max_games=args.max_games, max_minutes=args.max_minutes,
-            launch=launch, say=progress)
+            launch=launch, say=progress, branch_parallel=args.branch_parallel)
         emit(done)
         return 1 if done['lost'] else 0
     select = {k: str(v.resolve()) if isinstance(v, Path) else v
@@ -197,8 +197,9 @@ def main(argv=None, *, launch=None):
         prepared = time.monotonic()
         progress(dict(stage='shard-init', seconds=round(prepared-start, 6)))
         action = code.shard.export_shards if args.stage == 'shard-export-batch' else code.shard.import_shards
+        options = dict(branch_parallel=args.branch_parallel) if args.stage == 'shard-import-batch' else {}
         done = action(part, select, engine=args.engine, profile=args.profile, packs=packs,
-                      limits=limits, launch=launch, say=progress)
+                      limits=limits, launch=launch, say=progress, **options)
         emit(dict(done, init_seconds=round(prepared-start, 6), total_seconds=round(time.monotonic()-start, 6)))
         return PAUSED if done['status'] == 'paused' else int(done['status'] == 'refused')
     if args.stage == 'shard-export':
@@ -212,7 +213,8 @@ def main(argv=None, *, launch=None):
     if args.stage == 'shard-import':
         done = code.shard.import_shard(
             part, select, engine=args.engine, profile=args.profile, result_dir=args.result,
-            seal=args.seal, verify_replay=True, limits=limits, launch=launch, say=progress)
+            seal=args.seal, verify_replay=True, limits=limits, launch=launch, say=progress,
+            branch_parallel=args.branch_parallel)
         emit(done)
         return PAUSED if done['status'] == 'paused' else 0
     if args.stage == 'shard-release':

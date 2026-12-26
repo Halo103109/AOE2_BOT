@@ -499,6 +499,11 @@ class Part:
         else:
             self.frozen = self.run.study.frozen if self.run is not None else source.archive.read(self.home/'protocol.json.gz')
         self.order = source.archive.read(self.home/'pilot/order.json.gz')
+        self._index_jobs()
+
+    def _index_jobs(self):
+        """Index the frozen schedule, also used by the isolated remote shard view."""
+        source = self.source
         self.jobs = source.pilot._jobs(self.frozen)
         self.keys = [source.digest(j) for j in self.jobs]
         require(self.order['jobs'] == self.keys, 'frozen for other games')

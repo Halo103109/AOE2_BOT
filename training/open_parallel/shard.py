@@ -21,10 +21,10 @@ Security boundary:
 - Before writing a single byte to attempts/ or the study directory, the authoritative coordinator
   re-verifies its live registration/claim/existing-file integrity, validates the archive strictly against
   its own authoritative shard record, checks exact file sets and identities via Part.check_game, and
-  MANDATORILY executes independent authoritative proof.prove(...) on every played game (with branches=True
-  whenever require_fork_replay is set OR the recording carries any Q forks, interventions, payments, or
-  Q evidence, plus exact summary/evidence key, economy, and diagnostics verification).
-- Mandatory authoritative replay always runs in isolated local processes, one per game, also with
+  MANDATORILY executes independent authoritative proof.prove(...) on every played game. Whenever required
+  or carrying Q evidence, all forks are replayed too (inline or individually with --branch-parallel).
+  Both paths verify exact summary/evidence keys, economy and diagnostics.
+- Mandatory authoritative replay always runs in isolated local processes, one per game or parent/fork, also with
   --workers 1. They follow the coordinator's rules for games: slots, processor, memory, disk, deadline and
   signals. A machine without room for one replay starts none. The import then pauses: nothing is staged or
   published, the shard keeps its lease, and the same command goes on later. Only whole reports of replays
@@ -58,7 +58,7 @@ from tempfile import mkdtemp
 import time
 import zlib
 
-from . import cache, coordinator, guard, ledger, local, source, space, worker
+from . import branching, cache, coordinator, guard, ledger, local, shard_branch, source, space, worker
 from .evidence import CHECK
 from .source import FORKS, GAME, OWN, PARENT, SPLITS, require
 
@@ -424,6 +424,36 @@ def _run_authoritative_prove(part, ref_root, job, summary, options, *, branches,
     return found, expected_economy, expected_diag
 
 
+def _checked_replay(part, position, item_stage, summary, ev_doc, proof_role):
+    """Both replay paths must check economy, diagnostics, no-payment probes and all native facts."""
+    job, digest = part.jobs[position-1], part.source.digest
+    sp = job['split']
+    options = part.options(sp)
+    found_proof, expected_economy, expected_diag = _run_authoritative_prove(
+        part, item_stage/'reference'/sp, job, summary, options, branches=proof_role == FORKS, ev_doc=ev_doc)
+    require(digest(summary['economy']) == digest(expected_economy),
+            f'summary economy snapshot disagrees with authoritative replay at pos {position}')
+    require(digest(summary['diagnostics']) == digest(expected_diag),
+            f'summary diagnostics disagrees with authoritative replay at pos {position}')
+
+    wanted_proof = expected_proof(part.source, part.frozen, part.order, job, summary, proof_role, ev_doc)
+    other = sorted(k for k in found_proof
+                   if k not in wanted_proof or digest(found_proof[k]) != digest(wanted_proof[k]))
+    require(set(found_proof) == BASE_PROOF_KEYS and not other,
+            f'authoritative replay proof disagrees with recording at pos {position}: {", ".join(other)}')
+
+    return found_proof, wanted_proof
+
+
+def verify_staged_parent(part, position, game_files, piece):
+    """An independent natural replay only. Its report cannot authorize any fork or publication."""
+    row = part.check_game(position, part.home, game_files)
+    require(row['state'] == 'played', 'missing staged game for parent verification')
+    summary, document, _, _ = branching._verified_replay_archive(part, position, probe_count=piece['probe_count'])
+    found, _ = _checked_replay(part, position, part.home, summary, document, PARENT)
+    return found
+
+
 def verify_staged_game(part, position, item_stage, raw_game_files, *, require_fork_replay,
                        remote_proof_path=None):
     """Authoritatively verify one staged remote game via Part.check_game + mandatory proof.prove.
@@ -452,18 +482,7 @@ def verify_staged_game(part, position, item_stage, raw_game_files, *, require_fo
 
     replay_branches = _needs_fork_replay(require_fork_replay, summary, ev_doc, stored_rec, options)
     proof_role = FORKS if replay_branches else PARENT
-    found_proof, expected_economy, expected_diag = _run_authoritative_prove(
-        part, item_stage/'reference'/sp, job, summary, options, branches=replay_branches, ev_doc=ev_doc)
-    require(digest(summary['economy']) == digest(expected_economy),
-            f'summary economy snapshot disagrees with authoritative replay at pos {position}')
-    require(digest(summary['diagnostics']) == digest(expected_diag),
-            f'summary diagnostics disagrees with authoritative replay at pos {position}')
-
-    wanted_proof = expected_proof(part.source, part.frozen, part.order, job, summary, proof_role, ev_doc)
-    other = sorted(k for k in found_proof
-                   if k not in wanted_proof or digest(found_proof[k]) != digest(wanted_proof[k]))
-    require(set(found_proof) == BASE_PROOF_KEYS and not other,
-            f'authoritative replay proof disagrees with recording at pos {position}: {", ".join(other)}')
+    _, wanted_proof = _checked_replay(part, position, item_stage, summary, ev_doc, proof_role)
 
     if require_fork_replay:
         require(remote_proof_path is not None and Path(remote_proof_path).is_file(),
@@ -1220,7 +1239,8 @@ def _remote_expected_files(t, stage):
 
 
 def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_root=OWN, producer=None,
-              sheet=None, limits=None, max_games=None, max_minutes=None, launch=None, say=None):
+              sheet=None, limits=None, max_games=None, max_minutes=None, launch=None, say=None,
+              branch_parallel=False):
     """Remote host: run assigned tasks in isolated work_dir using worker.py and pack result bundle."""
     say = say or (lambda row: None)
     launch = launch or coordinator.LAUNCH
@@ -1365,6 +1385,10 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         peak = dict(workers=0, together=0, one=0, coordinator=0, total_rss=0, threads=0,
                     memory_left=guard.memory(), disk_left=coordinator._disk_free(work_dir))
         processor = 0.0
+        split_run = bool(branch_parallel and limits.workers >= 2)
+        active, broken, degraded = {}, set(), set()
+        activity = shard_branch.Activity()
+        reused_units = 0
         halt = None
         lost = []
         completed = {}  # ordinal -> (attempt_folder, state, rel_files)
@@ -1378,7 +1402,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
         def _check_completed_attempt(t, folder):
             att = ledger.Attempt(folder)
             if att.result is None:
-                claim = guard.lock(att.task['claim'])
+                claim = guard.lock(claims_root/f'shard-game-{t["job"]}.lock')
                 require(claim is not None, f'a worker of an earlier shard-run still runs: {folder.name}')
                 claim.close()
                 return None
@@ -1405,6 +1429,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
             for pos in task_order:
                 t = tasks_by_pos[pos]
                 folder = attempts_root/t['attempt']
+                require(not folder.is_symlink(), 'symlinked remote attempt')
                 if (folder/'task.json').is_file():
                     res = _check_completed_attempt(t, folder)
                     if res is not None:
@@ -1418,6 +1443,13 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 if avail < limits.disk:
                     halt = 'low-disk'
                     return False
+                slots = guard.cpu_slots()
+                if slots < limits.workers:
+                    degraded.add('cpu')
+                if len(running) >= slots:
+                    if not running:
+                        halt = 'low-cpu'
+                    return False
                 for w in running.values():
                     w.watch()
                 owed = sum(max(0, limits.worker - w.now) for w in running.values())
@@ -1425,6 +1457,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 peak['memory_left'] = min(peak['memory_left'], free)
                 if free >= limits.reserve + limits.worker + owed:
                     return True
+                degraded.add('memory')
                 if not running:
                     halt = 'low-memory'
                 return False
@@ -1432,13 +1465,15 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
             def start_one(pos):
                 t = tasks_by_pos[pos]
                 base_folder = attempts_root/t['attempt']
-                # If a prior attempt crashed without result.json, archive it beside as .lost-<n> and start fresh.
-                if base_folder.exists():
+                # Only split attempts have independently checked checkpoints.
+                resume = (split_run and (base_folder/'task.json').is_file()
+                          and ledger.load(base_folder/'task.json').get('branch_parallel') is True)
+                if base_folder.exists() and not resume:
                     idx = 1
                     while (attempts_root/f'{t["attempt"]}.lost-{idx}').exists():
                         idx += 1
                     base_folder.rename(attempts_root/f'{t["attempt"]}.lost-{idx}')
-                (base_folder/'tmp').mkdir(parents=True)
+                (base_folder/'tmp').mkdir(parents=True, exist_ok=resume)
                 claim_path = claims_root/f'shard-game-{t["job"]}.lock'
                 payload = dict(
                     kind=worker.SHARD_GAME,
@@ -1456,71 +1491,122 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     parent=os.getpid(),
                     claim=str(claim_path),
                 )
-                ledger.dump(base_folder/'task.json', payload)
-                att = ledger.Attempt(base_folder)
-                env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(base_folder/'tmp'),
+                if split_run:
+                    payload.update(branch_parallel=True, task_seal=actual_seal)
+                if resume:
+                    old = ledger.load(base_folder/'task.json')
+                    require(digest(dict(old, parent=payload['parent'])) == digest(payload),
+                            'changed shard attempt on resume')
+                    # A crash during assembly may leave a partial file or a proof without the
+                    # final report. Rebuild only the stage, from the checked individual runs.
+                    if (base_folder/'study').exists():
+                        (base_folder/'study').rename(base_folder/f'study.lost-{time.monotonic_ns()}')
+                else:
+                    ledger.dump(base_folder/'task.json', payload)
+                if split_run:
+                    part = shard_branch.RemotePart(producer, study, frozen, order, base_folder/'study')
+                    active[pos] = shard_branch.RemoteGame(part, base_folder, payload)
+                    advance(pos)
+                else:
+                    start_worker(ledger.Attempt(base_folder))
+
+            def start_worker(att):
+                folder, pos = att.folder, att.task['position']
+                unit = shard_branch.piece_name(att.task)
+                require((pos, unit) not in running, 'duplicate running shard task')
+                env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', TMPDIR=str(folder/'tmp'),
                            **dict.fromkeys(guard.THREADS, '1'))
-                log_event('started', position=pos, attempt=base_folder.name, job=t['job'])
-                with open(base_folder/'worker.log', 'ab') as wlog:
-                    proc = subprocess.Popen([*launch, str(base_folder/'task.json')],
+                with open(folder/'worker.log', 'ab') as wlog:
+                    proc = subprocess.Popen([*launch, str(folder/'task.json')],
                                             stdin=subprocess.DEVNULL, stdout=wlog, stderr=wlog,
                                             env=env, start_new_session=True)
-                running[pos] = coordinator.Worker(att, proc)
+                running[pos, unit] = coordinator.Worker(att, proc)
                 peak['workers'] = max(peak['workers'], len(running))
-                say(dict(stage='shard-started', shard_id=task_body['shard_id'], position=pos,
-                         attempt=base_folder.name, pid=proc.pid))
+                row = dict(position=pos, attempt=tasks_by_pos[pos]['attempt'], job=att.task['job'],
+                           pid=proc.pid, unit=unit)
+                log_event('started', **row)
+                say(dict(stage='shard-started', shard_id=task_body['shard_id'], **row))
+
+            def finish(pos, folder, **facts):
+                res = _check_completed_attempt(tasks_by_pos[pos], folder)
+                require(res is not None, f'worker left incomplete result for pos {pos}')
+                completed[pos] = (folder, res[0], res[1])
+                log_event('completed', position=pos, attempt=folder.name, state=res[0], **facts)
+                say(dict(stage='shard-completed', shard_id=task_body['shard_id'], position=pos, state=res[0]))
+
+            def advance(pos):
+                nonlocal halt, reused_units
+                if coordinator._disk_free(work_dir) < limits.disk:
+                    halt = halt or 'low-disk'
+                    return
+                state = active[pos]
+                if pos not in broken and state.advance():
+                    finish(pos, state.folder, reused=state.reused)
+                    reused_units += state.reused
+                    del active[pos]
 
             while True:
                 # Reap finished workers.
-                for pos, w in sorted(list(running.items())):
+                for (pos, unit), w in sorted(list(running.items())):
                     ended = w.ended()
                     if ended is None:
                         continue
-                    del running[pos]
+                    del running[pos, unit]
                     code_rc, proc_s = ended
                     processor += proc_s
                     peak['one'] = max(peak['one'], w.peak)
                     folder = w.attempt.folder
-                    t = tasks_by_pos[pos]
-                    if (folder/'result.json').is_file():
-                        res = _check_completed_attempt(t, folder)
-                        require(res is not None, f'worker left incomplete result for pos {pos}')
-                        completed[pos] = (folder, res[0], res[1])
-                        log_event('completed', position=pos, attempt=folder.name, state=res[0],
-                                  exit=code_rc, peak=w.peak, processor_seconds=round(proc_s, 3))
-                        say(dict(stage='shard-completed', shard_id=task_body['shard_id'],
-                                 position=pos, state=res[0]))
+                    facts = activity.record(folder, w.attempt.task, w.process.pid, proc_s)
+                    facts.update(pid=w.process.pid, exit=code_rc, peak=w.peak, threads=w.threads,
+                                 processor_seconds=round(proc_s, 6), seconds=round(time.monotonic()-w.begun, 6))
+                    if not w.why and code_rc == 0 and (folder/'result.json').is_file():
+                        if split_run:
+                            active[pos].accept(w.attempt)
+                            log_event('piece_done', position=pos, **facts)
+                        else:
+                            finish(pos, folder, **facts)
                     else:
+                        broken.add(pos)
                         err = folder/'error.json'
                         why = w.why or 'worker-error' if err.is_file() or w.why else 'worker-died'
                         extra = ledger.load(err) if err.is_file() else {}
-                        row = dict(position=pos, attempt=folder.name, why=why, exit=code_rc,
-                                   peak=w.peak, processor_seconds=round(proc_s, 3), **extra)
+                        row = dict(position=pos, attempt=folder.name, why=why, **facts, **extra)
                         lost.append(row)
                         halt = halt or why
                         log_event('lost', **row)
                         say(dict(stage='shard-lost', shard_id=task_body['shard_id'], **row))
 
-                # Dispatch new work.
+                for pos in list(active):
+                    advance(pos)
+
+                # Only admission of a new game charges the budget. Finish already admitted
+                # games, including their remote proofs, even when max-games was reached.
                 while True:
                     if signals[0] and not halt:
                         halt = 'signal'
                     if signals[0] > 1:
                         for w in running.values():
                             w.kill('signal')
-                    free_pos = [p for p in task_order if p not in completed and p not in running]
-                    if halt or not free_pos or len(running) >= limits.workers:
+                    if halt or len(running) >= limits.workers:
                         break
-                    if budget.why is None and not has_room():
+                    ready = next((g for g in active.values() if g.ready), None)
+                    if ready is not None:
+                        if not has_room():
+                            break
+                        start_worker(ready.take())
+                        continue
+                    busy = {p for p, _ in running}
+                    free_pos = next((p for p in task_order if p not in completed and p not in active
+                                     and p not in busy), None)
+                    if free_pos is None or budget.why or not has_room() or budget():
                         break
-                    if budget():
-                        break
-                    start_one(free_pos[0])
+                    start_one(free_pos)
 
                 if not running:
                     break
 
                 # Measure resources & enforce per-job timeout.
+                activity.sample(running.values())
                 for w in running.values():
                     w.watch()
                     if time.monotonic() - w.begun > 60 * limits.job_minutes:
@@ -1536,13 +1622,16 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     memory_left=min(peak['memory_left'], free),
                     disk_left=min(peak['disk_left'], coordinator._disk_free(work_dir)),
                 )
-                if free < limits.reserve / 2 and len(running) > 1:
+                if free < limits.reserve / 2 and (split_run or len(running) > 1):
                     running[max(running)].kill('low-memory')
                 time.sleep(coordinator.POLL)
 
             remaining = [p for p in task_order if p not in completed]
             seconds = round(time.monotonic() - begun, 3)
             why_stop = halt or budget.why
+            measured = dict(branch_parallel=split_run, activity=activity.report(),
+                            reused_units=reused_units+sum(g.reused for g in active.values()),
+                            degradation_reasons=sorted(degraded))
             if remaining:
                 out = dict(
                     status='incomplete',
@@ -1558,7 +1647,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                     stopped=why_stop,
                     seconds=seconds,
                     processor_seconds=round(processor, 3),
-                    peak=peak,
+                    peak=peak, **measured,
                 )
                 log_event('end', **{k: out[k] for k in ('status', 'completed', 'remaining', 'stopped', 'seconds')})
                 return out
@@ -1635,7 +1724,7 @@ def run_shard(shard_dir, *, seal, engine, profile, work_dir, output, producer_ro
                 stopped=why_stop,
                 seconds=seconds,
                 processor_seconds=round(processor, 3),
-                peak=peak,
+                peak=peak, **measured,
             )
             log_event('end', status='completed', result_seal=result_seal, completed=task_order, seconds=seconds)
             return out
@@ -2023,10 +2112,23 @@ def _receipt_facts(coord, t, game_files, branches, role, proof_digest, seal, ver
                 replay_branches=branches, proof_role=role, proof_digest=proof_digest)
 
 
-def _own_replays(desk):
-    """{(run, pid, position): line} of every replay that this desk itself saw end well, from its journal."""
-    return {(r['run'], r['pid'], r['position']): r for r in ledger.events(desk.folder)[0]
-            if r.get('event') == 'verify_done' and r.get('ok') is True}
+def _own_replays(desk, digest=cache._digest):
+    """Finished local replays. A split receipt also needs its complete original journal group."""
+    own, pieces = {}, {}
+    for row in ledger.events(desk.folder)[0]:
+        if row.get('ok') is not True or row.get('event') not in ('verify_done', 'verify_piece_done'):
+            continue
+        key = row['run'], row['position'], row.get('result_seal')
+        if row['event'] == 'verify_piece_done':
+            pieces.setdefault(key, {})[row['unit']] = {
+                k: v for k, v in row.items() if k not in ('event', 'run', 'time', 'ok')}
+            continue
+        group = pieces.pop(key, {})
+        if group or 'receipts' in row:
+            if not group or len(group) != row.get('units') or digest(group) != row.get('receipts'):
+                continue
+        own[row['run'], row['pid'], row['position']] = row
+    return own
 
 
 def _receipt(coord, facts, replay):
@@ -2053,7 +2155,8 @@ def _replayed_before(folder, facts, protocol_mod, own):
         if cache._encode(body) != cache._encode(facts):
             return None
         line = own.get((note['run'], note['pid'], facts['position'])) or {}
-        same = all(k in line and line[k] == v for k, v in note.items() if k != 'finished_at')
+        expected = {k: v for k, v in line.items() if k not in ('event', 'time', 'ok')}
+        same = cache._encode(expected) == cache._encode({k: v for k, v in note.items() if k != 'finished_at'})
         return note if same and line.get('result_seal') == facts['result_seal'] else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return None
@@ -2070,7 +2173,7 @@ def _proven(coord, part, tar_path, body, tasks, seal):
              if item['state'] == 'played' and os.path.lexists(folder/f'{t["ordinal"]:04}.json')]
     if not noted:
         return proven, doubtful
-    verifier, own, unseal = _verifier(), _own_replays(coord.desk), part.source.protocol.unseal
+    verifier, own, unseal = _verifier(), _own_replays(coord.desk, part.source.digest), part.source.protocol.unseal
     sizes = {m['path']: dict(bytes=m['size'], sha256=m['sha256']) for m in body['tar']['members']}
     with tarfile.open(tar_path, 'r:') as tar:
         for t in noted:
@@ -2187,7 +2290,7 @@ def _pause_import(coord, protocol_mod, record, seal, why, *, replayed=(), doubtf
 
 
 def import_shard(part, select, *, engine, profile, result_dir, seal, verify_replay=True,
-                 limits=None, launch=None, say=None):
+                 limits=None, launch=None, say=None, branch_parallel=False):
     """Authoritative coordinator: mandatorily verify raw recordings by independent replay and merge in frozen order."""
     require(verify_replay is True,
             'authoritative independent replay verification is mandatory and cannot be disabled')
@@ -2195,7 +2298,7 @@ def import_shard(part, select, *, engine, profile, result_dir, seal, verify_repl
     coord = _make_coord(part, select, engine, profile, limits or coordinator.Limits(1), launch, say)
     _authoritative_prologue(coord, part)
     try:
-        result = _import_one(coord, profile, Path(result_dir), seal)
+        result = _import_one(coord, profile, Path(result_dir), seal, branch_parallel=branch_parallel)
         result['progress'] = part.progress()
         return result
     finally:
@@ -2224,7 +2327,7 @@ def _accepted_state(coord, results):
     return dict(ready=sorted(ready), waiting=sorted(waiting), pending_proofs=sorted(pending), failed=sorted(failed))
 
 
-def import_shards(part, select, *, engine, profile, packs, limits=None, launch=None, say=None):
+def import_shards(part, select, *, engine, profile, packs, limits=None, launch=None, say=None, branch_parallel=False):
     """Independently verify {result, seal} pairs. Refusals are local, a resource pause stops the batch."""
     _require_formal_part(part)
     require(isinstance(packs, list) and packs and all(
@@ -2247,7 +2350,8 @@ def import_shards(part, select, *, engine, profile, packs, limits=None, launch=N
             # One lock and one Evidence throughout. Journal queries, receipts and disk bills are per pack.
             coord.desk.run = f'{run}-{index}-{pid}'
             start = time.monotonic()
-            result = _import_one(coord, profile, Path(spec['result']), spec['seal'], leases=leases)
+            result = _import_one(coord, profile, Path(spec['result']), spec['seal'], leases=leases,
+                                 branch_parallel=branch_parallel)
             result.update(index=index, seconds=round(time.monotonic()-start, 6))
             results.append(result)
             coord.say(dict(stage='shard-import', run=coord.desk.run, index=index, shard_id=result.get('shard_id'),
@@ -2263,9 +2367,10 @@ def import_shards(part, select, *, engine, profile, packs, limits=None, launch=N
         coord.desk.close()
 
 
-def _import_one(coord, profile, result_dir, seal, *, leases=None):
+def _import_one(coord, profile, result_dir, seal, *, leases=None, branch_parallel=False):
     """Under the caller's lock. Drop all per-pack state before processing another result."""
     part = coord.part
+    split_replay = bool(branch_parallel and coord.limits.workers >= 2)
     started = time.monotonic()
     committing = False
     checking_result = False
@@ -2390,6 +2495,13 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
         room = coord.space = space.plan(
             coord, part, task_body['tasks'], members, {p: t['ordinal'] for p, t in by_prefix.items()},
             record_bytes=rec_path.stat().st_size, replays=len(played)-len(proven))
+        if split_replay:
+            # Before extraction only the frozen menu budget is known. Reprice from actual plans below.
+            settings = part.frozen['plan']['settings']
+            probes = len(settings['probes']) + int(settings.get('screen_probe', False))
+            space.reserve_pieces(room, (len(played)-len(proven)) * (1 + probes*settings['alternatives']))
+            # PID samples go into both the final record and the journal.
+            room.bill['measurements'] = room.costs.lines(2*space.ROW*(1+coord.limits.workers))
         why = room.short(replay=len(proven) < len(played))
         if why:
             raise guard.Paused(why)
@@ -2515,7 +2627,7 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
         checking_result = False
         judged = None                               # from here on only a finished replay is a verdict
         t_verify = time.monotonic()
-        verifier, own = _verifier(), _own_replays(coord.desk)
+        verifier, own = _verifier(), _own_replays(coord.desk, part.source.digest)
         wanted = {e['task']['ordinal']: (e, _receipt_facts(
             coord, e['task'], e['game_files'], e['replay_branches'], e['proof_role'], e['wanted_proof_digest'],
             actual_seal, verifier)) for e in to_verify}
@@ -2535,7 +2647,26 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
             for pos, (e, _) in wanted.items() if pos not in replayed
         ]
 
-        def accept(_, h_item, row):
+        activity = shard_branch.Activity()
+        groups = {}
+        if split_replay:
+            judged = pack
+            queue = []
+            for task in tasks:
+                pos = task['positions'][0]
+                entry = wanted[pos][0]
+                view = shard_branch.staged(part, entry['item_stage'])
+                plan = branching.plan_replay_branches(view, pos) if entry['replay_branches'] else None
+                if plan:
+                    groups[pos] = shard_branch.SplitReplay(view, pos, plan)
+                    queue.extend(groups[pos].tasks(task, coord.desk))
+                else:
+                    queue.append(task)  # no recorded forks: keep the full original verifier
+            tasks = queue
+            space.reserve_pieces(room, sum(len(g.pieces) for g in groups.values()))
+            judged = None
+
+        def accept(payload, h_item, row):
             nonlocal judged
             pos = h_item['position']
             entry, facts = wanted[pos]
@@ -2543,6 +2674,25 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
             if h_item.get('ok') is not True:
                 raise ValueError(f'authoritative replay failed at pos {pos}: '
                                  f'{h_item.get("error", "missing verification result")}')
+            if pos in groups:
+                group = groups[pos]
+                proof = group.accept(payload, h_item, row)
+                if proof is None:
+                    judged = None
+                    return
+                require(not proof_differs(part.source, proof, entry['wanted_proof']),
+                        'assembled authoritative proof disagrees with recording')
+                if entry['remote_proof_path']:
+                    remote = archive.read(entry['remote_proof_path'])
+                    require(not proof_differs(part.source, remote, proof), 'remote proof changed during replay')
+                reports = list(group.received.values())
+                row = dict(shard_id=shard_id, result_seal=actual_seal, position=pos, pid=row['pid'], exit=0,
+                           units=len(reports), receipts=digest(group.received),
+                           peak=max(r['peak'] for r in reports), threads=max(r['threads'] for r in reports),
+                           processor_seconds=round(sum(r['processor_seconds'] for r in reports), 3),
+                           seconds=round(sum(r['seconds'] for r in reports), 3))
+                h_item = dict(files=entry['game_files'], state='played', replay_branches=True,
+                              proof_role=FORKS, proof_digest=digest(proof))
             cur_files = {rel: ledger.describe(entry['item_stage']/rel) for rel in sorted(entry['game_files'])}
             require(cur_files == entry['game_files'] == h_item.get('files'),
                     f'staged files changed during authoritative verification at pos {pos}')
@@ -2551,6 +2701,9 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
                     and h_item.get('proof_role') == entry['proof_role']
                     and h_item.get('proof_digest') == entry['wanted_proof_digest'],
                     f'shard-verify helper result disagrees with coordinator at pos {pos}')
+            if pos in groups:
+                coord.desk.add('verify_done', ok=True, **row)
+                coord.say(dict(stage='verify-done', ok=True, **row))
             judged = None
             replayed[pos] = dict(row, finished_at=_iso(_utc_now()), run=coord.desk.run)
             if coord.audit_key:
@@ -2568,7 +2721,7 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
             return room.short()
 
         lost, most = coord._run_replays(worker.SHARD_VERIFY, tasks, accept, room=room_for_replay,
-                                        shard_id=shard_id, result_seal=actual_seal)
+                                        activity=activity, shard_id=shard_id, result_seal=actual_seal)
         remaining = sorted(set(wanted)-set(replayed))
         verified_replay = dict(
             mandatory=True,
@@ -2582,8 +2735,9 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
             reused=reused,
             replays=[replayed[p] for p in sorted(replayed)],
             seconds=round(time.monotonic() - t_verify, 3),
-            processor_seconds=round(sum(replayed[p]['processor_seconds'] for p in replayed if p not in reused)
-                                    + sum(r['processor_seconds'] for r in lost), 3),
+            processor_seconds=round(sum(activity.cpu.values()), 3),
+            branch_parallel=split_replay,
+            activity=activity.report(),
             peak={k: coord.peak[k] for k in ('one', 'together', 'coordinator', 'total_rss', 'threads',
                                              'memory_left', 'disk_left')},
         )
@@ -2591,7 +2745,9 @@ def _import_one(coord, profile, result_dir, seal, *, leases=None):
         if remaining:
             require(coord.halt, f'positions {remaining} were not replayed')
             raise guard.Paused(coord.halt)
-        room.done('replay', 'locks')
+        room.done('replay', 'locks', 'pieces')
+        if split_replay:
+            room.bill['measurements'] = room.costs.lines(2*len(json.dumps(verified_replay['activity'], indent=1)))
 
         # Stage authoritative proof files (written ONLY by the coordinator after replay passed!).
         replay_done = time.monotonic()

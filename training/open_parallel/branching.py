@@ -620,7 +620,7 @@ def verify_collect_branch(part, position, probe_meta, branch_run_dir, *, probe_d
 
 
 def assemble_collect_attempt(part, position, attempt_dir, parent_run_dir, probes_by_idx, branches_by_key,
-                             *, total_seconds=0.):
+                             *, total_seconds=0., write_result=True):
     """Verify parent + every branch in deterministic order and write the exact study staging files."""
     prod = part.source
     archive, digest, branches_mod, comparison = prod.archive, prod.digest, prod.branches, prod.comparison
@@ -642,9 +642,10 @@ def assemble_collect_attempt(part, position, attempt_dir, parent_run_dir, probes
         archive.write(game_dir/done['error_file'], err_doc)
         names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
         files = {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
-        ledger.dump(attempt_dir/'result.json', dict(
-            job=key, kind=source.GAME, files=files, seconds=round(total_seconds, 3),
-            branch_parallel=True, probes=0, branches=0))
+        if write_result:
+            ledger.dump(attempt_dir/'result.json', dict(
+                job=key, kind=source.GAME, files=files, seconds=round(total_seconds, 3),
+                branch_parallel=True, probes=0, branches=0))
         return files
 
     branched_count = parent_doc['branched_count']
@@ -726,9 +727,10 @@ def assemble_collect_attempt(part, position, attempt_dir, parent_run_dir, probes
 
     names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
     files = {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
-    ledger.dump(attempt_dir/'result.json', dict(
-        job=key, kind=source.GAME, files=files, seconds=round(total_seconds, 3),
-        branch_parallel=True, probes=branched_count, branches=len(all_rows)))
+    if write_result:
+        ledger.dump(attempt_dir/'result.json', dict(
+            job=key, kind=source.GAME, files=files, seconds=round(total_seconds, 3),
+            branch_parallel=True, probes=branched_count, branches=len(all_rows)))
     return files
 
 
@@ -879,17 +881,19 @@ def finalize_replay_proof(part, position, role, found):
     return assembled
 
 
-def plan_replay_branches(part, position):
+def plan_replay_branches(part, position, *, include_empty=False):
     """Inspect a recorded game to build an immutable branch-replay plan, or None if 0 forks exist."""
     prod = part.source
     require = prod.protocol.require
     source_files, schedule_desc = _replay_source_descs(part, position)
     _, document, _, probes = _verified_replay_archive(part, position)
-    if not probes:
+    if not probes and not include_empty:
         return None
     plan = []
     for idx, (probe, group) in enumerate(zip(probes, document['branches'])):
-        require(isinstance(probe.get('choices'), list) and len(probe['choices']) == len(group) >= 2,
+        require(isinstance(probe.get('choices'), list) and len(probe['choices']) == len(group) >= 2
+                and all(type(a) is int for a in probe['choices'])
+                and len(set(probe['choices'])) == len(group),
                 'branch probe count mismatch')
         plan.append(dict(
             probe_idx=idx,
@@ -947,7 +951,7 @@ def run_replay_parent(part, position, run_dir, task):
     return done
 
 
-def run_replay_branch(part, position, run_dir, task):
+def replay_branch_document(part, position, task):
     """Replay one recorded Q branch from the verified archived parent tape prefix and compare exact output."""
     prod = part.source
     require, digest = prod.protocol.require, prod.digest
@@ -990,7 +994,7 @@ def run_replay_branch(part, position, run_dir, task):
     require(after_files == source_files and after_sched == schedule_desc,
             'recorded files changed during branch replay')
 
-    branch_doc = dict(
+    return dict(
         schema=BRANCH_REPLAY_SCHEMA,
         binding=part.binding(),
         job=key,
@@ -1005,24 +1009,14 @@ def run_replay_branch(part, position, run_dir, task):
         row=actual_row,
         row_digest=digest(actual_row),
     )
+
+
+def run_replay_branch(part, position, run_dir, task):
+    branch_doc = replay_branch_document(part, position, task)
     out_path = Path(run_dir)/'branch.json.gz'
-    prod.archive.write(out_path, branch_doc)
-    return dict(
-        schema=BRANCH_REPLAY_SCHEMA,
-        binding=part.binding(),
-        job=key,
-        position=position,
-        probe_idx=probe_idx,
-        choice_idx=choice_idx,
-        action=action,
-        start_sha256=probe['start'],
-        tick=probe['tick'],
-        source_files=source_files,
-        schedule_desc=schedule_desc,
-        row_digest=digest(actual_row),
-        file='branch.json.gz',
-        desc=ledger.describe(out_path),
-    )
+    part.source.archive.write(out_path, branch_doc)
+    return dict({k: v for k, v in branch_doc.items() if k != 'row'},
+                file='branch.json.gz', desc=ledger.describe(out_path))
 
 
 def verify_replay_parent(part, position, run_dir, source_files, schedule_desc, probe_count):
@@ -1127,11 +1121,10 @@ def verify_replay_branch(part, position, probe_entry, branch_run_dir, source_fil
 
 
 def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_plan, branches_by_key,
-                            source_files, schedule_desc, *, total_seconds=0.):
+                            source_files, schedule_desc, *, total_seconds=0., write_result=True):
     """Verify parent replay + every replayed branch against the archive and write the exact official proof."""
     prod = part.source
-    archive, digest, branches_mod, comparison = prod.archive, prod.digest, prod.branches, prod.comparison
-    require = prod.protocol.require
+    archive, require = prod.archive, prod.protocol.require
     key = part.keys[position-1]
     attempt_dir, parent_run_dir = Path(attempt_dir), Path(parent_run_dir)
 
@@ -1140,10 +1133,40 @@ def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_p
             'recorded files changed before replay proof assembly')
 
     _, parent_doc = verify_replay_parent(part, position, parent_run_dir, source_files, schedule_desc, len(probe_plan))
+
+    def read_row(probe, choice, entry, expected):
+        meta, row = verify_replay_branch(part, position, probe, Path(entry['run_dir']), source_files, schedule_desc)
+        require(meta['choice_idx'] == choice, 'replay branch returned for another choice')
+        return row
+
+    assembled = combine_replay(part, position, parent_doc['found'], probe_plan, branches_by_key,
+                               source_files, schedule_desc, read_row)
+    total_forks = assembled['forks']
+    stage = attempt_dir/'study'
+    part.prepare_stage(stage)
+    archive.write(stage/part.proof_path(position, source.FORKS), assembled)
+    names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
+    files = {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
+    if write_result:
+        ledger.dump(attempt_dir/'result.json', dict(
+            job=key, kind=source.FORKS, files=files, seconds=round(total_seconds, 3),
+            branch_parallel=True, probes=len(probe_plan), branches=total_forks))
+    return files
+
+
+def combine_replay(part, position, parent_found, probe_plan, branches_by_key, source_files, schedule_desc, read_row):
+    """Check the exact parent facts and every independent fork, without publishing a proof.
+
+    read_row verifies one local worker receipt against this exact choice. Import workers report
+    the digest of the entire replayed row so their scratch stays bounded even for long games.
+    """
+    prod = part.source
+    require, digest = prod.protocol.require, prod.digest
+    branches_mod, comparison = prod.branches, prod.comparison
     s, document, _, probes = _verified_replay_archive(part, position, probe_count=len(probe_plan))
     expected_parent_core, _, v2_sources = _replay_proof_contract(
         part, position, source.PARENT, s, document, probes)
-    parent_diff = _diff_exact(parent_doc['found'], expected_parent_core, digest=digest)
+    parent_diff = _diff_exact(parent_found, expected_parent_core, digest=digest)
     require(not parent_diff, f'replay parent proof differs in {", ".join(parent_diff)}')
 
     expected_branch_keys = {
@@ -1169,9 +1192,7 @@ def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_p
         for choice_idx in range(len(probe['choices'])):
             entry = branches_by_key.get((idx, choice_idx))
             require(entry is not None, f'missing replay branch ({idx}, {choice_idx})')
-            _, row = verify_replay_branch(part, position, probe_entry, Path(entry['run_dir']),
-                                          source_files, schedule_desc)
-            again.append(row)
+            again.append(read_row(probe_entry, choice_idx, entry, group[choice_idx]))
         # Exact `proof._fork` invariants.
         require(digest(again) == digest(group), 'a replayed fork ended differently')
         attempts_digest = digest([branches_mod.attempt_record(r) for r in again])
@@ -1187,7 +1208,7 @@ def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_p
 
     # Assemble strictly from verified actual parent replay facts + verified replayed branches;
     # never backfill missing parent replay facts from the archive.
-    assembled = deepcopy(parent_doc['found'])
+    assembled = deepcopy(parent_found)
     assembled['forks'] = total_forks
     assembled['branches'] = True
     if v2_sources is not None:
@@ -1214,13 +1235,4 @@ def assemble_replay_attempt(part, position, attempt_dir, parent_run_dir, probe_p
     after_files, after_sched = _replay_source_descs(part, position)
     require(after_files == source_files and after_sched == schedule_desc,
             'recorded files changed during replay proof assembly')
-
-    stage = attempt_dir/'study'
-    part.prepare_stage(stage)
-    archive.write(stage/part.proof_path(position, source.FORKS), assembled)
-    names = sorted(p.relative_to(stage).as_posix() for p in stage.rglob('*') if p.is_file())
-    files = {name: ledger.describe(stage/name) for name in names if name not in source.COPIES}
-    ledger.dump(attempt_dir/'result.json', dict(
-        job=key, kind=source.FORKS, files=files, seconds=round(total_seconds, 3),
-        branch_parallel=True, probes=len(probe_plan), branches=total_forks))
-    return files
+    return assembled
