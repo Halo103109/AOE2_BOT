@@ -34,12 +34,14 @@ def decree(world, producer):
         producer.sheets.FOLDER = Path(world['sheets'])
     engines.checkout = lambda *_: None
 
-    def step(self, orders=None, *, ticks=None):
-        seed, late = self._world.seed, self._world.limit/self._world.hz
-        if seed in world.get('timeout', []):
-            return still._step(late, 'timeout', ())(self, orders, ticks=ticks)
-        return still._step(18, 'win', (1+(seed+1) % 2,))(self, orders, ticks=ticks)
-    Session.step = step
+    if not world.get('real_sim'):
+        def step(self, orders=None, *, ticks=None):
+            seed, late = self._world.seed, self._world.limit/self._world.hz
+            if seed in world.get('timeout', []):
+                return still._step(late, 'timeout', ())(self, orders, ticks=ticks)
+            end_s = world.get('end_s', 18)
+            return still._step(end_s, 'win', (1+(seed+1) % 2,))(self, orders, ticks=ticks)
+        Session.step = step
 
     def around(work, name):
         def call(*args, **kwargs):
@@ -55,6 +57,15 @@ def decree(world, producer):
             return work(*args, **kwargs)
         return call
     archive.play, proof.prove = around(archive.play, 'play'), around(proof.prove, 'prove')
+    if world.get('parent_fails'):
+        orig_setup = producer.games.setup
+
+        def setup_fail(pool, job, *args, **kwargs):
+            key = f'{job["seed"]}-{int(job["reverse"])}'
+            if key in world.get('parent_fails', []):
+                raise RuntimeError('decreed failure')
+            return orig_setup(pool, job, *args, **kwargs)
+        producer.games.setup = setup_fail
     if world.get('cpus') is not None:
         sys.modules['open_parallel.guard'].cpus = lambda c=world['cpus']: c
     if world.get('memory_bytes') is not None:
@@ -88,6 +99,50 @@ def main():
     source.Source.__init__ = init
     if command == 'parallel':
         worker_mod = cli.package().worker
+        branching_mod = cli.package().branching
+        if world.get('parent_after_probe_waits'):
+            orig_dump = cli.package().branching.ledger.dump
+
+            def wait_after_probe_dump(p, val):
+                orig_dump(p, val)
+                if isinstance(val, dict) and val.get('schema') == branching_mod.PROBE_SCHEMA:
+                    if val.get('probe_idx') == 0:
+                        wait_file = world['parent_after_probe_waits'].get(str(val.get('position')))
+                        while wait_file and not Path(wait_file).exists():
+                            time.sleep(.05)
+            branching_mod.ledger.dump = wait_after_probe_dump
+        if any(world.get(k) for k in ('parent_slow', 'parent_waits', 'parent_dies', 'parent_error')):
+            for fname in ('run_collect_parent', 'run_replay_parent'):
+                orig_fn = getattr(branching_mod, fname)
+
+                def wrap_parent(part, position, run_dir, *a, _orig=orig_fn, **kw):
+                    job = part.jobs[position-1]
+                    key = f'{job["seed"]}-{int(job["reverse"])}'
+                    time.sleep(world.get('parent_slow', {}).get(key, 0))
+                    while key in world.get('parent_waits', {}) and not Path(world['parent_waits'][key]).exists():
+                        time.sleep(.1)
+                    if key in world.get('parent_dies', []):
+                        os.kill(os.getpid(), signal.SIGKILL)
+                    if key in world.get('parent_error', []):
+                        raise RuntimeError('decreed parent error')
+                    return _orig(part, position, run_dir, *a, **kw)
+                setattr(branching_mod, fname, wrap_parent)
+        if any(world.get(k) for k in ('branch_slow', 'branch_waits', 'branch_dies', 'branch_fails')):
+            for fname in ('run_collect_branch', 'run_replay_branch'):
+                orig_fn = getattr(branching_mod, fname)
+
+                def wrap_branch(part, position, run_dir, task, _orig=orig_fn):
+                    job = part.jobs[position-1]
+                    key = f'{job["seed"]}-{int(job["reverse"])}-p{task["probe_idx"]}-c{task["choice_idx"]}'
+                    time.sleep(world.get('branch_slow', {}).get(key, 0))
+                    while key in world.get('branch_waits', {}) and not Path(world['branch_waits'][key]).exists():
+                        time.sleep(.1)
+                    if key in world.get('branch_dies', []):
+                        os.kill(os.getpid(), signal.SIGKILL)
+                    if key in world.get('branch_fails', []):
+                        raise RuntimeError('decreed branch failure')
+                    return _orig(part, position, run_dir, task)
+                setattr(branching_mod, fname, wrap_branch)
         if world.get('closure_fails') or world.get('closure_tamper'):
             orig_closure = worker_mod._closure_batch
 
@@ -176,9 +231,13 @@ def main():
         return cli.main(args, launch=[sys.executable, '-B', str(HERE), path, 'parallel', 'worker'])
     producer = source.Source(world.get('producer', source.OWN))
     if command == 'bench':
-        plan, engine, profile, output = args
+        plan, engine, profile, output, *rest = args
+        branch_parallel = '--branch-parallel' in rest
+        games = int(rest[rest.index('--games')+1]) if '--games' in rest else (1 if branch_parallel else 2)
+        workers = int(rest[rest.index('--workers')+1]) if '--workers' in rest else 2
         arms = {k: [sys.executable, '-B', str(HERE), path, k] for k in ('original', 'parallel')}
-        found = cli.package().bench.run(producer, plan, engine=engine, profile=profile, output=output, games=2,
+        found = cli.package().bench.run(producer, plan, engine=engine, profile=profile, output=output,
+                                        games=games, workers=workers, branch_parallel=branch_parallel,
                                         limits=['--worker-gib', '.15', '--reserve-gib', '.05', '--disk-gib', '.2'],
                                         original=[*arms['original'], '--plan-tool'], launch=arms['parallel'])
         cli.emit(found)
