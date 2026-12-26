@@ -164,14 +164,40 @@ class Desk:
         (folder/'tmp').mkdir(parents=True)
         return folder
 
-    def claim(self, kind, job):
-        return self.folder/'claims'/f'{kind}-{job}.lock'
+    def claim(self, kind, job, *, suffix=None):
+        extra = f'-{suffix}' if suffix else ''
+        return self.folder/'claims'/f'{kind}-{job}{extra}.lock'
 
-    def new(self, kind, position, job, task):
+    def new(self, kind, position, job, task, **extra):
         """A fresh staging folder. The task names everything the worker may do."""
         name = f'{kind}-{position:04}-{job[:16]}'
         known = [int(p.name.rpartition('-')[2]) for p in (self.folder/'attempts').glob(name+'-*')]
         folder = self.folder/'attempts'/f'{name}-{max(known, default=0)+1}'
         (folder/'tmp').mkdir(parents=True)
-        dump(folder/'task.json', dict(task, kind=kind, position=position, job=job, claim=str(self.claim(kind, job))))
+        dump(folder/'task.json', dict(task, kind=kind, position=position, job=job,
+                                      claim=str(self.claim(kind, job)), **extra))
         return Attempt(folder)
+
+    def new_parent_run(self, attempt_folder, parent_kind, position, job, task, **extra):
+        """A fresh parent-pass run folder inside an existing branch-parallel attempt (never overwrites)."""
+        base = Path(attempt_folder)/'parent'
+        known = [int(p.name.rpartition('-')[2]) for p in base.glob('run-*') if p.name.rpartition('-')[2].isdigit()]
+        folder = base/f'run-{max(known, default=0)+1}'
+        (folder/'tmp').mkdir(parents=True)
+        dump(folder/'task.json', dict(
+            task, kind=parent_kind, position=position, job=job,
+            claim=str(self.claim(parent_kind, job)), **extra))
+        return folder
+
+    def new_branch_run(self, attempt_folder, branch_kind, position, job, probe_idx, choice_idx, task, **extra):
+        """A fresh branch run folder inside an existing branch-parallel attempt (never overwrites)."""
+        base = Path(attempt_folder)/'branches'/f'p{probe_idx:03d}-c{choice_idx:03d}'
+        known = [int(p.name.rpartition('-')[2]) for p in base.glob('run-*') if p.name.rpartition('-')[2].isdigit()]
+        folder = base/f'run-{max(known, default=0)+1}'
+        (folder/'tmp').mkdir(parents=True)
+        suffix = f'p{probe_idx:03d}-c{choice_idx:03d}'
+        dump(folder/'task.json', dict(
+            task, kind=branch_kind, position=position, job=job,
+            probe_idx=probe_idx, choice_idx=choice_idx,
+            claim=str(self.claim(branch_kind, job, suffix=suffix)), **extra))
+        return folder

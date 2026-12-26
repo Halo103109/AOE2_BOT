@@ -1,11 +1,12 @@
 """Collect or prove one frozen study with several workers and one coordinator.
 
     python -B tools/loop_open_parallel.py collect --part PART --engine DIR --profile DIR --data-root DIR
-                          [--producer DIR] [--workers 2] [--upto N] [--split S] [--max-games N] [--max-minutes M]
-    python -B tools/loop_open_parallel.py replay  --part PART ... [--branches]
+                          [--producer DIR] [--workers 2] [--branch-parallel] [--upto N] [--split S]
+                          [--max-games N] [--max-minutes M]
+    python -B tools/loop_open_parallel.py replay  --part PART ... [--branches] [--branch-parallel]
     python -B tools/loop_open_parallel.py status  --part PART --data-root DIR [--producer DIR]
     python -B tools/loop_open_parallel.py compare STUDY STUDY
-    python -B tools/loop_open_parallel.py bench   --plan PILOT --engine DIR --profile DIR --output NEW_DIR
+    python -B tools/loop_open_parallel.py bench   --plan PILOT --engine DIR --profile DIR --output NEW_DIR [--branch-parallel]
     python -B tools/loop_open_parallel.py shard-export  --part formal --engine DIR --profile DIR --data-root DIR --output NEW_DIR [--split S] [--upto N] [--count N] [--skip N] [--positions P ...] [--retry-failed] [--fork-replay auto|all|none] [--ttl-hours H]
     python -B tools/loop_open_parallel.py shard-run     --shard TASK_DIR --seal SHA256 --engine DIR --profile DIR --work-dir DIR --output NEW_DIR [--workers 2] [--max-games N] [--max-minutes M]
     python -B tools/loop_open_parallel.py shard-import  --part formal --engine DIR --profile DIR --data-root DIR --result RESULT_DIR --seal SHA256 [--workers N] [--verify-replay]
@@ -47,9 +48,9 @@ def package():
         spec = spec_from_file_location('open_parallel', folder/'__init__.py', submodule_search_locations=[str(folder)])
         module = sys.modules['open_parallel'] = module_from_spec(spec)
         spec.loader.exec_module(module)
-    from open_parallel import bench, coordinator, report, shard, source, worker
-    return argparse.Namespace(bench=bench, coordinator=coordinator, report=report, shard=shard,
-                              source=source, worker=worker)
+    from open_parallel import bench, branching, coordinator, report, shard, source, worker
+    return argparse.Namespace(bench=bench, branching=branching, coordinator=coordinator,
+                              report=report, shard=shard, source=source, worker=worker)
 
 
 def emit(value):
@@ -94,6 +95,9 @@ def arguments(argv):
             sub.add_argument('--engine', type=Path, required=True)
             sub.add_argument('--profile', type=Path, required=True)
             sub.add_argument('--workers', type=int, default=2 if name in ('collect', 'replay', 'bench', 'shard-run') else 1)
+        if name in ('collect', 'replay', 'bench'):
+            sub.add_argument('--branch-parallel', action='store_true',
+                             help='run Q forks in parallel across the shared global worker budget')
         if name in ('collect', 'replay', 'shard-run', 'shard-export', 'shard-import', 'shard-release'):
             sub.add_argument('--ahead', type=int, help='jobs that may start beyond the first unsettled one')
             sub.add_argument('--job-minutes', type=float, default=180., help='end a worker after this time')
@@ -144,7 +148,8 @@ def main(argv=None, *, launch=None):
         return 0 if found['identical'] else 1
     if args.stage == 'bench':
         found = code.bench.run(producer, args.plan, engine=args.engine, profile=args.profile, output=args.output,
-                               games=args.games, workers=args.workers, say=progress)
+                               games=args.games, workers=args.workers, say=progress,
+                               branch_parallel=args.branch_parallel)
         emit(found)
         return 0 if found['status'] == 'PASS' else 1
     if args.stage == 'shard-run':
@@ -195,7 +200,7 @@ def main(argv=None, *, launch=None):
     done = code.coordinator.Coordinator(
         part, select, kind, engine=args.engine, profile=args.profile, limits=limits, upto=args.upto, split=args.split,
         retry=getattr(args, 'retry_failed', False), max_games=args.max_games, max_minutes=args.max_minutes,
-        launch=launch, say=progress).run()
+        launch=launch, say=progress, branch_parallel=args.branch_parallel).run()
     emit(done)
     return 1 if done['parallel']['lost'] else 0
 
