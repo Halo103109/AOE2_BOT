@@ -14,6 +14,12 @@ from training.open_parallel import safeio
 
 ROLES = dict(train='target', dev='evaluate', calibration='calibrate')
 SCHEMA = 'ab.rolling.snapshot.v1'
+# pool._tree(rolling/) at #206, f75790d4. Its completed fits remain readable.
+PR206_CODE = 'e3964e94ecf93ccbf6719d0f484cad21f818b68eddd145ad261c47233da286c5'
+
+
+def code():
+    return pool._tree(Path(__file__).parent)
 
 
 class Part(Prefix):
@@ -140,7 +146,7 @@ def _inspect(store, home, specs, *, files=None):
         if files is None:
             store.copy(path, stamp, rel, desc)
     body = dict(schema=SCHEMA, formal_admission=False, rule='first-complete-families-per-split',
-                code=pool._tree(Path(__file__).parent), study=parts['train'].frozen.id,
+                code=code(), study=parts['train'].frozen.id,
                 selected=specs, reviews=reviews, files=paths, members=members, heads=report(parts),
                 coverage={s: p.facts() for s, p in parts.items()})
     for part in parts.values():
@@ -163,5 +169,24 @@ def verify(store, key):
     require(body['schema'] == SCHEMA and fingerprint(body['study']), 'invalid snapshot identity')
     name = sheet.load(migration.TARGET)['formal']['name']+'-'+body['study'][:16]
     fresh, parts = _inspect(store, store.root/'inputs'/name, body['selected'], files=body['files'])
+    if body['code'] == PR206_CODE:
+        # Rebuild every input and admission decision. Retain the original
+        # producer in the binding, never publish new epochs under its name.
+        fresh['code'] = PR206_CODE
     equal(fresh, body, 'snapshot reconstruction')
     return body, parts
+
+
+def check_extension(original, current, head):
+    """Both manifests have been verified independently. Only append evidence or families."""
+    for split in loop_support.HEADS[head]:
+        old, new = (doc['reviews'][split] for doc in (original, current))
+        n = len(old['families'])
+        equal(dict(new, families=new['families'][:n], parents=old['parents']), old, split+' prefix')
+        for prior, row in zip(old['parents'], new['parents'][:4*n], strict=True):
+            equal(dict(row, proofs=prior['proofs']), prior, split+' parent')
+            require(prior['proofs'].items() <= row['proofs'].items(), 'missing or changed '+split+' proof')
+        members = set(current['members'][split])
+        for name in original['members'][split]:
+            require(name in members, 'missing '+split+' input')
+            equal(current['files'][name], original['files'][name], split+' input bytes')

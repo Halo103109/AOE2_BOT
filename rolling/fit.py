@@ -1,15 +1,17 @@
 """Append-only target training intervals and epoch-boundary recovery for one research head."""
 from __future__ import annotations
 
+import gzip
 from math import isfinite
+import zlib
 
 from continuity import learning
 from continuity.source import HEADS, equal
 from training.loop import data, evaluation, shards
 from training.loop.protocol import digest, fingerprint, require
-from training.open_parallel import safeio
+from training.open_parallel import guard, safeio
 
-from . import snapshot
+from . import scoring, snapshot
 
 
 class _Stop(Exception):
@@ -102,47 +104,74 @@ def _optimize(store, path, previous, binding, train, cfg, initial, state, check_
     return saved['state']
 
 
+def _baseline(store, root, train, train_id, check_inputs, first):
+    """The logistic control is itself a fit. Never regenerate it to repair a score."""
+    path, receipt = root/'baselines.json.gz', root/'baselines-receipt.json.gz'
+    if store.stamp(path) is None:
+        require(first and store.stamp(receipt) is None, 'missing fitted baseline')
+        store.room(start=True)
+        ref = evaluation.baselines(train)
+        scoring.check_baseline(ref, train, train_id)
+        check_inputs()
+        store.save(path, ref)
+    ref = store.load(path)
+    scoring.check_baseline(ref, train, train_id)
+    # Also covers a pause between baseline publication and the first score.
+    store.save(receipt, dict(train=train_id, baseline=digest(ref)))
+    return ref
+
+
 def _score(store, root, key, state, head, datasets, check_inputs):
+    require(fingerprint(key) and head in HEADS and state['finished'] is True, 'invalid scoring request')
+    splits = ('train', 'dev', 'calibration') if head == 'value' else ('train', 'dev')
+    require([d['split'] for d in datasets] == list(splits) and all(d['task'] == head for d in datasets),
+            'wrong evaluation partitions')
     train, dev, *cal = datasets
-    path = root/('score-'+key+'.json.gz')
-    cached = store.stamp(path) is not None
+    train_id = shards.dataset_id(train)
+    require(state['plan']['data'] == train_id and state['plan']['phase'] == head,
+            'wrong scoring checkpoint')
+    path, receipt = root/('score-'+key+'.json.gz'), root/('receipt-'+key+'.json.gz')
+    prior, marker = store.stamp(path), store.stamp(receipt)
     baseline = None
     if cal:
-        # The logistic control is itself a fit. Never repeat it just because
-        # the development prefix grew or scoring stopped before publication.
-        prior = root/'baselines.json.gz'
-        if not cached and store.stamp(prior) is None:
-            store.room(start=True)
-            baseline = evaluation.baselines(train)
+        baseline = _baseline(store, root, train, train_id, check_inputs, prior is None and marker is None)
+    identity = dict(schema='ab.rolling.score-receipt.v1', formal_admission=False, code=snapshot.code(),
+                    snapshot=key, head=head,
+                    checkpoint=digest(state), model=digest(state['model']), train=train_id,
+                    dev=shards.dataset_id(dev), calibration=shards.dataset_id(cal[0]) if cal else None,
+                    baseline=digest(baseline) if cal else None)
+    counts = data.validate(dev), data.validate(cal[0]) if cal else None
+    if prior is not None and marker is not None:
+        try:
+            done = store.load(receipt)
+            require(fingerprint(done['score']), 'invalid score receipt')
+            equal(done, dict(identity, score=done['score']), 'score receipt')
+            saved = store.load(path, done['score'])
+            result = scoring.validate(saved, identity, state, *counts)
+            if cal:
+                evaluation.check_cached_temperature(state['model'], cal[0], result['calibration']['temperature'])
+        except guard.Paused:
+            raise
+        except (gzip.BadGzipFile, EOFError, zlib.error, ValueError, KeyError, TypeError, AttributeError,
+                IndexError, OverflowError):
+            pass  # Only the derived score and its receipt can be repaired here.
+        else:
             check_inputs()
-            store.save(prior, baseline)
-        baseline = store.load(prior)
-        equal(baseline['train'], shards.dataset_id(train), 'baseline training set')
-    if not cached:
-        store.room(start=True)
-        score = learning._score(head, state, dev, cal[0] if cal else None, baseline)
-        check_inputs()
-        store.save(path, dict(snapshot=key, formal_admission=False, score=score))
-    saved = store.load(path)
-    require(saved['snapshot'] == key and saved['formal_admission'] is False, 'wrong score provenance')
-    score = saved['score']
-    equal(score['fit'], state['plan'], 'score plan')
-    equal(score['curve'], state['curve'], 'score curve')
-    require(score['checkpoint'] == digest(state), 'score of another checkpoint')
-    model = state['model']
-    if cal:
-        scale = score['calibration']
-        equal(score['evaluation']['baseline'], digest(baseline), 'scored baseline')
-        require(scale['original'] == digest(model) and scale['set'] == shards.dataset_id(cal[0])
-                and scale['temperature'] in evaluation.TEMPERATURES, 'wrong calibration')
-        model = dict(model, temperature=scale['temperature'])
-    else:
-        require(score['calibration'] is None, 'unexpected calibration')
-    equal(score['model'], model, 'scored model')
-    report = score['evaluation']
-    require(report['model'] == digest(model) and report['dataset'] == shards.dataset_id(dev),
-            'wrong development evaluation')
-    return dict(score=digest(saved), model=digest(model), evaluation=report, calibration=score['calibration'])
+            return result
+
+    store.room(start=True)
+    score = learning._score(head, state, dev, cal[0] if cal else None, baseline)
+    saved = dict(snapshot=key, formal_admission=False, score=score)
+    result = scoring.validate(saved, identity, state, *counts)
+    check_inputs()
+    # Never bless an orphaned score. Publish the receipt last, only for the
+    # bytes just evaluated, checked, atomically installed and read back.
+    store.save(path, saved, previous=prior)
+    store.load(path, result['score'])
+    done = dict(identity, score=result['score'])
+    store.save(receipt, done, previous=marker)
+    store.load(receipt, digest(done))
+    return result
 
 
 def _rounds(folder):
@@ -168,9 +197,7 @@ def run(store, key, head, *, device, max_epochs=None):
         for part in parts.values():
             part.inputs.check()
 
-    target = parts['train']
-    cfg = learning.settings(target, head, device=device)
-    n = len(target.origin['families'])
+    n = len(parts['train'].origin['families'])
     held = [learning.support(parts['dev'], head)]
     if head == 'value':
         held.append(learning.support(parts['calibration'], head))
@@ -183,13 +210,6 @@ def run(store, key, head, *, device, max_epochs=None):
     first, initial, parent = 0, None, None
     for end in ends:
         store.room()
-        interval = target.window(first, end)
-        why = snapshot.reasons(head, dict(parts, train=interval))['reasons']
-        require(not why, 'increment held: '+', '.join(why))
-        train = learning.support(interval, head)
-        data.compatible(train, *held)
-        counts = learner.prepare(train, cfg, initial)
-        plan = learner.protocol(train, cfg, initial)
         root = folder/f'{end:03}'
         path = root/'checkpoint.json.gz'
         state, source, stamp = None, key, None
@@ -203,14 +223,23 @@ def run(store, key, head, *, device, max_epochs=None):
                 require(end == n and all(k.startswith('.pending-') for k in safeio.children(root)),
                         'missing checkpoint')
         require(fingerprint(source), 'invalid training snapshot')
-        original = body if source == key else store.load(store.root/'snapshots'/(source+'.json.gz'), source)
-        # Recompute the whole old train prefix against this independently verified snapshot.
-        # Additional holdouts may differ. No training file or proof may be substituted.
-        prefix = target.window(0, end)
-        equal(original['reviews']['train'], dict(prefix.origin, parents=prefix.records), 'training prefix')
-        for name in original['members']['train']:
-            equal(body['files'][name], original['files'][name], 'training input bytes')
-        binding = dict(schema='ab.rolling.fit.v1', formal_admission=False, code=body['code'],
+        # Proofs are part of the dataset ID. Rebuild the historical stream with
+        # its own proof list, even when scoring it against a newer dev set.
+        original, inputs = body, parts
+        if source != key:
+            original, inputs = snapshot.verify(store, source)
+            require(original['heads'][head]['ready'], 'held training snapshot')
+            snapshot.check_extension(original, body, head)
+        require(len(inputs['train'].origin['families']) == end, 'wrong training boundary')
+        interval = inputs['train'].window(first, end)
+        why = snapshot.reasons(head, dict(parts, train=interval))['reasons']
+        require(not why, 'increment held: '+', '.join(why))
+        train = learning.support(interval, head)
+        cfg = learning.settings(interval, head, device=device)
+        data.compatible(train, *held)
+        counts = learner.prepare(train, cfg, initial)
+        plan = learner.protocol(train, cfg, initial)
+        binding = dict(schema='ab.rolling.fit.v1', formal_admission=False, code=original['code'],
                        snapshot=source, head=head, first=first, stop=end, previous=parent, plan=plan)
         if state is not None:
             equal(saved['binding'], binding, 'fit identity')
@@ -220,6 +249,7 @@ def run(store, key, head, *, device, max_epochs=None):
         reused = bool(state and state['finished'])
         if not reused:
             require(end == n and source == key, 'finish the original snapshot before advancing')
+            require(original['code'] == snapshot.code(), 'training requires the original rolling code')
             store.folder('models', head, root.name)
             state = _optimize(store, path, stamp, binding, train, cfg, initial, state, check_inputs, max_epochs)
         parent = digest(dict(binding=binding, state=state))
