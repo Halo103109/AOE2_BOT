@@ -42,6 +42,8 @@ class CPU(Archives):
 
                 path = self.dest/'models'/head/'008/checkpoint.json.gz'
                 with register_optimizer_step_post_hook(observe), \
+                        patch.object(learner, 'fit', wraps=learner.fit) as head_fit, \
+                        patch.object(evaluation, 'baselines', wraps=evaluation.baselines) as baseline, \
                         patch.object(evaluation, 'calibrate', wraps=evaluation.calibrate) as calibrate, \
                         patch.object(evaluation, 'value_report', wraps=evaluation.value_report) as report, \
                         patch.object(evaluation, 'check_cached_temperature',
@@ -69,19 +71,42 @@ class CPU(Archives):
                         updated = dict(specs, **approved(self.new, train=8))
                         added = digest(snapshot.create(self.store, self.new, updated))
                         self.assertNotEqual(added, key)
+                    if head == 'value':
+                        entity = path.parent/'baselines.json.gz'
+                        marker = path.parent/'baselines-receipt.json.gz'
+                        ref, receipt = archive.read(entity), archive.read(marker)
+                        self.assertEqual(receipt['baseline'], digest(ref))
+                        self.assertNotEqual(ref['prior'], [.25]*4)
+                        original, = path.parent.glob('baseline-fit-*.json.gz')
+                        stamps = {p: self.store.stamp(p) for p in path.parent.glob('*.gz')
+                                  if p not in (entity, marker)}
+                        self.assertIn(original, stamps)
+                        marker.rename(self.dest/marker.name)
+                        self.store.save(entity, dict(ref, prior=[.25]*4), previous=self.store.stamp(entity))
+                        with self.assertRaisesRegex(ValueError, 'baseline recovery required'):
+                            fit.run(self.store, added, head, device='cpu')
+                        self.assertFalse(marker.exists())
+                        self.assertFalse((path.parent/('score-'+added+'.json.gz')).exists())
+                        entity.rename(self.dest/entity.name)
                     rescored = fit.run(self.store, added, head, device='cpu')
                     self.assertEqual((rescored['training_snapshot'], rescored['new_updates']), (key, 0))
                     self.assertEqual(rescored['checkpoint'], resumed['checkpoint'])
                     self.assertNotEqual(rescored['score'], resumed['score'])
                     self.assertEqual(rescored['evaluation'], resumed['evaluation'])
                     if head == 'value':
+                        self.assertEqual((archive.read(entity), archive.read(marker)), (ref, receipt))
+                        self.assertEqual(stamps, {p: self.store.stamp(p) for p in stamps})
                         falsify(path.parent/('score-'+added+'.json.gz'))
                         repaired = fit.run(self.store, added, head, device='cpu')
                         self.assertEqual(repaired, rescored)
                         self.assertEqual(fit.run(self.store, added, head, device='cpu'), repaired)
                         self.assertEqual((calibrate.call_count, report.call_count, check.call_count), (3, 3, 2))
+                        baseline.assert_called_once()
+                        self.assertEqual(optimizers.count('LBFGS'), 1)
                     else:
+                        baseline.assert_not_called()
                         self.assertFalse(calibrate.called or report.called or check.called)
+                    self.assertEqual(head_fit.call_count, 2)
                     self.assertEqual((self.store.stamp(path), len(optimizers)), (stamp, total))
 
                 # A separate uninterrupted control must reproduce model, AdamW, counts and curve.
@@ -100,6 +125,8 @@ class CPU(Archives):
                     self.assertEqual(expected, repaired['evaluation'])
                 print(json.dumps(dict(head=head, torch=str(torch.__version__), snapshot=key,
                                       with_proof=added, proof_updates=rescored['new_updates'],
+                                      head_fits=head_fit.call_count, baseline_fits=baseline.call_count,
+                                      baseline=rescored['evaluation'].get('baseline'),
                                       model=digest(actual['model']), optimizer=digest(actual['optimizer']),
                                       calibration=rescored['calibration'], evaluations=report.call_count,
                                       partial=digest(partial), completed=digest(control),

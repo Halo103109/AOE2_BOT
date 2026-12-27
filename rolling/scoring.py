@@ -8,6 +8,8 @@ from training.loop import evaluation, value_strata
 from training.loop.predict import valid_probabilities
 from training.loop.protocol import OUTCOMES, digest, require
 
+BASELINE_PROTOCOL = dict(schema='ab.loop.baseline.v1', features=list(evaluation.LINEAR), steps=100, l2=.01)
+
 
 def _number(x):
     return type(x) in (int, float) and isfinite(x)
@@ -23,9 +25,8 @@ def _rate(x):
 
 
 def check_baseline(ref, train, identity):
-    require(ref['schema'] == 'ab.loop.baseline.v1' and ref['train'] == identity
-            and all(ref[k] == train[k] for k in ('reference', 'engine', 'salt'))
-            and ref['features'] == list(evaluation.LINEAR) and ref['steps'] == 100 and ref['l2'] == .01,
+    equal({k: ref[k] for k in BASELINE_PROTOCOL}, BASELINE_PROTOCOL, 'baseline protocol')
+    require(ref['train'] == identity and all(ref[k] == train[k] for k in ('reference', 'engine', 'salt')),
             'wrong baseline provenance')
     require(valid_probabilities(ref['prior'], len(OUTCOMES))
             and len(ref['linear']) == len(evaluation.LINEAR)+1

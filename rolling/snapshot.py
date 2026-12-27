@@ -14,8 +14,10 @@ from training.open_parallel import safeio
 
 ROLES = dict(train='target', dev='evaluate', calibration='calibrate')
 SCHEMA = 'ab.rolling.snapshot.v1'
-# pool._tree(rolling/) at #206, f75790d4. Its completed fits remain readable.
+# Exact pool._tree(rolling/) at #206 (f75790d4) and #208 (ac410927).
 PR206_CODE = 'e3964e94ecf93ccbf6719d0f484cad21f818b68eddd145ad261c47233da286c5'
+PR208_CODE = '866807466d1629587436d0060876b2275adfe3042760c896ad7f497e0b3c7320'
+LEGACY_CODES = (PR206_CODE, PR208_CODE)
 
 
 def code():
@@ -169,10 +171,10 @@ def verify(store, key):
     require(body['schema'] == SCHEMA and fingerprint(body['study']), 'invalid snapshot identity')
     name = sheet.load(migration.TARGET)['formal']['name']+'-'+body['study'][:16]
     fresh, parts = _inspect(store, store.root/'inputs'/name, body['selected'], files=body['files'])
-    if body['code'] == PR206_CODE:
+    if body['code'] in LEGACY_CODES:
         # Rebuild every input and admission decision. Retain the original
         # producer in the binding, never publish new epochs under its name.
-        fresh['code'] = PR206_CODE
+        fresh['code'] = body['code']
     equal(fresh, body, 'snapshot reconstruction')
     return body, parts
 

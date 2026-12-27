@@ -329,7 +329,7 @@ def falsify(path):
     path.write_bytes(gzip.compress(encode(sealed(saved))))
 
 
-class Scores(unittest.TestCase):
+class ScoreFixture(unittest.TestCase):
     def setUp(self):
         store = tiny(self.enterContext(TemporaryDirectory()))
         self.store = self.enterContext(store.open(source='/fixture/study'))
@@ -355,9 +355,11 @@ class Scores(unittest.TestCase):
         self.check = self.enterContext(patch.object(evaluation, 'check_cached_temperature',
                                                     wraps=evaluation.check_cached_temperature))
 
-    def score(self):
-        return fit._score(self.store, self.root, self.key, self.state, 'value', self.datasets, lambda: None)
+    def score(self, key=None):
+        return fit._score(self.store, self.root, key or self.key, self.state, 'value', self.datasets, lambda: None)
 
+
+class Scores(ScoreFixture):
     def test_single_resealed_score_must_be_recomputed(self):
         good = self.score()
         self.assertAlmostEqual(good['calibration']['after'], .7)
@@ -636,3 +638,281 @@ class Heads(Archives):
         with self.assertRaises(OSError):
             run()
         self.assertEqual(len(fake.calls), 3)
+
+    def test_value_legacy_proof_holdouts_and_new_interval(self):
+        fake = Double()
+        self.enterContext(patch('training.loop.learner', fake, create=True))
+        baseline = self.enterContext(patch.object(evaluation, 'baselines', side_effect=controls))
+        calibrate = self.enterContext(patch.object(evaluation, 'calibrate', wraps=evaluation.calibrate))
+        root = self.dest/'models/value/008'
+        path, receipt = root/'baselines.json.gz', root/'baselines-receipt.json.gz'
+        specs = approved(self.new, train=8, dev=8, calibration=8)
+
+        def run(**extend_specs):
+            specs.update(approved(self.new, **extend_specs))
+            key = digest(snapshot.create(self.store, self.new, specs))
+            return fit.run(self.store, key, 'value', device='cpu')
+
+        with patch.object(snapshot, 'code', return_value=snapshot.PR208_CODE):
+            first = run()
+        ref = self.store.load(path)
+        self.assertEqual(first['evaluation']['baseline'], digest(ref))
+        # Recreate #208's exact two-field receipt, with its original score pair.
+        original, = root.glob('baseline-fit-*.json.gz')
+        original.rename(self.dest/'aside')
+        self.store.save(receipt, dict(train=ref['train'], baseline=digest(ref)), previous=self.store.stamp(receipt))
+        stamps = {p: self.store.stamp(p) for p in root.glob('*.gz') if p not in (path, receipt)}
+        add_fork_proof(self.new)
+        proof = run(train=8)
+        self.assertEqual(first['evaluation'], proof['evaluation'])
+        self.assertEqual(self.store.load(path), ref)
+        self.assertTrue(original.is_file())
+        # Lose both legacy paths. The next legitimate evaluation key must
+        # recover the committed copy even though it has no score of its own.
+        for p in (path, receipt):
+            p.rename(self.dest/p.name)
+        for split in ('dev', 'calibration'):
+            extend(self.new, split, 9)
+        held = run(dev=9, calibration=9)
+        self.assertNotEqual(held['evaluation']['dataset'], first['evaluation']['dataset'])
+        self.assertNotEqual(held['calibration']['set'], first['calibration']['set'])
+        self.assertEqual(len({r['snapshot'] for r in (first, proof, held)}), 3)
+        for result in (proof, held):
+            self.assertEqual((result['new_updates'], result['training_snapshot'], result['checkpoint']),
+                             (0, first['snapshot'], first['checkpoint']))
+            self.assertEqual(result['evaluation']['baseline'], digest(ref))
+        self.assertEqual(self.store.load(path), ref)
+        self.assertEqual((len(fake.calls), baseline.call_count, calibrate.call_count), (1, 1, 3))
+        extend(self.new, 'train', 16)
+        new = run(train=16)
+        self.assertEqual(new['interval'], [8, 16])
+        self.assertGreater(new['new_updates'], 0)
+        self.assertNotEqual(new['evaluation']['baseline'], digest(ref))
+        marker = self.store.load(root.parent/'016/baselines-receipt.json.gz')
+        checkpoint = self.store.load(root.parent/'016/checkpoint.json.gz')
+        self.assertEqual(marker['fit'], digest(checkpoint['binding']))
+        self.assertEqual(marker['train'], checkpoint['state']['plan']['data'])
+        self.assertEqual(checkpoint['binding']['previous'], first['checkpoint'])
+        self.assertEqual((len(fake.calls), baseline.call_count, calibrate.call_count), (2, 2, 4))
+        self.assertEqual(stamps, {p: self.store.stamp(p) for p in stamps})
+
+    def test_pr206_score_requires_original_verified_snapshot_and_matching_control(self):
+        fake = Double()
+        self.enterContext(patch('training.loop.learner', fake, create=True))
+        baseline = self.enterContext(patch.object(evaluation, 'baselines', side_effect=controls))
+        with patch.object(snapshot, 'code', return_value=snapshot.PR206_CODE):
+            key = digest(snapshot.create(self.store, self.new, approved(self.new, train=8, dev=8, calibration=8)))
+            first = fit.run(self.store, key, 'value', device='cpu')
+        root = self.dest/'models/value/008'
+        original, = root.glob('baseline-fit-*.json.gz')
+        for path in (original, root/'baselines-receipt.json.gz', root/('receipt-'+key+'.json.gz')):
+            path.rename(self.dest/path.name)
+        entity = root/'baselines.json.gz'
+        ref = self.store.load(entity)
+        self.store.save(entity, dict(ref, prior=[.25]*4), previous=self.store.stamp(entity))
+        stamps = {p: self.store.stamp(p) for p in root.glob('*.gz')}
+        with self.assertRaisesRegex(ValueError, 'baseline recovery required'):
+            fit.run(self.store, key, 'value', device='cpu')
+        self.assertEqual(stamps, {p: self.store.stamp(p) for p in stamps})
+        self.store.save(entity, ref, previous=self.store.stamp(entity))
+        migrated = fit.run(self.store, key, 'value', device='cpu')
+        self.assertEqual((migrated['new_updates'], migrated['score']), (0, first['score']))
+        self.assertTrue(original.is_file())
+        self.assertEqual((len(fake.calls), baseline.call_count), (1, 1))
+
+
+class Baselines(ScoreFixture):
+    def setUp(self):
+        super().setUp()
+        self.entity = self.root/'baselines.json.gz'
+        self.marker = self.root/'baselines-receipt.json.gz'
+        self.other = digest('another snapshot')
+
+    def original(self):
+        path, = self.root.glob('baseline-fit-*.json.gz')
+        return path
+
+    def replace(self, path, body):
+        self.store.save(path, body, previous=self.store.stamp(path))
+
+    def blocked(self, key=None):
+        before = {p: self.store.stamp(p) for p in self.root.iterdir()}
+        calls = self.baseline.call_count, self.report.call_count
+        with self.assertRaisesRegex(ValueError, 'baseline recovery required'):
+            self.score(key)
+        self.assertEqual((self.baseline.call_count, self.report.call_count), calls)
+        self.assertEqual({p: self.store.stamp(p) for p in self.root.iterdir()}, before)
+
+    def test_atomic_publication_boundaries(self):
+        # Stop before each real directory-relative rename. All preceding writes
+        # went through Store._publish, including both transitions of the receipt.
+        rename = os.replace
+        for stop in range(1, 7):
+            with self.subTest(stop=stop):
+                self.root = self.store.folder('crash', str(stop), '008')
+                names = []
+                calls = self.baseline.call_count
+
+                def interrupt(src, dst, **kw):
+                    names.append(dst)
+                    if len(names) == stop:
+                        raise OSError('power loss')
+                    return rename(src, dst, **kw)
+
+                with patch.object(os, 'replace', side_effect=interrupt), self.assertRaisesRegex(OSError, 'power'):
+                    self.score()
+                self.assertEqual(self.baseline.call_count-calls, int(stop > 1))
+                self.assertEqual(names[0], self.marker.name)
+                if stop >= 2:
+                    self.assertTrue(names[1].startswith('baseline-fit-'))
+                    status = self.store.load(self.root/self.marker.name)['status']
+                    self.assertEqual(status, 'started' if stop <= 3 else 'fitted')
+                self.assertEqual(names[2:], [self.marker.name, self.entity.name,
+                                             self.path.name, self.receipt.name][:max(0, stop-2)])
+                self.assertEqual((self.root/self.entity.name).exists(), stop > 4)
+                if stop == 2:
+                    self.blocked()
+                    self.blocked(self.other)
+                    continue
+                recovered = self.score()
+                self.assertEqual(recovered, self.score())
+                self.assertEqual(recovered['evaluation']['baseline'], digest(controls(self.datasets[0])))
+                self.assertEqual(self.baseline.call_count-calls, 1)
+
+    def test_unreceipted_legacy_entity_is_never_signed(self):
+        ref = controls(self.datasets[0])
+        self.store.save(self.entity, ref)
+        self.blocked()
+        self.replace(self.entity, dict(ref, prior=[.25]*4))
+        self.blocked(self.other)
+        self.assertFalse(self.marker.exists())
+        self.baseline.assert_not_called()
+
+    def test_uncertain_attempt_cannot_be_completed_with_an_orphan(self):
+        self.baseline.side_effect = guard.Paused('timeout')
+        with self.assertRaises(guard.Paused):
+            self.score()
+        self.assertEqual(self.store.load(self.marker)['status'], 'started')
+        self.assertFalse(self.entity.exists())
+        self.baseline.side_effect = controls
+        self.blocked(self.other)
+        self.store.save(self.entity, controls(self.datasets[0]))
+        self.blocked()
+        self.baseline.assert_called_once()
+
+    def test_bound_original_recovers_both_files_even_for_another_snapshot(self):
+        first = self.score()
+        paths = self.path, self.receipt, self.original()
+        stamps = [self.store.stamp(p) for p in paths]
+        ref = self.store.load(self.entity)
+        for path in (self.entity, self.marker):
+            path.rename(self.store.root/path.name)
+        second = self.score(self.other)
+        self.assertEqual(first['evaluation'], second['evaluation'])
+        self.assertNotEqual(first['score'], second['score'])
+        self.assertEqual(self.store.load(self.entity), ref)
+        self.assertEqual(self.store.load(self.marker)['baseline'], digest(ref))
+        self.assertEqual(self.score(), first)
+        self.assertEqual(self.score(self.other), second)
+        self.assertEqual([self.store.stamp(p) for p in paths], stamps)
+        self.baseline.assert_called_once()
+        self.assertEqual(self.report.call_count, 2)
+
+    def test_missing_all_baselines_even_one_historical_artifact_prevents_fit(self):
+        self.score()
+        for path in (self.original(), self.entity, self.marker):
+            path.rename(self.store.root/path.name)
+        self.blocked(self.other)
+        for path in (self.path, self.receipt):
+            aside = self.store.root/path.name
+            path.rename(aside)
+            self.blocked(self.other)
+            aside.rename(path)
+        self.receipt.write_bytes(b'bad')
+        self.path.write_bytes(b'bad')
+        self.blocked(self.other)
+        self.baseline.assert_called_once()
+
+    def test_replaced_fit_or_receipt_never_repairs_itself_from_the_entity(self):
+        self.score()
+        original = self.original()
+        record = self.store.load(original)
+        marker = self.store.load(self.marker)
+        self.assertEqual(marker, record['receipt'])
+        self.assertEqual(marker['model'], digest(self.state['model']))
+        self.assertEqual(marker['checkpoint'], digest(self.state))
+        for field in ('model', 'plan', 'checkpoint', 'interval', 'train', 'protocol', 'baseline', 'status'):
+            with self.subTest(field=field):
+                self.replace(self.marker, dict(marker, **{field: digest('wrong')}))
+                self.blocked(self.other)
+        self.marker.write_bytes(b'truncated')
+        self.blocked()
+        self.replace(self.marker, marker)
+        with patch.dict(self.state['model'], width=42):
+            self.blocked(self.other)
+        wrong = dict(record['result'], prior=[.25]*4)
+        self.replace(original, dict(receipt=dict(marker, baseline=digest(wrong)), result=wrong))
+        self.blocked()
+        original.write_bytes(b'truncated')
+        self.blocked()
+        self.replace(original, record)
+        self.marker.rename(self.store.root/self.marker.name)
+        self.replace(self.entity, wrong)
+        self.blocked(self.other)
+        self.assertFalse(self.marker.exists())
+        self.baseline.assert_called_once()
+
+    def test_legacy_migration_needs_verified_score_for_a_missing_receipt(self):
+        with patch.object(snapshot, 'code', return_value=snapshot.PR208_CODE):
+            good = self.score()
+        for p in (self.original(), self.marker):
+            p.rename(self.store.root/p.name)
+        receipt = self.store.load(self.receipt)
+        for field in ('snapshot', 'checkpoint', 'model', 'code', 'head', 'train', 'calibration', 'dev',
+                      'baseline', 'score'):
+            with self.subTest(field=field):
+                self.replace(self.receipt, dict(receipt, **{field: digest('wrong')}))
+                self.blocked(self.other)
+        self.replace(self.receipt, receipt)
+        before = self.store.stamp(self.path), self.store.stamp(self.receipt)
+        wrong = dict(self.store.load(self.entity), prior=[.25]*4)
+        self.replace(self.entity, wrong)
+        self.blocked(self.other)
+        self.replace(self.entity, controls(self.datasets[0]))
+        self.assertEqual(self.score(self.other)['evaluation'], good['evaluation'])
+        self.assertEqual(before, (self.store.stamp(self.path), self.store.stamp(self.receipt)))
+        self.assertEqual(self.store.load(self.marker)['status'], 'fitted')
+        self.baseline.assert_called_once()
+
+    def test_multiple_consistent_legacy_keys_and_lost_original_copy(self):
+        with patch.object(snapshot, 'code', return_value=snapshot.PR208_CODE):
+            first = self.score()
+            second = self.score(self.other)
+        self.assertNotEqual(first['score'], second['score'])
+        original = self.original()
+        original.rename(self.store.root/'original')
+        marker = dict(train=self.state['plan']['data'], baseline=first['evaluation']['baseline'])
+        self.replace(self.marker, marker)
+        stamps = {p: self.store.stamp(p) for p in self.root.iterdir()}
+        third = self.score(digest('third'))
+        self.assertEqual(first['evaluation'], third['evaluation'])
+        self.assertEqual(self.store.load(original), self.store.load(self.store.root/'original'))
+        self.assertEqual(stamps, {p: self.store.stamp(p) for p in stamps})
+        self.baseline.assert_called_once()
+
+    def test_conflicting_complete_scores_cannot_be_resolved_by_current_key(self):
+        first = self.score()
+        # A second genuine evaluation using a different control, as after an
+        # accidental refit. Only its completed score pair enters the interval.
+        other = self.store.folder('second', 'value', '008')
+        with patch.object(self, 'root', other), patch.object(evaluation, 'baselines',
+                side_effect=lambda ds: dict(controls(ds), prior=[.25]*4)):
+            second = self.score(self.other)
+        self.assertNotEqual(first['evaluation']['baseline'], second['evaluation']['baseline'])
+        for p in other.glob('*-'+self.other+'.json.gz'):
+            p.rename(self.root/p.name)
+        self.blocked()
+        self.blocked(self.other)
+        self.original().rename(self.store.root/'aside')
+        self.replace(self.marker, dict(train=self.state['plan']['data'], baseline=first['evaluation']['baseline']))
+        self.blocked(digest('third'))

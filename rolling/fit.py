@@ -11,7 +11,7 @@ from training.loop import data, evaluation, shards
 from training.loop.protocol import digest, fingerprint, require
 from training.open_parallel import guard, safeio
 
-from . import scoring, snapshot
+from . import baselines, scoring, snapshot
 
 
 class _Stop(Exception):
@@ -104,24 +104,7 @@ def _optimize(store, path, previous, binding, train, cfg, initial, state, check_
     return saved['state']
 
 
-def _baseline(store, root, train, train_id, check_inputs, first):
-    """The logistic control is itself a fit. Never regenerate it to repair a score."""
-    path, receipt = root/'baselines.json.gz', root/'baselines-receipt.json.gz'
-    if store.stamp(path) is None:
-        require(first and store.stamp(receipt) is None, 'missing fitted baseline')
-        store.room(start=True)
-        ref = evaluation.baselines(train)
-        scoring.check_baseline(ref, train, train_id)
-        check_inputs()
-        store.save(path, ref)
-    ref = store.load(path)
-    scoring.check_baseline(ref, train, train_id)
-    # Also covers a pause between baseline publication and the first score.
-    store.save(receipt, dict(train=train_id, baseline=digest(ref)))
-    return ref
-
-
-def _score(store, root, key, state, head, datasets, check_inputs):
+def _score(store, root, key, state, head, datasets, check_inputs, *, binding=None):
     require(fingerprint(key) and head in HEADS and state['finished'] is True, 'invalid scoring request')
     splits = ('train', 'dev', 'calibration') if head == 'value' else ('train', 'dev')
     require([d['split'] for d in datasets] == list(splits) and all(d['task'] == head for d in datasets),
@@ -132,14 +115,15 @@ def _score(store, root, key, state, head, datasets, check_inputs):
             'wrong scoring checkpoint')
     path, receipt = root/('score-'+key+'.json.gz'), root/('receipt-'+key+'.json.gz')
     prior, marker = store.stamp(path), store.stamp(receipt)
-    baseline = None
-    if cal:
-        baseline = _baseline(store, root, train, train_id, check_inputs, prior is None and marker is None)
     identity = dict(schema='ab.rolling.score-receipt.v1', formal_admission=False, code=snapshot.code(),
                     snapshot=key, head=head,
                     checkpoint=digest(state), model=digest(state['model']), train=train_id,
                     dev=shards.dataset_id(dev), calibration=shards.dataset_id(cal[0]) if cal else None,
-                    baseline=digest(baseline) if cal else None)
+                    baseline=None)
+    baseline = None
+    if cal:
+        baseline = baselines.resolve(store, root, train, state, binding, identity, check_inputs)
+        identity['baseline'] = digest(baseline)
     counts = data.validate(dev), data.validate(cal[0]) if cal else None
     if prior is not None and marker is not None:
         try:
@@ -261,6 +245,6 @@ def run(store, key, head, *, device, max_epochs=None):
                   previous_updates=before, new_updates=state['updates']-before, updates=state['updates'],
                   status='COMPLETE' if state['finished'] else 'INCOMPLETE')
     if state['finished']:
-        result.update(_score(store, root, key, state, head, [train, *held], check_inputs))
+        result.update(_score(store, root, key, state, head, [train, *held], check_inputs, binding=binding))
     check_inputs()
     return result
