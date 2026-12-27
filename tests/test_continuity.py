@@ -1,13 +1,15 @@
 """Public, hand-written software fixtures only. No engine, torch, games or fits."""
+from contextlib import redirect_stderr
 from copy import deepcopy
+from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from continuity import bridge, learning, source
+from continuity import __main__ as cli, bridge, learning, source
 from training.loop import archive, data, identity, pool, predict, representation as rep, rewards, study
 from training.loop.protocol import digest, save, sealed
 from training.open_data import decision, gate, migration, proofs, sheet
@@ -147,7 +149,7 @@ def control(s, version):
 
 
 def toy_game(f, j):
-    """Single decision and real-shaped zero inputs, deliberately unregistered rules."""
+    """Single nontrivial choice with deliberately unregistered rules."""
     settings = f.settings(j['split'])
     spec = f.expected(j)
     game = {k: spec[k] for k in ('mode', 'config', 'seed', 'reverse', 'interval')}
@@ -159,10 +161,13 @@ def toy_game(f, j):
     tables = {k: [] for k in rep.TABLES}
     for k in ('history', 'options', 'context'):
         tables[k] = [rep.row(k, [0]*len(rep.TABLES[k].columns), ['']*len(rep.TABLES[k].tags))]
-    state = dict(schema=rep.SCHEMA_ID, choices=[0], tables=tables, map=[[0.]*(rep.GRID**2)]*len(rep.CHANNELS))
+    option = deepcopy(tables['options'][0])
+    option[1][0] = 'fixture-order'
+    tables['options'].append(option)
+    state = dict(schema=rep.SCHEMA_ID, choices=[0, 1], tables=tables, map=[[0.]*(rep.GRID**2)]*len(rep.CHANNELS))
     values = dict(base, tick=0, x=[0.]*(predict.STATE-1)+[1.], state=state,
-                  mask=[True]+[False]*(predict.N-1), id=digest([match, seat, 0, 0]))
-    rows = [dict(values, forced=False, counter=0, action=0, hz=2, blocked={}, expert=0, suggested=0)]
+                  mask=[True, True]+[False]*(predict.N-2), id=digest([match, seat, 0, 0]))
+    rows = [dict(values, forced=False, counter=0, action=1, hz=2, blocked={}, expert=1, suggested=1)]
     snap = sealed(dict(h, branch=match, session=digest([match, 'end']), memory=digest('memory'),
                        execution=digest([[], []]), tape=[dict(ticks=6, frame=digest(j), forced={},
                                                              decisions=digest(rows))]))
@@ -173,7 +178,7 @@ def toy_game(f, j):
     stored = dict(value=[[[row], audit]])
     probes = []
     if 'clone' in settings['tasks']:
-        stored.update(clone=[[[dict(row, expert=0, teacher=teacher)], dict(audit, teacher=teacher)]], q=[])
+        stored.update(clone=[[[dict(row, expert=1, teacher=teacher)], dict(audit, teacher=teacher)]], q=[])
         probes = [dict(requested=t, status='not-reached') for t in settings['probes']]
     evidence = dict(snapshot=snap, decisions=rows, execution=[], jobs=[], probes=probes, branches=[])
     summary = dict(job=j, pool=f.pool, engine=f.engine, match=match, source='sim', hash=snap['body']['session'],
@@ -184,7 +189,10 @@ def toy_game(f, j):
     return summary, evidence, stored
 
 
-class ArchiveTests(unittest.TestCase):
+class ToyArchives(unittest.TestCase):
+    families = 1
+    splits = sheet.SPLITS
+
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         # Only substitute public toy profile pins. Native schedules, legacy
@@ -195,8 +203,10 @@ class ArchiveTests(unittest.TestCase):
         self.enterContext(patch.object(collection, 'PUBLIC_RULES', PROFILE['rules']))
         self.enterContext(patch.object(sheet, 'load', lambda path: old if path == sheet.DEFAULT else new))
         self.enterContext(patch.multiple(migration, SOURCE_ID=digest(old), TARGET_ID=digest(new)))
-        self.old = self.write(old, schema.V2, ['train'])
-        self.new = self.write(new, schema.V4, sheet.SPLITS)
+        # Hundreds of disposable files for the eight-family case need no durability.
+        with patch('os.fsync', lambda fd: None):
+            self.old = self.write(old, schema.V2, ['train'])
+            self.new = self.write(new, schema.V4, self.splits)
 
     def write(self, s, v, splits):
         f, step = control(s, v)
@@ -226,7 +236,7 @@ class ArchiveTests(unittest.TestCase):
             r = home/'reference'/split
             archive.write(r/'schedule.json.gz', dict(jobs=jobs, settings=f.settings(split), engine=f.engine,
                                                       pool=f.pool, entries=f.entries))
-            for j in jobs[:4]:
+            for j in jobs[:4*self.families]:
                 summary, ev, stored = toy_game(f, j)
                 folder = r/'games'/summary['artifact']
                 for name, obj in [('summary', summary), ('evidence', ev), ('recording', stored)]:
@@ -236,14 +246,16 @@ class ArchiveTests(unittest.TestCase):
         return home
 
     def accepted(self, role):
-        p = source.Prefix(self.old if role == 'history' else self.new, role, 1)
+        p = source.Prefix(self.old if role == 'history' else self.new, role, self.families)
         report = p.review()
-        self.assertEqual(len(report['parents']), 4)
+        self.assertEqual(len(report['parents']), 4*self.families)
         with self.assertRaisesRegex(ValueError, 'unapproved'):
             p.dataset('clone')
         p.review(digest(report))
         return p
 
+
+class ArchiveTests(ToyArchives):
     def test_native_both_formats_read_only_holdouts_and_strict_domains(self):
         def before():
             return {p: (p.stat().st_ino, p.stat().st_mtime_ns, p.stat().st_size)
@@ -266,6 +278,26 @@ class ArchiveTests(unittest.TestCase):
             with patch.dict(new.records[0], {k: old.records[0][k]}), self.assertRaisesRegex(ValueError, k):
                 learning.aligned(old, new, dev, cal)
         self.assertEqual(before(), saved)
+
+    def test_device_does_not_relax_support_or_acceptance(self):
+        def spec(role):
+            home = self.old if role == 'history' else self.new
+            return ['--'+role, '1', digest(source.Prefix(home, role, 1).review())]
+
+        common = ['value', '--device', 'cpu', '--old', str(self.old), *spec('history')]
+        path = self.root/'unused.json'
+        target = ['--new', str(self.new), *spec('target'), *spec('evaluate'), *spec('calibrate'),
+                  '--checkpoint', str(path), save(path, {})]
+        for command, args, role in [('pretrain', common, 'history'), ('adapt', common+target, 'target')]:
+            with patch.object(learning, command, wraps=getattr(learning, command)) as call, \
+                    redirect_stderr(StringIO()) as errors:
+                self.assertEqual(cli.main([command, *args]), 3)
+            self.assertEqual(call.call_args.kwargs, {'device': 'cpu'})
+            self.assertIn(role+'.families=1 < min_families=8', errors.getvalue())
+        with redirect_stderr(StringIO()) as errors:
+            self.assertEqual(cli.main(['pretrain', 'clone', '--device', 'cpu', '--old', str(self.old),
+                                       '--history', '1', digest('wrong')]), 3)
+        self.assertIn('history acceptance digest', errors.getvalue())
 
     def test_prefix_must_be_complete_authorized_and_proved(self):
         p = source.Prefix(self.old, 'history', 1)
@@ -385,33 +417,80 @@ class TransferTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r'target.families=6 < min_families=8'):
             learning.support(part, 'clone')
 
+    def test_device_is_explicit_and_fit_only(self):
+        for command in ('pretrain', 'adapt'):
+            with redirect_stderr(StringIO()) as errors, self.assertRaises(SystemExit) as error:
+                cli.main([command, 'clone', '--device', 'auto', '--old', 'old', '--history', '8', digest('h')])
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn('--device: invalid choice', errors.getvalue())
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            cli.main(['plan', '--device', 'cpu'])
+        with patch('training.loop.learner', NS(Fit=NS), create=True):
+            for path in (sheet.DEFAULT, migration.TARGET):
+                part = NS(origin=dict(learner=migration.plans(sheet.load(path))[-1]['learner']))
+                before = digest(part.origin)
+                for head in source.HEADS:
+                    default = learning.settings(part, head)
+                    self.assertEqual(default.device, 'cuda')
+                    self.assertEqual(learning.settings(part, head, device='cuda'), default)
+                    cpu = learning.settings(part, head, device='cpu')
+                    self.assertEqual(vars(cpu), dict(vars(default), device='cpu'))
+                self.assertEqual(digest(part.origin), before)
+
     def test_phase_isolation_and_cold_control_without_torch(self):
-        parts = [NS(role=r, origin=dict(role=r), records=[r], inputs=NS(check=lambda: None)) for r in source.ROLES]
+        # Call routing and protocol comparisons only. See continuity_cpu for real gradients.
+        config = migration.plans(sheet.load())[-1]['learner']
+        parts = [NS(role=r, origin=dict(role=r, learner=config), records=[r],
+                    inputs=NS(check=lambda: None)) for r in source.ROLES]
         calls = []
+        model = dict(vocab=[])
 
-        def fake_fit(ds, cfg, **kw):
-            calls.append((ds, kw))
-            return dict(plan='plan', model='model', curve=[])
+        def protocol(ds, cfg, initial):
+            return dict(data=digest(ds), settings=vars(cfg).copy(), initial=initial)
 
-        learner = NS(fit=fake_fit, prepare=lambda *a: None, Structured=None, _fresh_start=lambda *a: 'fresh')
+        def fake_fit(ds, cfg, *, initial):
+            calls.append((ds, cfg, initial))
+            return dict(plan=protocol(ds, cfg, initial), model=model, curve=[], finished=True, kl_stop=False)
+
+        resume = Mock(return_value=(config['tasks']['value']['epochs'], 0, []))
+        learner = NS(Fit=NS, fit=fake_fit, protocol=protocol, prepare=lambda *a: None, Structured=None,
+                     _fresh_start=lambda *a: model, _resume_identity=resume)
         self.enterContext(patch('training.loop.learner', learner, create=True))
         self.enterContext(patch.object(learning, 'aligned'))
-        self.enterContext(patch.object(learning, 'settings', return_value=None))
-        train = {'rows': ['target']}
-        self.enterContext(patch.object(learning, 'support',
-                                       side_effect=lambda p, h: train if p.role == 'target' else p.role))
+        old, train = {'rows': ['history']}, {'rows': ['target']}
+        datasets = {'target': train, 'history': old}
+        self.enterContext(patch.object(learning, 'support', side_effect=lambda p, h: datasets.get(p.role, p.role)))
         self.enterContext(patch.object(learning.shards, 'dataset_id', side_effect=digest))
         compatible = self.enterContext(patch.object(data, 'compatible'))
-        self.enterContext(patch.object(learning, '_verify', return_value='source model'))
         self.enterContext(patch.object(learning, 'transplant', return_value=('fresh+encoder', {})))
         baselines = self.enterContext(patch.object(learning.evaluation, 'baselines', return_value='target prior'))
         scale = self.enterContext(patch.object(learning.evaluation, 'calibrate', return_value=('scaled', {})))
         report = self.enterContext(patch.object(learning.evaluation, 'value_report', return_value={}))
-        artifact = learning.pretrain(parts[0], 'value')
-        out = learning.adapt(*parts, 'value', artifact)
-        self.assertFalse(out['formal_admission'])
-        self.assertEqual(calls, [('history', {}), (train, {'initial': 'fresh+encoder'}), (train, {})])
+        artifact = learning.pretrain(parts[0], 'value', device='cpu')
+        out = learning.adapt(*parts, 'value', artifact, device='cpu')
+        for body in (artifact, out):
+            self.assertFalse(body['formal_admission'])
+            self.assertEqual(body['device'], 'cpu')
+        self.assertEqual(artifact['history']['origin']['learner']['device'], 'cuda')
+        self.assertEqual([(ds, init) for ds, _, init in calls],
+                         [(old, None), (train, 'fresh+encoder'), (train, None)])
+        self.assertEqual([cfg.device for _, cfg, _ in calls], ['cpu']*3)
+        self.assertIs(calls[1][1], calls[2][1])
+        self.assertEqual(out['adapted']['fit']['settings'], out['target_only']['fit']['settings'])
+        self.assertEqual(resume.call_args.args[1], calls[0][1])
+        self.assertEqual(resume.call_args.args[3], artifact['checkpoint']['plan'])
         compatible.assert_called_once_with(train, 'evaluate', 'calibrate')
         baselines.assert_called_once_with(train)
-        self.assertEqual([c.args for c in scale.call_args_list], [('model', 'calibrate')]*2)
+        self.assertEqual([c.args for c in scale.call_args_list], [(model, 'calibrate')]*2)
         self.assertEqual([c.args for c in report.call_args_list], [('scaled', 'evaluate', 'target prior')]*2)
+
+        with self.assertRaisesRegex(ValueError, 'pretraining provenance'):
+            learning.adapt(*parts, 'value', artifact)
+        artifact['checkpoint']['plan']['settings']['device'] = 'cuda'
+        with self.assertRaisesRegex(ValueError, 'pretraining protocol'):
+            learning.adapt(*parts, 'value', artifact, device='cpu')
+        resume.assert_called_once()
+        self.assertEqual(len(calls), 3)
+        with patch.object(learner, 'fit', return_value=artifact['checkpoint']), \
+                self.assertRaisesRegex(ValueError, 'exported fit protocol'):
+            learning.pretrain(parts[0], 'value', device='cpu')

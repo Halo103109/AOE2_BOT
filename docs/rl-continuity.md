@@ -21,10 +21,23 @@
 
 ```sh
 python3 -B -m continuity plan
-python3 -B -m unittest tests.test_continuity tests.test_open_proofs tests.test_open_migration.Plans
+python3 -B -m unittest tests.test_continuity tests.continuity_cpu.CPU.test_inputs \
+  tests.test_open_proofs tests.test_open_migration.Plans
 ```
 
 测试用手写的单次决策、虚构规则和临时目录，替代 Torch、引擎及实际模型更新。检查两种登记和证明、元数据替换、前缀缺失、PILOT、标签与接口漂移、跨域污染、分片流式读取、词表重排和温度校准的调用边界。通过这些检查不说明实际档案合格、重放一致或迁移有效。
+
+### Dot 的最小 CPU 反向传播验收
+
+**仅获准拟合且已有 CPU PyTorch 时**，在仓库根目录单独运行下列测试。它在临时目录构造公开的手写夹具，不读实际研究，不启动模拟器。历史 train、目标 train 和 dev 各 8 族，每族 4 条单次决策，均有两个合法选择。未决标签只用于 clone 的动作模仿，不能通过 value 的未决门。
+
+```sh
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 -B -m unittest tests.continuity_cpu.CPU.test_fit
+```
+
+[验收测试](../tests/continuity_cpu.py)调用两次 CLI，使用真实结构化网络和 AdamW。每次更新后检查参数和梯度位于 CPU，并检查存在有限的非零梯度。历史预训练结束后用导出的完整检查点走一次原生 `resume`，应原样返回且不增加更新。迁移后对照两组目标协议，只有初始化摘要可以不同。按当前 clone 预算，每组 6 轮，每轮 1 步。请保留退出码和标准输出 JSON，内含设备、Torch 版本、两份封印摘要、逐步梯度绝对值最大值和三条训练曲线。该测试只验证软件路径，不能据此判定迁移收益。
+
+本次开发环境的 Python 3.12.3 未找到 Torch，只验证了公开输入、调用和协议检查。真实反向传播、原生恢复及迁移拟合结果待 Dot 独立记录。
 
 ## Dot 独立验收流程
 
@@ -76,18 +89,19 @@ python3 -B -m continuity recheck --old "$OLD" --history 22 "$H" --seed "$SEED" -
 
 两条路径可分开进行。历史端只能读 `history=train`。目标端 `target=train`、`evaluate=dev`、`calibrate=calibration` 必须来自同一次正式登记。先固定头、族数、配对基线、超参数和检查指标，再查看结果。候选数据、模型和评分均保留其域标识。禁止把两域的分母、胜率或终局数相加。不得用留出结果挑旧样本、词表或训练轮次。
 
-仅在 Dot 获准的拟合环境运行，沿用两张表的 CUDA 配置。以下展示 value。先用 `review` 对目标域三个角色各自固定族数和通过独立验收的摘要。只选 clone 时两处将 value 改为 clone，去掉校准参数和校准读取。
+仅在 Dot 获准的拟合环境运行。`pretrain` 和 `adapt` 均省略 `--device` 时沿用原表的 CUDA 配置。显式选择 `--device cpu` 时两条命令都须指定，设备不可用时不自动切换。设备只覆盖拟合副本，族数、批量、轮次、学习率、宽度和种子不变。以下展示 CPU 上的 value。先用 `review` 对各角色固定族数和通过独立验收的摘要。只选 clone 时两处将 value 改为 clone，去掉校准参数和校准读取。
 
 ```sh
 set -C
-python3 -B -m continuity pretrain value --old "$OLD" --history 22 "$H" > "$PRE"
+python3 -B -m continuity pretrain value --device cpu --old "$OLD" --history 22 "$H" > "$PRE"
 python3 -B -m continuity review "$NEW" target "$NT"
 python3 -B -m continuity review "$NEW" evaluate "$ND"
 python3 -B -m continuity review "$NEW" calibrate "$NC"
-python3 -B -m continuity adapt value --old "$OLD" --history 22 "$H" --checkpoint "$PRE" "$PRE_SHA" \
+python3 -B -m continuity adapt value --device cpu --old "$OLD" --history 22 "$H" --checkpoint "$PRE" "$PRE_SHA" \
   --new "$NEW" --target "$NT" "$T" --evaluate "$ND" "$D" --calibrate "$NC" "$C"
 ```
 
-- `PRE_SHA` 为独立验收的预训练封印摘要。重建历史数据与训练协议，检查终轮、初始化、非训练参数、头、词表、宽度、布局、Torch 和版本。只向目标版新初始化复制该头的结构化编码器。嵌入按训练词表同名词对齐，新词与特殊行保留目标初始化。输出层、其他头、优化器、阶段和温度均不转移。输入漂移直接拒绝。Q、PPO 和裁判 G 本版未提供安全迁移入口。
+- 独立研究的预训练与对照报告升为 `ab.continuity.pretrain.v2` 和 `ab.continuity.adapt.v2`，均保留 `formal_admission=false`。验收时核对两份 `body.device` 与预训练的 `checkpoint.plan.settings.device`、两组目标的 `adapted.fit.settings.device` 和 `target_only.fit.settings.device` 一致。原始 `origin.learner.device` 仍为 `cuda`。原生检查点格式不变。独立前缀摘要包含适配代码摘要，更新代码后须重新核对 `review`，不能改写旧验收记录或给 v1 报告补字段。
+- `PRE_SHA` 为独立验收的预训练封印摘要。按本次选定的设备重建历史数据与训练协议，设备错配直接拒绝。检查终轮、初始化、非训练参数、头、词表、宽度、布局、Torch 和版本。只向目标版新初始化复制该头的结构化编码器。嵌入按训练词表同名词对齐，新词与特殊行保留目标初始化。输出层、其他头、优化器、阶段和温度均不转移。输入漂移直接拒绝。Q、PPO 和裁判 G 本版未提供安全迁移入口。
 - 不变的原生校验逐域执行。各角色至少 8 个独立族，value 还核对未决上限与训练标签支持。**当前目标 6 族会被挡住**。若前缀完整，训练区只为达到族数下限还差 2 族即 8 父局，另需足够独立的目标留出数据和逐局凭证。这不是对正式研究通过的预测。
 - 在相同目标训练样本、预算和种子上对照迁移初始化与从零训练。仅用目标 calibration 给两个 V 分别选温度，同一 dev 衡量 Brier、对数损失、校准误差及训练区先验和逻辑回归对照。clone 看非平凡选择准确率、覆盖和对数损失。保留负迁移、样本不足及未决，不能解释为实战胜率。再次使用已看过的 dev 只能标作探索。正式独立评估另行登记。

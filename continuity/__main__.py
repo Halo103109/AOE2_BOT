@@ -48,14 +48,14 @@ def run(args):
     if args.command == 'recheck':
         return bridge.recheck(history, args.seed, args.engine, args.profile, args.plan)
     if args.command == 'pretrain':
-        return learning.pretrain(history, args.head)
+        return learning.pretrain(history, args.head, device=args.device)
     require((args.head == 'value') == bool(args.calibrate), 'value alone requires --calibrate')
     path, expected = args.checkpoint
     require(fingerprint(expected), 'pretraining checkpoint sha256 required')
     return learning.adapt(history, _accepted(args.new, 'target', args.target),
                           _accepted(args.new, 'evaluate', args.evaluate),
                           _accepted(args.new, 'calibrate', args.calibrate) if args.calibrate else None,
-                          args.head, _read(path, expected))
+                          args.head, _read(path, expected), device=args.device)
 
 
 def main(argv=None):
@@ -81,6 +81,8 @@ def main(argv=None):
     adapt = sub.add_parser('adapt', help='fit and evaluate warm and cold target arms')
     for p in (pre, adapt):
         p.add_argument('head', choices=HEADS)
+        p.add_argument('--device', choices=('cpu', 'cuda'),
+                       help='fit device for pretraining and both target arms (default: frozen learner setting)')
     for p in (pre, adapt, check, compare):
         p.add_argument('--old', type=Path, required=True)
     for p in (compare, adapt):
