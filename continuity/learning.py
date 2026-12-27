@@ -83,10 +83,13 @@ def support(part, head):
     return ds
 
 
-def settings(part, head):
+def settings(part, head, *, device=None):
     from training.loop import learner
+    # The prefix, including its registered learner, remains part of the data identity.
     cfg = dict(part.origin['learner'])
     cfg.update(cfg.pop('tasks')[head])
+    if device is not None:
+        cfg['device'] = device
     return learner.Fit(**cfg)
 
 
@@ -94,27 +97,38 @@ def _binding(prefix):
     return dict(origin=prefix.origin, acceptance=digest(dict(prefix.origin, parents=prefix.records)))
 
 
-def pretrain(history, head):
+def _provenance(history, head, cfg):
+    return dict(schema='ab.continuity.pretrain.v2', formal_admission=False, history=_binding(history),
+                head=head, device=cfg.device)
+
+
+def _fit(train, cfg, *, initial=None):
+    from training.loop import learner
+    plan = learner.protocol(train, cfg, initial)
+    state = learner.fit(train, cfg, initial=initial)
+    equal(state['plan'], plan, 'exported fit protocol')
+    return state
+
+
+def pretrain(history, head, *, device=None):
     require(history.role == 'history', 'history.train only')
     train = support(history, head)
-    from training.loop import learner
-    cfg = settings(history, head)
-    checkpoint = learner.fit(train, cfg)
+    cfg = settings(history, head, device=device)
+    checkpoint = _fit(train, cfg)
     history.inputs.check()
-    return dict(schema='ab.continuity.pretrain.v1', formal_admission=False, history=_binding(history),
-                head=head, checkpoint=checkpoint)
+    return dict(_provenance(history, head, cfg), checkpoint=checkpoint)
 
 
-def _verify(history, head, artifact, train):
+def _verify(history, head, artifact, train, *, device=None):
     from training.loop import learner
+    # Reconstruct from the reviewed source and the caller's selection, never from the checkpoint.
+    cfg = settings(history, head, device=device)
     equal({k: v for k, v in artifact.items() if k != 'checkpoint'},
-          dict(schema='ab.continuity.pretrain.v1', formal_admission=False, history=_binding(history),
-               head=head), 'pretraining provenance')
-    cfg = settings(history, head)
+          _provenance(history, head, cfg), 'pretraining provenance')
     state = artifact['checkpoint']
-    counts = learner.prepare(train, cfg)
     plan = learner.protocol(train, cfg, None)
     equal(state['plan'], plan, 'pretraining protocol')
+    counts = learner.prepare(train, cfg)
     fresh = learner._fresh_start(train, cfg, train['rows'], learner.Structured)
     epoch, _, _ = learner._resume_identity(train, cfg, train['rows'], plan, counts, fresh,
                                            {head}, 1., 0, state)
@@ -135,7 +149,7 @@ def _score(head, state, dev, calibration, baseline):
                 checkpoint=digest(state), curve=state['curve'])
 
 
-def adapt(history, target, dev, calibration, head, artifact):
+def adapt(history, target, dev, calibration, head, artifact, *, device=None):
     require((head == 'value') == (calibration is not None), 'value alone requires target calibration')
     aligned(history, target, dev, calibration)
     train = support(target, head)
@@ -144,18 +158,18 @@ def adapt(history, target, dev, calibration, head, artifact):
     data.compatible(train, held, *([scale] if scale is not None else []))
     old = support(history, head)
     from training.loop import learner
-    cfg = settings(target, head)
+    cfg = settings(target, head, device=device)
+    model = _verify(history, head, artifact, old, device=device)
     learner.prepare(train, cfg)
-    model = _verify(history, head, artifact, old)
     fresh = learner._fresh_start(train, cfg, train['rows'], learner.Structured)
     initial, transfer = transplant(model, fresh, head)
     # Both arms use target train alone. No optimizer, phase, temperature,
     # vocabulary index, label or reference is continued across domains.
-    warm = learner.fit(train, cfg, initial=initial)
-    cold = learner.fit(train, cfg)
+    warm = _fit(train, cfg, initial=initial)
+    cold = _fit(train, cfg)
     baseline = evaluation.baselines(train) if scale is not None else None
     parts = [history, target, dev]+([calibration] if calibration else [])
-    result = dict(schema='ab.continuity.adapt.v1', formal_admission=False, head=head,
+    result = dict(schema='ab.continuity.adapt.v2', formal_admission=False, head=head, device=cfg.device,
                   inputs={p.role: _binding(p) for p in parts}, pretraining=digest(artifact),
                   transfer=transfer, target_train=shards.dataset_id(train),
                   adapted=_score(head, warm, held, scale, baseline),
