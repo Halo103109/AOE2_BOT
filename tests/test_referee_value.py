@@ -897,14 +897,43 @@ class Files(Case):
 
     def test_nothing_else_uses_the_referee(self):
         own = {ROOT/'tools'/'referee_value.py', ROOT/'tools'/'referee_sealed_host.py',
-               *(ROOT/'training'/'referee_value').glob('*'), *(ROOT/'tests').glob('test_referee_*.py'),
-               # Reports the referee's readiness as one of four heads. A seat fit gets only head names from it.
-               ROOT/'tools'/'loop_open_study.py', ROOT/'tests'/'test_open_study.py'}
+               *(ROOT/'training'/'referee_value').glob('*'), *(ROOT/'tests').glob('test_referee_*.py')}
+        # Match only these existing offline operations. A new reference in the same file
+        # must still fail, including a player importing the diagnostic CLI indirectly.
+        offline = {
+            'tools/loop_open_study.py': {'from training.referee_value import study as referee'},
+            'tests/test_open_study.py': {
+                "need = json.loads((ROOT/'training/referee_value/plan-v2.json').read_bytes())['min_families']"},
+            'tests/test_open_migration.py': {'from training.referee_value import readiness'},
+            'rolling/snapshot.py': {
+                "plan = json.loads((Path(__file__).resolve().parents[1]/'training/referee_value/plan-v2.json').read_bytes())"},
+            'tools/loop_open_transfer.py': {
+                'from training.referee_value.study import load_plan',
+                "referee=dict(found['heads']['referee'], device=load_plan()['device'], command='tools/referee_value.py'))"},
+            'referee_trends/__init__.py': {
+                "PLAN = Path(__file__).resolve().parents[1]/'training/referee_value/plan-v2.json'"},
+            'referee_trends/trial.py': {'from training.referee_value import store'},
+            'referee_trends/checkpoints.py': {'from training.referee_value import store'},
+            'referee_trends/experiment.py': {
+                'from training.referee_value import contract, evaluate, inputs',
+                'from training.referee_value import learner, model',
+                'from training.referee_value import learner',
+                'from training.referee_value import model'},
+            'referee_trends/synthetic.py': {
+                'from training.referee_value import contract, evaluate, fixture, inputs, model'},
+        }
         names = subprocess.run(['git', 'ls-files', '*.py', '*.per', '*.xs', '*.ipynb', '*.cjs'], cwd=ROOT,
                                capture_output=True, text=True, check=True).stdout.splitlines()
         self.assertGreater(len(names), 100)
-        users = [n for n in names if ROOT/n not in own and (ROOT/n).is_file()
-                 and re.search(rb'referee[_-]value', (ROOT/n).read_bytes())]
+        users = []
+        for n in names:
+            path = ROOT/n
+            if path in own or not path.is_file():
+                continue
+            lines = {line.strip() for line in path.read_text(encoding='utf8', errors='replace').splitlines()
+                     if re.search(r'referee[_-](value|trends)', line)}
+            if lines - offline.get(n, set()):
+                users.append(n)
         self.assertEqual(users, [])
 
     def test_reading_needs_neither_torch_nor_the_simulator(self):
