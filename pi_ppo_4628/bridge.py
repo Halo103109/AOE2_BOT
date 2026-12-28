@@ -1,9 +1,14 @@
 """Bind the public registration to the installed #218 cycle and a newly constructed actor."""
+from contextlib import ExitStack
+import fcntl
+import os
 from pathlib import Path
 
 from pi_match import contract
+from pi_match.runtime import _safe_path
 from training.loop import games, predict, representation
 from training.loop.protocol import digest, require
+from training.open_data import migration
 from training.open_parallel import safeio
 
 from . import registration as reg
@@ -88,13 +93,50 @@ def bind(study, result, config):
     return warm, dict(config, warm=key, actor=digest(_actor(warm)), vocabulary=digest(warm['vocab']['actor']))
 
 
-def output(path, *inputs):
-    from pi_match.runtime import _safe_path
+# Inspect names only. Even a dangling marker or an unfinished publication reserves
+# its directory. Keep the offline referee and all historical artifacts out of PPO.
+_MARKERS = {
+    'protocol.json.gz', 'models.json.gz', 'report.json.gz', '.g-open-v1', 'scope.json.gz',
+    'plan.json.gz', 'registry.json', 'frames.jsonl.gz', 'labels.jsonl.gz', 'events.jsonl.gz',
+    'store.gz', 'checkpoint.json.gz', 'binding.json.gz', 'comparison.json.gz',
+    'pi-match.json.gz', 'pi-ppo.json.gz', 'pi-ppo-217.json.gz', 'schedule.json.gz',
+    migration.MARKER, migration.REGISTRATION,
+}
+_SEPARATE = 'choose a separate PPO output outside project, study, archives and inputs'
+
+
+def _entries(fd, *, target=False):
+    # G, rolling and value adaptation hold an exclusive lock even before their first marker.
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError as exc:
+        raise ValueError('busy research directory on PPO output path') from exc
+    names = set(os.listdir(fd))
+    if target and 'pi-ppo.json.gz' in names:
+        # Only the exact root can resume. #218 checks the digest and any interrupted links.
+        names = {n for n in names if n != 'pi-ppo.json.gz' and not n.startswith('.partial-')}
+    require(names.isdisjoint(_MARKERS) and not any(
+        n.startswith(('.pi-owner-', '.partial-', '.pending-')) or
+        n.startswith(('epoch-', 'archive-')) and n.endswith('.json.gz') for n in names), _SEPARATE)
+    return names
+
+
+def output(path, *inputs, create=False):
     root = _safe_path(path)
     protected = (Path(__file__).resolve().parents[1], *inputs)
     require(not {p.casefold() for p in root.parts}.intersection(('.git', 'rl-loop', 'rl-loop-parallel'))
             and all(not root.is_relative_to(p.resolve()) and not p.resolve().is_relative_to(root)
-                    for p in protected)
-            and not any((parent/'pi-ppo.json.gz').exists() for parent in root.parents),
-            'choose a separate PPO output outside project, study, archives and inputs')
+                    for p in protected), _SEPARATE)
+    # Keep ancestors locked through mkdir. Never follow a replaced component or
+    # adopt a directory that another writer created after the inventory check.
+    with ExitStack() as stack:
+        fd = stack.enter_context(safeio.directory(root.anchor))
+        for name in root.parts[1:]:
+            if name not in _entries(fd):
+                if not create:
+                    return root
+                os.mkdir(name, 0o700, dir_fd=fd)
+            fd = os.open(name, safeio.FLAGS | os.O_DIRECTORY, dir_fd=fd)
+            stack.callback(os.close, fd)
+        _entries(fd, target=True)
     return root

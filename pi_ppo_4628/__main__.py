@@ -38,10 +38,8 @@ def execute(args):
     warm, config = bridge.bind(study, args.result, config)
     if args.action == 'bind':
         return dict(status='bound', protocol=digest(config), config=config)
-    root = bridge.output(args.out, args.engine, args.profile, args.result)
     create = args.action in ('sample', 'run')
-    if create:
-        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    root = bridge.output(args.out, args.engine, args.profile, args.result, create=create)
     with _locked(root, 'output-busy'):
         budget = Budget(root, Limits(workers=args.workers))
         budget.room(start=True)

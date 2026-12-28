@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from pi_match import contract
+from pi_parallel.store import _locked
 from pi_ppo_4628 import __main__ as cli, bridge, probe, registration as reg
 from training.loop import archive, engines, representation, rewards, stages
 from training.loop.protocol import digest, unseal
@@ -104,6 +105,100 @@ class Registration(unittest.TestCase):
             self.assertEqual(archive.read(root/'pi-ppo.json.gz'), {'legacy': True})
 
 
+class Output(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(TemporaryDirectory()))
+
+    def test_cli_cannot_create_anything_inside_closed_g_run(self):
+        old = self.home/'sealed'
+        for name in ('protocol', 'models', 'report'):
+            archive.write(old/f'{name}.json.gz', {'fixture': name})
+        before = {p: p.read_bytes() for p in old.iterdir()}
+        native = MagicMock()
+        package = SimpleNamespace(plan=None, __main__=native)
+        with patch.dict(sys.modules, pi_ppo=package), patch.object(bridge, 'protocol', return_value={}), \
+                patch.object(bridge, 'schedules'), patch.object(probe, 'check', return_value=(None, None)), \
+                patch.object(bridge, 'bind', return_value=(None, {})), patch.object(cli, '_locked') as lock:
+            for action in ('sample', 'run'):
+                with self.subTest(action=action), redirect_stdout(StringIO()) as log:
+                    code = cli.main([action, '--engine', 'sim', '--profile', 'cfg', '--result', 'adapt',
+                                     '--out', str(old/'missing'/'ppo')])
+                    self.assertEqual(code, 3)
+                    self.assertIn('separate', unseal(json.loads(log.getvalue()))['reason'])
+                    self.assertEqual(set(old.iterdir()), set(before))
+                    self.assertEqual({p: p.read_bytes() for p in before}, before)
+            lock.assert_not_called()
+            native._prepare.assert_not_called()
+            native.Cycle.assert_not_called()
+
+    def test_single_archive_markers_block_root_and_descendants(self):
+        for name in ('protocol.json.gz', 'models.json.gz', 'report.json.gz', '.g-open-v1',
+                     'store.gz', 'qprefix/checkpoint.json.gz', 'epoch-1.json.gz',
+                     'pi-match.json.gz', 'binding.json.gz', 'comparison.json.gz', 'pi-ppo-217.json.gz',
+                     'schedule.json.gz', 'open-migration.json.gz', 'plan.json.gz', 'frames.jsonl.gz',
+                     'archive-'+digest('value')+'.json.gz', '.pi-owner-'+digest('pi'),
+                     '.pending-'+32*'a', '.partial-abcdefgh'):
+            marker = Path(self.enterContext(TemporaryDirectory(dir=self.home)))/name
+            folder = marker.parent
+            folder.mkdir(exist_ok=True)
+            if name.startswith(('.pi-owner-', '.g-open-')):
+                marker.mkdir()
+            else:
+                marker.touch()
+            for out in (folder, folder/'new'/'ppo'):
+                with self.subTest(marker=name, out=out), self.assertRaisesRegex(ValueError, 'separate'):
+                    bridge.output(out, create=True)
+            self.assertEqual(list(folder.iterdir()), [marker])
+
+    def test_existing_empty_subdirectory_does_not_hide_store(self):
+        for name in ('store.gz', 'binding.json.gz', 'pi-ppo.json.gz'):
+            folder = self.home/name.split('.')[0]
+            nested = folder/'work'/'empty'
+            nested.mkdir(parents=True)
+            archive.write(folder/name, {'fixture': True})
+            with self.subTest(marker=name), self.assertRaisesRegex(ValueError, 'separate'):
+                bridge.output(nested/'ppo', create=True)
+            self.assertFalse(list(nested.iterdir()))
+
+    def test_locked_empty_run_before_first_publication(self):
+        with _locked(self.home, 'busy'), self.assertRaisesRegex(ValueError, 'busy'):
+            bridge.output(self.home/'new'/'ppo', create=True)
+        self.assertFalse(list(self.home.iterdir()))
+
+    def test_redirected_paths_and_dangling_markers(self):
+        old = self.home/'old'
+        old.mkdir()
+        (old/'protocol.json.gz').symlink_to(self.home/'missing')
+        alias = self.home/'alias'
+        alias.symlink_to(old)
+        for out in (old/'child', alias/'child', alias, old/'..'/'new'):
+            with self.subTest(out=out), self.assertRaises(ValueError):
+                bridge.output(out, create=True)
+        self.assertFalse((old/'child').exists())
+
+    def test_input_boundaries_and_independent_output(self):
+        inputs = [self.home/name for name in ('engine', 'profile', 'result')]
+        alias = self.home/'input'
+        alias.symlink_to(inputs[0])
+        for path in inputs:
+            for out in (path, path/'new', path.parent):
+                with self.subTest(out=out), self.assertRaisesRegex(ValueError, 'separate'):
+                    bridge.output(out, *inputs, create=True)
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            bridge.output(inputs[0]/'new', alias, create=True)
+        archive.write(self.home/'old'/'pi-ppo.json.gz', {'old': True})
+        for directory in ('old', 'rl-loop', 'RL-Loop-Parallel', '.git'):
+            with self.subTest(directory=directory), self.assertRaisesRegex(ValueError, 'separate'):
+                bridge.output(self.home/directory/'new'/'ppo', create=True)
+            self.assertFalse((self.home/directory/'new').exists())
+        new = self.home/'new'/'ppo'
+        self.assertEqual(bridge.output(new, *inputs), new)
+        self.assertFalse(new.parent.exists())
+        self.assertEqual(bridge.output(new, *inputs, create=True), new)
+        self.assertEqual(list(new.iterdir()), [])
+        self.assertEqual(bridge.output(new, *inputs), new)
+
+
 class Transfer(unittest.TestCase):
     def setUp(self):
         self.source = dict(width=64, phases=['clone'], reference=contract.REFERENCE, temperature=1.,
@@ -188,13 +283,24 @@ class Integration(unittest.TestCase):
         cfg = dict(bridge.protocol(plan, 'cpu', 128, 1), warm=digest('new behavior'))
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            producer._prepare(root, old, True)
+            producer._prepare(bridge.output(root, create=True), old, True)
             marker = root/'pi-ppo.json.gz'
             before = marker.read_bytes()
             with self.assertRaisesRegex(ValueError, 'digest'):
-                producer._prepare(root, cfg, True)
+                producer._prepare(bridge.output(root, create=True), cfg, True)
             self.assertEqual(marker.read_bytes(), before)
             self.assertEqual(producer._prepare(root, old, False), old)
             study = SimpleNamespace(engine=reg.ENGINE, reference=reg.REFERENCE)
             with self.assertRaisesRegex(ValueError, 'unbound'):
                 producer.Cycle(root, study, {'reference': contract.REFERENCE}, cfg, None)
+
+        with TemporaryDirectory() as tmp:
+            root = bridge.output(Path(tmp)/'new', create=True)
+            producer._prepare(root, cfg, True)
+            checkpoint = root/'round-000001'/'fit'/'epoch-000001.json.gz'
+            archive.write(checkpoint, {'fixture': True})
+            before = checkpoint.read_bytes()
+            self.assertEqual(producer._prepare(bridge.output(root), cfg, False), cfg)
+            self.assertEqual(checkpoint.read_bytes(), before)
+            with self.assertRaisesRegex(ValueError, 'separate'):
+                bridge.output(checkpoint.parent/'child', create=True)
