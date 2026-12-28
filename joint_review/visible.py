@@ -2,17 +2,62 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from functools import partial
 import json
 from math import isclose, isfinite
 from statistics import fmean
 
-from continuity.source import equal
+from continuity.source import Prefix, equal
 from pi_audit import diagnose, verified
 from pi_match import contract as c
 from referee_trends import paired
 from training.loop import actions, branches, comparison, contrast, data, metrics, predict
 from training.loop.protocol import OUTCOMES, digest, recorded, require
 from training.open_data import proofs
+
+
+def _unique(pairs):
+    doc = dict(pairs)
+    require(len(doc) == len(pairs), 'duplicate specification key')
+    return doc
+
+
+def _profile(evidence, profile):
+    """Only the original snapshot text retains the engine's mapping order."""
+    try:
+        raw = evidence['snapshot']['body']['specification']
+        require(isinstance(raw, str), 'missing specification text')
+        spec = json.loads(raw, object_pairs_hook=_unique)
+        rules, book = spec['rules'], spec['book']
+    except (KeyError, TypeError, ValueError, RecursionError) as exc:
+        raise ValueError('unverifiable profile specification') from exc
+    require(isinstance(rules, dict) and rules and isinstance(book, dict) and book,
+            'missing or empty profile rules/book')
+    require(dict(rules=digest(rules), book=digest(book)) == profile, 'unregistered profile content')
+    require(c.ordered_profile(rules, book) == c.ORDERED_PROFILE, 'unregistered profile order')
+
+
+def _checked_game(dev, job, expected, profile):
+    record, game, evidence, stored = dev.game(job)
+    equal(record, expected, 'changed reviewed game')
+    _profile(evidence, profile)
+    return record, game, evidence, stored
+
+
+def preflight(dev):
+    """Check even the last parent before inference. Stream and recheck on use."""
+    require(dev.records and len(dev.records) == len(dev.jobs), 'missing reviewed parents')
+    # Public one-tick readers have no archive identity. They must pass exactly
+    # the same profile checks and cannot claim the retained prefix acceptance.
+    prefix = None
+    if isinstance(dev, Prefix):
+        prefix = digest(dict(dev.origin, parents=dev.records))
+        require(prefix == c.ACCEPTANCE['evaluate'], 'unverified dev prefix')
+    profile = c.target()['profile']
+    for expected, job in zip(dev.records, dev.jobs, strict=True):
+        _checked_game(dev, job, expected, profile)
+    dev.inputs.check()
+    return partial(_evaluate, dev, profile, prefix)
 
 
 def project(row, previous, match, seat, counter):
@@ -133,16 +178,17 @@ def summary(rows):
 
 
 def evaluate(dev, actor, value=None, q=None, result=None):
+    return preflight(dev)(actor, value, q, result)
+
+
+def _evaluate(dev, profile, prefix, actor, value, q, result):
     require((q is None) == (result is None), 'missing Q model or result')
     receipts = {} if result is None else {(s['start'], s['seat']): s['menu'] for s in result['scores']}
     require(result is None or len(receipts) == len(result['scores']), 'duplicate Q receipt')
-    rows, starts, orders, probes = [], set(), set(), Counter()
+    rows, starts, probes = [], set(), Counter()
     for expected, job in zip(dev.records, dev.jobs, strict=True):
-        record, game, evidence, stored = dev.game(job)
-        equal(record, expected, 'changed reviewed game')
+        record, game, evidence, stored = _checked_game(dev, job, expected, profile)
         probes.update(p['status'] for p in evidence['probes'])
-        spec = json.loads(evidence['snapshot']['body']['specification'])
-        orders.add(c.ordered_profile(spec['rules'], spec['book']))
         paired.parent(job, game, evidence, hz=job['case']['game']['hz'], period=dev.settings['period'])
         seat, match = job['seat'], record['match']
         mine = (r for r in evidence['decisions'] if r['seat'] == seat)
@@ -165,11 +211,12 @@ def evaluate(dev, actor, value=None, q=None, result=None):
                              target=recorded(game, seat), probe=probe))
         require(previous is not None and not forks, 'missing parent decision or unmatched probe')
     dev.inputs.check()
-    require(len(orders) == 1 and not receipts, 'mixed profile order or unmatched Q scores')
+    require(rows and not receipts, 'missing decisions or unmatched Q scores')
     strata = {name: summary([r for r in rows if r['opponent'] == name]) for name in c.OPPONENTS}
     sides = {name: summary([r for r in rows if r['reverse'] is reverse])
              for name, reverse in (('forward', False), ('reverse', True))}
-    return dict(status='DIAGNOSTIC_ONLY', profile_order=orders.pop(), predictions=digest(rows),
+    return dict(status='DIAGNOSTIC_ONLY', profile_order=c.ORDERED_PROFILE, predictions=digest(rows),
+                parent_source='verified-archive' if prefix else 'synthetic-fixture', prefix=prefix,
                 total=summary(rows), by_opponent=strata, by_side=sides, planned_probes=probes,
                 q_dev_receipt=digest(result['dev']) if result else None,
                 probes=[{k: r[k] for k in ('id', 'family', 'seat', 'tick', 'pi', 'probe')}

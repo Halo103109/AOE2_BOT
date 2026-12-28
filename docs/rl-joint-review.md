@@ -6,7 +6,7 @@
 
 ## 先核对已有入口
 
-在 main `f162701` 上复查了下列接口。未合入的 π 探索分支和 #227 都使用独立的探索协议。本入口不导入它们，也不改动任何冻结源码树。
+在 main `f162701` 上复查了下列接口。π 探索使用独立协议。本入口不导入探索代码，也不改动任何冻结源码树。
 
 | 入口 | 可复用的材料 | 边界 |
 | --- | --- | --- |
@@ -20,23 +20,45 @@
 
 ### 固定的样本与版本
 
-* 采集 BOT `7c6ff35`，SIM `4f4f11335e6a52b9cc2819c3f1f46eacc21fa0fc`，引擎 `885b21a3…`，研究 `4365ab46…`，参考 `65b7bcdb…`。使用 open-study-v2 完整方案 `open-matrix-v2-5400-early`，显式规则 `f78108ff…` 与书 `8459d351…`。原始 specification 文本受逐局快照和前缀约束，另报原序摘要，拒绝混合键序。所有短摘要的完整值见 `plan` 和 [π 合同](../pi_match/contract.py)。
-* 仅取 `evaluate=0cb633a7…` 对应的前 8 个完整 dev 开局族，每族两个模拟对手和正反方向，共 32 个父局。被测席固定为 1。双方执行时间表由 [paired.parent](../referee_trends/paired.py) 核对。样本按父局、族、席位、tick、计数器和决策 ID 识别，Q 追加分叉起点和续战策略。镜像、席位、帧、兄弟臂均不增加独立族数。
+使用 [open-study-v2](../experiments/learning/open-study-v2.json) 完整方案 `open-matrix-v2-5400-early` 和 [π 合同](../pi_match/contract.py) 登记的显式配置。地图为 `castle-push`，开放地形，双方城堡时代，初始资源各为 `[400,400,300,0]`，间距 30，人口 60，2 Hz，每 3 秒一步，时限 5400 秒。
+
+| 登记项 | 精确值 |
+| --- | --- |
+| 采集 BOT | `7c6ff35decae0de56fe21eacd898b8f19a411af7` |
+| SIM | `4f4f11335e6a52b9cc2819c3f1f46eacc21fa0fc` |
+| 引擎 | `885b21a33c642a0f56a40e42211f2c7cb7372b9e6b7ff5ddec6ee10c1703408b` |
+| 研究 | `4365ab46b59d107baa9e51619fe311dd6b4f03f97f39e511c55e4177ddc0f48c` |
+| 参考 | `65b7bcdbda270daf1f829684d5b50583b70f1e42c29213762a73ce4fa440124e` |
+| 开发前缀 `evaluate` | `0cb633a7b3ec4af25151206407a0654cf7d0718afcfe631971b707b7649e6451` |
+| `rules` 内容 | `f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4` |
+| `book` 内容 | `8459d351dc99b35660a8fa9c3145a04551f3415a8a8b2fd47928433cd3fdd8a3` |
+| `ORDERED_PROFILE` | `bc715da2dfd5578fa493ec5c8bc1a0446761d6e5a22903aec9e549e3bb239095` |
+
+* 仅取前 8 个完整 dev 开局族，依次为 `2366016, 2366017, 2366029, 2366044, 2366051, 2366070, 2366089, 2366091`，每族对 `pressure` 和 `range-pressure` 两个模拟代理各换边一次，共 32 个父局。被测席固定为 1。双方执行时间表由 [paired.parent](../referee_trends/paired.py) 核对。样本按父局、族、席位、tick、计数器和决策 ID 识别，Q 追加分叉起点和续战策略。镜像、席位、帧、兄弟臂均不增加独立族数。
 * 席位合同为 `ab.loop.runner.v4`、`ab.loop.view.v1` 的 152 维历史、`ab.loop.seat.v3` 结构布局 `51cde92a…`、40 位布尔掩码 `79e1ffe4…`。沿用 15 秒生产权限、攻城预留和 `terminal-signed-v1`。仅编号 0–9 可开放，0 必须可用。检查每个合法选项的顺序、标签、被屏蔽原因、历史和时钟。宽度 64 的 `ab.loop.structured.v2` 三份模型分别要求唯一阶段 `clone`、`value`、`q`，各用自身词表。独立转发只收到本席 `state` 与 `mask`。
 * G 另用 `aoe2.referee.v4`、特征 `449d5ca8…`，每席 985 列与 16 个 12×12 网格通道及掩码。只处理开局和定时帧。严禁把全局输入、输出、残差、对手真值、未来执行或结局回送给 π、V、Q、生产底座或奖励。
+
+**原序核验**　`plan.profile_order` 来自 `contract.ORDERED_PROFILE`。普通内容摘要会排序，因而相同的摘要可能对应不同的科技或资源仓库遍历顺序。通过原前缀审核后，`check` 在加载模型前逐父读取 `snapshot.body.specification` 原文，拒绝重复键，分别比对两份非空文档的内容摘要，再按 `contract.ordered_profile(rules, book)` 比对联合原序摘要。该函数保留每层对象的插入顺序，忽略排版空白。即使 32 局都用了同一份错序文本也会阻断。评分时逐局重读并复核记录与配置，结束时复查文件状态。不得用排序后的协议副本、SIM 默认书或自行补齐的字段替代原文。旧封印和原件保持不变，修复后的代码会产生新的计划摘要。
 
 **不兼容时的最小处理**　先从原签发方找回对应角色的完整原件、原读者版本与独立验收摘要。缺逐局或分叉证明时仅在原环境补核对应记录。若换引擎，保留两域原始身份，先按[已有桥接](rl-continuity.md)核对规则原序、观察、菜单、付款、终局、重放与冻结留出。新旧接口一致也要在独立目标族逐头复验，V 单独查温度和校准分区，Q 查实际分叉支持，G 查全局字段、时钟和座次对称。缺新域验收或语义已变时继续阻断，另登记迁移协议。禁止改写引用、拼接权重或追改本轮门槛。
 
 ## 可复核命令
 
-仓库根目录使用已有 Python 3.11+。公开计划只读源码和登记表，默认仅有 π 的独立身份，列明其余阻断项。测试使用手写观测与评分替身，已有 Torch 时另做一次无更新的原生 CPU 前向对照。
+仓库根目录使用已有 Python 3.11+。公开计划只读源码和登记表，默认仅有 π 的独立身份，列明其余阻断项。`plan` 只给出 `PLAN_ONLY`，不能证明有任何归档通过验收。
 
 ```bash
-python3 -B -m joint_review plan
-python3 -B -m unittest tests.test_joint_review
+PYTHONHASHSEED=0 python3 -B -m joint_review plan
+PYTHONHASHSEED=232 python3 -B -m joint_review plan
+CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0 python3 -B -m unittest -v tests.test_joint_review
 ```
 
-**下列步骤仅供获准持有原件的 Linux 环境。** 使用与交接匹配的 CPU Torch、NumPy 和冻结代码，指定普通文件与直接目录。输出为标准输出上的 `{body, sha256}`，`sha256 = protocol.digest(body)`。先独立留存计划和摘要，之后按原参数复算。外部摘要应来自已验收账本。哈希只能检查一致性，无法证明签发人、审批时刻或共同伪造。
+两次 `plan` 的封印应一致。测试中的[公开配置](../tests/joint_review_profile.json)来自本库历史提交 `e2d3d4ea807cd073627bfe9fb43cdfca8f5f28cb` 的 `sim/reference.json` 经 `Rules.export()` 展开，以及同提交的 `sim/openings.json` 按 [siege-course-v4](../experiments/learning/siege-course-v4.json) 的 `opening` 预设生成的显式书。测试直接对照上述三项登记摘要。父局、轨迹、回执和模型均为合成夹具，不能交给 `check` 代替已验收原件。已有 Torch 时使用未训练的 CPU 网络检查三个独立席位头的调用次数、数值复现和权重不变。有 NumPy 和 Torch 时还用合成帧复核 G 的原生前向。依赖缺失时单列跳过数。
+
+### 在已获准的 Linux 环境只读复核四份归档
+
+使用直接目录和普通单链接文件。保留原代码、原锁及各自的完整版本号，使用与归档匹配的 [CPU Torch](../training/loop/requirements.txt) 和 NumPy。V 还精确核对 `torch.__version__`，含构建后缀。推理仅用 CPU 单线程，无需加载模拟器。按归档解压、模型还原和缓存张量的峰值留出内存。Q 的 [Store](../rolling/store.py) 另需独占目录锁、至少一个 CPU 配额，打开时可用内存至少 3 GiB，后续保留 1 GiB，磁盘可用空间至少 5 GiB 加 4 个文件系统块，有 inode 计数时至少剩余 1026 个，默认时限 180 分钟。G 完整实验目录取共享读锁。资源门槛不保证整批材料能装入内存。
+
+输出为标准输出上的 `{body, sha256}`，`sha256 = protocol.digest(body)`。先独立留存计划和摘要，之后按原参数复算。外部摘要应来自已验收账本。哈希只能检查一致性，无法证明签发人、审批时刻或共同伪造。
 
 最小检查用 `STUDY` 指定原 open-reference-v2 研究根，`PI` 指定原始完整适配 JSON，`PLAN` 是上述无参数计划的摘要。不会重放游戏。
 
@@ -48,6 +70,7 @@ python3 -B -m joint_review check --plan "$PLAN" --study "$STUDY" --pi "$PI"
 
 | 输入 | 取值 |
 | --- | --- |
+| `STUDY PI` | 已验收的 `open-reference-v2-4365ab46b59d107b` 根及完整 clone 适配 JSON。原始字节、报告和 warm 模型依次对照 `plan.pins.pi.file/report/model`，同时核验 cold 臂 |
 | `V_FILE`、`VA VR VM` | 归档文件、内层归档摘要、原生报告摘要、校准后 `adapted.evaluation.model` |
 | `Q_STORE Q_FILE`、`QS QA QR QM` | 原 rolling 目录、完整结果 JSON、快照摘要、审计摘要、结果封印、`fit.model`。保留 store 原锁和资源门槛 |
 | `G_RUN G_CACHE`、`GR GM` | 原实验目录、已验收缓存、原 `report.json.gz` 的封印、经独验的 `digest(models['history'])`。最后一项和整套 `models_sha256` 分开核对 |
@@ -60,7 +83,13 @@ python3 -B -m joint_review check "${pins[@]}" --plan "$FULL_PLAN" --study "$STUD
   --v-archive "$V_FILE" --q-store "$Q_STORE" --q-report "$Q_FILE" --g-run "$G_RUN" --g-cache "$G_CACHE"
 ```
 
-退出 0 表示完成所登记的范围，参数错误为 2，档案缺失、版本不兼容、复算不同、资源不足等输出 `BLOCKED` 并退出 3。不会重建断点或改选头。每次复验保留提交、计划、环境、退出码与结果摘要，派生报告仅在获准环境内保留。CPU 单线程复算 V 的 Brier 和对数损失、Q 的每个已交接合法分数、G 的逐族两项误差，容差 `rel_tol=1e-4, abs_tol=1e-5`。身份、角色、样本、掩码、标签及封印均精确核对。
+完整检查先验前缀和原序，再验 π、V、Q，逐席复算 V 的 Brier 和对数损失、Q 的每个已交接合法分数。席位计算及 V 对照完成后才读 G 的实验目录和缓存，复算逐族两项误差。数值容差为 `rel_tol=1e-4, abs_tol=1e-5`。身份、角色、样本、掩码、标签及封印均精确核对。每次复验保留提交、计划、环境、退出码与结果摘要，派生报告仅在获准环境内保留。
+
+| 退出码 | 判读 |
+| --- | --- |
+| 0 | 完成登记范围。归档检查须见 `visible.parent_source=verified-archive`、`dev=visible.prefix` 与登记的开发前缀相同，并核对 `visible.profile_order`、32 个父局和 8 个族。合成测试为 `synthetic-fixture`，前缀为空。四头齐备时 G 仅为 `POST_HOC_ONLY`，未登记头仍为 `BLOCKED` |
+| 2 | 参数名、个数或必填项有误 |
+| 3 | 标准错误输出 `BLOCKED`，无结果封印。原序门禁区分无法解析或重复键、缺失或空文档、内容不符、顺序不符。上游还可能先报前缀、快照、文件或字段错误。其他原因包括角色或版本冲突、回执缺失、分数复算不符、依赖缺失、目录锁冲突或资源不足。按原件和原环境排查，不补写回执、不重签、不降级换头 |
 
 ## 如何读分层结果
 

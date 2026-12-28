@@ -22,13 +22,14 @@ def check(args, plan):
         require(all((p is not None) == (key in pins) for p in paths), 'missing or unregistered file for '+key)
     from . import sources, visible
 
+    dev = sources.reviewed(plan, args.study)
+    evaluate = visible.preflight(dev)
     import torch
     torch.set_num_threads(1)
     actor = sources.policy(args.pi, pins['pi'])
-    dev = sources.reviewed(plan, args.study)
     value, expected = sources.value(args.v_archive, plan, dev) if 'v' in pins else (None, None)
     q, result = sources.action_value(args.q_store, args.q_report, plan, dev) if 'q' in pins else (None, None)
-    seat, rows = visible.evaluate(dev, actor, value, q, result)
+    seat, rows = evaluate(actor, value, q, result)
     if value is not None:
         found = seat['total']['value']
         require(all(found[k] == expected[k] for k in ('n', 'families'))
@@ -42,7 +43,7 @@ def check(args, plan):
                     comparison=referee.compare(rows, forecasts))
     dev.inputs.check()
     return dict(schema='ab.joint-review.result.v1', status='DIAGNOSTIC_ONLY', **FLAGS,
-                plan=args.plan, pins=pins, arms=plan['arms'], dev=plan['prefixes']['evaluate'],
+                plan=args.plan, pins=pins, arms=plan['arms'], dev=seat['prefix'],
                 runtime=dict(device='cpu', torch=str(torch.__version__), threads=1),
                 visible=seat, referee=post)
 

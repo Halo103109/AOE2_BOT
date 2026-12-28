@@ -51,6 +51,7 @@ def registration(*, v=None, q=None, g=None, calibration=None):
                 code={name: pool._tree(root/name) for name in readers},
                 simulator=schema.PIN_V4, engine=schema.V4.build,
                 study=c.STUDY, producer=c.PRODUCER, reference=c.REFERENCE, profile=target['profile'],
+                profile_order=c.ORDERED_PROFILE,
                 interface=newer.interface(), reward=rewards.REWARD, settings=target['settings'],
                 referee=dict(package=schema.V4.package, features=schema.FEATURE_SCHEMA,
                              use='post-hoc-only', status='DIAGNOSTIC_ONLY' if g else 'BLOCKED'),

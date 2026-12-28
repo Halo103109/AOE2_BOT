@@ -4,7 +4,9 @@ from copy import deepcopy
 from importlib.util import find_spec
 import io
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -20,6 +22,11 @@ from tests.test_referee_trends import observations
 from training.loop import actions, observation, predict, representation as rep, rewards
 from training.loop.protocol import digest, sealed, unseal
 from training.referee_data import schema
+
+
+# Public rules and explicit siege-course-v4 book in engine order. The surrounding
+# one-tick traces are synthetic and have no prefix acceptance or model credentials.
+PROFILE = Path(__file__).with_name('joint_review_profile.json').read_text(encoding='utf8')
 
 
 def pins():
@@ -40,7 +47,7 @@ def sample():
     job.update(opponent='pressure', reverse=False)
     job['case']['game']['hz'] = 2
     body = evidence['snapshot']['body']
-    body['specification'] = json.dumps(dict(rules={}, book={}))
+    body['specification'] = PROFILE
     for r in evidence['decisions']:
         x, state, mask = _seat(0, None, [0, 6, 7])
         # Combine the menu and the per-seat observations from the existing toy tapes.
@@ -80,6 +87,33 @@ def synthetic_dev():
                            game=lambda j: (record, game, ev, {'q': [group]}))
 
 
+def parent_set(specifications):
+    """One distinct hand-written decision per parent, without branch receipts."""
+    parents, jobs, records = {}, [], []
+    for i, text in enumerate(specifications):
+        record, job, game, ev = sample()
+        job.update(index=i, family='opening-'+str(i//4+1), opponent=c.OPPONENTS[(i//2) % 2], reverse=bool(i % 2))
+        match = game['match'] = record['match'] = digest(['fixture', i])
+        for row, event in zip(ev['decisions'], ev['execution'], strict=True):
+            row.update(match=match, family=job['family'], id=digest([match, row['seat'], 0, 0]))
+            event['decision'] = row['id']
+        body = ev['snapshot']['body']
+        body.update(specification=text, execution=digest([ev['execution'], []]))
+        body['tape'][0]['decisions'] = digest(ev['decisions'])
+        ev['probes'] = []
+        jobs.append(job)
+        records.append(record)
+        parents[i] = record, game, ev, {'q': []}
+    return SimpleNamespace(records=records, jobs=jobs, settings={'period': 15}, inputs=Mock(),
+                           game=lambda j: parents[j['index']])
+
+
+def reordered(field, section):
+    spec = json.loads(PROFILE)
+    spec[field][section] = dict(reversed(spec[field][section].items()))
+    return json.dumps(spec)
+
+
 PI = [.1]+[0.]*5+[.3, .6]+[0.]*(predict.N-8)
 V = [.4, .2, .2, .2]
 Q = [.2]+[None]*5+[.8, .95]+[None]*(predict.N-8)
@@ -87,6 +121,17 @@ RECEIPT = [[0, .2], [6, .8], [7, .95]]
 
 
 class Registration(unittest.TestCase):
+    def test_plan_seal_across_hash_seeds(self):
+        seals = []
+        for seed in ('0', '232'):
+            run = subprocess.run([sys.executable, '-B', '-m', 'joint_review', 'plan'],
+                                 env=dict(os.environ, PYTHONHASHSEED=seed), capture_output=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            doc = json.loads(run.stdout)
+            self.assertEqual(unseal(doc)['profile_order'], c.ORDERED_PROFILE)
+            seals.append(doc['sha256'])
+        self.assertEqual(seals[0], seals[1])
+
     def test_public_and_partial_plan(self):
         code, public = invoke('plan')
         self.assertEqual(code, 0)
@@ -222,6 +267,109 @@ class Registration(unittest.TestCase):
                     sources.action_value('missing', path, p, None)
 
 
+class ProfileOrder(unittest.TestCase):
+    def test_registered_profile_and_32_parents(self):
+        spec = json.loads(PROFILE)
+        self.assertEqual({k: digest(v) for k, v in spec.items()}, c.target()['profile'])
+        self.assertEqual(c.ordered_profile(**spec), c.ORDERED_PROFILE)
+        dev = parent_set([PROFILE]*32)
+        with patch.object(visible, 'forward', return_value=(PI, None, None)) as forward:
+            report, rows = visible.evaluate(dev, 'pi')
+        self.assertEqual(report['profile_order'], c.ORDERED_PROFILE)
+        self.assertEqual(report['parent_source'], 'synthetic-fixture')
+        self.assertIsNone(report['prefix'])
+        self.assertEqual((report['total']['parents'], report['total']['families']), (32, 8))
+        self.assertEqual([r['match'] for r in rows], [r['match'] for r in dev.records])
+        self.assertEqual(forward.call_count, 32)
+
+    def test_unverified_archive_cannot_become_a_fixture(self):
+        dev = object.__new__(sources.Prefix)
+        dev.__dict__.update(vars(parent_set([PROFILE])), origin={'role': 'evaluate'})
+        with self.assertRaisesRegex(ValueError, 'unverified dev prefix'):
+            visible.preflight(dev)
+
+    def blocked(self, texts, reason):
+        dev = parent_set(texts)
+        with patch.object(visible, 'forward', side_effect=AssertionError('premature inference')), \
+                patch.object(visible, 'summary', side_effect=AssertionError('premature report')), \
+                self.assertRaisesRegex(ValueError, reason):
+            visible.evaluate(dev, None)
+
+    def test_equal_content_does_not_authorize_mixed_or_uniform_reordering(self):
+        for field, section in [('rules', 'techs'), ('book', 'depots')]:
+            with self.subTest(field=field):
+                wrong = reordered(field, section)
+                self.assertEqual(digest(json.loads(wrong)), digest(json.loads(PROFILE)))
+                self.assertNotEqual(c.ordered_profile(**json.loads(wrong)), c.ORDERED_PROFILE)
+                self.blocked([PROFILE]*31+[wrong], 'unregistered profile order')
+                self.blocked([wrong]*32, 'unregistered profile order')
+
+    def test_missing_empty_unknown_and_ambiguous_documents(self):
+        for field in ('rules', 'book'):
+            spec = json.loads(PROFILE)
+            del spec[field]
+            with self.subTest(field=field):
+                self.blocked([json.dumps(spec)], 'unverifiable profile')
+                for bad in (None, {}, []):
+                    self.blocked([json.dumps(dict(spec, **{field: bad}))], 'empty profile')
+                self.blocked([json.dumps(dict(spec, **{field: {'unknown': 1}}))], 'unregistered profile content')
+        for raw in (None, '', '{', '[]', PROFILE.replace('{', '{"rules":{},', 1)):
+            self.blocked([raw], 'unverifiable profile')
+        self.blocked([], 'missing reviewed parents')
+
+    def test_check_stops_before_model_access_and_emits_no_seal(self):
+        dev = parent_set([PROFILE]*31+[reordered('book', 'depots')])
+        with patch.object(sources, 'reviewed', return_value=dev), \
+                patch.object(sources, 'policy', side_effect=AssertionError('opened model')), \
+                patch.object(referee, 'forecasts', side_effect=AssertionError('opened G')):
+            code, error = invoke('check', '--plan', digest(plan.registration()), '--study', 'fixture', '--pi', 'pi')
+        self.assertEqual((code, error['status'], error['reason']), (3, 'BLOCKED', 'unregistered profile order'))
+        self.assertNotIn('sha256', error)
+
+    def test_recheck_profile_when_read_for_scoring(self):
+        dev = synthetic_dev()
+        evaluate = visible.preflight(dev)
+        dev.game(dev.jobs[0])[2]['snapshot']['body']['specification'] = reordered('rules', 'techs')
+        with self.assertRaisesRegex(ValueError, 'unregistered profile order'):
+            evaluate(None, None, None, None)
+
+    @unittest.skipUnless(find_spec('torch'), 'optional existing CPU Torch')
+    def test_native_cpu_preflight_and_read_only_forward(self):
+        import torch
+        from training.loop.rich import Structured
+
+        calls = []
+
+        def observe(net, args, kwargs):
+            calls.append(kwargs['phase'])
+            self.assertEqual(next(net.parameters()).device.type, 'cpu')
+            self.assertTrue(torch.is_inference_mode_enabled())
+            self.assertEqual(set(args[0][0]), {'state', 'mask'})
+
+        models = []
+        for seed, phase in enumerate(('clone', 'value', 'q'), 1):
+            spec = Structured(64, [], seed=seed).export(c.REFERENCE, phases=[phase])
+            model = sources.frozen(spec, phase, digest(spec))
+            model.net.register_forward_pre_hook(observe, with_kwargs=True)
+            models.append(model)
+        # No branches on this fixture. Q still scores the legal menu.
+        receipt = dict(scores=[], dev={})
+        wrong = reordered('book', 'depots')
+        for texts in ([PROFILE, wrong], [wrong]*32, ['{}'], ['{"rules":{},"book":{}}']):
+            with self.assertRaisesRegex(ValueError, 'profile'):
+                visible.evaluate(parent_set(texts), *models, receipt)
+            self.assertEqual(calls, [])
+        dev = parent_set([PROFILE])
+        report, rows = visible.evaluate(dev, *models, receipt)
+        self.assertEqual(calls, ['clone', 'value', 'q'])
+        self.assertEqual(report['profile_order'], c.ORDERED_PROFILE)
+        self.assertEqual(len(rows[0]['v']), 4)
+        self.assertEqual([i for i, score in enumerate(rows[0]['q']) if score is not None], [0, 6, 7])
+        self.assertEqual(visible.evaluate(dev, *models, receipt), (report, rows))
+        for model in models:
+            self.assertEqual(digest(model.net.export(c.REFERENCE, phases=model.phases)), model.sha256)
+
+
 class Decisions(unittest.TestCase):
     def setUp(self):
         self.record, self.job, self.game, self.ev = sample()
@@ -318,11 +466,8 @@ class Decisions(unittest.TestCase):
         with self.assertRaises(ValueError):
             referee.compare([seat], [g, g])
 
-    @unittest.skipUnless(find_spec('numpy'), 'existing NumPy required for the native G encoder')
-    def test_referee_dev_support_and_prediction_recheck(self):
+    def global_examples(self):
         import numpy as np
-        from referee_trends import audit, experiment, trial
-        from training import referee_value
         from training.referee_value import contract
 
         # One supported win, one timeout and a natural result with an unseen context.
@@ -336,6 +481,41 @@ class Decisions(unittest.TestCase):
         scale = dict(mean=[0.], std=[1.], low=[0.], high=[1.], seen=[True])
         spec = dict(names=manifest.names, channels=manifest.channels, excluded=[False], trend=[False],
                     grid_trend=[False], values=scale, grid=scale, vocab=dict(shared=[['map', ['a']]], own=[]))
+        return whole, spec
+
+    @unittest.skipUnless(find_spec('torch') and find_spec('numpy'), 'optional existing CPU Torch and NumPy')
+    def test_native_g_cpu_forecast(self):
+        from referee_trends import audit, experiment, trial
+        from training.referee_value import contract, evaluate, inputs, model
+
+        whole, spec = self.global_examples()
+        dev = whole.take([True, False, False])
+        binding = dict(package=digest('package'), data=digest('data'), code=digest('code'),
+                       identity={}, synthetic=True)
+        net = model.Referee(inputs.sizes(spec), architecture='shared', width=8, seed=9)
+        artifact = model.export(net, view='history', width=8, seed=9, spec=spec, binding=binding, trained={})
+        before = digest(artifact)
+        probs = evaluate.probabilities(model.logits(net, inputs.encode(spec, dev, 'history')))
+        errors = {name: {'f': float(v[0])} for name, v in evaluate.losses(probs, dev.target).items()}
+        report = dict(data=dict(dev=contract.content_id(dev)), scores=dict(metrics=dict(history=dict(families=errors))))
+        p = plan.registration(**pins())
+        with patch.object(audit, 'review', return_value=dict(study=p['study'])), \
+                patch.object(trial, 'prepare', return_value=dict(status='EVIDENCE_READY', source={})), \
+                patch.object(referee, '_artifact', return_value=(artifact, report)), \
+                patch.object(experiment, '_load', return_value=whole):
+            rows, counts = referee.forecasts(None, None, None, p)
+        self.assertEqual([r['probs'] for r in rows], probs.tolist())
+        self.assertEqual((counts['scheduled'], counts['supported_natural'], counts['unresolved']), (3, 1, 1))
+        self.assertEqual(digest(artifact), before)
+
+    @unittest.skipUnless(find_spec('numpy'), 'existing NumPy required for the native G encoder')
+    def test_referee_dev_support_and_prediction_recheck(self):
+        import numpy as np
+        from referee_trends import audit, experiment, trial
+        from training import referee_value
+        from training.referee_value import contract
+
+        whole, spec = self.global_examples()
         scores = dict(brier={'f': 2/3}, log_loss={'f': float(np.log(3))})
         report = dict(data=dict(dev=contract.content_id(whole.take([True, False, False]))),
                       scores=dict(metrics=dict(history=dict(families=scores))))
@@ -392,6 +572,7 @@ class Decisions(unittest.TestCase):
                 patch.object(visible, 'forward', side_effect=forward), patch.object(referee, 'forecasts', forecasts):
             code, a = invoke(*cli_args)
             self.assertEqual(code, 0, a)
+            self.assertIsNone(unseal(a)['dev'])
             self.assertEqual(invoke(*cli_args), (code, a))
             hidden['probs'] = [.1, .1, .8]
             _, b = invoke(*cli_args)
