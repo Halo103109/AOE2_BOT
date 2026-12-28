@@ -80,6 +80,22 @@ class Recovery(unittest.TestCase):
         self.assertFalse((self.root/'epoch-2.json.gz').exists())
         self.assertEqual(self.fake.updates, [1, 2, 3, 4])
 
+    def test_orphan_requires_original_device_and_nonzero_gradients_before_receipt(self):
+        self.interrupt(1)
+        original = self.store.load(self.path)
+        cfg = Double.Fit(**plan.proposal(device='cuda')['budget']['learner'])
+        changed = self.fake.protocol(self.train, cfg, None)
+        with self.assertRaisesRegex(ValueError, 'Q fit identity'):
+            recovery.run(self.store, self.audit, self.parts, self.train, cfg, changed)
+        state = original['state']
+        for norm in (0., -1.):
+            state['curve'][0]['grad_norm_max'] = norm
+            self.replace(self.path, original)
+            with self.assertRaisesRegex(ValueError, 'invalid Q curve'):
+                self.advance()
+        self.assertFalse((self.root/'epoch-1.json.gz').exists())
+        self.assertEqual(self.fake.updates, [1, 2])
+
     def test_rollback_missing_checkpoint_or_missing_receipt_blocks(self):
         self.advance(max_epochs=2)
         earlier = self.store.load(self.path)

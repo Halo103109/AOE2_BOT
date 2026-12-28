@@ -16,6 +16,12 @@ from training.loop.protocol import digest, sealed, unseal
 from training.open_data import proofs
 
 
+def sparse(split, slot):
+    """One measured start per informative family, 24 train rows in one batch."""
+    n = 8 if split == 'train' else 4
+    return 'different' if slot < 8*n and slot % 8 == 0 else None
+
+
 def pattern(split, slot):
     """Reproduce the specified counts with invented menus, never actual recordings."""
     if slot >= 64:
