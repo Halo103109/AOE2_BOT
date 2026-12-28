@@ -10,29 +10,65 @@
 
 ```bash
 python3 -B -m pi_ppo plan --rounds 2 --workers 2 --device cuda --batch 128
-python3 -B -m unittest discover -s tests -p test_pi_ppo.py -v
+python3 -B -m unittest discover -s tests -p 'test_pi_ppo*.py' -v
 PYTHONPATH=tests python3 -B -m unittest -v test_pi_match test_loop_credit.TerminalCreditTests
 ```
 
-下一组由 Dot 独立执行，**会跑公开短场景和优化器步骤**。令 `SIM` 指向已有的干净 AOE2_sim `4f4f11335e6a52b9cc2819c3f1f46eacc21fa0fc` 检出根，内含 `sim/`。复用已有的 [Torch 依赖](../training/loop/requirements.txt)。
+### Dot 在 A100 独立运行的公开短测
+
+令 `SIM` 指向已有的干净 AOE2_sim `4f4f11335e6a52b9cc2819c3f1f46eacc21fa0fc` 检出根，内含 `sim/`。复用已有的 [Torch 依赖](../training/loop/requirements.txt)。[短测](../tests/pi_ppo_smoke.py)使用临时目录、宽度 8 的未训练模型、独立种子和公开骑士场景，每局最多 12 秒模拟时间。每条命令使用各自的临时数据，均不接收研究归档、正式开局或已验收权重。CUDA 不可用时直接失败。分别保留每条命令的完整输出及退出码。
+
+```bash
+python3 -B -m tests.pi_ppo_smoke --engine "$SIM" --device cuda --check forward
+python3 -B -m tests.pi_ppo_smoke --engine "$SIM" --device cuda --check update
+```
+
+1. **同权重前向**。`forward` 不调用优化器。走原生采样、逐帧重放、证据和分片校验，原行动按抽样流精确复核。CPU、CUDA 各自恢复同一模型，核对参数摘要和 FP32 设备。在原生 `_ppo_check(origin=True)` 内记录两端实际批次，逐行核对输入摘要、合法菜单、未选择项、单选行和补齐槽。非法 logits 必须为负无穷，非法概率必须为零。合法 logits、完整概率和 critic 对 CPU 的误差上限为 `1e-5 × (1 + |CPU|)`。对原记录的分布、critic 和已选动作对数概率仍执行第 4 节原生检查。报告两端 KL 与各项最大绝对误差。篡改概率、未选项或 critic 的负例须被拒绝。
+2. **CUDA 更新**。`update` 只在 CUDA 拟合，首个 epoch 落盘后、回执前中断。两次 `3,3,2` 共六步。逐步核对参数、梯度、AdamW 的一阶和二阶矩所在设备，允许标量步数在 CPU。每步起点的权重和优化器摘要须接上上一步，含恢复边界。检查非零策略梯度、最终检查点和步数。至少一个多选局面的合法概率变化须超过 `1e-6`，报告位置数、变化量和 KL，候选 KL 须与曲线相符且不越界。仅共同偏置和 critic 变化须 hold，超时整批零样本且不更新。把同一份 CUDA 产出的候选分别恢复到两端再对拍，此时 `origin=False`。训练、开发各一局原生 CPU 逐帧重放，重复审计及续跑不再采集或更新。不要求立即获胜或改变首选动作。
+
+### 独立拟合与原失败记录
 
 ```bash
 python3 -B -m tests.pi_ppo_smoke --engine "$SIM" --device cpu
+python3 -B -m tests.pi_ppo_smoke --engine "$SIM" --device cuda --check diagnose
 python3 -B -m tests.pi_ppo_smoke --engine "$SIM" --device cuda
 ```
 
-[短测](../tests/pi_ppo_smoke.py)只在临时目录使用宽度 8 的未训练结构化夹具和独立种子。用公开骑士场景交换强弱双方，底座只对可见敌军下达攻击命令。策略从真实生产菜单采样。每局最多 12 秒模拟时间，胜负由引擎判定，另测超时零样本。保留测试专用的场景装配，走原生 `games.play`、回执、分片、PPO 和开发评测。无真实迁移权重，无长局。合格条件如下。
+CPU 默认要求中断恢复与连续拟合的完整检查点摘要相同。CUDA 默认保留 #218 原独立拟合断言。两端独立优化后在 **CPU** 恢复两份不同权重，依次检查 `critic`、`logits`、`pi`，原 `torch.testing.assert_close(atol=1e-4, rtol=1e-4)` 失败仍非零退出。`diagnose` 在该断言前额外输出[逐步诊断](../tests/pi_ppo_checks.py)。两项硬门分别报告，均不能把此失败改记为通过。
 
-- 原策略在相同样本上通过 `_ppo_check(origin=True)`。篡改采样概率、未选项概率或 critic 均须拒绝。给比较层末端加共同偏置并改动 critic，模拟非零总梯度，必须得到 `no-policy-update`。超时整批 hold，无优化器步骤。
-- 在首个 epoch 落盘后、回执前中断。恢复到两个 epoch，步数等于 `2 × ceil(样本数 / 3)`，含尾批。检查设备、非零梯度、AdamW 计数、策略比较层与 critic 参数摘要变化。重复审计及续跑不再采集或更新。
-- 至少一个多选局面的合法概率变化超过 `1e-6`。在原 CPU 采集环境分别从训练、开发归档取一局，调用 `archive.restore_at` 重放每帧并核对封印与外层决策。只有这两次完整重放才计入短测的 `exact_cpu_replays`。
-- CPU 恢复结果应与同分片连续 CPU 拟合的完整检查点摘要相同。CUDA 版记录实际设备名并逐步断言参数和梯度在 CUDA 上。另对照同分片 CPU 的更新数、更新后 logits、概率和 critic，绝对和相对容差均为 `1e-4`。这是两次拟合的数值对照。短测只验证软件路径，不能推断实战增益。
+**#218 原实测摘要，来自 #219**。提交 `f1239c06b18c830d51351fa963433db0986ed9bc`，A100，Torch `2.14.1+cu130`，Python `3.13.18`，单线程，`CUBLAS_WORKSPACE_CONFIG=:4096:8`。
+
+| 原命令 | 结果 |
+|---|---|
+| CPU | 2/2，通过 6 步 AdamW，4/4 多选局面变化，max_abs 0.000186920166015625，origin KL 0，decision KL 2.244123606942594e-7，2 次 CPU 重放 |
+| CUDA | **FAIL**，原 `tests/pi_ppo_smoke.py:200`，32/320 不匹配，最大绝对误差 0.00016971677541732788，最大相对误差 0.0076016150414943695 |
+
+**公开反例**。[离线测试](../tests/test_pi_ppo_checks.py)取七项均匀策略、单位优势、概率比 1。末层 `actor.compare.2.bias` 给所有合法 logit 加同一个数，理论梯度为零。将相同的六个 1/7 和一个 −6/7 以不同顺序做 FP32 加法，梯度分别为 ±2.9802322387695312e-8。零初值下 AdamW 首步为 `−1e-4 × g / (|g| + 1e-8)`，两次更新相差约 0.000149752。构造 8 行、每行 40 槽、四行七选和四行单选时，32/320 个 logit 超过旧限，完整概率逐项相同。该构造说明共同偏置可造成误判，不能据此认定原 A100 失败原因。
+
+**失配张量的推断**。原日志未记录张量名，但失配数指向 `logits`。标量 critic 共 8 项。[场景](../tests/loop_cases.py)交换双方，弱方四行只有基础动作。强方有两个靶场、无马厩，未开放战术。[菜单](../training/loop/actions.py)中单设施 mix 与首个同令选项合并，最多留下 base、bank、archer、skirmisher 和三项 full。非法概率恒为零，单选概率恒为一，所以最多 4 × 7 = 28 个概率能改变。合法 logits 包括四个单选槽，恰可达 32 个。该推断依赖原公开夹具，复验以实测菜单和张量名为准。
+
+- 看 `legal_per_row`、`mutable_pi`、`legacy` 的各张量形状、有限元素数、失配数、最大绝对与相对误差和 `failed_tensors`。保留原始比较，任何概率或 critic 异常须独立排查。
+- 检查运行时 TF32 开关、确定性设置、设备、同一初始参数和各步归一化批次摘要。首步从相同权重开始，后续梯度已经包含先前更新的影响。比较裁剪前后梯度、单步参数增量与累计增量的最大误差、所在张量及 L2 误差。`same_grads_adamw` 把捕获的同一串 CUDA 梯度送进 CPU AdamW，与实际 CUDA 权重逐步比较，用于隔离优化器算术。
+- 对末层共同偏置比较上游导数的 FP64 求和、原生归约残差、裁剪后梯度和实际参数差。只在一次性副本中换成 CPU 的该偏置，再测 logits 和 pi。只有在批次一致、同梯度回放误差很小、共同偏置差解释了 logit 偏移且替换后失配消失时，才有证据把越界归因于该偏置。若残差仍大，保留未解释部分继续调查。该副本不参与原断言或归档。
 
 ## 2　Dot 运行首批与续跑
 
 - `RESULT` 指向已独立验收的 `continuity adapt clone` 原始 JSON 文件。沿用[现有合同](../pi_match/contract.py)校验文件字节、封印、旧 88 局预训练与新 32 局适配证据、开发验收、模型摘要和版本。仅取 `adapted.model`，warm π 为 `454984aae8172d612a23dce9f4065a098fa0a764f878ec2d8d75d87de1451c11`。拒绝散装权重、重排或重新签封的报告、旧版模型及不兼容编码或温度。监督阶段的优化器不会进入 PPO。
 - `PROFILE` 指向[原序公开配置](rl-open-migration.md)，含 `match.rules.json` 和 `combined.json`。校验目标研究、规则、开局书顺序、模拟器源码及参考策略身份。保留原 `training/loop`、`pi_match`、滚动监督、Q 和 G 的代码及指纹。
 - `OUT` 用源码、输入和正式研究目录之外的专用目录。文件系统须支持 Linux 目录锁与硬链接。Colab 本地盘在实例销毁后可能丢失。跨实例恢复前应在停写时保存完整目录，恢复至支持上述语义的磁盘。此入口不上传文件。不要把报告、权重或轨迹加入 Git。
+
+### #218 已完成首批采样，直接续 fit
+
+保留原目录，待采样停写且有 `round-000001/sample.json.gz` 后，将 **完整独立副本** 作为 `OUT`，包括根协议、原生回执、轨迹、结果和所有分片。不要在该目录重采，不调用 `run`，不带 `--reuse-214`。#219 只改公开测试和说明，原 `pi_ppo/` 文件与 #218 逐字节一致。原 `adapter` 为 `04feb1c8dffc5ebc9184b002e5115254eede8dc39055cdf8006ee5250a29df44`，按当前源码重新计算。下例的设备、batch 和 workers 须与原 `pi-ppo.json.gz` 内 `learner.device`、`learner.batch`、`workers` 完全相同，沿用采样时的 Torch 版本及原始输入。
+
+```bash
+python3 -B -m pi_ppo fit --engine "$SIM" --profile "$PROFILE" --result "$RESULT" --out "$OUT" \
+  --device cuda --batch 128 --workers 2 --rounds 1
+```
+
+`fit` 先按原协议只读复核采样阶段，逐项核对原始输入、源码指纹、计划、动作与完整概率、证据和分片，失败即停，不补局、不重签。随后只在副本发布拟合结果或 hold。未决不产标签，8 局出现 1 局未决仍 hold。已有完整开发复盘后才用同参数的 `verify` 只读检查整轮。仅有 sample 时 `verify` 会因缺少后续阶段而无法完成。Q、G 和 832 局计划均非本入口前置条件。
+
+### 从空目录另开研究时的流程
 
 ```bash
 args=(--engine "$SIM" --profile "$PROFILE" --result "$RESULT" --out "$OUT"

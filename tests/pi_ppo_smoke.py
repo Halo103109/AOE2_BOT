@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
@@ -13,6 +14,7 @@ from unittest.mock import patch
 from pi_ppo import plan, update
 from pi_ppo.__main__ import Budget, Limits, runtime
 from pi_ppo.cycle import Cycle, _policy_holds
+from tests import pi_ppo_checks as checks
 from training.loop import archive, engines, games, league, predict, shards
 from training.loop.protocol import digest
 from training.loop.runner import Binding, Runner
@@ -78,6 +80,8 @@ class PublicSmoke(unittest.TestCase):
         engines.running(schema.PIN_V4)
         from training.loop import learner
         cls.learn = learner
+        if CHECK != 'legacy':
+            checks.environment(learner.torch)
         cls.study = Tiny(digest(pool.build_id()))
         # An untrained, test-only actor exercises the native lineage check.
         # Neither this model nor its reference can pass plan.load().
@@ -129,10 +133,13 @@ class PublicSmoke(unittest.TestCase):
         free = [r for r in rows if sum(r['mask']) > 1]
         self.assertTrue(free)
         cfg = self.ex._settings('ppo', 1)
-        actor = self.learn.Structured.restore(self.warm)
-        for device in dict.fromkeys(('cpu', DEVICE)):
-            kl = self.learn._ppo_check(actor.to(device), rows, device, 3, origin=True)
-            self.assertLess(kl, 1e-5)
+        if CHECK in ('forward', 'diagnose'):
+            checks.forward(self.learn, self.warm, rows, cfg.batch, origin=True)
+        else:
+            actor = self.learn.Structured.restore(self.warm)
+            for device in dict.fromkeys(('cpu', DEVICE)):
+                kl = self.learn._ppo_check(actor.to(device), rows, device, 3, origin=True)
+                self.assertLess(kl, 1e-5)
         row = free[0]
         other = next(i for i, ok in enumerate(row['mask']) if ok and i != row['action'])
         wrong = list(row['distribution'])
@@ -141,6 +148,8 @@ class PublicSmoke(unittest.TestCase):
                         dict(value=row['value']+.1)):
             with self.assertRaisesRegex(ValueError, 'sampling probabilities or critic'):
                 update._score(self.warm, [dict(row, **changed)], cfg, origin=True)
+        if CHECK == 'forward':
+            return
 
         # The last compare bias adds one constant to every legal logit. Even
         # with nonzero total gradient and a changed critic, this must hold.
@@ -168,11 +177,15 @@ class PublicSmoke(unittest.TestCase):
             norms.append(max(float(p.grad.abs().max()) for p in params))
             return step(opt, *args, **kwargs)
 
-        with patch.object(torch.optim.AdamW, 'step', observe), \
-                patch.object(archive, 'play', side_effect=AssertionError('duplicate parent')):
+        tracing = (patch.object(torch.optim.AdamW, 'step', observe) if CHECK == 'legacy'
+                   else checks.trace(self.learn, cfg))
+        with tracing as observed, patch.object(archive, 'play', side_effect=AssertionError('duplicate parent')):
             with patch.object(archive, 'write', interrupt), self.assertRaises(KeyboardInterrupt):
                 self.ex.execute('fit', 1)
             fit = self.ex.execute('fit', 1)
+        if CHECK != 'legacy':
+            self.assertEqual([s['size'] for s in observed], [3, 3, 2]*2)
+            norms = [max(g.abs().max().item() for g in s['clipped'].values()) for s in observed]
         self.assertEqual(len(norms), 2*((len(rows)+2)//3))
         self.assertGreater(max(norms), 0.)
         self.assertEqual(fit['updates'], len(norms))
@@ -187,17 +200,31 @@ class PublicSmoke(unittest.TestCase):
         self.assertTrue(all(fit['before'][k] != fit['after'][k] for k in ('actor', 'policy', 'critic')))
         state = archive.read(self.home/'fit/final.json.gz', fit['checkpoint'])
         self.assertTrue(all(v['step'] == len(norms) for v in state['optimizer']))
-        # Compare the interrupted update against uninterrupted CPU, always on the very same shards.
-        cpu = self.learn.fit(ds, replace(cfg, device='cpu'), initial=self.warm)
-        if DEVICE == 'cpu':
-            self.assertEqual(digest(state), digest(cpu))
-        else:
-            self.assertEqual(state['updates'], cpu['updates'])
-            outputs = [self.learn.Structured.restore(x['model']).outputs(rows, 'ppo') for x in (state, cpu)]
-            for out in outputs:
-                out['pi'] = out['logits'].softmax(-1)
-            for name in ('critic', 'logits', 'pi'):
-                torch.testing.assert_close(outputs[0][name], outputs[1][name], atol=1e-4, rtol=1e-4)
+        if CHECK != 'legacy':
+            checks.check_trace(observed, self.warm, state)
+            checks.check_update(fit, DEVICE, len(free), len(norms), cfg.max_kl)
+            checks.emit(device=DEVICE, updates=len(norms), grad_max=max(norms), policy_change=change,
+                        resumed_after=fit['curve'][0]['updates'], batch_sizes=[s['size'] for s in observed])
+            checks.forward(self.learn, state['model'], rows, cfg.batch, origin=False)
+        if CHECK != 'update':
+            # Original #218 independent-fit test. Keep the strict failure, even in diagnostic mode.
+            cpu_cfg = replace(cfg, device='cpu')
+            cpu_trace = checks.trace(self.learn, cpu_cfg) if CHECK == 'diagnose' else nullcontext()
+            with cpu_trace as cpu_steps:
+                cpu = self.learn.fit(ds, cpu_cfg, initial=self.warm)
+            if DEVICE == 'cpu':
+                self.assertEqual(digest(state), digest(cpu))
+            else:
+                self.assertEqual(state['updates'], cpu['updates'])
+                outputs = [self.learn.Structured.restore(x['model']).outputs(rows, 'ppo') for x in (state, cpu)]
+                for out in outputs:
+                    out['pi'] = out['logits'].softmax(-1)
+                if CHECK == 'diagnose':
+                    checks.check_trace(cpu_steps, self.warm, cpu)
+                    checks.steps(self.learn, cfg, observed, cpu_steps)
+                    checks.independent(self.learn, outputs, rows, state, cpu)
+                for name in ('critic', 'logits', 'pi'):
+                    torch.testing.assert_close(outputs[0][name], outputs[1][name], atol=1e-4, rtol=1e-4)
         review = self.ex.execute('audit', 1)
         self.replay_first(self.home/'dev', dict(behavior=self.warm, candidate=state['model']), 'candidate')
         self.assertEqual(review['policy_change'], change)
@@ -210,15 +237,21 @@ class PublicSmoke(unittest.TestCase):
             report = self.ex.execute('run', 1)
             with patch.object(archive, 'write', side_effect=AssertionError('verify wrote to archive')):
                 self.assertEqual(self.ex.execute('verify', 1), report)
-        print(dict(software_only=True, device=DEVICE, grad_max=max(norms), exact_cpu_replays=2,
+        print(dict(software_only=True, device=DEVICE, grad_max=max(norms), exact_cpu_replays=2, check=CHECK,
                    cuda_device=torch.cuda.get_device_name() if DEVICE == 'cuda' else None,
-                   cpu_comparison='exact-checkpoint' if DEVICE == 'cpu' else 'numeric-atol-rtol-1e-4', **fit))
+                   cpu_comparison='exact-checkpoint' if DEVICE == 'cpu' else
+                   'same-weights-only' if CHECK == 'update' else 'numeric-atol-rtol-1e-4', **fit))
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--engine', required=True, type=Path)
     parser.add_argument('--device', required=True, choices=('cpu', 'cuda'))
+    parser.add_argument('--check', choices=('legacy', 'forward', 'update', 'diagnose'), default='legacy',
+                        help='default: original #218 strict test. Other checks require CUDA.')
     args = parser.parse_args()
-    ENGINE, DEVICE = args.engine, args.device
-    unittest.main(argv=['pi_ppo_smoke'], verbosity=2)
+    ENGINE, DEVICE, CHECK = args.engine, args.device, args.check
+    if CHECK != 'legacy' and DEVICE != 'cuda':
+        parser.error('--check forward/update/diagnose requires --device cuda')
+    selected = ['PublicSmoke.test_real_update_and_recovery'] if CHECK == 'forward' else []
+    unittest.main(argv=['pi_ppo_smoke', *selected], verbosity=2)
