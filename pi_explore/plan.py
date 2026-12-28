@@ -13,6 +13,7 @@ SALT = 'ab-pi-explore-225-v1'
 ARMS = {'control': 1., 'explore': 2.}
 SUBJECTS = ('warm', *ARMS)
 FAMILIES = 4
+MIN_PAID_FAMILIES = 2
 
 
 def protocol(device, batch, workers):
@@ -50,6 +51,8 @@ def protocol(device, batch, workers):
     return dict(config, schema='ab.pi-explore.v1', parent_schema=config['schema'],
                 exploration=pool._tree(Path(__file__).parent), first=FIRST, before=reg.FIRST, salt=SALT,
                 attempts=1, stream=1, arms=arms, audit=audit, openings=dict(train=train, dev=dev),
+                gates=dict(run='sample', min_changed_paid_families=MIN_PAID_FAMILIES,
+                           greedy='explore-differs-from-both-on-same-explore-row', explicit_audit=True),
                 evaluation=dict(sampling=False, actor_temperature=1., unit='family',
                                 balance='opponent-then-mirror', shared_clock=config['settings']['economy_s'],
                                 diagnostic_only=True))

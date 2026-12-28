@@ -1,4 +1,8 @@
-"""Paired research pilot for SIM 4628b3e. Only plan needs neither Torch nor the engine."""
+"""Paired research pilot for SIM 4628b3e. Run one stage at a time.
+
+The run alias only samples. Request fit and audit separately after reviewing each gate.
+Only plan needs neither Torch nor the engine.
+"""
 import argparse
 from pathlib import Path
 import sys

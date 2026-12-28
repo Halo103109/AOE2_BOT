@@ -42,7 +42,7 @@ class Budget:
         self.low = {}
         self.degraded = set()
 
-    def room(self, active=(), *, start=False):
+    def room(self, active=None, *, start=False):
         """Hard floors while running. Charge memory still owed to live children before each start."""
         cpu, free, disk = guard.cpu_slots(), guard.memory(), os.statvfs(self.root)
         available = disk.f_bavail*disk.f_frsize
@@ -58,7 +58,7 @@ class Budget:
         if disk.f_files and disk.f_favail < INODE_RESERVE:
             raise guard.Paused('low-inodes')
         rss = []
-        for child in active:
+        for child in (() if active is None else active):
             now, peak, _ = guard.usage(child.pid)
             rss.append(now)
             self.peak['worker_rss'] = max(self.peak['worker_rss'], peak)
@@ -83,6 +83,14 @@ class Budget:
         self.degraded.update(reasons)
         if reasons and not rss:
             raise guard.Paused(reasons[0])
+        # PPO supplies the live slots (even [] for synchronous work). A
+        # bare room(start=True) is a preflight or fit. Only count grants.
+        if not reasons and active is not None:
+            self.peak['active'] = max(self.peak['active'], len(rss)+1)
+            # Slots include spawn and unreaped time. Only observe() has
+            # worker clocks. PPO supplies none, so overlap stays unknown.
+            if not self.intervals:
+                self.peak['overlap'] = None
         return not reasons
 
     def observe(self, start_ns, end_ns):

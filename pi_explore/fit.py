@@ -5,10 +5,28 @@ from pi_ppo import cycle, update
 from training.loop import archive, shards, stages
 from training.loop.protocol import digest, require
 
+from .plan import ARMS
 from .policy import ActorTemperature, comparison, score
 
 
-def _optimize(ex, c, ds, counts, cfg, plan, state, prior):
+def _checked_change(c, ds, cfg, state, origin):
+    """Check the exported bytes before either immutable publication, including on resume."""
+    require(state['sample'] == c.sample, 'checkpoint from another sampler')
+    require(type(state.get('actor_temperature')) is float and state['actor_temperature'] == c.temperature,
+            'wrong checkpoint actor temperature')
+    model = state['model']
+
+    # Match stages._result's frozen fields *before* it can read a final.
+    def fixed(spec):
+        return dict({k: v for k, v in spec.items() if k not in ('phases', 'tensors')},
+                    tensors={k: v for k, v in spec['tensors'].items() if not k.startswith('actor.')})
+
+    require(fixed(model) == fixed(c.initial), 'unrelated weights changed')
+    candidate = score(model, ds['rows'], cfg, c.temperature, origin=False)
+    return comparison(ds['rows'], origin, candidate, cfg, state['curve'], state['kl_stop'])
+
+
+def _optimize(ex, c, ds, counts, cfg, plan, origin, state, prior):
     """The native fit factory restores bare models. Install the local actor hook on each restore."""
     from training.loop import learner
     torch = learner.torch
@@ -40,14 +58,15 @@ def _optimize(ex, c, ds, counts, cfg, plan, state, prior):
         spec = model.export(ds['reference'], phases=['clone', 'ppo'], temperature=c.initial['temperature'])
         state = dict(plan=plan, counts=counts, epoch=epoch, updates=updates, curve=list(curve),
                      model=spec, optimizer=learner._dump_optimizer(opt, params), sample=c.sample,
-                     finished=epoch == cfg.epochs or stopped, kl_stop=stopped)
+                     actor_temperature=c.temperature, finished=epoch == cfg.epochs or stopped, kl_stop=stopped)
         update._validate(c, ds, cfg, counts, state, plan)
+        change = _checked_change(c, ds, cfg, state, origin)
         ex.budget.room()
         key = archive.write(c.final.parent/f'epoch-{epoch:06}.json.gz', state)
         prior = archive.write(c.final.parent/f'saved-{epoch:06}.json.gz',
                               dict(previous=prior, state=key, epoch=epoch, sample=c.sample))
         if state['finished']:
-            return state
+            return state, change
     raise ValueError('missing final epoch')
 
 
@@ -74,24 +93,23 @@ def fit(ex, c, ds, stats, *, create):
         cycle._commit(c.fit, report, build)
         return None, report
 
-    # Check the sample binding before native recovery can publish an orphan receipt.
-    for path in c.final.parent.glob('epoch-*.json.gz'):
-        require(archive.read(path)['sample'] == c.sample, 'checkpoint from another sampler')
+    require(c.temperature in ARMS.values() and digest(c.initial) == c.behavior, 'unexpected sampler inputs')
     origin = score(c.initial, ds['rows'], cfg, c.temperature, origin=True)
+    # Under the output lock, check the complete prefix read-only. Native
+    # recovery checks the chain and last optimizer before signing an orphan.
+    change = None
+    for path in sorted(c.final.parent.glob('epoch-*.json.gz')):
+        record = archive.read(path)
+        change = _checked_change(c, ds, cfg, record, origin)
     state, prior = update._epochs(c, ds, cfg, stats, plan, create=build)
     if not c.final.exists():
         require(build, 'fit both arms first')
         if not state or not state['finished']:
-            if state:
-                resumed = score(state['model'], ds['rows'], cfg, c.temperature, origin=False)
-                comparison(ds['rows'], origin, resumed, cfg, state['curve'], state['kl_stop'])
             ex.budget.room(start=True)
-            state = _optimize(ex, c, ds, stats, cfg, plan, state, prior)
+            state, change = _optimize(ex, c, ds, stats, cfg, plan, origin, state, prior)
         archive.write(c.final, state)
     result = stages._result(ex, c, ds, stats)
     require(state and digest(result) == digest(state), 'different final checkpoint')
-    candidate = score(result['model'], ds['rows'], cfg, c.temperature, origin=False)
-    change = comparison(ds['rows'], origin, candidate, cfg, result['curve'], result['kl_stop'])
     reasons.extend(cycle._policy_holds(result, change))
     report.update(checkpoint=digest(result), candidate=digest(result['model']), policy_change=change,
                   updates=result['updates'], curve=result['curve'], status='held' if reasons else 'fitted')

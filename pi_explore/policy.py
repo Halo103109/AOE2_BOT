@@ -34,6 +34,30 @@ def check_mask(mask):
             and not any(mask[len(actions.PRODUCTION):]), 'unexpected production mask')
 
 
+def greedy_comparison(models, rows, budget):
+    """Use the unscaled CPU audit actors on identical, already sampled inputs."""
+    scorers = {name: predict.Frozen(spec) for name, spec in models.items()}
+    families = set()
+    positions = vs_warm = vs_control = both = 0
+    for i, r in enumerate(rows):
+        if i % 128 == 0:
+            budget.room()
+        mask = r['mask']
+        check_mask(mask)
+        if sum(mask) == 1:
+            continue
+        top = {name: predict.policy_choice(net.infer(r['x'], mask, state=r['state']), mask)
+               for name, net in scorers.items()}
+        positions += 1
+        vs_warm += top['explore'] != top['warm']
+        vs_control += top['explore'] != top['control']
+        if top['explore'] not in (top['warm'], top['control']):
+            both += 1
+            families.add(r['family'])
+    return dict(positions=positions, vs_warm=vs_warm, vs_control=vs_control,
+                vs_both=both, changed_families=len(families))
+
+
 def comparison(rows, origin, candidate, cfg, curve, stopped):
     """Compare the same controllable rows on the same device. Verify actual objective ratios."""
     before, origin_kl = origin

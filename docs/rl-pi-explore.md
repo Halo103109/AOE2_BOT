@@ -2,7 +2,7 @@
 
 [登记与赛程](../pi_explore/plan.py) · [采样与比率](../pi_explore/policy.py) · [断点](../pi_explore/fit.py) · [命令和扣款](../pi_explore/evidence.py) · [对照](../pi_explore/audit.py) · [合成测试](../tests/test_pi_explore.py)
 
-`ab.pi-explore.v1` 只做一次配对研究。沿用 [#224 的 SIM 4628b3e 登记、零拍校验和克隆迁移](rl-pi-ppo-4628.md) 与 [原 PPO 的证据和资源保护](rl-pi-ppo.md)。代码只在 `pi_explore` 中。新目录有自己的源码指纹、采样规则、两组完整任务和对照表。旧协议、模型格式、数据及生产入口保持原样。不读旧 rollout 或断点，不创建正式研究，不使用封存对局，不登记冠军或部署。
+`ab.pi-explore.v1` 只做一次配对研究。#227 直接继承 #225 / PR #226 的 `3e10c07a15f47abf095795345d6da8a78cc5019a`，沿用 [#224 的 SIM 4628b3e 登记、零拍校验和克隆迁移](rl-pi-ppo-4628.md) 与 [原 PPO 的证据和资源保护](rl-pi-ppo.md)。探索逻辑在 `pi_explore`，派发统计在共享 [Budget](../pi_parallel/runner.py)。`pi_ppo/` 保留 #218 源码指纹。新研究单独绑定自己的源码、阶段门和两组任务，拒绝用旧目录续跑。不读旧 rollout 或断点，不创建正式研究，不使用封存对局，不登记冠军或部署。
 
 ## 为什么只改 actor 的训练温度
 
@@ -26,17 +26,34 @@
 
 同一 castle-push、balanced 底座、攻城预留和 40 位合法菜单，每 15 秒决策，5400 秒上限。只用 `terminal-signed-v1`，自然胜、平、负分别 +1、0、−1，γ=1，λ=0.95。计分或时钟截断保留未决，零训练行。接单、支付、经济、探索程度和复盘场景不加奖励。
 
-### 本工单可复验范围
+### 独立验收（公开夹具）
 
 在仓库根目录用现有 Python 环境执行以下轻量检查。
 
 ```bash
 python3 -B -m pi_explore plan --device cpu --batch 128 --workers 2
-python3 -B -m unittest discover -s tests -p 'test_pi_explore.py' -v
+python3 -B -m unittest discover -s tests -p 'test_pi_explore*.py' -v
 python3 -B -m unittest discover -s tests -p 'test_pi_ppo*.py' -v
+PYTHONPATH=tests python3 -B -m unittest -v \
+  test_pi_parallel.Parallel.test_memory_owed_to_running_children_and_timeout \
+  test_pi_parallel.Parallel.test_resource_stops_and_real_degradation \
+  test_pi_parallel.Parallel.test_real_forks_full_native_receipts_report_and_cold_restart
 ```
 
-本次 Python 3.12.3、缓存 Torch 2.8.0+cpu，新测试 11 项通过，原 PPO 回归 40 项通过。缺 Torch 时仅跳过一个结构化 CPU 前向检查。该检查用未训练宽度 8 网络、手写可见态和 `no_grad`，对照实际 scorer、原生目标值、比率和 KL，并拒绝错误温度或 critic。恢复用手写检查点和替身验证绑定、孤立回执、未完成 epoch 的重入和只读复核。无优化器更新、对局、GPU、真实权重或历史材料。真实 SIM 端到端、精确续训轨迹、吞吐和战力均待另行授权验证。保留原 CUDA 独立拟合失败记录。
+本次 Linux、Python 3.12.3、缓存 Torch 2.8.0+cpu，探索 19 项、原 PPO 40 项、并行资源 3 项均通过。探索套件墙钟约 57 秒，最大 RSS 约 318 MiB。无 Torch 时跳过前向和两项梯度测试，不能据此验收数值路径。
+
+- [合成梯度](../tests/test_pi_explore_gradient.py) 用宽度 8 的新网络、两族共四行、batch 4。只在测试中替换合成来源准入，先断言原生入口拒绝该来源。T=1、2 各有双选与单选，非法概率为零，非零 critic 一致，首步 ratio 误差 ≤ 1e-5。复用 [#219 的跟踪器](../tests/pi_ppo_checks.py) 查实际策略梯度、两步 AdamW 及两阶矩所在设备。第一轮写 epoch 后、签回执前中断，两条路径每组各两步，两组合计八步。逐字节比较断点、回执和 final，核对拟合报告。合法末轮补签和完成后只读复核均禁止追加更新，后者还禁止任何归档写入。
+- 反例保留合法形状、计数和优化器，将末轮 actor 复原，曲线 KL 填 0.01。原生结构校验通过，实际策略重算须报 `KL mismatch`，目录内不得出现该轮 `saved`、`final` 或拟合报告。另测错温度、跨样本、冻结头和优化器计数失配。
+- [并发](../tests/test_pi_explore_parents.py) 用真实 spawn 与合成任务的屏障、单调时钟交叉核验串行、降级、并发、拒绝和异常退出。阶段测试用手写记录检查委托、同一决策多笔扣款、等待后补单和拒单。仅提高熵或变更候选摘要均不能进入开发局。
+
+**A100 独立短验**。只需已有 CUDA Torch 的单卡 Linux 环境和本仓库。在根目录单独执行，预期两项通过且无跳过。检查打印的设备名、FP32 设置及同设备中断恢复结果。缺 CUDA 会失败，不会降级。无需 SIM、开局、私有输入或历史权重。
+
+```bash
+python3 -B -c "import torch; assert torch.cuda.is_available() and 'A100' in torch.cuda.get_device_name(0)" &&
+PI_EXPLORE_TEST_DEVICE=cuda python3 -B -m unittest discover -s tests -p 'test_pi_explore_gradient.py' -v
+```
+
+本次未跑 GPU、对局或研究训练。以上数值检查只覆盖合成数据上的同设备恢复，保留原 CUDA 独立拟合失败记录。真实吞吐和战力仍待另行授权验证。
 
 固定两个合法槽 0、4，logits 分别为 8、0，其他 38 槽屏蔽。用原生 `_choice` 取 seed 2810000、席位 1、counter 0 到 511、stream 1。512 个合成决策只检查抽样。
 
@@ -53,19 +70,26 @@ python3 -B -m unittest discover -s tests -p 'test_pi_ppo*.py' -v
 args=(--engine "$NEW_SIM" --profile "$PROFILE" --result "$RESULT" --out "$EXPLORE_OUT"
       --device cpu --workers 2 --batch 128)
 python3 -B -m pi_explore sample "${args[@]}"
-python3 -B -m pi_explore fit    "${args[@]}"
-python3 -B -m pi_explore audit  "${args[@]}"
-python3 -B -m pi_explore verify "${args[@]}"
 ```
 
-- 也可用 `python3 -B -m pi_explore run "${args[@]}"` 顺序完成或恢复。根 `pi-ppo.json.gz` 在首局前锁定新协议、两组采样配置、开局、引擎、任务表、模型、Torch 和源码。保留完整目录。每次重验前缀。已有回执只复核，中断局按原生规则重放或重建缺失局。每个 epoch 绑定本组样本、权重、两阶矩、步数、曲线及前序回执，恢复时从最后完整 epoch 接续。只读 `verify` 不补局、不更新、不补写。已完成的两组须有最终复盘，拟合已 hold 时复核到 hold。
+**每次只运行一个阶段**。`run` 是 `sample` 的别名。以下保守门槛随 `plan` 的 `registration.gates` 预先登记，目的是避免单一开局、重复补单或仅概率变化触发 48 局。它们不构成战力或统计显著性判据。
+
+| 已完成阶段 | 继续条件 | 单独发起下一步 |
+|---|---|---|
+| sample | `ready`。两组通过终局与拒单检查。至少两个不同开局族各有一次 explore 合法非首选决策，与 control 同族、同决策序号所选动作不同，且有非委托生产线的真实接单和正额付款。 | 核对 `sampling.json.gz` 后执行 `python3 -B -m pi_explore fit "${args[@]}"` |
+| fit | `fitted`。两组均通过原生支持和策略检查。用三个未加温的 CPU actor 重看 explore 的相同多选输入，至少一行的 explore 贪心动作同时区别于 warm 和 control。 | 核对 `fitting.json.gz`，决定启用完整开发预算后才执行 `python3 -B -m pi_explore audit "${args[@]}"` |
+| audit | `complete` 或 `held`。保留完整四族矩阵和复盘。 | 不追加局数、不换种子。 |
+
+根 `pi-ppo.json.gz` 在首局前锁定协议、任务表、模型、Torch 和源码。保留完整目录，重入对应阶段时重验前缀。每轮恢复先只读检查温度、样本、冻结头和实际策略 KL，再由原生检查核对回执链、权重、步数和优化器。全部通过才可补签末轮回执并按完成状态发布 final。中断局按原生规则重放或重建缺失局。可在任一阶段后独立执行 `python3 -B -m pi_explore verify "${args[@]}"`。只读复核至最后完成的阶段或停止点，下一阶段已有残缺文件会报错，不补局、不更新、不补写。
+
 - **退出 3 停止**。错误输入、代码或配置漂移、非法掩码、抽样或扣款证据失配、错误断点、设备不可用、资源不足或中断。保留现场，恢复原环境后重入。无自动降级或旧档迁移。
 - **退出 4 保留结果并停止**。拟合前沿用原生支持规则，任意一组出现策略生产线拒单、8 局中 1 局未决、缺少同档结局差异、无自主动作或优势恒定等会 hold。每组独立记录结果，任一组 hold 或候选完全相同就不启动开发赛程。KL 超过 0.02 当轮停训，零梯度或无多选局面概率变化超过 1e-6 也会 hold。开发复盘保留原终局覆盖、潜在退步、经济、产兵保护及新增拒单检查。**退出 0** 只表示对应研究阶段完成。
-- **资源估计**。最多 64 个父局，合计上限 96 模拟小时。每组最多约 2880 个决策，batch 128 时最多约 69 步。墙钟时间需用实际每局耗时估计，两 worker 粗估为 32 倍单局耗时再加拟合与证据复核。无 GPU 需求。1 至 4 个 CPU worker，各一线程。两 worker 启动时为子进程预留共 4 GiB，另留 1 GiB 可用内存及协调进程开销。磁盘保底 5 GiB、1024 个 inode，每个待启动任务另计 64 MiB 和 16 个 inode。按该预留粗估 64 局约 4 GiB，另需检查点与分片空间，实际大小可能超出。多进程监控单子进程 2 GiB 峰值与 180 分钟时限。单 worker 沿用协调进程局间检查。查看输出 `resources` 的实际峰值和余量。
+- **资源估计**。sample 共 16 局，上限 24 模拟小时。fit 和 verify 均不新增对局。audit 另计 48 局，上限 72 模拟小时。每组最多约 2880 个决策，batch 128 时最多约 69 步。两 worker 理想均衡时采样、开发墙钟分别约为 8、24 倍单局耗时，另计拟合、证据复核与贪心重推。1 至 4 个 CPU worker，各一线程。两 worker 为子进程预留共 4 GiB，另留 1 GiB 可用内存及协调进程开销。磁盘保底 5 GiB、1024 个 inode，每个待启动任务另计 64 MiB 和 16 个 inode。按该预留粗估采样约 1 GiB、开发约 3 GiB，另需检查点与分片空间，实际大小可能超出。多进程监控单子进程 2 GiB 峰值与 180 分钟时限。单 worker 沿用协调进程局间检查。
+- `resources.peak.active` 记录本次获准派发时占用的槽位峰值，含同步执行槽位。预检、拟合、拒绝及缓存复用不增加计数。原 PPO 父局没有回传工作起止时钟，派发后 `overlap=null` 表示真实执行重叠未知。无派发时两项均为 0。独立并行入口可凭成功区间继续计算真实重叠。
 
 ### 判读报告
 
-1. `sampling.json.gz` 中各组 `coverage` 包含未决局。单选单列。多选分列合法和实际选择频次、首选概率 ≥ 0.99 的次数、平均熵、非首选率。先看同起点的 `opening_top_mass` 和 `opening_draw_changes`，后续状态会随轨迹分叉。逐局核对接受、拒绝、生产线请求、扣款与完成，`non_top_lines` 按决策 ID 追到周期补单。等待或委托本身不计扣款。该归属不能证明换成其他动作时一定不会付款。
-2. `fitting.json.gz` 报告实际更新数、KL 曲线、最大初始比率误差、最终比率范围和越出剪裁区间的数量、概率变化与首选翻转。覆盖增加、非零梯度、KL 或命令变化都是诊断信号。
+1. `sampling.json.gz` 各组 `coverage` 含未决局，单选单列。`non_top_actions` 按合法动作槽计频，`support` 同时报不同决策数和覆盖族数。逐局 `policy_lines`、`delegated_lines` 分列接单、付款和完成，`non_top_lines` 只取前者的非首选子集。同一决策多笔付款另计 `non_top_extra_payments`，只贡献一个 `non_top_paid_decisions`。等待必须有已选菜单的 `waiting_for_site`、决策与执行记录共同支持，`non_top_waiting_paid` 仅计随后确有同一决策周期内非委托生产扣款的非首选等待。空指令不推定为等待。比较两组先看同起点的 `opening_top_mass` 和 `opening_draw_changes`。`coverage_delta.changed_paid_families` 排除未配齐的尾段，后续轨迹仍可能分叉，无法由此证明因果。
+2. `fitting.json.gz` 报告实际更新数、KL 曲线、最大初始比率误差、最终比率范围和越出剪裁区间的数量、概率变化与首选翻转。`greedy.vs_both` 和 `changed_families` 给出三方同输入复核的差异行数和族数。停止原因见各阶段 `hold`。
 3. `evaluation.json.gz` 给出原始终局状态、胜者、终止原因、时长、有效胜平负和未决、接单与扣款。按对手分列。主对比为 `explore-control`，另报两者各自相对 warm 的差值。胜平负计 1、0.5、0，未决按 [0,1] 报悲观与乐观配对差，先在族内等权平均镜像和对手，再按族重采样。各比较的 `economy.delta` 只用三方所有对手和镜像均达到同一 600 秒的完整族，报告缺失数，零完整族返回空值。收入、工人、产兵、战损和完成量均为原值差。`paired.economy` 另保留原门槛诊断，其中收入基准乘 0.95，不可混读。
 4. 保留进攻、防守、合理避战、再接战、消极不出兵和滥产的覆盖与退步记录。缺场景单列，奖励冻结。仅四个开发族，无法据此认定稳定战力增益或实机提升。
