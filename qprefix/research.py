@@ -6,7 +6,7 @@ from math import isfinite
 from training.loop import data
 from training.loop.protocol import digest, fingerprint, require
 
-from .plan import RESEARCH
+from .plan import DEVICES, RESEARCH
 from .scoring import compare, predictions
 
 
@@ -19,7 +19,8 @@ def _protocol(audit, plan):
     # Include the native Fit defaults omitted from the study sheet. Verification
     # must reject changed or extra settings even when Torch is not installed.
     expected = dict(clip=.2, entropy=.01, critic=.5, norm=1., max_kl=.03, **audit['budget']['learner'])
-    require(set(plan) == {'schema', 'data', 'phase', 'settings', 'torch', 'initial'}
+    require(expected['device'] in DEVICES
+            and set(plan) == {'schema', 'data', 'phase', 'settings', 'torch', 'initial'}
             and plan['schema'] == 'ab.loop.fit.v2' and isinstance(plan['torch'], str) and plan['torch']
             and plan['phase'] == 'q' and plan['initial'] is None
             and plan['data'] == audit['partitions']['train']['dataset']
@@ -35,19 +36,20 @@ def check_curve(state, steps, epochs):
                 and point['decision_kl'] is None and type(point['epoch']) is int and type(point['updates']) is int
                 and point['epoch'] == epoch and point['updates'] == steps*epoch
                 and all(type(point[k]) in (int, float) and isfinite(point[k]) and point[k] >= 0
-                        for k in ('loss', 'grad_norm_max')),
-                'invalid Q curve')
+                        for k in ('loss', 'grad_norm_max'))
+                and point['grad_norm_max'] > 0, 'invalid Q curve')
 
 
-def train(store, audit, parts, datasets, *, max_epochs=None, checkpoint=None):
+def train(store, audit, parts, datasets, *, device='cpu', max_epochs=None, checkpoint=None):
     """No Torch import before both accepted prefixes have cleared their independent holds."""
     _ready(audit)
+    require(device in DEVICES and device == audit['budget']['learner']['device'], 'Q audit device mismatch')
     from continuity import learning
     from training.loop import learner
     from . import recovery
 
     train_ds = datasets['train']
-    cfg = learning.settings(parts['train'], 'q', device='cpu')
+    cfg = learning.settings(parts['train'], 'q', device=device)
     learner.support_q(data.validate(datasets['dev']), 'dev', cfg)
     plan = learner.protocol(train_ds, cfg, None)
     _protocol(audit, plan)
@@ -62,7 +64,7 @@ def train(store, audit, parts, datasets, *, max_epochs=None, checkpoint=None):
     if not state['finished']:
         return dict(schema='ab.qprefix.progress.v1', status='INCOMPLETE', snapshot=audit['snapshot'],
                     audit=digest(audit), fit=receipt, **_progress(receipt, before), **RESEARCH)
-    return result(audit, datasets, receipt, predictions(model, datasets['dev']), before)
+    return result(audit, datasets, receipt, predictions(model, datasets['dev'], device=device), before)
 
 
 def _progress(receipt, before):

@@ -1,11 +1,13 @@
 """Only public hand-written software fixtures. No fitting, engine or real archives."""
 from copy import deepcopy
+import os
+import sys
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import unittest
 
-from qprefix import evidence, plan, research, scoring
-from tests.qprefix_cases import Archives, game, invoke
+from qprefix import __main__ as cli, evidence, plan, research, scoring
+from tests.qprefix_cases import Archives, game, invoke, sparse
 from tests import test_continuity as toy
 from tests.test_rolling import Double as RollingDouble
 from training import loop
@@ -73,6 +75,54 @@ class Double(RollingDouble):
 
 
 class Commands(Archives):
+    def test_cuda_audit_resume_and_reuse_without_cross_device_restart(self):
+        # Protocol only. Device residency and numerical parity need a real accelerator.
+        self.populate('train', 12, cases=sparse)
+        self.populate('dev', 6, cases=sparse)
+        args = self.freeze(12, 6)
+        gpu = [*args, '--device', 'cuda']
+        code, audit = invoke('audit', *gpu)
+        self.assertEqual((code, audit['status']), (0, 'RESEARCH_READY'))
+        cpu = invoke('audit', *args)[1]
+        expected = deepcopy(cpu)
+        expected['budget']['learner']['device'] = 'cuda'
+        self.assertEqual(audit, expected)
+        gpu.extend(['--audit', digest(audit)])
+        fake = Double()
+        rich = SimpleNamespace(StructuredScorer=Mock(return_value=Forecast({})))
+        with patch.object(loop, 'learner', fake, create=True), patch.dict(sys.modules, {'training.loop.rich': rich}):
+            code, error = invoke('fit', *args, '--audit', digest(audit))
+            self.assertEqual(code, 3)
+            self.assertIn('audit digest', error['reason'])
+            with patch.object(fake, 'prepare', side_effect=ValueError('CUDA requested but unavailable')):
+                code, error = invoke('fit', *gpu)
+                self.assertEqual((code, error['status']), (3, 'BLOCKED'))
+                self.assertIn('CUDA requested but unavailable', error['reason'])
+                self.assertFalse((self.dest/'qprefix').exists())
+            code, paused = invoke('fit', *gpu, '--max-epochs', '1')
+            self.assertEqual((code, paused['updates']), (75, 1))
+            self.assertEqual(paused['fit']['plan']['settings']['device'], 'cuda')
+            pin = paused['checkpoint']
+            for completed in (False, True):
+                code, error = invoke('fit', *args, '--audit', digest(cpu))
+                self.assertEqual(code, 3)
+                self.assertIn('Q fit identity', error['reason'])
+                code, report = invoke('fit', *gpu, '--checkpoint', pin)
+                self.assertEqual((code, report['reused'], report['new_updates']),
+                                 (0, completed, 0 if completed else 7))
+                self.assertEqual(report['fit']['checkpoints'][0], pin)
+                self.assertFalse(report['formal_admission'] or report['deployment'])
+                self.assertEqual(report['fit']['plan']['torch'], 'fixture-only')
+                self.assertEqual(rich.StructuredScorer.call_args.kwargs, dict(device='cuda'))
+                self.assertEqual(fake.updates, list(range(1, 9)))
+            self.assertEqual(fake.calls, [('train', 'cuda', 2311, 8, 256, 64, .0004)]*2)
+        code, checked = invoke('verify', *gpu, '--report', digest(report), stdin=sealed(report))
+        self.assertEqual((code, checked['status'], checked['new_updates']), (0, 'SCORES_VERIFIED', 0))
+        report['fit']['plan']['settings']['device'] = 'cpu'
+        code, error = invoke('verify', *gpu, '--report', digest(report), stdin=sealed(report))
+        self.assertEqual(code, 3)
+        self.assertIn('binding', error['reason'])
+
     def test_prefix_to_score_and_independent_recalculation(self):
         self.populate('train', 12)
         self.populate('dev', 8, proof=lambda pos: pos < 24)
@@ -188,7 +238,8 @@ class Commands(Archives):
 
         self.populate('train', 12, cases=seven)
         self.populate('dev', 6)
-        code, result = invoke('audit', *self.freeze(12, 6))
+        args = self.freeze(12, 6)
+        code, result = invoke('audit', *args)
         self.assertEqual(code, 3)
         self.assertEqual(result['reasons'], ['few-contrast-openings/train'])
         self.assertEqual(result['minimum_new_train_parents'], 4)
@@ -196,6 +247,9 @@ class Commands(Archives):
         self.assertEqual(result['status'], 'BLOCKED')
         self.assertEqual([w['contrast_observed'] for w in result['train_window']], [True, True, True, False])
         self.assertEqual(result['train_window'][-1]['support']['comparable'], 1)
+        with patch.object(research, 'train', side_effect=AssertionError('held CUDA fit')):
+            code, held = invoke('fit', *args, '--device', 'cuda', '--audit', digest(result))
+        self.assertEqual((code, held['reasons'], held['partitions']), (3, result['reasons'], result['partitions']))
 
     def test_shared_terminal_across_splits_is_blocked_even_if_each_archive_checks_out(self):
         def shared(summary, evidence, stored, i):
@@ -328,6 +382,25 @@ class EvidenceTests(unittest.TestCase):
 
 
 class PublicPlan(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'linux', 'Linux command environment')
+    def test_cuda_command_preserves_the_callers_visibility_mask(self):
+        with patch.dict(os.environ, CUDA_VISIBLE_DEVICES='2'), patch.object(cli, '__name__', '__main__'):
+            invoke('plan', '--device', 'cuda')
+            self.assertEqual(os.environ['CUDA_VISIBLE_DEVICES'], '2')
+            invoke('plan')
+            self.assertEqual(os.environ['CUDA_VISIBLE_DEVICES'], '')
+
+    def test_device_is_explicit_and_only_changes_the_fit_device(self):
+        cpu = plan.proposal()
+        self.assertEqual(invoke('plan', '--device', 'cpu'), (0, cpu))
+        self.assertEqual(cpu['budget']['learner']['device'], 'cpu')
+        cpu['budget']['learner']['device'] = 'cuda'
+        self.assertEqual(invoke('plan', '--device', 'cuda'), (0, cpu))
+        with self.assertRaisesRegex(ValueError, 'unsupported Q device'):
+            plan.proposal(device='auto')
+        with self.assertRaises(SystemExit):
+            invoke('plan', '--device', 'auto')
+
     def test_no_fit_for_unapproved_snapshot_or_report_with_another_budget(self):
         with self.assertRaisesRegex(ValueError, 'held'):
             research.train(None, dict(status='BLOCKED'), None, None)

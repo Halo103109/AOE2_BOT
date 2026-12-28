@@ -16,9 +16,13 @@ def _groups(dev):
         yield key, list(rows)
 
 
-def predictions(model, dev):
+def predictions(model, dev, *, device='cpu'):
     """One entry per comparable start. Retain every legal score, never export weights."""
-    scorer = predict.Frozen(model)
+    if device == 'cpu':
+        scorer = predict.Frozen(model)
+    else:
+        from training.loop.rich import StructuredScorer
+        scorer = StructuredScorer(model, device=device)
     out = []
     for (start, seat), rows in _groups(dev):
         r = rows[0]

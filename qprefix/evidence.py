@@ -123,7 +123,7 @@ def _train_window(part, s):
     return rows
 
 
-def inspect(store, key):
+def inspect(store, key, *, device='cpu'):
     """Require the externally retained rolling snapshot id. Never open calibration or test."""
     from rolling import snapshot
 
@@ -135,7 +135,7 @@ def inspect(store, key):
     plan = parts['train'].frozen.plan
     require(any(digest(plan) == digest(p) for _, mode, p in sheet.variants(s) if mode == sheet.FULL),
             'Q requires a registered full v2 plan')
-    fixed = budget(s)
+    fixed = budget(s, device=device)
     limits = loop_support._limits(plan, 'q')
     datasets, reports, reasons, indexes = {}, {}, [], []
     starts, endings = set(), {}

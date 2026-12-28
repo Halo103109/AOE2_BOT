@@ -9,7 +9,7 @@ import sys
 import zlib
 
 from training.loop.protocol import digest, encode, fingerprint, require, sealed, unseal
-from .plan import RESEARCH, proposal
+from .plan import DEVICES, RESEARCH, proposal
 
 if sys.platform == 'linux':
     from training.open_parallel import guard
@@ -17,18 +17,18 @@ if sys.platform == 'linux':
 
 def run(args):
     if args.command == 'plan':
-        return proposal()
+        return proposal(device=args.device)
     require(sys.platform == 'linux', 'verified rolling reads require Linux')
     from rolling.store import Store
     from . import evidence, research
 
     with Store(args.store).open() as store:
-        audit, parts, datasets = evidence.inspect(store, args.snapshot)
+        audit, parts, datasets = evidence.inspect(store, args.snapshot, device=args.device)
         if args.command == 'audit' or audit['reasons']:
             return audit
         require(fingerprint(args.audit) and args.audit == digest(audit), 'audit digest mismatch')
         if args.command == 'fit':
-            out = research.train(store, audit, parts, datasets, max_epochs=args.max_epochs,
+            out = research.train(store, audit, parts, datasets, device=args.device, max_epochs=args.max_epochs,
                                  checkpoint=args.checkpoint)
         else:
             require(fingerprint(args.report), 'externally retained report sha256 required')
@@ -47,11 +47,15 @@ def run(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='python -m qprefix', description=__doc__, allow_abbrev=False)
     sub = parser.add_subparsers(dest='command', required=True)
-    sub.add_parser('plan', help='public v2 review boundary and budget, no private reads')
-    for name, purpose in [('audit', 'recheck train/dev, report holds without fitting'),
-                          ('fit', 'one authorized CPU Q fit, emit a score receipt'),
+    for name, purpose in [('plan', 'public v2 review boundary and budget, no private reads'),
+                          ('audit', 'recheck train/dev, report holds without fitting'),
+                          ('fit', 'one authorized Q fit, emit a score receipt'),
                           ('verify', 'recompute dev metrics from a pinned receipt on stdin')]:
         cmd = sub.add_parser(name, help=purpose, allow_abbrev=False)
+        cmd.add_argument('--device', choices=DEVICES, default='cpu',
+                         help='fit device bound into the audit (default: cpu, no fallback)')
+        if name == 'plan':
+            continue
         cmd.add_argument('--store', type=Path, required=True, help='existing private rolling store')
         cmd.add_argument('--snapshot', required=True, help='accepted train+dev snapshot sha256')
         if name != 'audit':
@@ -62,6 +66,10 @@ def main(argv=None):
         if name == 'verify':
             cmd.add_argument('--report', required=True, help='independently retained fit result sha256')
     args = parser.parse_args(argv)
+    if __name__ == '__main__' and sys.platform == 'linux':
+        os.environ.update(dict.fromkeys(guard.THREADS, '1'))
+        if args.device == 'cpu':
+            os.environ['CUDA_VISIBLE_DEVICES'] = ''
     try:
         result = run(args)
         sys.stdout.buffer.write(encode(sealed(result))+b'\n')
@@ -75,7 +83,4 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
-    if sys.platform == 'linux':
-        os.environ.update(dict.fromkeys(guard.THREADS, '1'))
-        os.environ['CUDA_VISIBLE_DEVICES'] = ''
     sys.exit(main())

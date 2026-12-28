@@ -6,6 +6,7 @@ from training.loop.protocol import digest, require
 from training.open_data import migration, sheet
 
 SPLITS = ('train', 'dev')
+DEVICES = ('cpu', 'cuda')
 RESEARCH = dict(formal_admission=False, deployment=False, exploratory=True)
 PARENTS = 4  # castle-push, two known opponents, both mirrors
 
@@ -16,11 +17,12 @@ def frozen():
     return s
 
 
-def budget(s):
+def budget(s, *, device='cpu'):
+    require(device in DEVICES, 'unsupported Q device')
     cfg = dict(s['common']['learner'])
     cfg.update(cfg.pop('tasks')['q'])
     return dict(schema='ab.qprefix.budget.v1', sheet=digest(s), head='q',
-                learner=dict(cfg, device='cpu'), initialization='cold', threads=1,
+                learner=dict(cfg, device=device), initialization='cold', threads=1,
                 controls=['base', 'rule', 'suggested'], tie=contrast.TIE,
                 bootstrap=dict(unit='opening-family', seed=17, draws=s['common']['gate']['draws'],
                                percentiles=[.025, .975]),
@@ -36,10 +38,10 @@ def review_window(s):
     return first, stop, assigned
 
 
-def proposal():
+def proposal(*, device='cpu'):
     """The next *one* review point, not an instruction to collect until a gate passes."""
     s = frozen()
-    fixed = budget(s)
+    fixed = budget(s, device=device)
     first, stop, assigned = review_window(s)
     return dict(schema='ab.qprefix.proposal.v1', status='PLAN_ONLY', budget=fixed,
                 train=dict(positions=[PARENTS*first+1, PARENTS*stop], seeds=assigned['train'][first:stop],
