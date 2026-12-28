@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import contextmanager
 from dataclasses import asdict
 import json
+import os
 import sys
 
 import numpy as np
@@ -118,10 +120,43 @@ def _supported(report, tickets, plan):
     return data, spec, coverage, holds
 
 
-def _protocol(ready, data, specs, support):
+@contextmanager
+def _runtime(device):
+    """One process, one device. Pin stable settings only, never free memory or timing."""
     import torch
+    from training.referee_value import learner
+
+    require(device in ('cpu', 'cuda'), 'unknown experiment device')
+    with learner._repeatable(device):
+        threads = torch.get_num_threads()
+        runtime = dict(python=sys.version.split()[0], numpy=str(np.__version__), torch=str(torch.__version__),
+                       device=device, threads=1, deterministic=True, dtype='float32')
+        if device == 'cuda':
+            index = torch.cuda.current_device()
+            gpu = torch.cuda.get_device_properties(index)
+            runtime.update(index=index, gpu=gpu.name, capability=[gpu.major, gpu.minor],
+                           memory_bytes=gpu.total_memory, cuda=torch.version.cuda,
+                           cudnn=torch.backends.cudnn.version(), cublas=os.environ['CUBLAS_WORKSPACE_CONFIG'],
+                           tf32=False)
+            matmul = torch.backends.cuda.matmul
+            cudnn = torch.backends.cudnn
+            saved = matmul.allow_tf32, cudnn.allow_tf32, cudnn.benchmark
+        try:
+            torch.set_num_threads(1)
+            if device == 'cuda':
+                matmul.allow_tf32 = cudnn.allow_tf32 = cudnn.benchmark = False
+            yield runtime
+        finally:
+            if device == 'cuda':
+                matmul.allow_tf32, cudnn.allow_tf32, cudnn.benchmark = saved
+            torch.set_num_threads(threads)
+
+
+def _protocol(ready, data, specs, support, runtime):
     from training.referee_value import learner, model
 
+    # Keep the reviewed evidence (including its CPU reference budget) device independent.
+    budget = dict(BUDGET, device=runtime['device'])
     train = data['train']
     ids = {s: contract.content_id(part) for s, part in data.items()}
     binding = dict(package=train.manifest.id, data=ids['train'], code=ready['source']['learner_code'],
@@ -129,15 +164,13 @@ def _protocol(ready, data, specs, support):
     fits = {}
     for arm in ARMS:
         view = 'snapshot' if arm == 'snapshot' else 'history'
-        fits[arm] = dict(settings=asdict(learner.Fit(view=view, **BUDGET)), spec=digest(specs[arm]))
-    net = model.Referee(inputs.sizes(specs['snapshot']), architecture=BUDGET['architecture'],
-                        width=BUDGET['width'], seed=BUDGET['seed'])
+        fits[arm] = dict(settings=asdict(learner.Fit(view=view, **budget)), spec=digest(specs[arm]))
+    net = model.Referee(inputs.sizes(specs['snapshot']), architecture=budget['architecture'],
+                        width=budget['width'], seed=budget['seed'])
     initial = digest({k: t.tolist() for k, t in net.state_dict().items()})
-    return dict(schema=TRIAL, evidence=ready['evidence'], source=ready['source'], budget=BUDGET, fits=fits,
+    return dict(schema=TRIAL, evidence=ready['evidence'], source=ready['source'], budget=budget, fits=fits,
                 binding=binding, data=ids, rows={s: len(d) for s, d in data.items()}, support=support,
-                initial=initial, checkpoint_schema=learner.CHECKPOINT,
-                runtime=dict(python=sys.version.split()[0], numpy=str(np.__version__), torch=str(torch.__version__),
-                             threads=torch.get_num_threads()), **DISABLED)
+                initial=initial, checkpoint_schema=learner.CHECKPOINT, runtime=runtime, **DISABLED)
 
 
 class _Pause(Exception):
@@ -163,9 +196,43 @@ def _train(journal, train, specs, limit):
     require(journal.steps == len(STEPS), 'unequal budgets')
 
 
-def _logits(artifact, part):
+def restore_states(states, device):
+    """Read-only device round trip. AdamW counters remain on CPU as in the fitter."""
+    import torch
+    from training.referee_value import learner, model
+
+    with _runtime(device) as runtime:
+        for arm in ARMS:
+            state = states[arm]
+            net = model.restore(state['model']).to(device)
+            params = list(net.parameters())
+            opt = torch.optim.AdamW(params, lr=BUDGET['lr'], weight_decay=BUDGET['weight_decay'], foreach=False)
+            learner._load(opt, params, state['optimizer'], state['updates'])
+            require(all(p.device.type == device and all(opt.state[p][k].device == p.device
+                        for k in ('exp_avg', 'exp_avg_sq')) for p in params), 'wrong restore device')
+            # No arithmetic is involved in an FP32 copy. Only the forward passes use tolerances.
+            tensors = {k: t.detach().cpu().tolist() for k, t in net.state_dict().items()}
+            require(tensors == state['model']['tensors'] and learner._dump(opt, params) == state['optimizer'],
+                    'weight or optimizer restore mismatch')
+    return dict(runtime=runtime, arms=list(ARMS), weights_checked=True, optimizer_checked=True, updates=0)
+
+
+LOGIT_TOLERANCE = dict(atol=1.e-5, rtol=1.e-4)
+
+
+def _logits(artifact, part, device):
     from training.referee_value import model
-    return model.logits(model.restore(artifact), inputs.encode(artifact['spec'], part, artifact['view']))
+    encoded = inputs.encode(artifact['spec'], part, artifact['view'])
+    logits = model.logits(model.restore(artifact), encoded, device=device)
+    require(bool(np.isfinite(logits).all()), 'non-finite experiment logits')
+    error = None
+    if device == 'cuda':
+        # Compare identical frozen weights and inputs, never independently optimized models.
+        reference = model.logits(model.restore(artifact), encoded, device='cpu')
+        error = float(abs(logits-reference).max())
+        require(np.allclose(logits, reference, **LOGIT_TOLERANCE),
+                f'CUDA/CPU logits outside tolerance (max absolute error {error})')
+    return logits, error
 
 
 def _calibrate(journal, cal):
@@ -173,14 +240,16 @@ def _calibrate(journal, cal):
     calibrated = {}
     for arm in ARMS:
         artifact = journal.states[arm]['model']
-        t = evaluate.temperature(_logits(artifact, cal), cal.target, cal.meta)
+        logits, error = _logits(artifact, cal, journal.plan['budget']['device'])
+        t = evaluate.temperature(logits, cal.target, cal.meta)
         calibrated[arm] = dict(artifact, temperature=t['temperature'],
-                               calibration=dict(t, data=journal.plan['data']['calibration']))
+                               calibration=dict(t, data=journal.plan['data']['calibration'],
+                                                max_cpu_logit_error=error))
     # Read back the frozen models before calling the development scorer.
     return journal.freeze(calibrated)
 
 
-def _score(models, train, dev, plan, support):
+def _score(models, train, dev, plan, support, device):
     require({r['split'] for r in dev.meta} == {'dev'}, 'development scoring only')
     cuts = evaluate.bands(train, plan['analysis'])
     draws = plan['draws']
@@ -191,14 +260,16 @@ def _score(models, train, dev, plan, support):
         if not support[s]['included']['draw_families']:
             warnings.append('no-natural-draw/'+s)
     for arm, a in models.items():
-        logits = _logits(a, dev)
+        logits, direct_error = _logits(a, dev, device)
         p = evaluate.probabilities(logits, a['temperature'])
-        other = evaluate.probabilities(_logits(a, dev.swapped()), a['temperature'])
+        swapped, swapped_error = _logits(a, dev.swapped(), device)
+        other = evaluate.probabilities(swapped, a['temperature'])
         error = float(abs(p-other[:, ::-1]).max())
         require(error < 1.e-5, 'seat symmetry failure')
         score = scores[arm] = evaluate.score(p, dev, cuts, draws=draws)
         raw = evaluate.losses(evaluate.probabilities(logits), dev.target)
         details[arm] = dict(calibration=a['calibration'], max_swap_error=error,
+                            max_cpu_logit_error=direct_error, swapped_max_cpu_logit_error=swapped_error,
                             max_sum_error=float(abs(p.sum(1)-1).max()),
                             uncalibrated={k: evaluate.interval(evaluate.by_family(x, dev.meta), draws=draws)
                                           for k, x in raw.items()})
@@ -210,24 +281,22 @@ def _score(models, train, dev, plan, support):
     pairs += [('history', 'population'), ('history', 'economy_army')]
     paired = {a+'-minus-'+b: evaluate.contrast([scores[a]], [scores[b]], draws=draws) for a, b in pairs}
     return dict(split='dev', outcomes=list(contract.NATURAL), support=support, metrics=scores, details=details,
-                paired=paired, bootstrap=dict(unit='opening-family', draws=draws, level=.95), warnings=warnings)
+                paired=paired, bootstrap=dict(unit='opening-family', draws=draws, level=.95), warnings=warnings,
+                cpu_logit_tolerance=LOGIT_TOLERANCE if device == 'cuda' else None)
 
 
-def execute(ready, tickets, out, *, resume, limit, expected_tip):
+def execute(ready, tickets, out, *, resume, limit, expected_tip, device='cpu'):
     require(ready['status'] == 'EVIDENCE_READY' and ready['evidence'] == digest(ready['source']),
             'invalid experiment evidence')
     report = ready['source']['audit']
     plan = json.loads(PLAN.read_bytes())
     require(digest(plan) == report['gaps']['plan_sha256'], 'formal plan changed after review')
-    data, base, support, holds = _supported(report, tickets, plan)
-    if holds:
-        return dict(ready, status='BLOCKED', support_checked=True, support=support, holds=holds)
-    import torch
-    threads = torch.get_num_threads()
-    try:
-        torch.set_num_threads(1)
+    with _runtime(device) as runtime:
+        data, base, support, holds = _supported(report, tickets, plan)
+        if holds:
+            return dict(ready, status='BLOCKED', support_checked=True, support=support, holds=holds)
         specs = {arm: specification(base, arm) for arm in ARMS}
-        protocol = _protocol(ready, data, specs, support)
+        protocol = _protocol(ready, data, specs, support, runtime)
         with directory(out, create=not resume) as (root, count):
             require(not resume or count, 'missing experiment protocol for resume')
             journal = Journal(root, count, protocol)
@@ -240,9 +309,8 @@ def execute(ready, tickets, out, *, resume, limit, expected_tip):
             except _Pause:
                 return dict(status='PAUSED', real_fit=True, run=journal.run, evidence=ready['evidence'],
                             checkpoints=journal.steps, new_checkpoints=journal.steps-start, tip=journal.tip,
+                            runtime=runtime, budget=protocol['budget'], data=protocol['data'], progress=journal.progress,
                             total_checkpoints=len(STEPS), support_checked=True, probability_scores=None, **DISABLED)
             models, key = _calibrate(journal, data['calibration'])
-            scores = _score(models, data['train'], data['dev'], plan, support)
+            scores = _score(models, data['train'], data['dev'], plan, support, device)
             return dict(journal.finish(scores, key), real_fit=True, resumed=resume, new_checkpoints=journal.steps-start)
-    finally:
-        torch.set_num_threads(threads)

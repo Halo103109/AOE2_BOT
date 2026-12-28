@@ -83,4 +83,4 @@ def run(args, report, sources):
             'use a dedicated output directory separate from the study, cache and source tree')
     from .experiment import execute
     return execute(ready, sources, out, resume=args.resume, limit=args.limit_checkpoints,
-                   expected_tip=args.expect_tip)
+                   expected_tip=args.expect_tip, device=args.device)

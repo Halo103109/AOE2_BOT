@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from math import isfinite
+from math import fsum, isfinite, sqrt
 import os
 from pathlib import Path
 import stat
@@ -72,10 +72,45 @@ def _check_state(plan, arm, epoch, state):
         'checkpoint optimizer mismatch')
 
 
+def _squares(values):
+    if isinstance(values, list):
+        for item in values:
+            yield from _squares(item)
+    else:
+        require(isfinite(values) and values >= 0., 'invalid AdamW second moment')
+        yield values
+
+
+def _progress(arm, state, prior):
+    current = digest(state['model']['tensors'])
+    previous = digest(prior['model']['tensors']) if prior else state['initial']
+    require(current != previous and current != state['initial'], 'unchanged experiment parameters')
+    # AdamW uses beta2=.999 and decoupled weight decay. Sum v across coordinates,
+    # subtract the decayed previous moment and normalize the new interval's weights.
+    # This measures the clipped gradient, including when a fit has just resumed.
+    def total(s):
+        return fsum(x for m in s['optimizer'] for x in _squares(m['exp_avg_sq']))
+
+    steps = state['updates'] - (prior['updates'] if prior else 0)
+    old, new = total(prior) if prior else 0., total(state)
+    decay = .999**steps
+    increase = new - decay*old
+    require(steps > 0 and increase > old*steps*1.2e-7,  # allow for FP32 rounding during pure decay
+            'no nonzero gradient in AdamW interval')
+    return dict(arm=arm, epoch=state['epoch'], updates=state['updates'],
+                weighted_rms_grad_norm=sqrt(increase/(1-decay)),
+                nonzero_gradient=True, parameters_changed=True, before=previous, after=current)
+
+
 class Journal:
     def __init__(self, root, count, plan):
+        device = plan['runtime'].get('device', 'cpu')  # v1 CPU seals predate explicit device logging.
+        budget = dict(BUDGET, device=device)
         require(plan['schema'] == TRIAL and all(plan[k] == v for k, v in DISABLED.items())
-                and plan['budget'] == BUDGET and set(plan['fits']) == set(ARMS), 'unexpected experiment protocol')
+                and plan['evidence'] == digest(plan['source']) and plan['source']['budget'] == BUDGET
+                and device in ('cpu', 'cuda') and plan['budget'] == budget and set(plan['fits']) == set(ARMS)
+                and all(plan['fits'][arm]['settings'] == dict(budget, view='snapshot' if arm == 'snapshot' else 'history')
+                        for arm in ARMS), 'unexpected experiment protocol')
         self.root, self.plan, self.count = root, plan, count
         self.run = digest(plan)
         if count:
@@ -84,6 +119,7 @@ class Journal:
             store.write(root/PROTOCOL, plan)
         self.tip = self.run
         self.states = {}
+        self.progress = []
         self.steps = 0
         for i in range(1, min(count, 1+len(STEPS))):
             body = store.read(root/NAMES[i])
@@ -94,6 +130,7 @@ class Journal:
         _check_state(self.plan, arm, epoch, state)
         prior = self.states.get(arm)
         require(not prior or state['curve'][:prior['epoch']] == prior['curve'], 'checkpoint curve does not continue')
+        progress = _progress(arm, state, prior)
         body = dict(schema=TRIAL+'/step', run=self.run, previous=self.tip, arm=arm,
                     epoch=epoch, state=state, **DISABLED)
         if existing is None:
@@ -102,6 +139,7 @@ class Journal:
             require(existing == body, 'broken checkpoint chain')
             self.tip = digest(body)
         self.states[arm] = state
+        self.progress.append(progress)
         self.steps += 1
 
     def freeze(self, models):
@@ -133,20 +171,33 @@ class Journal:
         report = store.read(self.root/REPORT, seal)
         require(report['schema'] == TRIAL+'/report' and report['run'] == self.run and report['tip'] == self.tip
                 and report['evidence'] == self.plan['evidence'] and report['data'] == self.plan['data']
+                and report['budget'] == self.plan['budget'] and report['scores']['support'] == self.plan['support']
+                and report['scaled'] == 'train' and report['calibrated'] == 'calibration'
+                and report['scored'] == report['scores']['split'] == 'dev'
                 and all(report[k] == v for k, v in DISABLED.items()), 'report from a different experiment')
-        self.models(report['models_sha256'])
+        models = self.models(report['models_sha256'])
+        require(all(report['scores']['details'][a]['calibration'] == models[a]['calibration'] for a in ARMS),
+                'different calibration in report')
         return dict(status='EXPERIMENT_COMPLETE', run=self.run, evidence=report['evidence'], tip=self.tip,
                     seal=digest(report), models_sha256=report['models_sha256'], probability_scores=report['scores'],
-                    budget=report['budget'], support_checked=True, **DISABLED)
+                    budget=report['budget'], runtime=self.plan['runtime'], data=report['data'],
+                    progress=self.progress, support_checked=True, **DISABLED)
 
 
-def verify(out, seal):
+def verify(out, seal, *, device=None):
     """Verify the retained external report digest through to every model, moment and protocol."""
     require(fingerprint(seal), 'expected retained report SHA-256')
     with directory(out, reading=True) as (root, count):
         require(count == len(NAMES), 'incomplete experiment')
         report = store.read(root/REPORT, seal)
         plan = store.read(root/PROTOCOL, report['run'])
-        checked = Journal(root, count, plan).completed(seal)
+        journal = Journal(root, count, plan)
+        checked = journal.completed(seal)
+        restored = None
+        if device is not None:
+            from .experiment import restore_states
+            restored = restore_states(journal.states, device)
         return dict(status='VERIFIED', run=checked['run'], seal=seal, evidence=checked['evidence'],
+                    runtime=checked['runtime'], budget=checked['budget'], data=checked['data'],
+                    progress=checked['progress'], restored=restored,
                     models_sha256=checked['models_sha256'], checkpoints=len(STEPS), **DISABLED)

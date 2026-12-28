@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections import Counter
 from copy import deepcopy
 from importlib.util import find_spec
+import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -76,6 +78,24 @@ def sample():
                                    global_measurements=dict(c.report(), files_digest=digest(c.matches)),
                                    unresolved_share=0.)
     return report, tickets
+
+
+class StepEvidence(unittest.TestCase):
+    def test_gradient_must_be_new_since_previous_checkpoint(self):
+        from referee_trends.checkpoints import _progress
+
+        def state(n, moment):
+            return dict(initial=digest('init'), epoch=n, updates=n, model=dict(tensors=dict(w=[n])),
+                        optimizer=[dict(exp_avg_sq=[[moment]])])
+
+        first = state(4, .02)
+        carry = .02*.999**4
+        with self.assertRaisesRegex(ValueError, 'nonzero gradient'):
+            _progress('snapshot', state(8, carry), first)
+        with self.assertRaisesRegex(ValueError, 'invalid AdamW'):
+            _progress('snapshot', state(8, -.01), first)
+        after = state(8, carry+.25*(1-.999**4))
+        self.assertAlmostEqual(_progress('snapshot', after, first)['weighted_rms_grad_norm'], .5)
 
 
 @unittest.skipUnless(NUMERICAL, 'existing CPU torch and numpy required')
@@ -153,6 +173,105 @@ class PublicExperiment(unittest.TestCase):
         self.assertIn('support-coverage/dev', r['holds'])
         self.assertFalse(self.out.exists())
 
+    def test_cuda_unavailable_or_not_repeatable_never_falls_back(self):
+        import torch
+        from training.referee_value import learner
+
+        with patch.object(learner, 'fit', side_effect=AssertionError('unexpected optimization')):
+            for available, reason in [(False, 'CUDA requested but unavailable'), (True, 'CUBLAS_WORKSPACE_CONFIG')]:
+                with patch.object(torch.cuda, 'is_available', return_value=available), \
+                        patch.dict(os.environ, CUBLAS_WORKSPACE_CONFIG=''):
+                    code, r = invoke(*self.fit, '--device', 'cuda')
+                self.assertEqual((code, r['status'], r['real_fit']), (3, 'BLOCKED', False))
+                self.assertIn(reason, r['reason'])
+                self.assertFalse(self.out.exists())
+
+    def test_cuda_runtime_records_resources_and_restores_flags_on_error(self):
+        import torch
+        from referee_trends import experiment
+
+        gpu = SimpleNamespace(name='fixture', major=8, minor=0, total_memory=1024)
+        matmul = SimpleNamespace(allow_tf32=True)
+        cudnn = SimpleNamespace(version=lambda: 9000, allow_tf32=True, benchmark=True)
+        before = torch.get_num_threads(), torch.are_deterministic_algorithms_enabled()
+        with (patch.dict(os.environ, CUBLAS_WORKSPACE_CONFIG=':4096:8'),
+              patch.object(torch.cuda, 'is_available', return_value=True),
+              patch.object(torch.cuda, 'current_device', return_value=2),
+              patch.object(torch.cuda, 'get_device_properties', return_value=gpu),
+              patch.object(torch.backends.cuda, 'matmul', matmul),
+              patch.object(torch.backends, 'cudnn', cudnn),
+              self.assertRaisesRegex(RuntimeError, 'fixture interruption'),
+              experiment._runtime('cuda') as runtime):
+            self.assertEqual((runtime['gpu'], runtime['index'], runtime['memory_bytes']), ('fixture', 2, 1024))
+            self.assertEqual(runtime['capability'], [8, 0])
+            self.assertEqual(runtime['cublas'], ':4096:8')
+            self.assertTrue(torch.are_deterministic_algorithms_enabled())
+            self.assertFalse(matmul.allow_tf32 or cudnn.allow_tf32 or cudnn.benchmark)
+            raise RuntimeError('fixture interruption')
+        self.assertTrue(matmul.allow_tf32 and cudnn.allow_tf32 and cudnn.benchmark)
+        self.assertEqual((torch.get_num_threads(), torch.are_deterministic_algorithms_enabled()), before)
+
+    def test_device_binds_run_only_and_unresolved_is_never_an_example(self):
+        from referee_trends import checkpoints, experiment
+        from training.referee_value import learner
+
+        for split in trial.ROLES:
+            ticket = next(t for t in self.tickets if t.match['split'] == split)
+            stats = self.report['splits'][split]
+            old = ticket.value['labels'][0]['outcome']
+            stats['outcomes']['draw' if old == 'draw' else 'decided'] -= 1
+            stats['outcomes']['unresolved'] += 1
+            stats['unresolved_share'] = 1/32
+            for label in ticket.value['labels']:
+                self.enterContext(patch.dict(label, outcome='unresolved'))
+        ready = trial.prepare(self.report, self.tickets)
+        data, base, coverage, holds = experiment._supported(ready['source']['audit'], self.tickets,
+                                                            json.loads(trial.PLAN.read_bytes()))
+        self.assertFalse(holds)
+        for split, part in data.items():
+            self.assertEqual((coverage[split]['matches'], coverage[split]['included']['matches']), (32, 31))
+            self.assertTrue((part.target >= 0).all())
+            self.assertEqual(len(part), 124)
+        specs = {a: experiment.specification(base, a) for a in trial.ARMS}
+        with experiment._runtime('cpu') as runtime:
+            cpu = experiment._protocol(ready, data, specs, coverage, runtime)
+            cuda = experiment._protocol(ready, data, specs, coverage, dict(runtime, device='cuda'))
+        for field in ('source', 'evidence', 'data', 'binding', 'support', 'rows', 'initial'):
+            self.assertEqual(cpu[field], cuda[field])
+        self.assertEqual(len(set(cpu['data'].values())), 3)
+        for arm in trial.ARMS:
+            self.assertEqual(cpu['fits'][arm]['spec'], cuda['fits'][arm]['spec'])
+            self.assertEqual(cuda['fits'][arm]['settings'], dict(cpu['fits'][arm]['settings'], device='cuda'))
+        journal = checkpoints.Journal(self.out, 0, cuda)
+        with patch.object(learner, 'fit', side_effect=RuntimeError('stop before optimization')) as fit, \
+                self.assertRaisesRegex(RuntimeError, 'stop before optimization'):
+            experiment._train(journal, data['train'], specs, None)
+        self.assertEqual(fit.call_args.args[2].device, 'cuda')
+        for other in (cpu, dict(cuda, runtime=dict(cuda['runtime'], torch='different')),
+                      dict(cuda, data=dict(cuda['data'], dev=digest('different')))):
+            with self.assertRaisesRegex(ValueError, 'digest'):
+                checkpoints.Journal(self.out, 1, other)
+        with self.assertRaisesRegex(ValueError, 'protocol'):
+            checkpoints.Journal(self.out, 1, dict(cuda, fits=cpu['fits']))
+
+    def test_cuda_logits_must_match_same_weights_within_tolerance(self):
+        import numpy as np
+        from referee_trends import experiment
+        from training.referee_value import inputs, model
+
+        artifact = dict(spec={}, view='history')
+        ref = np.array([[0., 1., -1.]])
+        result = ref + [1.e-6, 2.e-5, -2.e-5]
+        with patch.object(inputs, 'encode'), patch.object(model, 'restore'), \
+                patch.object(model, 'logits', side_effect=[result, ref, ref+.01, ref]) as predict:
+            chosen, error = experiment._logits(artifact, object(), 'cuda')
+            self.assertIs(chosen, result)
+            self.assertAlmostEqual(error, 2.e-5)
+            self.assertEqual([c.kwargs['device'] for c in predict.call_args_list], ['cuda', 'cpu'])
+            self.assertIs(predict.call_args_list[0].args[1], predict.call_args_list[1].args[1])
+            with self.assertRaisesRegex(ValueError, 'outside tolerance'):
+                experiment._logits(artifact, object(), 'cuda')
+
     def test_full_cli_pause_resume_seals_and_holdout_roles(self):
         import torch
         from referee_trends import checkpoints
@@ -185,10 +304,22 @@ class PublicExperiment(unittest.TestCase):
         code, pause = invoke(*self.fit, '--limit-checkpoints', '1')
         self.assertEqual(code, 0, pause.get('reason'))
         self.assertEqual((pause['status'], pause['checkpoints']), ('PAUSED', 1))
+        self.assertEqual(pause['budget'], trial.BUDGET)
+        self.assertEqual(pause['runtime']['device'], 'cpu')
+        self.assertEqual(pause['runtime']['torch'], str(torch.__version__))
+        self.assertEqual(pause['runtime']['threads'], 1)
+        self.assertTrue(pause['research_only'])
         self.assertIsNone(pause['probability_scores'])
         self.assertFalse((self.out/checkpoints.MODELS).exists())
         first = self.out/checkpoints.NAMES[1]
         before = first.read_bytes()
+        state = store.read(first, pause['tip'])['state']
+        self.assertEqual(pause['progress'][0]['before'], state['initial'])
+        self.assertEqual(pause['progress'][0]['after'], digest(state['model']['tensors']))
+        with self.assertRaisesRegex(ValueError, 'nonzero gradient'):
+            checkpoints._progress('snapshot', dict(state, optimizer=[dict(exp_avg_sq=[[0.]])]), None)
+        with self.assertRaisesRegex(ValueError, 'unchanged'):
+            checkpoints._progress('snapshot', state, state)
         self.assertEqual(invoke(*self.fit)[0], 3)
         first.write_bytes(b'damaged checkpoint')
         self.assertEqual(invoke(*self.fit, '--resume')[0], 3)
@@ -197,7 +328,7 @@ class PublicExperiment(unittest.TestCase):
         code, wrong = invoke(*self.fit, '--resume', '--expect-tip', digest('another checkpoint'))
         self.assertEqual((code, wrong['status']), (3, 'BLOCKED'))
         self.assertIn('checkpoint digest', wrong['reason'])
-        code, r = invoke(*self.fit, '--resume', '--expect-tip', pause['tip'])
+        code, r = invoke(*self.fit, '--device', 'cpu', '--resume', '--expect-tip', pause['tip'])
         self.assertEqual(code, 0, r.get('reason'))
         self.assertEqual((r['status'], r['new_checkpoints']), ('EXPERIMENT_COMPLETE', 7))
         self.assertEqual(calls[1], ('train', 'snapshot', 4))
@@ -206,7 +337,15 @@ class PublicExperiment(unittest.TestCase):
         self.assertFalse(r['formal_admission'] or r['training_eligible'] or r['production'])
         self.assertIsNone(r['selection'])
         self.assertEqual(first.read_bytes(), before)
+        self.assertEqual((r['run'], r['data']), (pause['run'], pause['data']))
+        self.assertEqual(len(r['progress']), 8)
+        self.assertEqual(r['progress'][:1], pause['progress'])
+        for step in r['progress']:
+            self.assertGreater(step['weighted_rms_grad_norm'], 0.)
+            self.assertTrue(step['nonzero_gradient'] and step['parameters_changed'])
+            self.assertNotEqual(step['before'], step['after'])
         scores = r['probability_scores']
+        self.assertIsNone(scores['cpu_logit_tolerance'])
         self.assertEqual(set(scores['metrics']), {'prior', *trial.ARMS})
         self.assertEqual(scores['bootstrap']['unit'], 'opening-family')
         for split in trial.ROLES:
@@ -229,6 +368,19 @@ class PublicExperiment(unittest.TestCase):
         self.assertTrue(all(a['calibration']['after'] <= a['calibration']['before'] for a in models.values()))
         code, check = invoke('verify', str(self.out), '--seal', r['seal'])
         self.assertEqual((code, check['status']), (0, 'VERIFIED'))
+        self.assertIsNone(check['restored'])
+        self.assertEqual(check['progress'], r['progress'])
+        code, check = invoke('verify', str(self.out), '--seal', r['seal'], '--device', 'cpu')
+        self.assertEqual(code, 0, check.get('reason'))
+        self.assertEqual(check['data'], r['data'])
+        restored = check['restored']
+        self.assertEqual((restored['updates'], restored['runtime']['device']), (0, 'cpu'))
+        self.assertTrue(restored['weights_checked'] and restored['optimizer_checked'])
+        self.assertEqual(restored['arms'], list(trial.ARMS))
+        with patch.object(torch.cuda, 'is_available', return_value=False):
+            code, refused = invoke('verify', str(self.out), '--seal', r['seal'], '--device', 'cuda')
+            self.assertEqual(code, 3)
+            self.assertIn('CUDA requested but unavailable', refused['reason'])
         self.assertEqual(invoke('verify', str(self.out), '--seal', '0'*64)[0], 3)
         calls.clear()
         code, repeated = invoke(*self.fit, '--resume')
