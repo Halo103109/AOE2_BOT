@@ -99,11 +99,13 @@ python3 -B -m referee_trends prepare "$NEW" --train "$T" --dev "$D" --calibratio
 
 ### 2. 获准后在隔离目录拟合
 
-以下命令留给主控。需要 Linux 上现有的 CPU PyTorch 和 NumPy。`OUT` 必须是独立的新目录，父目录已存在，位于研究、缓存和代码树外，文件系统支持硬链接。使用一个 CPU 线程。拟合前再次核验材料，按固定的文件身份和内容摘要读取原始 G 帧。用原 V4 输入契约转换双席位数据，按帧中排第一的席位确定胜平负方向。
+以下命令留给主控。使用 Linux 上现有的 PyTorch 和 NumPy。`OUT` 必须是独立的新目录，父目录已存在，位于研究、缓存和代码树外，文件系统支持硬链接。拟合前再次核验材料，按固定的文件身份和内容摘要读取原始 G 帧。用原 V4 输入契约转换双席位数据，按帧中排第一的席位确定胜平负方向。
 
 ~~~sh
-python3 -B -m referee_trends fit "$NEW" --train "$T" --dev "$D" --calibration "$C" --cache "$CACHE" --evidence "$E" --out "$OUT"
+python3 -B -m referee_trends fit "$NEW" --train "$T" --dev "$D" --calibration "$C" --cache "$CACHE" --evidence "$E" --out "$OUT" --device cpu
 ~~~
+
+省略 `--device` 仍用 CPU。`prepare` 的 `source.budget` 保留原 CPU 参考预算，同版代码和同一批证据可用于两种设备。实际设备写入 `fit` 的 `budget`、四组设置和 `runtime`，绑定独立的 `run`。两次实验要用不同的输出目录。全程只用一个 PyTorch CPU 计算线程，G 在主控安排的并行任务中占一路，四个对照组顺序执行。
 
 每区必须有 8 个具备受支持自然终局的独立族、至少一局自然胜负，且没有无效结局。未决局留在覆盖报告中，只允许自然终局参与拟合、校准和评分。沿用原定未决上限和支持率下限。三个时间窗口都要有可用的人口、资产、残存军力变化率。类别、尺度、分层切点、先验只由 train 确定。开发和校准区只做覆盖核验，不参与训练或调参。
 
@@ -128,6 +130,26 @@ python3 -B -m referee_trends verify "$OUT" --seal "$SEAL"
 ~~~
 
 `protocol.json.gz` 固定来源、实际样本、模型规格、代码和 Python、NumPy、PyTorch 版本。各断点保留权重、AdamW 状态、训练曲线和上一摘要。`models.json.gz` 封印全部校准模型，`report.json.gz` 绑定模型和评分。文件以压缩 JSON 原子发布，不覆盖损坏或不同内容。完成后请在目录外留存输出的 `seal` 作为 `SEAL`。`verify` 从该外部摘要反查模型、断点及协议，不读取任何对局。封印复验确认保存内容的完整性，不能代替数据来源复核或独立重算评分。
+
+### 4. Dot 的 A100 验收
+
+在已授权的 GPU 进程里运行。先按第 1 节只读预检并独立保存 `E`，用新的 `GPU_OUT`。以下 Bash 命令分步执行。先保存第一次输出的 `tip` 为 `TIP`，再保存续跑输出的 `seal` 为 `SEAL`。
+
+~~~bash
+export CUBLAS_WORKSPACE_CONFIG=:4096:8
+args=("$NEW" --train "$T" --dev "$D" --calibration "$C" --cache "$CACHE" --evidence "$E" --out "$GPU_OUT" --device cuda)
+python3 -B -m referee_trends fit "${args[@]}" --limit-checkpoints 1
+python3 -B -m referee_trends fit "${args[@]}" --resume --expect-tip "$TIP"
+python3 -B -m referee_trends verify "$GPU_OUT" --seal "$SEAL" --device cuda
+python3 -B -m referee_trends verify "$GPU_OUT" --seal "$SEAL" --device cpu
+~~~
+
+1. 首次返回 `PAUSED`。核对 `runtime` 的 GPU 名称、逻辑序号、计算能力、总显存、CUDA、cuDNN、cuBLAS 工作区与 PyTorch 完整版本。使用确定性算法和 FP32，禁用 TF32 和 cuDNN 自动测速。CUDA 不可用、工作区设置不合规或确定性运算失败都会阻断。不会切换到 CPU 继续拟合。
+2. 续跑使用原设备和原运行协议。输入摘要、设备、版本、证据或断点不符会阻断。首次暂停后应新增 7 个断点。检查 `progress` 各组的更新数、`weighted_rms_grad_norm` 和相邻权重摘要。该范数按原 AdamW 的 β₂ = 0.999 从二阶矩总和扣除上段衰减余量，估计本段裁剪后梯度范数的指数加权均方根。增量须超过 FP32 舍入余量，且参数摘要须改变。完成后再用相同参数加 `--resume`（不带旧 `--expect-tip`），应保持封印不变且新增断点数为零。
+3. 校准、dev 原席和换席都在请求设备前向。CUDA 另用完全相同的冻结权重和编码在 CPU 复算，逐元素要求 `|CUDA − CPU| ≤ 1e-5 + 1e-4 × |CPU|`。在 `probability_scores.details` 逐组查看校准、原席、换席的最大绝对 logit 误差。CPU 单独运行时这些误差为空。分区、模型规格和输入摘要必须精确匹配，独立优化的两套权重无逐位相等要求。
+4. `verify --device` 在核对封印后按指定设备重建四组最终权重和 AdamW 状态，逐项回读检查，`restored.updates` 必须为零。可跨设备做此只读复验。省略设备仍能在没有 PyTorch 的环境核对封印。实际校准损失、留出 Brier、对数损失和 ECE 只取本次完成报告。预测不得回填真实胜负或用于正式准入。
+
+与席位维度候选可独立合并。保留候选的测量、派发、证据和输入契约，本功能只接入实验拟合、恢复和复验。若两边都改了命令行，保留候选的测量参数，仅合入这里的 `fit` 和 `verify` 选项及研究标记。合并后诊断代码摘要会变化，须用同一合并版本重新 `prepare` 核对既有缓存，禁止沿用旧版摘要续跑或重采已认证父局。
 
 ## 公开夹具回归
 

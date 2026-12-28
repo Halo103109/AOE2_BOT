@@ -26,7 +26,7 @@ def run(args):
         return compare()
     if args.mode == 'verify':
         from .checkpoints import verify
-        return verify(args.out, args.seal)
+        return verify(args.out, args.seal, device=args.device)
     accepted = {s: getattr(args, s) for s in ROLES if getattr(args, s) is not None}
     require(all(map(fingerprint, accepted.values())) and len(set(accepted.values())) == len(accepted),
             'distinct, independently accepted SHA-256 values required')
@@ -49,7 +49,7 @@ def main(argv=None):
     for name, description in [('audit', 'read accepted open-study-v2 prefixes on Linux'),
                               ('measure', 'review missing open parents, optionally measure them on Dot'),
                               ('prepare', 'check all three open prefixes and pre-existing V4 measurements'),
-                              ('fit', 'run the fixed CPU experiment on reviewed evidence only')]:
+                              ('fit', 'run the fixed research experiment on reviewed evidence only')]:
         p = stages.add_parser(name, help=description, allow_abbrev=False)
         p.add_argument('study', type=Path, help='registered open-reference-v2 study directory')
         for split, role in ROLES.items():
@@ -66,6 +66,8 @@ def main(argv=None):
         else:
             p.add_argument('--cache', type=Path, help='existing V4 measurement cache, read only')
         if name == 'fit':
+            p.add_argument('--device', choices=('cpu', 'cuda'), default='cpu',
+                           help='fit and evaluate on this device (default cpu, no fallback)')
             p.add_argument('--out', type=Path, required=True, help='new experiment directory outside inputs')
             p.add_argument('--evidence', metavar='SHA256', help='independently retained prepare digest, required to fit')
             p.add_argument('--resume', action='store_true', help='verify and continue this exact run')
@@ -74,6 +76,8 @@ def main(argv=None):
     p = stages.add_parser('verify', help='verify a sealed experiment without reading games', allow_abbrev=False)
     p.add_argument('out', type=Path)
     p.add_argument('--seal', required=True, metavar='SHA256', help='retained report digest from fit')
+    p.add_argument('--device', choices=('cpu', 'cuda'),
+                   help='also restore weights and AdamW state on this device, without fitting')
     args = parser.parse_args(argv)
     try:
         report = run(args)
@@ -82,6 +86,8 @@ def main(argv=None):
         report = dict(status='BLOCKED', reason=str(exc)[:300])
     result = dict(schema='aoe2.referee.trends.v1', mode=args.mode, formal_admission=False,
                   training_eligible=False, real_fit=False, parents_replayed=0)
+    if args.mode in ('prepare', 'fit', 'verify'):
+        result['research_only'] = True
     result.update(report)
     print(json.dumps(result, sort_keys=True, allow_nan=False))
     return 3 if result['status'] == 'BLOCKED' else 0
