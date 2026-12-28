@@ -38,7 +38,7 @@ def runtime(device):
     return str(torch.__version__)
 
 
-def _prepare(root, config, create):
+def _prepare(root, config, create, *, reuse=False, verify=False):
     marker = root/'pi-ppo.json.gz'
     if not marker.exists():
         require(create and all(p.name.startswith('.partial-') for p in root.iterdir()),
@@ -56,9 +56,20 @@ def _prepare(root, config, create):
     for names in linked.values():
         require(len(names) == 2 and any(TEMP.fullmatch(n) for n in names)
                 and any(n.endswith('.json.gz') for n in names), 'foreign archive link')
+    if reuse:
+        # Old evidence must still match every original setting. Publish the
+        # new audit separately, never replace the producer's sealed plan.
+        original = dict(config, adapter=plan.ADAPTER_214)
+        del original['verification']
+        archive.read(marker, digest(original))
+        config = dict(config, reuse_214=digest(original))
+        marker = root/'pi-ppo-217.json.gz'
+        if verify and not marker.exists():
+            return config  # read-only verification of an unmodified archive
     if create:
         archive.write(marker, config)
     archive.read(marker, digest(config))
+    return config
 
 
 def execute(args):
@@ -79,20 +90,22 @@ def execute(args):
         budget = Budget(root, Limits(workers=args.workers))
         budget.room(start=True)
         study, warm = plan.load(args.engine, args.profile, args.result)
-        _prepare(root, config, create)
+        config = _prepare(root, config, create, reuse=args.reuse_214, verify=args.action == 'verify')
         return Cycle(root, study, warm, config, budget).execute(args.action, args.rounds)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest='action', required=True)
-    for name in ('plan', 'sample', 'fit', 'audit', 'run'):
+    for name in ('plan', 'sample', 'fit', 'audit', 'run', 'verify'):
         cmd = commands.add_parser(name, allow_abbrev=False)
         cmd.add_argument('--device', choices=('cpu', 'cuda'), default='cuda')
         cmd.add_argument('--batch', type=int, default=128)
         cmd.add_argument('--workers', type=int, default=2, help='maximum CPU simulator processes (1..4)')
         cmd.add_argument('--rounds', type=int, default=1, help='cumulative attempt ceiling or single stage round')
         if name != 'plan':
+            cmd.add_argument('--reuse-214', action='store_true',
+                             help='recheck a copy of the pinned PR 214 archive with separate receipts')
             for field in ('engine', 'profile', 'result', 'out'):
                 cmd.add_argument('--'+field, type=Path, required=True)
     args = parser.parse_args(argv)

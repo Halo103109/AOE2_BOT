@@ -1,16 +1,60 @@
 """Bind the native PPO optimizer to a single sampled behavior and an audited predecessor."""
 from __future__ import annotations
 
-from math import isfinite
+from math import isclose, isfinite
+from statistics import fmean
 
-from training.loop import archive, stages
+from training.loop import archive, predict, stages
 from training.loop.protocol import digest, require
+
+from .plan import MIN_DELTA
 
 
 def parameters(model):
     """Exclude phase markers, the unused reference V and the intervention head."""
     return {name: digest({k: v for k, v in model['tensors'].items() if k.startswith(prefix)})
             for name, prefix in [('actor', 'actor.'), ('policy', 'actor.compare.'), ('critic', 'actor.baseline.')]}
+
+
+def _score(spec, rows, cfg, *, origin):
+    """Collect multi-choice distributions during the learner's streamed KL check."""
+    from training.loop import learner
+    model = learner.Structured.restore(spec).to(cfg.device).eval()
+    decisions = []
+
+    class Observer:
+        def outputs(self, batch, phase):
+            out = model.outputs(batch, phase)
+            require(out['logits'].device.type == out['critic'].device.type == cfg.device,
+                    'policy check on wrong device')
+            for r, p in zip(batch, out['logits'].softmax(-1).tolist(), strict=True):
+                mask = r['mask']
+                p = p[:len(mask)]  # variable-width menus are padded within a batch
+                predict.policy_choice(dict(pi=p), mask)
+                if sum(mask) > 1:
+                    decisions.append((r['id'], mask, p))
+            return out
+
+    kl = learner._ppo_check(Observer(), rows, cfg.device, cfg.batch, origin=origin)
+    return decisions, kl
+
+
+def policy_change(initial, result, rows, cfg):
+    """Also run on a cached fit. Neither a changed digest nor a critic gradient proves movement."""
+    before, origin_kl = _score(initial, rows, cfg, origin=True)
+    after, kl = _score(result['model'], rows, cfg, origin=False)
+    require(isclose(kl, result['curve'][-1]['decision_kl'], abs_tol=1.e-6, rel_tol=1.e-5)
+            and (kl > cfg.max_kl) == result['kl_stop'], 'checkpoint policy KL mismatch')
+    # Count changes between two same-device forwards. CPU rollout vs GPU
+    # rounding alone must never turn a stationary policy into an update.
+    deltas = []
+    for (key, mask, p), (other, menu, q) in zip(before, after, strict=True):
+        require(key == other and mask == menu, 'policy comparison changed decisions')
+        deltas.append(max(abs(a-b) for a, b, ok in zip(p, q, mask, strict=True) if ok))
+    require(deltas, 'no controllable action')
+    return dict(device=cfg.device, threshold=MIN_DELTA, positions=len(deltas),
+                changed=sum(d > MIN_DELTA for d in deltas), max_abs=max(deltas),
+                mean_abs=fmean(deltas), origin_kl=origin_kl, decision_kl=kl)
 
 
 def _validate(c, ds, cfg, counts, state, plan):

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,9 +10,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from pi_ppo import plan
+from pi_ppo import plan, update
 from pi_ppo.__main__ import Budget, Limits, runtime
-from pi_ppo.cycle import Cycle
+from pi_ppo.cycle import Cycle, _policy_holds
 from training.loop import archive, engines, games, league, predict, shards
 from training.loop.protocol import digest
 from training.loop.runner import Binding, Runner
@@ -107,22 +108,50 @@ class PublicSmoke(unittest.TestCase):
             self.assertEqual(self.ex.execute('run', 1)['status'], 'held')
             self.assertFalse((self.home/'fit/final.json.gz').exists())
 
+    def replay_first(self, root, actors, subject):
+        # Exact CPU replay from the sealed specification, on the producing runtime.
+        # This is stronger than comparing recomputed floating point predictions.
+        summary = next(s for s in archive.read(root/'results.json.gz') if s['job']['subject'] == subject)
+        run = archive.restore_at(root, self.study.pool(actors), summary)
+        self.assertTrue(run.session.done)
+        self.assertEqual(run.ending, summary['ending'])
+        self.assertEqual(digest(games._outcomes(run, summary['job']['seat'])), digest(summary['subject']))
+
     def test_real_update_and_recovery(self):
         torch = self.learn.torch
         sample = self.ex.execute('sample', 1)
+        self.replay_first(self.home, dict(behavior=self.warm), 'behavior')
         ds = shards.open_index(self.home/'datasets/ppo')
         self.assertEqual(sample['data'], shards.dataset_id(ds))
         self.assertEqual({a['target'] for a in ds['audits']}, {'win', 'loss'})
         self.assertEqual({a['ending'] for a in ds['audits']}, {'last_standing'})
         rows = list(ds['rows'])
-        self.assertTrue(any(sum(r['mask']) > 1 for r in rows))
+        free = [r for r in rows if sum(r['mask']) > 1]
+        self.assertTrue(free)
+        cfg = self.ex._settings('ppo', 1)
         actor = self.learn.Structured.restore(self.warm)
-        for device in {'cpu', DEVICE}:
+        for device in dict.fromkeys(('cpu', DEVICE)):
             kl = self.learn._ppo_check(actor.to(device), rows, device, 3, origin=True)
             self.assertLess(kl, 1e-5)
-        with self.assertRaisesRegex(ValueError, 'sampling probabilities'):
-            self.learn._ppo_check(actor, [dict(rows[0], probability=rows[0]['probability']/2)], device, 3,
-                                   origin=True)
+        row = free[0]
+        other = next(i for i, ok in enumerate(row['mask']) if ok and i != row['action'])
+        wrong = list(row['distribution'])
+        wrong[other] += .1  # keep the sampled probability unchanged
+        for changed in (dict(probability=row['probability']/2), dict(distribution=wrong),
+                        dict(value=row['value']+.1)):
+            with self.assertRaisesRegex(ValueError, 'sampling probabilities or critic'):
+                update._score(self.warm, [dict(row, **changed)], cfg, origin=True)
+
+        # The last compare bias adds one constant to every legal logit. Even
+        # with nonzero total gradient and a changed critic, this must hold.
+        shifted = deepcopy(self.warm)
+        shifted['tensors']['actor.compare.2.bias'][0] += .5
+        shifted['tensors']['actor.baseline.bias'][0] += .5
+        self.assertNotEqual(update.parameters(self.warm)['policy'], update.parameters(shifted)['policy'])
+        unchanged = dict(model=shifted, curve=[dict(grad_norm_max=1., decision_kl=0.)], kl_stop=False)
+        change = update.policy_change(self.warm, unchanged, rows, cfg)
+        self.assertEqual(change['changed'], 0)
+        self.assertIn('no-policy-update', _policy_holds(unchanged, change))
 
         write, step = archive.write, torch.optim.AdamW.step
         norms = []
@@ -147,27 +176,43 @@ class PublicSmoke(unittest.TestCase):
         self.assertEqual(len(norms), 2*((len(rows)+2)//3))
         self.assertGreater(max(norms), 0.)
         self.assertEqual(fit['updates'], len(norms))
+        change = fit['policy_change']
+        self.assertEqual((change['device'], change['positions']), (DEVICE, len(free)))
+        self.assertGreater(change['changed'], 0)
+        self.assertGreater(change['max_abs'], change['threshold'])
+        self.assertGreater(change['mean_abs'], 0.)
+        self.assertLess(change['origin_kl'], 1.e-5)
+        self.assertAlmostEqual(change['decision_kl'], fit['curve'][-1]['decision_kl'], delta=1.e-6)
+        self.assertNotIn('no-policy-update', fit['hold'])
         self.assertTrue(all(fit['before'][k] != fit['after'][k] for k in ('actor', 'policy', 'critic')))
         state = archive.read(self.home/'fit/final.json.gz', fit['checkpoint'])
         self.assertTrue(all(v['step'] == len(norms) for v in state['optimizer']))
         # Compare the interrupted update against uninterrupted CPU, always on the very same shards.
-        cpu = self.learn.fit(ds, replace(self.ex._settings('ppo', 1), device='cpu'), initial=self.warm)
+        cpu = self.learn.fit(ds, replace(cfg, device='cpu'), initial=self.warm)
         if DEVICE == 'cpu':
             self.assertEqual(digest(state), digest(cpu))
         else:
             self.assertEqual(state['updates'], cpu['updates'])
             outputs = [self.learn.Structured.restore(x['model']).outputs(rows, 'ppo') for x in (state, cpu)]
-            for name in ('critic', 'logits'):
+            for out in outputs:
+                out['pi'] = out['logits'].softmax(-1)
+            for name in ('critic', 'logits', 'pi'):
                 torch.testing.assert_close(outputs[0][name], outputs[1][name], atol=1e-4, rtol=1e-4)
         review = self.ex.execute('audit', 1)
+        self.replay_first(self.home/'dev', dict(behavior=self.warm, candidate=state['model']), 'candidate')
+        self.assertEqual(review['policy_change'], change)
         self.assertEqual(review['paired']['n'], 4)
         self.assertEqual(review['candidate'], fit['candidate'])
         self.assertIs(review['formal_admission'], False)
         with patch.object(archive, 'play', side_effect=AssertionError('duplicate game')), \
                 patch.object(self.learn, 'fit', side_effect=AssertionError('duplicate update')):
             self.assertEqual(self.ex.execute('audit', 1), review)
-            self.ex.execute('run', 1)
-        print(dict(software_only=True, device=DEVICE, grad_max=max(norms), **fit))
+            report = self.ex.execute('run', 1)
+            with patch.object(archive, 'write', side_effect=AssertionError('verify wrote to archive')):
+                self.assertEqual(self.ex.execute('verify', 1), report)
+        print(dict(software_only=True, device=DEVICE, grad_max=max(norms), exact_cpu_replays=2,
+                   cuda_device=torch.cuda.get_device_name() if DEVICE == 'cuda' else None,
+                   cpu_comparison='exact-checkpoint' if DEVICE == 'cpu' else 'numeric-atol-rtol-1e-4', **fit))
 
 
 if __name__ == '__main__':

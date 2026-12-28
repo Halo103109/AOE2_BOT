@@ -11,6 +11,10 @@ from training.referee_data import schema
 
 SALT = 'ab-research-ppo-211-v1'
 FIRST = 3211000
+MODEL_TOL = 1.e-5  # FP32 atol and rtol, as in learner._ppo_check(origin=True)
+MIN_DELTA = 1.e-6  # same-device maximum absolute probability change per decision
+# pool._tree(pi_ppo) at d65c409a7b330eead2c4bb816fc74f3cdf72b29f
+ADAPTER_214 = '8562c2e2b51eb862b6a7650914f76c0c9ad933d495668cfe644a95713fc44f82'
 FLAGS = dict(formal_admission=False, champion_registration=False, research_only=True)
 
 
@@ -29,6 +33,9 @@ def protocol(device, batch, workers):
                 study=contract.STUDY, reference=contract.REFERENCE, warm=contract.MODELS['warm'],
                 adaptation=contract.SEAL, file=contract.FILE, acceptance=contract.ACCEPTANCE,
                 critic='actor.baseline/zero', reward=rewards.REWARD, settings=config['settings'],
+                verification=dict(tape='ordered-frame-digest', model='visible-input-rescore',
+                                  atol=MODEL_TOL, rtol=MODEL_TOL, sealed_replay=False,
+                                  min_delta=MIN_DELTA, warm_v=False),
                 learner=cfg, workers=workers, threads=1, salt=SALT, first=FIRST,
                 cases=config['cases'], opponents=config['known'], limits=config['gate'],
                 exclusions=contract.ALLOCATIONS)

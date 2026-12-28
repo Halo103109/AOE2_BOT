@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from math import isfinite
 import multiprocessing
 import os
 from random import Random
@@ -10,6 +11,9 @@ import time
 from training.loop import actions, archive, data, games, identity, league, predict, proof
 from training.loop.protocol import digest, require
 from training.open_parallel import guard
+from training.referee_data import seats
+
+from .plan import MODEL_TOL
 
 
 def execution(document, summary):
@@ -51,6 +55,42 @@ def execution(document, summary):
 
 def _folder(root, pool, job, options):
     return root/'games'/digest(dict(pool=pool.identity, job=job, options=options))
+
+
+def _decisions(doc, summary, controller, pool):
+    """Check the original ordered tape exactly. Model re-evaluation is a separate numeric check."""
+    job = summary['job']
+    rows = seats.parent(doc, summary, job)
+    boundaries = (r for r in doc['execution'] if r['suggested'] is not None)
+    model = pool.models[controller['sha256']]
+    require(model.sha256 == controller['sha256'], 'wrong policy binding')
+    counters = Counter()
+
+    def close(actual, stored):
+        return (type(stored) in (int, float) and isfinite(stored) and isfinite(actual)
+                and abs(actual-stored) <= MODEL_TOL + MODEL_TOL*abs(stored))
+
+    for d, order in zip(rows, boundaries, strict=True):
+        seat = d['seat']
+        require(seat in (job['seat'], job['against']) and d['counter'] == counters[seat]
+                and d['id'] == order['decision'] == digest([summary['match'], seat, d['tick'], d['counter']])
+                and all(d[k] == order[k] for k in ('seat', 'tick', 'action', 'suggested', 'mask')),
+                'decision differs from ordered execution')
+        counters[seat] += 1
+        if seat != job['seat']:
+            continue
+        data._features(d)
+        saved, mask = d['outputs'], d['mask']
+        actual = model.infer(d['x'], mask, state=d['state'])
+        choice = predict.policy_choice(actual, mask)
+        recorded = predict.policy_choice(saved, mask)
+        require(d['behavior'] == model.sha256 and close(actual['critic'], saved['critic'])
+                and all(close(a, b) for a, b in zip(actual['pi'], saved['pi'], strict=True)),
+                'policy distribution or critic differs from bound model')
+        if not controller.get('sample'):
+            require(d['probability'] == 1 and d['action'] == recorded == choice,
+                    'wrong greedy evaluation actor')
+    require(counters[job['against']] == summary['opponent']['decisions'], 'missing opponent decisions')
 
 
 def _trajectory(recording, doc, summary, controller, options):
@@ -103,17 +143,12 @@ def _check(root, pool, job, options, *, publish=False):
             and body['engine'] == pool.engine and body['family'] == job['family']
             and body['salt'] == job['salt'] and body['period'] == options['period']
             and all(not f['forced'] for f in body['tape']), 'wrong simulator trajectory')
+    _decisions(doc, summary, controller, pool)
     counts = execution(doc, summary)
     recording = archive.read(folder/'recording.json.gz', summary['recording'])
     require(set(recording) == set(options['tasks']), 'unexpected learning task')
     if recording:
         _trajectory(recording, doc, summary, controller, options)
-    else:
-        for d in doc['decisions']:
-            if d['seat'] == seat:
-                require(d['behavior'] == controller['sha256'] and d['probability'] == 1
-                        and d['action'] == predict.policy_choice(d['outputs'], d['mask']),
-                        'wrong greedy evaluation actor')
     starts = [[d['seat'], d['state'], d['mask'], d['x']] for d in doc['decisions'] if d['tick'] == 0]
     require([s[0] for s in starts] == [1, 2], 'missing initial observations')
     receipt = dict(summary=digest(summary), snapshot=doc['snapshot']['sha256'],
