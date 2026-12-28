@@ -13,14 +13,15 @@ if sys.platform == 'linux':
     from tests.test_referee_trends import cache_result, invoke
     from tests.test_referee_trends_ready import short_tape
     from training.loop import archive
-    from training.loop.protocol import digest
+    from training.loop.protocol import digest, sealed
     from training.referee_data import batches, replay
 
-    class BoundArchives(toy.ToyArchives):
+    class ApprovedArchives(toy.ToyArchives):
         families = 8
+        builder = staticmethod(short_tape)
 
         def setUp(self):
-            self.enterContext(patch.object(toy, 'toy_game', short_tape))
+            self.enterContext(patch.object(toy, 'toy_game', self.builder))
             super().setUp()
             self.enterContext(redirect_stderr(io.StringIO()))
             self.enterContext(patch.object(replay, 'extract', side_effect=AssertionError('no simulator allowed')))
@@ -34,9 +35,42 @@ if sys.platform == 'linux':
                     self.first = prefix
             self.run_one = [*self.args, '--benchmark', '--engine', str(self.root/'no-engine')]
 
+    class InconsistentArchives(ApprovedArchives):
+        @staticmethod
+        def builder(frozen, job):
+            s, e, stored = short_tape(frozen, job)
+            if frozen.version == 'v4' and job['opponent'] == 'range-pressure':
+                # Seal an internally inconsistent trace. All normal prefix proofs, tape
+                # hashes and summary counts agree, but an active seat owes one more row.
+                e['decisions'] = [r for r in e['decisions'] if (r['tick'], r['seat']) != (1200, job['against'])]
+                s['opponent']['decisions'] -= 1
+                body = e['snapshot']['body']
+                body['tape'][-1]['decisions'] = digest(e['decisions'][-1:])
+                e['snapshot'] = sealed(body)
+                for task in ('value', 'clone'):
+                    if task in stored:
+                        stored[task][0][1]['receipt'] = e['snapshot']['sha256']
+                s.update(evidence=digest(e), recording=digest(stored))
+            return s, e, stored
+
+        def test_signed_missing_active_seat_never_dispatches(self):
+            with patch.object(dispatch.Host, 'start', side_effect=AssertionError('no dispatch')):
+                code, held = invoke(*self.run_one)
+            self.assertEqual((code, held['status'], held['parents_replayed'], held['attempts']),
+                             (3, 'BLOCKED', 0, []), held)
+            self.assertRegex(held['reason'], r'invalid-seat-evidence/train/\d+: missing or unexpected decision seat')
+            self.assertIsNone(held['evidence'])
+
+    class BoundArchives(ApprovedArchives):
         def test_native_input_seals_descriptor_lock_and_real_gated_process(self):
             code, plan = invoke(*self.args)
             self.assertEqual((code, plan.get('missing')), (3, 96), plan)
+            for split, coverage in plan['observation_coverage'].items():
+                self.assertEqual(plan['missing_positions'][split], list(range(1, 33)))
+                self.assertEqual((coverage['paired_decisions'], coverage['single_seat_decisions'],
+                                  coverage['seat_rows']), (112, 16, 240))
+                self.assertEqual(len(coverage['asymmetric_parents']), 16)
+                self.assertFalse(coverage['global_frames'])
             self.assertFalse(self.cache.root.exists())
             record, summary, doc, _ = self.first.game(self.first.jobs[0])
             self.assertEqual(plan['first_missing']['snapshot'], record['snapshot'])
@@ -74,6 +108,7 @@ if sys.platform == 'linux':
                 archive.write(path, dict(identity=key, result=cache_result(game, record, self.first.frozen)))
                 code, reused = invoke(*self.run_one)
                 self.assertEqual((code, reused['missing'], reused['attempts']), (3, 95, []))
+                self.assertEqual(reused['observation_coverage'], plan['observation_coverage'])
                 path.write_bytes(b'broken')
                 self.assertEqual(invoke(*self.run_one)[0], 3)
                 self.assertEqual(path.read_bytes(), b'broken')

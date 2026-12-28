@@ -20,10 +20,10 @@ def invoke(*args):
     return result, json.loads(out.getvalue())
 
 
-def seat(at, side, pop, counter):
+def seat(at, side, pop, counter, *, enemies=1):
     current = dict.fromkeys(observation.FIELDS, 0.)
-    current.update(minutes=at/7200, pop=pop/200, age=.75, observed=1., army=side/60, food=.3)
-    ctx = dict(seconds=at/2, hz=2, population=pop, age=3)
+    current.update(minutes=at/7200, pop=pop/200, age=.75, observed=1., army=side/60, food=.3, enemies=enemies/8)
+    ctx = dict(seconds=at/2, hz=2, population=pop, age=3, active=1+enemies, hostiles=enemies)
     tables = {}
     for key, values in [('history', current), ('context', ctx)]:
         t = rep.TABLES[key]
@@ -32,17 +32,32 @@ def seat(at, side, pop, counter):
                 state=dict(tables=tables, map=[[0.]*(rep.GRID**2) for _ in rep.CHANNELS]))
 
 
-def observations(times=range(0, 601, 60)):
-    rows, steps = [], []
+def observations(times=range(0, 601, 60), *, inactive_from=None, inactive_side=2, opponent='base'):
+    """Small public Runner traces. An inactive seat has no execution or decision from then on."""
+    rows, steps, ledger = [], [], []
+    match = digest('example')
+    players = {'1': dict(kind='fixed'), '2': dict(kind=opponent)}
     for i, t in enumerate(times):
-        for side in (2, 1):
-            pop = (60 if side == 1 else 160) if t < 300 else 100
-            rows.append(seat(2*t, side, pop, i))
-        steps.append(dict(ticks=2*(times[i+1]-t) if i+1 < len(times) else 2))
+        step = []
+        live = {1, 2}
+        if inactive_from is not None and t >= inactive_from:
+            live.remove(inactive_side)
+        for side in sorted(live, reverse=True):
+            key = None
+            if players[str(side)]['kind'] not in ('hold', 'external'):
+                key = digest([match, side, 2*t, i])
+                pop = (60 if side == 1 else 160) if t < 300 else 100
+                step.append(dict(seat(2*t, side, pop, i, enemies=len(live)-1), id=key))
+            ledger.append(dict(tick=2*t, seat=side, decision=key))
+        rows.extend(step)
+        steps.append(dict(ticks=2*(times[i+1]-t) if i+1 < len(times) else 2, forced={}, decisions=digest(step)))
     job = dict(family='opening-1', seat=1, against=2, actors=['rule', 'pressure'],
                case=dict(game=dict(limit_s=1800, cap=200, ages=[3, 3], stock=[0]*4)))
-    summary = dict(seconds=times[-1]+1, status='win', winners=[1], ending='conquest')
-    return job, summary, dict(decisions=rows, snapshot=dict(body=dict(tape=steps)))
+    summary = dict(seconds=times[-1]+1, status='win', winners=[1], ending='conquest', match=match,
+                   subject=dict(decisions=sum(r['seat'] == 1 for r in rows)),
+                   opponent=dict(decisions=sum(r['seat'] == 2 for r in rows)))
+    body = dict(tape=steps, players=players, execution=digest([ledger, []]))
+    return job, summary, dict(decisions=rows, execution=ledger, jobs=[], snapshot=dict(body=body))
 
 
 def cache_result(game, record, frozen):
@@ -71,7 +86,10 @@ def cache_result(game, record, frozen):
     fixed, _ = measured.schedule(game)
     for tick, pair in game.observations.items():
         data = {}
-        for side, src in pair.items():
+        # A separate two-player synthetic world. An eliminated player still has a global
+        # state. Never put that state back into the decision trace.
+        for side in (1, 2):
+            src = pair.get(side, dict(pop=0, age=3, food=175))
             values = {'population.used': src['pop'], 'age.current': src['age'], 'stock.food': src['food'],
                       'clock.elapsed': tick/2, 'clock.remaining': context['rules']['limit_s']-tick/2,
                       'population.cap': settings['cap'], 'asset.price': 1000+side*tick,
@@ -79,7 +97,7 @@ def cache_result(game, record, frozen):
             data[side] = [values.get(k, 0) for k in schema.NAMES]
         if tick in fixed:
             rows = []
-            for i in pair:
+            for i in data:
                 vals, known = sampling.features(data[i], data[3-i], history, i, 3-i, tick, 2)
                 planes = list(grid)
                 for name in ('military.count', 'military.surviving_value'):
@@ -130,6 +148,87 @@ class Projection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'time limit'):
             paired.parent(job, summary, evidence, hz=2, period=15)
 
+    def test_last_active_seat_is_not_an_invented_pair(self):
+        for gone in (1, 2):
+            job, summary, evidence = observations([0, 60, 120], inactive_from=120, inactive_side=gone)
+            summary['winners'] = [3-gone]
+            game = paired.parent(job, summary, evidence, hz=2, period=15)
+            self.assertEqual(set(game.observations[240]), {3-gone})
+            report = paired.coverage([game])
+            self.assertEqual((report['decision_ticks'], report['paired_decisions'], report['single_seat_decisions'],
+                              report['seat_rows']), (3, 2, 1, 5))
+            self.assertEqual(report['rows_by_seat'], {gone: 2, 3-gone: 3})
+            self.assertEqual(report['single_by_seat'], {gone: 0, 3-gone: 1})
+            self.assertEqual(report['asymmetric_parents'],
+                             [dict(position=1, seat=3-gone, first_tick=240, last_tick=240, paired=2, single=1)])
+            w = report['windows_s'][60]
+            self.assertEqual((w['paired_history'], w['single_history'], w['per_minute']['pop']['pairs']), (1, 1, 1))
+
+    def test_only_an_explicit_non_menu_controller_can_be_passive_at_opening(self):
+        # These are Runner contracts, not a change to registered open-study controller identities.
+        for kind in ('hold', 'external'):
+            j, s, e = observations([0, 60], opponent=kind)
+            report = paired.coverage([paired.parent(j, s, e, hz=2, period=15)])
+            self.assertEqual((report['seat_rows'], report['paired_decisions'], report['single_seat_decisions']),
+                             (2, 0, 2))
+            self.assertEqual(report['windows_s'][60]['per_minute']['pop']['pairs'], 0)
+            e['snapshot']['body']['players']['2']['kind'] = 'base'
+            with self.assertRaisesRegex(ValueError, 'decision references'):
+                paired.parent(j, s, e, hz=2, period=15)
+
+    def test_live_base_missing_despite_matching_totals_is_not_inactive(self):
+        j, s, e = observations([0, 60, 120])
+        e['decisions'].pop(-2)
+        s['opponent']['decisions'] -= 1
+        with self.assertRaisesRegex(ValueError, 'missing or unexpected decision seat'):
+            paired.parent(j, s, e, hz=2, period=15)
+        # Removing its corresponding execution row as well contradicts the remaining sensor.
+        e['execution'].pop(-2)
+        with self.assertRaisesRegex(ValueError, 'active opponents'):
+            paired.parent(j, s, e, hz=2, period=15)
+        j, s, e = observations([0, 60], inactive_from=60)
+        context = e['decisions'][-1]['state']['tables']['context'][0][0]
+        context[rep.TABLES['context'].columns.index('active')] = round(2/6, 6)
+        with self.assertRaisesRegex(ValueError, 'inconsistent seat context: active'):
+            paired.parent(j, s, e, hz=2, period=15)
+        j, s, e = observations([0, 60], inactive_from=0)
+        with self.assertRaisesRegex(ValueError, 'opening execution'):
+            paired.parent(j, s, e, hz=2, period=15)
+
+    def test_ledger_holes_duplicates_reactivation_and_wrong_ids_fail_closed(self):
+        for change in (lambda e: e['execution'].pop(2), lambda e: e['execution'].pop(3),
+                       lambda e: e['execution'][2].update(tick=119), lambda e: e['execution'][0].update(seat=1),
+                       lambda e: e['execution'][1].update(decision=digest('wrong')),
+                       lambda e: e['execution'].clear(), lambda e: e['decisions'][-1].update(tick=239),
+                       lambda e: e['decisions'].append(e['decisions'][-1]),
+                       lambda e: e['snapshot']['body']['tape'][0].update(forced={'1': 0})):
+            j, s, e = observations([0, 60, 120])
+            change(e)
+            with self.assertRaises(ValueError):
+                paired.parent(j, s, e, hz=2, period=15)
+        j, s, e = observations([0, 60, 120])
+        rows = e['decisions']
+        rows[1], rows[2] = rows[2], rows[1]
+        with self.assertRaisesRegex(ValueError, 'counter drift'):
+            paired.parent(j, s, e, hz=2, period=15)
+        j, s, e = observations([0, 60, 120], inactive_from=120)
+        s['opponent']['decisions'] += 1
+        with self.assertRaisesRegex(ValueError, 'opponent summary'):
+            paired.parent(j, s, e, hz=2, period=15)
+
+    def test_between_beats_can_retain_a_lease_without_creating_a_decision(self):
+        j, s, e = observations([0, 15], inactive_from=15)
+        tape = e['snapshot']['body']['tape']
+        tape[0]['ticks'] = 6
+        tape.insert(1, dict(ticks=24, forced={}, decisions=digest([])))
+        e['execution'][2:2] = [dict(row, tick=6) for row in e['execution'][:2]]
+        game = paired.parent(j, s, e, hz=2, period=15)
+        self.assertEqual(game.starts, (0, 6, 30))
+        self.assertEqual(list(game.observations), [0, 30])
+        del e['execution'][2:4]
+        with self.assertRaisesRegex(ValueError, 'execution step'):
+            paired.parent(j, s, e, hz=2, period=15)
+
     def test_bad_seat_clock_and_past(self):
         for change in (lambda d: d.pop(), lambda d: d[0].update(seat=1), lambda d: d[1].update(hz=3),
                        lambda d: d[-1].update(tick=1202), lambda d: d[0].update(counter=1),
@@ -156,6 +255,30 @@ class Measured(unittest.TestCase):
         c = measured.Coverage()
         c.add(self.game, self.record, data, self.frozen)
         return c.report()
+
+    def test_one_observer_still_requires_two_global_players_and_both_labels(self):
+        self.game = paired.parent(*observations([0, 60, 120], inactive_from=120), hz=2, period=15)
+        result = cache_result(self.game, self.record, self.frozen)
+        self.assertEqual(self.read(result)['scheduled_seat_rows'], 6)
+        for change in (lambda r: r['frames'][-1]['players'].pop(), lambda r: r['labels'].pop(),
+                       lambda r: r['frames'][-1]['players'][0]['values'].__setitem__(
+                           measured.COLUMNS['population.used'], 11),
+                       lambda r: r['frames'][-1]['players'][1]['mask'].__setitem__(
+                           measured.COLUMNS['per_s_60.population.used'], 0)):
+            copy = deepcopy(result)
+            change(copy)
+            with self.assertRaises(ValueError):
+                self.read(copy)
+
+    def test_single_observer_at_unsaved_anchor_checks_only_its_own_history(self):
+        self.game = paired.parent(*observations([0, 15, 60, 75, 135], inactive_from=75), hz=2, period=15)
+        result = cache_result(self.game, self.record, self.frozen)
+        w = self.read(result)['windows_s'][60]
+        self.assertEqual((w['anchor_not_saved'], w['population_checked_from_seats'],
+                          w['population_checked_from_one_seat']), (1, 0, 1))
+        result['frames'][-1]['players'][0]['values'][measured.COLUMNS['per_s_60.population.used']] += 1
+        with self.assertRaisesRegex(ValueError, 'past seat'):
+            self.read(result)
 
     def test_cached_masks_and_exact_history(self):
         r = self.read(self.result)

@@ -92,7 +92,7 @@ def _sparse_window(rows, window, previous, seconds):
             if name not in VARIABLE:
                 require(row['mask'][j], 'missing mandatory rate: '+name)
             require(row['mask'][j] <= row['mask'][COLUMNS[name]], 'rate without current value')
-            if previous and name in SEAT_FIELDS:
+            if previous and side in previous and name in SEAT_FIELDS:
                 prior = previous[side][SEAT_FIELDS[name]]
                 if prior is not None:
                     expected = round((row['values'][COLUMNS[name]]-prior)/seconds, 6)
@@ -136,7 +136,8 @@ def _validate(frame, game, history, count):
             previous = game.observations.get(old[0])
             _sparse_window(rows, w, previous, (tick-old[0])/hz)
             if previous and count is not None:
-                count[w]['population_checked_from_seats'] += 1
+                field = 'population_checked_from_seats' if len(previous) == 2 else 'population_checked_from_one_seat'
+                count[w][field] += 1
         else:
             state = 'recomputed'
         if count is not None:
@@ -151,8 +152,8 @@ def _validate(frame, game, history, count):
                 'cache elapsed or remaining time')
         require(own[s][COLUMNS['population.cap']] == game.job['case']['game']['cap'], 'cache population cap')
         _grid(row)
-        if tick in game.observations:
-            obs = game.observations[tick][s]
+        obs = game.observations.get(tick, {}).get(s)
+        if obs is not None:
             for name, field in SEAT_FIELDS.items():
                 if obs[field] is not None:
                     require(own[s][COLUMNS[name]] == obs[field], 'cache disagrees with seat: '+name)
@@ -173,7 +174,7 @@ class Coverage:
         self.missing, self.matches, self.fixed, self.events = [], [], 0, 0
         self.mask, self.grids = Counter(), Counter()
         self.windows = {w: Counter(before_window=0, missing_history=0, recomputed=0, anchor_not_saved=0,
-                                   population_checked_from_seats=0)
+                                   population_checked_from_seats=0, population_checked_from_one_seat=0)
                         for w in schema.WINDOWS_S}
 
     def add(self, game, record, result, frozen):

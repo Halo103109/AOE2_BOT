@@ -16,6 +16,16 @@ if sys.platform == 'linux':
 
     original = toy.toy_game
 
+    def execution_receipt(summary, evidence):
+        """Every active seat submits a row at each of these toy decision boundaries."""
+        body = evidence['snapshot']['body']
+        rows = evidence['decisions']
+        evidence['execution'] = [dict(tick=r['tick'], seat=r['seat'], decision=r['id']) for r in rows]
+        body['execution'] = digest([evidence['execution'], evidence['jobs']])
+        evidence['snapshot'] = sealed(body)
+        for role, key in (('subject', 'seat'), ('opponent', 'against')):
+            summary[role]['decisions'] = sum(r['seat'] == summary['job'][key] for r in rows)
+
     def two_seats(frozen, job):
         summary, evidence, stored = original(frozen, job)
         summary.update(status='win', winners=[1], ending='conquest',
@@ -30,7 +40,7 @@ if sys.platform == 'linux':
             row['state']['tables'].update(reading['state']['tables'])
         body = evidence['snapshot']['body']
         body['tape'][0]['decisions'] = digest(evidence['decisions'])
-        evidence['snapshot'] = sealed(body)
+        execution_receipt(summary, evidence)
         for task in ('clone', 'value'):
             if task in stored:
                 (rows, audit), = stored[task]
@@ -85,6 +95,9 @@ if sys.platform == 'linux':
                 self.assertEqual(split['opponents'], {'pressure': 16, 'range-pressure': 16})
                 self.assertIsNone(split['global_measurements']['files_digest'])
                 self.assertEqual(split['paired']['paired_decisions'], 32)
+                self.assertEqual(split['paired']['single_seat_decisions'], 0)
+                self.assertEqual(split['paired']['seat_rows'], 64)
+                self.assertEqual(split['paired']['asymmetric_parents'], [])
                 self.assertEqual(split['paired']['windows_s']['300']['before_window'], 32)
                 self.assertEqual(split['global_measurements']['missing_positions'], list(range(1, 33)))
             self.assertFalse(any({'test', 'calibration', 'qualify', 'league', 'sealed'} & set(p.parts)

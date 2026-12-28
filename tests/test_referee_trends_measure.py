@@ -111,8 +111,10 @@ class PublicCoordinator(unittest.TestCase):
             doc = self.pinned[path]
             self.assertEqual(digest(doc), expected)
             return doc
-        job, summary, evidence = observations([0, 300, 540, 600])
-        game = paired.parent(job, summary, evidence, hz=2, period=15)
+        samples = []
+        for inactive in (None, 600):
+            job, summary, evidence = observations([0, 300, 540, 600], inactive_from=inactive)
+            samples.append((paired.parent(job, summary, evidence, hz=2, period=15), evidence))
         for s in ROLES:
             self.parts[s] = NS(split=s, frozen=frozen, home=self.study, records=[], parents=[],
                                inputs=NS(check=lambda: None, archive=read))
@@ -120,9 +122,9 @@ class PublicCoordinator(unittest.TestCase):
             part = self.parts[s]
             for i in range(4):
                 match = digest([family, i])
-                parent = replace(game, job=dict(job, family=family))
-                body = dict(session=digest([match, 'session']), branch=match,
-                            tape=[dict(ticks=r['ticks'], forced={}) for r in evidence['snapshot']['body']['tape']])
+                game, evidence = samples[i % 2]
+                parent = replace(game, job=dict(game.job, family=family))
+                body = dict(evidence['snapshot']['body'], session=digest([match, 'session']), branch=match)
                 doc = dict(snapshot=sealed(body))
                 key = doc['snapshot']['sha256']
                 record = dict(artifact=digest([match, 'archive']), split=s, match=match, snapshot=key,
@@ -177,7 +179,7 @@ class PublicCoordinator(unittest.TestCase):
             facts = dict(self.template, measured_parents=32-len(missing), missing_positions=missing,
                          files_digest=digest([s, missing]))
             doc['splits'][s] = dict(parents=32, families=8, natural_families=8, outcomes=dict(decided=32, invalid=0),
-                                    unresolved_share=0., global_measurements=facts)
+                                    unresolved_share=0., global_measurements=facts, paired=paired.coverage(part.parents))
         return measure.Review(args.cache, accepted, doc, self.parts, tickets)
 
     def isolated(self, engine, job, **kw):
@@ -219,6 +221,11 @@ class PublicCoordinator(unittest.TestCase):
         self.assertEqual((code, plan['status'], plan['validated'], plan['missing']), (3, 'BLOCKED', 93, 3))
         self.assertFalse(self.cache.root.exists())
         self.assertEqual(plan['missing_positions'], dict(train=[2], dev=[7], calibration=[32]))
+        for coverage in plan['observation_coverage'].values():
+            self.assertEqual((coverage['paired_decisions'], coverage['single_seat_decisions'],
+                              coverage['seat_rows']), (112, 16, 240))
+            self.assertEqual(coverage['rows_by_seat'], {'1': 128, '2': 112})
+            self.assertEqual(coverage['asymmetric_parents'][0]['position'], 2)
         args = [*self.args, '--benchmark', *self.engine]
         code, one = invoke(*args)
         self.assertEqual((code, one.get('missing'), one['parents_replayed']), (3, 2, 1), one)
@@ -227,6 +234,7 @@ class PublicCoordinator(unittest.TestCase):
         self.assertEqual(invoke(*args)[1]['parents_replayed'], 0)
         code, done = invoke(*self.args, '--fill', '--workers', '4', *self.engine)
         self.assertEqual((code, done['status'], done['missing']), (0, 'EVIDENCE_READY', 0), done)
+        self.assertEqual(done['observation_coverage'], plan['observation_coverage'])
         self.assertEqual((len(self.requests), len(set(self.called))), (3, 3))
         self.assertEqual(self.called, [self.parts[s].records[i-1]['snapshot'] for s, i in
                                        [('train', 2), ('dev', 7), ('calibration', 32)]])

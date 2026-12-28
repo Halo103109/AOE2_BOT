@@ -26,8 +26,12 @@ class _Part(Prefix):
 
     def game(self, job):
         record, summary, evidence, stored = super().game(job)
-        self.parents.append(paired.parent(job, summary, evidence, hz=self.frozen.clocks()[job['case']['name']],
-                                          period=self.settings['period']))
+        try:
+            game = paired.parent(job, summary, evidence, hz=self.frozen.clocks()[job['case']['name']],
+                                 period=self.settings['period'])
+        except (ValueError, TypeError, KeyError, IndexError) as exc:
+            raise ValueError(f'invalid-seat-evidence/{self.split}/{len(self.parents)+1}: {exc}') from exc
+        self.parents.append(game)
         return record, summary, evidence, stored
 
 

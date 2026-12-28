@@ -126,7 +126,11 @@ class Review:
             part.inputs.check()
 
     def summary(self):
+        keys = ('source', 'global_frames', 'decision_ticks', 'paired_decisions', 'single_seat_decisions',
+                'rows_by_seat', 'single_by_seat', 'seat_rows', 'asymmetric_parents')
+        coverage = {s: {k: part['paired'][k] for k in keys} for s, part in self.report['splits'].items()}
         return dict(scope=self.binding, request_sha256=self.pending, parents=len(self.all),
+                    observation_coverage=coverage,
                     validated=len(self.hits), missing=len(self.missing), missing_positions=self.positions,
                     remaining_steps=sum(len(p.game.starts) for p in self.missing.values()),
                     remaining_game_seconds=sum(p.game.end/p.game.hz for p in self.missing.values()),

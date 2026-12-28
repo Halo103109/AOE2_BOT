@@ -12,9 +12,9 @@ if sys.platform == 'linux':
     from referee_trends import FAMILIES, checkpoints, paired, trial
     from tests import test_continuity as toy
     from tests.test_referee_trends import cache_result, invoke, seat
-    from tests.test_referee_trends_prefix import two_seats
+    from tests.test_referee_trends_prefix import execution_receipt, two_seats
     from training.loop import archive, data
-    from training.loop.protocol import digest, sealed
+    from training.loop.protocol import digest
     from training.referee_data import batches, replay
 
     def short_tape(frozen, job):
@@ -28,10 +28,14 @@ if sys.platform == 'linux':
         templates = list(evidence['decisions'])
         for counter, (tick, duration) in enumerate(((600, 480), (1080, 120), (1200, 2)), 1):
             rows = []
+            # In half the public tapes the opponent is inactive for the very last beat.
+            last_alone = tick == 1200 and job['opponent'] == 'pressure'
             for old in templates:
                 side = old['seat']
+                if last_alone and side == job['against']:
+                    continue
                 r = deepcopy(old)
-                reading = seat(tick, side, 8+side*counter+job['seed']%5, counter)
+                reading = seat(tick, side, 8+side*counter+job['seed']%5, counter, enemies=0 if last_alone else 1)
                 r.update(counter=counter, tick=tick, id=digest([s['match'], side, tick, counter]),
                          x=reading['x'], action=0, expert=0, suggested=0, mask=[True]+[False]*(len(r['mask'])-1))
                 r['state']['choices'] = [0]
@@ -40,7 +44,7 @@ if sys.platform == 'linux':
                 rows.append(r)
             evidence['decisions'].extend(rows)
             body['tape'].append(dict(ticks=duration, forced={}, frame=digest([job, tick]), decisions=digest(rows)))
-        evidence['snapshot'] = sealed(body)
+        execution_receipt(s, evidence)
         for p in evidence['probes']:
             if p['requested'] <= 600:
                 at = next(t for t in (600, 1080, 1200) if t >= 2*p['requested'])
@@ -114,9 +118,14 @@ if sys.platform == 'linux':
             self.assertFalse(r['training_eligible'] or r['formal_admission'] or r['real_fit'])
             self.assertEqual(len(r['evidence']), 64)
             for split in r['source']['audit']['splits'].values():
+                projection = split['paired']
+                self.assertEqual((projection['paired_decisions'], projection['single_seat_decisions'],
+                                  projection['seat_rows']), (112, 16, 240))
+                self.assertEqual(projection['windows_s']['600']['single_history'], 16)
                 facts = split['global_measurements']
                 self.assertEqual((facts['measured_parents'], facts['scheduled_frames']), (32, 128))
                 self.assertEqual(facts['windows_s']['600']['recomputed'], 32)
+                self.assertEqual(facts['scheduled_seat_rows'], 256)
             tickets = observed.call_args.args[2]
             self.assertEqual(len(tickets), 96)
             for i in (0, 32, 64):
