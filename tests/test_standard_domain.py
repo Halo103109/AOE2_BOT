@@ -1,6 +1,8 @@
 """Handwritten traces and public rules. No simulator sessions, optimizer, game assets or real weights."""
 from contextlib import contextmanager
 from copy import deepcopy
+import errno
+import gzip
 from hashlib import sha256
 from importlib.util import find_spec
 import json
@@ -14,7 +16,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from four_net import collect, curriculum, evidence, opponents, plan, runtime, standard, standard_domain, terminal
-from four_net import standard_evidence as facts
+from four_net import publication, standard_evidence as facts
 from four_net.rechecks import GameBudget
 from pi_match import contract
 from pi_ppo import parents
@@ -446,6 +448,129 @@ class ProofAndRecovery(unittest.TestCase):
             archive.write(folder/'evidence.json.gz', doc)
             archive.write(folder/'recording.json.gz', inputs)
             archive.write(folder/'summary.json.gz', s)
+
+    def interrupt(self, root, part, *, invalid=False, disk=False):
+        """Die in the worker AFTER a real immutable write, before the next one or pipe reply."""
+        job = self.jobs[0]
+        _, doc, _, actors, opts = parent(job, self.host)
+        folder = parents._folder(root, actors, job, opts)
+        path = (folder/'quarantine' if invalid else folder)/(part+'.json.gz')
+        write, pid = archive.write, os.getpid()
+
+        def stop(file, value):
+            key = write(file, value)
+            if file == path and os.getpid() != pid:
+                if disk:
+                    raise OSError(errno.ENOSPC, 'fixture disk full')
+                os._exit(71)
+            return key
+
+        bad = (job, lambda s, *_: s.update(evidence=digest('invalid'))) if invalid else None
+        usage = GameBudget(1, 0, manifest=digest(self.p))
+        with self.workers(bad=bad) as budget, patch.object(archive, 'write', stop), \
+                self.assertRaises(collect.Failed if invalid else guard.Paused) as caught:
+            collect.collect(root, actors, [job], opts, budget, (None,)*3, create=True, allowance=usage)
+        self.assertEqual(usage.used, dict(new=1, replay=0))
+        if not invalid:
+            self.assertEqual(caught.exception.why, 'low-disk' if disk else 'interrupted-game-publication')
+        self.assertTrue(path.exists())
+        self.assertFalse((folder/'summary.json.gz').exists() or (folder/'failure.json.gz').exists())
+        self.assertFalse((root/'results.json.gz').exists() or (folder/'receipt.json.gz').exists())
+        return folder, actors, opts, doc['decisions'][0]['outputs']['pi']
+
+    def test_interrupted_publication_needs_bound_replay_and_preserves_originals(self):
+        job = self.jobs[0]
+        for part in ('publication', 'evidence', 'recording'):
+            with self.subTest(part=part), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder, actors, opts, view = self.interrupt(root, part, disk=part == 'recording')
+                saved = {p: (p.stat().st_ino, p.read_bytes()) for p in folder.iterdir()}
+                intent = archive.read(folder/publication.INTENT)
+                self.assertEqual((intent['job'], intent['seed'], intent['profile']), (digest(job), job['seed'], ORDER))
+                self.assertEqual(intent['controllers'], [PI, self.host['binding']])
+                new = int(part == 'publication')
+                replay = 1-new
+                with patch.object(collect, 'dispatch', side_effect=AssertionError), \
+                        patch.object(archive, 'write', side_effect=AssertionError):
+                    slate = collect.inventory(root, actors, [job], opts, Mock(), create=True)
+                    self.assertFalse(slate.cached or slate.pending)
+                    self.assertEqual(slate.recoveries[folder.name]['receipt'], digest(intent))
+                    with self.assertRaisesRegex(ValueError, 'missing scheduled'):
+                        collect.collect(root, actors, [job], opts, Mock(), None, create=False, max_replay_games=1)
+                    with self.assertRaisesRegex(ValueError, 'foreign interrupted'):
+                        collect.collect(root, actors, [job], opts, Mock(), None, create=True,
+                                        allowance=GameBudget(1, 1, manifest=digest('other')))
+                    for usage in (GameBudget(0, 0, manifest=digest(self.p)),
+                                  GameBudget(replay, new, manifest=digest(self.p))):
+                        with self.assertRaisesRegex(guard.Paused, ('new' if new else 'replay')+'-game-budget'):
+                            collect.collect(root, actors, [job], opts, Mock(), None, create=True, allowance=usage)
+                        self.assertEqual(usage.used, dict(new=0, replay=0))
+                        self.assertEqual(usage.required, replay)
+                usage = GameBudget(new, replay, manifest=digest(self.p))
+                with self.workers() as budget, patch.object(evidence.visible, 'forward', return_value=(view, None, None)):
+                    rows, receipts = collect.collect(root, actors, [job], opts, budget, (None,)*3,
+                                                     create=True, allowance=usage)
+                self.assertEqual(usage.used, dict(new=new, replay=replay))
+                self.assertEqual(usage.proofs, {})
+                self.assertEqual(rows[0]['job'], job)
+                self.assertEqual(receipts[0]['summary'], intent['hashes']['summary'])
+                self.assertEqual(archive.read(root/'results.json.gz'), rows)
+                for path, original in saved.items():
+                    self.assertEqual((path.stat().st_ino, path.read_bytes()), original)
+
+    def test_partial_quarantine_is_a_failure_never_a_recovery(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder, actors, opts, _ = self.interrupt(root, 'evidence', invalid=True)
+            fail = archive.read(folder/publication.ISOLATED)
+            doc = archive.read(folder/'quarantine/evidence.json.gz', fail['quarantine']['evidence'])
+            self.assertEqual(fail['phase'], 'validation')
+            with patch.object(collect, 'dispatch', side_effect=AssertionError), \
+                    patch.object(archive, 'write', side_effect=AssertionError), self.assertRaises(collect.Failed) as exc:
+                collect.collect(root, actors, self.jobs[:1], opts, Mock(), None, create=True,
+                                max_new_games=3, max_replay_games=3)
+            failure, = exc.exception.details['failures']
+            self.assertEqual(failure['phase'], 'interrupted-quarantine')
+            self.assertEqual(failure['quarantine'], {'evidence': digest(doc)})
+            self.assertEqual(exc.exception.details['counts']['failure'], 1)
+
+    def test_conflicting_or_unbound_prefix_never_dispatches(self):
+        job = self.jobs[0]
+        for fault in ('intent', 'evidence', 'recording', 'receipt', 'order'):
+            with self.subTest(fault=fault), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder, actors, opts, _ = self.interrupt(root, 'recording')
+                if fault == 'order':
+                    opts = dict(opts, book=dict(reversed(list(opts['book'].items()))))
+                elif fault == 'intent':
+                    path = folder/publication.INTENT
+                    other = dict(archive.read(path), seed=self.jobs[1]['seed'])
+                    path.write_bytes(gzip.compress(json.dumps(sealed(other)).encode()))
+                elif fault == 'receipt':
+                    archive.write(folder/'receipt.json.gz', {})
+                else:
+                    (folder/(fault+'.json.gz')).write_bytes(b'corrupt')
+                with patch.object(collect, 'dispatch', side_effect=AssertionError), \
+                        patch.object(archive, 'write', side_effect=AssertionError), \
+                        self.assertRaisesRegex(ValueError, 'quarantined game publication'):
+                    collect.collect(root, actors, [job], opts, Mock(), None, create=True,
+                                    allowance=GameBudget(1, 1, manifest=digest(self.p)))
+
+    def test_divergent_recovery_quarantines_without_filling_the_gap(self):
+        job = self.jobs[0]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder, actors, opts, _ = self.interrupt(root, 'evidence')
+            original = (folder/'evidence.json.gz').read_bytes()
+            usage = GameBudget(1, 1, manifest=digest(self.p))
+            with self.workers(bad=(job, lambda s, *_: s.update(economy={}))) as budget, self.assertRaises(collect.Failed):
+                collect.collect(root, actors, [job], opts, budget, None, create=True, allowance=usage)
+            self.assertEqual(usage.used, dict(new=0, replay=1))
+            self.assertEqual((folder/'evidence.json.gz').read_bytes(), original)
+            self.assertFalse((folder/'recording.json.gz').exists() or (folder/'summary.json.gz').exists())
+            with patch.object(collect, 'dispatch', side_effect=AssertionError), self.assertRaises(collect.Failed):
+                collect.collect(root, actors, [job], opts, Mock(), None, create=True,
+                                max_new_games=1, max_replay_games=1)
 
     def test_worker_quarantines_before_publication_and_stops_original_batch(self):
         _, _, _, actors, opts = parent(self.jobs[0], self.host)

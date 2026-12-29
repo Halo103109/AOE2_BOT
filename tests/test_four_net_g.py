@@ -222,9 +222,11 @@ class IndependentStudy(unittest.TestCase):
         from pi_match import contract
         with TemporaryDirectory() as tmp, patch.object(collect, 'dispatch', side_effect=RuntimeError('stop')) as call:
             home, p = Path(tmp), self.p
-            sim, game, profile, weights = [home/n for n in ('engine', 'game', 'profile', 'weights')]
-            for path in (sim, game, profile, weights):
+            engine, game, profile, weights = [home/n for n in ('engine', 'game', 'profile', 'weights')]
+            for path in (engine, game, profile, weights):
                 path.mkdir()
+            sim = engine/'sim'
+            sim.mkdir()
             study = NS(id=contract.STUDY, reference=p['reference'], **json.loads(PROFILE))
             actor = evidence.Policy(NS(sha256=self.config['candidate'], phases={'clone'}, net=NS(training=False)))
             actors = object.__new__(pool.Pool)
@@ -237,23 +239,25 @@ class IndependentStudy(unittest.TestCase):
                 g_data.collect_open(self.config, digest(p), out, actors, study, input_roots=(profile, weights))
 
             with patch.dict(sys.modules, {'sim.session': NS()}), patch.object(ga.engines, 'package', return_value=sim):
-                for path in (sim, game, profile, weights):
-                    for dest in (path, path/'missing'/'nested'):
-                        with patch.object(os, 'mkdir', side_effect=AssertionError), self.assertRaises(ValueError):
-                            run(dest)
-                    self.assertFalse(any(path.iterdir()))
+                for dest in (home, engine, engine/'g-output', sim, sim/'missing'/'nested',
+                             game, game/'out', profile, profile/'out', weights, weights/'out'):
+                    with self.subTest(dest=dest), patch.object(os, 'mkdir', side_effect=AssertionError), \
+                            patch.object(archive, 'write', side_effect=AssertionError), self.assertRaises(ValueError):
+                        run(dest)
+                self.assertEqual(list(engine.iterdir()), [sim])
+                self.assertFalse(any(any(path.iterdir()) for path in (sim, game, profile, weights)))
+                call.assert_not_called()
+                out = home/'out'
+                with self.assertRaisesRegex(RuntimeError, 'stop'):
+                    run(out)
+                twin = out/'.partial-abcdefgh'
+                os.link(out/ga.SCHEDULE, twin)
+                with self.assertRaisesRegex(RuntimeError, 'stop'):
+                    run(out)
             bad = home/'foreign'
             archive.write(bad/ga.SCHEDULE, dict(registration=digest('other')))
             with patch.object(os, 'mkdir', side_effect=AssertionError), self.assertRaisesRegex(ValueError, 'digest'):
                 run(bad)
-            call.assert_not_called()
-            out = home/'out'
-            with self.assertRaisesRegex(RuntimeError, 'stop'):
-                run(out)
-            twin = out/'.partial-abcdefgh'
-            os.link(out/ga.SCHEDULE, twin)
-            with self.assertRaisesRegex(RuntimeError, 'stop'):
-                run(out)
             self.assertEqual(call.call_count, 2)
             (out/'.partial-bad').touch()
             with self.assertRaises(ValueError):

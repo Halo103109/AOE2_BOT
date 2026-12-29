@@ -26,7 +26,7 @@ def destination(path, marker, *inputs, create=False):
     # Reach the actual imported checkout, even if the caller omitted it from
     # the declared paths. Offline readers need no SIM installation.
     if 'sim.session' in sys.modules:
-        inputs = (*inputs, engines.package())
+        inputs = (*inputs, engines.package().parent)
     return output(Path(path), *(Path(p) for p in inputs), create=create, resume=marker)
 
 

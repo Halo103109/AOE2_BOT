@@ -2,7 +2,7 @@
 
 [配置](../four_net/standard.json) · [宿主与登记](../four_net/standard.py) · [研究协议](../four_net/standard_domain.py) · [双方证据](../four_net/standard_evidence.py) · [公开回归](../tests/test_standard_domain.py)
 
-#248 接续 PR #245 的 `87fa4cc447c1074c6f4138453e1cc31be2a13858`。仅开放 **official 阶段的一次 π 与标量价值联合更新**。底座是 SIM 中的 Governor，策略只选本席可见的合法生产菜单。对手是 SIM 宿主执行的官方 Build 188329 PER/XS。成绩应标为模拟脚本对抗，DE 原版实机另验。缺原件、独立宿主证明或新域校准均为 BLOCKED。没有替身、自动训练、实机启动、晋级或挂载操作。
+#252 合入 PR #250 与 #251。仅开放 **official 阶段的一次 π 与标量价值联合更新**。底座是 SIM 中的 Governor，策略只选本席可见的合法生产菜单。对手是 SIM 宿主执行的官方 Build 188329 PER/XS。成绩应标为模拟脚本对抗，DE 原版实机另验。缺原件、独立宿主证明或新域校准均为 BLOCKED。没有替身、自动训练、实机启动、晋级或挂载操作。
 
 ## 公开检查
 
@@ -40,6 +40,8 @@ python3 -B -m four_net standard-bind "${common[@]}"
 ```
 
 设备、批大小和进程数取另定预算，示例为 CPU。允许范围沿用既有 PPO，CUDA 仍需独立数值验收。完整单头配置的 standard-check 与 standard-bind 相同。成功为 BOUND，独立留存 `body.manifest_sha256` 为 `$PIN`。清单绑定干净 BOT 提交、代码、Torch、运行参数、脚本、权重、分区与验收摘要。
+
+**先固定最终组合提交，再做首次绑定与采集。** π 和 [G](rl-standard-land-g.md) 使用同一个干净 BOT 提交、SIM 检出、原序规则与开局书、研究清单及绑定参数。不要先在单独的 PR 上采集再跨提交复用。正式采集前若提交变化，须重新绑定和独验。G 的登记、测量和准入不影响 π 与标量 critic 的研究入口。
 
 ## 宿主与校准契约
 
@@ -85,7 +87,17 @@ python3 -B -m four_net standard-verify "${run[@]}" --max-replay-games 8 \
 
 清单位于 `$OUT/pi-ppo.json.gz`，训练与开发批次分别位于 `$OUT/round` 和其下的 `dev`。各批使用自己的 `schedule.json.gz` 和 `games/<artifact>`。worker 先核对原作业和两席身份，逐拍核实扫描确认、发令、实扣、退款、交付、生产、双方库存，再核对终因和末帧、合法菜单、原录制与 PPO 目标。全部通过后才发布原证据、录制和最后的 `summary.json.gz`。有完整记录但经济无效的合法局仍按原规则计入分母并 hold。
 
-校验失败时，原始三份文件保存在局目录的 `quarantine/`，`failure.json.gz` 绑定作业、池、失败阶段、错误类型和各文件的实际摘要。尚未产生完整文件的开局错误只记录失败。收到失败即停止派发，盘点在途结果。原批重启同样只读盘点，保留胜、负、自然平、未决、失败及待跑数，不补局、不出 results 或新分片、不拟合。冲突、残缺或损坏的档案交由独立复核，禁止换种子或覆盖。
+通过校验后，worker 先写独立的 `publication.json.gz`，绑定原 manifest、artifact、作业摘要、seed、引擎、池、双席身份、原序 profile 和三件摘要。只有最后的 summary 发布后才可计入完成局。原有单文件发布仍遵循只创建、不替换。恢复时先核对整批赛程，逐个验封已有文件，按下表决定是否可以继续。缺少必要回执的散件、错序、冲突或损坏的文件在原位隔离，阻断派发，留给独立复核。
+
+| 中断位置 | 再次调用同一 sample 或 audit 所需额度 |
+| --- | --- |
+| 仅有发布回执，无原始 tape | 每局 1 新局，使用原作业和 seed，三件摘要必须完全相同 |
+| 已有 evidence，可另有 recording，尚无 summary | 每局 1 重放，按原 tape 逐拍核对，核验三件后补齐缺件 |
+| 已有完整三件 | 按下节复验证明规则处理，不能只凭发布回执免重放 |
+
+启动回报的 `interrupted_at_start` 按 artifact 列出中断回执摘要、已存文件、manifest 和额度类型。上述额度与其他已发布局需要的重放额度合计预检。只读阶段、零额度和错类额度均不能补件。恢复发布本身不签发独立复验证明。实际消耗还须计入中断前已经启动的子进程。
+
+校验失败时，先落 `quarantine/receipt.json.gz`，再隔离原始三件，最后写 `failure.json.gz`。两份回执绑定作业、池、失败阶段、错误类型和实际摘要。隔离中断仍计失败，标记 `interrupted-quarantine` 并列出已验的隔离文件。尚未产生完整文件的开局错误只记录失败。收到失败即停止派发，盘点在途结果。原批重启同样只读盘点，保留胜、负、自然平、未决、失败及待跑数，不补局、不出 results 或新分片、不拟合。
 
 新增额度用完仍有缺局时返回 `BLOCKED/new-game-budget-reached`，退出 3。保留原目录和回报，获准后重发同阶段。fit 在 `fit/epoch-*`、`saved-*` 和 `final.json.gz` 核对原生参数、AdamW 状态、样本链和 epoch 后恢复。held 退出 4，禁止据此续训或改本轮奖励。
 
@@ -103,4 +115,4 @@ python3 -B -m four_net standard-verify "${run[@]}" --max-replay-games 8 \
 
 供并行 G 工单对接的接口沿用 `collect.collect(..., heads=(value, q, referee))`。本轮三个位置都传 None。后续标准域专用绑定器须先复核真实归档及同域校准并独立验收，不能直接复用城堡的 `curriculum.domain`。独立 test 才可采集 `global_frames`，通过 `terminal.check_frames(doc, summary)` 后由父进程调用 `referee.score(doc, summary)`。返回值需绑定 model、report、calibration、match、split、seat、frames、terminal、target、rows、support、losses、status 和 reward=false。拒答保留空概率并阻断，未决不计自然误差。该契约不授予任何头权限。
 
-与 PR #246 后续公开契约对接时，按原清单、对局、开局族、方向、控制器与真实席位保留双席记录。每个状态都应能回溯到原始 tick、频率、双方原始状态和采样原因，保留残局、最后一次有效观测、独立终局证据及趋势窗口的有效性掩码。缺帧或缺历史须显式标缺，禁止用重编号、插值或终局标签补作历史。当前标准 train/dev 没有独立 test 全局帧，逐局复验证明不能代替 G 的输入、校准或晋级依据。
+独立的[标准 G 读者](rl-standard-land-g.md)按原清单、对局、开局族、方向、控制器与真实席位保留双席记录。每个状态都应能回溯到原始 tick、频率、双方原始状态和采样原因。缺帧或缺历史须显式标缺，禁止用重编号、插值或终局标签补作历史。标准 train/dev 原件没有全局帧，逐局复验证明不能代替 G 的输入、校准或晋级依据。

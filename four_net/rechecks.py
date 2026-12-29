@@ -21,6 +21,7 @@ class GameBudget:
         self.imported = {}
         self.expected = {}
         self.stages = {}
+        self.recoveries = {}
         if report is not None or pin is not None:
             require(fingerprint(pin) and fingerprint(manifest), 'independent replay report and pin required')
             prior = unseal(report, pin)
@@ -49,25 +50,35 @@ class GameBudget:
         for slate in slates:
             binding = self.binding(slate)
             # Even an empty dev prefix has a frozen candidate, settings and schedule.
-            self.stages[digest(binding)] = set(slate.cached)
+            self.stages[digest(binding)] = set(slate.cached), digest(slate.recoveries)
+            self.recoveries.update(slate.recoveries)
             for key, row in slate.cached.items():
                 self.expected[key] = self.proof(binding, row)
+        require(all(r['manifest'] == self.manifest for r in self.recoveries.values()),
+                'foreign interrupted game manifest')
         require(all(k in self.expected and self.expected[k] == v for k, v in self.imported.items()),
                 'foreign or stale replay proof')
         self.proofs = dict(self.imported)
         self.reused = len(self.imported)
-        self.required = len(self.expected)-len(self.proofs)
+        # A proof is only eligible for a committed summary. Reserve a new
+        # start if publication stopped before even the tape was saved.
+        new = sum(s.new_starts for s in slates)
+        self.required = len(self.expected)-len(self.proofs)+len(self.recoveries)-new
         self.check_replays(self.required)
+        if new > self.remaining('new'):
+            raise guard.Paused('new-game-budget-reached')
 
     def stage(self, slate):
         if not self.stages:
             self.preflight(slate)
         binding = self.binding(slate)
-        require(self.stages.get(digest(binding)) == slate.cached.keys()
+        require(self.stages.get(digest(binding)) == (slate.cached.keys(), digest(slate.recoveries))
                 and all(self.expected[k] == self.proof(binding, row) for k, row in slate.cached.items()),
                 'changed games after replay preflight')
         hits = slate.cached.keys() & self.proofs.keys()
-        self.check_replays(len(slate.cached)-len(hits))
+        self.check_replays(len(slate.cached)-len(hits)+len(slate.recoveries)-slate.new_starts)
+        if slate.new_starts > self.remaining('new'):
+            raise guard.Paused('new-game-budget-reached')
         return hits
 
     def verified(self, key, summary):
@@ -98,4 +109,5 @@ class GameBudget:
     def report(self):
         games = {k: dict(limit=v, used=self.used[k], remaining=self.remaining(k)) for k, v in self.limits.items()}
         games['replay'].update(required=self.required, reused=self.reused)
-        return dict(game_budget=games, replay_version=VERSION, replay_proofs=self.proofs)
+        return dict(game_budget=games, replay_version=VERSION, replay_proofs=self.proofs,
+                    interrupted_at_start=self.recoveries)

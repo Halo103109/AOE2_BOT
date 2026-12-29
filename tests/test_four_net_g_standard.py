@@ -1,12 +1,15 @@
-"""Public hand-written PR245 parent -> passive G measurement -> consumer. No simulator."""
+"""Handwritten standard producer and passive G measurements. No simulator or official assets."""
 from copy import deepcopy
+import json
+import multiprocessing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import patch
 
-from four_net import collect, evidence, g_data, g_standard as land, opponents, plan, standard, standard_domain, terminal
+from four_net import collect, evidence, g_data, g_standard as land, opponents, plan, runtime
+from four_net import standard, standard_domain, terminal
 from pi_ppo import parents
 from tests import test_standard_domain as public
 from tests.test_four_net_g import frames
@@ -14,12 +17,11 @@ from training.loop import archive, data, identity, pool
 from training.loop.protocol import digest, sealed
 from training.referee_data import replay, schema
 
-BOT = dict(dirty=False, adapter=digest('public-code'), commit='b'*40)
-
 
 def fixture():
     cfg, receipt, cal = public.registration()
-    warm = dict(reference=cfg['reference'], phases=['clone'], temperature=1., weights='untrained')
+    warm = dict(reference=cfg['reference'], phases=['clone'], temperature=1., weights='untrained',
+                vocab=dict(actor=['toy']))
     candidate = dict(reference=cfg['reference'], phases=['clone', 'ppo'], temperature=1., weights='fixture')
     cfg['heads'] = cal['heads'] = dict(pi=digest(warm))
     cfg['calibration'] = digest(cal)
@@ -28,8 +30,10 @@ def fixture():
     host = opponents.approved(receipt['identity'], Path('unused'), sealed(receipt), digest(receipt))
     hosts = dict(official=host)
     checks = standard.calibration(base, hosts, sealed(cal))
-    spec = standard_domain.protocol(base, dict(official=binding), **public.SETTINGS)
-    spec.update(preflight=checks, warm=digest(warm))
+    with patch.object(standard_domain, 'initialize', return_value=warm), \
+            patch.object(runtime.producer, 'runtime', return_value='public-fixture-only'):
+        ex = standard_domain.bind(base, hosts, public.PUBLIC, dict(pi=None), checks, **public.SETTINGS)
+    spec = ex.p
     authority = {k: spec['settings'][k] for k in ('scope', 'reserve', 'tactics', 'siege')}
 
     def actors(**models):
@@ -37,8 +41,8 @@ def fixture():
         for name, weights in models.items():
             key = digest(weights)
             entries[name] = pool.entry('learned', 'checkpoint', sha256=key, **authority)
-            def export(reference, *, phases, temperature, payload=weights['weights']):
-                return dict(reference=reference, phases=sorted(phases), temperature=temperature, weights=payload)
+            def export(reference, *, phases, temperature, payload=weights):
+                return dict(payload, reference=reference, phases=sorted(phases), temperature=temperature)
             policy = evidence.Policy(NS(net=NS(training=False, export=export), sha256=key, phases=set(weights['phases'])))
             policy.infer = lambda *args, **kwargs: dict(pi=[float(k == 6) for k in range(40)], critic=.25)
             policies[key] = policy
@@ -47,8 +51,7 @@ def fixture():
         return NS(identity=key, engine=spec['engine'], entries=entries, models=policies,
                   hosts={binding: host}, trusted={digest(receipt)})
 
-    study = NS(id=spec['study'], reference=spec['reference'], engine=spec['engine'], **public.PUBLIC)
-    ex = NS(p=spec, study=study, warm=warm, hosts=hosts, actors=actors, heads=(None,)*3, history=None)
+    ex.actors = actors
     config = dict(land=cfg, manifest=digest(spec), binding=binding, candidate=digest(candidate),
                   parents={digest(j): digest(['placeholder', j]) for jobs in spec['jobs'].values() for j in jobs},
                   families=dict(calibration=2, test=2), fit=dict(epochs=1, batch=128, seed=17))
@@ -110,7 +113,11 @@ def tapped(original, job, count):
 class StandardG(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with patch.object(plan, 'bot', return_value=BOT):
+        # Exercise the exact combined Git identity on clean acceptance runs.
+        cls.bot = plan.bot()
+        if cls.bot['dirty']:
+            cls.bot = dict(dirty=False, adapter=digest('public-code'), commit='b'*40)
+        with patch.object(plan, 'bot', return_value=cls.bot):
             cfg, ex, candidate = fixture()
             base = land.register(cfg)
             temp = land.Adapter(base, digest(base), ex, candidate, ())
@@ -130,6 +137,8 @@ class StandardG(unittest.TestCase):
         self.assertEqual(p['cases'], [public.CONFIG['case']])
         self.assertEqual(p['profile'], public.ORDER)
         self.assertEqual([p['study'], p['reference']], [self.ex.study.id, self.ex.study.reference])
+        self.assertEqual(self.ex.p['heads']['critic'], 'actor.baseline')
+        self.assertEqual([self.ex.p['heads'][k] for k in ('v', 'q', 'g')], ['UNBOUND']*3)
         self.assertFalse(p['reward'] or p['promotion'] or p['training_eligible'])
         self.assertEqual([len(p['jobs'][s]) for s in (*g_data.OPEN, 'test')], [16, 8, 4, 4])
         self.assertEqual(p['gaps'], dict(replay=dict(train=8, dev=8), new=dict(train=8, calibration=4),
@@ -145,7 +154,7 @@ class StandardG(unittest.TestCase):
         self.assertEqual(len(versions), 3)
         self.assertEqual(p['controllers'][0]['type'], 'network')
         self.assertEqual(p['controllers'][1]['type'], 'external')
-        with patch.object(plan, 'bot', return_value=BOT), patch.object(collect, 'play', side_effect=AssertionError):
+        with patch.object(plan, 'bot', return_value=self.bot), patch.object(collect, 'play', side_effect=AssertionError):
             for key in ('study', 'profile', 'reference'):
                 with self.subTest(key=key), self.assertRaises(ValueError):
                     land.register(dict(self.cfg, land=dict(self.cfg['land'], **{key: digest('other')})))
@@ -153,8 +162,12 @@ class StandardG(unittest.TestCase):
                 land.register(dict(self.cfg, parents={}))
             with self.assertRaises(ValueError):
                 land.Adapter(p, digest(p), self.ex, dict(self.candidate, weights='different'), ())
-            with patch.dict(self.ex.p, engine=digest('old')), self.assertRaises(ValueError):
-                land.Adapter(p, digest(p), self.ex, self.candidate, ())
+            for k, wrong in (('bot', dict(self.bot, commit='a'*40)), ('engine', digest('old')),
+                             ('simulator', dict(p['simulator'], revision='f'*40)), ('profile', digest('reordered'))):
+                # Even a fresh manifest pin must agree with the G registration.
+                with self.subTest(field=k), patch.dict(self.ex.p, {k: wrong}), self.assertRaises(ValueError):
+                    stale = dict(p, config=dict(p['config'], manifest=digest(self.ex.p)))
+                    land.Adapter(stale, digest(stale), self.ex, self.candidate, ())
             model = self.host.greedy.models[self.cfg['candidate']]
             with patch.object(model.net, 'export', return_value={}), self.assertRaisesRegex(ValueError, 'policy'):
                 self.host._check()
@@ -189,11 +202,14 @@ class StandardG(unittest.TestCase):
             'partition': lambda x: x['document']['global_frames'][0].update(split='test'),
             'missing': lambda x: x['document']['global_frames'].pop(),
             'time': lambda x: x['document']['global_frames'][1].update(tick=121),
+            'frequency': lambda x: x['document']['global_frames'][1].update(hz=1),
             'seat': lambda x: x['document']['global_frames'][0]['players'].reverse(),
             'trend': lambda x: x['document']['global_frames'][-1]['players'][1]['values'].__setitem__(col, 0),
             'mask': lambda x: x['document']['global_frames'][0]['players'][1]['mask'].__setitem__(col, 1),
             'controller': lambda x: x['document']['terminal']['context']['players'][0]['controller'].update(
                 version=digest('different policy')),
+            'script': lambda x: x['document']['terminal']['context']['players'][1]['controller'].update(
+                version=digest('different script')),
             'terminal': lambda x: x['document']['terminal']['end'].update(winners=[2]),
         }
         for name, change in changes.items():
@@ -206,18 +222,66 @@ class StandardG(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 self.host._consume(job, bad)
 
-    def test_budgets_replay_and_immutable_open_reader(self):
+    def publish_first(self, source):
+        """Run the real standard CLI, fork, pipe, validation, proof export and pinned import for one fixture."""
+        job = self.ex.p['jobs']['train'][0]
+        key = digest(job)
+        s, doc, recording = self.originals[key]
+        tape = terminal.native(doc)['body']['tape']
+        self.assertEqual(doc['global_frames'], [])
+        inputs, config, proof = [source.parent/name for name in ('inputs', 'config', 'proof')]
+        inputs.write_text('{}')
+        config.write_text(json.dumps(self.cfg['land']))
+        args = ['standard-sample', '--config', config, '--inputs', inputs, '--out', source,
+                '--manifest', self.cfg['manifest']]
+
+        def handwritten(actors, actual, options, *, expected=None):
+            self.assertEqual(actual, job)
+            self.assertEqual(expected, tape if (source/'round/games'/s['artifact']/'summary.json.gz').exists() else None)
+            return written(actors, actual, options, 11)
+
+        ctx = multiprocessing.get_context('fork')
+        with patch.object(standard, 'load', return_value=self.ex), patch.object(collect, 'play', handwritten), \
+                patch.object(collect.multiprocessing, 'get_context', return_value=ctx), \
+                patch.object(land.Budget, 'room', return_value=True), \
+                patch.object(evidence.visible, 'forward', return_value=(doc['decisions'][0]['outputs']['pi'], None, None)):
+            code, fresh = public.invoke(*args, '--max-new-games', 1)
+            self.assertEqual((code, fresh['reason']), (3, 'new-game-budget-reached'))
+            self.assertEqual(fresh['replay_proofs'], {})
+            code, checked = public.invoke(*args, '--max-replay-games', 1)
+            self.assertEqual((code, checked['reason']), (3, 'new-game-budget-reached'))
+            self.assertEqual(checked['game_budget']['replay']['used'], 1)
+            receipt = checked['replay_proofs'][s['artifact']]
+            self.assertEqual(receipt['manifest'], digest(self.ex.p))
+            self.assertEqual(receipt['profile'], public.ORDER)
+            self.assertEqual(receipt['schedule'], digest(archive.read(source/'round/schedule.json.gz')))
+            self.assertEqual(receipt['summary'], self.cfg['parents'][key])
+            for name, value in (('summary', s), ('recording', recording), ('evidence', doc)):
+                path = source/'round/games'/s['artifact']/(name+'.json.gz')
+                self.assertEqual(digest(archive.read(path, receipt[name])), digest(value))
+            proof.write_text(json.dumps(sealed(checked)))
+            with patch.object(collect, 'dispatch', side_effect=AssertionError), \
+                    patch.object(archive, 'write', side_effect=AssertionError):
+                code, reused = public.invoke(*args, '--replay-report', proof, '--replay-pin', digest(checked))
+                self.assertEqual((code, reused['reason']), (3, 'new-game-budget-reached'))
+                self.assertEqual(reused['game_budget']['replay']['reused'], 1)
+        return key
+
+    def test_producer_proof_passive_replay_and_immutable_open_reader(self):
         p, host = self.p, self.host
         with TemporaryDirectory() as tmp, patch.object(collect, 'play', side_effect=AssertionError) as play:
             source, root = Path(tmp)/'ppo', Path(tmp)/'g'
-            archive.write(source/'pi-ppo.json.gz', self.ex.p)
+            first = self.publish_first(source)
             blocked = host.collect_open(root, source=source, max_new_games=100)
             self.assertEqual(blocked['needed'], dict(new=12, replay=16))
+            self.assertIn(first, blocked['missing']['replay'])
             self.assertEqual(blocked['status'], 'BLOCKED')
             self.assertEqual(host.collect_open(root, max_replay_games=100)['used'], dict(new=0, replay=0))
             self.assertFalse(root.exists())
             play.assert_not_called()
             for s, doc, recording in self.originals.values():
+                if digest(s['job']) == first:
+                    continue  # G must read the untouched worker originals.
                 folder = source/'round'
                 if s['job']['split'] == 'dev':
                     folder = folder/'dev'
@@ -249,6 +313,25 @@ class StandardG(unittest.TestCase):
             cached = host.collect_open(root)
             self.assertEqual(cached['used'], dict(new=0, replay=0))
             self.assertEqual(cached['evidence'], result['evidence'])
+            with patch.dict(host.p['config'], manifest=digest('different BOT')), self.assertRaises(ValueError):
+                host.collect_open(root)
+            item = archive.read(root/'games'/(first+'.json.gz'))
+            original, doc, recording = self.originals[first]
+            self.assertEqual(item['parent'], digest(original))
+            self.assertEqual(item['summary']['job'], original['job'])
+            self.assertEqual(digest(item['recording']), digest(recording))
+            self.assertEqual(terminal.native(item['document']), terminal.native(doc))
+            self.assertEqual(item['document']['terminal']['end'], dict(status='win', winners=[1], reason='conquest'))
+            players = terminal.native(doc)['body']['players']
+            self.assertEqual([players[str(i)]['sha256'] for i in (1, 2)],
+                             [self.cfg['land']['heads']['pi'], self.cfg['binding']])
+            for i, frame in enumerate(item['document']['global_frames']):
+                self.assertEqual((frame['tick'], frame['hz']), (120*i, 2))
+                self.assertEqual([a['controller'] for a in frame['context']['players']], p['versions'][first])
+                for seat, row in enumerate(frame['players'], 1):
+                    self.assertEqual(row['values'][schema.NAMES.index('population.used')], 10+seat*i)
+                    for w in (60, 300, 600):
+                        self.assertEqual(row['mask'][schema.V4.names.index(f'per_s_{w}.population.used')], int(i*60 >= w))
             opened, _ = host.load(p, root, result['evidence'])
             self.assertEqual(set(opened), set(g_data.OPEN))
             self.assertTrue(all((d.target == 0).all() for d in opened.values()))

@@ -13,7 +13,8 @@ from training.loop.protocol import digest, fingerprint, require
 from training.referee_data import replay, schema
 from training.referee_value import store, study
 
-from . import collect, evidence, g_archive, g_data, g_study, opponents, plan, referee, standard, standard_domain, terminal
+from . import collect, evidence, g_archive, g_data, g_study, opponents, plan, publication, referee
+from . import standard, standard_domain, terminal
 from .g_archive import INDEX, SCHEDULE
 
 SCHEMA = 'ab.four-net.g-standard.v1'
@@ -165,18 +166,19 @@ class Adapter:
         return self.greedy, self.options
 
     def _parent(self, source, job):
-        """PR245 stores no G frames. Verify the actual parent before authorizing a replay."""
+        """Standard replay proofs carry no frames. Check the committed originals before passive replay."""
         actors, opts = self._settings(job)
         root = source/'round'
         if job['split'] == 'dev':
             root = root/'dev'
         folder = _safe_path(parents._folder(root, actors, job, opts))
-        require(not (folder/'failure.json.gz').exists() and not (folder/'failure.json.gz').is_symlink(),
-                'failed standard G parent')
-        s = archive.read(_safe_path(folder/'summary.json.gz'), self.p['config']['parents'][digest(job)])
+        files = g_archive.files(folder)
+        require(publication.FAILURE not in files, 'failed standard G parent')
+        s = archive.read(folder/'summary.json.gz', self.p['config']['parents'][digest(job)])
         require(s['artifact'] == folder.name and digest(s['job']) == digest(job), 'wrong standard parent position')
-        doc = archive.read(_safe_path(folder/'evidence.json.gz'), s['evidence'])
-        recording = archive.read(_safe_path(folder/'recording.json.gz'), s['recording'])
+        publication.check(folder, actors, job, opts, s, self.p['config']['manifest'])
+        doc = archive.read(folder/'evidence.json.gz', s['evidence'])
+        recording = archive.read(folder/'recording.json.gz', s['recording'])
         evidence.check(doc, s, recording, actors, opts)
         return terminal.native(doc)['body']['tape']
 
@@ -196,7 +198,7 @@ class Adapter:
         return item
 
     def _consume(self, job, item):
-        """Verify the complete PR245 equation with just the passive frames removed."""
+        """Recover the exact approved summary by removing only the passive frames."""
         actors, opts = self._settings(job)
         p, key = self.p, digest(job)
         pin = p['config']['parents'].get(key)
