@@ -356,3 +356,4 @@
 {"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "已接入同目标编组选择和逐人回执，固定样例覆盖四人中一人被拒、余下成员暂停恢复，以及两队相遇不串队。尚未验证跨区战略、真实寻路或胜率。", "evidence": "docs/campaign-control.md"}
 {"date": "2026-12-29", "id": "REG-01", "state": "doing", "note": "已在多域分支加入同权限配对预登记和只读评估器。人工样例覆盖重复族、缺局失败、未决界限与逐族区间。尚待普通训练入口的可信结果与恢复验证。", "evidence": "docs/campaign-comparison.md"}
 {"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "已核对可选逐域独占、主动交还、规则补单拦截和研究预留。真实提议器在固定样例中发令数由 3 变 2 再变 0。宿主尚缺建田和续种授权，实际扣款退款仍待验证。", "evidence": "docs/campaign-control.md"}
+{"date": "2026-12-29", "id": "WHOLE-04", "state": "doing", "note": "多域策略已接入逐席 GRU，固定样例复算 81 拍，64 拍截断前向结果一致，另验九组梯度与两席隔离。仍需真实轨迹、性能测量和独立胜率对照。", "evidence": "docs/campaign-network.md"}

@@ -27,7 +27,28 @@ def _encode(data):
     return json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii")
 
 
-class ActorCritic:
+class Inference:
+    """Identical per-field logits and scalar value with or without recurrent context."""
+    __slots__ = ()
+
+    def _forward(self, query):
+        state, encoded = self._context(query.step)
+        options = features.options(query)
+        w = self.weights
+        hidden = np.tanh(options @ w["option"].T + w["joint"] @ encoded)
+        return hidden @ w["policy"], (state, encoded, options, hidden)
+
+    def score(self, query):
+        return self._forward(query)[0]
+
+    def critic(self, step):
+        check(not step.prefix, "critic must precede all sampled choices")
+        _, encoded = self._context(step)
+        v = self.weights["critic"]
+        return float(v[0] + encoded @ v[1:])
+
+
+class ActorCritic(Inference):
     __slots__ = ("_weights", "_version", "_width")
 
     def __init__(self, width, parameters):
@@ -82,22 +103,6 @@ class ActorCritic:
     def _context(self, step):
         state = features.context(step)
         return state, np.tanh(self.weights["encoder"] @ state)
-
-    def _forward(self, query):
-        state, encoded = self._context(query.step)
-        options = features.options(query)
-        w = self.weights
-        hidden = np.tanh(options @ w["option"].T + w["joint"] @ encoded)
-        return hidden @ w["policy"], (state, encoded, options, hidden)
-
-    def score(self, query):
-        return self._forward(query)[0]
-
-    def critic(self, step):
-        check(not step.prefix, "critic must precede all sampled choices")
-        _, encoded = self._context(step)
-        v = self.weights["critic"]
-        return float(v[0] + encoded @ v[1:])
 
     def controller(self, rules, **kwargs):
         from .campaign import CampaignPolicy

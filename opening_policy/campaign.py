@@ -50,6 +50,8 @@ class Decision(Result):
     rule_blocks: tuple[tuple[int, str], ...]
     ticks: int
     executions: tuple[Execution, ...] = ()
+    memory: tuple[float, ...] = ()
+    memory_after: tuple[float, ...] = ()
 
     def by_intent(self):
         """One choice can have several distinct accepted/rejected receipts."""

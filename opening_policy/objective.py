@@ -22,6 +22,7 @@ class Objective:
     entropy: float
     clipped: bool
     gradient: dict
+    offset_gradient: np.ndarray  # derivative w.r.t. the shared pre-tanh context offset
 
 
 def verify_behavior(reference, trace):
@@ -57,6 +58,7 @@ def objective(actor, reference, trace, *, advantage, value_target,
     d_logp = 0. if clipped else -r * advantage
     w = actor.weights
     grad = {name: np.zeros_like(x) for name, x in w.items()}
+    offset = np.zeros_like(w["policy"])
     uncertainty = 0.
     for pick, (state, h, options, hidden) in zip(choices, caches, strict=True):
         log_probs = np.array(pick.log_probs)
@@ -73,7 +75,9 @@ def objective(actor, reference, trace, *, advantage, value_target,
         grad["option"] += dz.T @ options
         common = dz.sum(axis=0)
         grad["joint"] += np.outer(common, h)
-        grad["encoder"] += np.outer((w["joint"].T @ common) * (1. - h**2), state)
+        pre = (w["joint"].T @ common) * (1. - h**2)
+        grad["encoder"] += np.outer(pre, state)
+        offset += pre
 
     state, h = actor._context(trace.opening.step())
     value = float(w["critic"][0] + h @ w["critic"][1:])
@@ -81,7 +85,10 @@ def objective(actor, reference, trace, *, advantage, value_target,
     dv = 2 * critic * error
     grad["critic"][0] = dv
     grad["critic"][1:] = dv * h
-    grad["encoder"] += np.outer(dv * w["critic"][1:] * (1. - h**2), state)
+    pre = dv * w["critic"][1:] * (1. - h**2)
+    grad["encoder"] += np.outer(pre, state)
+    offset += pre
     loss = -gain - entropy * uncertainty + critic * error**2
     check(isfinite(loss) and all(np.isfinite(x).all() for x in grad.values()), "non-finite loss")
-    return Objective(float(loss), r, value, uncertainty, bool(clipped), grad)
+    check(np.isfinite(offset).all(), "non-finite memory gradient")
+    return Objective(float(loss), r, value, uncertainty, bool(clipped), grad, offset)

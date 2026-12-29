@@ -13,6 +13,7 @@ import numpy as np
 
 from .credit import Wake, review
 from .menu import assignments, check
+from .memory import Recurrent, checked_frame, sequence
 from .objective import objective, verify_behavior
 from .treasury import authority
 
@@ -46,6 +47,7 @@ def _check_episode(ep, reference, schedule, exclusive):
     check(type(ep.decisions) is tuple and ep.decisions, "missing episode")
     tick = 0
     history = ()
+    memory = reference.zero() if type(reference) is Recurrent else None
     wakes = []
     for d in ep.decisions:
         trace, w = d.trace, d.wake
@@ -56,7 +58,12 @@ def _check_episode(ep, reference, schedule, exclusive):
         check(w == Wake.from_trace(trace, policy=reference.version, critic=w.critic)
               and menu.tick == tick == menu.state.tick and menu.state.history == history,
               "wrong behavior, history or clock")
-        check(isclose(reference.critic(menu.step()), w.critic, rel_tol=1e-10, abs_tol=1e-10),
+        if memory is None:
+            check(d.memory == d.memory_after == (), "unexpected memory")
+            scorer = reference
+        else:
+            scorer, memory = checked_frame(reference, d, memory)
+        check(isclose(scorer.critic(menu.step()), w.critic, rel_tol=1e-10, abs_tol=1e-10),
               "pre-action value mismatch")
         check(tuple(row.action for row in d.outcomes) == tuple(a for _, a in assignments(trace.actions))
               and menu.step(trace.actions).saving == d.saving, "missing action evidence")
@@ -70,7 +77,7 @@ def _check_episode(ep, reference, schedule, exclusive):
                        and row.cost == row.action.cost)
                       or (row.status == "rejected" and row.payment == "not-charged"),
                       "unverified payment")
-        verify_behavior(reference, trace)
+        verify_behavior(scorer, trace)
         tick += d.ticks
         s = menu.state
         history = (*history[-3:], (s.tick, s.stock, s.population, len(s.contacts),
@@ -79,8 +86,10 @@ def _check_episode(ep, reference, schedule, exclusive):
     check(tick == ep.stop_tick, "incomplete clock")
     return review(wakes, target=ep.target, stop_tick=tick, schedule=schedule)
 
+
 def inspect_batch(actor, reference, episodes, *, roster, held_out, schedule, exclusive=(), **settings):
     """One sampled seat per registered match, equal families then matches then wakes."""
+    check(type(actor) is type(reference), "incompatible model types")
     exclusive = authority(exclusive)
     episodes = tuple(episodes)
     check(roster and all(type(k) is str and k and type(v) is str and v for k, v in roster.items()),
@@ -104,6 +113,14 @@ def inspect_batch(actor, reference, episodes, *, roster, held_out, schedule, exc
     gradient = {k: np.zeros_like(v) for k, v in actor.weights.items()}
     for ep, report in included:
         scale = 1. / (len(counts) * counts[ep.family] * len(report.rows))
+        if type(actor) is Recurrent:
+            result = sequence(actor, reference, ep.decisions, report.rows, **settings)
+            total += len(report.rows)
+            choices += sum(int(c.choice) for c in report.rows)
+            loss += scale * result.loss
+            for name, g in result.gradient.items():
+                gradient[name] += scale * g
+            continue
         for decision, credit in zip(ep.decisions, report.rows, strict=True):
             result = objective(actor, reference, decision.trace, advantage=credit.advantage,
                                value_target=credit.value_target, **settings)

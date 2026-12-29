@@ -543,3 +543,41 @@ class JointTests(TestCase):
         with self.assertRaisesRegex(ValueError, "contract"):
             inspect_batch(a, a, [ep], **args)
         self.assertEqual(inspect_batch(a, a, [ep], exclusive=DIRECT, **args).wakes, 1)
+
+    def test_recurrent_memory_is_per_seat_and_only_advances_after_settlement(self):
+        from opening_policy.memory import Recurrent
+        from opening_policy.network import ActorCritic
+        from opening_policy.treasury import DIRECT
+        model = Recurrent.attach(ActorCritic.initial(seed=14, width=5), seed=43)
+
+        def collect(other_food):
+            self_rows = observations(*([{}] * 9))
+            opponent_rows = observations(*([{"stock": (other_food, 200, 50, 0)}] * 9), seat=2)
+            d = campaign({1: self_rows, 2: opponent_rows}, {1: {}, 2: {}})
+            for s in (1, 2):
+                d.players[s] = model.controller(d.players[s].rules, match="fixture", generation=1,
+                                                seat=s, seed=24, ttl=12, save_ticks=20,
+                                                exclusive=DIRECT)
+            from whole_game.protocol import SeatFrame
+            for s in (1, 2):
+                p = d.players[s]
+                f = SeatFrame(d.game.beat, d.game.frame(s).view, CONTROL.copy(), {}, ())
+                self.assertEqual(p.preview(f), p.preview(f))
+                self.assertEqual(tuple(p._frame.memory), (0.,)*5)
+            results = [run(d)[1] for _ in range(8)]
+            self.assertEqual(len(d.game._session.calls), 8)
+            for s in (1, 2):
+                h = model.zero()
+                for pair in results:
+                    r = pair[s]
+                    self.assertEqual(tuple(h), r.memory)
+                    self.assertEqual(r.wake.critic, model.bind(h).critic(r.trace.opening.step()))
+                    h, _ = model.advance(h, r.trace)
+                    self.assertEqual(tuple(h), r.memory_after)
+            self.assertNotEqual(results[-1][1].memory, results[-1][2].memory)
+            self.assertTrue(any(len(pair[1].trace.actions) > 1 for pair in results))
+            return results
+
+        a, b = collect(300), collect(900)
+        self.assertEqual([r[1] for r in a], [r[1] for r in b])
+        self.assertNotEqual(a[-1][2].memory, b[-1][2].memory)
