@@ -44,7 +44,7 @@ observed = Terrain(buildable=frozenset(visible_land), explore=known_waypoints,
 records, decisions = driver.step(game.beat, terrain={seat: observed})
 ```
 
-示例假设调用方已经持有经审核的宿主、合法策略、可见地格和逐席配置。注册为 `policy` 的域才提供相应候选。预留要求生产、建设、科技三个域都受策略控制，任务变更还需要 `lifecycle`。主机每拍都要从同一个 `driver` 进入。没有主动命令时仍需保护余额。不要混用原始 `game.step`。同一拍有多席时只调用一次。可在交付后通过 `evidence(beat)` 接收本席索引的 [Window](../opening_policy/audit.py) 事件供裁判核对。原始回执、事件窗口和其他席位数据不能交给评分函数。
+示例假设调用方已经持有经审核的宿主、合法策略、可见地格和逐席配置。注册为 `policy` 的域才提供相应候选。预留要求生产、建设、科技三个域都受策略控制，任务变更还需要 `lifecycle`。主机每拍都要从同一个 `driver` 进入。没有主动命令时仍需保护余额。不要混用原始 `game.step`。同一拍有多席时只调用一次。可在交付后通过 `evidence(beat)` 接收本席索引的 [Window](../opening_policy/audit.py) 事件供裁判核对。也可保留每拍返回的记录，在同一局结束后[一次性追踪付款、退款、完工与损失](campaign-archive.md)。原始回执、事件窗口和其他席位数据不能交给评分函数。
 
 [预算模块](../opening_policy/treasury.py)以当拍实际可见库存为准。每席最多一个未支付的研究目标，可以涵盖升时代和其他科技。每种资源的可支配量为扣除本拍已选成本后的余额再减目标成本，下界为零。目标自身可以使用完整余额。选择目标提交时从预留转为支付申请。宿主拒绝支付需从新观测重新决定。已花成本的返还必须有模拟器事件，不能由释放额度推断。
 
@@ -82,7 +82,7 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 
 ```bash
 python3 -B -m unittest tests.test_campaign_policy tests.test_campaign_squads
-python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host"])'
+python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host"])'
 ```
 
 [预算与公开视野测试](../tests/test_campaign_policy.py)及[跨拍仲裁测试](../tests/whole_campaign_host.py)提供可复查的输入和具体断言。
