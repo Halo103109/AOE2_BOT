@@ -1,0 +1,115 @@
+"""Closed-batch numerical review. No rollout, winner inference or checkpoint write.
+
+The caller must supply independently verified endings and a predeclared family
+partition. This layer does not certify simulator provenance or authorize a fit.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+from math import isclose
+
+import numpy as np
+
+from .credit import Wake, review
+from .menu import check
+from .objective import objective, verify_behavior
+
+
+@dataclass(frozen=True)
+class Episode:
+    family: str
+    split: str
+    target: str
+    stop_tick: int
+    decisions: tuple
+
+
+@dataclass(frozen=True)
+class Summary:
+    matches: int
+    unresolved: int
+    included_families: tuple[str, ...]
+    wakes: int
+    choices: int
+    loss: float | None
+    gradient: dict | None
+
+
+STATUS = dict(reserve="reserved", release="released", wait="held", resume="resumed",
+              continue_current="continued", interrupt_pause="paused", renew="renewed",
+              yield_to_base="released")
+
+
+def _check_episode(ep, reference, schedule):
+    check(type(ep.decisions) is tuple and ep.decisions, "missing episode")
+    tick = 0
+    history = ()
+    wakes = []
+    for d in ep.decisions:
+        trace, w = d.trace, d.wake
+        menu = trace.opening
+        check(w is not None and not trace.greedy and type(d.ticks) is int and d.ticks > 0,
+              "non-sampled or invalid interval")
+        check(w == Wake.from_trace(trace, policy=reference.version, critic=w.critic)
+              and menu.tick == tick == menu.state.tick and menu.state.history == history,
+              "wrong behavior, history or clock")
+        check(isclose(reference.critic(menu.step()), w.critic, rel_tol=1e-10, abs_tol=1e-10),
+              "pre-action value mismatch")
+        check(tuple(row.action for row in d.outcomes) == trace.actions
+              and menu.step(trace.actions).saving == d.saving, "missing action evidence")
+        for row in d.outcomes:
+            expected = STATUS.get(row.action.verb)
+            check((row.status == expected if expected else row.status in ("accepted", "rejected"))
+                  and row.payment != "price-mismatch",
+                  "incomplete command evidence")
+            if row.action.verb in ("build", "train", "research"):
+                check((row.status == "accepted" and row.payment == "paid"
+                       and row.cost == row.action.cost)
+                      or (row.status == "rejected" and row.payment == "not-charged"),
+                      "unverified payment")
+        verify_behavior(reference, trace)
+        tick += d.ticks
+        s = menu.state
+        history = (*history[-3:], (s.tick, s.stock, s.population, len(s.contacts),
+                                   tuple((a.domain, a.verb, a.item) for a in trace.actions)))
+        wakes.append(w)
+    check(tick == ep.stop_tick, "incomplete clock")
+    return review(wakes, target=ep.target, stop_tick=tick, schedule=schedule)
+
+def inspect_batch(actor, reference, episodes, *, roster, held_out, schedule, **settings):
+    """One sampled seat per registered match, equal families then matches then wakes."""
+    episodes = tuple(episodes)
+    check(roster and all(type(k) is str and k and type(v) is str and v for k, v in roster.items()),
+          "missing roster")
+    check(not set(roster.values()).intersection(held_out), "family split overlaps")
+    seen, included = set(), []
+    for ep in episodes:
+        check(ep.split == "train", "evaluation partition")
+        report = _check_episode(ep, reference, schedule)
+        match = report.stream[0]
+        check(roster.get(match) == ep.family and match not in seen, "wrong or repeated match")
+        seen.add(match)
+        if report.rows:
+            included.append((ep, report))
+    check(seen == set(roster), "incomplete roster")
+    counts = Counter(e.family for e, _ in included)
+    if not counts:
+        return Summary(len(seen), len(seen), (), 0, 0, None, None)
+    total = choices = 0
+    loss = 0.
+    gradient = {k: np.zeros_like(v) for k, v in actor.weights.items()}
+    for ep, report in included:
+        scale = 1. / (len(counts) * counts[ep.family] * len(report.rows))
+        for decision, credit in zip(ep.decisions, report.rows, strict=True):
+            result = objective(actor, reference, decision.trace, advantage=credit.advantage,
+                               value_target=credit.value_target, **settings)
+            total += 1
+            choices += int(credit.choice)
+            loss += scale * result.loss
+            for name, g in result.gradient.items():
+                gradient[name] += scale * g
+    check(np.isfinite(loss) and all(np.isfinite(g).all() for g in gradient.values()),
+          "non-finite batch result")
+    return Summary(len(seen), len(seen) - len(included), tuple(sorted(counts)),
+                   total, choices, loss, gradient)

@@ -58,6 +58,7 @@ class State:
     readiness: tuple = ()
     contacts: tuple = ()
     tasks: tuple = ()
+    history: tuple = ()
 
 
 @dataclass(frozen=True)

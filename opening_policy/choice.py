@@ -117,6 +117,12 @@ def choose(opening, score, *, seed, greedy=False, temperature=1.):
     return _walk(opening, score, seed, greedy, temperature)
 
 
+def replay(trace, opening, score):
+    """Re-score exactly the frozen semantic prefix, including any forced choices."""
+    check(trace.opening == opening, "stale opening")
+    return _walk(opening, score, trace.seed, trace.greedy, trace.temperature, trace)
+
+
 def ratio(trace, opening, score):
     """One importance ratio per wake-up, including a voluntary STOP.
 
@@ -125,5 +131,5 @@ def ratio(trace, opening, score):
     """
     check(trace.opening == opening, "stale opening")
     check(trace.trainable, "no policy sample")
-    new = _walk(opening, score, trace.seed, trace.greedy, trace.temperature, trace)
+    new = replay(trace, opening, score)
     return exp(new.log_prob - trace.log_prob)

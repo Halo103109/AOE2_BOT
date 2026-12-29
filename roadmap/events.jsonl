@@ -351,3 +351,4 @@
 {"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "已在固定输入验证调工、建设、生产和研究的同拍预算、条件采样与回执区分。需在修复后宿主验证实际扣款、取消退款及跨拍预留。", "evidence": "docs/opening-policy.md"}
 {"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "已用固定观测核对跨拍预留、主动放弃、超额消费拦截和第二座城镇中心继续生产。待修复版宿主与真实支付退款证据。", "evidence": "docs/campaign-control.md"}
 {"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "已在固定观测接入侦察、攻守、任务暂停、续期、恢复与交还。仍需实际行为、完整编组战略和跨版本权限复核。", "evidence": "docs/campaign-control.md"}
+{"date": "2026-12-29", "id": "WHOLE-04", "state": "doing", "note": "独立策略头已在七拍固定样本接入多域采样、短期历史和联合概率复算，完成批次与梯度测试。没有更新权重，仍需完整轨迹、持续记忆与独立对局。", "evidence": "docs/campaign-network.md"}

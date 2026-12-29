@@ -23,6 +23,7 @@ class Decision(Result):
     saving: Saving | None
     release_reason: str
     rule_blocks: tuple[tuple[int, str], ...]
+    ticks: int
 
 
 @dataclass
@@ -47,6 +48,7 @@ class CampaignPolicy(SeatPolicy):
         self.save_ticks = save_ticks
         self.saving = None
         self._tasks = {}
+        self._history = ()
 
     def _prepare(self, frame, terrain):
         self._check_frame(frame)
@@ -54,6 +56,7 @@ class CampaignPolicy(SeatPolicy):
         base = Opening.from_frame(frame, self.rules, buildable=terrain.buildable)
         base, tasks, recovery = field_menu(base, frame, self.rules, terrain, self._tasks, ttl=self.ttl)
         menu, reason = budget_menu(base, frame.modes, self.saving, duration=self.save_ticks)
+        menu = replace(menu, state=replace(menu.state, history=self._history))
         return menu, tasks, recovery, reason
 
     def preview(self, frame, *, terrain=Terrain()):
@@ -124,7 +127,13 @@ class CampaignPolicy(SeatPolicy):
             else:
                 tasks[a.actor] = Task(record.grants[a.actor], a)
         self._tasks = tasks
+        # Only the policy's own previous choices and already observed totals.
+        # No host status, order target, payment or privileged result enters this cache.
+        state = p.trace.opening.state
+        history = (state.tick, state.stock, state.population, len(state.contacts),
+                   tuple((a.domain, a.verb, a.item) for a in p.trace.actions))
+        self._history = (*self._history[-3:], history)
         self.saving = p.budget.saving
         self._next_tick = record.beat.tick + record.ticks
         self._pending = None
-        return Decision(p.trace, outcomes, p.wake, self.saving, p.reason, p.blocks)
+        return Decision(p.trace, outcomes, p.wake, self.saving, p.reason, p.blocks, record.ticks)

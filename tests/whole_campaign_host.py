@@ -309,3 +309,25 @@ class JointTests(TestCase):
         with self.assertRaisesRegex(ValueError, "invalidated"):
             run(d)
         self.assertEqual(len(d.game._session.calls), 1)
+
+    def test_small_actor_to_commands_to_seven_wake_joint_replay(self):
+        from opening_policy.credit import CLOCK, review
+        from opening_policy.network import ActorCritic
+        from opening_policy.objective import objective
+        frames = observations(*[{}] * 8)
+        d = campaign({1: frames}, {1: {}})
+        actor = ActorCritic.initial(seed=42, width=8)
+        d.players[1] = actor.controller(d.players[1].rules, match="fixture", generation=1,
+                                        seat=1, seed=24, ttl=12, save_ticks=20)
+        result = [run(d, terrain={1: Terrain(CELLS)})[1][1] for _ in range(7)]
+        self.assertEqual([len(r.trace.opening.state.history) for r in result], [0, 1, 2, 3, 4, 4, 4])
+        self.assertEqual({r.wake.policy for r in result}, {actor.version})
+        self.assertEqual(len(d.game._session.calls), 7)
+        self.assertTrue(any(d.game._session.calls[i][1] for i in range(7)))
+        # Hypothetical terminal label only. The tape has no win condition.
+        probe = review([r.wake for r in result], target="draw", stop_tick=14, schedule=CLOCK)
+        for row, r in zip(probe.rows, result, strict=True):
+            estimated = objective(actor, actor, r.trace, advantage=row.advantage,
+                                  value_target=row.value_target)
+            self.assertEqual(estimated.ratio, 1.)
+            self.assertEqual(estimated.value, r.wake.critic)
