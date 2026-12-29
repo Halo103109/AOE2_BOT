@@ -362,3 +362,4 @@
 {"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "局后一次读取事件，按席位、队列和地基核对付款与延迟结果。人工样例已覆盖退款、错席、完工、损失和归档读回。仍缺真实对局、建田和续种证据。", "evidence": "docs/campaign-archive.md"}
 {"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "可选逐席观察器按己方视距生成建造地格、探索与撤回候选，支持前沿变化后的任务恢复。固定输入已核对隐藏地形不影响决策、双席隔离与建房侦察同拍提交。仍待真实路径和长期战略。", "evidence": "docs/campaign-survey.md"}
 {"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "可选临时任务支持改采、撤回与回防，固定样例验证恢复原任务、目标失效、授权和策略采样读回。尚无实际寻路、战斗或胜率结论。", "evidence": "docs/campaign-diversions.md"}
+{"date": "2026-12-29", "id": "REG-01", "state": "doing", "note": "已接入普通 1v1 的单局登记与自动判定，预排 12 训和 8 开发。固定输入验证席位目标映射、计时未决、分区、归档和权限一致。换边补丁仅检查未应用，未开局、训练或评定胜率。", "evidence": "docs/campaign-ordinary.md"}

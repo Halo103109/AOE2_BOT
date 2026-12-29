@@ -1,0 +1,15 @@
+diff --git a/whole_game/host.py b/whole_game/host.py
+--- a/whole_game/host.py
++++ b/whole_game/host.py
+@@ -70,8 +70,9 @@
+ class WholeGame:
+     """Fresh, pinned Governor sessions. Callbacks only receive copies of their SeatFrame."""
+-    def __init__(self, config, *, seed, modes=None, book=None):
++    def __init__(self, config, *, seed, modes=None, book=None, reverse=False):
+         check(startup.ENGINE == SIM_SOURCE, "unsupported-sim")
+-        session = Session.match(config, seed=seed, book=book)
++        check(type(reverse) is bool, "invalid-reverse")
++        session = Session.match(config, seed=seed, book=book, reverse=reverse)
+         check(all(type(session._native.get(k)) is Governor for k in session.seats)
+               and not session._spec["book"].get("systems"), "unsupported-controller-or-systems")
+         self._session = session.control(manual=session.seats)

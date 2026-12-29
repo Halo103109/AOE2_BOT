@@ -1,6 +1,6 @@
 # 一次采集，多次复核
 
-2026-12-29 · [原型代码](../opening_policy/archive.py) · [持续记忆](campaign-network.md) · [固定样例](../tests/test_campaign_archive.py) · [对照评估](campaign-comparison.md)
+2026-12-29 · [原型代码](../opening_policy/archive.py) · [持续记忆](campaign-network.md) · [固定样例](../tests/test_campaign_archive.py) · [对照评估](campaign-comparison.md) · [普通局自动判定](campaign-ordinary.md)
 
 **以一局一席的完整训练记录为单位保存证据。** 此处是新多域分支的存取接口。它不会启动对局、执行训练、保存模拟器世界、恢复未完局或为生产 PPO 发放训练资格。只读结果复核、更新参数和独立评估有不同的数据要求。把原策略的样本重算一遍，不能充当新策略采集的一批新数据。
 
@@ -13,7 +13,7 @@
 
 ## 局后一次核对跨拍付款、退款和完工
 
-[整局结算](../opening_policy/settlement.py)直接取已结束的同一局。普通采集不必每拍重复复制整局事件。首次接入时只使用从第 0 拍开始、初始队列为空、直到结束都有连续受控席位的记录。读档换代或途中换席需要另行设计。全程保持同一个 `Campaign`，外层在启动前登记开局族和策略，拿到宿主生成的实际局号后立即绑定本次尝试，随后才允许发出第一拍。以下片段仅对已经获得的记录工作。
+[整局结算](../opening_policy/settlement.py)直接取已结束的同一局。普通采集不必每拍重复复制整局事件。首次接入时只使用从第 0 拍开始、初始队列为空、直到结束都有连续受控席位的记录。读档换代或途中换席需要另行设计。全程保持同一个 `Campaign`，外层在启动前登记开局族和策略，拿到宿主生成的实际局号后立即绑定本次尝试，随后才允许发出第一拍。以下片段仅对已经获得的记录工作。新的[普通 1v1 接口](campaign-ordinary.md)会对比原生结束记录和唯一终局事件，自动填入结局。采用它时不再单独调用下方的 `settle_after_play`。
 
 ```python
 from opening_policy.archive import publish

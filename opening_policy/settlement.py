@@ -107,6 +107,41 @@ def settle_after_play(driver, turns):
     The regular path can omit per-step event exports. The game is terminal and
     unchanged throughout this call. A truncated or reloaded timeline is rejected.
     """
+    return _reconcile(driver, turns)[0]
+
+
+def _handles(session, seats):
+    """Reverse the pinned SIM's private target translations after the final turn.
+
+    A player's known resources and contact handles are append-only in 4628b3e.
+    The contact *memory* can lose a dead unit and is unsuitable for this join.
+    """
+    world = getattr(session, "_world", None)
+    if world is None:  # Public-target receipt tapes have no SIM world.
+        return None
+    result = {}
+    for seat in seats:
+        p = world.players[seat]
+        resources = {key: -n for n, key in enumerate(p.resources, 1)}
+        result[seat] = {"gather": resources, "attack": p.handles}
+    return result
+
+
+def _observed_order(event, handles):
+    k, verb, target = event["owner"], event["verb"], event["target"]
+    if handles is not None and verb in handles[k]:
+        lookup = handles[k][verb]
+        check(type(target) is int and target in lookup, "unmapped referee target")
+        target = lookup[target]
+    reason = event["reason"] or ""
+    if reason in ("occupied", "no_landing"):
+        reason = "rejected"  # Same redaction as Session.step, never sent to the scorer.
+    return (event["tick"], event["actor"], verb, event["item"], target, event["point"],
+            event["event"] == "accepted", reason)
+
+
+def _reconcile(driver, turns):
+    """One closed event export for the public payment API and trusted referee."""
     driver._check()
     game = driver.game
     session, end = game._session, game.beat
@@ -141,18 +176,20 @@ def settle_after_play(driver, turns):
     events = session.referee_events()
     check(events and end == game.beat and session is game._session and session.tick == end.tick,
           "missing or changed event export")
-    prior = 0
+    handles = _handles(session, seats)
+    prior, terminal = 0, []
     for event in events:
         t, op = event["tick"], event["event"]
         check(type(t) is int and prior <= t <= end.tick, "invalid event time")
         prior = t
+        if op == "ended":
+            terminal.append(event)
         if op in ("accepted", "rejected"):
             check(type(event["owner"]) is int and type(event["actor"]) is int,
                   "invalid event seat or actor")
             if event["owner"] not in observed:
                 continue
-            observed[event["owner"]].append((t, event["actor"], event["verb"], event["item"],
-                event["target"], event["point"], op == "accepted", event["reason"] or ""))
+            observed[event["owner"]].append(_observed_order(event, handles))
     check(expected == observed, "order log mismatch")
 
     # Rows point to the same jobs tracked through later completions, losses and refunds.
@@ -164,4 +201,4 @@ def settle_after_play(driver, turns):
                          if o.action.verb in PAYMENT and o.status in ("accepted", "rejected")
                          else o for o in decision.outcomes)
         result[seat].append(replace(decision, outcomes=outcomes))
-    return {seat: tuple(rows) for seat, rows in result.items()}
+    return {seat: tuple(rows) for seat, rows in result.items()}, tuple(terminal)

@@ -1,6 +1,6 @@
 # 跨拍预算、任务恢复和统一仲裁
 
-2026-12-29 · [原开局菜单](opening-policy.md) · [整局学习](rl-whole-game.md) · [逐席地格观察](campaign-survey.md) · [临时任务与恢复](campaign-diversions.md) · [控制器](../opening_policy/campaign.py) · [桥接层](../opening_policy/bridge.py) · [验收进度](../ROADMAP.md)
+2026-12-29 · [原开局菜单](opening-policy.md) · [整局学习](rl-whole-game.md) · [逐席地格观察](campaign-survey.md) · [临时任务与恢复](campaign-diversions.md) · [普通 1v1](campaign-ordinary.md) · [控制器](../opening_policy/campaign.py) · [桥接层](../opening_policy/bridge.py) · [验收进度](../ROADMAP.md)
 
 [独立策略头和梯度复核](campaign-network.md)已接入这一接口。覆盖 7 拍固定局面回放，尚无真实学习结论。
 
@@ -83,7 +83,7 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 
 ```bash
 python3 -B -m unittest tests.test_campaign_policy tests.test_campaign_squads tests.test_campaign_survey
-python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host","tests.whole_survey_host","tests.whole_temporary_host"])'
+python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host","tests.whole_survey_host","tests.whole_temporary_host","tests.whole_ordinary_host"])'
 ```
 
 [预算与公开视野测试](../tests/test_campaign_policy.py)及[跨拍仲裁测试](../tests/whole_campaign_host.py)提供可复查的输入和具体断言。
