@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from tools.task_model import ReceiptStatus
+from tools.task_model import ReceiptStatus, UnitOrderSpec
 from training.loop.trace import Payments
 
 from .menu import Intent, check
@@ -66,6 +66,8 @@ def _validate_receipt(row, grant, reply, action):
           == (action.actor, action.verb, action.item, action.target, action.point), "changed action")
     check(cmd.source == "policy" and cmd.grant == grant and cmd.sequence == grant.lease.grant_seq
           and cmd.decision, "unattributed command")
+    check(grant.target == UnitOrderSpec(action.actor, action.verb, action.target,
+                                       action.point, action.item), "grant target changed")
     serial = reply.serial
     if reply.accepted:
         check(type(serial) is tuple and len(serial) == 2 and type(serial[0]) is int
@@ -95,6 +97,9 @@ def audit(trace, record, *, window=None):
         check(cmd.beat == record.beat and cmd.seat == record.seat, "foreign command")
         check(cmd.order.actor not in replies, "duplicate reply")
         replies[cmd.order.actor] = reply
+    allowed = {a.actor for a in actions if a.verb != "wait"}
+    check(all(actor in allowed or r.command.source != "policy"
+              for actor, r in replies.items()), "unselected policy command")
     payments = _payments(record, window)
     out = []
     for i, a in enumerate(actions):

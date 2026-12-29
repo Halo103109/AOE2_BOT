@@ -17,6 +17,7 @@ from whole_game.protocol import Beat, Record
 from opening_policy.audit import Window, audit
 from opening_policy.choice import choose
 from opening_policy.menu import Opening
+from opening_policy.seat import SeatPolicy
 from tests.test_opening_policy import CELLS, MODES, fixture, pick, uniform
 
 
@@ -82,10 +83,15 @@ class HostTests(unittest.TestCase):
                          (step.available, step.remaining_pop))
         self.assertEqual(self.plan.orders.tiles, set(actions[1].tiles))
 
-    def record(self, *, reject_age=False):
+    def record(self, *, reject_age=False, driver=None):
         """Synthetic host responses, checked by WHOLE-01's actual receipt correlator."""
-        trace = choose(self.menu, uniform, seed=5)
-        commands = self.propose(trace.actions)
+        trace = None
+        if driver is None:
+            trace = choose(self.menu, uniform, seed=5)
+            commands = self.propose(trace.actions)
+        else:
+            self.plan.apply(driver(self.frame, buildable=iter(CELLS)))
+            commands = self.plan.merge(())
         orders = tuple(c.order for c in commands)
         rows, receipts, events = [], [], []
         for o in orders:
@@ -148,3 +154,65 @@ class HostTests(unittest.TestCase):
                        replace(row, replies=(replace(first, receipt=second.receipt), second))):
             with self.assertRaises(ValueError):
                 audit(trace, broken)
+
+    def driver(self, **options):
+        params = dict(match="test", generation=1, seat=1, version="fixture", seed=23,
+                      ttl=6, score=uniform, critic=lambda _: .125)
+        return SeatPolicy(self.rules, **{**params, **options})
+
+    def test_callback_before_action_critic_exactly_one_wake_and_no_double_submit(self):
+        received = []
+
+        def value(step):
+            self.assertEqual(step.prefix, ())
+            self.assertEqual(step.available, (500, 200, 50, 0))
+            received.append("value")
+            return .375
+
+        def age_first(query):
+            self.assertEqual(received[0], "value")
+            received.append(query.field)
+            preferred = "decision" if query.step.prefix else {
+                "domain": "upgrade", "actor": 1}.get(query.field)
+            return [100. if o == preferred else -100. for o in query.options]
+
+        driver = self.driver(score=age_first, critic=value)
+        _, row, events = self.record(driver=driver)
+        with self.assertRaisesRegex(ValueError, "unsettled"):
+            driver(self.frame)
+        with self.assertRaisesRegex(ValueError, "foreign"):
+            driver.settle(replace(row, seat=2))
+        result = driver.settle(row, window=Window(self.beat, events))
+        self.assertEqual([r.action.item for r in result.outcomes], ["feudal"])
+        self.assertEqual(result.outcomes[0].payment, "paid")
+        self.assertEqual(received.count("value"), 1)
+        self.assertEqual((result.wake.policy, result.wake.critic, result.wake.choice),
+                         ("fixture", .375, True))
+        with self.assertRaisesRegex(ValueError, "no pending"):
+            driver.settle(row)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            driver(self.frame)
+        with self.assertRaisesRegex(ValueError, "foreign"):
+            driver(replace(self.frame, beat=replace(self.beat, tick=6, generation=2)))
+
+    def test_greedy_evaluation_never_produces_a_credit_sample(self):
+        driver = self.driver(greedy=True)
+        _, row, _ = self.record(driver=driver)
+        result = driver.settle(row)
+        self.assertTrue(result.trace.greedy)
+        self.assertIsNone(result.wake)
+
+    def test_wrong_seat_bad_critic_and_unselected_policy_write(self):
+        with self.assertRaisesRegex(ValueError, "foreign"):
+            self.driver(seat=2)(self.frame)
+        with self.assertRaisesRegex(ValueError, "critic"):
+            self.driver(critic=lambda _: float("inf"))(self.frame)
+        trace, row, _ = self.record()
+        with self.assertRaisesRegex(ValueError, "unselected"):
+            audit(replace(trace, actions=()), row)
+
+    def test_repeatable_per_seat_seed_and_no_hidden_observation(self):
+        first = self.driver()
+        second = self.driver()
+        secret = replace(self.frame, replies=("must not enter callback inputs",))
+        self.assertEqual(first(self.frame, buildable=CELLS), second(secret, buildable=CELLS))

@@ -190,6 +190,7 @@ def _catalog(view, rules, modes, held, buildable, site_limit):
                   tuple(sorted(view.resources)))
     return state, ordered
 
+
 @dataclass(frozen=True)
 class Opening:
     match: str

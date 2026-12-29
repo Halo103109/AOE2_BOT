@@ -28,9 +28,26 @@
 5. **提交。** 使用 `menu.requests(frame, rules, trace.actions, ttl=ttl_ticks, buildable=known_tiles)`。发送前从当前帧再构造一次菜单。跨局、错席、代际变化、库存、队列或权限导致的菜单变化都会拒绝旧结果。被选中的具体命令原样进入 `SeatFrame.claim` 或 `SeatFrame.wait`。底座只能争取剩下的对象和余额。
 6. **核对。** [只供裁判读取的审核器](../opening_policy/audit.py)对比所选动作、实际授权、命令来源、宿主回执和序号。等待只记为占用队列，不生成虚假支付。`Window` 由可信宿主提供同一局同一代际、从本拍开始直到观察截止的完整有序事件。调用现有 [Payments](../training/loop/trace.py) 追踪毛扣款、退款、完成或损失。若事件缺失或错位则标记未知，价格不符另列。退款不抵消当时发令这件事。事件提供方还须保证时间窗连续和来源真实。禁止把该窗口、审核结果或裁判对象交给打分函数。
 
+## 调用和结算
+
+[逐席回调](../opening_policy/seat.py)把上述接口串起来。每个席位单独构造一次 `SeatPolicy`，参数包含游戏和读档代际、席位、冻结策略版本、分席随机流的根种子、授权时长、评分函数及动作前标量价值函数。只有宿主能看到完整帧。评价函数只读第一条选择之前的经济局面，打分函数只读当前的 `Query`。游戏回执和事件不进入模型。
+
+```python
+from opening_policy.seat import SeatPolicy
+
+policy = SeatPolicy(rules, match=beat.match_id, generation=beat.generation,
+                    seat=seat, version=version, seed=seed, ttl=ttl_ticks,
+                    score=score, critic=critic)
+requests = policy(frame, buildable=known_tiles)
+# 宿主负责统一提交所有席位。这里只接收同一拍的逐席记录。
+result = policy.settle(record)
+```
+
+本例展示宿主接口，不会自行加载权重或启动游戏。重复请求、重复结算、错席、读档后沿用旧实例、未选择的策略写令都应被拒绝。若写入结果不明，禁止重试可能已付费的请求。核验完整事件时另传 `window=Window(record.beat, events)`。缺失事件不补造支付。每次评分可能拆成多个字段，`result.wake` 只记一次动作前价值。纯强制拍记时间和价值，贪心评估不会生成信用分配输入。应另行核验完整执行链和数据来源，不能把这条记录直接当合格 PPO 样本。
+
 ## 怎样接入学习器
 
-`choose(menu, score, seed=seed)` 接收一个按 `query.options` 顺序返回有限实数分数的函数。训练时逐项按温度采样，评估时另开 `greedy=True`。每拍使用独立随机种子。现阶段只有概率复核器，没有自动求导、优化器或新的常规对局入口。
+`choose(menu, score, seed=seed)` 接收一个按 `query.options` 顺序返回有限实数分数的函数。训练时逐项按温度采样，评估时另开 `greedy=True`。每拍使用独立随机种子。现阶段可[复核终局信号怎样传回开局](rl-regular-training.md)，尚未接入自动求导、优化器或新的常规对局入口。
 
 - 每拍保留不可变菜单、实际前缀、每个字段的完整支持集、分布、索引和种子。`ratio(trace, same_menu, score)` 在旧前缀上重算新概率。只算一次联合比率。测试中的旧联合概率为 0.5 × 0.4 × 0.75，新概率为 0.6 × 0.5 × 0.5，两者均为 0.15。仅把新策略主动结束的概率减半时，比率应变为 0.5。
 - 80 个固定种子覆盖主动立即结束、选 1 条、2 条和达到上限。旧策略复算均为 1。强制选择没有额外梯度，纯强制拍和贪心评估不能进入策略损失。不可按字段多次重复终局奖励。
@@ -38,11 +55,11 @@
 
 ## 复核与剩余边界
 
-[菜单与重放的 16 项测试](../tests/test_opening_policy.py)分别在 BOT 自带 [SIM 472b7a8](https://github.com/Halo103109/AOE2_sim/tree/472b7a850337d50a9792ee9022a5e96c60543010) 和训练域 [SIM 4628b3e](https://github.com/Halo103109/AOE2_sim/tree/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb) 上通过。[9 项跨接口测试](../tests/opening_host.py)只在后者和上述 WHOLE-01 候选提交上运行。
+[菜单与重放的 16 项测试](../tests/test_opening_policy.py)分别在 BOT 自带 [SIM 472b7a8](https://github.com/Halo103109/AOE2_sim/tree/472b7a850337d50a9792ee9022a5e96c60543010) 和训练域 [SIM 4628b3e](https://github.com/Halo103109/AOE2_sim/tree/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb) 上通过。[13 项跨接口测试](../tests/opening_host.py)只在后者和上述 WHOLE-01 候选提交上运行。
 
 ```bash
 python3 -B -m unittest discover -s tests -p 'test_opening_policy.py'
-python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_opening_policy","tests.opening_host"])'
+python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_opening_policy","tests.opening_host","tests.test_opening_credit"])'
 ```
 
 `SIM_ROOT` 为训练域 SIM 仓库目录，`WHOLE_ROOT` 为含候选版 `whole_game` 的独立 BOT 仓库目录。只读引用该目录，不把另一个分支的源码复制进来。
