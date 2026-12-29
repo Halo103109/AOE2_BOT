@@ -1,6 +1,7 @@
 """Updates on tiny, explicitly artificial sealed records. Never runs a match."""
 from dataclasses import replace
 from hashlib import sha256
+from math import exp, fsum, log
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -17,19 +18,19 @@ if Rules is not None:
     from opening_policy.batch import inspect_batch
 
 
-def synthetic(root, model, *, targets=("win", "loss", "unresolved")):
+def synthetic(root, model, *, targets=("win", "loss", "unresolved"), forced_ticks=()):
     """One six-wake prefix with deliberately varied labels, only for mechanics."""
     fixture = samples.ArchiveTests()
     pairs = []
     for match, target in zip("abcdef", targets):
-        r, ep = fixture.sample(model, match, target)
+        r, ep = fixture.sample(model, match, target, forced_ticks=forced_ticks)
         f = replace(r.fixture, family=match, opening=match)
         r = replace(r, fixture=f)
         pairs.append((r, archive.publish(root, r, model, replace(ep, family=match))))
     return pairs
 
 
-def choice_pair(root, actor, *, reward_worker):
+def choice_pair(root, actor, *, reward_worker, logged=None):
     """Two prescribed paths through the same actual menu, never a simulated return."""
     from opening_policy.audit import Outcome
     from opening_policy.batch import Episode
@@ -56,6 +57,9 @@ def choice_pair(root, actor, *, reward_worker):
                 break
         else:
             raise AssertionError("could not cover both fixture branches")
+        if logged is not None:
+            first, *rest = trace.picks
+            trace = replace(trace, picks=(replace(first, log_probs=tuple(map(log, logged))), *rest))
         menus.append(o)
         conditions = Conditions("fixture", "rules", "book", "fixed", "mixed", VERSION,
                                 "sample", 2, 1)
@@ -132,7 +136,11 @@ class Optimizer(TestCase):
                 self.assertEqual((h.wakes, h.choices, h.unresolved), (12, 12, 1))
                 self.assertGreater(min(h.actor_delta, h.critic_delta, h.max_probability_change), 0)
                 self.assertEqual(h.memory_delta > 0, actor is self.rnn)
-                self.assertGreater(h.kl, 0)
+                self.assertGreater(min(h.kl, h.replay_kl), 0)
+                self.assertGreater(h.max_probability_change, opt.CHANGE_FLOOR)
+                self.assertGreater(h.mean_probability_change, 0)
+                self.assertGreaterEqual(h.changed_prefixes, h.changed_wakes)
+                self.assertGreater(h.changed_wakes, 0)
             for k, v in recovered.first.items():
                 np.testing.assert_array_equal(v, direct.first[k])
                 np.testing.assert_array_equal(recovered.second[k], direct.second[k])
@@ -244,7 +252,9 @@ class Optimizer(TestCase):
         ticket = ck.publish(self.root, state)
         file = ck.path(self.root, state.contract, 0)
         source = file.read_bytes()
-        for edit in (lambda b: b.update(schema="other"), lambda b: b.update(optimizer="prior"),
+        for edit in (lambda b: b.update(schema="campaign-step-1"),
+                     lambda b: b.update(optimizer="campaign-adam-1"),
+                     lambda b: b.update(change_floor=1e-12),
                      lambda b: b.update(architecture="feedforward"), lambda b: b.update(epoch=1),
                      lambda b: b["second"].update(policy=[-1.]*4),
                      lambda b: b["first"].update(policy=[.2]*4),
@@ -276,3 +286,218 @@ class Optimizer(TestCase):
         before = probability(actor, menu)
         self.assertGreater(after[0], before)
         self.assertLess(after[1], before)
+
+    def test_rounded_archived_probabilities_cannot_create_a_policy_change(self):
+        # Distinct actor and critic parameters. Equal logits for both legal choices.
+        w = dict(self.ff.weights)
+        w["policy"] = np.zeros_like(w["policy"])
+        w["option"] = np.zeros_like(w["option"])
+        b = opt.rebuild(self.ff, w)
+        w["policy"] = w["policy"] + .02
+        w["critic"] = w["critic"] + .02
+        c = opt.rebuild(b, w)
+        logged = (.500000000002, .499999999998)
+        contract, menu = choice_pair(self.root, b, reward_worker=True, logged=logged)
+        state = opt.start(contract, b)
+        self.assertEqual((probability(b, menu), probability(c, menu)), (.5, .5))
+        self.assertTrue(all(not np.array_equal(b.weights[k], c.weights[k])
+                            for k in ("policy", "critic")))
+        for model in (b, c):
+            with self.assertRaises(opt.NoPolicyChange) as rejected:
+                opt._shift(self.root, state, model)
+            row = rejected.exception.shift
+            self.assertEqual((row.max_probability_change, row.mean_probability_change,
+                              row.changed_prefixes, row.changed_wakes, row.replay_kl), (0, 0, 0, 0, 0))
+            self.assertEqual((row.choices, row.choice_prefixes, row.compared_probabilities), (2, 2, 4))
+        # The original authenticity check is unchanged.
+        with self.assertRaisesRegex(ValueError, "behavior distribution changed"):
+            choice_pair(self.root, b, reward_worker=True, logged=(.500001, .499999))
+
+    def test_real_adam_change_below_floor_rejects_without_mutating_parent(self):
+        state = self.ready(rate=1e-10)
+        pin = ck.publish(self.root, state)
+        before = state.candidate
+        actual = opt._adam(state, opt._gradient(self.root, state)[0])[0]
+        for k in ("policy", "critic"):
+            self.assertFalse(np.array_equal(actual.weights[k], before.weights[k]))
+        with self.assertRaises(opt.NoPolicyChange) as rejected:
+            opt.advance(self.root, state)
+        shift = rejected.exception.shift
+        self.assertEqual(opt.CHANGE_FLOOR, 1e-6)
+        self.assertTrue(0 < shift.mean_probability_change <= shift.max_probability_change
+                        < opt.CHANGE_FLOOR)
+        self.assertEqual((shift.changed_wakes, shift.changed_prefixes), (0, 0))
+        self.assertEqual(ck.stamp(self.restore(state, pin)), pin)
+        self.assertFalse(ck.path(self.root, state.contract, 1).exists())
+
+    def test_only_forced_wakes_give_no_probability_evidence(self):
+        data = synthetic(self.root, self.ff, forced_ticks=range(0, 18, 3))
+        state = opt.start(opt.Contract.fixtures(data), self.ff)
+        changed = opt.ActorCritic.initial(seed=7, width=self.ff.width)
+        with self.assertRaisesRegex(ValueError, "no reachable multi-option"):
+            opt._shift(self.root, state, changed)
+        with self.assertRaisesRegex(ValueError, "no choices"):
+            opt.advance(self.root, state)
+
+    def test_gru_must_use_own_history_including_a_forced_first_wake(self):
+        from opening_policy.choice import replay
+
+        b = self.rnn
+        w = dict(b.weights)
+        w["gru"] = w["gru"].copy()
+        w["gru"][2*b.width:, -1] += .2
+        c = opt.rebuild(b, w)
+        data = synthetic(self.root, b, forced_ticks=(0, 6, 9, 12, 15))
+        state = opt.start(opt.Contract.fixtures(data), b)
+        shift = opt._shift(self.root, state, c)
+        # At tick 3, replaying both models on recorded B memory gives a false zero.
+        # Advance each from the initial forced STOP instead. No fitted targets here.
+        values, changed, prefixes = [], 0, 0
+        for r, seal in data:
+            if seal.target == "unresolved":
+                continue
+            d0, d1, *_ = archive.restore(self.root, r, b, expected=seal).decisions
+            t = d1.trace
+            self.assertFalse(d0.trace.trainable)
+            self.assertTrue(t.trainable)
+            hb = b.advance(b.zero(), d0.trace)[0]
+            hc = c.advance(c.zero(), d0.trace)[0]
+            old = replay(t, t.opening, b.bind(hb).score)
+            same = replay(t, t.opening, c.bind(d1.memory).score)
+            self.assertEqual(old.picks, same.picks)
+            new = replay(t, t.opening, c.bind(hc).score)
+            for a, z in zip(old.picks, new.picks, strict=True):
+                if len(a.options) > 1:
+                    diffs = [abs(exp(v)-exp(u)) for u, v in zip(a.log_probs, z.log_probs, strict=True)]
+                    values.extend(diffs)
+                    prefixes += 1
+                    changed += max(diffs) > opt.CHANGE_FLOOR
+        self.assertEqual((shift.choices, shift.changed_wakes), (2, 2))
+        self.assertEqual((shift.choice_prefixes, shift.changed_prefixes), (prefixes, changed))
+        self.assertEqual(shift.compared_probabilities, len(values))
+        self.assertEqual(shift.max_probability_change, max(values))
+        self.assertAlmostEqual(shift.mean_probability_change, fsum(values)/len(values), places=15)
+
+    def test_conflicting_shift_history_cannot_be_restored_even_if_reencoded(self):
+        state = self.ready()
+        zero = ck.publish(self.root, state)
+        first = opt.advance(self.root, state)
+        ticket = ck.publish(self.root, first, prior=zero)
+        saved = ck.path(self.root, state.contract, 1)
+        raw = saved.read_bytes()
+        for patch_row in (dict(changed_wakes=0), dict(changed_wakes=99),
+                          dict(choice_prefixes=1), dict(changed_prefixes=0),
+                          dict(max_probability_change=opt.CHANGE_FLOOR),
+                          dict(mean_probability_change=0.), dict(compared_probabilities=1),
+                          dict(replay_kl=.1)):
+            body = json.loads(raw)
+            body["history"][0].update(patch_row)
+            changed = encode(body)
+            saved.write_bytes(changed)
+            claimed = replace(ticket, digest=sha256(changed).hexdigest())
+            with self.assertRaisesRegex(ValueError, "invalid probability shift"):
+                self.restore(state, claimed)
+        saved.write_bytes(raw)
+        self.assertEqual(ck.stamp(self.restore(state, ticket)), ticket)
+
+    def three_way(self):
+        """Real three-domain menu. Construct output weights for prescribed probabilities."""
+        from random import Random
+        from opening_policy.choice import Query, choose
+        from tests.test_opening_policy import fixture
+
+        f = fixture()
+        f.modes = {"economy": "policy", "production": "policy"}
+        menu = samples.Opening.from_frame(f, samples.ArchiveTests.rules)
+        options = tuple(dict.fromkeys(a.domain for a in menu.step().legal))
+        self.assertEqual(options, ("decision", "economy", "production"))
+        query = Query(menu.step(), "domain", (), options)
+        hidden = self.ff._forward(query)[1][-1]
+        stream = next(n for n in range(100)
+                      if .2 < Random(samples.stream_seed(n, menu)).random() < .4)
+        cut = Random(samples.stream_seed(stream, menu)).random()
+
+        def model(probabilities):
+            w = dict(self.ff.weights)
+            w["policy"] = np.linalg.lstsq(hidden, np.log(probabilities), rcond=None)[0]
+            return opt.rebuild(self.ff, w)
+
+        def seal(behavior, recorded):
+            pairs = []
+            for key in ("win", "loss"):
+                o = replace(menu, match=key)
+                trace = choose(o, recorded.score, seed=samples.stream_seed(stream, o))
+                self.assertFalse(trace.actions)
+                reg = samples.Registration(
+                    "three-way", key, samples.Fixture(key, key, "test", False, stream),
+                    samples.Conditions("fixture", "rules", "book", "fixed", "mixed",
+                                       samples.VERSION, "sample", 2, 1), behavior.version, 1, ())
+                wake = samples.Wake.from_trace(trace, policy=behavior.version,
+                                               critic=behavior.critic(o.step()))
+                d = samples.Decision(trace, (), wake, None, "", (), 2)
+                ep = samples.Episode(key, "train", key, 2, (d,))
+                pairs.append((reg, archive.publish(self.root, reg, behavior, ep)))
+            return opt.start(opt.Contract.fixtures(pairs), behavior)
+
+        return model, seal, cut
+
+    def test_changes_to_unsampled_options_count_even_if_selected_probability_is_fixed(self):
+        model, seal, _ = self.three_way()
+        b = model([.5, .25, .25])
+        c = model([.5, .28, .22])
+        state = seal(b, b)
+        shift = opt._shift(self.root, state, c)
+        self.assertEqual((shift.choices, shift.changed_wakes, shift.choice_prefixes,
+                          shift.changed_prefixes, shift.compared_probabilities), (2, 2, 2, 2, 6))
+        self.assertAlmostEqual(shift.max_probability_change, .03, places=12)
+        self.assertAlmostEqual(shift.mean_probability_change, .02, places=12)
+        self.assertAlmostEqual(shift.kl, .25 * (log(.25/.28) + log(.25/.22)), places=12)
+        self.assertAlmostEqual(shift.replay_kl, shift.kl, places=14)
+        self.assertEqual(shift.clip_fraction, 0.)
+
+    def test_tolerated_rounding_cannot_redirect_the_original_sample(self):
+        model, seal, cut = self.three_way()
+        # On the original stream the archived CDF just selects STOP, while B selects work.
+        low, high = cut - 1e-12, cut + 1e-12
+        b = model([low, (1-low)/2, (1-low)/2])
+        logged = model([high, (1-high)/2, (1-high)/2])
+        state = seal(b, logged)  # both distributions pass the original log-probability tolerance
+        with self.assertRaisesRegex(ValueError, "unreachable behavior prefix"):
+            opt._shift(self.root, state, model([.4, .3, .3]))
+
+    def test_archive_tolerance_cannot_promote_subthreshold_recomputed_change(self):
+        model, seal, _ = self.three_way()
+        b = model([.5, .25, .25])
+        logged = model([.500000000002, .249999999998, .25])
+        c = model([.499999000001, .250000999999, .25])
+        # Comparing the archive to C alone would exceed 1e-6 on two coordinates.
+        state = seal(b, logged)
+        with self.assertRaises(opt.NoPolicyChange) as rejected:
+            opt._shift(self.root, state, c)
+        maximum = rejected.exception.shift.max_probability_change
+        self.assertAlmostEqual(maximum, .000000999999, places=13)
+        self.assertLess(maximum, opt.CHANGE_FLOOR)
+
+    def test_clipping_still_uses_recorded_denominator_while_both_kl_checks_run(self):
+        from opening_policy.objective import objective
+
+        model, seal, _ = self.three_way()
+        b = model([.4, .3, .3])
+        logged = model([.400000000002, .299999999998, .3])
+        c = model([.480000000001, .259999999999, .26])
+        state = seal(b, logged)
+        entry = state.contract.entries[0]
+        ep = archive.restore(self.root, entry.registration, b, expected=entry.seal)
+        trace = ep.decisions[0].trace
+        result = objective(c, b, trace, advantage=1., value_target=1.)
+        self.assertLess(result.ratio, 1.2)
+        self.assertFalse(result.clipped)
+        self.assertGreater(.480000000001 / .4, 1.2)
+        shift = opt._shift(self.root, state, c)
+        self.assertEqual(shift.clip_fraction, 0.)
+        self.assertGreater(shift.replay_kl, shift.kl)
+        # A limit between the two must reject even though archived KL alone passes.
+        cfg = replace(state.contract.settings, max_kl=(shift.kl+shift.replay_kl)/2)
+        tight = opt.start(replace(state.contract, settings=cfg), b)
+        with self.assertRaisesRegex(ValueError, "candidate KL"):
+            opt._shift(self.root, tight, c)

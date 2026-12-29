@@ -19,14 +19,16 @@ from training.loop.rewards import REWARD
 
 from . import archive
 from .batch import inspect_batch
-from .choice import replay
+from .choice import choose, replay
 from .credit import CLOCK, SCHEDULES, review
 from .features import VERSION as FEATURES
 from .memory import Recurrent
 from .menu import check
 from .network import ActorCritic
 
-VERSION = "campaign-adam-1"
+VERSION = "campaign-adam-2"
+# Pre-registered numerical guard, independent of archived log-probability tolerance.
+CHANGE_FLOOR = 1e-6  # strict absolute probability difference, one part per million
 NUMERIC = ("float64", np.__version__, tuple(sys.version_info[:2]))
 
 
@@ -124,7 +126,7 @@ class Contract:
 
     @property
     def identity(self):
-        return digest((VERSION, NUMERIC, FEATURES, REWARD, archive.VERSION, asdict(self)))
+        return digest((VERSION, CHANGE_FLOOR, NUMERIC, FEATURES, REWARD, archive.VERSION, asdict(self)))
 
     @classmethod
     def fixtures(cls, pairs, *, held_out=(), settings=Settings()):
@@ -185,7 +187,46 @@ def model_ok(model):
 
 
 @dataclass(frozen=True)
-class Report:
+class Shift:
+    """Only reachable multi-option prefixes. Counts are per visit, not unique maps."""
+    choices: int
+    kl: float  # archived behavior against C, retained for the original safety check
+    replay_kl: float  # freshly scored B against C on the same device
+    clip_fraction: float
+    max_probability_change: float
+    mean_probability_change: float
+    compared_probabilities: int
+    choice_prefixes: int
+    changed_prefixes: int
+    changed_wakes: int
+
+    def validate_shift(self, limit):
+        check(all(type(n) is int for n in (self.choices, self.compared_probabilities,
+                  self.choice_prefixes, self.changed_prefixes, self.changed_wakes))
+              and 0 < self.changed_wakes <= self.choices <= self.choice_prefixes
+              and self.changed_wakes <= self.changed_prefixes <= self.choice_prefixes
+              and self.choices - self.changed_wakes <= self.choice_prefixes - self.changed_prefixes
+              and 2 * self.choice_prefixes <= self.compared_probabilities
+              and all(number(x) for x in (self.kl, self.replay_kl, self.clip_fraction,
+                      self.max_probability_change, self.mean_probability_change))
+              and 0 <= self.kl <= limit and 0 <= self.replay_kl <= limit
+              and 0 <= self.clip_fraction <= 1
+              and CHANGE_FLOOR < self.max_probability_change <= 1
+              and 0 < self.mean_probability_change <= self.max_probability_change,
+              "invalid probability shift")
+
+
+class NoPolicyChange(ValueError):
+    """Diagnostics for a rejected update. No candidate or optimizer state is returned."""
+    def __init__(self, shift):
+        self.shift = shift
+        super().__init__(f"no policy shift above {CHANGE_FLOOR:g}: "
+                         f"max={shift.max_probability_change:g} mean={shift.mean_probability_change:g} "
+                         f"changed={shift.changed_wakes}/{shift.choices}")
+
+
+@dataclass(frozen=True)
+class Report(Shift):
     epoch: int
     before: str
     after: str
@@ -196,11 +237,7 @@ class Report:
     critic_delta: float
     memory_delta: float
     wakes: int
-    choices: int
     unresolved: int
-    kl: float
-    max_probability_change: float
-    clip_fraction: float
 
 
 @dataclass(frozen=True, eq=False)
@@ -237,11 +274,11 @@ class State:
                   and h.before == before and fingerprint(h.after) and h.after != before
                   and all(type(n) is int for n in (h.wakes, h.choices, h.unresolved))
                   and 0 < h.choices <= h.wakes and 0 <= h.unresolved < len(self.contract.entries)
-                  and all(number(x) for x in (h.loss, h.norm, h.scale, h.kl, h.clip_fraction,
-                          h.max_probability_change, h.actor_delta, h.critic_delta, h.memory_delta))
+                  and all(number(x) for x in (h.loss, h.norm, h.scale, h.actor_delta,
+                                               h.critic_delta, h.memory_delta))
                   and 0 < h.scale <= 1 and min(h.actor_delta, h.critic_delta, h.norm) > 0
-                  and h.memory_delta >= 0 and 0 < h.max_probability_change <= 1
-                  and 0 <= h.kl <= opt.max_kl and 0 <= h.clip_fraction <= 1, "invalid update history")
+                  and h.memory_delta >= 0, "invalid update history")
+            h.validate_shift(opt.max_kl)
             before = h.after
         check(before == self.candidate.version, "wrong candidate")
         for moments in (self.first, self.second):
@@ -338,40 +375,79 @@ def _adam(state, gradients):
     return candidate, frozen(first, candidate), frozen(second, candidate, nonnegative=True), norm, scale
 
 
+def _pairs(episode, behavior, candidate):
+    """Rebuild both CPU float64 histories. A forced wake still advances both memories."""
+    check(type(behavior) in (ActorCritic, Recurrent) and type(candidate) is type(behavior)
+          and behavior.width == candidate.width, "incompatible shift models")
+    recurrent = type(behavior) is Recurrent
+    if recurrent:
+        prior, current = behavior.zero(), candidate.zero()
+    for decision in episode.decisions:
+        t = decision.trace
+        if t.trainable:
+            b = behavior.bind(prior) if recurrent else behavior
+            c = candidate.bind(current) if recurrent else candidate
+            # _read has already authenticated the saved probabilities and sampler.
+            # Re-run B's actual draw too: near a CDF boundary tiny tolerated differences
+            # must not redirect evaluation onto a prefix that B would never have taken.
+            old = choose(t.opening, b.score, seed=t.seed, temperature=t.temperature)
+            check(old.actions == t.actions and len(old.picks) == len(t.picks)
+                  and all((a.field, a.options, a.index) == (p.field, p.options, p.index)
+                          and exp(a.log_probs[a.index]) > 0
+                          for a, p in zip(old.picks, t.picks, strict=True)),
+                  "unreachable behavior prefix")
+            yield t, old, replay(t, t.opening, c.score)
+        if recurrent:
+            prior, _ = behavior.advance(prior, t)
+            current, _ = candidate.advance(current, t)
+
+
 def _shift(root, state, candidate):
-    """KL on old, sampled prefixes only. Forced wakes do not dilute this check."""
+    """A fixed per-option floor, never a comparison of rounded archive values to C."""
     mass = _mass(state.contract)
-    kl = weight = clipped = biggest = 0.
-    eps = state.contract.settings.ppo_clip
+    kl = replay_kl = weight = clipped = biggest = mean = 0.
+    choices = prefixes = probabilities = changed_wakes = changed_prefixes = 0
+    cfg = state.contract.settings
     for e in state.contract.entries:
         if e.seal.target == "unresolved":
             continue
         ep = _read(root, e, state.behavior)
         mult = mass[ep.family] / len(ep.decisions)
-        memory = candidate.zero() if type(candidate) is Recurrent else None
-        for d in ep.decisions:
-            t = d.trace
-            scorer = candidate if memory is None else candidate.bind(memory)
-            if t.trainable:
-                new = replay(t, t.opening, scorer.score)
-                lr = new.log_prob - t.log_prob
-                check(isfinite(lr) and -700 < lr < 700, "unstable candidate ratio")
-                weight += mult
-                clipped += mult * (abs(exp(lr)-1.) > eps)
-                for a, b in zip(t.picks, new.picks, strict=True):
-                    if len(a.options) == 1:
-                        continue
-                    for lp, lq in zip(a.log_probs, b.log_probs, strict=True):
-                        p = exp(lp)
-                        kl += mult * p * (lp - lq)
-                        biggest = max(biggest, abs(p - exp(lq)))
-            if memory is not None:
-                memory, _ = candidate.advance(memory, t)
+        for t, old, new in _pairs(ep, state.behavior, candidate):
+            lr = new.log_prob - t.log_prob  # original recorded PPO denominator
+            check(isfinite(lr) and -700 < lr < 700, "unstable candidate ratio")
+            weight += mult
+            clipped += mult * (abs(exp(lr)-1.) > cfg.ppo_clip)
+            choices += 1
+            before = changed_prefixes
+            for saved, a, b in zip(t.picks, old.picks, new.picks, strict=True):
+                if len(a.options) == 1:
+                    continue
+                prefixes += 1
+                local = 0.
+                for lp, lb, lc in zip(saved.log_probs, a.log_probs, b.log_probs, strict=True):
+                    p = exp(lb)
+                    kl += mult * exp(lp) * (lp - lc)
+                    replay_kl += mult * p * (lb - lc)
+                    change = abs(p - exp(lc))
+                    probabilities += 1
+                    mean += (change - mean) / probabilities
+                    local = max(local, change)
+                biggest = max(biggest, local)
+                changed_prefixes += int(local > CHANGE_FLOOR)
+            changed_wakes += int(changed_prefixes > before)
         del ep
-    check(weight > 0 and biggest > 0 and isfinite(kl) and kl / weight >= -1e-10,
-          "no policy shift or invalid KL")
-    check(kl / weight <= state.contract.settings.max_kl, "candidate KL limit")
-    return max(0., kl / weight), biggest, clipped / weight
+    check(weight > 0 and probabilities > 0, "no reachable multi-option prefix")
+    for value in (kl, replay_kl):
+        check(isfinite(value) and value / weight >= -1e-10, "invalid KL")
+        check(value / weight <= cfg.max_kl, "candidate KL limit")
+    shift = Shift(choices, max(0., kl / weight), max(0., replay_kl / weight),
+                  clipped / weight, biggest, mean, probabilities,
+                  prefixes, changed_prefixes, changed_wakes)
+    if not changed_wakes:
+        raise NoPolicyChange(shift)
+    shift.validate_shift(cfg.max_kl)
+    return shift
 
 
 def advance(root, state, *, verifier=None):
@@ -390,10 +466,12 @@ def advance(root, state, *, verifier=None):
 
     check(model.version != state.behavior.version and min(delta("policy"), delta("critic")) > 0,
           "missing actor or critic change")
-    kl, biggest, clipped = _shift(root, state, model)
-    h = Report(state.epoch+1, state.candidate.version, model.version, loss, norm, scale,
-               delta("policy"), delta("critic"), delta("gru"), wakes, choices,
-               sum(e.seal.target == "unresolved" for e in state.contract.entries), kl, biggest, clipped)
+    shift = _shift(root, state, model)
+    check(shift.choices == choices, "inconsistent multi-option wake count")
+    h = Report(**asdict(shift), epoch=state.epoch+1, before=state.candidate.version,
+               after=model.version, loss=loss, norm=norm, scale=scale, actor_delta=delta("policy"),
+               critic_delta=delta("critic"), memory_delta=delta("gru"), wakes=wakes,
+               unresolved=sum(e.seal.target == "unresolved" for e in state.contract.entries))
     state.contract.verify(verifier)
     result = State(state.contract, state.behavior, model, m, v,
                    (*state.history, h), stamp(state).digest)

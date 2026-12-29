@@ -11,10 +11,10 @@ from tempfile import NamedTemporaryFile
 from training.loop.protocol import encode, fingerprint
 
 from .menu import check
-from .optimizer import (NUMERIC, VERSION, ActorCritic, Contract, Recurrent, Report, State,
-                        _read, frozen)
+from .optimizer import (CHANGE_FLOOR, NUMERIC, VERSION, ActorCritic, Contract, Recurrent,
+                        Report, State, _read, frozen)
 
-SCHEMA = "campaign-step-1"
+SCHEMA = "campaign-step-2"
 LIMIT = 64 << 20
 
 
@@ -36,7 +36,7 @@ class Stamp:
 
 def _serialize(state):
     state.validate()
-    body = dict(schema=SCHEMA, optimizer=VERSION, numeric=NUMERIC,
+    body = dict(schema=SCHEMA, optimizer=VERSION, numeric=NUMERIC, change_floor=CHANGE_FLOOR,
                 contract=asdict(state.contract), binding=state.contract.identity,
                 architecture="gru" if type(state.behavior) is Recurrent else "feedforward",
                 behavior=json.loads(state.behavior.export()), candidate=json.loads(state.candidate.export()),
@@ -118,7 +118,7 @@ def resume(root, contract, *, expected, records, verifier=None):
     try:
         body = json.loads(raw)
         check(body["schema"] == SCHEMA and body["optimizer"] == VERSION
-              and encode(body["numeric"]) == encode(NUMERIC)
+              and body["change_floor"] == CHANGE_FLOOR and encode(body["numeric"]) == encode(NUMERIC)
               and body["binding"] == contract.identity and body["epoch"] == expected.epoch
               and encode(body["contract"]) == encode(asdict(contract))
               and body["architecture"] in ("feedforward", "gru"), "checkpoint version or data mismatch")

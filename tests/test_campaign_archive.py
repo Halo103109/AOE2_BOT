@@ -36,7 +36,7 @@ class ArchiveTests(TestCase):
         self.addCleanup(root.cleanup)
         self.root = Path(root.name)
 
-    def sample(self, actor=None, match="fixed", target="win"):
+    def sample(self, actor=None, match="fixed", target="win", *, forced_ticks=()):
         model = actor or self.actor
         f = Fixture("family", "map", "pressure", False, 5)
         contract = Conditions("engine", "rules", "book", "wrapper", "mixed", VERSION, "sample", 90, 1)
@@ -46,7 +46,7 @@ class ArchiveTests(TestCase):
         for t in range(0, 18, 3):
             frame = fixture(tick=t)
             frame.beat.match_id = match
-            frame.modes = dict(economy="policy")
+            frame.modes = {} if t in forced_ticks else dict(economy="policy")
             o = Opening.from_frame(frame, self.rules)
             o = replace(o, state=replace(o.state, history=history))
             scorer = model.bind(h) if type(model) is Recurrent else model
