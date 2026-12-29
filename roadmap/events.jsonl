@@ -349,3 +349,5 @@
 {"date": "2026-12-29", "id": "LINK-02", "state": "blocked", "note": "用户已暂停实机验证。待明确恢复后再验证原生同局刷新、两个不同席位及断连，不阻塞整局学习。", "evidence": "docs/live-probe-results.md"}
 {"date": "2026-12-29", "id": "LINK-03", "state": "doing", "note": "已通过 7 项本地只记录建议测试，包括过期、错席、重放和菜单变更。未接入 PER 回传或真实模型，保留前置条件。", "evidence": "docs/live-probe-results.md"}
 {"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "已在固定输入验证调工、建设、生产和研究的同拍预算、条件采样与回执区分。需在修复后宿主验证实际扣款、取消退款及跨拍预留。", "evidence": "docs/opening-policy.md"}
+{"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "已用固定观测核对跨拍预留、主动放弃、超额消费拦截和第二座城镇中心继续生产。待修复版宿主与真实支付退款证据。", "evidence": "docs/campaign-control.md"}
+{"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "已在固定观测接入侦察、攻守、任务暂停、续期、恢复与交还。仍需实际行为、完整编组战略和跨版本权限复核。", "evidence": "docs/campaign-control.md"}

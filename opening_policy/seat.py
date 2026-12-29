@@ -38,23 +38,30 @@ class SeatPolicy:
         self._pending = None
         self._next_tick = 0
 
-    def __call__(self, frame, *, buildable=()):
+    def _check_frame(self, frame):
         check(self._pending is None, "unsettled proposal")
         beat = frame.beat
         check((beat.match_id, beat.generation, frame.view.owner) == self.identity,
               "foreign seat or generation")
         check(beat.tick >= self._next_tick, "stale callback")
-        tiles = frozenset(buildable)
-        menu = Opening.from_frame(frame, self.rules, buildable=tiles)
+
+    def _sample(self, menu):
         # Value is computed before any sampled field. No replies or host objects.
         value = self.critic(menu.step())
         check(type(value) in (int, float) and isfinite(value), "invalid pre-action critic")
         # Caller assigns a seed per game. A random host UUID must not perturb replay.
-        stream = f"{self.seed}/{beat.generation}/{frame.view.owner}/{beat.tick}"
+        stream = f"{self.seed}/{menu.generation}/{menu.seat}/{menu.tick}"
         seed = int.from_bytes(sha256(stream.encode("ascii")).digest(), "big")
         trace = choose(menu, self.score, seed=seed, greedy=self.greedy, temperature=self.temperature)
-        requests = menu.requests(frame, self.rules, trace.actions, ttl=self.ttl, buildable=tiles)
         wake = None if self.greedy else Wake.from_trace(trace, policy=self.version, critic=value)
+        return trace, wake
+
+    def __call__(self, frame, *, buildable=()):
+        self._check_frame(frame)
+        tiles = frozenset(buildable)
+        menu = Opening.from_frame(frame, self.rules, buildable=tiles)
+        trace, wake = self._sample(menu)
+        requests = menu.requests(frame, self.rules, trace.actions, ttl=self.ttl, buildable=tiles)
         self._pending = trace, wake
         return requests
 

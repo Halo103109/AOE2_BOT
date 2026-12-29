@@ -59,15 +59,18 @@ def vars_for_order(order):
     return dict(actor=order.actor, verb=order.verb, item=order.item)
 
 
-def _validate_receipt(row, grant, reply, action):
+def _validate_receipt(row, grant, reply, action, *, pause=False):
     cmd = reply.command
     order = cmd.order
     check((order.actor, order.verb, order.item, order.target, order.point)
           == (action.actor, action.verb, action.item, action.target, action.point), "changed action")
     check(cmd.source == "policy" and cmd.grant == grant and cmd.sequence == grant.lease.grant_seq
           and cmd.decision, "unattributed command")
-    check(grant.target == UnitOrderSpec(action.actor, action.verb, action.target,
-                                       action.point, action.item), "grant target changed")
+    if pause:
+        check(action.verb in ("idle", "guard"), "unexpected pause")
+    else:
+        check(grant.target == UnitOrderSpec(action.actor, action.verb, action.target,
+                                           action.point, action.item), "grant target changed")
     serial = reply.serial
     if reply.accepted:
         check(type(serial) is tuple and len(serial) == 2 and type(serial[0]) is int
@@ -84,7 +87,7 @@ def _validate_receipt(row, grant, reply, action):
           and receipt.status == status, "wrong host receipt")
 
 
-def audit(trace, record, *, window=None):
+def audit(trace, record, *, window=None, transitions=None):
     """Return outcomes in selected order, or stop on missing or conflicting authority."""
     opening = trace.opening
     check(record.awake and record.ticks > 0 and
@@ -97,12 +100,17 @@ def audit(trace, record, *, window=None):
         check(cmd.beat == record.beat and cmd.seat == record.seat, "foreign command")
         check(cmd.order.actor not in replies, "duplicate reply")
         replies[cmd.order.actor] = reply
-    allowed = {a.actor for a in actions if a.verb != "wait"}
+    allowed = {a.actor for a in actions if a.verb not in ("wait", "reserve", "release")}
     check(all(actor in allowed or r.command.source != "policy"
               for actor, r in replies.items()), "unselected policy command")
     payments = _payments(record, window)
     out = []
     for i, a in enumerate(actions):
+        if a.domain == "lifecycle" or a.verb in ("reserve", "release"):
+            check(transitions is not None and a in transitions
+                  and transitions[a].action == a, "missing transition evidence")
+            out.append(transitions[a])
+            continue
         goal = f"opening/{opening.tick}/{i}/{a.verb}"
         grant = record.grants.get(a.actor)
         reply = replies.get(a.actor)

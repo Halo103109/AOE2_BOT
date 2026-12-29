@@ -55,6 +55,18 @@ class State:
     # Only currently visible or previously observed economic data.
     own: tuple
     resources: tuple
+    readiness: tuple = ()
+    contacts: tuple = ()
+    tasks: tuple = ()
+
+
+@dataclass(frozen=True)
+class Saving:
+    target: Intent
+    expires: int
+
+    def spendable(self, stock):
+        return tuple(max(0, v - n) for v, n in zip(stock, self.target.cost, strict=True))
 
 
 @dataclass(frozen=True)
@@ -65,6 +77,7 @@ class Step:
     remaining_pop: int
     legal: tuple[Intent, ...]
     blocked: tuple[tuple[Intent, str], ...]
+    saving: Saving | None = None
 
 
 def _footprint(point, spec):
@@ -187,7 +200,8 @@ def _catalog(view, rules, modes, held, buildable, site_limit):
                   tuple(view.stock), population, tuple(sorted(view.techs)),
                   tuple(sorted((u.id, u.kind, u.pos, u.finished, u.inside, tuple(u.queue),
                                 u.cargo, u.cargo_kind, work(u)) for u in view.own)),
-                  tuple(sorted(view.resources)))
+                  tuple(sorted(view.resources)),
+                  tuple(sorted((u.id, u.hp, u.ready, u.capacity_used) for u in view.own)))
     return state, ordered
 
 
@@ -199,6 +213,8 @@ class Opening:
     seat: int
     state: State
     catalog: tuple[Intent, ...]
+    saving: Saving | None = None
+    save_ticks: int = 0
 
     @classmethod
     def from_frame(cls, frame, rules, *, buildable=(), site_limit=2):
@@ -215,6 +231,10 @@ class Opening:
         stock, room = self.state.stock, self.state.free_pop
         actors, tiles, research = set(), set(), set()
         chosen = []
+        saving = self.saving
+
+        def spendable():
+            return stock if saving is None else saving.spendable(stock)
 
         def blocked_by(a):
             if a == STOP:
@@ -223,13 +243,23 @@ class Opening:
                 return "limit"
             if a.actor in actors:
                 return "actor"
+            if a.verb == "release":
+                return "" if saving and (a.actor, a.item) == (saving.target.actor, saving.target.item) else "inactive"
+            if a.verb == "reserve":
+                if saving or self.save_ticks <= 0 or a.item in research:
+                    return "inactive"
+                return "" if any(n > v for n, v in zip(a.cost, stock, strict=True)) else "funded"
+            if saving and a != saving.target:
+                if a.actor == saving.target.actor or (a.verb == "research" and a.item == saving.target.item):
+                    return "reserved"
             if a.verb == "research" and a.item in research:
                 return "research"
             if tiles.intersection(a.tiles):
                 return "site"
             if a.pop and a.pop > room:
                 return "population"
-            if any(need > held for need, held in zip(a.cost, stock, strict=True)):
+            balance = stock if saving and a == saving.target else spendable()
+            if any(need > held for need, held in zip(a.cost, balance, strict=True)):
                 return "stock"
             return ""
 
@@ -241,16 +271,25 @@ class Opening:
             reason = blocked_by(a)
             check(not reason, f"illegal prefix: {reason}")
             chosen.append(a)
+            if a.verb == "release":
+                saving = None
+                continue
             actors.add(a.actor)
+            if a.verb == "reserve":
+                target = by_key[("upgrade", a.actor, "research", a.item, 0, None)]
+                saving = Saving(target, self.tick + self.save_ticks)
+                continue
+            if saving and a == saving.target:
+                saving = None
             tiles.update(a.tiles)
             if a.verb == "research":
                 research.add(a.item)
             room -= a.pop
             stock = tuple(x - y for x, y in zip(stock, a.cost, strict=True))
         groups = [(a, blocked_by(a)) for a in self.catalog]
-        return Step(self.state, tuple(chosen), stock, room,
+        return Step(self.state, tuple(chosen), spendable(), room,
                     tuple(a for a, reason in groups if not reason),
-                    tuple((a, reason) for a, reason in groups if reason))
+                    tuple((a, reason) for a, reason in groups if reason), saving)
 
     def requests(self, frame, rules, actions, *, ttl, buildable=(), site_limit=2):
         """Only trusted caller sees the host frame. Never re-score or replace the pick."""

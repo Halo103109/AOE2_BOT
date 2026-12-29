@@ -1,0 +1,311 @@
+"""Exercise actual WHOLE-01 arbitration on prescribed observations and receipts.
+
+No World or match is constructed. The tape has no economy, movement or combat
+model. It only supplies prewritten views and fake acknowledgements for orders.
+"""
+from dataclasses import replace
+from types import SimpleNamespace as Box
+from unittest import TestCase
+
+from sim import Order, Rules
+from sim.model import Contact, with_commands
+from sim.session.orders import executed
+from whole_game.host import WholeGame
+
+from opening_policy.bridge import Campaign
+from opening_policy.campaign import CampaignPolicy
+from opening_policy.field import Terrain
+from opening_policy.menu import STOP
+from tests.test_campaign_policy import CONTROL
+from tests.test_opening_policy import CELLS, fixture, unit
+
+
+class ReceiptTape:
+    interval_ticks = 2
+    hz = 10
+    done = False
+
+    def __init__(self, frames):
+        self.rows, self.calls, self.tick = frames, [], 0
+        self.index = 0
+        self.active = self.seats = self.manual = self.required = tuple(sorted(frames))
+        self.latest = {s: Box(view=with_commands(rows[0], ()), receipts=())
+                       for s, rows in frames.items()}
+
+    def observe(self, seat):
+        return self.latest[seat].view
+
+    def frame(self, seat):
+        return self.latest[seat]
+
+    def receipts(self, seat):
+        return self.latest[seat].receipts
+
+    def step(self, batches, *, ticks):
+        self.calls.append(batches)
+        self.index += 1
+        for s, orders in batches.items():
+            view = self.rows[s][self.index]
+            if view.tick != self.tick + ticks:
+                raise AssertionError("incorrect fixture time")
+            prior = {a: (count, last) for a, count, last in self.observe(s).commands}
+            receipts = []
+            for o in orders:
+                serial = (prior.get(o.actor, (0,))[0] + 1, self.tick)
+                prior[o.actor] = serial
+                receipts.append(executed(o.actor, o.verb, True, "", serial))
+            carry = tuple((u.id, *prior[u.id]) for u in view.own if u.id in prior)
+            self.latest[s] = Box(view=with_commands(view, carry), orders=orders,
+                                 receipts=tuple(receipts))
+        self.tick += ticks
+        return Box(tick=self.tick)
+
+
+class Proposer:
+    carriers = frozenset()
+    attempts = None
+    retry_s = 0
+
+    def __init__(self, rules, proposals):
+        self.rules, self.proposals = rules, proposals
+        self.offered = []
+
+    def __call__(self, view):
+        self.offered.append(view.stock)
+        # Intentionally ignore the reduced stock to test the second guard.
+        return self.proposals.get(view.tick, ())
+
+
+def observations(*rows, seat=1):
+    return tuple(fixture(tick=2*i, owner=seat, **r).view for i, r in enumerate(rows))
+
+
+def chooser(script):
+    def score(q):
+        plan = script.get(q.step.state.tick, ())
+        index = len(q.step.prefix)
+        if index >= len(plan):
+            selected = STOP
+        else:
+            actor, verb, item = plan[index]
+            options = [a for a in q.step.legal
+                       if (a.actor, a.verb, a.item) == (actor, verb, item)]
+            if not options:
+                raise AssertionError(("unavailable choice", plan[index], q.step.legal))
+            selected = options[0]
+        selected = getattr(selected, q.field)
+        return [100. if o == selected else -100. for o in q.options]
+    return score
+
+
+def campaign(views, plans, *, fallback=None, ttl=20, save_ticks=10):
+    # Bind only the reviewed host methods. Never invoke WholeGame.__init__.
+    g = object.__new__(WholeGame)
+    g._session = ReceiptTape(views)
+    g._modes = {k: CONTROL.copy() for k in plans}
+    g._match_id, g._busy, g._failed = "fixture", False, False
+    rules = Rules.load()
+    g._governors = {k: Proposer(rules, (fallback or {}).get(k, {})) for k in views}
+    g._reset(1)
+    players = {k: CampaignPolicy(rules, match="fixture", seat=k, generation=1, seed=24,
+                                version="offline-stub", ttl=ttl, save_ticks=save_ticks,
+                                score=chooser(plan), critic=lambda step: 0., greedy=True)
+               for k, plan in plans.items()}
+    return Campaign(g, players)
+
+
+def run(driver, **options):
+    return driver.step(driver.game.beat, **options)
+
+
+def verbs(rows):
+    return [(r.command.source, r.command.order.actor, r.command.order.verb) for r in rows.replies]
+
+
+class JointTests(TestCase):
+    def test_save_survives_multiple_beats_then_upgrade_commits_once(self):
+        frames = observations(*[dict(stock=(n, 200, 50, 0)) for n in (450, 490, 550, 0, 0)])
+        base = (Order(1, "train", item="villager"), Order(2, "train", item="villager"))
+        plans = {0: [(1, "reserve", "feudal")], 4: [(1, "research", "feudal")]}
+        d = campaign({1: frames}, {1: plans}, fallback={1: {0: base, 2: base, 4: base}})
+        rows, result = run(d)
+        self.assertEqual(result[1].outcomes[0].status, "reserved")
+        self.assertEqual(verbs(rows[1]), [])
+        rows, result = run(d)
+        self.assertEqual(result[1].saving.expires, 10)
+        self.assertEqual(verbs(rows[1]), [])
+        rows, result = run(d)
+        self.assertIsNone(result[1].saving)
+        self.assertEqual(result[1].release_reason, "submitted")
+        self.assertEqual(verbs(rows[1]), [("policy", 1, "research"), ("rule", 2, "train")])
+        self.assertEqual(result[1].outcomes[0].payment, "unknown")
+        rows, _ = run(d)
+        self.assertEqual(verbs(rows[1]), [])
+        self.assertEqual([s[0] for s in d.game._governors[1].offered], [0, 0, 50, 0])
+        self.assertEqual(len(d.game._session.calls), 4)
+
+    def test_interrupted_gather_is_resumed_and_released_with_new_capability(self):
+        own = fixture().view.own
+        harvesting = tuple(replace(u, order=Order(5, "gather", -1)) if u.id == 5 else u for u in own)
+        rows = observations({}, {"own": harvesting}, {}, {"own": harvesting}, {"own": harvesting}, {})
+        plan = {0: [(5, "gather", "")], 2: [(5, "interrupt_pause", "")],
+                4: [(5, "resume", "")], 6: [(5, "continue_current", "")],
+                8: [(5, "yield_to_base", "")]}
+        d = campaign({1: rows}, {1: plan}, fallback={1: {8: (Order(5, "idle"),)}})
+        output, seqs = [], []
+        for _ in range(5):
+            records, result = run(d)
+            output.append((result[1].outcomes[0].status, verbs(records[1])))
+            if 5 in records[1].grants:
+                seqs.append(records[1].grants[5].lease.grant_seq)
+        self.assertEqual(output, [("accepted", [("policy", 5, "gather")]),
+                                  ("paused", [("policy", 5, "idle")]),
+                                  ("resumed", [("policy", 5, "gather")]),
+                                  ("continued", []), ("released", [("rule", 5, "idle")])])
+        self.assertTrue(seqs[0] < seqs[1] < seqs[2] == seqs[3])
+        self.assertFalse(records[1].grants)
+
+    def test_build_interrupt_can_only_finish_the_same_confirmed_foundation(self):
+        own = fixture().view.own
+        site = unit(7, "house", (13., 9.), finished=False)
+        working = tuple(replace(u, order=Order(5, "finish", 7)) if u.id == 5 else u for u in own)
+        frames = observations({}, {"own": (*working, site)}, {"own": (*own, site)}, {})
+        d = campaign({1: frames}, {1: {0: [(5, "build", "house")],
+                     2: [(5, "interrupt_pause", "")], 4: [(5, "resume", "")]}})
+        first, _ = run(d, terrain={1: Terrain(CELLS)})
+        self.assertEqual(first[1].replies[0].command.order.point, site.pos)
+        run(d)
+        last, result = run(d)
+        self.assertEqual(last[1].replies[0].command.order, Order(5, "finish", 7))
+        self.assertEqual(result[1].outcomes[0].payment, "free")
+        issued = [o.verb for orders in d.game._session.calls for o in orders[1]]
+        self.assertEqual(issued, ["build", "idle", "finish"])
+
+    def test_depleted_target_is_not_resumable_even_if_same_handle_returns(self):
+        own = fixture().view.own
+        busy = tuple(replace(u, order=Order(5, "gather", -1)) if u.id == 5 else u for u in own)
+        frames = observations({}, {"own": busy}, {"resources": ()}, {}, {})
+        d = campaign({1: frames}, {1: {0: [(5, "gather", "")], 2: [(5, "interrupt_pause", "")]}})
+        run(d)
+        run(d)
+        for _ in range(2):
+            _, result = run(d)
+            self.assertNotIn("resume", [a.verb for a in result[1].trace.opening.catalog])
+
+    def test_scout_route_rechecks_threat_before_resume(self):
+        scout = unit(7, "scout", (17.5, 9.5))
+        ground = Terrain(explore=((27.5, 9.5),))
+        moving = replace(scout, order=Order(7, "move", point=ground.explore[0]))
+        threat = Contact(-45, 2, "archer", (22.5, 10.), 25, 4, True)
+        own = fixture().view.own
+        still = {"own": (*own, scout)}
+        frames = observations(still, {"own": (*own, moving)},
+                              dict(still, visible=(threat,)), still, still)
+        script = {0: [(7, "move", "")], 2: [(7, "interrupt_pause", "")], 6: [(7, "resume", "")]}
+        d = campaign({1: frames}, {1: script})
+        first, _ = run(d, terrain={1: ground})
+        paused, _ = run(d, terrain={1: ground})
+        _, exposed = run(d, terrain={1: ground})
+        resumed, _ = run(d, terrain={1: ground})
+        self.assertEqual(verbs(paused[1]), [("policy", 7, "guard")])
+        self.assertNotIn("resume", [a.verb for a in exposed[1].trace.opening.catalog])
+        self.assertEqual(first[1].replies[0].command.order, resumed[1].replies[0].command.order)
+
+    def test_two_seats_same_actor_ids_isolated_and_one_barrier(self):
+        economy = {"stock": (450, 200, 50, 0)}
+        views = {i: observations(economy, economy, seat=i) for i in (1, 2)}
+        base = (Order(2, "train", item="villager"),)
+        d = campaign(views, {1: {0: [(1, "reserve", "feudal")]}, 2: {}},
+                     fallback={1: {0: base}, 2: {0: base}})
+        rows, results = run(d)
+        self.assertEqual(verbs(rows[1]), [])
+        self.assertEqual(verbs(rows[2]), [("rule", 2, "train")])
+        self.assertIsNone(results[2].saving)
+        self.assertEqual(len(d.game._session.calls), 1)
+        self.assertEqual(tuple(d.game._session.calls[0]), (1, 2))
+        self.assertTrue(all(type(g) is Proposer for g in d.game._governors.values()))
+
+    def test_expiry_yields_no_reclaim_on_the_closing_barrier(self):
+        d = campaign({1: observations({}, {}, {}, {})}, {1: {0: [(1, "wait", "")]}}, ttl=2)
+        run(d)
+        _, expired = run(d)
+        _, next_beat = run(d)
+        self.assertNotIn(1, [a.actor for a in expired[1].trace.opening.catalog])
+        self.assertIn(1, [a.actor for a in next_beat[1].trace.opening.catalog])
+
+    def test_stale_generation_rejected_before_submission(self):
+        d = campaign({1: observations({}, {})}, {1: {}})
+        d.game._reset(2)
+        with self.assertRaisesRegex(ValueError, "foreign"):
+            run(d)
+        self.assertFalse(d.game._session.calls)
+
+    def test_renew_does_not_reissue_an_order_or_spend_again(self):
+        rows = observations({}, {}, {}, {})
+        script = {0: [(1, "train", "villager")], 2: [(1, "renew", "")]}
+        d = campaign({1: rows}, {1: script}, ttl=4)
+        old, _ = run(d)
+        new, result = run(d)
+        self.assertEqual(result[1].outcomes[0].status, "renewed")
+        self.assertEqual((old[1].grants[1].expires, new[1].grants[1].expires), (4, 6))
+        self.assertEqual(verbs(new[1]), [])
+        self.assertEqual(d.game._session.calls[-1][1], ())
+
+    def test_authority_timeout_does_not_enable_a_stale_resume(self):
+        scout = unit(7, "scout", (17.5, 9.5))
+        ground = Terrain(explore=((27.5, 9.5),))
+        own = (*fixture().view.own, scout)
+        d = campaign({1: observations(*[{"own": own}] * 4)}, {1: {0: [(7, "move", "")]}})
+        rows, _ = run(d, terrain={1: ground})
+        _, fallback = run(d, terrain={1: ground}, faults={1: (rows[1].grants[7],)})
+        _, rotated = run(d, terrain={1: ground})
+        for result in (fallback, rotated):
+            self.assertNotIn(7, [a.actor for a in result[1].trace.opening.catalog])
+
+    def test_actual_governor_two_hidden_starts_same_approved_orders_and_free_tc(self):
+        from sim.match import openings
+        from sim.settlement import Governor
+        scout = unit(7, "scout", (28., 24.))
+        state = dict(own=(*fixture().view.own, scout), stock=(100, 0, 0, 0))
+        unrestricted, restricted = [], []
+        for opponent in ((29., 30.), (43., 42.)):
+            frames = observations(state, state)
+            d = campaign({1: frames}, {1: {0: [(1, "wait", "")]}})
+            args = (["." * 60] * 60, d.players[1].rules, openings(), "balanced",
+                    (10., 10.), [opponent], 200)
+            raw = Governor(*args)(frames[0])
+            unrestricted.append(next(o.point for o in raw if o.verb == "assault"))
+            self.assertIn(Order(1, "train", item="villager"), raw)
+            d.game._governors[1] = Governor(*args)
+            rows, results = run(d)
+            approved = tuple(r.command.order for r in rows[1].replies)
+            restricted.append((results[1].trace, approved))
+            self.assertIn(Order(2, "train", item="villager"), approved)
+            self.assertNotIn(Order(1, "train", item="villager"), approved)
+            self.assertNotIn("assault", [o.verb for o in approved])
+        self.assertNotEqual(*unrestricted)
+        self.assertEqual(*restricted)
+
+    def test_early_failure_restores_wrappers_and_never_resubmits(self):
+        d = campaign({1: observations({}, {})}, {1: {}})
+        d.players[1].critic = lambda step: float("nan")
+        with self.assertRaisesRegex(ValueError, "critic"):
+            run(d)
+        self.assertIs(type(d.game._governors[1]), Proposer)
+        self.assertFalse(d.game._session.calls)
+        with self.assertRaisesRegex(ValueError, "invalidated"):
+            run(d)
+
+    def test_after_barrier_failure_is_not_retried_or_charged_twice(self):
+        d = campaign({1: observations({}, {}, {})}, {1: {0: [(1, "train", "villager")]}})
+
+        def broken_export(beat):
+            raise RuntimeError("missing export")
+
+        with self.assertRaisesRegex(RuntimeError, "missing export"):
+            run(d, evidence=broken_export)
+        self.assertEqual(len(d.game._session.calls), 1)
+        self.assertIs(type(d.game._governors[1]), Proposer)
+        with self.assertRaisesRegex(ValueError, "invalidated"):
+            run(d)
+        self.assertEqual(len(d.game._session.calls), 1)

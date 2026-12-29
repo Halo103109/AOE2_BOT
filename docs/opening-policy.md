@@ -2,6 +2,8 @@
 
 2026-12-29 · [整局路线与技术细节](rl-whole-game.md) · [普通对局](rl-regular-training.md) · [实现](../opening_policy/) · [测试](../tests/test_opening_policy.py)
 
+[后续跨拍控制器](campaign-control.md)已将研究预留、任务打断和恢复接入固定观测回放。本页保留单拍版本的职责和边界。
+
 **WHOLE-02 的一部分已能离线运行。** 给定一份本席局面，调工、建造、生产和科技可以在同一次唤醒中竞争资源。选定的具体单位和命令能交给 [WHOLE-01 候选版](https://github.com/Halo103109/AOE2_BOT/tree/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game)仲裁。这里的评分器由测试提供，没有部署新 π 权重。原生产 PPO、历史检查点、模拟器和游戏文件均保持原状。下列结果来自固定输入与人工构造的事件，未运行比赛。
 
 ## 先看一个开局取舍

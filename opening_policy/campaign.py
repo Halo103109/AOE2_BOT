@@ -1,0 +1,130 @@
+"""Multi-beat policy. One call to propose, one guarded rule pass, one settlement.
+
+The scorer receives the same narrow Query as the opening-only policy. The
+dispatcher keeps grants, savings and outcomes on the trusted host side.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+from tools.task_model import UnitOrderSpec
+
+from .audit import Outcome, audit
+from .choice import Trace
+from .credit import Wake
+from .field import Task, Terrain, change, field_menu, verify_change
+from .menu import Opening, Saving, check
+from .seat import Result, SeatPolicy
+from .treasury import LOCAL, Limit, budget_menu
+
+
+@dataclass(frozen=True)
+class Decision(Result):
+    saving: Saving | None
+    release_reason: str
+    rule_blocks: tuple[tuple[int, str], ...]
+
+
+@dataclass
+class _Pending:
+    trace: Trace
+    wake: Wake | None
+    known: dict
+    recovery: dict
+    changes: dict
+    previous: dict
+    budget: Limit
+    reason: str
+    blocks: tuple | None = None
+    approved: tuple = ()
+
+
+class CampaignPolicy(SeatPolicy):
+    """One active seat. The host must invoke rules_for_beat before arbitration."""
+    def __init__(self, rules, *, save_ticks, **options):
+        super().__init__(rules, **options)
+        check(type(save_ticks) is int and save_ticks > 0, "invalid savings duration")
+        self.save_ticks = save_ticks
+        self.saving = None
+        self._tasks = {}
+
+    def _prepare(self, frame, terrain):
+        self._check_frame(frame)
+        check(type(terrain) is Terrain, "untrusted terrain format")
+        base = Opening.from_frame(frame, self.rules, buildable=terrain.buildable)
+        base, tasks, recovery = field_menu(base, frame, self.rules, terrain, self._tasks, ttl=self.ttl)
+        menu, reason = budget_menu(base, frame.modes, self.saving, duration=self.save_ticks)
+        return menu, tasks, recovery, reason
+
+    def preview(self, frame, *, terrain=Terrain()):
+        return self._prepare(frame, terrain)[0]
+
+    def __call__(self, frame, *, terrain=Terrain()):
+        prepared = self._prepare(frame, terrain)
+        menu, known, recovery, reason = prepared
+        trace, wake = self._sample(menu)
+        check(prepared == self._prepare(frame, terrain), "stale opening")
+        step = menu.step(trace.actions)
+        budget = Limit.from_step(menu, step, frame.grants)
+        requests, changes = [], {}
+        for i, a in enumerate(step.prefix):
+            goal = f"opening/{menu.tick}/{i}/{a.verb}"
+            if a.verb in LOCAL:
+                if a.verb == "release":
+                    reason = "released"
+                continue
+            if a.domain == "lifecycle":
+                req = change(frame, a, known, recovery, ttl=self.ttl)
+                changes[a] = req
+            elif a.verb == "wait":
+                req = frame.wait(a.domain, a.actor, goal, self.ttl)
+            else:
+                order = UnitOrderSpec(a.actor, a.verb, a.target, a.point, a.item)
+                req = frame.claim(a.domain, goal, self.ttl, order)
+                if self.saving and a == self.saving.target:
+                    reason = "submitted"
+            requests.append(req)
+        previous = {u.id: u.order.verb for u in frame.view.own}
+        self._pending = _Pending(trace, wake, known, recovery, changes, previous, budget, reason)
+        return tuple(requests)
+
+    def rules_for_beat(self, view, proposer):
+        pending = self._pending
+        check(pending is not None and pending.blocks is None, "no open rule pass")
+        budget = pending.budget
+        reduced = budget.for_rules(view)
+        pending.approved, pending.blocks = budget.screen(view, self.rules, proposer(reduced))
+        return pending.approved
+
+    def settle(self, record, *, window=None):
+        p = self._pending
+        check(p is not None and p.blocks is not None, "missing guarded rule pass")
+        check(all(r.command.order in p.approved for r in record.replies
+                  if r.command.source == "rule"), "rule bypassed the budget")
+        transitions = {}
+        for a in p.trace.actions:
+            if a.verb in LOCAL:
+                status = "reserved" if a.verb == "reserve" else "released"
+                transitions[a] = Outcome(a, status, "no-command")
+            elif a.domain == "lifecycle":
+                transitions[a] = verify_change(record, p.changes[a], a, p.known[a.actor],
+                                                p.recovery.get(a.actor), p.previous[a.actor])
+        outcomes = audit(p.trace, record, window=window, transitions=transitions)
+        tasks = dict(p.known)
+        for row in outcomes:
+            a = row.action
+            if a.verb in LOCAL:
+                continue
+            if row.status in ("ungranted", "rejected", "released"):
+                tasks.pop(a.actor, None)
+            elif a.domain == "lifecycle":
+                task = tasks[a.actor]
+                action = p.recovery[a.actor] if a.verb == "resume" else task.action
+                tasks[a.actor] = replace(task, grant=record.grants[a.actor], action=action)
+            else:
+                tasks[a.actor] = Task(record.grants[a.actor], a)
+        self._tasks = tasks
+        self.saving = p.budget.saving
+        self._next_tick = record.beat.tick + record.ticks
+        self._pending = None
+        return Decision(p.trace, outcomes, p.wake, self.saving, p.reason, p.blocks)
