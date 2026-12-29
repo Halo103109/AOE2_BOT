@@ -1,0 +1,93 @@
+"""Explicit, separate stages. Only sample, fit, audit and evaluate can publish research artifacts."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+
+from pi_match.runtime import _safe_path
+from pi_parallel.runner import Budget, Limits
+from pi_parallel.store import _locked
+from pi_ppo import __main__ as producer
+from pi_ppo_4628.bridge import output
+from training.loop.protocol import digest, encode, require, sealed
+from training.open_parallel import guard
+
+from . import collect, opponents, plan, runtime
+
+
+def execute(args):
+    p = plan.protocol(plan.read(args.config))
+    if args.action == 'plan':
+        return dict(status='PLAN_ONLY', manifest=p, plan=digest(p))
+    require(sys.platform == 'linux', 'Linux required')
+    if args.action == 'fixture':
+        Budget(plan.ROOT, Limits(workers=1)).room(start=True)
+        return runtime.fixture(p, args.engine)
+    paths = {k: _safe_path(Path(v)) for k, v in plan.read(args.inputs).items()}
+    if args.action == 'inspect':
+        from tools import loop_reference
+        from training.loop import engines
+        engines.checkout(paths['engine'], p['simulator'])
+        loop_reference.use_engine(paths['engine'])
+        engines.running(p['simulator'])
+        identities = {name: opponents.identity(p, name, paths['game' if name == 'official' else 'library'])
+                      for name in p['scripts']}
+        return dict(status='INSPECTED_ONLY', identities=identities, plan=digest(p),
+                    bindings={k: digest(v) for k, v in identities.items()})
+    ex = runtime.bind(p, paths)
+    pin = digest(ex.p)
+    if args.action == 'bind':
+        return dict(status='BOUND', manifest=ex.p, manifest_sha256=pin)
+    require(pin == args.manifest, 'manifest identity mismatch')
+    limits = Limits(workers=p['workers'])
+    if args.action == 'probe':
+        Budget(plan.ROOT, limits).room(start=True)
+        return ex.diagnostic()
+    create = args.action == 'sample'
+    root = output(args.out, args.inputs, args.config, *paths.values(), create=create)
+    with _locked(root, 'output-busy'):
+        budget = Budget(root, limits)
+        budget.room(start=True)
+        producer._prepare(root, ex.p, create)
+        return ex.execute(args.action, root, budget, args.candidate)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    commands = parser.add_subparsers(dest='action', required=True)
+    for name in ('plan', 'fixture', 'inspect', 'bind', 'probe', 'sample', 'fit', 'audit', 'evaluate', 'verify'):
+        cmd = commands.add_parser(name, allow_abbrev=False)
+        if name == 'fixture':
+            cmd.add_argument('--engine', type=Path, required=True)
+            cmd.set_defaults(config=plan.DEFAULT)
+            continue
+        cmd.add_argument('--config', type=Path, default=plan.DEFAULT)
+        if name != 'plan':
+            cmd.add_argument('--inputs', type=Path, required=True)
+        if name not in ('plan', 'inspect', 'bind'):
+            cmd.add_argument('--manifest', required=True)
+            if name != 'probe':
+                cmd.add_argument('--out', type=Path, required=True)
+                cmd.set_defaults(candidate=None)
+                if name == 'evaluate':
+                    cmd.add_argument('--candidate', required=True)
+    args = parser.parse_args(argv)
+    try:
+        result = execute(args)
+    except collect.Failed as exc:
+        result = dict(**plan.FLAGS, status='BLOCKED', reason='failed-duel', **exc.details)
+    except guard.Paused as exc:
+        result = dict(**plan.FLAGS, status='BLOCKED', reason=exc.why)
+    except (Exception, KeyboardInterrupt) as exc:
+        # Do not print arbitrary parser errors, package text, model inputs or private paths.
+        reason = str(exc)[:180] if type(exc) is ValueError else type(exc).__name__
+        result = dict(**plan.FLAGS, status='BLOCKED', reason=reason)
+        if isinstance(exc, KeyError):
+            result['reason'] = 'missing or invalid input field'
+    print(encode(sealed(result)).decode())
+    return {'BLOCKED': 3, 'held': 4}.get(result['status'], 0)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
