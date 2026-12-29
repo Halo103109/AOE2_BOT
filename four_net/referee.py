@@ -4,11 +4,62 @@ from __future__ import annotations
 from collections import Counter
 from math import isclose
 
-from training.loop import predict
-from training.loop.protocol import OUTCOMES, digest, require
-from training.referee_data import schema
+from training.loop import pool, predict
+from training.loop.protocol import OUTCOMES, digest, fingerprint, require
+from training.referee_data import replay, schema
 
 from . import terminal
+
+
+def policy(key):
+    """The greedy checkpoint entry produced by opponents.participants on this reference."""
+    from pi_match import contract
+    settings = contract.target()['settings']
+    return pool.entry('learned', 'checkpoint', pool.builtin()['base']['strategy'], sha256=key,
+                      **{k: settings[k] for k in ('tactics', 'scope', 'reserve', 'siege')})
+
+
+def controller(entry):
+    config = entry['controller']
+    require((entry['origin'], config['kind']) in (('checkpoint', 'network'), ('verified-script', 'external'))
+            and fingerprint(config.get('sha256')) and not {'sample', 'stream', 'diagnostic', 'bottom'} & config.keys(),
+            'G requires a frozen network or verified script, no proxy')
+    return dict(type=config['kind'], version=replay.controller_version(config, entry['strategy']))
+
+
+def preflight(spec, entries, jobs, *, pending_candidate=False):
+    """Check the entire slate without constructing a world, a factory or a dummy frame."""
+    vocab = spec['vocab']['own']
+    known = dict(vocab)
+    require(len(known) == len(vocab) and {'controller.type', 'controller.version'} <= known.keys(),
+            'missing G controller vocabulary')
+    missing, checks = [], {}
+    for job in jobs:
+        require(job['actors'] == [job['opponent'], 'candidate'] and job['seat'] == 2
+                and job['against'] == 1 and job['subject'] == 'candidate', 'wrong G seat assignment')
+        for seat, name in enumerate(job['actors'], 1):
+            if name in checks:
+                continue
+            # Before restoring the audited candidate we already know its kind.
+            identity = ({'type': 'network'} if pending_candidate and seat == 2
+                        else controller(entries[name]))
+            checks[name] = identity
+            for field, value in identity.items():
+                if value not in known['controller.'+field]:
+                    missing.append(f'{seat}/{name}/controller.{field}')
+    require(checks, 'empty G slate')
+    require(not missing, 'G unsupported before dispatch: '+', '.join(missing))
+    return checks
+
+
+def registered(p, candidate=None):
+    expected = {name: pool.entry(name, 'verified-script', sha256=key)
+                for name, key in p['bindings'].items()}
+    if p['stage'] == 'self':
+        expected['history'] = policy(p['history_model'])
+    if candidate is not None:
+        expected['candidate'] = policy(candidate)
+    return expected
 
 
 def examples(doc, summary):
@@ -60,7 +111,10 @@ class Referee:
     def __init__(self, artifact, pin, calibration):
         require(digest(artifact) == pin['model'] and artifact['view'] == 'history'
                 and artifact['architecture'] == 'shared' and artifact['binding']['synthetic'] is False
-                and artifact['trained']['updates'] > 0 and artifact['calibration']
+                and artifact['trained']['updates'] > 0 and artifact.get('calibration')
+                and fingerprint(pin.get('report')) and fingerprint(artifact['calibration'].get('data'))
+                and artifact['calibration']['temperature'] == artifact['temperature']
+                and calibration.get('data') == artifact['calibration']['data']
                 and artifact['spec']['names'] == list(schema.V4.names)
                 and artifact['spec']['channels'] == list(schema.V4.channels), 'invalid G identity')
         from training.referee_value import model
@@ -68,10 +122,25 @@ class Referee:
         self.net = model.restore(artifact).requires_grad_(False)
         self.spec, self.temperature = artifact['spec'], artifact['temperature']
         self.calibration = calibration
+        self._inputs = self._identity()
+
+    def _identity(self):
+        return digest([self.key, self.report, self.spec, self.temperature, self.calibration,
+                       {k: t.detach().cpu().tolist() for k, t in self.net.state_dict().items()}])
+
+    def check_inputs(self):
+        require(self._inputs == self._identity()
+                and not self.net.training and not any(p.requires_grad for p in self.net.parameters()),
+                'changed frozen G inputs')
 
     def score(self, doc, summary):
         from training.referee_value import evaluate, inputs
 
+        self.check_inputs()
+        if self.calibration['status'] == 'RESEARCH_ONLY':
+            require(digest(summary['job']) in self.calibration['test_jobs']
+                    and [x['controller'] for x in doc['terminal']['context']['players']]
+                    == self.calibration['controllers'], 'outside frozen G study')
         batch = examples(doc, summary)
         rows, support, probs = predict_frames(batch, self.spec, self.net, self.temperature)
         losses = None

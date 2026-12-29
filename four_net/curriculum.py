@@ -38,7 +38,7 @@ def domain(p):
 
 
 def bound(p, heads):
-    from .referee import Referee
+    from .referee import Referee, preflight, registered
     domain(p)
     status, pins = p.get('heads', {}), p['joint']['pins']
     require(status.get('mode') == 'four-net' and status['pi'] == 'VERIFIED'
@@ -55,6 +55,12 @@ def bound(p, heads):
             and q.sha256 == pins['q']['model'] and q.phases == {'q'}
             and g.key == pins['g']['model'] and g.report == pins['g']['report']
             and g.calibration == status['calibration'], 'unbound observer')
+    g.check_inputs()
+    # runtime.bind adds vocabulary only after observers have been bound. At the
+    # evaluation entry this catches a known refusal even before parent replay.
+    if 'vocabulary' in p:
+        preflight(g.spec, registered(p), p['jobs']['test'], pending_candidate=True)
+        require(g.calibration['status'] == 'PREFIX_ONLY', 'G prefix calibration blocked before dispatch')
 
 
 def statistics(p, rows, candidate):
@@ -103,7 +109,7 @@ def statistics(p, rows, candidate):
 
 def evaluate(p, root, candidate, *, actors=None, options=None, budget=None, heads=None, create=False):
     """No public route from summary rows to an independent report."""
-    from . import collect, evidence
+    from . import collect, evidence, referee
     bound(p, heads)
     require(actors is not None and options and budget and not options['tasks'] and options['stream'] == 0
             and options['source'] == 'sim' and actors.entries['candidate']['controller']['sha256'] == candidate
@@ -113,6 +119,10 @@ def evaluate(p, root, candidate, *, actors=None, options=None, budget=None, head
     original = protocol(p['config'])
     require(all(digest(p[k]) == digest(v) for k, v in original.items() if k not in ('warm', 'critic')),
             'independent schedule changed')
+    require(digest(actors.entries) == digest(referee.registered(p, candidate))
+            and actors.engine == p['engine'], 'G controller differs from registration')
+    referee.preflight(heads[2].spec, actors.entries, p['jobs']['test'])
+    require(heads[2].calibration['status'] == 'PREFIX_ONLY', 'G prefix calibration blocked before dispatch')
     rows, receipts = collect.collect(root, actors, p['jobs']['test'], options, budget, heads, create=create)
     stats = statistics(p, rows, candidate)
     models = dict(p['heads']['models'], pi=candidate)
