@@ -1,10 +1,12 @@
 """Single-process native probe. Reserve before doing work, never retry an uncertain spend."""
 from __future__ import annotations
 
+from itertools import combinations
 import json
 import os
 from pathlib import Path
 import resource
+import secrets
 import time
 
 from rolling.store import Store
@@ -60,51 +62,104 @@ def native(train, point, challenge):
     return rows
 
 
-def _history(store, plan):
-    """Every slot has its own immutable reservation and receipt in a contiguous chain."""
-    files = {n for n in safeio.children(store.root) if not n.startswith('.pending-')}
-    files.remove('store.gz')
+def _directory(path):
+    path = Path(path).absolute()
+    require(path.anchor == '/' and '..' not in path.parts, 'unsafe batch path')
+    # Walk all components with O_NOFOLLOW. resolve() alone would accept aliases.
+    with safeio.directory(path) as fd:
+        st = os.fstat(fd)
+    return dict(path=str(path), device=st.st_dev, inode=st.st_ino)
+
+
+def _identity(train, root, registry, batch_id):
+    require(fingerprint(batch_id), 'independent batch id required')
+    output, external = _directory(root), _directory(registry)
+    paths = (Path(output['path']), Path(external['path']), train.home.parent)
+    require((output['device'], output['inode']) != (external['device'], external['inode'])
+            and not any(p.is_relative_to(q) or q.is_relative_to(p) for p, q in combinations(paths, 2)),
+            'overlapping source, output or batch record')
+    return dict(id=batch_id, store=output, registry=external)
+
+
+def bound_plan(train, limits, root, registry, batch_id):
+    return train.proposal(limits, batch=_identity(train, root, registry, batch_id))
+
+
+def _permit(plan):
+    return dict(schema='ab.qpriority.permit.v1', plan=digest(plan), batch=plan['batch'],
+                budget=plan['budget'], native_branches=plan['allocation']['native_branches'])
+
+
+def _append(store, name, body):
+    """Never treat Store.save's idempotent return as permission to spend again."""
+    path = store.root/name
+    require(store.stamp(path) is None, 'batch entry already exists')
+    store.save(path, body)
+    store.load(path, digest(body))
+
+
+def bind(train, limits, root, registry):
+    """Register one new random identity. No caller-supplied IDs, execution or automatic rebinding."""
+    plan = bound_plan(train, limits, root, registry, secrets.token_hex(32))
+    require(plan['status'] == 'PLAN_ONLY', 'no selected starts')
+    require(not safeio.children(root) and not safeio.children(registry), 'binding requires two empty directories')
+    with Store(registry).open(source=train.home) as external, Store(root).open(source=train.home) as store:
+        require(_identity(train, root, registry, plan['batch']['id']) == plan['batch'], 'batch directory changed')
+        require(all(safeio.children(s.root) == ['store.gz'] for s in (external, store)), 'batch already bound')
+        train.inputs.check()
+        for destination in (external, store):
+            _append(destination, 'permit.gz', _permit(plan))
+    return plan
+
+
+def _files(store, plan):
+    store.load(store.root/'permit.gz', digest(_permit(plan)))
+    return {n for n in safeio.children(store.root) if not n.startswith('.pending-')} - {'store.gz', 'permit.gz'}
+
+
+def _history(store, external, plan):
+    """Match every local reservation and receipt against the independent append-only record."""
+    files, records = _files(store, plan), _files(external, plan)
     pairs, head = [], 'new'
     for choice in plan['allocation']['selected']:
         name = str(choice['rank'])
-        mark, receipt = 'reserve-'+name+'.gz', 'pair-'+name+'.gz'
-        reservation = dict(schema='ab.qpriority.reserve.v1', plan=digest(plan), previous=head,
+        mark, receipt, commit = 'reserve-'+name+'.gz', 'pair-'+name+'.gz', 'checkpoint-'+name+'.gz'
+        reservation = dict(schema='ab.qpriority.reserve.v2', plan=digest(plan), previous=head,
                            choice=choice, native_branches=2, cpu_seconds=plan['allocation']['cpu_seconds_per_pair'])
-        if mark not in files:
-            require(not files, 'foreign files or missing reservations')
-            return pairs, head, reservation, receipt
+        if mark not in records:
+            require(not files and not records, 'foreign files or missing batch reservations')
+            return pairs, head, reservation, receipt, commit
         key = digest(reservation)
+        external.load(external.root/mark, key)
+        require(mark in files and receipt in files and commit in records,
+                'interrupted reservation or rollback, spent slot cannot be retried')
         store.load(store.root/mark, key)
-        require(receipt in files, 'interrupted reservation, spent slot cannot be retried')
         pair = store.load(store.root/receipt)
         require(set(pair) == {'reservation', 'rows'} and pair['reservation'] == key, 'other reservation')
         pairs.append(pair['rows'])
         head = digest(pair)
+        external.load(external.root/commit, digest(dict(reservation=key, checkpoint=head)))
         files.difference_update((mark, receipt))
-    require(not files, 'foreign files or over budget')
-    return pairs, head, None, None
+        records.difference_update((mark, commit))
+    require(not files and not records, 'foreign files or over budget')
+    return pairs, head, None, None, None
 
 
 def process(train, plan, root, checkpoint, *, authorize=None):
-    """Read-only unless the exact rebuilt plan is explicitly authorized for one next slot."""
+    """Neither run nor replay can initialize, replace or repair a batch."""
     execute = authorize is not None
-    require(digest(train.proposal(plan['budget'])) == digest(plan), 'plan drift')
+    batch = plan.get('batch')
+    require(batch is not None, 'bound batch required')
+    registry = Path(batch['registry']['path'])
+    require(digest(bound_plan(train, plan['budget'], root, registry, batch['id'])) == digest(plan), 'plan drift')
     require(not execute or (authorize == digest(plan) and plan['status'] == 'PLAN_ONLY'), 'authorization mismatch')
-    root = Path(root).absolute()
-    require(not root.is_relative_to(train.home.parent) and not train.home.parent.is_relative_to(root),
-            'overlapping source and output')
-    fresh = checkpoint == 'new'
     inspect = not execute and checkpoint is None
-    require(inspect or (execute and fresh) or fingerprint(checkpoint), 'retained checkpoint required')
+    require(inspect or (execute and checkpoint == 'new') or fingerprint(checkpoint), 'retained checkpoint required')
     if execute:
         _check_limits(plan['budget'])
-    if fresh:
-        require(not safeio.children(root), 'new batch needs an empty private directory')
-    if execute:
-        engines.admit(train.frozen.plan['engine'])
-        require(pool.build_id() == train.binding['code'], 'native code drift')
-    with Store(root).open(source=train.home if fresh else None) as store:
-        pairs, head, reservation, receipt = _history(store, plan)
+    with Store(registry).open() as external, Store(root).open() as store:
+        require(_identity(train, root, registry, batch['id']) == batch, 'batch directory changed')
+        pairs, head, reservation, receipt, commit = _history(store, external, plan)
         require(inspect or checkpoint == head, 'checkpoint rollback or drift')
         result = report.analyze(train, plan, pairs)
         if inspect:
@@ -113,19 +168,24 @@ def process(train, plan, root, checkpoint, *, authorize=None):
                         **selection.FLAGS)
         added = 0
         if execute and reservation:
+            engines.admit(train.frozen.plan['engine'])
+            require(pool.build_id() == train.binding['code'], 'native code drift')
             choice = reservation['choice']
             point = next(p for p in train.points if p['start'] == choice['start'])
+            external.room(start=True)
             store.room(start=True)
             train.inputs.check()
             require(time.process_time() < reservation['cpu_seconds'], 'cpu budget exhausted')
-            store.save(root/('reserve-'+str(choice['rank'])+'.gz'), reservation)
+            mark = 'reserve-'+str(choice['rank'])+'.gz'
+            _append(external, mark, reservation)
+            _append(store, mark, reservation)
             rows = native(train, point, choice['challenge'])
             pairs.append(rows)
             result = report.analyze(train, plan, pairs)
             pair = dict(reservation=digest(reservation), rows=rows)
             head = digest(pair)
-            store.save(root/receipt, pair)
-            store.load(root/receipt, head)
+            _append(store, receipt, pair)
+            _append(external, commit, dict(reservation=digest(reservation), checkpoint=head))
             added = 2
         return dict(result, checkpoint=head, new_native_branches=added, native_branches=2*len(pairs),
                     cpu_seconds_reserved=len(pairs)*plan['allocation']['cpu_seconds_per_pair'])

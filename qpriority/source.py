@@ -79,9 +79,9 @@ class Train(Prefix):
             fact = (r['stop'], r['execution']['ending'])
             require(endings.setdefault(r['final'], fact) == fact, 'inconsistent recording stop or cause')
 
-    def proposal(self, limits):
+    def proposal(self, limits, *, batch=None):
         allocation = selection.allocate(self.points, limits)
-        return deepcopy(dict(schema='ab.qpriority.plan.v1', protocol=selection.protocol(self.sheet_id),
+        return deepcopy(dict(schema='ab.qpriority.plan.v2', protocol=selection.protocol(self.sheet_id), batch=batch,
                              accepted=self.accepted, binding=self.binding, budget=limits, parents=self.parents,
                              starts=self.points, allocation=allocation,
                              status='PLAN_ONLY' if allocation['selected'] else 'BLOCKED', **selection.FLAGS))

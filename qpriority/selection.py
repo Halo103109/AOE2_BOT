@@ -16,7 +16,7 @@ VISIBLE = ('tick', 'seat', 'x', 'state', 'mask', 'expert', 'suggested')
 
 
 def protocol(sheet_id=None):
-    return dict(schema='ab.qpriority.protocol.v1', split='train', sheet=sheet_id or digest(frozen()),
+    return dict(schema='ab.qpriority.protocol.v2', split='train', sheet=sheet_id or digest(frozen()),
                 dependencies={m.__name__: pool._tree(Path(m.__file__).parent) for m in (qprefix, qdiagnose)},
                 code=pool._tree(Path(__file__).parent), actions=actions.ACTIONS_ID,
                 structured=representation.SCHEMA_ID, limits=LIMITS, cpu_cores=1,
@@ -26,6 +26,7 @@ def protocol(sheet_id=None):
                           'most-reasons', 'fewest-original-attempts', 'registered-order'],
                 cap='ceil(eligible-budget-slots/2) per family and challenge',
                 execution='one-native-pair-per-start', grouping='opening-family',
+                authorization='bound-plan-and-independent-batch-record',
                 ranking='independent-dev-required', **FLAGS)
 
 

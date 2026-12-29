@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from qdiagnose import coverage
-from training.loop import comparison
+from training.loop import comparison, rewards
 from training.loop.protocol import digest, require
 
 from .selection import FLAGS
@@ -115,14 +115,33 @@ def _challenge(point, fixed, rows, choice, salt, recordings):
     seen = [_turn(r['execution'], turn) for r in fixed]
     same = bool(debit and any(t and not t[3] and t[2] == debit[2] for t in seen))
     paid = bool(debit and debit[2] != comparison.NOTHING and not debit[3] and rows[1]['execution']['line_paid'])
-    novel = k in comparison.labelled(audit) and paid and not repeat and not same
+    labelled = comparison.labelled(audit)
+    novel = k in labelled and paid and not repeat and not same
+    # A split between old labels is not a contrast created by the challenge.
+    # Work only with the siblings admitted by this start's native verdict.
+    old_scores = {rewards.terminal(available[a]['target']) for a in labelled if a != k}
+    retained_contrast = len(old_scores) > 1
+    changed = novel and len(old_scores) == 1 and rewards.terminal(rows[1]['target']) not in old_scores
     return dict(scored, challenge=k, repeats_known_final=repeat, repeats_archived_debit=same,
-                novel_comparison=novel, novel_contrast=novel and scored['contrast'])
+                novel_comparison=novel, retained_contrast=retained_contrast, novel_contrast=changed)
+
+
+def _prefix_contrasts(archive, candidate):
+    """Replace only completed starts. Each untouched sibling remains evidence for its family."""
+    replaced = {s['start'] for s in candidate}
+    before = {s['family'] for s in archive.values() if s['contrast']}
+    after = {s['family'] for key, s in archive.items() if key not in replaced and s['contrast']}
+    # Dropping an undecided arm may expose a split between old arms. Conversely,
+    # a repeated final or debit cannot supply the only new evidence for a split.
+    after.update(s['family'] for s in candidate if s['retained_contrast'] or s['novel_contrast'])
+    novel = {s['family'] for s in candidate if s['novel_contrast']} - before
+    return dict(before=sorted(before), after=sorted(after), gained=sorted(after-before),
+                lost=sorted(before-after), novel=sorted(novel))
 
 
 def analyze(train, proposal, completed):
     """An absent native receipt never becomes an outcome or a partial paired comparison."""
-    require(digest(train.proposal(proposal['budget'])) == digest(proposal), 'plan drift')
+    require(digest(train.proposal(proposal['budget'], batch=proposal.get('batch'))) == digest(proposal), 'plan drift')
     schedule = proposal['allocation']['selected']
     require(len(completed) <= len(schedule), 'extra attempts')
     train.consistent([r for pair in completed for r in pair])
@@ -146,11 +165,13 @@ def analyze(train, proposal, completed):
         delta = {k: b[k]-a[k] for k in ('paid_rate', 'line_paid_rate', 'clean_divergent_rate', 'duplicate_rate',
                                        'no_execution_difference_rate', 'no_alternative_rate',
                                        'comparable', 'contrast_families', 'attempted_categories')}
+    families = _prefix_contrasts(archive, candidate)
     train.inputs.check()
-    return dict(schema='ab.qpriority.replay.v1', plan=digest(proposal), budget=proposal['budget'],
+    return dict(schema='ab.qpriority.replay.v2', plan=digest(proposal), budget=proposal['budget'],
                 status='BLOCKED' if pending or not completed else 'INDETERMINATE',
                 independent_dev='not-evaluated', archive=_policy(list(archive.values()), train.parents),
                 allocation=proposal['allocation'], paired=paired, completed=len(completed), pending=pending,
                 candidate_minus_control=delta,
                 novel_comparisons=sum(s['novel_comparison'] for s in candidate),
-                novel_contrast_families=len({s['family'] for s in candidate if s['novel_contrast']}), **FLAGS)
+                prefix_contrasts=families, novel_contrast_families=len(families['novel']),
+                net_contrast_families=len(families['after'])-len(families['before']), **FLAGS)

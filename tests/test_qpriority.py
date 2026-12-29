@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from functools import cached_property
 import io
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -14,7 +16,7 @@ from unittest.mock import patch
 from qpriority import __main__ as cli, selection
 from tests.loop_cases import executed
 from tests.test_qdiagnose import group
-from training.loop import actions, branches, observation, representation
+from training.loop import actions, branches, observation, representation, rewards
 from training.loop.protocol import digest, sealed, unseal
 
 if sys.platform == 'linux':
@@ -130,6 +132,36 @@ class MenuTests(unittest.TestCase):
 
 
 @unittest.skipUnless(sys.platform == 'linux', 'safe prefix reads require Linux')
+class ContrastTests(unittest.TestCase):
+    def test_retained_split_and_another_archived_start_are_not_new_families(self):
+        # In the first family the selected start has A win / B loss. In
+        # the second only an unselected clock probe already has a split.
+        fixture = Archives()
+        fixture.splits = ('train',)
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        fixture.populate('train', 2, cases=lambda split, i: 'different' if i in (0, 9) else 'equal',
+                         alter=invent)
+        train = source.Train(fixture.new, 2, approved(fixture.new, train=2)['train'][1])
+        plan = train.proposal(BUDGET)
+        jobs = plan['allocation']['selected']
+        points = {p['start']: p for p in train.points}
+        pairs = [fake_pair(train, points[j['start']], j['challenge']) for j in jobs]
+        pairs[0][1].update(target='win', score=1.)
+        result = report.analyze(train, plan, pairs)
+        a, b = result['paired']['candidate']['starts']
+        self.assertTrue(a['retained_contrast'])
+        self.assertFalse(a['novel_contrast'])
+        self.assertTrue(b['novel_contrast'])
+        self.assertEqual(result['novel_comparisons'], 2)
+        self.assertEqual(result['candidate_minus_control']['contrast_families'], 1)
+        families = sorted(j['family'] for j in jobs)
+        self.assertEqual(result['prefix_contrasts'], dict(before=families, after=families,
+                                                          gained=[], lost=[], novel=[]))
+        self.assertEqual((result['novel_contrast_families'], result['net_contrast_families']), (0, 0))
+
+
+@unittest.skipUnless(sys.platform == 'linux', 'safe prefix reads require Linux')
 class ReplayTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -147,6 +179,7 @@ class ReplayTests(unittest.TestCase):
 
     def setUp(self):
         self.dest = Path(self.enterContext(TemporaryDirectory()))
+        self.registry = Path(self.enterContext(TemporaryDirectory()))
         self.jobs = self.plan['allocation']['selected']
         self.points = [next(p for p in self.train.points if p['start'] == j['start']) for j in self.jobs]
         self.pairs = [fake_pair(self.train, p, job['challenge']) for p, job in zip(self.points, self.jobs)]
@@ -157,8 +190,12 @@ class ReplayTests(unittest.TestCase):
         self.enterContext(patch.object(batch.pool, 'build_id', return_value=self.train.binding['code']))
         self.native = self.enterContext(patch.object(batch, 'native', side_effect=fake_pair))
 
+    @cached_property
+    def bound(self):
+        return batch.bind(self.train, BUDGET, self.dest, self.registry)
+
     def run_slot(self, checkpoint='new', plan=None):
-        p = plan or self.plan
+        p = plan or self.bound
         return batch.process(self.train, p, self.dest, checkpoint, authorize=digest(p))
 
     def test_readonly_commands_and_exact_train_paths(self):
@@ -174,6 +211,31 @@ class ReplayTests(unittest.TestCase):
             self.assertFalse({'dev', 'calibration', 'test', 'sealed'}.intersection(path.parts))
         self.native.assert_not_called()
         self.assertFalse(batch.engines.admit.called)
+
+    def test_cli_separates_binding_approval_and_readonly_replay(self):
+        args = ['--home', str(self.new), '--families', '2', '--accepted', self.accepted,
+                '--store', str(self.dest), '--registry', str(self.registry)]
+        for k, v in BUDGET.items():
+            args.extend(['--'+k.replace('_', '-'), str(v)])
+
+        def invoke(mode, expected, *extra):
+            with io.TextIOWrapper(io.BytesIO()) as output, redirect_stdout(output):
+                self.assertEqual(cli.main([mode, *args, *extra]), expected)
+                return unseal(json.loads(output.buffer.getvalue()))
+
+        with patch.object(source, 'Train', return_value=self.train), patch.object(batch, 'constrain') as limit:
+            plan = invoke('bind', 0)
+            self.assertEqual(plan['allocation'], self.plan['allocation'])
+            self.native.assert_not_called()
+            limit.assert_not_called()
+            args.extend(['--batch-id', plan['batch']['id']])
+            first = invoke('run', 3, '--authorize', digest(plan), '--checkpoint', 'new')
+            self.assertEqual(first['plan'], digest(plan))
+            replay = invoke('replay', 3, '--checkpoint', first['checkpoint'])
+            self.assertEqual(replay['new_native_branches'], 0)
+            self.assertEqual(first['paired'], replay['paired'])
+            limit.assert_called_once_with(BUDGET)
+            self.assertEqual(self.native.call_count, 1)
 
     def test_fixed_equal_budget_and_no_lookahead(self):
         self.assertEqual(len(self.jobs), 2)
@@ -199,6 +261,8 @@ class ReplayTests(unittest.TestCase):
         result = report.analyze(self.train, self.plan, self.pairs)
         self.assertEqual(result['status'], 'INDETERMINATE')
         self.assertEqual(result['novel_contrast_families'], 2)
+        self.assertEqual(result['prefix_contrasts']['novel'], sorted(j['family'] for j in self.jobs))
+        self.assertEqual(result['net_contrast_families'], 2)
         self.assertEqual(result['candidate_minus_control']['contrast_families'], 2)
         for policy in result['paired'].values():
             self.assertEqual(policy['total']['arms']['attempted'], 6)
@@ -206,6 +270,46 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(len(policy['by_family']), 2)
             self.assertEqual(len(policy['by_parent']), 2)
         self.assertFalse(result['training_eligible'] or result['formal_admission'] or result['deployment'])
+
+    def _replace_first(self, targets):
+        # Isolate the report using public arms with distinct payments. Keys
+        # are the anchor, retained alternative and displaced action, in order.
+        job = self.jobs[0]
+        fixed = deepcopy(self.train.groups[job['start']])
+        actions = [*job['choices'][:-1], job['dropped']]
+        for arm in fixed:
+            target = targets[actions.index(arm['action'])]
+            arm.update(target=target, score=rewards.terminal(target))
+            arm['execution'] = executed(arm)
+        with patch.dict(self.train.groups, {job['start']: fixed}):
+            pair = fake_pair(self.train, self.points[0], job['challenge'])
+            pair[1].update(target='win', score=1.)
+            return report.analyze(self.train, self.plan, [pair])
+
+    def test_dropping_sole_loss_reduces_prefix_support(self):
+        result = self._replace_first(['win', 'win', 'loss'])
+        self.assertEqual(result['novel_comparisons'], 1)
+        self.assertEqual(result['novel_contrast_families'], 0)
+        self.assertEqual(result['prefix_contrasts']['lost'], [self.jobs[0]['family']])
+        self.assertEqual(result['net_contrast_families'], -1)
+        self.assertIsNone(result['candidate_minus_control'])
+
+    def test_dropping_unresolved_arm_exposes_old_split_without_crediting_challenge(self):
+        result = self._replace_first(['win', 'loss', 'unresolved'])
+        self.assertEqual(result['archive']['total']['undecided'], 1)
+        self.assertEqual(result['novel_comparisons'], 1)
+        self.assertEqual(result['prefix_contrasts']['gained'], [self.jobs[0]['family']])
+        self.assertEqual(result['novel_contrast_families'], 0)
+        self.assertEqual(result['net_contrast_families'], 1)
+
+    def test_displaced_final_or_unpaid_challenge_cannot_add_effective_support(self):
+        anchor, fresh = self.pairs[0]
+        dropped = next(r for r in self.train.groups[anchor['start']] if r['action'] == self.jobs[0]['dropped'])
+        for arm in (dict(fresh, final=dropped['final']), dict(fresh, execution=executed(fresh, paid=''))):
+            result = report.analyze(self.train, self.plan, [[anchor, arm]])
+            self.assertEqual(result['paired']['candidate']['total']['contrasts'], 1)
+            self.assertEqual(result['novel_comparisons'], 0)
+            self.assertEqual((result['novel_contrast_families'], result['net_contrast_families']), (0, 0))
 
     def test_wrong_payment_same_ending_duplicate_and_undecided(self):
         def candidate(arm):
@@ -285,29 +389,172 @@ class ReplayTests(unittest.TestCase):
 
     def test_explicit_authorization_resume_readonly_replay_and_rollback(self):
         with self.assertRaises(ValueError):
-            batch.process(self.train, self.plan, self.dest, 'new', authorize='no')
+            batch.process(self.train, self.bound, self.dest, 'new', authorize='no')
         with self.assertRaises(ValueError):
-            self.run_slot(plan=dict(self.plan, binding={}))
+            self.run_slot(plan=dict(self.bound, binding={}))
         self.native.assert_not_called()
         first = self.run_slot()
         self.assertEqual(first['completed'], 1)
-        inspection = batch.process(self.train, self.plan, self.dest, None)
+        inspection = batch.process(self.train, self.bound, self.dest, None)
         self.assertEqual(inspection['observed_checkpoint'], first['checkpoint'])
         self.assertNotIn('paired', inspection)
         self.assertIsNone(first['candidate_minus_control'])
         with self.assertRaises(ValueError):
             self.run_slot()
         with self.assertRaises(ValueError):
-            self.run_slot(first['checkpoint'], self.train.proposal(dict(BUDGET, memory_mib=512)))
+            self.run_slot(first['checkpoint'], self.train.proposal(dict(BUDGET, memory_mib=512),
+                                                                   batch=self.bound['batch']))
         last = self.run_slot(first['checkpoint'])
         self.assertEqual((last['completed'], last['cpu_seconds_reserved'], last['native_branches']), (2, 600, 4))
         for r in (self.run_slot(last['checkpoint']),
-                  batch.process(self.train, self.plan, self.dest, last['checkpoint'])):
+                  batch.process(self.train, self.bound, self.dest, last['checkpoint'])):
             self.assertEqual(r['new_native_branches'], 0)
             self.assertEqual(r['paired'], last['paired'])
         with self.assertRaises(ValueError):
             self.run_slot(first['checkpoint'])
         self.assertEqual(self.native.call_count, 2)
+
+    def test_one_approval_cannot_start_in_two_empty_directories(self):
+        other = Path(self.enterContext(TemporaryDirectory()))
+        other_registry = Path(self.enterContext(TemporaryDirectory()))
+        for root in (self.dest, other):
+            with self.assertRaisesRegex(ValueError, 'bound batch'):
+                batch.process(self.train, self.plan, root, 'new', authorize=digest(self.plan))
+        key = digest(self.bound)
+        with self.assertRaisesRegex(ValueError, 'authorization'):
+            batch.process(self.train, self.bound, self.dest, 'new', authorize=digest(self.plan))
+        self.run_slot()
+        with self.assertRaisesRegex(ValueError, 'plan drift'):
+            batch.process(self.train, self.bound, other, 'new', authorize=key)
+        with self.assertRaises(ValueError):
+            batch.bind(self.train, BUDGET, other, self.registry)
+        self.assertEqual(list(other.iterdir()), [])
+        another = batch.bind(self.train, BUDGET, other, other_registry)
+        self.assertNotEqual(another['batch']['id'], self.bound['batch']['id'])
+        with self.assertRaisesRegex(ValueError, 'authorization'):
+            batch.process(self.train, another, other, 'new', authorize=key)
+        # Even a recomputed digest with a transplanted id misses the on-disk permit.
+        forged = batch.bound_plan(self.train, BUDGET, other, other_registry, self.bound['batch']['id'])
+        with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+            batch.process(self.train, forged, other, 'new', authorize=digest(forged))
+        self.assertEqual(self.native.call_count, 1)
+
+    def test_normalized_paths_reject_links_overlap_and_replaced_directory(self):
+        with self.assertRaisesRegex(ValueError, 'overlapping'):
+            batch.bind(self.train, BUDGET, self.dest, self.dest)
+        sandbox = Path(self.enterContext(TemporaryDirectory()))
+        alias = sandbox/'alias'
+        alias.symlink_to(self.dest.parent, target_is_directory=True)
+        linked = sandbox/'registry'
+        linked.symlink_to(self.registry, target_is_directory=True)
+        for root, registry in [(alias/self.dest.name, self.registry), (self.dest, linked),
+                               (self.dest/'..'/self.dest.name, self.registry)]:
+            with self.assertRaises((ValueError, OSError)):
+                batch.bind(self.train, BUDGET, root, registry)
+        plan = self.bound
+        self.assertEqual(plan['batch']['store']['path'], str(self.dest))
+        self.assertEqual(batch.bound_plan(self.train, BUDGET, str(self.dest)+'//.', self.registry,
+                                          plan['batch']['id']), plan)
+        with self.assertRaises((ValueError, OSError)):
+            batch.process(self.train, plan, alias/self.dest.name, 'new', authorize=digest(plan))
+        self.dest.rename(sandbox/'original')
+        self.dest.mkdir()
+        with self.assertRaisesRegex(ValueError, 'plan drift'):
+            self.run_slot()
+        self.native.assert_not_called()
+
+    def test_concurrent_occupancy_and_reentry_do_not_duplicate_a_pair(self):
+        plan = self.bound
+        for path in (self.registry, self.dest):
+            with tiny(path).open(), self.assertRaisesRegex(batch.guard.Paused, 'store-busy'):
+                self.run_slot()
+        self.native.assert_not_called()
+
+        def competing_run(train, point, action):
+            for path in (self.registry, self.dest):
+                self.assertTrue((path/'reserve-1.gz').is_file())
+            with self.assertRaisesRegex(batch.guard.Paused, 'store-busy'):
+                batch.process(train, plan, self.dest, 'new', authorize=digest(plan))
+            return fake_pair(train, point, action)
+
+        self.native.side_effect = competing_run
+        self.assertEqual(self.run_slot()['new_native_branches'], 2)
+        self.assertEqual(self.native.call_count, 1)
+
+    def test_authoritative_record_stops_coherent_output_rollback_and_missing_receipts(self):
+        first = self.run_slot()
+        last = self.run_slot(first['checkpoint'])
+        # Lose a receipt, then the entire suffix. Each old local head would
+        # have been self-consistent with the matching caller checkpoint.
+        for name, checkpoint in [('pair-2.gz', last['checkpoint']), ('reserve-2.gz', first['checkpoint']),
+                                 ('pair-1.gz', first['checkpoint']), ('reserve-1.gz', 'new')]:
+            (self.dest/name).unlink()
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'interrupted reservation'):
+                self.run_slot(checkpoint)
+        self.assertEqual(self.native.call_count, 2)
+
+    def test_external_commit_interruption_blocks_even_with_local_receipt(self):
+        original = batch._append
+
+        def crash(store, name, body):
+            if name == 'checkpoint-1.gz':
+                raise OSError('simulated interruption')
+            return original(store, name, body)
+
+        with patch.object(batch, '_append', crash), self.assertRaises(OSError):
+            self.run_slot()
+        self.assertTrue((self.dest/'pair-1.gz').is_file())
+        with self.assertRaisesRegex(ValueError, 'interrupted reservation'):
+            self.run_slot()
+        with self.assertRaisesRegex(ValueError, 'interrupted reservation'):
+            batch.process(self.train, self.bound, self.dest, None)
+        self.assertEqual(self.native.call_count, 1)
+
+    def test_interruption_after_external_reservation_never_starts_native(self):
+        original = batch._append
+
+        def crash(store, name, body):
+            if store.root == self.dest and name == 'reserve-1.gz':
+                raise OSError('simulated interruption')
+            return original(store, name, body)
+
+        with patch.object(batch, '_append', crash), self.assertRaises(OSError):
+            self.run_slot()
+        self.assertTrue((self.registry/'reserve-1.gz').is_file())
+        self.assertFalse((self.dest/'reserve-1.gz').exists())
+        with self.assertRaisesRegex(ValueError, 'interrupted reservation'):
+            self.run_slot()
+        self.native.assert_not_called()
+
+    def test_local_receipt_resealed_at_a_different_head_and_missing_authority(self):
+        first = self.run_slot()
+        with tiny(self.dest).open() as store:
+            path = self.dest/'pair-1.gz'
+            pair = store.load(path, first['checkpoint'])
+            pair['rows'][1]['final'] = digest('other valid recording')
+            store.save(path, pair, previous=store.stamp(path))
+        with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+            self.run_slot(digest(pair))
+        (self.registry/'permit.gz').unlink()
+        with self.assertRaisesRegex(ValueError, 'missing permit'):
+            self.run_slot('new')
+        self.assertFalse((self.registry/'permit.gz').exists())
+        self.assertEqual(self.native.call_count, 1)
+
+    def test_resource_shortages_block_before_a_reservation(self):
+        plan = self.bound
+        space = list(os.statvfs(self.dest))
+        space[4] = 0  # f_bavail
+        for obj, attr, value, reason in [(batch.guard, 'cpu_slots', 0, 'low-cpu'),
+                                         (batch.guard, 'memory', 0, 'low-memory'),
+                                         (batch.os, 'statvfs', os.statvfs_result(space), 'low-disk'),
+                                         (batch.time, 'process_time', 300, 'cpu budget exhausted')]:
+            with self.subTest(reason=reason), patch.object(obj, attr, return_value=value), \
+                    self.assertRaisesRegex(ValueError, reason):
+                self.run_slot(plan=plan)
+        for path in (self.dest, self.registry):
+            self.assertEqual(set(batch.safeio.children(path)), {'store.gz', 'permit.gz'})
+        self.native.assert_not_called()
 
     def test_interruption_cannot_spend_twice(self):
         first = self.run_slot()
@@ -316,6 +563,11 @@ class ReplayTests(unittest.TestCase):
             self.run_slot(first['checkpoint'])
         with self.assertRaisesRegex(ValueError, 'interrupted reservation'):
             self.run_slot(first['checkpoint'])
+        with tiny(self.registry).open() as ledger:
+            reserved = ledger.load(self.registry/'reserve-2.gz')
+            self.assertEqual((reserved['native_branches'], reserved['cpu_seconds']), (2, 300))
+            self.assertEqual(reserved['previous'], first['checkpoint'])
+            self.assertFalse((self.registry/'checkpoint-2.gz').exists())
         self.assertEqual(self.native.call_count, 2)
 
     def test_prefix_acceptance_and_engine_drift(self):
@@ -325,7 +577,8 @@ class ReplayTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'code drift'):
                 self.run_slot()
         self.native.assert_not_called()
-        self.assertEqual(list(self.dest.iterdir()), [])
+        for directory in (self.dest, self.registry):
+            self.assertEqual(set(batch.safeio.children(directory)), {'store.gz', 'permit.gz'})
 
     def test_missing_full_proof_and_modified_allocation(self):
         original = source.Prefix.read
