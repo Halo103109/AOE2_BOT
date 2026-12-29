@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 from hashlib import sha256
 import json
-import re
 import struct
 
 from tools import native_inventory, net_contact_per as c, net_contact_wire as wire, net_fork_wire
@@ -19,7 +18,7 @@ from tools.net_per import eq, inc, put, same
 NAME, SCHEMA = 'K1-scout-identity', 'ab.scout.identity.v1'
 COOLDOWN = 2000  # Same window as K1, in timeMilli units.
 CAPACITY = 12    # K1 admits roster positions 0..11.
-# Private block. 13000..13080 belongs to another candidate.
+# Private block. 13000..13096, 13140..13175 and 13200..13308 belong to other candidates.
 GOALS = range(13100, 13131)
 OWNERS = GOALS[0]             # unit id per record, 0 or -1 when free
 UNTILS = OWNERS + CAPACITY    # the matching deadline
@@ -39,6 +38,9 @@ BLOCKED = (
     'native roster behaviour on death, retirement or reordering not observed',
     'fresh-match goal initialization and consistent save/restore not tested in game',
     'in-game movement, path and losses not tested',
+    'goal conflicts through indirect addressing cannot be excluded by occupied()',
+    'a clock rewind nobody observed can keep an old cooldown for up to 2 seconds',
+    'element budget of the real #7393 not checked: two reads more than K1 there',
 )
 
 
@@ -136,8 +138,12 @@ def program():
 
 
 def occupied(source):
-    """Literal uses of the private block in a base script. Must be empty before linking."""
-    return sorted({int(n) for n in re.findall(r'(?<![\w.-])\d{5}(?![\w.])', source)} & set(GOALS))
+    """Goals of the private block that literal operands of a base script may touch.
+
+    Counts multi-goal commands starting at 13097..13099. Not empty: a person must review
+    those rules before linking. Empty is no proof, see BLOCKED for indirect addressing.
+    """
+    return c.occupied(source, GOALS)
 
 
 def logger():

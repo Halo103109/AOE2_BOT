@@ -100,7 +100,8 @@ class Field:
             g[key(a[2])] = g[self.rhs(*a[:2])]
         elif op == 'up-set-indirect-goal':
             dst = self.rhs(*a[:2])
-            assert c.SLOT <= dst < c.SCOUT_ID or self.recheck and c.ROUTE <= dst < c.OLD
+            assert (c.SLOT <= dst < c.SCOUT_ID or self.recheck and
+                    (c.ROUTE <= dst < c.OLD or c.ROUTE_MORE <= dst <= c.ROUTE_GOALS[-1]))
             g[dst] = self.rhs(*a[2:])
         elif op == 'up-copy-point':
             self.pos(a[0], self.pos(a[1]))

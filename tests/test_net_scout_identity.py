@@ -198,6 +198,37 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(f.turn(501, 1, 2049), HELD)
         self.assertEqual(f.turn(501, 1, 2050), SENT)
 
+    def test_rewind_order_clears_the_other_scouts_old_rows(self):
+        def replay(rows=None):
+            f = Scouts()
+            f.rows = rows or f.rows
+            return [f.turn(501, 3, 0), f.turn(502, 4, 10), f.turn(501, 3, 1000), f.turn(501, 3, 50),
+                    f.turn(502, 4, 60)], f.live()
+        self.assertEqual(replay(), ([SENT, SENT, HELD, SENT, SENT], {501: 2050, 502: 2060}))
+        # Without the clearing, 502's old deadline 2010 lies within 60+2000 and still holds.
+        clears = tuple(('up-modify-goal', str(g), 'c:=', '0') for g in range(s.OWNERS, s.UNTILS+s.CAPACITY))
+        broken = [(facts, tuple(a for a in acts if a not in clears) if set(clears) <= set(acts) else acts)
+                  for facts, acts in ROWS]
+        self.assertEqual(sum(a != b for a, b in zip(broken, ROWS)), 1)
+        self.assertEqual(replay(broken)[0], [SENT, SENT, HELD, SENT, HELD])
+
+    def test_overlong_deadline_is_not_a_cooldown(self):
+        """Staged corruption: no regular order can write a deadline beyond the window."""
+        for extra, want in ((0, HELD), (1, SENT), (10**6, SENT)):
+            f = Scouts()
+            f.turn(501, 3, T0)
+            f.g[s.UNTILS + [f.g[g] for g in range(s.OWNERS, s.UNTILS)].index(501)] = T0+100+s.COOLDOWN+extra
+            self.assertEqual(f.turn(501, 3, T0+100), want)
+
+    def test_unobserved_rewind_holds_at_most_one_window(self):
+        """Known limit: nobody verified a scout between the order and the rewind."""
+        f = Scouts()
+        self.assertEqual([f.turn(501, 3, t) for t in (0, 50, 1999, 2000)], [SENT, HELD, HELD, SENT])
+        f = Scouts()
+        f.turn(501, 3, 0)
+        f.turn(501, 3, 3000, hit=0)  # Observed high clock.
+        self.assertEqual(f.turn(501, 3, 50), SENT)
+
     def test_clock_rewind_without_send_or_with_invalid_late_target(self):
         for case, expected in ((dict(hit=0), NATIVE), (dict(resolved={'player': 2}), HELD)):
             f = Scouts()
@@ -284,10 +315,22 @@ class NeighbourTests(unittest.TestCase):
         shared = old.labels['scout'] - c.START
         extra = written(NEW.rows[shared:]) - written(old.rows[shared:])
         self.assertTrue(extra and extra <= set(s.GOALS))
-        self.assertFalse(set(s.GOALS) & set(range(13000, 13081)))
+        self.assertFalse(set(s.GOALS) & set(c.ROUTE_GOALS))
         self.assertEqual(s.FREE, s.GOALS[-1])
         self.assertEqual(s.occupied(old.render()), [])
         self.assertEqual(s.occupied('(up-modify-goal 13100 c:= 1)(goal 213101 1)(goal 13140 1)'), [13100])
+        # Multi-goal commands that start below the block. Unknown commands count as four goals.
+        for text, goals in (('(up-get-search-state 13098)', [13100, 13101]), ('(up-get-point position-self 13099)', [13100]),
+                            ('(up-copy-point 13099 82)', [13100]), ('(UP-GET-SEARCH-STATE 13097)', [13100]),
+                            ('(defconst gl-spot 13099)', [13100, 13101, 13102]), ('(up-get-guard-state 13099)', [13100, 13101, 13102]),
+                            ('(defrule (true) => (up-copy-point 82 13099))', [13100]),
+                            ('(up-copy-point 13098 82)', []), ('(up-get-search-state 13096)', []),
+                            ('(up-modify-goal 13099 c:= 1)', []), ('(up-get-point-distance 82 84 13099)', [])):
+            self.assertEqual(s.occupied(text), goals, text)
+        # Indirect addressing is out of reach, and says so.
+        self.assertEqual(s.occupied('(up-modify-goal 100 c:= 13090)(up-modify-goal 100 c:+ 10)'), [])
+        self.assertTrue(any('indirect' in line for line in s.evidence()['blocked']))
+        self.assertEqual(len(s.scout_inputs()) - len(c.scout_inputs()), 2)
         info = native_inventory.checked(NEW.render().encode())
         self.assertLessEqual(info['max_elements'], 32)
         self.assertEqual(info['footprints']['direct_orders'], 4)
