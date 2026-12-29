@@ -9,15 +9,13 @@ import numpy as np
 
 from pi_match.runtime import _safe_path
 from pi_parallel.store import _locked
-from pi_ppo_4628.bridge import output
 from referee_trends import checkpoints, experiment, trial
 from training.loop.protocol import digest, fingerprint, require
 from training.referee_data import schema
 from training.referee_value import contract, evaluate, inputs, store, study
 
-from . import g_data, referee
-
-PROTOCOL, FROZEN = 'g-run.json.gz', 'g-frozen.json.gz'
+from . import g_archive, g_data, referee
+from .g_archive import RUN as PROTOCOL, FROZEN
 
 
 def _part(p, split, whole, spec):
@@ -43,13 +41,13 @@ def _part(p, split, whole, spec):
     return part, coverage, holds
 
 
-def _prepare(p, data):
+def _prepare(p, data, preflight=referee.preflight):
     require(set(data) == set(g_data.OPEN), 'G needs train, dev and calibration only')
     train = data['train'].natural()
     require(len(train) and len({r['family'] for r in train.meta}) >= inputs.MIN_CATEGORY,
             'too few natural G training families')
     spec = inputs.fit_spec(train, p['gates']['exclude'])
-    referee.preflight(spec, p['entries'], p['jobs']['test'])
+    preflight(spec, p['entries'], p['jobs']['test'])
     require(inputs.history_support(spec) == list(schema.WINDOWS_S), 'incomplete G training history')
     parts, coverage, holds = {}, {}, []
     for split in g_data.OPEN:
@@ -162,21 +160,28 @@ def _calibrate(run, state, parts, p):
 
 class Study:
     """Open evidence only. No calls to the simulator, actor or test reader at construction."""
-    def __init__(self, config, registration, samples, evidence, *, source_paths=None):
-        from training.referee_value import learner
+    _preflight = staticmethod(referee.preflight)
+    _load = staticmethod(g_data._load)
+
+    def __init__(self, config, registration, samples, evidence, *, source_paths=None, input_roots=(), fixture=False):
         self.samples = _safe_path(samples)
-        self.sources = [_safe_path(v) for v in (source_paths or {}).values()]
+        self.sources = g_archive.roots(source_paths or {}) + g_archive.roots(input_roots)
         p = self.p = g_data.checked(config, registration)
         data, self.seen = g_data._load(p, self.samples, evidence)
-        parts, spec, coverage, holds = _prepare(p, data)
+        self._start(data, evidence, source_paths, fixture=fixture)
+
+    def _start(self, data, evidence, source_paths, *, fixture=False):
+        from training.referee_value import learner
+        p, registration = self.p, digest(self.p)
+        parts, spec, coverage, holds = _prepare(p, data, self._preflight)
         self.parts, self.spec = parts, spec
         with experiment._runtime('cpu') as runtime:
             self.initial = _initial(p, spec, source_paths)
         ids = {s: contract.content_id(d) for s, d in parts.items()}
-        binding = dict(package=evidence, data=ids['train'], code=digest(p['code']), synthetic=False,
-                       identity=dict(schema=g_data.SCHEMA, registration=registration, controllers=p['controllers']),
+        binding = dict(package=evidence, data=ids['train'], code=digest(p['code']), synthetic=fixture,
+                       identity=dict(schema=p['schema'], registration=registration, controllers=p['controllers']),
                        **g_data.FLAGS)
-        self.run = dict(schema=g_data.SCHEMA, registration=registration, binding=binding,
+        self.run = dict(schema=p['schema'], registration=registration, binding=binding,
                         identities=digest(self.seen), metadata=digest({s: d.meta for s, d in parts.items()}),
                         data=ids, coverage=coverage, hold=holds, runtime=runtime, initial=digest(_weights(self.initial)),
                         rows={s: len(d) for s, d in parts.items()}, checkpoint_schema=learner.CHECKPOINT,
@@ -198,19 +203,16 @@ class Study:
                 and digest({s: d.meta for s, d in self.parts.items()}) == self.run['metadata']
                 and all(contract.content_id(d) == self.run['data'][s] for s, d in self.parts.items()),
                 'changed G study inputs')
-        root = output(Path(folder), self.samples, *self.sources, create=write and expected == self.key)
+        root = g_archive.destination(folder, PROTOCOL, self.samples, *self.sources,
+                                     create=write and expected == self.key)
         with _locked(root, 'G study busy'), experiment._runtime('cpu') as runtime:
             require(runtime == self.run['runtime'], 'G runtime mismatch')
             fit = self.p['learner']
             files = [PROTOCOL, *(f'g-step-{i:03}.json.gz' for i in range(1, fit['epochs']+1)), FROZEN]
-            actual = set()
-            for path in root.iterdir():
-                require(_safe_path(path).is_file(), 'unexpected G run entry')
-                if not path.name.startswith('.partial-'):
-                    actual.add(path.name)
+            actual = g_archive.files(root)
             require(actual == set(files[:len(actual)]), 'G journal gap or unknown artifact')
             if not actual:
-                require(write and expected == self.key and not frozen, 'missing G run')
+                require(write and expected == self.key and not frozen and not any(root.iterdir()), 'missing G run')
                 store.write(root/PROTOCOL, self.run)
                 actual.add(PROTOCOL)
             store.read(root/PROTOCOL, self.key)
@@ -228,6 +230,8 @@ class Study:
                 _optimizer(net, fit, state)
                 prior, tip = state, digest(item)
             require(frozen or tip == expected, 'G checkpoint tip mismatch')
+            if FROZEN in actual and not frozen:
+                store.read(root/FROZEN, digest(self._final(prior, tip)))
             yield root, prior, tip, net, files
 
     def _validate(self, epoch, state, prior):
@@ -275,18 +279,18 @@ class Study:
                                      test_jobs=[digest(j) for j in self.p['jobs']['test']],
                                      controllers=self.p['controllers'],
                                      hold=report['hold'], frozen=frozen))
-            referee.preflight(g.spec, self.p['entries'], self.p['jobs']['test'])
+            self._preflight(g.spec, self.p['entries'], self.p['jobs']['test'])
             return g
 
-    def collect_test(self, folder, frozen, root, actors, study_inputs, *, workers=1):
+    def collect_test(self, folder, frozen, root, actors, study_inputs, *, workers=1, input_roots=()):
         """Separate opt-in after freeze. No test worker sees any G output."""
         self.load(folder, frozen)
         return g_data._capture(self.p, root, actors, study_inputs, workers=workers, frozen=frozen,
-                               protected=(self.samples, Path(folder), *self.sources))
+                               protected=(self.samples, Path(folder), *self.sources, *g_archive.roots(input_roots)))
 
     def test(self, folder, frozen, samples, evidence):
         g = self.load(folder, frozen)
-        data, _ = g_data._load(self.p, samples, evidence, frozen=frozen, exclude=self.seen)
+        data, _ = self._load(self.p, samples, evidence, frozen=frozen, exclude=self.seen)
         whole = data['test']
         blind = replace(whole, target=np.full(len(whole), -1, np.int64))
         with experiment._runtime('cpu'):
@@ -332,7 +336,8 @@ def main(argv=None):
             result = dict(status='PLAN_ONLY', registration=digest(p), plan=p)
         else:
             paths = {k: _safe_path(v) for k, v in read(args.source_paths).items()} if args.source_paths else None
-            run = Study(config, args.registration, args.samples, args.evidence, source_paths=paths)
+            roots = [v for v in (args.config, args.source_paths) if v]
+            run = Study(config, args.registration, args.samples, args.evidence, source_paths=paths, input_roots=roots)
             if args.action == 'check':
                 result = run.check()
             elif args.action == 'load':

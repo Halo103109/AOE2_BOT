@@ -12,7 +12,6 @@ from pi_match.runtime import _safe_path
 from pi_parallel.runner import Budget, Limits
 from pi_parallel.store import _locked
 from pi_ppo import parents
-from pi_ppo_4628.bridge import output
 from referee_trends import measured, trial
 from training.loop import archive, games, pool
 from training.loop.protocol import digest, fingerprint, require, sealed
@@ -20,7 +19,8 @@ from training.loop.splits import PARTITIONS
 from training.referee_data import schema, seats, tasks
 from training.referee_value import contract, store, study
 
-from . import collect, evidence, plan, referee, terminal
+from . import collect, evidence, g_archive, plan, referee, terminal
+from .g_archive import INDEX, SCHEDULE
 
 SCHEMA = 'ab.four-net.g-study.v1'
 FLAGS = dict(**plan.FLAGS, promotion=False, reward=False, training_eligible=False, post_hoc_only=True)
@@ -41,9 +41,7 @@ def register(config):
             'unregistered G pair or host')
     require(type(cohort) is int and 0 <= cohort < 10 and set(sizes) == set(PARTITIONS)
             and all(type(n) is int and 2 <= n <= 256 for n in sizes.values()), 'invalid G family budget')
-    require(set(fit) == {'epochs', 'batch', 'seed'} and all(type(n) is int for n in fit.values())
-            and 0 < fit['epochs'] <= 100 and 0 < fit['batch'] <= 256 and 0 <= fit['seed'] < 2**63,
-            'invalid G fit budget')
+    learner = fit_settings(fit)
     if config['transfer'] is not None:
         from joint_review.plan import registration
         source = config['transfer']
@@ -72,9 +70,16 @@ def register(config):
                 ordered=match.ORDERED_PROFILE, settings=target['settings'], entries=entries, controllers=ids,
                 pool=pool_id, salt=salt, seeds=seeds, jobs=jobs, windows=list(schema.WINDOWS_S),
                 features=schema.FEATURE_SCHEMA, gates=study.load_plan(),
-                learner=dict(trial.BUDGET, **fit, every=1, view='history'),
+                learner=learner,
                 code=dict(reader=store.code_id(), adapter=pool._tree(Path(__file__).parent),
                           trends=pool._tree(plan.ROOT/'referee_trends')), **FLAGS)
+
+
+def fit_settings(fit):
+    require(set(fit) == {'epochs', 'batch', 'seed'} and all(type(n) is int for n in fit.values())
+            and 0 < fit['epochs'] <= 100 and 0 < fit['batch'] <= 256 and 0 <= fit['seed'] < 2**63,
+            'invalid G fit budget')
+    return dict(trial.BUDGET, **fit, every=1, view='history')
 
 
 def checked(config, expected):
@@ -181,7 +186,11 @@ def _game(p, job, summary, doc, receipt):
                                     subject=summary['opponent'], opponent=summary['subject']))
     _frames(p, job, doc)
     final = doc['terminal']
-    return dict(match_id=summary['match'], family=job['family'], seed=job['seed'], split=job['split'],
+    return record(job, final, body)
+
+
+def record(job, final, body):
+    return dict(match_id=final['match'], family=job['family'], seed=job['seed'], split=job['split'],
                 recording=final['snapshot'], session=final['session'], world=final['world'],
                 trajectory=tasks.trajectory(body), end_tick=final['tick'])
 
@@ -198,11 +207,12 @@ def _options(p, rules, book):
 def _read(root, p, job, key, receipt, pin=None):
     require(fingerprint(key), 'bad G location')
     folder = _safe_path(root/'games'/key)
-    require(not (folder/'failure.json.gz').exists(), 'failed G job, no replacement')
-    summary = archive.read(_safe_path(folder/'summary.json.gz'), pin)
-    require(summary['artifact'] == key and archive.read(_safe_path(folder/'recording.json.gz'),
+    require(g_archive.files(folder) == {'summary.json.gz', 'recording.json.gz', 'evidence.json.gz'},
+            'failed or incomplete G job, no replacement')
+    summary = archive.read(folder/'summary.json.gz', pin)
+    require(summary['artifact'] == key and archive.read(folder/'recording.json.gz',
             summary['recording']) == {}, 'wrong G archive or unexpected policy data')
-    doc = archive.read(_safe_path(folder/'evidence.json.gz'), summary['evidence'])
+    doc = archive.read(folder/'evidence.json.gz', summary['evidence'])
     record = _game(p, job, summary, doc, receipt)
     spec = json.loads(doc['snapshot']['body']['specification'])
     opts = _options(p, spec['rules'], spec['book'])
@@ -224,6 +234,7 @@ def _reuse(p, previous, source):
 def _capture(p, root, actors, study_inputs, *, workers, frozen=None, protected=(), reuse=None):
     """Authorized host only. No G, V or Q is sent to the native spawn workers."""
     from .opponents import Factory
+    protected = g_archive.roots(protected)
     c = p['config']
     opts = _options(p, study_inputs.rules, study_inputs.book)
     require(match.ordered_profile(opts['rules'], opts['book']) == p['ordered']
@@ -242,6 +253,7 @@ def _capture(p, root, actors, study_inputs, *, workers, frozen=None, protected=(
         require(isinstance(host.factory, Factory) and host.factory.path is not None
                 and digest(host.factory.identity) == digest(receipt['identity']) == c['binding']
                 and receipt['identity']['name'] == c['opponent'], 'wrong G script factory')
+        protected = (*protected, host.factory.path)
     _host(p, receipt)
     jobs = _jobs(p, frozen is not None)
     limits = Limits(workers=workers)
@@ -253,60 +265,79 @@ def _capture(p, root, actors, study_inputs, *, workers, frozen=None, protected=(
         prior = _reuse(p, previous, source)
         protected = (*protected, source)
 
-    def verify_position(job, key, pin=None):
-        s, doc, _ = _read(root, p, job, key, receipt, pin)
+    def verify_position(job, key, pin=None, *, base):
+        s, doc, _ = _read(base, p, job, key, receipt, pin)
         parents._decisions(doc, s, p['entries']['candidate']['controller'], actors)
         if not c['host']:
             swapped = dict(s, job=dict(job, seat=1, against=2), subject=s['opponent'], opponent=s['subject'])
             parents._decisions(doc, swapped, p['entries']['history']['controller'], actors)
         return digest(s)
 
-    root = output(Path(root), *protected, create=True)
+    # Check every import before creating the destination or scheduling missing jobs.
+    for job in jobs:
+        if digest(job) in prior:
+            key, pin = prior[digest(job)]
+            require(key == parents._folder(source, actors, job, opts).name, 'changed G collection settings')
+            verify_position(job, key, pin, base=source)
+    root = g_archive.destination(root, SCHEDULE, *protected, create=True)
     with _locked(root, 'G collection busy'):
-        path = root/'g-schedule.json.gz'
-        require(path.exists() or not any(root.iterdir()), 'use a separate G collection')
         schedule = dict(registration=digest(p), frozen=frozen, jobs=digest(jobs), pool=p['pool'], receipt=receipt)
-        archive.write(_safe_path(path), schedule)
+        files = g_archive.files(root, directories={'games'})
+        if files:
+            require(SCHEDULE in files and files <= {SCHEDULE, INDEX}, 'use a separate G collection')
+            archive.read(root/SCHEDULE, digest(schedule))
+        else:
+            require(not any(root.iterdir()), 'missing G schedule')
+            archive.write(root/SCHEDULE, schedule)
         budget = Budget(root, limits)
-        pending, keys, pins = [], [], {}
+        pending, keys, pins, imports = [], [], {}, []
         allowed = {parents._folder(root, actors, j, opts).name for j in jobs}
-        require(not (root/'games').exists() or all(d.name in allowed for d in (root/'games').iterdir()),
+        require(not (root/'games').exists() or all(d.name in allowed and _safe_path(d).is_dir()
+                                                   for d in (root/'games').iterdir()),
                 'foreign game in G collection')
         for job in jobs:
             folder = _safe_path(parents._folder(root, actors, job, opts))
             keys.append(folder.name)
-            require(not (folder/'failure.json.gz').exists(), 'failed G job, no replacement')
-            if digest(job) in prior:
-                key, pin = prior[digest(job)]
-                require(key == folder.name, 'changed G collection settings')
-                s, doc, _ = _read(source, p, job, key, receipt, pin)
-                archive.write(_safe_path(folder/'evidence.json.gz'), doc)
-                archive.write(_safe_path(folder/'recording.json.gz'), {})
-                archive.write(_safe_path(folder/'summary.json.gz'), s)
-            if (folder/'summary.json.gz').exists():
-                pins[folder.name] = verify_position(job, folder.name)
+            present = g_archive.files(folder) if folder.exists() else set()
+            if 'summary.json.gz' in present:
+                pin = prior.get(digest(job), (None, None))[1]
+                pins[folder.name] = verify_position(job, folder.name, pin, base=root)
+            elif digest(job) in prior:
+                require(present <= {'recording.json.gz', 'evidence.json.gz'}, 'failed G import')
+                imports.append((job, folder, prior[digest(job)][1]))
             else:
+                require(not present, 'failed or incomplete G job, no replacement')
                 pending.append(job)
-        index = _safe_path(root/'g-index.json.gz')
-        require(not index.exists() or not pending, 'incomplete G archive')
+        if INDEX in files:
+            require(not pending and not imports, 'incomplete G archive')
+            pin = digest(dict(schedule=schedule, games=[[k, pins[k]] for k in keys]))
+            archive.read(root/INDEX, pin)
+            return pin
+        for job, folder, pin in imports:
+            s, doc, _ = _read(source, p, job, folder.name, receipt, pin)
+            archive.write(folder/'evidence.json.gz', doc)
+            archive.write(folder/'recording.json.gz', {})
+            pins[folder.name] = archive.write(folder/'summary.json.gz', s)
         if pending:
             replies = collect.dispatch(root, actors, pending, opts, budget)
             require(len(replies) == len(pending) and all(r['status'] == 'published' for r in replies.values()),
                     'failed G batch, no replacement')
             for job in pending:
                 key = parents._folder(root, actors, job, opts).name
-                pins[key] = verify_position(job, key, replies[key]['summary'])
-        return archive.write(index, dict(schedule=schedule, games=[[k, pins[k]] for k in keys]))
+                pins[key] = verify_position(job, key, replies[key]['summary'], base=root)
+        return archive.write(root/INDEX, dict(schedule=schedule, games=[[k, pins[k]] for k in keys]))
 
 
-def collect_open(config, registration, root, actors, study_inputs, *, workers=1, reuse=None):
-    return _capture(checked(config, registration), root, actors, study_inputs, workers=workers, reuse=reuse)
+def collect_open(config, registration, root, actors, study_inputs, *, workers=1, reuse=None, input_roots=()):
+    return _capture(checked(config, registration), root, actors, study_inputs, workers=workers,
+                    reuse=reuse, protected=input_roots)
 
 
 def _index(p, root, expected, frozen):
     require(fingerprint(expected), 'missing G evidence digest')
-    index = archive.read(_safe_path(root/'g-index.json.gz'), expected)
-    schedule = archive.read(_safe_path(root/'g-schedule.json.gz'), digest(index['schedule']))
+    require(g_archive.files(root, directories={'games'}) == {SCHEDULE, INDEX}, 'incomplete G archive')
+    index = archive.read(root/INDEX, expected)
+    schedule = archive.read(root/SCHEDULE, digest(index['schedule']))
     jobs = _jobs(p, frozen is not None)
     require(schedule['frozen'] == frozen and schedule['registration'] == digest(p)
             and schedule['jobs'] == digest(jobs) and schedule['pool'] == p['pool']
@@ -320,25 +351,31 @@ def _index(p, root, expected, frozen):
 
 def _load(p, root, expected, *, frozen=None, exclude=()):
     """Read the pinned, complete batch. Never ask a worker to replace a missing measurement."""
-    import numpy as np
     root = _safe_path(root)
     index = _index(p, root, expected, frozen)
     jobs = _jobs(p, frozen is not None)
+    rows = (_read(root, p, job, key, index['schedule']['receipt'], pin)
+            for job, (key, pin) in zip(jobs, index['games'], strict=True))
+    return examples(p, jobs, rows, expected, frozen, exclude)
+
+
+def examples(p, jobs, rows, expected, frozen, exclude):
+    """Convert checked measurements, always from physical seat 1's perspective."""
+    import numpy as np
     data, seen = {}, set(exclude)
     fields = contract.Fields()
-    for job, (key, pin) in zip(jobs, index['games'], strict=True):
-        s, doc, record = _read(root, p, job, key, index['schedule']['receipt'], pin)
+    for job, (s, doc, record) in zip(jobs, rows, strict=True):
         ids = {record[k] for k in (*contract.UNIQUE, 'trajectory')}
         require(len(ids) == 5 and seen.isdisjoint(ids), 'duplicate G recording or trajectory')
         seen.update(ids)
         split = job['split']
         if split not in data:
-            manifest = contract.Manifest(digest([expected, split]), dict(schema=SCHEMA), schema.V4.names,
+            manifest = contract.Manifest(digest([expected, split]), dict(schema=p['schema']), schema.V4.names,
                                          schema.V4.channels, p['salt'], frozen, {}, frozenset(), False)
             data[split] = (manifest, [], [], [])
         manifest, columns, meta, labels = data[split]
         manifest.matches[s['match']] = record
-        target = s['opponent']['target']  # actual seat 1, in both orientations
+        target = s['subject' if job['seat'] == 1 else 'opponent']['target']
         for f in doc['global_frames']:
             x, row = contract.frame(manifest, f, fields)
             columns.append(x)

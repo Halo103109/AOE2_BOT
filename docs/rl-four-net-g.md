@@ -1,5 +1,7 @@
 # V0.1 城堡诊断的 G 适用域与增量研究
 
+黑暗时代、200 人口的陆图使用[独立标准域入口](rl-standard-land-g.md)。两种归档不互认。
+
 接续 [四网原型](rl-four-net.md) 的提交 `3ade7513536a49106a54ab4badd01928eec41f37`。这里有两条独立路径。原课程仍只认 #239 登记的联合原件。新研究用独立的 `ab.four-net.g-study.v1`，只在 SIM V4 城堡场景研究一个确定的有序对手组合。没有标准陆图、实机、课程晋级、冠军、部署、动作或奖励接口。
 
 ## 原课程何时停止
@@ -17,7 +19,7 @@ PYTHONPATH=tests CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   python3 -B -m unittest -v tests.test_four_net_g
 ```
 
-[夹具](../tests/test_four_net_g.py) 用手写双席帧、终局和支付回执、未训练网络及人工构造的检查点。测试覆盖零派局、实际 CPU 前向、趋势复算、登记和分区、回执错配、断点和冻结、温度与模型摘要。测试禁止调用优化器更新和派局。人工构造的摘要只用于测试读者，不能用于真实登记。通过这些测试不能说明训练有效、真实可恢复、宿主与实机等价或新域已校准。
+[夹具](../tests/test_four_net_g.py) 用手写双席帧、终局和支付回执、未训练网络及人工构造的检查点。测试覆盖零派局、实际 CPU 前向、趋势复算、登记和分区、回执错配、断点和冻结、温度与模型摘要。另有一次合成 CPU AdamW 更新及恢复检查。人工构造的摘要只用于测试读者，不能用于真实登记。通过这些测试不能说明训练有效、真实可恢复、宿主与实机等价或新域已校准。
 
 ## 事先登记
 
@@ -63,8 +65,10 @@ if name == "history":
     models["history"] = history
 actors = opponents.participants(study, models, {} if name == "history" else {name: hosts[name]})
 actors.models = {key: evidence.Policy(value) for key, value in actors.models.items()}
-open_pin = g_data.collect_open(cfg, reg, open_dir, actors, study, workers=1)
+open_pin = g_data.collect_open(cfg, reg, open_dir, actors, study, workers=1, input_roots=paths)
 ```
+
+`paths` 是用户声明的全部输入根，可传路径列表或映射。Study 和 collect_test 也接受 `input_roots`。已加载 SIM 树和实际脚本工厂路径自动受保护。禁止在已有 G 归档中嵌套新的 G 或 PPO 输出。
 
 有 `reuse` 时，给最后一行另传 `reuse=(old_cfg, old_open_dir)`。新目录按原摘要导入旧开放证据，旧目录保持只读。中断后沿用相同参数和目录，已有完整作业重新读取，只有未完成位置会派发。任一失败回执阻断。采集调用原 `collect.dispatch` 和 `collect.play`，保留资源守卫、真实脚本确认和全局 Tap。作业 stage 为 independent 以开启 Tap，分区由 Runner 按真实开局计算。没有 PPO 任务、抽样或 G 参数传入 worker。使用同一登记的已有整批开放证据时，直接进入 check。
 

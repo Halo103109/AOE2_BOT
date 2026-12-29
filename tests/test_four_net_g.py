@@ -1,4 +1,4 @@
-"""Handwritten software fixtures. No games, training, private inputs or script execution."""
+"""Handwritten fixtures, including one synthetic CPU update. No games or script execution."""
 from copy import deepcopy
 from contextlib import redirect_stdout
 from importlib.util import find_spec
@@ -98,7 +98,8 @@ def frames(context, job, key, count):
     past = []
     for minute in range(count):
         tick = minute*120
-        values = {s: [dict({'clock.elapsed': tick/2, 'clock.remaining': 5400-tick/2, 'population.cap': 60,
+        values = {s: [dict({'clock.elapsed': tick/2, 'clock.remaining': 5400-tick/2,
+                            'population.cap': job['case']['game']['cap'],
                             'population.used': 10+s*minute, 'asset.price': 20+s*minute}).get(k, 0)
                       for k in schema.NAMES] for s in (1, 2)}
         players = []
@@ -152,7 +153,7 @@ def handwritten(p, job, count=1):
     return s, doc
 
 
-def batch(root, p, receipt, frozen=None):
+def batch(root, p, receipt, frozen=None, *, mixed=False):
     from four_net import g_data
     jobs = g_data._jobs(p, frozen is not None)
     schedule = dict(registration=digest(p), pool=p['pool'], jobs=digest(jobs), frozen=frozen, receipt=receipt)
@@ -160,6 +161,12 @@ def batch(root, p, receipt, frozen=None):
     keys = []
     for job in jobs:
         s, doc = handwritten(p, job, 11 if job == p['jobs'][job['split']][0] else 1)
+        if mixed and job['split'] == 'calibration' and job['reverse']:
+            snapshot = terminal.native(doc)
+            doc['terminal']['end'].update(status='draw', winners=[])
+            doc['snapshot'] = terminal.attach(snapshot, doc['terminal'], doc['global_frames'])
+            s.update(status='draw', winners=[], evidence=digest(doc))
+            s['subject']['target'] = s['opponent']['target'] = 'draw'
         folder = root/'games'/s['artifact']
         archive.write(folder/'evidence.json.gz', doc)
         archive.write(folder/'recording.json.gz', {})
@@ -188,6 +195,120 @@ class IndependentStudy(unittest.TestCase):
                            unsupported=[], fallbacks=[])
         cls.config = dict(config(), binding=digest(identity), host=digest(cls.receipt))
         cls.p = g_data.register(cls.config)
+
+    def test_all_archive_ancestors_and_mixed_roots(self):
+        from four_net import g_archive as ga
+        from pi_ppo_4628.bridge import output
+        with TemporaryDirectory() as tmp:
+            for marker in (ga.RUN, ga.FROZEN, ga.SCHEDULE, ga.INDEX):
+                parent = Path(tmp)/marker
+                parent.mkdir()
+                (parent/marker).symlink_to(parent/'absent')
+                for owner in (ga.RUN, ga.SCHEDULE, 'pi-ppo.json.gz'):
+                    with self.subTest(marker=marker, owner=owner), self.assertRaises(ValueError):
+                        output(parent/'missing'/'nested', create=True, resume=owner)
+                    self.assertFalse((parent/'missing').exists())
+            shared = Path(tmp)/'mixed'
+            archive.write(shared/ga.RUN, {})
+            archive.write(shared/ga.SCHEDULE, {})
+            for owner in (ga.RUN, ga.SCHEDULE, 'pi-ppo.json.gz'):
+                with self.assertRaises(ValueError):
+                    output(shared, create=True, resume=owner)
+
+    def test_capture_protects_actual_inputs_and_recovers_exact_schedule(self):
+        import os
+        import sys
+        from four_net import g_archive as ga, g_data, opponents
+        from pi_match import contract
+        with TemporaryDirectory() as tmp, patch.object(collect, 'dispatch', side_effect=RuntimeError('stop')) as call:
+            home, p = Path(tmp), self.p
+            sim, game, profile, weights = [home/n for n in ('engine', 'game', 'profile', 'weights')]
+            for path in (sim, game, profile, weights):
+                path.mkdir()
+            study = NS(id=contract.STUDY, reference=p['reference'], **json.loads(PROFILE))
+            actor = evidence.Policy(NS(sha256=self.config['candidate'], phases={'clone'}, net=NS(training=False)))
+            actors = object.__new__(pool.Pool)
+            actors.engine, actors.identity, actors.entries = p['engine'], p['pool'], p['entries']
+            actors.models = {actor.sha256: actor}
+            factory = opponents.Factory(game, self.receipt['identity'])
+            actors.hosts = {self.config['binding']: pool.Host(self.receipt, factory)}
+
+            def run(out):
+                g_data.collect_open(self.config, digest(p), out, actors, study, input_roots=(profile, weights))
+
+            with patch.dict(sys.modules, {'sim.session': NS()}), patch.object(ga.engines, 'package', return_value=sim):
+                for path in (sim, game, profile, weights):
+                    for dest in (path, path/'missing'/'nested'):
+                        with patch.object(os, 'mkdir', side_effect=AssertionError), self.assertRaises(ValueError):
+                            run(dest)
+                    self.assertFalse(any(path.iterdir()))
+            bad = home/'foreign'
+            archive.write(bad/ga.SCHEDULE, dict(registration=digest('other')))
+            with patch.object(os, 'mkdir', side_effect=AssertionError), self.assertRaisesRegex(ValueError, 'digest'):
+                run(bad)
+            call.assert_not_called()
+            out = home/'out'
+            with self.assertRaisesRegex(RuntimeError, 'stop'):
+                run(out)
+            twin = out/'.partial-abcdefgh'
+            os.link(out/ga.SCHEDULE, twin)
+            with self.assertRaisesRegex(RuntimeError, 'stop'):
+                run(out)
+            self.assertEqual(call.call_count, 2)
+            (out/'.partial-bad').touch()
+            with self.assertRaises(ValueError):
+                run(out)
+            self.assertTrue(twin.samefile(out/ga.SCHEDULE))
+            self.assertEqual(call.call_count, 2)
+
+    @unittest.skipUnless(TORCH, 'optional CPU Torch')
+    def test_one_synthetic_adamw_update_restore_and_temperature(self):
+        import math
+        import os
+        import torch
+        from four_net import g_study
+        from training.referee_value import learner, store
+        from referee_trends import checkpoints
+        with TemporaryDirectory() as tmp, patch.object(collect, 'dispatch', side_effect=AssertionError), \
+                patch.object(collect, 'play', side_effect=AssertionError):
+            samples, out = Path(tmp)/'open', Path(tmp)/'run'
+            pin = batch(samples, self.p, self.receipt, mixed=True)
+            def reopen():
+                return g_study.Study(self.config, digest(self.p), samples, pin, fixture=True)
+            first = reopen()
+            result = first.step(out, first.key)
+            tip = result['tip']
+            path = out/'g-step-001.json.gz'
+            state = store.read(path, tip)['state']
+            self.assertEqual((state['epoch'], state['updates'], len(state['curve'])), (1, 1, 1))
+            self.assertTrue(state['plan']['binding']['synthetic'])
+            self.assertTrue(math.isfinite(state['curve'][0]) and state['curve'][0] > 0)
+            progress = checkpoints._progress('history', state, None)
+            norm = progress['weighted_rms_grad_norm']
+            self.assertTrue(math.isfinite(norm) and norm > 0)
+            self.assertNotEqual(progress['before'], progress['after'])
+            twin = out/'.partial-abc12345'
+            os.link(path, twin)
+            resumed = reopen()
+            self.assertEqual(resumed.resume(out, tip)['updates'], 0)
+            with resumed._restore(out, tip) as (_, restored, _, net, _):
+                self.assertTrue(all(t.device.type == 'cpu' and torch.isfinite(t).all() for t in net.parameters()))
+                self.assertEqual(g_study._weights(net), state['model']['tensors'])
+                opt = g_study._optimizer(net, resumed.p['learner'], restored)
+                self.assertEqual(learner._dump(opt, net.parameters()), state['optimizer'])
+                self.assertEqual(restored, state)
+            with self.assertRaisesRegex(ValueError, 'budget exhausted'):
+                resumed.step(out, tip)
+            frozen = resumed.freeze(out, tip)['frozen']
+            bundle = store.read(out/g_study.FROZEN, frozen)
+            self.assertEqual(digest(first._final(state, tip)), frozen)
+            cal = bundle['model']['calibration']
+            self.assertEqual(cal['data'], resumed.run['data']['calibration'])
+            self.assertTrue(all(math.isfinite(cal[k]) and cal[k] > 0 for k in ('temperature', 'before', 'after')))
+            self.assertFalse(cal['at_bound'])
+            self.assertLess(cal['after'], cal['before'])
+            self.assertTrue(twin.samefile(path))
+            self.assertFalse(bundle['report']['promotion'] or bundle['report']['reward'])
 
     def test_registration_split_exclusion_and_approval(self):
         from four_net import g_data

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pi_match import contract
 from pi_match.runtime import _safe_path
+from pi_parallel.store import TEMP
 from training.loop import games, predict, representation
 from training.loop.protocol import digest, require
 from training.open_data import migration
@@ -95,33 +96,40 @@ def bind(study, result, config):
 
 # Inspect names only. Even a dangling marker or an unfinished publication reserves
 # its directory. Keep the offline referee and all historical artifacts out of PPO.
+_ROOTS = {
+    'pi-ppo.json.gz': {'pi-ppo.json.gz'},
+    'g-run.json.gz': {'g-run.json.gz', 'g-frozen.json.gz'},
+    'g-schedule.json.gz': {'g-schedule.json.gz', 'g-index.json.gz'},
+}
 _MARKERS = {
     'protocol.json.gz', 'models.json.gz', 'report.json.gz', '.g-open-v1', 'scope.json.gz',
     'plan.json.gz', 'registry.json', 'frames.jsonl.gz', 'labels.jsonl.gz', 'events.jsonl.gz',
     'store.gz', 'checkpoint.json.gz', 'binding.json.gz', 'comparison.json.gz',
-    'pi-match.json.gz', 'pi-ppo.json.gz', 'pi-ppo-217.json.gz', 'schedule.json.gz',
+    'pi-match.json.gz', 'pi-ppo-217.json.gz', 'schedule.json.gz',
     migration.MARKER, migration.REGISTRATION,
-}
+}.union(*_ROOTS.values())
 _SEPARATE = 'choose a separate PPO output outside project, study, archives and inputs'
 
 
-def _entries(fd, *, target=False):
+def _entries(fd, *, resume=None):
     # G, rolling and value adaptation hold an exclusive lock even before their first marker.
     try:
         fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
     except BlockingIOError as exc:
         raise ValueError('busy research directory on PPO output path') from exc
     names = set(os.listdir(fd))
-    if target and 'pi-ppo.json.gz' in names:
-        # Only the exact root can resume. #218 checks the digest and any interrupted links.
-        names = {n for n in names if n != 'pi-ppo.json.gz' and not n.startswith('.partial-')}
+    if resume in names:
+        # Only the owning reader may resume at its exact root. It must still
+        # check the marker, journal and interrupted hard links under lock.
+        names = {n for n in names - _ROOTS[resume] if not TEMP.fullmatch(n)}
     require(names.isdisjoint(_MARKERS) and not any(
         n.startswith(('.pi-owner-', '.partial-', '.pending-')) or
         n.startswith(('epoch-', 'archive-')) and n.endswith('.json.gz') for n in names), _SEPARATE)
     return names
 
 
-def output(path, *inputs, create=False):
+def output(path, *inputs, create=False, resume='pi-ppo.json.gz'):
+    require(resume in _ROOTS, 'unknown archive owner')
     root = _safe_path(path)
     protected = (Path(__file__).resolve().parents[1], *inputs)
     require(not {p.casefold() for p in root.parts}.intersection(('.git', 'rl-loop', 'rl-loop-parallel'))
@@ -138,5 +146,5 @@ def output(path, *inputs, create=False):
                 os.mkdir(name, 0o700, dir_fd=fd)
             fd = os.open(name, safeio.FLAGS | os.O_DIRECTORY, dir_fd=fd)
             stack.callback(os.close, fd)
-        _entries(fd, target=True)
+        _entries(fd, resume=resume)
     return root
