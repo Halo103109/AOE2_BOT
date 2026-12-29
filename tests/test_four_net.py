@@ -447,6 +447,18 @@ class Evidence(unittest.TestCase):
             self.assertEqual(result['result'], 'unresolved')
             self.assertEqual(curriculum.counts([s])['timeout'], 1)
 
+    def test_nonstandard_parent_still_reads_three_original_files(self):
+        s, doc, actors, opts = parent_fixture(self.plan)
+        with TemporaryDirectory() as tmp:
+            folder = parents._folder(Path(tmp), actors, s['job'], opts)
+            s['artifact'] = folder.name
+            archive.write(folder/'evidence.json.gz', doc)
+            archive.write(folder/'recording.json.gz', {})
+            archive.write(folder/'summary.json.gz', s)
+            with patch.object(archive, 'write', side_effect=AssertionError):
+                row, _, receipt = collect._read(folder, s['job'], actors, opts, digest(s))
+            self.assertEqual(receipt['summary'], digest(row))
+
     def test_missing_game_or_duplicate_is_never_resumed_as_complete(self):
         s, doc, actors, opts = parent_fixture(self.plan)
         with TemporaryDirectory() as tmp:

@@ -13,7 +13,7 @@ from training.loop.protocol import digest, fingerprint, require
 from training.referee_data import replay, schema
 from training.referee_value import store, study
 
-from . import collect, evidence, g_archive, g_data, g_study, opponents, plan, publication, referee
+from . import collect, evidence, g_archive, g_data, g_study, opponents, plan, referee
 from . import standard, standard_domain, terminal
 from .g_archive import INDEX, SCHEDULE
 
@@ -172,14 +172,9 @@ class Adapter:
         if job['split'] == 'dev':
             root = root/'dev'
         folder = _safe_path(parents._folder(root, actors, job, opts))
-        files = g_archive.files(folder)
-        require(publication.FAILURE not in files, 'failed standard G parent')
-        s = archive.read(folder/'summary.json.gz', self.p['config']['parents'][digest(job)])
-        require(s['artifact'] == folder.name and digest(s['job']) == digest(job), 'wrong standard parent position')
-        publication.check(folder, actors, job, opts, s, self.p['config']['manifest'])
-        doc = archive.read(folder/'evidence.json.gz', s['evidence'])
-        recording = archive.read(folder/'recording.json.gz', s['recording'])
-        evidence.check(doc, s, recording, actors, opts)
+        config = self.p['config']
+        _, doc, _ = collect._read(folder, job, actors, opts, config['parents'][digest(job)],
+                                  manifest=config['manifest'])
         return terminal.native(doc)['body']['tape']
 
     def _produce(self, job, expected):

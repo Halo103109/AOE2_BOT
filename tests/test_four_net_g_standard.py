@@ -1,15 +1,16 @@
 """Handwritten standard producer and passive G measurements. No simulator or official assets."""
 from copy import deepcopy
+import gzip
 import json
 import multiprocessing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from four_net import collect, evidence, g_data, g_standard as land, opponents, plan, runtime
-from four_net import standard, standard_domain, terminal
+from four_net import publication, standard, standard_domain, terminal
 from pi_ppo import parents
 from tests import test_standard_domain as public
 from tests.test_four_net_g import frames
@@ -265,13 +266,70 @@ class StandardG(unittest.TestCase):
                 code, reused = public.invoke(*args, '--replay-report', proof, '--replay-pin', digest(checked))
                 self.assertEqual((code, reused['reason']), (3, 'new-game-budget-reached'))
                 self.assertEqual(reused['game_budget']['replay']['reused'], 1)
-        return key
+        return key, sealed(checked)
+
+    def test_completed_publication_required_even_with_pinned_replay_proof(self):
+        with TemporaryDirectory() as tmp:
+            source, root = Path(tmp)/'ppo', Path(tmp)/'g'
+            key, proof = self.publish_first(source)
+            s, doc, _ = self.originals[key]
+            job, manifest = s['job'], self.cfg['manifest']
+            actors, opts = self.host._settings(job)
+            folder = source/'round/games'/s['artifact']
+            marker = folder/publication.INTENT
+            intent = archive.read(marker)
+            self.assertEqual(intent['manifest'], manifest)
+            self.assertTrue(s['synthetic'])
+            self.assertFalse(s['training_eligible'] or s['promotion'])
+            row, _, _ = collect._read(folder, job, actors, opts, manifest=manifest)
+            self.assertEqual(row, s)
+            self.assertEqual(self.host._parent(source, job), terminal.native(doc)['body']['tape'])
+            with self.assertRaisesRegex(ValueError, 'manifest'):
+                collect._read(folder, job, actors, opts)
+
+            # Only the intent changes. Even the foreign manifest has a valid seal.
+            changes = dict(manifest=digest('another approved run'), job=digest('another job'),
+                           controllers=intent['controllers'][::-1], profile=digest('reordered'))
+            faults = {k: dict(intent, **{k: v}) for k, v in changes.items()}
+            for part in publication.PARTS:
+                faults[part] = dict(intent, hashes=dict(intent['hashes'], **{part: digest('wrong file')}))
+            faults.update(corrupt=None, linked=intent, missing=None)
+            for fault, changed in faults.items():
+                with self.subTest(fault=fault), patch.object(collect, 'dispatch', side_effect=AssertionError), \
+                        patch.object(collect, 'play', side_effect=AssertionError), \
+                        patch.object(archive, 'write', side_effect=AssertionError):
+                    if fault == 'missing':
+                        marker.unlink()
+                    elif fault == 'corrupt':
+                        marker.write_bytes(b'broken')
+                    else:
+                        marker.write_bytes(gzip.compress(json.dumps(sealed(changed)).encode()))
+                        self.assertEqual(archive.read(marker), changed)
+                        if fault == 'linked':
+                            (source.parent/'foreign').hardlink_to(marker)
+                    before = {p: (p.stat().st_ino, p.read_bytes()) for p in folder.iterdir()}
+                    error = gzip.BadGzipFile if fault == 'corrupt' else ValueError
+                    with self.assertRaises(error):
+                        collect._read(folder, job, actors, opts, manifest=manifest)
+                    with self.assertRaises(error):
+                        self.host._parent(source, job)
+                    with self.assertRaises(error):
+                        self.host.collect_open(root, source=source, max_new_games=12, max_replay_games=16)
+                    self.assertFalse(root.exists())
+                    usage = {}
+                    with self.assertRaises(error):
+                        self.ex.execute('sample', source/'round', Mock(), None, max_new_games=1,
+                                        max_replay_games=1, replay_report=proof, replay_pin=proof['sha256'],
+                                        accounting=usage)
+                    self.assertFalse(usage['replay_proofs'] or usage['game_budget']['replay']['reused'])
+                    self.assertEqual([usage['game_budget'][k]['used'] for k in ('new', 'replay')], [0, 0])
+                    self.assertEqual({p: (p.stat().st_ino, p.read_bytes()) for p in folder.iterdir()}, before)
 
     def test_producer_proof_passive_replay_and_immutable_open_reader(self):
         p, host = self.p, self.host
         with TemporaryDirectory() as tmp, patch.object(collect, 'play', side_effect=AssertionError) as play:
             source, root = Path(tmp)/'ppo', Path(tmp)/'g'
-            first = self.publish_first(source)
+            first, _ = self.publish_first(source)
             blocked = host.collect_open(root, source=source, max_new_games=100)
             self.assertEqual(blocked['needed'], dict(new=12, replay=16))
             self.assertIn(first, blocked['missing']['replay'])
@@ -286,9 +344,8 @@ class StandardG(unittest.TestCase):
                 if s['job']['split'] == 'dev':
                     folder = folder/'dev'
                 folder = folder/'games'/s['artifact']
-                archive.write(folder/'summary.json.gz', s)
-                archive.write(folder/'evidence.json.gz', doc)
-                archive.write(folder/'recording.json.gz', recording)
+                actors, opts = host._settings(s['job'])
+                public.publish_synthetic(folder, actors, opts, self.cfg['manifest'], s, doc, recording)
             jobs = iter(sorted(g_data._jobs(p, False), key=lambda j: digest(j) not in self.originals))
 
             def capture(actors, tapped_job, opts, *, expected):

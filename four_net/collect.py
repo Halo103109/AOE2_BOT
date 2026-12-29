@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from pi_ppo import parents
 from pi_ppo.cycle import _commit
 from training.loop import archive, data, engines, games, league, pool
-from training.loop.protocol import digest, require
+from training.loop.protocol import digest, fingerprint, require
 from training.open_parallel import guard
 from training.referee_data import replay, sampling, schema
 
-from . import curriculum, evidence, publication, standard, standard_evidence, terminal
+from . import curriculum, evidence, g_archive, publication, standard, standard_evidence, terminal
 from .rechecks import GameBudget
 
 
@@ -134,7 +134,7 @@ def _one(parent, root, actors, job, options, cached, reply, recovery=None, manif
     try:
         expected = None
         if cached:
-            stored, doc, _ = _read(folder, job, actors, options)
+            stored, doc, _ = _read(folder, job, actors, options, manifest=manifest)
             expected = terminal.native(doc)['body']['tape']
             del doc
         elif recovery is not None:
@@ -253,10 +253,13 @@ def dispatch(root, actors, jobs, options, budget, *, cached=False, allowance=Non
     return replies
 
 
-def _read(folder, job, actors, options, expected=None):
+def _read(folder, job, actors, options, expected=None, *, manifest=None):
+    if job['case']['name'] == standard.SCOPE:
+        # Apply the same file and link checks before either reader opens a parent.
+        require(publication.FAILURE not in g_archive.files(folder), 'failed standard game')
     summary = archive.read(folder/'summary.json.gz', expected)
     require(digest(job) == digest(summary['job']) and summary['artifact'] == folder.name, 'wrong cached game')
-    publication.check(folder, actors, job, options, summary)
+    publication.check(folder, actors, job, options, summary, manifest)
     doc = archive.read(folder/'evidence.json.gz', summary['evidence'])
     recording = archive.read(folder/'recording.json.gz', summary['recording'])
     return summary, doc, evidence.check(doc, summary, recording, actors, options)
@@ -268,16 +271,19 @@ class Slate:
     pending: list
     cached: dict
     recoveries: dict
+    manifest: str | None
 
     @property
     def new_starts(self):
         return sum(r['kind'] == 'new' for r in self.recoveries.values())
 
 
-def inventory(root, actors, jobs, options, budget, *, create):
+def inventory(root, actors, jobs, options, budget, *, create, manifest=None):
     """Read the entire batch before granting even one worker slot."""
     schedule = dict(jobs=jobs, pool=actors.identity, entries=actors.entries, engine=actors.engine, settings=options)
     require(jobs and len({digest(j) for j in jobs}) == len(jobs), 'empty or duplicate slate')
+    if any(j['case']['name'] == standard.SCOPE for j in jobs):
+        require(fingerprint(manifest), 'missing standard publication manifest')
     allowed = {parents._folder(root, actors, j, options).name for j in jobs}
     require(not (root/'games').exists() or all(d.is_dir() and d.name in allowed for d in (root/'games').iterdir()),
             'extra or duplicate game directory')
@@ -292,7 +298,7 @@ def inventory(root, actors, jobs, options, budget, *, create):
         elif (folder/'summary.json.gz').exists():
             budget.room()
             require(not (folder/'quarantine').exists(), 'quarantined game published')
-            row, _, receipt = _read(folder, job, actors, options)
+            row, _, receipt = _read(folder, job, actors, options, manifest=manifest)
             path = folder/'receipt.json.gz'
             if path.exists():
                 stored = archive.read(path)
@@ -318,15 +324,16 @@ def inventory(root, actors, jobs, options, budget, *, create):
     require(not (pending or recoveries) or create, 'missing scheduled game')
     if (root/'results.json.gz').exists():
         _commit(root/'results.json.gz', list(cached.values()), False)
-    return Slate(schedule, pending, cached, recoveries)
+    return Slate(schedule, pending, cached, recoveries, manifest)
 
 
 def collect(root, actors, jobs, options, budget, heads, *, create, acknowledgements=None,
             max_new_games=None, max_replay_games=0, allowance=None):
     create = create and not (root/'results.json.gz').exists()
-    slate = inventory(root, actors, jobs, options, budget, create=create)
-    if allowance is None and (jobs[0]['case']['name'] == standard.SCOPE or max_new_games is not None):
+    if allowance is None and max_new_games is not None:
         allowance = GameBudget(max_new_games, max_replay_games)
+    manifest = allowance.manifest if allowance else None
+    slate = inventory(root, actors, jobs, options, budget, create=create, manifest=manifest)
     hits = allowance.stage(slate) if allowance else set()
     cached = slate.cached
     # Archive JSON is canonically sorted. Run with the original settings and
@@ -343,7 +350,7 @@ def collect(root, actors, jobs, options, budget, heads, *, create, acknowledgeme
         budget.room()
         folder = parents._folder(root, actors, job, options)
         require(not publication.failure_marker(folder), 'conflicting job receipts')
-        s, doc, rec = _read(folder, job, actors, options, expected)
+        s, doc, rec = _read(folder, job, actors, options, expected, manifest=manifest)
         require(openings.setdefault(job['pair'], rec['opening']) == rec['opening'], 'different paired opening')
         if options['source'] == 'sim':
             actor = actors.models[actors.entries[job['subject']]['controller']['sha256']]
@@ -370,7 +377,7 @@ def collect(root, actors, jobs, options, budget, heads, *, create, acknowledgeme
             acknowledgements.extend(replies.values())
         if any(r['status'] == 'failure' for r in replies.values()):
             # Recount all survivors, including those in flight at the first failure.
-            inventory(root, actors, jobs, options, budget, create=create)
+            inventory(root, actors, jobs, options, budget, create=create, manifest=manifest)
             raise ValueError('missing worker failure receipt')
         require(len(replies) == len(batch), 'missing worker acknowledgement')
         return replies

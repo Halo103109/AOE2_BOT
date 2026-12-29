@@ -4,7 +4,7 @@ from pi_parallel.store import TEMP
 from training.loop import archive
 from training.loop.protocol import digest, fingerprint, require
 
-from . import terminal
+from . import standard, terminal
 
 INTENT = 'publication.json.gz'
 FAILURE = 'failure.json.gz'
@@ -21,7 +21,8 @@ def failure_marker(folder):
 
 
 def intent(folder, actors, job, options, hashes, manifest):
-    require(manifest is None or fingerprint(manifest), 'invalid publication manifest')
+    require(fingerprint(manifest) or (job['case']['name'] != standard.SCOPE and manifest is None),
+            'invalid publication manifest')
     require(set(hashes) == set(PARTS) and all(map(fingerprint, hashes.values())), 'invalid publication hashes')
     return dict(version='ab.standard-land.publication.v1', artifact=folder.name, job=digest(job),
                 seed=job['seed'], pool=actors.identity, engine=actors.engine, manifest=manifest,
@@ -30,13 +31,19 @@ def intent(folder, actors, job, options, hashes, manifest):
 
 
 def check(folder, actors, job, options, summary, manifest=None):
-    """A completed game must still match its pre-publication receipt, if present."""
-    if (folder/INTENT).exists():
-        receipt = archive.read(folder/INTENT)
-        hashes = dict(summary=digest(summary), evidence=summary['evidence'], recording=summary['recording'])
-        require((manifest is None or receipt['manifest'] == manifest)
-                and digest(receipt) == digest(intent(folder, actors, job, options, hashes, receipt['manifest'])),
-                'changed game publication')
+    """Standard games need an intent bound to the caller's approved manifest."""
+    path = folder/INTENT
+    land = job['case']['name'] == standard.SCOPE
+    if land:
+        require(path.is_file() and not path.is_symlink(), 'missing standard game publication')
+    elif not path.exists():
+        return
+    receipt = archive.read(path)
+    if not land and manifest is None:
+        manifest = receipt['manifest']
+    hashes = dict(summary=digest(summary), evidence=summary['evidence'], recording=summary['recording'])
+    require(digest(receipt) == digest(intent(folder, actors, job, options, hashes, manifest)),
+            'changed game publication')
 
 
 def interrupted(folder, actors, job, options):

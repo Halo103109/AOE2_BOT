@@ -135,7 +135,7 @@ class Experiment:
         if land and action in ('audit', 'verify'):
             # Inventory both slates before spending on train. The native fit
             # reader still revalidates the checkpoint before dev can run.
-            train = collect.inventory(root, c.pool, c.jobs, opts, budget, create=False)
+            train = collect.inventory(root, c.pool, c.jobs, opts, budget, create=False, manifest=allowance.manifest)
             fit = archive.read(c.fit)
             if fit['hold']:
                 require(not c.review.parent.exists(), 'development despite held fit')
@@ -145,7 +145,7 @@ class Experiment:
                 require(digest(checkpoint['model']) == fit['candidate'], 'development without frozen candidate')
                 actors = self.actors(behavior=self.warm, candidate=checkpoint['model'])
                 dev = collect.inventory(c.review.parent, actors, jobs['dev'], greedy, budget,
-                                        create=action == 'audit' and not c.review.exists())
+                                        create=action == 'audit' and not c.review.exists(), manifest=allowance.manifest)
                 allowance.preflight(train, dev)
                 del checkpoint, actors
         rows, receipts = collect.collect(root, c.pool, c.jobs, opts, budget, self.heads,

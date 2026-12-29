@@ -351,7 +351,8 @@ def parent(job, host, *, outcome='win'):
     doc.update(standard=raw, execution=log.rows, jobs=log.jobs, snapshot=terminal.attach(snap, final, []))
     doc['script'].update(program=host['identity']['seats']['2']['program'], history=[
         dict(tick=0, trace=doc['script']['trace'], commands=digest([orders(2), log.rows[1]['receipts']]))])
-    s.update(actor=PI, opponent_id=key, match=match, evidence=digest(doc), status=final['end']['status'],
+    s.update(synthetic=True, training_eligible=False, promotion=False,
+             actor=PI, opponent_id=key, match=match, evidence=digest(doc), status=final['end']['status'],
              seconds=final['tick']/GAME['hz'], ending=final['end']['reason'], winners=final['end']['winners'])
     for seat, side in enumerate(('subject', 'opponent'), 1):
         target = outcome if seat == 1 else {'win': 'loss', 'loss': 'win'}.get(outcome, outcome)
@@ -369,11 +370,23 @@ def parent(job, host, *, outcome='win'):
     return s, doc, inputs, actors, options
 
 
+def publish_synthetic(folder, actors, options, manifest, summary, doc, recording):
+    """Create a fresh handwritten fixture in worker publication order. Never retrofit an archive."""
+    folder.mkdir(parents=True)
+    parts = dict(summary=summary, evidence=doc, recording=recording)
+    hashes = {name: digest(value) for name, value in parts.items()}
+    intent = publication.intent(folder, actors, summary['job'], options, hashes, manifest)
+    archive.write(folder/publication.INTENT, intent)
+    for name in publication.PARTS:
+        archive.write(folder/(name+'.json.gz'), parts[name])
+
+
 class ProofAndRecovery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cfg, cls.host, _ = registration()
         cls.p = standard_domain.protocol(standard.registration(cfg), {'official': cls.host['binding']}, **SETTINGS)
+        cls.p['warm'] = PI
         cls.jobs = cls.p['jobs']['train']
 
     def test_actual_ppo_episode_credit_and_unresolved_denominator(self):
@@ -445,9 +458,7 @@ class ProofAndRecovery(unittest.TestCase):
             outcome = 'loss' if j['reverse'] else 'win'
             s, doc, inputs, _, _ = parent(j, self.host, outcome=outcome)
             s['artifact'] = folder.name
-            archive.write(folder/'evidence.json.gz', doc)
-            archive.write(folder/'recording.json.gz', inputs)
-            archive.write(folder/'summary.json.gz', s)
+            publish_synthetic(folder, actors, options, digest(self.p), s, doc, inputs)
 
     def interrupt(self, root, part, *, invalid=False, disk=False):
         """Die in the worker AFTER a real immutable write, before the next one or pipe reply."""
@@ -492,11 +503,12 @@ class ProofAndRecovery(unittest.TestCase):
                 replay = 1-new
                 with patch.object(collect, 'dispatch', side_effect=AssertionError), \
                         patch.object(archive, 'write', side_effect=AssertionError):
-                    slate = collect.inventory(root, actors, [job], opts, Mock(), create=True)
+                    slate = collect.inventory(root, actors, [job], opts, Mock(), create=True, manifest=digest(self.p))
                     self.assertFalse(slate.cached or slate.pending)
                     self.assertEqual(slate.recoveries[folder.name]['receipt'], digest(intent))
                     with self.assertRaisesRegex(ValueError, 'missing scheduled'):
-                        collect.collect(root, actors, [job], opts, Mock(), None, create=False, max_replay_games=1)
+                        collect.collect(root, actors, [job], opts, Mock(), None, create=False,
+                                        allowance=GameBudget(0, 1, manifest=digest(self.p)))
                     with self.assertRaisesRegex(ValueError, 'foreign interrupted'):
                         collect.collect(root, actors, [job], opts, Mock(), None, create=True,
                                         allowance=GameBudget(1, 1, manifest=digest('other')))
@@ -528,7 +540,7 @@ class ProofAndRecovery(unittest.TestCase):
             with patch.object(collect, 'dispatch', side_effect=AssertionError), \
                     patch.object(archive, 'write', side_effect=AssertionError), self.assertRaises(collect.Failed) as exc:
                 collect.collect(root, actors, self.jobs[:1], opts, Mock(), None, create=True,
-                                max_new_games=3, max_replay_games=3)
+                                allowance=GameBudget(3, 3, manifest=digest(self.p)))
             failure, = exc.exception.details['failures']
             self.assertEqual(failure['phase'], 'interrupted-quarantine')
             self.assertEqual(failure['quarantine'], {'evidence': digest(doc)})
@@ -570,7 +582,7 @@ class ProofAndRecovery(unittest.TestCase):
             self.assertFalse((folder/'recording.json.gz').exists() or (folder/'summary.json.gz').exists())
             with patch.object(collect, 'dispatch', side_effect=AssertionError), self.assertRaises(collect.Failed):
                 collect.collect(root, actors, [job], opts, Mock(), None, create=True,
-                                max_new_games=1, max_replay_games=1)
+                                allowance=GameBudget(1, 1, manifest=digest(self.p)))
 
     def test_worker_quarantines_before_publication_and_stops_original_batch(self):
         _, _, _, actors, opts = parent(self.jobs[0], self.host)
@@ -587,7 +599,7 @@ class ProofAndRecovery(unittest.TestCase):
         with TemporaryDirectory() as tmp, self.workers(bad=(bad, corrupt)) as budget:
             root = Path(tmp)
             replies = []
-            usage = GameBudget(8, 0)
+            usage = GameBudget(8, 0, manifest=digest(self.p))
             with self.assertRaises(collect.Failed) as exc:
                 collect.collect(root, actors, self.jobs, opts, budget, (None,)*3, create=True,
                                 allowance=usage, acknowledgements=replies)
@@ -648,7 +660,8 @@ class ProofAndRecovery(unittest.TestCase):
             with self.subTest(fault=fault), TemporaryDirectory() as tmp, self.workers(bad=(job, corrupt)) as budget:
                 root = Path(tmp)
                 with self.assertRaises(collect.Failed) as exc:
-                    collect.collect(root, actors, [job], opts, budget, (None,)*3, create=True, max_new_games=1)
+                    collect.collect(root, actors, [job], opts, budget, (None,)*3, create=True,
+                                    allowance=GameBudget(1, 0, manifest=digest(self.p)))
                 self.assertEqual(exc.exception.details['counts']['failure'], 1)
                 folder = parents._folder(root, actors, job, opts)
                 self.assertEqual(archive.read(folder/'failure.json.gz')['phase'], 'validation')
@@ -663,14 +676,16 @@ class ProofAndRecovery(unittest.TestCase):
             archive.write(folder/'failure.json.gz', dict(job=self.jobs[2], pool=actors.identity,
                                                          status='failure', error='ScriptError'))
             with self.assertRaises(collect.Failed) as exc:
-                collect.collect(root, actors, self.jobs, opts, Mock(), None, create=True)
+                collect.collect(root, actors, self.jobs, opts, Mock(), None, create=True,
+                                allowance=GameBudget(0, 0, manifest=digest(self.p)))
             result = exc.exception.details
             self.assertEqual(result['counts'], dict(win=1, loss=1, draw=0, timeout=0, failure=1))
             self.assertEqual(result['pending'], len(self.jobs)-3)
             self.assertFalse((root/'results.json.gz').exists())
             archive.write(folder/'summary.json.gz', {})
             with self.assertRaisesRegex(ValueError, 'conflicting'):
-                collect.collect(root, actors, self.jobs, opts, Mock(), None, create=True)
+                collect.collect(root, actors, self.jobs, opts, Mock(), None, create=True,
+                                allowance=GameBudget(0, 0, manifest=digest(self.p)))
 
     def test_partial_stop_and_resumption_publish_only_complete_native_shards(self):
         s, doc, _, actors, opts = parent(self.jobs[0], self.host)
@@ -812,18 +827,34 @@ class ProofAndRecovery(unittest.TestCase):
                              used=1, remaining=0, reused=1))
             self.assertEqual(len(verified['replay_proofs']), 2)
             self.assertFalse(check.call_args.kwargs['create'])
-            train_slate = collect.inventory(root, actors, train, opts, budget, create=False)
-            dev_slate = collect.inventory(root/'dev', actors, dev, greedy, budget, create=False)
-            allowance = GameBudget(0, 2)
+            train_slate = collect.inventory(root, actors, train, opts, budget, create=False, manifest=digest(p))
+            dev_slate = collect.inventory(root/'dev', actors, dev, greedy, budget, create=False, manifest=digest(p))
+            with self.assertRaisesRegex(ValueError, 'inventory manifest'):
+                GameBudget(0, 2, manifest=digest('other')).preflight(train_slate, dev_slate)
+            allowance = GameBudget(0, 2, manifest=digest(p))
             allowance.preflight(train_slate, dev_slate)
             dev_slate.cached.clear()
             with self.assertRaisesRegex(ValueError, 'changed games'):
                 allowance.stage(dev_slate)
-            empty = GameBudget(1, 0)
+            empty = GameBudget(1, 0, manifest=digest(p))
             empty.preflight(dev_slate)
             with patch.dict(dev_slate.schedule, pool=digest('different candidate')), \
                     self.assertRaisesRegex(ValueError, 'changed games'):
                 empty.stage(dev_slate)
+
+            # A foreign dev receipt must block even the first train replay.
+            check.reset_mock()
+            marker = parents._folder(root/'dev', actors, dev[0], greedy)/publication.INTENT
+            foreign = dict(archive.read(marker), manifest=digest('other'))
+            marker.write_bytes(gzip.compress(json.dumps(sealed(foreign)).encode()))
+            usage = {}
+            with patch.object(collect, 'dispatch', side_effect=AssertionError), \
+                    patch.object(archive, 'write', side_effect=AssertionError), \
+                    self.assertRaisesRegex(ValueError, 'changed game publication'):
+                ex.execute('verify', root, budget, None, max_replay_games=2, accounting=usage)
+            self.assertEqual(usage['game_budget']['replay']['used'], 0)
+            self.assertFalse(usage['replay_proofs'])
+            check.assert_not_called()
 
     def test_divergence_charges_attempt_without_issuing_credit_or_starting_pending(self):
         job = self.jobs[0]
@@ -832,7 +863,8 @@ class ProofAndRecovery(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch.object(evidence.visible, 'forward', return_value=(view, None, None)):
             root = Path(tmp)
             with self.workers() as budget, self.assertRaises(collect.BudgetReached):
-                collect.collect(root, actors, self.jobs, opts, budget, (None,)*3, create=True, max_new_games=1)
+                collect.collect(root, actors, self.jobs, opts, budget, (None,)*3, create=True,
+                                allowance=GameBudget(1, 0, manifest=digest(self.p)))
             usage = GameBudget(4, 2, manifest=digest(self.p))
             with self.workers(bad=(job, lambda s, *_: s.update(economy={}))) as budget, \
                     self.assertRaisesRegex(ValueError, 'failed replay'):

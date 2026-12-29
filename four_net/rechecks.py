@@ -37,8 +37,9 @@ class GameBudget:
     def binding(self, slate):
         # The manifest pins the exact BOT and SIM, script approvals, weights and
         # settings. The actual schedule adds the dev candidate and both controllers.
+        require(slate.manifest == self.manifest, 'foreign game inventory manifest')
         settings = slate.schedule['settings']
-        return dict(version=VERSION, manifest=self.manifest, schedule=digest(slate.schedule),
+        return dict(version=VERSION, manifest=slate.manifest, schedule=digest(slate.schedule),
                     profile=ordered_profile(settings['rules'], settings['book']))
 
     @staticmethod
