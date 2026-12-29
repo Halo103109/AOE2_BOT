@@ -1,6 +1,6 @@
 # AB-NetK0 静默对照与 AB-NetK1 战斗候选
 
-2026-12-23 · [上局证据](net-075-battle.md) · [教师库](teacher-library.md) · [两版摘要](../experiments/teachers/ab-net-075a.json) · [生成器](../tools/net_contact_link.py) · [步兵接敌候选](net-infantry-commit.md)
+2026-12-23 · [上局证据](net-075-battle.md) · [教师库](teacher-library.md) · [两版摘要](../experiments/teachers/ab-net-075a.json) · [生成器](../tools/net_contact_link.py) · [步兵接敌候选](net-infantry-commit.md) · [候选接线预检](net-candidate-preflight.md)
 
 **离线状态**　两版从同一个冻结的 AB-NetK 0.7.5 生成，沿用相同的模型、生产权限、经济与选址。两版都把诊断移出聊天，K1 另改 PER 的战术指令优先级。未覆盖 0.7.5，未测新包在游戏内的执行及收益。训练、经济联赛继续暂停。
 
