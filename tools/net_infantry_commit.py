@@ -9,9 +9,12 @@ from __future__ import annotations
 import argparse
 from hashlib import sha256
 import json
+from pathlib import Path
 import re
 
-from tools import native_inventory, net_contact_per as c, net_per as p
+from tools import (native_inventory, net_contact_link as link, net_contact_per as c, net_per as p,
+                   teacher_flow)
+from tools.learned_link import _require
 from tools.learned_priority import copy
 from tools.net_per import eq, inc, put, same
 
@@ -25,7 +28,7 @@ PATH_PAD = 200 # Allow two tiles for tile-endpoint / distance rounding in the en
 EDGE = 4       # Supporting soldiers required per enemy.
 # Private block. 13000..13080 and 13100..13130 belong to other candidates.
 CAPACITY = 24  # A bounded complete local roster, never a count of approximate slots.
-GOALS = range(13200, 13234+3*CAPACITY)
+GOALS = range(13200, 13237+3*CAPACITY)
 SPOT, TILE = GOALS[0], GOALS[2]  # points
 FOES, UNSEEN, SEEN, ROOM, KIND, SELF, WHO, SAVED, READY, NEED, NEAR, AT, STEP, PTR = GOALS[4:18]
 SEEN_POS = 13218  # pair: the raw pass's exact archer position
@@ -39,8 +42,15 @@ OBS_STATE = GOALS[30+CAPACITY]  # separate four-goal up-get-search-state result
 # Per-slot position of a path-checked supporter; negative x means not counted.
 # All fields are scratch receipts, not persistent cooldown/group state.
 XS = tuple(GOALS[34+CAPACITY:34+2*CAPACITY])
-YS = tuple(GOALS[34+2*CAPACITY:])
+YS = tuple(GOALS[34+2*CAPACITY:34+3*CAPACITY])
+# Attackers summed over the living roster, one soldier's raw count, last verdict.
+ATTACKERS, STRUCK, VERDICT = GOALS[34+3*CAPACITY:]
 LAST = GOALS[-1]
+# Diagnosis only, valid right after a guard call. Nothing reads it to decide or to order.
+VERDICTS = {0: 'not_considered', 1: 'handed_back', 2: 'foe_beyond_close', 3: 'several_attackers',
+            4: 'attacker_count_unknown', 5: 'other_evidence_failed'}
+KEPT, BEYOND, SEVERAL, UNCOUNTED, FAILED = range(1, 6)
+ANCHOR_SIZES = (12, 14)  # Public #1885 shape, and with the earlier observer's two actions.
 
 BLOCKED = (
     'private K package absent: goal space unchecked, candidate not linked, not packaged',
@@ -49,6 +59,8 @@ BLOCKED = (
     'path-distance estimates do not prove actual route or clearance around a building',
     'bounded roster reread is not an atomic native transaction; changes after observation remain unobservable',
     'native behaviour after the hand-back, movement, path, losses and timing not observed',
+    'attacker-count counts ranged attackers only while a projectile flies: 0 or 1 does not exclude hidden foes',
+    'no hysteresis at the 3-tile limit: a foe crossing it on every rescan still causes repeated retreats',
 )
 HIDDEN = f'(not (up-point-explored {TILE} c:== explored-visible))'
 RETREAT = ([eq(c.HIT, 0, '>')], put(c.REASON, 7), c.jump('home'))
@@ -73,7 +85,7 @@ class Program(c.Program):
             super().rule([], put(ARMED, 0), put(COVER_DONE, 0))
             super().mark('k1_cover')
         elif name == 'guard':
-            super().rule([], put(FRESH, 0))
+            super().rule([], put(FRESH, 0), put(VERDICT, 0))
             super().rule([*scan_current(), eq(COVER_DONE, 1)], put(FRESH, 1))
             super().rule([], put(ARMED, 0))
 
@@ -92,12 +104,19 @@ def reject_unless(facts):
     return c.either(*(f'(not {fact})' for fact in facts))
 
 
-def reset():
-    """Replaces K1's reset at #1885."""
-    return (*c.reset(), put(FOES, 0), put(UNSEEN, 0), put(SEEN, -1), put(ROOM, c.FAR), put(NEAR, 0), put(FILTERED, 0),
+def receipts():
+    """The candidate's own part of the per-group reset."""
+    return (put(FOES, 0), put(UNSEEN, 0), put(SEEN, -1), put(ROOM, c.FAR), put(NEAR, 0), put(FILTERED, 0),
             put(ARMED, 1), put(COVER_DONE, 0), put(FRESH, 0),
             copy(SCAN_GROUP, c.GROUP), copy(SCAN_CLOCK, c.CLOCK),
             copy(SCAN_MODE, c.MODE), copy(SCAN_CLASS, c.CLASS))
+
+
+def reset(q):
+    """#1885 jumps here as its last action. All resets do not fit in that rule (32 elements)."""
+    q.mark('reset')
+    q.rule([], *c.reset())
+    q.rule([], *receipts(), c.jump(1886))  # Exactly the next native rule.
 
 
 def gate():
@@ -105,7 +124,7 @@ def gate():
             eq(c.CLASS, 'class-infantry'), eq('___ra2___', c.MELEE),
             eq(FRESH, 1), eq(ROOM, c.FAR),
             eq(FOES, 1), eq(FILTERED, 1), eq(UNSEEN, 0), eq(c.FOE, 0, '>'), same(c.FOE, SEEN),
-            eq(c.FDIST, CLOSE, '<='), eq('var132', 0, '>'), eq('var132', CAPACITY//EDGE, '<='),
+            eq('var132', 0, '>'), eq('var132', CAPACITY//EDGE, '<='),
             eq('var154', CLEAR, '>'), same(c.STATE, c.SIZE), eq(c.STATE, CAPACITY, '<=')]
 
 
@@ -189,22 +208,36 @@ def live_roster(q, *, complete=False):
         add([same(OBS_STATE, COUNT, '!=')], no)
 
 
+def count_attackers(q):
+    """Add the selected living soldier's attackers. Veto a second one, or an unknown count.
+
+    K1's HIT keeps only the largest single value. That hides -1, and two soldiers with one
+    attacker each. Zero is no proof that nobody else is shooting.
+    """
+    add, no = q.rule, c.jump('retreat')
+    alive = c.obj('hitpoints', '!=', 0)
+    add([alive, eq(STRUCK, 0, '<')], put(VERDICT, UNCOUNTED), no)
+    add([alive], c.op(ATTACKERS, '+', STRUCK, 'g'))
+    add([eq(ATTACKERS, 1, '>')], put(VERDICT, SEVERAL), no)
+
+
 def recheck_roster(q):
     """Read every slot again; only unchanged path receipts authorize hand-back."""
     add, no = q.rule, c.jump('retreat')
     live_roster(q, complete=True)
-    add([], copy(AT, COUNT))
+    add([], copy(AT, COUNT), put(ATTACKERS, 0))
     q.mark('recheck')
     add([eq(AT, 0, '<=')], c.jump('recheck_done'))
     live_roster(q, complete=True)
     add([], c.op(AT, '-', 1), copy(PTR, COUNT), c.op(PTR, '-', 1), c.op(PTR, '-', AT, 'g'),
         c.op(PTR, '+', UIDS[0]), f'(up-get-indirect-goal g: {PTR} {READY})',
-        put(SELF, -1), put(WHO, -1), f'(up-set-target-object search-local g: {AT})',
-        c.get('unique-id', SELF), c.get('player', WHO))
+        put(SELF, -1), put(WHO, -1), put(STRUCK, -1), f'(up-set-target-object search-local g: {AT})',
+        c.get('unique-id', SELF), c.get('player', WHO), c.get('attacker-count', STRUCK))
     # The first pass proved the set was unique; exact slot equality proves the
     # reread has that same complete set. No reordering/replacement is assumed.
     add([c.either(eq(SELF, 0, '<='), same(SELF, READY, '!='), eq(WHO, 'my-player-number', '!='),
                   c.obj('hitpoints', '<', 0))], no)
+    count_attackers(q)
     add([], c.op(PTR, '+', XS[0]-UIDS[0]), f'(up-get-indirect-goal g: {PTR} {STEP})')
     add([eq(STEP, 0, '<')], c.jump('recheck'))
     add([], c.op(PTR, '+', CAPACITY), f'(up-get-indirect-goal g: {PTR} {CENTER_DIST})',
@@ -218,6 +251,10 @@ def recheck_roster(q):
 def commit(q):
     add, no = q.rule, c.jump('retreat')
     q.mark('commit')
+    add([], put(VERDICT, FAILED))
+    add([eq(c.FDIST, CLOSE, '>')], put(VERDICT, BEYOND), no)
+    # under-attack is only 0 or 1, so a larger HIT is a real count of attackers.
+    add([eq(c.HIT, 1, '>')], put(VERDICT, SEVERAL), no)
     check_foe(q)
     add([], copy(NEED, 'var132'), c.op(NEED, '*', EDGE), put(NEAR, 0), put(COUNT, 0), copy(AT, c.STATE))
     add([], *[put(g, 0) for g in UIDS])
@@ -284,7 +321,7 @@ def commit(q):
                   eq('var154', CLEAR, '<='))], no)
     add([], copy(STEP, 'var132'), c.op(STEP, '*', EDGE))
     add([same(STEP, NEED, '!=')], no)
-    add([], c.NATIVE)
+    add([], put(VERDICT, KEPT), c.NATIVE)
 
 
 def program():
@@ -299,6 +336,7 @@ def program():
     c.escape(q)
     c.scout(q)
     commit(q)
+    reset(q)
     return q
 
 
@@ -317,6 +355,31 @@ def occupied(source):
     return sorted({int(n) for n in re.findall(r'(?<![\w.-])\d{5}(?![\w.])', source)} & set(GOALS))
 
 
+def wire(raw, *, synthetic=False):
+    """Link into a whole K script in memory and check every rule. Never writes a package.
+
+    Only the frozen K script counts as a host. `synthetic` is for public same-shape tests
+    and stays marked as such in the receipt.
+    """
+    proven = link.sha(raw) == json.loads(link.LOCK.read_bytes())['package']['per_sha256']
+    _require(proven or synthetic, 'host is not the frozen K script, refusing to link')
+    _require(not occupied(raw.decode()), 'candidate goals in use')
+    q = program()
+    dst = link.patch(raw, program=q)
+    info = native_inventory.checked(dst)  # Raises if ANY rule exceeds 32 elements.
+    before, after = (link.blocks(text.decode())[1] for text in (raw, dst))
+    start, first = q.labels['reset'], c.START
+    anchor, added = (teacher_flow.parse(text)[0] for text in (after[1885], ''.join(after[first:])))
+    _require(anchor[0][1][-1] == ('up-jump-direct', 'c:', str(start)) and
+             added[start+1-first][1][-1] == ('up-jump-direct', 'c:', '1886') and
+             before[1886] == after[1886], 'reset does not return to the next native rule')
+    _require(all(int(act[-1]) < len(after) for _, actions in added for act in actions
+                 if act[:2] == ('up-jump-direct', 'c:')), 'jump outside the script')
+    return dst, dict(host='frozen K' if proven else 'synthetic', packaged=False, tested_in_game=False,
+                     rules=info['rules'], max_elements=info['max_elements'],
+                     anchor_elements=native_inventory.measure(after[1885])['max_elements'])
+
+
 def evidence():
     def sha(text):
         return sha256(text.encode()).hexdigest()
@@ -325,8 +388,11 @@ def evidence():
     return dict(schema=SCHEMA, name=NAME, packaged=False, tested_in_game=False,
                 k1_fragment_sha256=sha(old.render()), k1_rules=len(old.rows),
                 fragment_sha256=sha(new.render()), rules=len(new.rows),
-                reset_sha256=sha('\n'.join(reset())), linked_rules=c.START + len(new.rows) + 1,
-                direct_orders=info['footprints']['direct_orders'], max_elements=info['max_elements'],
+                reset_sha256=sha('\n'.join((*c.reset(), *receipts()))),
+                anchor_elements={size: dict(k1=size+len(c.reset()), in_place=size+len(c.reset())+len(receipts()),
+                                            linked=size+1) for size in ANCHOR_SIZES},
+                linked_rules=c.START + len(new.rows) + 1,
+                direct_orders=info['footprints']['direct_orders'], fragment_max_elements=info['max_elements'],
                 goals=[GOALS[0], GOALS[-1]], blocked=list(BLOCKED),
                 limits=dict(close=CLOSE, watch=WATCH, clear=CLEAR, support=SUPPORT,
                             detour_tiles=DETOUR, path_pad=PATH_PAD, edge=EDGE, capacity=CAPACITY))
@@ -335,5 +401,12 @@ def evidence():
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--per', action='store_true', help='print the candidate fragment, not the evidence')
-    print(program().render() if cli.parse_args().per
-          else json.dumps(evidence(), ensure_ascii=False, indent=2))
+    cli.add_argument('--host', type=Path, metavar='ZIP',
+                     help='check the wiring against the private frozen K archive. Writes nothing')
+    args = cli.parse_args()
+    if args.host:
+        files = link.xs_archive.read_zip(args.host.read_bytes(), link.k.NAME)
+        result = wire(files[link.k.NAME+'.per'])[1]
+    else:
+        result = evidence()
+    print(program().render() if args.per else json.dumps(result, ensure_ascii=False, indent=2))

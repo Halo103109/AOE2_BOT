@@ -9,7 +9,8 @@ from pathlib import Path
 import re
 
 from tools import (native_core, native_inventory, net_ablation as parent, net_contact_per as c,
-                   net_contact_wire as wire, net_fork_shadow as k, net_per as p, xs_archive)
+                   net_contact_wire as wire, net_fork_shadow as k, net_per as p, teacher_flow,
+                   xs_archive)
 from tools.learned_link import _require
 from tools.net_retreat_data import snapshot
 
@@ -23,6 +24,7 @@ KEEP = {5659, 8705, 8706, 8710}  # Builder credit, two GG messages and taunt rep
 RULE = re.compile(r'(?m)^[ \t]*\(defrule\b')
 CHAT = re.compile(r'\((?:chat-to-(?:all|enemies)|up-chat-data-to-all) "([^"]*)"(?: ([gc]): (\w+))?\)')
 HOOKS = {1885, 1904, 2077, 2094, 2410, 2480, 7393, 8715}
+ANCHOR = '(up-modify-goal 12224 c:= 0)'  # The earlier observer's last action in #1885.
 DIRECT = re.compile(rb'\(up-target-(?:objects|point)\s+[^)]+\)')
 NOTICE_CODES = frozenset((
     364, 517, 518, 535, 537, 758, 947, 1002, 1005, 1152, 1776, 2081, 2482, 2484, 2626,
@@ -55,6 +57,19 @@ def notice(code, match):
     return '\r\n    '.join(actions)
 
 
+def detour(original, jump):
+    """Leave #1885 by one final jump. Its condition and native actions stay as they are."""
+    rules, _, _ = teacher_flow.parse(original)
+    _require(len(rules) == 1 and len(rules[0][0]) == 1, 'unexpected reset rule or condition')
+    facts, actions = rules[0]
+    anchor, step = (tuple(text.strip('()').split()) for text in (ANCHOR, jump))
+    _require(actions[-1] == anchor and actions.count(anchor) == 1, 'reset anchor is not the last action')
+    _require(teacher_flow.JUMPS.isdisjoint(native_inventory.HEAD.findall(original)), 'reset rule already jumps')
+    result = once(original, ANCHOR, ANCHOR + '\r\n\t\t' + jump)
+    _require(teacher_flow.parse(result)[0] == [(facts, (*actions, step))], 'native reset actions changed')
+    return result
+
+
 def edit_rule(number, original, addresses, end):
     """Every original address remains valid. Edit only reviewed call sites."""
     if number in NOTICE_CODES:
@@ -68,7 +83,9 @@ def edit_rule(number, original, addresses, end):
         return once(original, marker, '\r\n\t\t'.join((marker, *actions)))
 
     if number == 1885:
-        return extend('(up-modify-goal 12224 c:= 0)', *c.reset())
+        if 'reset' in addresses:  # Candidate only: its reset does not fit in this rule.
+            return detour(original, go('reset'))
+        return extend(ANCHOR, *c.reset())
     if number == 1904:
         return extend('(up-get-object-data object_data-next-attack varTmp3193)', *c.damage())
     if number == 2077:
@@ -118,10 +135,11 @@ def verify_patch(old, new, program, *, control=False):
              == Counter({**dict.fromkeys(NOTICE_CODES | KEEP, 1), 5659: 4}), 'unexpected original chat')
 
 
-def patch(raw, *, control=False):
+def patch(raw, *, control=False, program=None):
+    """`program` links an unpackaged candidate instead of K1. build() never passes it."""
     src = raw.decode('utf-8')
     _require(not re.search(r'(?<!\d)129\d\d(?!\d)', src), 'contact goals in use')
-    program = c.Program() if control else c.program()
+    program = program or (c.Program() if control else c.program())
     head, parts = blocks(src)
     end = c.START + len(program.rows)
     _require(len(parts) == c.START + 1 and end < 10000, 'base rule count or limit')
