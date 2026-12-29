@@ -1,6 +1,6 @@
 # 可复核的整局 π 与标量价值头
 
-2026-12-29 · [跨拍控制](campaign-control.md) · [整局技术路线](rl-whole-game.md) · [训练与独立评估](rl-regular-training.md)
+2026-12-29 · [跨拍控制](campaign-control.md) · [整局技术路线](rl-whole-game.md) · [训练与独立评估](rl-regular-training.md) · [配对结果复核](campaign-comparison.md)
 
 **这是一个独立的 NumPy 冷启动原型。** 已把本席输入、合法动作评分、同拍多条命令、跨拍历史、逐席仲裁、联合概率重算和损失梯度接在一起。这里没有调用优化器、修改历史权重、生成真实游戏轨迹或测量胜率。测试中的权重来自固定种子的初始化，胜平负标签仅用于数学检查。
 
