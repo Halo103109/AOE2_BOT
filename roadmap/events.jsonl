@@ -360,3 +360,4 @@
 {"date": "2026-12-29", "id": "REG-01", "state": "doing", "note": "多域训练记录已能按原模型复算、只写一次、识别损坏或中断，配对表独立复核。尚未接入实际对局调度，不含世界存档或优化器恢复。", "evidence": "docs/campaign-archive.md"}
 {"date": "2026-12-29", "id": "LINK-02", "state": "blocked", "note": "隔离单机已获准。Windows 双进程文件测试两席及断连、占用通过。窗口服务重置后仍超时，未启动游戏，原生同局刷新和 PER 回执仍待验证。", "evidence": "docs/live-probe-results.md"}
 {"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "局后一次读取事件，按席位、队列和地基核对付款与延迟结果。人工样例已覆盖退款、错席、完工、损失和归档读回。仍缺真实对局、建田和续种证据。", "evidence": "docs/campaign-archive.md"}
+{"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "可选逐席观察器按己方视距生成建造地格、探索与撤回候选，支持前沿变化后的任务恢复。固定输入已核对隐藏地形不影响决策、双席隔离与建房侦察同拍提交。仍待真实路径和长期战略。", "evidence": "docs/campaign-survey.md"}

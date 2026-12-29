@@ -1,6 +1,6 @@
 # 跨拍预算、任务恢复和统一仲裁
 
-2026-12-29 · [原开局菜单](opening-policy.md) · [整局学习](rl-whole-game.md) · [控制器](../opening_policy/campaign.py) · [桥接层](../opening_policy/bridge.py) · [验收进度](../ROADMAP.md)
+2026-12-29 · [原开局菜单](opening-policy.md) · [整局学习](rl-whole-game.md) · [逐席地格观察](campaign-survey.md) · [控制器](../opening_policy/campaign.py) · [桥接层](../opening_policy/bridge.py) · [验收进度](../ROADMAP.md)
 
 [独立策略头和梯度复核](campaign-network.md)已接入这一接口。覆盖 7 拍固定局面回放，尚无真实学习结论。
 
@@ -70,7 +70,7 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 
 ## 仍需解决的边界
 
-- 每席同时只预留一个研究项目。自主建设选址仍依赖可信的本席地格输入。没有地格就不生成新建候选。撤回点要由本席观察器事先提供，尚无跨区域编队、持续战略目标、集结路径优化或跨席谈判。
+- 每席同时只预留一个研究项目。可选[地图观察器](campaign-survey.md)已能从己方视距生成建造地格、探索边界与撤回点。未启用时由调用方传入可信的本席地格。尚无跨区域编队、持续战略目标、集结路径优化或跨席谈判。
 - 路线风险使用线段与已知射程的保守检查，不能保证真实寻路安全。已消失并被重用的对象若在两次观测间完全不可区分，需更强的宿主对象代际证据。
 - 当前 [WHOLE-01 候选](https://github.com/Halo103109/AOE2_BOT/tree/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game) 未提供公开的预算回调。桥接层仅在一次提交中临时包装己方规则提议器，复用其提交、时钟与恢复逻辑，然后复原。它依赖该候选的内部接口，不修改其源文件或其他分支。更换版本需重做兼容复核。此适配不能代表 [PR #261](https://github.com/Halo103109/AOE2_BOT/pull/261) 自身的缺陷已关闭。
 - 本版在接管席位上禁止旧规则的盲目突击、未批准移动和未知支付命令。这会改变可执行动作集合。比较策略学习效果时基线和候选都必须使用相同包装、权限和原型版本。只比较受控接口与旧规则的结果无法归因于学习。
@@ -81,8 +81,8 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 在仓库根目录，使用 Python 3.11 以上。`SIM_ROOT` 指向已具备的 [SIM 4628b3e](https://github.com/Halo103109/AOE2_sim/tree/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb) 仓库，`WHOLE_ROOT` 指向上述候选 BOT 仓库。测试不安装文件、启动游戏或训练。
 
 ```bash
-python3 -B -m unittest tests.test_campaign_policy tests.test_campaign_squads
-python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host"])'
+python3 -B -m unittest tests.test_campaign_policy tests.test_campaign_squads tests.test_campaign_survey
+python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host","tests.whole_survey_host"])'
 ```
 
 [预算与公开视野测试](../tests/test_campaign_policy.py)及[跨拍仲裁测试](../tests/whole_campaign_host.py)提供可复查的输入和具体断言。

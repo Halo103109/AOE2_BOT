@@ -12,6 +12,7 @@ from functools import partial
 from .campaign import CampaignPolicy
 from .field import Terrain
 from .menu import check
+from .survey import Survey
 
 
 class _Rules:
@@ -55,11 +56,11 @@ class _Rules:
 class Campaign:
     """Always drive a controlled seat through this barrier until it exits.
 
-    Pass terrain by seat from a trusted visible observer. A referee-only
-    evidence reader may supply Window objects after the single submission.
+    Supply trusted per-seat terrain or select survey=True for conservative
+    land observations. Referees can resolve payments once after play.
     Discard this object and its controllers on reload or any uncertain write.
     """
-    def __init__(self, game, policies):
+    def __init__(self, game, policies, *, survey=False):
         from whole_game import VERSION
         from whole_game.host import WholeGame
         check(VERSION == "ab.whole.v1" and isinstance(game, WholeGame), "unsupported host")
@@ -69,6 +70,8 @@ class Campaign:
         self.players = dict(policies)
         self.failed = False
         self._check()
+        check(type(survey) is bool, "invalid survey switch")
+        self._surveys = {k: Survey(p.identity) for k, p in self.players.items()} if survey else {}
 
     def _check(self):
         game, beat = self.game, self.game.beat
@@ -80,16 +83,23 @@ class Campaign:
 
     def step(self, beat, *, ticks=None, terrain=None, faults=None, evidence=None):
         self._check()
+        check(not self._surveys or terrain is None, "mixed terrain sources")
         game, terrain = self.game, terrain or {}
         check(beat == game.beat and set(terrain) <= set(self.players), "stale or foreign beat")
         active = set(game._session.active)
         players = {s: p for s, p in self.players.items() if s in active}
+        self.failed = True
+        if self._surveys:
+            rows = game._session.terrain
+            for s, p in players.items():
+                moves = (t.action.point for t in p._tasks.values() if t.action.verb == "move")
+                terrain[s] = self._surveys[s].observe(
+                    beat, game.frame(s).view, p.rules, rows, moves=moves)
         wake = {s: partial(p, terrain=terrain.get(s, Terrain())) for s, p in players.items()}
         original = game._governors
         wrapped = dict(original)
         for s, p in players.items():
             wrapped[s] = _Rules(original[s], p)
-        self.failed = True
         game._governors = wrapped
         try:
             records = game.step(beat, wake, ticks=ticks, faults=faults)

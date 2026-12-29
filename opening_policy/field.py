@@ -15,14 +15,16 @@ class Terrain:
     buildable: frozenset = frozenset()
     explore: tuple = ()
     rally: tuple = ()
+    recovery: frozenset = frozenset()
 
     def __post_init__(self):
-        check(type(self.buildable) is frozenset, "mutable terrain")
+        check(type(self.buildable) is type(self.recovery) is frozenset, "mutable terrain")
         points = self.explore + self.rally
         check(type(self.explore) is type(self.rally) is tuple and len(points) <= 8
               and all(type(p) is tuple and len(p) == 2 and
                       all(type(v) in (float, int) and isfinite(v) and v >= 0 for v in p)
-                      for p in points) and len(set(points)) == len(points), "invalid waypoints")
+                      for p in (*points, *self.recovery)) and len(set(points)) == len(points),
+              "invalid waypoints")
 
 
 @dataclass(frozen=True)
@@ -89,7 +91,7 @@ def _recovery(task, worker, own, view, contacts, types, terrain):
             return replace(task, lost=True), None
         point = points[0]
     elif a.verb == "move":
-        if a.point not in terrain.explore + terrain.rally:
+        if a.point not in terrain.explore + terrain.rally and a.point not in terrain.recovery:
             return task, None
         point = a.point
     elif a.verb == "assault":

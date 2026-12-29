@@ -122,6 +122,12 @@ def _known_space(view, types, buildable):
     cells = set(buildable)
     check(all(type(p) is tuple and len(p) == 2 and
               all(type(n) is int and n >= 0 for n in p) for p in cells), "invalid known buildable tile")
+    _subtract_obstacles(view, types, cells)
+    return cells
+
+
+def _subtract_obstacles(view, types, cells):
+    """Remove occupants from caller-owned tile sets, using only this seat's view."""
     for u in (*view.own, *view.visible):
         if getattr(u, "inside", False):
             continue
@@ -133,7 +139,6 @@ def _known_space(view, types, buildable):
     for _, _, (x, y), amount, *_ in view.resources:
         if amount > 0:
             cells.discard((floor(x), floor(y)))
-    return cells
 
 
 def _sites(worker, spec, cells, sight, limit):
