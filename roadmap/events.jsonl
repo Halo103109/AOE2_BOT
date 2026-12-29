@@ -365,3 +365,4 @@
 {"date": "2026-12-29", "id": "REG-01", "state": "doing", "note": "已接入普通 1v1 的单局登记与自动判定，预排 12 训和 8 开发。固定输入验证席位目标映射、计时未决、分区、归档和权限一致。换边补丁仅检查未应用，未开局、训练或评定胜率。", "evidence": "docs/campaign-ordinary.md"}
 {"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "冻结 SIM 默认规则已核对建田、最后一趟交货、续种、换人续建、自动采食和两笔付款。现有宿主不支持农田跨域移交，首批双方保留建设与经济混合控制。未运行正式对局。", "evidence": "docs/campaign-farming.md"}
 {"date": "2026-12-29", "id": "WHOLE-04", "state": "doing", "note": "多域策略和标量价值头已用人造样例完成两步 Adam 更新及断点精确复算，奖惩反转改变采木概率。真实调度器资格、正式训练与独立胜率仍待验证。", "evidence": "docs/campaign-optimizer.md"}
+{"date": "2026-12-29", "id": "REG-01", "state": "doing", "note": "普通局按标准资源、人口与时限预排，新增修复版宿主接线和逐次时钟检查。冻结 SIM 两向 4 秒短测核实换边、付费队列与超时未决，人工故障当次停机。旧宿主已拦截，正式训练仍待两项返修与单局接线。", "evidence": "docs/campaign-integration.md"}

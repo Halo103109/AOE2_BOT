@@ -2,11 +2,11 @@
 
 [常规训练与停止条件](rl-regular-training.md) · [逐域接管](campaign-control.md) · [单局接口](../opening_policy/ordinary.py) · [首批模板](../opening_policy/small_batch.py) · [固定回归](../tests/whole_ordinary_host.py)
 
-要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。特性分支现在能在开局前生成配置，在第 0 拍按实际宿主登记一局，逐拍使用原仲裁入口，在局后输出一份训练样本或一条评估结果。只有预设观测、预设事件和真实开局书的只读检查。尚未运行正式对局。[独立更新器](campaign-optimizer.md)已在人工封存样例上执行参数更新，未接入旧生产 PPO 调度器。
+要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。特性分支现在能在开局前生成配置，在第 0 拍按实际宿主登记一局，逐拍使用原仲裁入口，在局后输出一份训练样本或一条评估结果。宿主用预设观测和回执检查。另有[冻结 SIM 原生短测与独立接线](campaign-integration.md)，只覆盖换边、提交和短时未决等接口。尚未运行正式对局。[独立更新器](campaign-optimizer.md)已在人工封存样例上执行参数更新，未接入旧生产 PPO 调度器。
 
 ## 先冻结一个有上限的小批次
 
-[首批模板](../opening_policy/small_batch.py)使用固定版本 SIM 的普通陆图、黑暗时代、两席、本席 1、规则底座 `balanced`、对手 `rush` 或 `boom`。双方均为普通模拟配置。对手以 `sim-governor/` 开头，不取得官方脚本资格。默认开局书的 3000 秒在 2 Hz 下是 6000 拍，宿主可因授权到期缩短单次推进间隔。
+[首批模板](../opening_policy/small_batch.py)使用固定版本 SIM 的普通陆图、黑暗时代、两席、本席 1、规则底座 `balanced`、对手 `rush` 或 `boom`。双方均为普通模拟配置。对手以 `sim-governor/` 开头，不取得官方脚本资格。`ordinary-first-2` 已显式采用[标准开局](../four_net/standard.json)的初始资源、人口上限 200、2 Hz、3 秒间隔和 5,400 秒时限，共 10,800 拍。宿主可因授权到期或真实终局缩短推进。
 
 | 用途 | 对手 | 正向出生间距 | 反向出生间距 | 实际局数上限 |
 |---|---|---|---|---|
@@ -21,11 +21,12 @@
 - 不会读私有旧档或猜测历史曝光表。样本族与现有登记冲突时，应复用已有证据或在看本轮结果之前登记新分区。不能只改一个种子把同一批开局重开。第二批需要新的分区和剩余预算。
 
 ```python
+from opening_policy.integration import authorize
 from opening_policy.small_batch import first_batch
 from opening_policy.treasury import DIRECT, FARM_MIXED
 
 batch = first_batch(
-    build=verified_bot_and_host, before=behavior.version,
+    build=authorize(lookup).build, before=behavior.version,
     seed=first_world_seed, stream=first_policy_stream, resample_seed=analysis_seed,
     exposed=prior_family_and_opening_pairs, ttl=lease_ticks, save_ticks=reservation_ticks,
     exclusive=FARM_MIXED,
@@ -37,19 +38,21 @@ batch = first_batch(
 
 ## 绑定一局，发送一次，按终局分流
 
-1. 用 `batch.train[index]` 的 `config`、`seed`、`slot.fixture.reverse` 创建已获准的普通宿主。用 `slot.fixture.stream` 给原行为模型创建独立席位控制器。使用相同模式、独占域、时长、采样温度、地图观察和临时任务开关。模式来自 `{1: {k: "policy" for k in (*DIRECT, "lifecycle")}}`。运行时从真实宿主读取规则、开局书、双方计划名、镜像、席位和有效权限。只允许一名策略席参与双人局。下方换边补丁尚未接入候选宿主，未接通前不能发完整批次。
+1. 用 `batch.train[index]` 的 `config`、`seed`、`slot.fixture.reverse` 创建已获准的普通宿主。用 `slot.fixture.stream` 给原行为模型创建独立席位控制器。使用相同模式、独占域、时长、采样温度、地图观察和临时任务开关。模式来自 `{1: {k: "policy" for k in (*DIRECT, "lifecycle")}}`。运行时从真实宿主读取规则、开局书、双方计划名、镜像、席位和有效权限。只允许一名策略席参与双人局。[单局接线](campaign-integration.md)强制核对已安装版本和外部验收，已知旧宿主在发局前被拒绝。
 2. 训练用 `batch.bind_training` 将已冻结的槽位与实际局号连接。局号由原宿主产生，绑定前不能发第一拍。将返回的 `registration.key` 记入独立账本。每拍调用一次 `Trial.step()`，它只通过 `Campaign.step` 调用原仲裁入口。跳拍、换席、换控制器、设置改变或提交结果未知时停止。外部不可并行调用 `game.step`。
 3. 终局封闭后只调用一次 `close()`。对训练返回带自然胜负、自然平局或未决标记的 `Episode`，随后按[原模型复算并封存](campaign-archive.md)。评估只返回 `Played`，不交给训练器。没有技术错误时，两条路径都记录原始显示结果、赢家、截止拍和终局原因。
-4. 正式训练须经[资源资格、版本和最终检查点复核](campaign-optimizer.md)，使用 `snapshots.development` 在满足[小批次更新条件](rl-regular-training.md)后调用 `batch.evaluation(candidate.version, expected=saved_plan_digest)`。保存得到的 `Manifest.digest`，分别用两个版本驱动四个开发槽位。将 `Trial(driver, manifest, build=batch.build, expected=saved_manifest_digest)` 的 `close().result` 交给[配对统计](campaign-comparison.md)。少一局或有技术故障都不能晋级。失败仍计入启动总预算。
+4. 正式训练须经[资源资格、版本和最终检查点复核](campaign-optimizer.md)，使用 `snapshots.development` 在满足[小批次更新条件](rl-regular-training.md)后调用 `batch.evaluation(candidate.version, expected=saved_plan_digest)`。保存得到的 `Manifest.digest`，分别用两个版本驱动四个开发槽位。将 `Trial(driver, manifest, build=batch.build, expected=saved_manifest_digest, lookup=lookup)` 的 `close().result` 交给[配对统计](campaign-comparison.md)。少一局或有技术故障都不能晋级。失败仍计入启动总预算。
 
 ```python
+from opening_policy.integration import open_driver
 from opening_policy.ordinary import Trial
 from opening_policy.archive import publish
 
-# 此段要求已经持有对应的唯一新宿主和第 0 拍的 driver。
+# 外层已为这次尝试登记预算。只调用一个获准宿主。
+driver = open_driver(batch, batch.train[index], behavior, expected=saved_plan_digest, lookup=lookup)
 registration = batch.bind_training(index, driver, expected=saved_plan_digest)
 # 外层先独立记录本次尝试、实际局号和 registration.key。
-trial = Trial(driver, registration, build=batch.build, expected=saved_registration_key)
+trial = Trial(driver, registration, build=batch.build, expected=saved_registration_key, lookup=lookup)
 while not trial.step():
     pass
 closed = trial.close()
@@ -65,9 +68,9 @@ seal = publish(folder, registration, behavior, closed.result)
 - [模拟器下单](https://github.com/Halo103109/AOE2_sim/blob/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb/sim/world.py#L572-L602)会把采集和攻击目标从本席句柄转换成内部编号。不同席位的 `-1` 可以指不同资源。局后按[本席首次发现顺序](https://github.com/Halo103109/AOE2_sim/blob/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb/sim/world.py#L422-L437)和稳定的接触编号表反向核对，攻击目标死亡后也不依赖可能被清除的当前记忆。事件中 `occupied` 与 `no_landing` 按[会话回执](https://github.com/Halo103109/AOE2_sim/blob/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb/sim/session/core.py#L225-L230)对齐。别的目标或无法映射的编号仍拒绝。
 - 局后映射依赖这版 SIM 对已知资源和接触编号只追加的语义。真实对局仍需核验。内部编号、局后原因、全局事件和另一席视野都不写回本席评分器。早期人工样例只有本席回执。新测试还单独提供了带两个席位映射的替身，覆盖内部编号不同的情况。
 
-## 固定版本与尚未落地的换边
+## 冻结 SIM 已能换边，宿主仍待修复
 
-[候选宿主](https://github.com/Halo103109/AOE2_BOT/blob/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game/host.py#L70-L82)当前创建 `Session.match` 时未传 `reverse`，默认为正向。预览可正确排出镜像，当前构造函数无法直接按表创建反向局。[最小兼容补丁](whole-game-mirror.patch)只增加布尔参数并透传，保留原有校验、控制器和唯一时钟。已用 `git apply --check` 对该候选源文件检查，未将补丁应用到其他分支。后续宿主变更后须重新核实实际 `Session._spec["reverse"]`、开局布局和两方位置。不允许靠改表中标签冒充反向。
+[候选宿主](https://github.com/Halo103109/AOE2_BOT/blob/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game/host.py#L70-L82)当前创建 `Session.match` 时未传 `reverse`，默认为正向。预览可正确排出镜像，当前构造函数无法直接按表创建反向局。[早期补丁](whole-game-mirror.patch)仅作为未应用的历史差异保留。后续接入以[修复版宿主、同拍回执及独立验收](campaign-integration.md)为准，不能只套用该差异或改清单标签。
 
 按[固定依赖说明](campaign-control.md#离线复核命令)设置两个源码目录。以下命令以预设观测替换模拟，预览检查显式禁止构造真实会话。
 

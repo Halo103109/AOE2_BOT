@@ -72,7 +72,7 @@ def sample(*, seat=1, reverse=False, seed=19, greedy=False, memory=False, survey
 def bind(d):
     identity = identify(d, build=BUILD)
     ticket = identity.registration("training-set")
-    return Trial(d, ticket, build=BUILD, expected=ticket.key), ticket
+    return Trial(d, ticket, build=BUILD, expected=ticket.key, fixture=True), ticket
 
 
 def finish(trial, *, status="win", winners=(1,), cause="conquest", transform=None):
@@ -185,7 +185,7 @@ class Ordinary(TestCase):
                 candidate.game._reset(1)
                 p = candidate.players[1]
                 p.identity = (candidate.game._match_id, 1, 1)
-                trial = Trial(candidate, plan, build=BUILD, expected=plan.digest)
+                trial = Trial(candidate, plan, build=BUILD, expected=plan.digest, fixture=True)
                 result = finish(trial).result
                 self.assertIs(type(result), Played)
                 self.assertEqual(result.fixture.reverse, direction)
@@ -198,7 +198,7 @@ class Ordinary(TestCase):
                    dict(stream=3), dict(spacing=42)):
             other, _ = sample(greedy=True, **kw)
             with self.assertRaisesRegex(ValueError, "evaluation slot"):
-                Trial(other, plan, build=BUILD, expected=plan.digest)
+                Trial(other, plan, build=BUILD, expected=plan.digest, fixture=True)
             self.assertFalse(other.game._session.calls)
         with self.assertRaisesRegex(ValueError, "training slot"):
             bind(d)
@@ -298,7 +298,7 @@ class Ordinary(TestCase):
                 mirror.bind(d, build=BUILD, model=actor.version, plan="training-set")
             with self.assertRaisesRegex(ValueError, "unexpected training match"):
                 slot.bind(d, build="different", model=actor.version, plan="training-set")
-            run = Trial(d, ticket, build=BUILD, expected=ticket.key)
+            run = Trial(d, ticket, build=BUILD, expected=ticket.key, fixture=True)
             self.assertFalse(game._session.calls)
             self.assertEqual(finish(run).result.target, "win")
             create.assert_not_called()
@@ -338,6 +338,18 @@ class Ordinary(TestCase):
             plan = first_batch(**args, exposed=())
             self.assertEqual([r.opponent for r in plan.train[:2]], ["rush", "boom"])
             self.assertEqual(len(plan.train), 12)
+            import json
+            from pathlib import Path
+            standard = Path(__file__).resolve().parents[1] / "four_net" / "standard.json"
+            base = json.loads(standard.read_text(encoding="utf8"))["case"]["game"]
+            for entry in plan.train + plan.dev:
+                self.assertEqual(entry.config, dict(base, spacing=entry.spacing,
+                                                    strategies=["balanced", entry.opponent]))
+                self.assertEqual(entry.slot.conditions.horizon, 10800)
+            self.assertEqual(plan.controls.ttl, 24)
+            self.assertEqual(plan.controls.temperature, 1.1)
+            self.assertNotEqual(plan.digest, replace(plan, controls=replace(plan.controls,
+                                                               save_ticks=200)).digest)
             self.assertEqual(set(Counter((r.opponent, r.slot.fixture.reverse)
                                          for r in plan.train).values()), {3})
             self.assertEqual(len({r.slot.fixture.family for r in plan.train+plan.dev}), 14)

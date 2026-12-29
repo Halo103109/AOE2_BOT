@@ -56,4 +56,4 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 | [连续与跨进程恢复](../tests/optimizer_recovery_cpu.py) | SIM `4628b3e` 定义，Python 3.12，NumPy 2.3.5，单线程数值库。GRU 第二步策略、标量价值和记忆参数的 L2 变化约为 0.000598、0.000670、0.006504。分别用哈希种子 1、41 启动新进程，重算的整份检查点和候选权重摘要相同。 |
 | [拒收与资源检查](../tests/whole_optimizer_host.py) | 仅用 12 个槽位的人工元数据。缺失、撤销或共用资格，同对手无区分，错分区、错版和未完成游标均不能交给开发。另测错矩、断写、父戳错配和过高 KL 后原状态保持。 |
 
-实际对局要等 [#261](https://github.com/Halo103109/AOE2_BOT/pull/261) 的可见性、等待与占用反例修复并通过独立验收，接入真实镜像、唯一时钟及经验证的资源回执。人工成功不能替这些条件签字。
+实际对局要等 [#261](https://github.com/Halo103109/AOE2_BOT/pull/261) 的可见性、等待与占用反例修复并通过独立验收，接入[真实镜像、唯一时钟及经验证的资源回执](campaign-integration.md)。人工成功不能替这些条件签字。

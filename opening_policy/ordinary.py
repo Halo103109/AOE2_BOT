@@ -21,7 +21,7 @@ from .seat import stream_seed
 from .settlement import FieldReceipt, _reconcile
 from .survey import VERSION as SURVEY
 
-VERSION = "ordinary-campaign-2"
+VERSION = "ordinary-campaign-3"
 
 
 @dataclass(frozen=True)
@@ -47,7 +47,7 @@ def _settings(driver, seat):
           and type(p.temperature) in (int, float) and isfinite(p.temperature) and p.temperature > 0,
           "invalid inference")
     return (p.identity, p.version, p.seed, p.ttl, p.save_ticks, p._exclusive, p.diversions,
-            p.greedy, float(p.temperature), SURVEY if seat in driver._surveys else "no-tiles",
+            s._spec["reverse"], s._spec["seed"], p.greedy, float(p.temperature), SURVEY if seat in driver._surveys else "no-tiles",
             s.hz, s.interval_ticks, modes, tuple(game._governors[k].name for k in s.seats))
 
 
@@ -199,9 +199,55 @@ def _model(policy):
     return model
 
 
+def _clock(session, beat, index, horizon):
+    """Only compare committed counters. Do not step, request frames or read the referee."""
+    turn = session.turn
+    check(all(type(v) is int for v in (turn.tick, beat.tick, session.tick, turn.index))
+          and turn.index == index and turn.tick == beat.tick == session.tick
+          and 0 <= turn.tick <= horizon and turn.time == turn.tick / session.hz
+          and type(session.done) is bool and session.done == (turn.status != "running")
+          and (session.done or turn.tick < horizon), "inconsistent session clock")
+
+
+def _barrier(before, after, session, active, seat, turn, index, horizon):
+    """One simultaneous submission, possibly shortened by a deadline or a real end."""
+    _clock(session, after, index, horizon)
+    elapsed = after.tick - before.tick
+    check((before.match_id, before.generation) == (after.match_id, after.generation)
+          and 0 < elapsed <= session.interval_ticks and type(turn) is tuple and len(turn) == 2,
+          "changed generation or invalid progress")
+    records, decisions = turn
+    check(type(records) is type(decisions) is dict and tuple(sorted(records)) == active
+          and tuple(decisions) == (seat,) and decisions[seat].ticks == elapsed,
+          "missing or inconsistent barrier")
+    deadline = before.tick + session.interval_ticks
+    for key in active:
+        record = records[key]
+        check(record.beat == before and record.seat == key
+              and type(record.ticks) is int and record.ticks == elapsed
+              and record.awake is (key == seat), "wrong barrier receipt")
+        for grant in record.grants.values():
+            deadline = min(deadline, grant.expires)
+    check(after.tick <= deadline and (session.done or after.tick == deadline),
+          "unexplained barrier duration")
+
+
 class Trial:
     """Wrap an already registered driver. A step is exactly one existing barrier."""
-    def __init__(self, driver, ticket, *, build, expected):
+    def __init__(self, driver, ticket, *, build, expected, lookup=None, fixture=False):
+        from sim.session import Session
+        from whole_game.host import WholeGame
+        from .bridge import Campaign
+        from .integration import authorize
+
+        check(type(fixture) is bool, "invalid fixture switch")
+        if fixture:
+            check(lookup is None and not isinstance(driver.game._session, Session),
+                  "fixtures cannot drive a real session")
+        else:
+            authorize(lookup, expected=build)
+            check(type(driver) is Campaign and type(driver.game) is WholeGame
+                  and type(driver.game._session) is Session, "need the accepted native host")
         identity = identify(driver, build=build)
         c, f = identity.conditions, identity.fixture
         self._game = driver.game
@@ -228,25 +274,36 @@ class Trial:
         self._beat = self._game.beat
         self._turns = []
         self._closed = False
+        _clock(self._session, self._beat, 0, c.horizon)
 
     def _check(self):
         d, g, s = self._driver, self._game, self._session
         k = self._identity.conditions.seat
         check(not self._closed, "closed or failed trial")
         check(d.game is g and g._session is s and g.beat == self._beat and s.tick == self._beat.tick
+              and s.seats == s.manual == (1, 2) and s.required == s.active
               and s.turn.index == len(self._turns) and tuple(d.players) == (k,)
               and d.players[k] is self._policy and _settings(d, k) == self._settings
               and self._controllers == (self._policy.score, self._policy.critic),
               "changed trial or skipped barrier")
+        _clock(s, self._beat, len(self._turns), self._identity.conditions.horizon)
 
     def step(self):
         """No manual overrides, no hidden inputs and no retry after uncertain submission."""
         self._check()
         check(not self._session.done, "match ended")
+        s, g, before = self._session, self._game, self._beat
+        active = s.active
+        c = self._identity.conditions
+        check(active == s.seats and c.seat in active, "missing active seat")
         self._closed = True
-        turn = self._driver.step(self._beat)
+        turn = self._driver.step(before)
+        check(self._driver.game is g and g._session is s and not self._driver.failed
+              and not g._busy and not g._failed and s.manual == s.seats == active
+              and _settings(self._driver, c.seat) == self._settings, "changed host during step")
+        _barrier(before, g.beat, s, active, c.seat, turn, len(self._turns) + 1, c.horizon)
         self._turns.append(turn)
-        self._beat = self._game.beat
+        self._beat = g.beat
         self._closed = False
         return self._session.done
 

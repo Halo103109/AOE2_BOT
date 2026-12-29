@@ -18,7 +18,11 @@ DEV = (("rush", 34), ("boom", 39))
 
 
 def _config(opponent, spacing):
-    return dict(terrain="open", spacing=spacing, strategies=["balanced", opponent])
+    # four_net/standard.json, varying only layout spacing and ordinary plans.
+    # SIM match defaults would silently use cap=100 and limit_s=3000.
+    return dict(teams=[1, 2], ages=[1, 1], terrain="open", stock=[200, 200, 100, 150],
+                cap=200, hz=2, interval=3, limit_s=5400, spacing=spacing,
+                strategies=["balanced", opponent])
 
 
 @dataclass(frozen=True)
@@ -34,6 +38,15 @@ class Entry:
 
 
 @dataclass(frozen=True)
+class Controls:
+    ttl: int
+    save_ticks: int
+    diversions: bool
+    survey: bool
+    temperature: float
+
+
+@dataclass(frozen=True)
 class FirstBatch:
     build: str
     before: str
@@ -41,10 +54,11 @@ class FirstBatch:
     dev: tuple[Entry, ...]
     exposed: tuple[tuple[str, str], ...]
     resample_seed: int
+    controls: Controls
 
     @property
     def digest(self):
-        return digest(("ordinary-first-1", asdict(self)))
+        return digest(("ordinary-first-2", asdict(self)))
 
     def bind_training(self, index, driver, *, expected):
         check(expected == self.digest and type(index) is int and 0 <= index < len(self.train),
@@ -101,4 +115,5 @@ def first_batch(*, build, before, seed, stream, resample_seed, exposed, ttl, sav
     tc, dc = train[0].slot.conditions, dev[0].slot.conditions
     check(all(r.slot.conditions == tc for r in train) and all(r.slot.conditions == dc for r in dev)
           and replace(tc, inference=dc.inference) == dc, "inconsistent execution settings")
-    return FirstBatch(build, before, train, dev, exposed, resample_seed)
+    controls = Controls(ttl, save_ticks, diversions, survey, float(temperature))
+    return FirstBatch(build, before, train, dev, exposed, resample_seed, controls)
