@@ -1,0 +1,12 @@
+{
+  "stage": "official",
+  "cohort": 0,
+  "families": 2,
+  "device": "cpu",
+  "batch": 128,
+  "workers": 1,
+  "heads": {},
+  "hosts": {},
+  "prior": null,
+  "history": null
+}
