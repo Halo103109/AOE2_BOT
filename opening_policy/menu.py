@@ -169,6 +169,19 @@ def _sites(worker, spec, cells, sight, limit):
     return sorted(sites)[:limit]
 
 
+def field_workers(view, supplies):
+    """A paid supply site can retask its last builder automatically.
+
+    Use only the seat's own building IDs and public resource handles. Do not
+    infer a release from zero stock while the worker is delivering cargo.
+    """
+    sites = {u.id: u.resource_id for u in view.own if u.kind in supplies}
+    nodes = {i for i in sites.values() if i}
+    return frozenset(u.id for u in view.own
+                     if (u.order.verb == "finish" and u.order.target in sites)
+                     or (u.order.verb == "gather" and u.order.target in nodes))
+
+
 def _catalog(view, rules, modes, held, buildable, site_limit):
     types, techs, _, supplies, aliases, disabled = rules.profile(view.civ, view.techs)
     disabled = set(disabled) | set(view.disabled) | set(aliases)
@@ -176,7 +189,9 @@ def _catalog(view, rules, modes, held, buildable, site_limit):
     queued = [q for u in view.own for q in u.queue]
     population = view.limit - view.pop - sum(types[q].pop for q in queued if q in types)
     active = {k for k, mode in modes.items() if mode == "policy"}
-    available = [u for u in view.own if u.id not in held and u.finished and not u.inside]
+    farmers = field_workers(view, supplies)
+    available = [u for u in view.own if u.id not in held and u.id not in farmers
+                 and u.finished and not u.inside]
     choices = [STOP]
 
     def unlocked(item):

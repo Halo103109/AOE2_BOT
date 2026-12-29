@@ -4,7 +4,7 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [本机教师库](docs/teacher-library.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
-**[项目方向](docs/ai-direction.md)**　无人格通用版从黑暗时代开始学习整局。π 负责经济、建设、时代与科技、生产、侦察、战略战术、任务中断和恢复。底座承担执行和微操。这是接管目标，当前常规 PPO 的策略权限仍以生产为主。新[黑暗时代开局菜单](docs/opening-policy.md)已在固定局面核对调工、建造、生产与科技的共同预算和命令仲裁，[跨拍控制](docs/campaign-control.md)新增可选逐域接管、研究预留、侦察、编组、逐人回执和任务打断恢复。[临时任务](docs/campaign-diversions.md)已经能在固定局面中改采、撤回或回防，再复核原目标。[地格观察器](docs/campaign-survey.md)已能按己方视野生成建造、探索和撤回候选。建农田和续种仍有权限缺口。[独立策略头与持续记忆](docs/campaign-network.md)已通过梯度与固定输入复核。[普通对局入口](docs/campaign-ordinary.md)可预排 12 训与 8 开发、核对实际权限并自动判定终局。宿主镜像参数仍待接入，尚未运行多域训练。
+**[项目方向](docs/ai-direction.md)**　无人格通用版从黑暗时代开始学习整局。π 负责经济、建设、时代与科技、生产、侦察、战略战术、任务中断和恢复。底座承担执行和微操。这是接管目标，当前常规 PPO 的策略权限仍以生产为主。新[黑暗时代开局菜单](docs/opening-policy.md)已在固定局面核对调工、建造、生产与科技的共同预算和命令仲裁，[跨拍控制](docs/campaign-control.md)新增可选逐域接管、研究预留、侦察、编组、逐人回执和任务打断恢复。[临时任务](docs/campaign-diversions.md)已经能在固定局面中改采、撤回或回防，再复核原目标。[地格观察器](docs/campaign-survey.md)已能按己方视野生成建造、探索和撤回候选。[农田原生短场景](docs/campaign-farming.md)已验证建造、续种、交货和转工，当前由规则层负责农田，首批保留建设与经济混合控制。[独立策略头与持续记忆](docs/campaign-network.md)已通过梯度与固定输入复核。[普通对局入口](docs/campaign-ordinary.md)可预排 12 训与 8 开发、核对实际权限并自动判定终局。宿主镜像参数仍待接入，尚未运行多域训练。
 
 **[整局 π 与关键技术](docs/rl-whole-game.md)**　[常规对局训练、独立评估与停止条件](docs/rl-regular-training.md) · [历史生产实验](docs/rl-loop.md) · [输入与复现](docs/rl-loop-runtime.md)。先证明同底座同权限的学习增益。π 有自己的标量 critic。独立局面价值 V、行动比较 Q、全局裁判 G 先旁路，隐藏信息不能进入实战。
 

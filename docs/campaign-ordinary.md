@@ -22,18 +22,18 @@
 
 ```python
 from opening_policy.small_batch import first_batch
-from opening_policy.treasury import DIRECT
+from opening_policy.treasury import DIRECT, FARM_MIXED
 
 batch = first_batch(
     build=verified_bot_and_host, before=behavior.version,
     seed=first_world_seed, stream=first_policy_stream, resample_seed=analysis_seed,
     exposed=prior_family_and_opening_pairs, ttl=lease_ticks, save_ticks=reservation_ticks,
-    exclusive=tuple(k for k in DIRECT if k != "construction"),
+    exclusive=FARM_MIXED,
     diversions=True, survey=True,
 )
 ```
 
-示例把六个领域和 `lifecycle` 都设为宿主的 `policy` 模式。例中独占五域，建设保留混合控制以免切断底座的农田和续种。π 仍能选择许可建设，规则层也可能补单。对照双方使用完全相同的设置。`ttl`、`save_ticks` 的单位是模拟拍。调用方独立保存 `batch.digest` 和有效配置，在启动前先登记尝试并扣预算。清单自身不负责发局、锁定计算资源或分配旧档。
+示例把六个领域和 `lifecycle` 都设为宿主的 `policy` 模式。例中独占生产、科技、侦察和战术。经济、建设保留[农田所需的混合控制](campaign-farming.md)。π 仍能调工和选择其他建设，规则层也可能补单。对照双方使用完全相同的设置。`ttl`、`save_ticks` 的单位是模拟拍。调用方独立保存 `batch.digest` 和有效配置，在启动前先登记尝试并扣预算。清单自身不负责发局、锁定计算资源或分配旧档。
 
 ## 绑定一局，发送一次，按终局分流
 

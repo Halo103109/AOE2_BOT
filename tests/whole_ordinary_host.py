@@ -325,13 +325,16 @@ class Ordinary(TestCase):
         from unittest.mock import patch
         from sim.session import Session
         from opening_policy.small_batch import first_batch
-        from opening_policy.treasury import DIRECT
+        from opening_policy.treasury import DIRECT, FARM_MIXED
 
         actor = ActorCritic.initial(seed=13, width=4)
         args = dict(build=BUILD, before=actor.version, seed=100, stream=200, resample_seed=5,
-                    ttl=24, save_ticks=180, exclusive=tuple(k for k in DIRECT if k != "construction"),
+                    ttl=24, save_ticks=180, exclusive=FARM_MIXED,
                     diversions=True, survey=True, temperature=1.1)
         with patch.object(Session, "_start", side_effect=AssertionError("no games")) as start:
+            for blocked in (DIRECT, (*FARM_MIXED, "economy"), (*FARM_MIXED, "construction")):
+                with self.assertRaisesRegex(ValueError, "mixed construction and economy"):
+                    first_batch(**dict(args, exclusive=blocked), exposed=())
             plan = first_batch(**args, exposed=())
             self.assertEqual([r.opponent for r in plan.train[:2]], ["rush", "boom"])
             self.assertEqual(len(plan.train), 12)

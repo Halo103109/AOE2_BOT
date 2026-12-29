@@ -18,10 +18,10 @@ from .comparison import Conditions, Fixture, Manifest, Played
 from .features import VERSION as VIEW
 from .menu import MAX_ACTORS, MAX_PLANS, check
 from .seat import stream_seed
-from .settlement import _reconcile
+from .settlement import FieldReceipt, _reconcile
 from .survey import VERSION as SURVEY
 
-VERSION = "ordinary-campaign-1"
+VERSION = "ordinary-campaign-2"
 
 
 @dataclass(frozen=True)
@@ -159,6 +159,7 @@ class Closed:
     cause: str | None
     tick: int
     result: Episode | Played
+    fields: tuple[FieldReceipt, ...]
 
 
 def _terminal(session, events, turns, conditions):
@@ -259,7 +260,7 @@ class Trial:
         check(identify(d, build=self._build) == i and _model(self._policy) is self._model,
               "changed game settings")
         t = s.turn
-        by_seat, events = _reconcile(d, self._turns)
+        by_seat, events, fields = _reconcile(d, self._turns)
         check(s.turn == t, "changed terminal turn")
         turn, cause, value = _terminal(s, events, len(self._turns), c)
         decisions = by_seat[c.seat]
@@ -278,4 +279,4 @@ class Trial:
         else:
             result = Played(self._expected, i.match, f, c, i.model, value)
         self._turns.clear()
-        return Closed(t.status, t.winners, cause, t.tick, result)
+        return Closed(t.status, t.winners, cause, t.tick, result, fields)

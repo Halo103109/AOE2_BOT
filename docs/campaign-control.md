@@ -58,7 +58,7 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 - 在接管域中，`STOP` 会结束本拍选择，阻止规则替空闲对象决定目标。已经执行中的工作仍可继续。明确 `wait` 还会产生有时限的队列占用。`yield_to_base` 只放开当前拍、当前对象、原任务域的一次规则机会，仍要检查资源、目标和授权。释放预算不会授予规则写令权。
 - 默认拒绝规则发起的未知命令、盲目突击和未经核准的移动。保留交货 `drop` 和释放乘员 `unload` 两种具体执行操作，它们仍需宿主复核。真实会话的降级保护单独记为 `fallback`。这两项执行例外会影响局面，评估时必须在所有策略版本保持相同。
 - `Decision.executions` 为每笔提交保留对象、动词、域、来源、受理与否以及是否来自主动交还。`rule_blocks` 记录未批准的规则提议。一个域处于接管模式不意味着本拍有该域的指令。这个记录仅供复盘，策略打分和动作前价值不能读取它。授予模式属于固定执行合同，不作为新增网络特征。核对训练批次时传同一个 `exclusive`，混用即拒绝。
-- 已审阅的 [WHOLE-01 命令编译器](https://github.com/Halo103109/AOE2_BOT/blob/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game/orders.py)排除自带资源的建筑，`renew` 在该接口仅指租约续期。六域接管会同时阻止规则自动建农田和续种，不能宣称获得了完整农业能力。需要覆盖这两项时，可在对照双方都保留建设域混合控制，明确报告这项例外。后续需单独接通建田、续种、扣款及自动转工状态，不能用伪造授权绕过宿主。
+- 已审阅的 [WHOLE-01 命令编译器](https://github.com/Halo103109/AOE2_BOT/blob/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game/orders.py)排除自带资源的建筑，`renew` 在该接口仅指租约续期。六域接管会同时阻止规则自动建农田和续种，不能宣称获得了完整农业能力。首批对照使用[农田混合权限](campaign-farming.md)，建设与经济都保留规则提议，让底座可以补派采集者。已在原生短场景核对建田、续种、扣款和自动转工，尚缺跨域授权移交。
 
 ## 从一次编组决策到逐人回执
 
@@ -83,7 +83,7 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 
 ```bash
 python3 -B -m unittest tests.test_campaign_policy tests.test_campaign_squads tests.test_campaign_survey
-python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host","tests.whole_survey_host","tests.whole_temporary_host","tests.whole_ordinary_host"])'
+python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host","tests.whole_survey_host","tests.whole_temporary_host","tests.whole_ordinary_host","tests.whole_farming_host"])'
 ```
 
 [预算与公开视野测试](../tests/test_campaign_policy.py)及[跨拍仲裁测试](../tests/whole_campaign_host.py)提供可复查的输入和具体断言。

@@ -8,7 +8,7 @@ from training.loop.protocol import digest, fingerprint
 from .comparison import Manifest, label
 from .menu import check
 from .ordinary import Slot, preview
-from .treasury import DIRECT
+from .treasury import DIRECT, FARM_MIXED, authority
 
 # A plain default map is not re-rolled by changing only the supply seed.
 # Each tuple is (ordinary Governor plan, forward spacing, reverse spacing).
@@ -73,6 +73,8 @@ def first_batch(*, build, before, seed, stream, resample_seed, exposed, ttl, sav
           for x in (seed, stream, resample_seed)), "invalid model or seed")
     check(type(exposed) is tuple and all(type(p) is tuple and len(p) == 2
           and all(map(label, p)) for p in exposed), "invalid exposure registry")
+    check(set(authority(exclusive)) <= set(FARM_MIXED),
+          "ordinary batch requires mixed construction and economy for farming")
     modes = {1: {k: "policy" for k in (*DIRECT, "lifecycle")}}
 
     def entry(i, name, spacing, reverse, greedy):

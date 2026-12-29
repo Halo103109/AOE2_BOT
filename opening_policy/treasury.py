@@ -19,6 +19,9 @@ RULE_DOMAINS = dict(train="production", research="upgrade", gather="economy",
                     move="scouting", assault="tactics", guard="tactics", attack="tactics",
                     board="tactics")
 DIRECT = tuple(sorted(set(RULE_DOMAINS.values())))
+# Until the host can atomically transfer a worker from building to gathering,
+# both construction and economy must allow the native farm controller to act.
+FARM_MIXED = tuple(k for k in DIRECT if k not in ("construction", "economy"))
 
 
 def rule_domain(verb, *, worker):

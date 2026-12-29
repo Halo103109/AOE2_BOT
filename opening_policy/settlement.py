@@ -6,7 +6,7 @@ in this export belongs to one shared world. Start before the first order.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from training.loop.trace import PAYMENT, Payments
 
@@ -30,9 +30,12 @@ class _Tracker(Payments):
         _amount(event["cost"])
         if event["event"] in ("foundation", "reseeding"):
             check(event["actor"] not in self.sites, "site already paid")
+        if event["event"] == "reseeding":
+            check(order["target"] == event["actor"], "wrong renewal site")
         job = super()._charge(event, order)
         if event["event"] in ("foundation", "reseeding"):
             job["site"] = order["owner"], order["item"], event["event"]
+            job["building"] = event["actor"]
         return job
 
     def _follow(self, event):
@@ -52,7 +55,64 @@ class _Tracker(Payments):
                   and (source == "reseeding" or event.get("kind_name") == item)
                   and (kind != "constructed" or source == "foundation")
                   and (kind != "renewed" or source == "reseeding"), "wrong site")
+            self.sites[actor]["closed_kind"] = event.get("kind_name")
         super()._follow(event)
+
+
+@dataclass(frozen=True)
+class FieldReceipt:
+    """Referee only. The purchaser need not be the eventual harvester."""
+    seat: int
+    tick: int
+    worker: int
+    verb: str
+    site: int | None
+    kind: str
+    source: str
+    accepted: bool
+    debit: tuple[int, ...] | None
+    completed: int | None
+    refund: tuple[int, ...] | None
+    lost: int | None
+
+
+def _fields(decision, inputs, charges, rules):
+    """Report orders, never infer a worker transfer from a completion event."""
+    state = decision.trace.opening.state
+    if not any(o["verb"] in ("build", "finish", "renew") for o in inputs["issued"]):
+        return
+    types, _, _, supplies, *_ = rules.profile(state.civ, state.technologies)
+    units = {u[0]: u[1] for u in state.own}
+    for o, ex, job in zip(inputs["issued"], decision.executions, charges, strict=True):
+        verb = o["verb"]
+        if verb not in ("build", "finish", "renew"):
+            continue
+        name = o["item"] if verb == "build" else units.get(o["target"])
+        if name not in supplies:
+            check(verb != "renew", "unknown field renewal")
+            continue
+        check(ex.source == "rule" and ex.domain == "construction" and ex.actor == o["actor"]
+              and ex.verb == verb, "unauthorized field order")
+        site = o["target"] if verb != "build" else None
+        debit = done = refund = lost = None
+        if not ex.accepted:
+            check(job["status"] == "not-charged", "ambiguous field rejection")
+        elif verb == "finish":
+            check(job["status"] == "free", "second field payment")
+        else:
+            check(job["status"] == "paid" and job["tick"] == inputs["tick"]
+                  and job["site"][0] == inputs["seat"] and job["building"] > 0
+                  and (site is None or site == job["building"])
+                  and job.get("closed_kind", name) == name, "wrong field debit")
+            site, debit = job["building"], _amount(job["cost"])
+            check(debit == types[name].cost, "wrong field price")
+            done, lost = job["completed"], job["lost"]
+            if job["refund"] is not None:
+                refund = _amount(job["refund"]["amount"])
+                check(all(a <= b for a, b in zip(refund, debit, strict=True)), "invalid field refund")
+            check(sum(x is not None for x in (done, lost, refund)) <= 1, "field endpoints")
+        yield FieldReceipt(inputs["seat"], inputs["tick"], ex.actor, verb, site,
+                           name, ex.source, ex.accepted, debit, done, refund, lost)
 
 
 def _resolved(row, fact, tick):
@@ -94,7 +154,7 @@ def _orders(record, decision):
         order = command.order
         check((order.actor, order.verb, command.source, reply.accepted) ==
               (executed.actor, executed.verb, executed.source, executed.accepted), "changed command")
-        issued.append(vars_for_order(order))
+        issued.append(dict(vars_for_order(order), target=order.target))
         actual.append((record.beat.tick, order.actor, order.verb, order.item, order.target,
                        order.point, reply.accepted, reply.reason or ""))
     return dict(tick=record.beat.tick, seat=record.seat, issued=issued), actual
@@ -194,11 +254,13 @@ def _reconcile(driver, turns):
 
     # Rows point to the same jobs tracked through later completions, losses and refunds.
     charges = _Tracker().attribute(inputs, events, ())
-    for (seat, t, decision), facts in zip(pending, charges, strict=True):
+    fields = []
+    for (seat, t, decision), row, facts in zip(pending, inputs, charges, strict=True):
+        fields.extend(_fields(decision, row, facts, driver.players[seat].rules))
         by_actor = {e.actor: f for e, f in zip(decision.executions, facts, strict=True)
                     if e.source == "policy"}
         outcomes = tuple(_resolved(o, by_actor[o.action.actor], t)
                          if o.action.verb in PAYMENT and o.status in ("accepted", "rejected")
                          else o for o in decision.outcomes)
         result[seat].append(replace(decision, outcomes=outcomes))
-    return {seat: tuple(rows) for seat, rows in result.items()}, tuple(terminal)
+    return {seat: tuple(rows) for seat, rows in result.items()}, tuple(terminal), tuple(fields)

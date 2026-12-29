@@ -6,7 +6,7 @@ from math import dist, isfinite
 
 from tools.task_model import PlanCandidate, UnitOrderSpec
 
-from .menu import MAX_ACTORS, Intent, check
+from .menu import MAX_ACTORS, Intent, check, field_workers
 
 
 @dataclass(frozen=True)
@@ -177,7 +177,8 @@ def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0, diversions=False):
     """Attach visible military moves and changes to the exact previously owned grant."""
     view = frame.view
     own = {u.id: u for u in view.own}
-    types = rules.profile(view.civ, view.techs)[0]
+    types, _, _, supplies, *_ = rules.profile(view.civ, view.techs)
+    farmers = field_workers(view, supplies)
     contacts = _observed(view)
     active = {k for k, v in frame.modes.items() if v == "policy"}
     known, recovery, status, extra = {}, {}, [], []
@@ -186,7 +187,7 @@ def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0, diversions=False):
     cooling = set(tasks) - set(frame.grants)
     for actor, task in tasks.items():
         u, g = own.get(actor), frame.grants.get(actor)
-        if (not u or not u.finished or u.inside or not g or g != task.grant or
+        if (actor in farmers or not u or not u.finished or u.inside or not g or g != task.grant or
                 g.actor != actor or g.lease.seat != view.owner or g.lease.match_id != menu.match or
                 g.generation != menu.generation or g.expires <= menu.tick or
                 g.phase not in ("active", "paused") or g.domain not in active):
