@@ -65,3 +65,47 @@ python3 -B -m pi_ppo_4628 verify "${args[@]}" --out "$NEW_OUT" --rounds 1
 2. `NEW_OUT` 须在源码、输入、正式研究和所有既有研究归档之外，使用支持 Linux 目录锁及硬链接的独立新目录。建目录前逐级检查路径，遇到符号链接、独占锁、G 实验、Q/滚动存储、π/V 归档或未完成的发布标记就停止。恢复时只用原 PPO 根目录，协议摘要必须一致。每次重新核对登记和初始化，使用原 PPO 的不可变归档、逐帧验证、同策略分片检查和开发门槛。不接收 `--reuse-214`。旧卷、改签样本、协议或行为不合均拒绝。缺包、引擎不符、无可用设备、档案不符等返回 `BLOCKED`（3），证据不足或开发保护触发按原规则 hold（4），不自动降级。
 3. `run` 可替代逐阶段执行，如 `python3 -B -m pi_ppo_4628 run "${args[@]}" --out "$NEW_OUT" --rounds 2`。轮数是累计尝试上限。每批 8 个新训练族、2 个独立开发族，从 2820000 起按新盐分配，严格小于 #218 起点 3211000。排除原公开预约、诊断、夹具和新 Study 元数据中的编号。仅构造 Study，无正式采集或解封。旧版已有归档请继续使用对应原生产者及原 SIM。
 4. 只评审同一新版的 behavior / candidate 配对。两个对手各一新开局，正反各一对，共 8 局。分列胜负、自然平局、未决、经济、产兵、战损、命令和付款，复盘进攻、防守、合理撤退、再接战、消极不出兵和滥产。两个开发族仅供反馈。新旧版各自出报告，不能用跨版胜率差认定训练增益。
+
+## 907202e 的 CUDA 归档跨 GPU 恢复
+
+**覆盖范围**　公开夹具已覆盖两轮历史及第三轮接续。真实 A100 → L4、私有归档和实际训练未覆盖，目标设备复验由 Dot 完成。原协议只记录 `cuda`，无法从中证明源 GPU 型号。原生产环境的同设备恢复继续使用原命令，默认校验没有放宽。
+
+### 最小公开验收
+
+在仓库根目录复用现有 Python。无需安装 Torch、SIM 或读取真实输入。
+
+```bash
+python3 -B -m unittest discover -s tests -p 'test_pi_ppo_resume.py' -v
+```
+
+[数值夹具](../tests/test_pi_ppo_resume.py)用两个合法选项，原 logits 为零，候选第一项累加 `4, -4, x`，其中 `x = 2⁻⁸ + 2⁻²²`。每次相加后转 FP32。先加 `4 + x` 再减 4，和先抵消 ±4 再加 x，所得概率相差 `2⁻²⁴`。两次 `changed` 都是 1，`max_abs`、`mean_abs` 和按均匀分布计算的 `decision_kl` 字节不同。另一个两轮夹具替代设备前向、优化器和模拟器，给两项 KL 和概率施加受控微差，复现原生 `artifact digest mismatch`。
+
+在 [907202e 的原生流程](../pi_ppo/cycle.py)中，`_fit` 把重算的整个 `policy_change` 放进摘要，`_review` 又保存它和 fit 摘要。即使 KL 已通过 [policy_change](../pi_ppo/update.py) 的容差检查，任一浮点字节差都足以改变 fit、review，继而改变下一轮 sample 的 `prior`。夹具只证明这种失配可以发生。实际失败字段尚未确认。
+
+### Dot 在目标 GPU 上只读复验
+
+1. 仅使用停写后逐文件 SHA 已独立核对的完整副本 `OUT`。保留原始档案与原始清单。取原 A100 可信运行报告的 `body.rounds[-1].review` 作为 `TIP`。也可从已由原清单确认的最后一轮 `dev/review.json.gz` 内取 `sha256`。这是内容封印，和压缩文件的 SHA 不同。缺少可信来源时停止，不从待查内容自行补签。
+2. 沿用上文的 `NEW_SIM`、`PROFILE`、`RESULT` 和原 Torch 版本。下例按原配置填写 batch、workers，`--history` 固定为已完整复盘的历史轮数。保持专用输出目录、锁、硬链接与原生预算检查。
+
+```bash
+args=(--engine "$NEW_SIM" --profile "$PROFILE" --result "$RESULT" --out "$OUT"
+      --device cuda --workers 2 --batch 128 --history 2 --review "$TIP")
+python3 -B -m pi_ppo_resume verify "${args[@]}" --rounds 2
+```
+
+[恢复入口](../pi_ppo_resume/__main__.py)重做原登记、零拍对照和 bind。基线 `9842daf` 的 `pi_ppo` 指纹和原生产提交相同。两版 `pi_ppo_4628` 的差异仅在输出路径保护。读取端同时限定当前桥接指纹和原生产桥接指纹，使用当前路径保护，按原协议精确核对根标记。任何其他配置漂移都会失败。
+
+- [历史核验](../pi_ppo_resume/cycle.py)只读原始样本、轨迹、每个 epoch 及保存回执、最终状态、AdamW、更新步数和曲线。原 fit 的策略统计保留原值，其他字段按检查点和复验决定逐项重建。开发局、回归、生产、hold 和决策照常复算。完整 fit 和 review 都要精确命中，最后一个受信 review 通过 fit、sample、prior 锚定前序，检查点另以 `prior_update` 串联。
+- 每个已拟合轮次对同一批数据在目标 CUDA 设备分别前向初始和候选，保留合法菜单、完整行为概率、critic、有限梯度及 KL 停机检查。只有 `origin_kl`、`decision_kl`、`max_abs`、`mean_abs` 允许有限的 `math.isclose(abs_tol=1e-6, rel_tol=1e-5)` 差异。两份候选 KL 还必须各自吻合原曲线且停机判断相同。`positions`、逐局面严格超过 `1e-6` 后的整数 `changed` 必须精确相等。即便 1 变 2 也会拒绝。
+- 保存标准输出，检查退出码和 `body.compatibility`。独立回执绑定源协议、读取端与复验代码、历史摘要、实际 CUDA 序号、型号、算力、可用时的 UUID 摘要和 Torch/CUDA 版本。逐轮查看 `body.compatibility.body.rounds[].recheck` 的 `saved`、`actual` 和 `delta`（复验减原值）。原报告的 `rounds` 继续展示历史值。退出 3 表示阻断，4 表示原规则 hold，均须保留现场。只读验证不会补档或写回。
+
+### 验收通过后接续
+
+仅供 Dot 获准继续新轮时使用。核实目标设备和回执后，令 `RECEIPT` 为上述输出的 `body.compatibility.sha256`。保持 `TIP` 和 `--history 2` 不变。
+
+```bash
+python3 -B -m pi_ppo_resume run    "${args[@]}" --rounds 3 --receipt "$RECEIPT"
+python3 -B -m pi_ppo_resume verify "${args[@]}" --rounds 3 --receipt "$RECEIPT"
+```
+
+每次都重新核验前两轮和目标设备。首次接续在根目录另存不可变的 `pi-ppo-resume.json.gz`。第三轮样本协议绑定该回执，`prior` 保持第二轮原 review 摘要，优化器和模型从已通过的原检查点接续。新轮走原生严格流程。重复相同上限只核验已完整提交的轮次。已有后继却缺回执、设备或复验结果变化、旧档损坏均会阻断，不自动重建历史。不要将私有输出加入仓库。
