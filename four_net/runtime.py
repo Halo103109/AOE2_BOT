@@ -12,7 +12,7 @@ from training.loop import archive, games, predict, shards, stages, strata
 from training.loop.protocol import digest, require
 from training.loop.splits import partition
 
-from . import collect, curriculum, evidence, opponents, referee
+from . import collect, curriculum, evidence, opponents, referee, standard, standard_evidence
 from .plan import FLAGS
 
 
@@ -91,9 +91,15 @@ class Experiment:
         short = dict(case, game=dict(case['game'], limit_s=p['budget']['probe_seconds']))
         return diagnostic(p, short, self.actors(behavior=self.warm), self.study, p['opponents'][0])
 
-    def execute(self, action, root, budget, candidate):
+    def execute(self, action, root, budget, candidate, *, max_new_games=None):
         p, jobs = self.p, self.p['jobs']
         final = root/'evaluation.json.gz'
+        land = p['domain'] == standard.SCOPE
+        if land:
+            require(action in ('sample', 'fit', 'audit', 'verify') and p['mode'] == 'ppo-research'
+                    and self.heads == (None, None, None) and not self.history and not final.exists()
+                    and not (root/'test').exists(), 'standard research cannot evaluate or promote')
+        cap = {} if max_new_games is None else dict(max_new_games=max_new_games)
         if action == 'verify':
             require(final.exists() == (root/'test').exists(), 'incomplete independent evaluation')
         if action == 'evaluate' or action == 'verify' and final.exists():
@@ -111,7 +117,7 @@ class Experiment:
         settings = p['settings']
         opts = dict(native.options, tasks=['ppo'], stream=1, gamma=settings['gamma'], lam=settings['lam'])
         rows, receipts = collect.collect(root, c.pool, c.jobs, opts, budget, self.heads,
-                                         create=sample and not c.index.exists())
+                                         create=sample and not c.index.exists(), **cap)
         kwargs = dict(reference=p['reference'], engine=p['engine'], split='train', salt=p['salt'], behavior=c.behavior)
         if sample and not c.index.exists():
             shards.build(root, 'ppo', rows, **kwargs)
@@ -120,6 +126,8 @@ class Experiment:
         for record, chunk in zip(archive.records(root, rows), ds.index['chunks'], strict=True):
             require(digest(games.assemble('ppo', [record], **kwargs)) == chunk['key'], 'foreign PPO shard')
         c.outcomes = strata.report(rows)
+        if land:
+            c.outcomes['hold'].extend(standard_evidence.holds(receipts))
         c.refused = sum(r['refused_lines'] for r in receipts)
         summary = dict(**FLAGS, protocol=digest(p), behavior=p['warm'], data=shards.dataset_id(ds),
                        receipts=digest(receipts), counts=curriculum.counts(rows), stats=stats, outcomes=c.outcomes)
@@ -135,10 +143,14 @@ class Experiment:
         greedy = dict(native.options, tasks=[], stream=0)
         audit = action == 'audit' and not c.review.exists()
         rows, receipts = collect.collect(c.review.parent, actors, jobs['dev'], greedy, budget, self.heads,
-                                         create=audit)
+                                         create=audit, **cap)
         review = dict(**FLAGS, protocol=digest(p), fit=digest(fit), candidate=fit['candidate'],
                       results=digest(rows), receipts=digest(receipts), counts=curriculum.counts(rows),
                       **cycle._audit(rows, self.study.limits, result, fit['policy_change']))
+        if land:
+            review['hold'].extend(standard_evidence.holds(receipts))
+            if review['hold']:
+                review['decision'] = 'stop'
         review['status'] = 'held' if review['hold'] else 'audited'
         key = cycle._commit(c.review, review, audit)
         require(not (review['hold'] and final.exists()), 'evaluation despite held review')

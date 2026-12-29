@@ -16,10 +16,36 @@ from training.open_parallel import guard
 from . import collect, opponents, plan, runtime, standard
 
 
+def standard_command(args):
+    action = args.action.removeprefix('standard-')
+    config = plan.read(_safe_path(args.config))
+    paths = plan.read(_safe_path(args.inputs)) if args.inputs else {}
+    require(isinstance(paths, dict) and all(isinstance(v, str) and v for v in paths.values()),
+            'invalid standard paths')
+    paths = {k: _safe_path(Path(v)) for k, v in paths.items()}
+    settings = dict(device=args.device, batch=args.batch, workers=args.workers)
+    if action in ('inspect', 'check', 'bind'):
+        return standard.check(config, paths, inspect=action == 'inspect', **settings)
+    require(sys.platform == 'linux', 'Linux required')
+    cap = args.max_new_games
+    require(cap is None or cap > 0, 'invalid game budget')
+    ex = standard.load(config, paths, **settings)
+    if isinstance(ex, dict):
+        return ex
+    require(digest(ex.p) == args.manifest, 'standard manifest identity mismatch')
+    create = action == 'sample'
+    root = output(args.out, args.inputs, args.config, *paths.values(), create=create)
+    with _locked(root, 'output-busy'):
+        budget = Budget(root, Limits(workers=args.workers))
+        budget.room(start=True)
+        producer._prepare(root, ex.p, create)
+        result = ex.execute(action, root/'round', budget, None, max_new_games=cap)
+        return dict(result, **plan.FLAGS, domain=standard.SCOPE, promotion=False, manifest_sha256=args.manifest)
+
+
 def execute(args):
     if args.action.startswith('standard-'):
-        paths = {k: _safe_path(Path(v)) for k, v in plan.read(args.inputs).items()} if args.inputs else {}
-        return standard.check(plan.read(args.config), paths, inspect=args.action == 'standard-inspect')
+        return standard_command(args)
     p = plan.protocol(plan.read(args.config))
     if args.action == 'plan':
         return dict(status='PLAN_ONLY', manifest=p, plan=digest(p))
@@ -60,10 +86,19 @@ def execute(args):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest='action', required=True)
-    for name in ('standard-check', 'standard-inspect'):
-        cmd = commands.add_parser(name, allow_abbrev=False)
+    for name in ('check', 'inspect', 'bind', 'sample', 'fit', 'audit', 'verify'):
+        cmd = commands.add_parser('standard-'+name, allow_abbrev=False)
         cmd.add_argument('--config', type=Path, default=standard.DEFAULT)
-        cmd.add_argument('--inputs', type=Path)
+        cmd.add_argument('--inputs', type=Path, required=name not in ('check', 'inspect'))
+        cmd.add_argument('--device', choices=('cpu', 'cuda'), default='cpu')
+        cmd.add_argument('--batch', type=int, default=128)
+        cmd.add_argument('--workers', type=int, default=1)
+        if name in ('sample', 'fit', 'audit', 'verify'):
+            cmd.add_argument('--manifest', required=True)
+            cmd.add_argument('--out', type=Path, required=True)
+            cmd.set_defaults(max_new_games=None)
+            if name in ('sample', 'audit'):
+                cmd.add_argument('--max-new-games', type=int, required=True)
     for name in ('plan', 'fixture', 'inspect', 'bind', 'probe', 'sample', 'fit', 'audit', 'evaluate', 'verify'):
         cmd = commands.add_parser(name, allow_abbrev=False)
         if name == 'fixture':
@@ -90,11 +125,15 @@ def main(argv=None):
         result = execute(args)
     except collect.Failed as exc:
         result = dict(**plan.FLAGS, status='BLOCKED', reason='failed-duel', **exc.details)
+    except collect.BudgetReached as exc:
+        result = dict(**plan.FLAGS, status='BLOCKED', reason=exc.why, **exc.details)
     except guard.Paused as exc:
         result = dict(**plan.FLAGS, status='BLOCKED', reason=exc.why)
     except (Exception, KeyboardInterrupt) as exc:
         # Do not print arbitrary parser errors, package text, model inputs or private paths.
         reason = str(exc)[:180] if type(exc) is ValueError else type(exc).__name__
+        if args.action.startswith('standard-') and any(char in reason for char in ('/', '\\', '\n')):
+            reason = 'invalid standard input or output path'
         result = dict(**plan.FLAGS, status='BLOCKED', reason=reason)
         if isinstance(exc, KeyError):
             result['reason'] = 'missing or invalid input field'
