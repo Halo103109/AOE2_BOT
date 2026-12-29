@@ -14,6 +14,7 @@ from training.loop.splits import partition
 
 from . import collect, curriculum, evidence, opponents, referee, standard, standard_evidence
 from .plan import FLAGS
+from .rechecks import GameBudget
 
 
 def observers(p, paths, *, pi_only=False):
@@ -91,7 +92,21 @@ class Experiment:
         short = dict(case, game=dict(case['game'], limit_s=p['budget']['probe_seconds']))
         return diagnostic(p, short, self.actors(behavior=self.warm), self.study, p['opponents'][0])
 
-    def execute(self, action, root, budget, candidate, *, max_new_games=None):
+    def execute(self, action, root, budget, candidate, *, max_new_games=None, max_replay_games=0,
+                replay_report=None, replay_pin=None, accounting=None):
+        if self.p['domain'] != standard.SCOPE:
+            return self._execute(action, root, budget, candidate, None)
+        allowance = GameBudget(max_new_games, max_replay_games, manifest=digest(self.p),
+                               report=replay_report, pin=replay_pin)
+        try:
+            require(action in ('sample', 'audit') or not allowance.limits['new'], 'unexpected new game budget')
+            result = self._execute(action, root, budget, candidate, allowance)
+            return dict(result, **allowance.report())
+        finally:
+            if accounting is not None:
+                accounting.update(allowance.report())
+
+    def _execute(self, action, root, budget, candidate, allowance):
         p, jobs = self.p, self.p['jobs']
         final = root/'evaluation.json.gz'
         land = p['domain'] == standard.SCOPE
@@ -99,7 +114,7 @@ class Experiment:
             require(action in ('sample', 'fit', 'audit', 'verify') and p['mode'] == 'ppo-research'
                     and self.heads == (None, None, None) and not self.history and not final.exists()
                     and not (root/'test').exists(), 'standard research cannot evaluate or promote')
-        cap = {} if max_new_games is None else dict(max_new_games=max_new_games)
+        cap = dict(allowance=allowance) if allowance else {}
         if action == 'verify':
             require(final.exists() == (root/'test').exists(), 'incomplete independent evaluation')
         if action == 'evaluate' or action == 'verify' and final.exists():
@@ -116,6 +131,23 @@ class Experiment:
                     'later stage without sample')
         settings = p['settings']
         opts = dict(native.options, tasks=['ppo'], stream=1, gamma=settings['gamma'], lam=settings['lam'])
+        greedy = dict(native.options, tasks=[], stream=0)
+        if land and action in ('audit', 'verify'):
+            # Inventory both slates before spending on train. The native fit
+            # reader still revalidates the checkpoint before dev can run.
+            train = collect.inventory(root, c.pool, c.jobs, opts, budget, create=False)
+            fit = archive.read(c.fit)
+            if fit['hold']:
+                require(not c.review.parent.exists(), 'development despite held fit')
+                allowance.preflight(train)
+            else:
+                checkpoint = archive.read(c.final, fit['checkpoint'])
+                require(digest(checkpoint['model']) == fit['candidate'], 'development without frozen candidate')
+                actors = self.actors(behavior=self.warm, candidate=checkpoint['model'])
+                dev = collect.inventory(c.review.parent, actors, jobs['dev'], greedy, budget,
+                                        create=action == 'audit' and not c.review.exists())
+                allowance.preflight(train, dev)
+                del checkpoint, actors
         rows, receipts = collect.collect(root, c.pool, c.jobs, opts, budget, self.heads,
                                          create=sample and not c.index.exists(), **cap)
         kwargs = dict(reference=p['reference'], engine=p['engine'], split='train', salt=p['salt'], behavior=c.behavior)
@@ -140,7 +172,6 @@ class Experiment:
             return fit
         model = result['model']
         actors = self.actors(behavior=self.warm, candidate=model)
-        greedy = dict(native.options, tasks=[], stream=0)
         audit = action == 'audit' and not c.review.exists()
         rows, receipts = collect.collect(c.review.parent, actors, jobs['dev'], greedy, budget, self.heads,
                                          create=audit, **cap)
