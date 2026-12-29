@@ -2,7 +2,7 @@
 
 [常规训练与停止条件](rl-regular-training.md) · [逐域接管](campaign-control.md) · [单局接口](../opening_policy/ordinary.py) · [首批模板](../opening_policy/small_batch.py) · [固定回归](../tests/whole_ordinary_host.py)
 
-要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。特性分支现在能在开局前生成配置，在第 0 拍按实际宿主登记一局，逐拍使用原仲裁入口，在局后输出一份训练样本或一条评估结果。只有预设观测、预设事件和真实开局书的只读检查。当前没有运行模拟对局，没有更新模型，也没有接入旧生产 PPO 的调度器。
+要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。特性分支现在能在开局前生成配置，在第 0 拍按实际宿主登记一局，逐拍使用原仲裁入口，在局后输出一份训练样本或一条评估结果。只有预设观测、预设事件和真实开局书的只读检查。尚未运行正式对局。[独立更新器](campaign-optimizer.md)已在人工封存样例上执行参数更新，未接入旧生产 PPO 调度器。
 
 ## 先冻结一个有上限的小批次
 
@@ -40,7 +40,7 @@ batch = first_batch(
 1. 用 `batch.train[index]` 的 `config`、`seed`、`slot.fixture.reverse` 创建已获准的普通宿主。用 `slot.fixture.stream` 给原行为模型创建独立席位控制器。使用相同模式、独占域、时长、采样温度、地图观察和临时任务开关。模式来自 `{1: {k: "policy" for k in (*DIRECT, "lifecycle")}}`。运行时从真实宿主读取规则、开局书、双方计划名、镜像、席位和有效权限。只允许一名策略席参与双人局。下方换边补丁尚未接入候选宿主，未接通前不能发完整批次。
 2. 训练用 `batch.bind_training` 将已冻结的槽位与实际局号连接。局号由原宿主产生，绑定前不能发第一拍。将返回的 `registration.key` 记入独立账本。每拍调用一次 `Trial.step()`，它只通过 `Campaign.step` 调用原仲裁入口。跳拍、换席、换控制器、设置改变或提交结果未知时停止。外部不可并行调用 `game.step`。
 3. 终局封闭后只调用一次 `close()`。对训练返回带自然胜负、自然平局或未决标记的 `Episode`，随后按[原模型复算并封存](campaign-archive.md)。评估只返回 `Played`，不交给训练器。没有技术错误时，两条路径都记录原始显示结果、赢家、截止拍和终局原因。
-4. 只有新模型身份已核对并同时满足[小批次更新条件](rl-regular-training.md)时，才可调用 `batch.evaluation(candidate.version, expected=saved_plan_digest)`。保存得到的 `Manifest.digest`，分别用两个版本驱动四个开发槽位。将 `Trial(driver, manifest, build=batch.build, expected=saved_manifest_digest)` 的 `close().result` 交给[配对统计](campaign-comparison.md)。少一局或有技术故障都不能晋级。失败仍计入启动总预算。
+4. 正式训练须经[资源资格、版本和最终检查点复核](campaign-optimizer.md)，使用 `snapshots.development` 在满足[小批次更新条件](rl-regular-training.md)后调用 `batch.evaluation(candidate.version, expected=saved_plan_digest)`。保存得到的 `Manifest.digest`，分别用两个版本驱动四个开发槽位。将 `Trial(driver, manifest, build=batch.build, expected=saved_manifest_digest)` 的 `close().result` 交给[配对统计](campaign-comparison.md)。少一局或有技术故障都不能晋级。失败仍计入启动总预算。
 
 ```python
 from opening_policy.ordinary import Trial
