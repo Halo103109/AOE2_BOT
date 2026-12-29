@@ -14,6 +14,27 @@ LOCAL = ("reserve", "release")
 SPEND = ("train", "build", "research", "renew")
 FREE = ("gather", "finish", "idle", "guard", "attack", "board", "unload", "drop")
 
+RULE_DOMAINS = dict(train="production", research="upgrade", gather="economy",
+                    build="construction", finish="construction", renew="construction",
+                    move="scouting", assault="tactics", guard="tactics", attack="tactics",
+                    board="tactics")
+DIRECT = tuple(sorted(set(RULE_DOMAINS.values())))
+
+
+def rule_domain(verb, *, worker):
+    if verb == "idle":
+        return "economy" if worker else "tactics"
+    if verb in ("unload", "drop"):
+        return "execution"
+    return RULE_DOMAINS.get(verb)
+
+
+def authority(exclusive):
+    """A fixed subset of policy domains. An empty tuple preserves mixed control."""
+    check(type(exclusive) is tuple and all(type(k) is str and k in DIRECT for k in exclusive)
+          and len(set(exclusive)) == len(exclusive), "invalid exclusive domains")
+    return tuple(sorted(exclusive))
+
 
 def budget_menu(base, modes, previous, *, duration):
     """Offer one bounded project. Never silently renew an expired reservation."""
@@ -46,6 +67,8 @@ class Limit:
     protected: frozenset[int]
     research: frozenset[str]
     saving: Saving | None
+    exclusive: tuple[str, ...] = ()
+    delegated: frozenset[tuple[int, str]] = frozenset()
 
     @classmethod
     def from_step(cls, menu, step, leases):
@@ -53,12 +76,13 @@ class Limit:
         protected = {a.actor for _, a in members if a.verb not in ("release", "yield_to_base")}
         released = {a.actor for _, a in members if a.verb == "yield_to_base"}
         protected.update(set(leases) - released)
+        delegated = frozenset((actor, leases[actor].domain) for actor in released)
         research = {a.item for a in step.prefix if a.verb == "research"}
         if step.saving:
             protected.add(step.saving.target.actor)
             research.add(step.saving.target.item)
         return cls(menu.seat, menu.tick, step.available, frozenset(protected),
-                   frozenset(research), step.saving)
+                   frozenset(research), step.saving, authority(menu.state.exclusive), delegated)
 
     def for_rules(self, view):
         check((view.owner, view.tick) == (self.seat, self.tick), "foreign budget")
@@ -83,6 +107,10 @@ class Limit:
             check(actor in units, "foreign rule actor")
             if actor in self.protected and verb != "unload":
                 blocked.append((actor, "reserved-actor"))
+                continue
+            domain = rule_domain(verb, worker=types[units[actor].kind].gathers)
+            if domain in self.exclusive and (actor, domain) not in self.delegated:
+                blocked.append((actor, "policy-" + domain))
                 continue
             if verb == "attack" and order.target not in enemies:
                 blocked.append((actor, "unseen-target"))

@@ -17,6 +17,7 @@
 
 ```python
 from opening_policy.network import ActorCritic
+from opening_policy.treasury import DIRECT
 from opening_policy.bridge import Campaign
 from opening_policy.batch import inspect_batch
 from opening_policy.credit import CLOCK
@@ -25,14 +26,15 @@ frozen = ActorCritic.initial(seed=policy_seed, width=32)
 controller = frozen.controller(
     rules, match=game.beat.match_id, generation=game.beat.generation,
     seat=seat, seed=game_seed, ttl=lease_ticks, save_ticks=reserve_ticks,
+    exclusive=DIRECT,
 )
 driver = Campaign(game, {seat: controller})
 # 经可信宿主按拍结算，完整登记结束原因和事件后，才可核对整批。
 summary = inspect_batch(frozen, frozen, episodes, roster=training_matches,
-                        held_out=held_out_families, schedule=CLOCK)
+                        held_out=held_out_families, schedule=CLOCK, exclusive=DIRECT)
 ```
 
-示例中的 `game`、局表、轨迹和结束标签由外层提供。训练局表将对局 ID 映射到开局族。训练和独立开发必须预先分开。`CLOCK` 用 900 游戏秒半衰期进行研究，也可对同一批比较固定 λ 和整局回报。返回值是核对结果，不能覆盖模型或写出新检查点。生产训练若要使用，仍需版本登记、完整的可复核轨迹、优化器状态、断点和独立对照。
+示例中的 `game`、局表、轨迹和结束标签由外层提供。`DIRECT` 展示六域接管范围，不支持的建农田和续种不会由规则自动补齐。对照双方与批次核对须冻结相同的[逐域权限](campaign-control.md)。训练局表将对局 ID 映射到开局族。训练和独立开发必须预先分开。`CLOCK` 用 900 游戏秒半衰期进行研究，也可对同一批比较固定 λ 和整局回报。返回值是核对结果，不能覆盖模型或写出新检查点。生产训练若要使用，仍需版本登记、完整的可复核轨迹、优化器状态、断点和独立对照。
 
 ## 已经验证的范围
 

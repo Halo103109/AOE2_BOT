@@ -15,7 +15,32 @@ from .credit import Wake
 from .field import Task, Terrain, change, field_menu, verify_change
 from .menu import Opening, Saving, assignments, check
 from .seat import Result, SeatPolicy
-from .treasury import LOCAL, Limit, budget_menu
+from .treasury import LOCAL, Limit, authority, budget_menu, rule_domain
+
+
+@dataclass(frozen=True)
+class Execution:
+    actor: int
+    verb: str
+    domain: str
+    source: str
+    accepted: bool
+    delegated: bool
+
+
+def _execution(reply, budget, workers):
+    cmd = reply.command
+    actor, verb = cmd.order.actor, cmd.order.verb
+    delegated = False
+    if cmd.source == "rule":
+        domain = rule_domain(verb, worker=actor in workers)
+        delegated = (actor, domain) in budget.delegated
+        check(domain and (domain not in budget.exclusive or delegated),
+              "unapproved decision in exclusive domain")
+    else:
+        check(cmd.source in ("policy", "fallback") and cmd.grant is not None, "unknown authority")
+        domain = cmd.grant.domain
+    return Execution(actor, verb, domain, cmd.source, reply.accepted, delegated)
 
 
 @dataclass(frozen=True)
@@ -24,6 +49,7 @@ class Decision(Result):
     release_reason: str
     rule_blocks: tuple[tuple[int, str], ...]
     ticks: int
+    executions: tuple[Execution, ...] = ()
 
     def by_intent(self):
         """One choice can have several distinct accepted/rejected receipts."""
@@ -48,14 +74,16 @@ class _Pending:
     reason: str
     blocks: tuple | None = None
     approved: tuple = ()
+    workers: frozenset = frozenset()
 
 
 class CampaignPolicy(SeatPolicy):
     """One active seat. The host must invoke rules_for_beat before arbitration."""
-    def __init__(self, rules, *, save_ticks, **options):
+    def __init__(self, rules, *, save_ticks, exclusive=(), **options):
         super().__init__(rules, **options)
         check(type(save_ticks) is int and save_ticks > 0, "invalid savings duration")
         self.save_ticks = save_ticks
+        self._exclusive = authority(exclusive)
         self.saving = None
         self._tasks = {}
         self._history = ()
@@ -63,10 +91,12 @@ class CampaignPolicy(SeatPolicy):
     def _prepare(self, frame, terrain):
         self._check_frame(frame)
         check(type(terrain) is Terrain, "untrusted terrain format")
+        check(all(frame.modes.get(k) == "policy" for k in self._exclusive),
+              "exclusive domain unavailable")
         base = Opening.from_frame(frame, self.rules, buildable=terrain.buildable)
         base, tasks, recovery = field_menu(base, frame, self.rules, terrain, self._tasks, ttl=self.ttl)
         menu, reason = budget_menu(base, frame.modes, self.saving, duration=self.save_ticks)
-        menu = replace(menu, state=replace(menu.state, history=self._history))
+        menu = replace(menu, state=replace(menu.state, history=self._history, exclusive=self._exclusive))
         return menu, tasks, recovery, reason
 
     def preview(self, frame, *, terrain=Terrain()):
@@ -106,6 +136,8 @@ class CampaignPolicy(SeatPolicy):
         check(pending is not None and pending.blocks is None, "no open rule pass")
         budget = pending.budget
         reduced = budget.for_rules(view)
+        types = self.rules.profile(view.civ, view.techs)[0]
+        pending.workers = frozenset(u.id for u in view.own if types[u.kind].gathers)
         pending.approved, pending.blocks = budget.screen(view, self.rules, proposer(reduced))
         return pending.approved
 
@@ -114,6 +146,7 @@ class CampaignPolicy(SeatPolicy):
         check(p is not None and p.blocks is not None, "missing guarded rule pass")
         check(all(r.command.order in p.approved for r in record.replies
                   if r.command.source == "rule"), "rule bypassed the budget")
+        executions = tuple(_execution(r, p.budget, p.workers) for r in record.replies)
         transitions = {}
         for _, a in assignments(p.trace.actions):
             if a.verb in LOCAL:
@@ -146,4 +179,4 @@ class CampaignPolicy(SeatPolicy):
         self.saving = p.budget.saving
         self._next_tick = record.beat.tick + record.ticks
         self._pending = None
-        return Decision(p.trace, outcomes, p.wake, self.saving, p.reason, p.blocks, record.ticks)
+        return Decision(p.trace, outcomes, p.wake, self.saving, p.reason, p.blocks, record.ticks, executions)

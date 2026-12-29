@@ -143,3 +143,25 @@ class BudgetTests(unittest.TestCase):
         limit = Limit.from_step(menu, menu.step(), {})
         proposals = (Order(5, "attack", -2), Order(6, "assault", point=(27., 35.)))
         self.assertEqual(limit.screen(frame.view, self.rules, proposals)[0], ())
+
+    def test_explicit_scope_authority_and_execution_exceptions(self):
+        from opening_policy.treasury import DIRECT, authority
+        for setting in (("unknown",), ("production", "production"), ["production"], ("rule",)):
+            with self.assertRaises(ValueError):
+                authority(setting)
+        own = (*fixture().view.own, unit(7, "scout"))
+        frame = fixture(own=own)
+        initial = self.field(own=own)
+        menu = replace(initial, state=replace(initial.state, exclusive=DIRECT))
+        limit = Limit.from_step(menu, menu.step(), {})
+        for actor, verb, domain in (
+            (1, "train", "production"), (1, "research", "upgrade"),
+            (5, "gather", "economy"), (5, "idle", "economy"),
+            (5, "build", "construction"), (5, "renew", "construction"), (5, "finish", "construction"),
+            (7, "guard", "tactics"), (7, "attack", "tactics"), (7, "idle", "tactics"),
+            (7, "board", "tactics"), (7, "assault", "tactics"), (7, "move", "scouting"),
+        ):
+            self.assertEqual(limit.screen(frame.view, self.rules, (Order(actor, verb),)),
+                             ((), ((actor, "policy-"+domain),)))
+        micro = (Order(5, "drop"), Order(1, "unload"))
+        self.assertEqual(limit.screen(frame.view, self.rules, micro), (micro, ()))

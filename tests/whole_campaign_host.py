@@ -103,7 +103,7 @@ def chooser(script):
     return score
 
 
-def campaign(views, plans, *, fallback=None, ttl=20, save_ticks=10):
+def campaign(views, plans, *, fallback=None, ttl=20, save_ticks=10, exclusive=()):
     # Bind only the reviewed host methods. Never invoke WholeGame.__init__.
     g = object.__new__(WholeGame)
     g._session = ReceiptTape(views)
@@ -114,7 +114,8 @@ def campaign(views, plans, *, fallback=None, ttl=20, save_ticks=10):
     g._reset(1)
     players = {k: CampaignPolicy(rules, match="fixture", seat=k, generation=1, seed=24,
                                 version="offline-stub", ttl=ttl, save_ticks=save_ticks,
-                                score=chooser(plan), critic=lambda step: 0., greedy=True)
+                                score=chooser(plan), critic=lambda step: 0., greedy=True,
+                                exclusive=exclusive)
                for k, plan in plans.items()}
     return Campaign(g, players)
 
@@ -468,3 +469,77 @@ class JointTests(TestCase):
         grouped = {frozenset(a.actors) for a in results[1].trace.opening.catalog
                    if a.members and a.verb == "yield_to_base"}
         self.assertEqual(grouped, {frozenset((7, 8)), frozenset((9, 10))})
+
+    def test_actual_governor_stop_cannot_make_unselected_decisions_in_direct_mode(self):
+        from sim.match import openings
+        from sim.settlement import Governor
+        from opening_policy.treasury import DIRECT
+        state = dict(stock=(100, 0, 0, 0))
+        for scope, expected in (((), [(5, "gather"), (6, "gather"), (1, "train")]),
+                                (("production",), [(5, "gather"), (6, "gather")]), (DIRECT, [])):
+            d = campaign({1: observations(state, state)}, {1: {}}, exclusive=scope)
+            d.game._governors[1] = Governor(["."*60]*60, d.players[1].rules, openings(),
+                                             "balanced", (10., 10.), [(29., 30.)], 200)
+            records, results = run(d)
+            result = results[1]
+            self.assertFalse(result.trace.actions)
+            self.assertEqual(result.trace.opening.state.exclusive, scope)
+            self.assertEqual(verbs(records[1]), [("rule", a, v) for a, v in expected])
+            self.assertEqual([(e.actor, e.verb) for e in result.executions], expected)
+            self.assertTrue(all(e.accepted and not e.delegated for e in result.executions))
+            self.assertEqual(len(result.rule_blocks), 3-len(expected))
+
+    def test_full_control_allows_the_selected_orders_and_no_extras(self):
+        from opening_policy.treasury import DIRECT
+        frames = observations({}, {})
+        fallback = (Order(1, "train", item="villager"), Order(2, "train", item="villager"),
+                    Order(5, "gather", -1), Order(6, "gather", -1))
+        plan = {0: [(2, "train", "villager"), (5, "gather", "")]}
+        d = campaign({1: frames}, {1: plan}, fallback={1: {0: fallback}}, exclusive=DIRECT)
+        records, results = run(d)
+        self.assertEqual(verbs(records[1]), [("policy", 2, "train"), ("policy", 5, "gather")])
+        self.assertEqual([(e.domain, e.source) for e in results[1].executions],
+                         [("production", "policy"), ("economy", "policy")])
+        self.assertEqual(len(results[1].rule_blocks), 4)
+
+    def test_release_is_per_actor_per_domain_and_single_beat(self):
+        from opening_policy.treasury import DIRECT
+        for first in (Order(1, "research", item="feudal"), Order(1, "train", item="villager")):
+            other = Order(2, "train", item="villager")
+            plan = {0: [(1, "wait", "")], 2: [(1, "yield_to_base", "")]}
+            proposals = {2: (first, other), 4: (Order(1, "train", item="villager"),)}
+            d = campaign({1: observations({}, {}, {}, {})}, {1: plan},
+                         fallback={1: proposals}, exclusive=DIRECT)
+            run(d)
+            records, results = run(d)
+            expected = [("rule", 1, "train")] if first.verb == "train" else []
+            self.assertEqual(verbs(records[1]), expected)
+            self.assertTrue(all(e.delegated for e in results[1].executions))
+            self.assertIn((2, "policy-production"), results[1].rule_blocks)
+            records, results = run(d)
+            self.assertFalse(records[1].replies)
+            self.assertEqual(results[1].rule_blocks, ((1, "policy-production"),))
+
+    def test_not_claiming_a_host_domain_cannot_silently_enable_exclusive(self):
+        d = campaign({1: observations({}, {})}, {1: {}}, exclusive=("production",))
+        d.game._states[1].modes["production"] = "rule"
+        with self.assertRaisesRegex(ValueError, "domain unavailable"):
+            run(d)
+        self.assertFalse(d.game._session.calls)
+
+    def test_batch_does_not_mix_direct_and_implicit_rule_assistance(self):
+        from opening_policy.batch import Episode, inspect_batch
+        from opening_policy.credit import CLOCK
+        from opening_policy.treasury import DIRECT
+        from tests.test_campaign_squads import formation_actor, troops
+        frames = observations({"own": troops()}, {"own": troops()})
+        d = campaign({1: frames}, {1: {}})
+        a = formation_actor()
+        d.players[1] = a.controller(d.players[1].rules, match="fixture", generation=1,
+                                    seat=1, seed=24, ttl=12, save_ticks=20, exclusive=DIRECT)
+        _, result = run(d)
+        ep = Episode("A", "train", "draw", 2, (result[1],))
+        args = dict(roster={"fixture": "A"}, held_out={"B"}, schedule=CLOCK)
+        with self.assertRaisesRegex(ValueError, "contract"):
+            inspect_batch(a, a, [ep], **args)
+        self.assertEqual(inspect_batch(a, a, [ep], exclusive=DIRECT, **args).wakes, 1)

@@ -89,6 +89,7 @@ class State:
     contacts: tuple = ()
     tasks: tuple = ()
     history: tuple = ()
+    exclusive: tuple[str, ...] = ()  # fixed execution contract, never a model action
 
 
 @dataclass(frozen=True)

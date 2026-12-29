@@ -14,6 +14,7 @@ import numpy as np
 from .credit import Wake, review
 from .menu import assignments, check
 from .objective import objective, verify_behavior
+from .treasury import authority
 
 
 @dataclass(frozen=True)
@@ -41,7 +42,7 @@ STATUS = dict(reserve="reserved", release="released", wait="held", resume="resum
               yield_to_base="released")
 
 
-def _check_episode(ep, reference, schedule):
+def _check_episode(ep, reference, schedule, exclusive):
     check(type(ep.decisions) is tuple and ep.decisions, "missing episode")
     tick = 0
     history = ()
@@ -49,6 +50,7 @@ def _check_episode(ep, reference, schedule):
     for d in ep.decisions:
         trace, w = d.trace, d.wake
         menu = trace.opening
+        check(menu.state.exclusive == exclusive, "changed execution contract")
         check(w is not None and not trace.greedy and type(d.ticks) is int and d.ticks > 0,
               "non-sampled or invalid interval")
         check(w == Wake.from_trace(trace, policy=reference.version, critic=w.critic)
@@ -77,8 +79,9 @@ def _check_episode(ep, reference, schedule):
     check(tick == ep.stop_tick, "incomplete clock")
     return review(wakes, target=ep.target, stop_tick=tick, schedule=schedule)
 
-def inspect_batch(actor, reference, episodes, *, roster, held_out, schedule, **settings):
+def inspect_batch(actor, reference, episodes, *, roster, held_out, schedule, exclusive=(), **settings):
     """One sampled seat per registered match, equal families then matches then wakes."""
+    exclusive = authority(exclusive)
     episodes = tuple(episodes)
     check(roster and all(type(k) is str and k and type(v) is str and v for k, v in roster.items()),
           "missing roster")
@@ -86,7 +89,7 @@ def inspect_batch(actor, reference, episodes, *, roster, held_out, schedule, **s
     seen, included = set(), []
     for ep in episodes:
         check(ep.split == "train", "evaluation partition")
-        report = _check_episode(ep, reference, schedule)
+        report = _check_episode(ep, reference, schedule, exclusive)
         match = report.stream[0]
         check(roster.get(match) == ep.family and match not in seen, "wrong or repeated match")
         seen.add(match)
