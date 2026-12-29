@@ -13,7 +13,7 @@ from .audit import Outcome, audit
 from .choice import Trace
 from .credit import Wake
 from .field import Task, Terrain, change, field_menu, verify_change
-from .menu import Opening, Saving, check
+from .menu import Opening, Saving, assignments, check
 from .seat import Result, SeatPolicy
 from .treasury import LOCAL, Limit, budget_menu
 
@@ -24,6 +24,16 @@ class Decision(Result):
     release_reason: str
     rule_blocks: tuple[tuple[int, str], ...]
     ticks: int
+
+    def by_intent(self):
+        """One choice can have several distinct accepted/rejected receipts."""
+        parts = assignments(self.trace.actions)
+        check(tuple(x.action for x in self.outcomes) == tuple(a for _, a in parts),
+              "missing or reordered member")
+        rows = [[] for _ in self.trace.actions]
+        for (index, _), result in zip(parts, self.outcomes, strict=True):
+            rows[index].append(result)
+        return tuple(tuple(group) for group in rows)
 
 
 @dataclass
@@ -70,7 +80,7 @@ class CampaignPolicy(SeatPolicy):
         step = menu.step(trace.actions)
         budget = Limit.from_step(menu, step, frame.grants)
         requests, changes = [], {}
-        for i, a in enumerate(step.prefix):
+        for i, a in assignments(step.prefix):
             goal = f"opening/{menu.tick}/{i}/{a.verb}"
             if a.verb in LOCAL:
                 if a.verb == "release":
@@ -105,7 +115,7 @@ class CampaignPolicy(SeatPolicy):
         check(all(r.command.order in p.approved for r in record.replies
                   if r.command.source == "rule"), "rule bypassed the budget")
         transitions = {}
-        for a in p.trace.actions:
+        for _, a in assignments(p.trace.actions):
             if a.verb in LOCAL:
                 status = "reserved" if a.verb == "reserve" else "released"
                 transitions[a] = Outcome(a, status, "no-command")

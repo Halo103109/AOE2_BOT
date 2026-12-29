@@ -353,3 +353,4 @@
 {"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "已在固定观测接入侦察、攻守、任务暂停、续期、恢复与交还。仍需实际行为、完整编组战略和跨版本权限复核。", "evidence": "docs/campaign-control.md"}
 {"date": "2026-12-29", "id": "WHOLE-04", "state": "doing", "note": "独立策略头已在七拍固定样本接入多域采样、短期历史和联合概率复算，完成批次与梯度测试。没有更新权重，仍需完整轨迹、持续记忆与独立对局。", "evidence": "docs/campaign-network.md"}
 {"date": "2026-12-29", "id": "LINK-03", "state": "doing", "note": "已在固定输入完成异步建议、双靶场候选和开关对照。慢回复无积压，策略命令与概率记录不变。真实模型、原生回传与改令仍未启用。", "evidence": "docs/live-probe-results.md"}
+{"date": "2026-12-29", "id": "WHOLE-03", "state": "doing", "note": "已接入同目标编组选择和逐人回执，固定样例覆盖四人中一人被拒、余下成员暂停恢复，以及两队相遇不串队。尚未验证跨区战略、真实寻路或胜率。", "evidence": "docs/campaign-control.md"}

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from .menu import Intent, Saving, check
+from .menu import Intent, Saving, assignments, check
 
 LOCAL = ("reserve", "release")
 SPEND = ("train", "build", "research", "renew")
@@ -49,8 +49,9 @@ class Limit:
 
     @classmethod
     def from_step(cls, menu, step, leases):
-        protected = {a.actor for a in step.prefix if a.verb not in ("release", "yield_to_base")}
-        released = {a.actor for a in step.prefix if a.verb == "yield_to_base"}
+        members = assignments(step.prefix)
+        protected = {a.actor for _, a in members if a.verb not in ("release", "yield_to_base")}
+        released = {a.actor for _, a in members if a.verb == "yield_to_base"}
         protected.update(set(leases) - released)
         research = {a.item for a in step.prefix if a.verb == "research"}
         if step.saving:

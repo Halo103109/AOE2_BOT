@@ -42,7 +42,8 @@ class NetworkTests(TestCase):
             self.actor.weights["encoder"].setflags(write=True)
         with self.assertRaises(ValueError):
             ActorCritic.restore(raw, expected=self.alternative.version)
-        for field, value in (("schema", "production"), ("view", "other"), ("width", True)):
+        for field, value in (("schema", "production"), ("view", "campaign-view-1"),
+                             ("view", "other"), ("width", True)):
             body = json.loads(raw)
             body[field] = value
             bad = json.dumps(body).encode()

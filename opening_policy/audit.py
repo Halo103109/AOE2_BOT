@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from tools.task_model import ReceiptStatus, UnitOrderSpec
 from training.loop.trace import Payments
 
-from .menu import Intent, check
+from .menu import Intent, assignments, check
 
 
 @dataclass(frozen=True)
@@ -93,19 +93,19 @@ def audit(trace, record, *, window=None, transitions=None):
     check(record.awake and record.ticks > 0 and
           (record.beat.match_id, record.beat.generation, record.beat.tick, record.seat) ==
           (opening.match, opening.generation, opening.tick, opening.seat), "foreign record")
-    actions = opening.step(trace.actions).prefix
+    actions = assignments(opening.step(trace.actions).prefix)
     replies = {}
     for reply in record.replies:
         cmd = reply.command
         check(cmd.beat == record.beat and cmd.seat == record.seat, "foreign command")
         check(cmd.order.actor not in replies, "duplicate reply")
         replies[cmd.order.actor] = reply
-    allowed = {a.actor for a in actions if a.verb not in ("wait", "reserve", "release")}
+    allowed = {a.actor for _, a in actions if a.verb not in ("wait", "reserve", "release")}
     check(all(actor in allowed or r.command.source != "policy"
               for actor, r in replies.items()), "unselected policy command")
     payments = _payments(record, window)
     out = []
-    for i, a in enumerate(actions):
+    for i, a in actions:
         if a.domain == "lifecycle" or a.verb in ("reserve", "release"):
             check(transitions is not None and a in transitions
                   and transitions[a].action == a, "missing transition evidence")

@@ -79,9 +79,9 @@ def _walk(opening, score, seed, greedy, temperature, old=None):
         step = opening.step(actions)
         remaining = step.legal
         parameters = []
-        for field in ("domain", "verb", "actor", "item", "target", "point"):
+        for field in ("domain", "verb", "actor", "item", "target", "point", "members"):
             options = tuple(dict.fromkeys(getattr(a, field) for a in remaining))
-            if field != "domain" and options in (("",), (0,), (None,)):
+            if field != "domain" and options in (("",), (0,), (None,), ((),)):
                 continue
             query = Query(step, field, tuple(parameters), options)
             probs = _log_probs(score, query, temperature)

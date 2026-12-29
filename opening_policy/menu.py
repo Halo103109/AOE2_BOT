@@ -5,7 +5,7 @@ full map, raw feedback, rule proposal, or out-of-sight last-command target.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import ceil, dist, floor
 
 from sim import Grid
@@ -13,6 +13,7 @@ from sim.rules import prerequisites, producers
 
 ZERO = (0, 0, 0, 0)
 MAX_PLANS = 3
+MAX_ACTORS = 8  # bounded policy-side fan-out, independent of host limits
 
 
 def check(condition, reason):
@@ -33,9 +34,38 @@ class Intent:
     tiles: tuple[tuple[int, int], ...] = ()
     resource: str = ""
 
+    # Additional participants only. Single commands retain their old keys.
+    members: tuple[int, ...] = ()
+
+    def __post_init__(self):
+        check(type(self.members) is tuple, "mutable membership")
+        if self.members:
+            valid = (("scouting", "move"), ("tactics", "guard"), ("tactics", "assault"))
+            follow = ("interrupt_pause", "resume", "continue_current", "yield_to_base", "renew")
+            check(((self.domain, self.verb) in valid or
+                   (self.domain == "lifecycle" and self.verb in follow))
+                  and self.cost == ZERO and not self.pop and not self.tiles and not self.item
+                  and not self.target and all(type(i) is int and i > 0 for i in self.actors)
+                  and len(self.actors) == len(set(self.actors)) <= MAX_ACTORS, "invalid squad")
+
+    @property
+    def actors(self):
+        return (self.actor, *self.members)
+
+    def singles(self):
+        if not self.members:
+            return (self,)
+        return tuple(replace(self, actor=i, members=()) for i in self.actors)
+
     @property
     def key(self):
-        return self.domain, self.actor, self.verb, self.item, self.target, self.point
+        key = self.domain, self.actor, self.verb, self.item, self.target, self.point
+        return (*key, self.members) if self.members else key
+
+
+def assignments(actions):
+    """Retain the chosen intent index for each independently authorised member."""
+    return tuple((i, a) for i, pick in enumerate(actions) for a in pick.singles())
 
 
 STOP = Intent("decision", 0, "stop")
@@ -242,8 +272,10 @@ class Opening:
                 return ""
             if len(chosen) == MAX_PLANS:
                 return "limit"
-            if a.actor in actors:
+            if actors.intersection(a.actors):
                 return "actor"
+            if a.verb != "release" and len(actors) + len(a.actors) > MAX_ACTORS:
+                return "actor-limit"
             if a.verb == "release":
                 return "" if saving and (a.actor, a.item) == (saving.target.actor, saving.target.item) else "inactive"
             if a.verb == "reserve":
@@ -275,7 +307,9 @@ class Opening:
             if a.verb == "release":
                 saving = None
                 continue
-            actors.add(a.actor)
+            if a.members:
+                check(all(by_key.get(x.key) == x for x in a.singles()), "missing squad member")
+            actors.update(a.actors)
             if a.verb == "reserve":
                 target = by_key[("upgrade", a.actor, "research", a.item, 0, None)]
                 saving = Saving(target, self.tick + self.save_ticks)

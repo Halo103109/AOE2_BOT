@@ -10,10 +10,10 @@ from math import dist
 
 import numpy as np
 
-from .menu import check
+from .menu import MAX_ACTORS, check
 
 DOMAINS = "decision production upgrade construction economy scouting tactics lifecycle".split()
-FIELDS = "domain verb actor item target point".split()
+FIELDS = "domain verb actor item target point members".split()
 VERBS = ("stop train research build finish gather wait reserve release move guard assault "
          "continue_current interrupt_pause resume yield_to_base renew").split()
 PURPOSES = "food wood gold stone explore withdraw".split()
@@ -26,7 +26,7 @@ ITEMS = ("archer barracks bloodlines bodkin_arrow bow_saw cannon_galleon castle 
          "trade_ship transport university villager wall war_galley weapons_drill wheelbarrow wonder "
          "workshop").split()
 TYPES = "town_center villager barracks range stable scout militia knight spearman archer skirmisher".split()
-VERSION = "campaign-view-1"
+VERSION = "campaign-view-2"
 
 
 def _hot(value, keys):
@@ -94,6 +94,11 @@ def options(query):
         actor_pos = unit[2] if unit else (0., 0.)
         dest = a.point or targets.get(a.target, actor_pos)
         foe = contact.get(dest) if a.point else None
+        # Absolute handles are lookup keys only. Include unit counts, composition
+        # and geometry so a leader alone is distinguishable from its formation.
+        squad = [own[i] for i in a.actors] if unit else []
+        n = len(squad)
+        center = tuple(sum(u[2][i] for u in squad) / max(1, n) for i in range(2))
         vec = [
             *_hot(a.domain, DOMAINS), *_hot(a.verb, VERBS), *_hot(a.item, ITEMS),
             *_hot(a.resource, PURPOSES), *_hot(unit[1] if unit else "", TYPES),
@@ -105,6 +110,10 @@ def options(query):
             (task[5] - s.tick) / (60 * s.hz) if task else 0.,
             float(bool(task) and task[7]), float(bool(task) and task[8]),
             float(bool(step.saving) and a == step.saving.target),
+            n / MAX_ACTORS, sum(hp.get(u[0], 0) for u in squad) / 500,
+            len({u[1] for u in squad}) / MAX_ACTORS,
+            center[0] / 100, center[1] / 100,
+            max((dist(center, u[2]) for u in squad), default=0.) / 20,
         ]
         groups[getattr(a, query.field)].append(vec)
     rows = []
@@ -117,4 +126,4 @@ def options(query):
 
 CONTEXT = 26 + 2 * len(TYPES) + len(VERBS) + len(DOMAINS) + len(ITEMS) + 1 + 4 * (9 + len(VERBS))
 OPTION = (1 + len(FIELDS) + 1 + 1 + sum(len(keys)+1 for keys in
-          (DOMAINS, VERBS, ITEMS, PURPOSES, TYPES, VERBS)) + 20)
+          (DOMAINS, VERBS, ITEMS, PURPOSES, TYPES, VERBS)) + 26)

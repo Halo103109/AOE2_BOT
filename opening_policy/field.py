@@ -6,7 +6,7 @@ from math import dist, isfinite
 
 from tools.task_model import PlanCandidate, UnitOrderSpec
 
-from .menu import Intent, check
+from .menu import MAX_ACTORS, Intent, check
 
 
 @dataclass(frozen=True)
@@ -99,6 +99,38 @@ def _recovery(task, worker, own, view, contacts, types, terrain):
         return task, None
     return task, a if _route_open(worker.pos, point, contacts, types, view) else None
 
+
+def _squads(singles, own, known):
+    """Offer local alternatives using only independently legal member choices.
+
+    Issuing a new plan groups adjacent units in 8-tile cells. Later operations
+    follow the original common goal, even if the members have moved apart.
+    One member appears at most once per size and identical operation.
+    """
+    bins = {}
+    for a in singles:
+        if a.domain == "lifecycle":
+            t = known[a.actor]
+            if t.action.domain not in ("scouting", "tactics"):
+                continue
+            anchor = (t.grant.goal, t.grant.phase, t.action.verb, t.action.point)
+        else:
+            anchor = tuple(int(x // 8) for x in own[a.actor].pos)
+        key = (a.domain, a.verb, a.point, a.resource, anchor)
+        bins.setdefault(key, []).append(a)
+    for group in bins.values():
+        if len(group) < 2:
+            continue
+        group.sort(key=lambda a: (own[a.actor].pos, own[a.actor].kind, a.actor))
+        sizes = {n for n in (2, 4, MAX_ACTORS) if n <= len(group)}
+        if len(group) <= MAX_ACTORS:
+            sizes.add(len(group))
+        for size in sorted(sizes):
+            for i in range(0, len(group) - size + 1, size):
+                members = tuple(a.actor for a in group[i+1:i+size])
+                yield replace(group[i], members=members)
+
+
 def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0):
     """Attach visible military moves and changes to the exact previously owned grant."""
     view = frame.view
@@ -152,6 +184,7 @@ def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0):
             positions = sorted({p for _, _, p, *_ in contacts}, key=lambda p: (dist(u.pos, p), p))
             for point in positions[:4]:
                 extra.append(Intent("tactics", u.id, "assault", point=point))
+    extra += list(_squads(extra, own, known))
     catalog = tuple(sorted([a for a in menu.catalog if a.actor not in cooling] + extra,
                            key=lambda a: a.key))
     check(len(catalog) == len({a.key for a in catalog}), "ambiguous field action")
@@ -172,6 +205,7 @@ def change(frame, action, known, recovery, *, ttl):
         plan = PlanCandidate(grant.goal, (order,))
     return frame.change(grant, action.verb, candidate=plan,
                         ttl=ttl if action.verb == "renew" else None)
+
 
 def verify_change(record, request, action, task, resume, previous_verb):
     """Confirm the grant transition and any resulting physical command separately."""

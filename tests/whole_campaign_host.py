@@ -28,6 +28,7 @@ class ReceiptTape:
     def __init__(self, frames):
         self.rows, self.calls, self.tick = frames, [], 0
         self.index = 0
+        self.reject = set()
         self.active = self.seats = self.manual = self.required = tuple(sorted(frames))
         self.latest = {s: Box(view=with_commands(rows[0], ()), receipts=())
                        for s, rows in frames.items()}
@@ -51,6 +52,9 @@ class ReceiptTape:
             prior = {a: (count, last) for a, count, last in self.observe(s).commands}
             receipts = []
             for o in orders:
+                if (self.tick, s, o.actor) in self.reject:
+                    receipts.append(executed(o.actor, o.verb, False, "fixture-rejected", None))
+                    continue
                 serial = (prior.get(o.actor, (0,))[0] + 1, self.tick)
                 prior[o.actor] = serial
                 receipts.append(executed(o.actor, o.verb, True, "", serial))
@@ -87,9 +91,10 @@ def chooser(script):
         if index >= len(plan):
             selected = STOP
         else:
-            actor, verb, item = plan[index]
+            actor, verb, item, *group = plan[index]
+            members = group[0] if group else ()
             options = [a for a in q.step.legal
-                       if (a.actor, a.verb, a.item) == (actor, verb, item)]
+                       if (a.actor, a.verb, a.item, a.members) == (actor, verb, item, members)]
             if not options:
                 raise AssertionError(("unavailable choice", plan[index], q.step.legal))
             selected = options[0]
@@ -385,3 +390,81 @@ class JointTests(TestCase):
             self.assertEqual(outcome, baseline)
             self.assertEqual([(r.reason, r.local_id, r.proposed_id) for r in reports],
                              [(status, 1, 2 if status == "different" else None)])
+
+    def test_formation_receipts_are_per_unit_credit_is_per_wake(self):
+        from opening_policy.batch import Episode, inspect_batch
+        from opening_policy.credit import CLOCK
+        from tests.test_campaign_squads import formation_actor, troops
+        rows = observations({"own": troops()}, {"own": troops()})
+        base = tuple(Order(i, "guard") for i in range(7, 11))
+        d = campaign({1: rows}, {1: {}}, fallback={1: {0: base}})
+        actor = formation_actor()
+        d.players[1] = actor.controller(d.players[1].rules, match="fixture", generation=1,
+                                        seat=1, seed=24, ttl=12, save_ticks=20)
+        d.game._session.reject.add((0, 1, 8))
+        records, results = run(d)
+        result, record = results[1], records[1]
+        self.assertEqual([a.actors for a in result.trace.actions], [(7, 8, 9, 10)])
+        group, = result.by_intent()
+        self.assertEqual([(r.action.actor, r.status) for r in group],
+                         [(7, "accepted"), (8, "rejected"), (9, "accepted"), (10, "accepted")])
+        self.assertEqual({g.goal for g in record.grants.values()}, {"opening/0/0/guard"})
+        self.assertEqual(len({g.lease.lease_id for g in record.grants.values()}), 4)
+        self.assertEqual(len({r.command.decision for r in record.replies}), 4)
+        self.assertEqual(len(d.game._session.calls), 1)
+        self.assertEqual(result.rule_blocks, tuple((i, "reserved-actor") for i in range(7, 11)))
+
+        def review(decision):
+            # Synthetic label only. There is no physical outcome on this tape.
+            ep = Episode("A", "train", "win", 2, (decision,))
+            return inspect_batch(actor, actor, [ep], roster={"fixture": "A"},
+                                 held_out={"B"}, schedule=CLOCK)
+
+        summary = review(result)
+        self.assertEqual((summary.matches, summary.wakes, summary.choices), (1, 1, 1))
+        for damaged in (group[:1] + group[2:], tuple(reversed(group)), group + group[:1]):
+            bad = replace(result, outcomes=damaged)
+            with self.assertRaisesRegex(ValueError, "member"):
+                bad.by_intent()
+            with self.assertRaisesRegex(ValueError, "action evidence"):
+                review(bad)
+
+    def test_squad_recovers_only_accepted_members_after_partial_rejection(self):
+        from tests.test_campaign_squads import troops
+        team = troops()
+        point = (27., 17.)
+        ground = Terrain(explore=(point,))
+        moving = tuple(replace(u, order=Order(u.id, "move", point=point))
+                       if u.id != 8 else u for u in team)
+        paused = tuple(replace(u, order=Order(u.id, "guard")) if u.id != 8 else u for u in team)
+        frames = observations({"own": team}, {"own": moving}, {"own": paused}, {"own": moving})
+        plan = {0: [(7, "move", "", (8, 9, 10))], 2: [(7, "interrupt_pause", "", (9, 10))],
+                4: [(7, "resume", "", (9, 10))]}
+        d = campaign({1: frames}, {1: plan})
+        d.game._session.reject.add((0, 1, 8))
+        batches = []
+        for _ in range(3):
+            records, outcomes = run(d, terrain={1: ground})
+            group, = outcomes[1].by_intent()
+            batches.append([(x.action.actor, x.status) for x in group])
+        self.assertEqual(batches[0], [(7, "accepted"), (8, "rejected"), (9, "accepted"), (10, "accepted")])
+        self.assertEqual(batches[1:], [[(i, status) for i in (7, 9, 10)] for status in ("paused", "resumed")])
+        self.assertEqual([[o.actor for o in c[1]] for c in d.game._session.calls],
+                         [[7, 8, 9, 10], [7, 9, 10], [7, 9, 10]])
+        self.assertEqual([o.verb for o in d.game._session.calls[1][1]], ["guard"] * 3)
+        self.assertTrue(all(o.point == point for o in d.game._session.calls[2][1]))
+
+    def test_two_teams_same_order_keep_distinct_goals_when_mixed(self):
+        from tests.test_campaign_squads import troops
+        own = troops()
+        moved = tuple(replace(u, pos=(9.+i, 18.)) for u, i in zip(own, (1, 3, 0, 2)))
+        frames = observations({"own": own}, {"own": moved}, {"own": moved})
+        plan = {0: [(7, "guard", "", (8,)), (9, "guard", "", (10,))]}
+        d = campaign({1: frames}, {1: plan})
+        records, outcomes = run(d)
+        self.assertEqual(len({g.goal for g in records[1].grants.values()}), 2)
+        self.assertEqual([len(group) for group in outcomes[1].by_intent()], [2, 2])
+        _, results = run(d)
+        grouped = {frozenset(a.actors) for a in results[1].trace.opening.catalog
+                   if a.members and a.verb == "yield_to_base"}
+        self.assertEqual(grouped, {frozenset((7, 8)), frozenset((9, 10))})

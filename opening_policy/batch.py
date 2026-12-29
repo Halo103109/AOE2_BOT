@@ -12,7 +12,7 @@ from math import isclose
 import numpy as np
 
 from .credit import Wake, review
-from .menu import check
+from .menu import assignments, check
 from .objective import objective, verify_behavior
 
 
@@ -56,7 +56,7 @@ def _check_episode(ep, reference, schedule):
               "wrong behavior, history or clock")
         check(isclose(reference.critic(menu.step()), w.critic, rel_tol=1e-10, abs_tol=1e-10),
               "pre-action value mismatch")
-        check(tuple(row.action for row in d.outcomes) == trace.actions
+        check(tuple(row.action for row in d.outcomes) == tuple(a for _, a in assignments(trace.actions))
               and menu.step(trace.actions).saving == d.saving, "missing action evidence")
         for row in d.outcomes:
             expected = STATUS.get(row.action.verb)
