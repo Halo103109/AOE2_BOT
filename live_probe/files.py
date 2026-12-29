@@ -10,7 +10,8 @@ import secrets
 import tempfile
 import time
 
-from .protocol import Exchange, FRAME, SCHEMA, SIZE, Session, require, row_of
+from .protocol import (ACK, DEADLINE, FRAME, HEAD, PUBLISH, ROWS, SCHEMA, SIZE, TAIL,
+                       TIMEOUT, Exchange, Session, require, row_of)
 
 
 def regular(path, limit):
@@ -173,3 +174,97 @@ def collect(directory, profile):
         else:
             create(destination, raw)
     return verify(directory)
+
+
+def diagnose(directory, profile):
+    """Locate the first observable fault in a stopped session. Never resume or write."""
+    session = inspect_bundle(directory)
+    tx, rx = channels(session, profile)
+
+    def optional(file, limit):
+        try:
+            return regular(file, limit)
+        except FileNotFoundError:
+            return None
+
+    raw = optional(tx, SIZE)
+    reply = optional(rx, FRAME.size)
+    journal = optional(directory / "events.jsonl", 16_384)
+    count, tail = divmod(len(raw or b""), FRAME.size)
+    rows = list(FRAME.iter_unpack((raw or b"")[:count * FRAME.size]))
+    info = dict(status="DIAGNOSTIC_ONLY", seat=session.seat, frames=count, tail_bytes=tail,
+                reply_bytes=len(reply) if reply is not None else None,
+                verified_prefix=0, native_verified=False, model_called=False, commands=0)
+
+    def result(reason, **fields):
+        return dict(info, reason=reason, **fields)
+
+    def failed_frame(state):
+        index = len(state.rows)
+        if index >= count:
+            return result("JOURNAL_MISMATCH")
+        head, run, seat, q, born, now, kind, value, end = rows[index]
+        if (head, run, seat, q, end) != (HEAD, session.run, session.seat, index // 2, TAIL):
+            return result("FRAME_IDENTITY")
+        if index % 2 and kind == TIMEOUT and born == state.rows[-1][4] and now - born >= DEADLINE:
+            return result("STATIC_TIMEOUT" if q == 0 else "DYNAMIC_TIMEOUT",
+                          sequence=q, goal109=value if value in (*range(8), 9) else None)
+        if index % 2 and kind == ACK:
+            return result("UNEXPECTED_ACK", sequence=q)
+        return result("FRAME_ORDER_OR_CLOCK", sequence=q)
+
+    if not journal:
+        return result("NO_JOURNAL")
+    lines = journal.splitlines(keepends=True)
+    if len(lines) > 1 + ROWS + len(PUBLISH):
+        return result("JOURNAL_LIMIT")
+    prefix = b""
+    state = None
+    for line in lines:
+        if not line.endswith(b"\n"):
+            return result("PARTIAL_JOURNAL")
+        prefix += line
+        try:
+            current = replay(session, prefix)
+        except (ValueError, RecursionError):
+            if state is not None and state.pending is None and len(state.rows) < count:
+                index = len(state.rows)
+                try:
+                    entry = json.loads(line)
+                except (ValueError, RecursionError):
+                    entry = None
+                if (type(entry) is list and len(entry) == 3 and entry[1] == "game"
+                        and type(entry[2]) is list and all(type(i) is int for i in entry[2])
+                        and entry[2] == list(rows[index])):
+                    # A bad journal timestamp alone must not implicate the game.
+                    try:
+                        state.game(rows[index])
+                    except ValueError:
+                        return failed_frame(state)
+            return result("JOURNAL_MISMATCH")
+        if current.rows != rows[:len(current.rows)]:
+            return result("GAME_TRACE_MISMATCH")
+        state = current
+        info["verified_prefix"] = len(state.rows)
+    if reply != FRAME.pack(*state.last_packet):
+        return result("REPLY_MISMATCH")
+    if not raw:
+        return result("NO_GAME_REQUEST")
+    if tail:
+        return result("PARTIAL_GAME_FRAME")
+    if state.disconnected:
+        for row in rows[len(state.rows):]:
+            try:
+                state.game(row)
+            except ValueError:
+                return failed_frame(state)
+            info["verified_prefix"] = len(state.rows)
+        if not state.complete:
+            return result("DISCONNECT_INCOMPLETE")
+    if state.pending is not None:
+        return result("PUBLISH_INCOMPLETE", sequence=state.pending)
+    if len(state.rows) != count:
+        return result("UNJOURNALED_FRAME")
+    if not state.complete:
+        return result("AWAITING_ACK" if count % 2 else "AWAITING_REQUEST", sequence=count // 2)
+    return result("FILE_PAIR_CONSISTENT")

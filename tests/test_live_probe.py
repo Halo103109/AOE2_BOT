@@ -71,12 +71,21 @@ class Files(unittest.TestCase):
         app = self.bundle.parent / "probe.pyz"
         twin = self.bundle.parent / "twin.pyz"
         pack(app)
-        pack(twin)
+        original = zipfile.ZipInfo
+
+        class WindowsMember(original):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.create_system = 0
+
+        with patch("zipfile.ZipInfo", WindowsMember):
+            pack(twin)
         self.assertEqual(app.read_bytes(), twin.read_bytes())
         with self.assertRaises(FileExistsError):
             pack(app)
         with zipfile.ZipFile(app) as archive:
             self.assertEqual(len(archive.namelist()), 8)
+            self.assertEqual({item.create_system for item in archive.infolist()}, {3})
             self.assertTrue(all(p.endswith((".py", ".in")) for p in archive.namelist()))
             self.assertNotIn("live_probe/shadow.py", archive.namelist())
             self.assertNotIn("live_probe/advisor.py", archive.namelist())

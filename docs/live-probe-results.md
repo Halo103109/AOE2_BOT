@@ -1,8 +1,8 @@
-# 同局回传探针的离线结果
+# 同局回传探针的云端与 Windows 文件结果
 
 2026-12-29 · [通信计划](llm-live-probe.md) · [源码](../live_probe/) · [整局开局决策](opening-policy.md) · [路线图](../ROADMAP.md)
 
-**实机验证已暂停。** 云端完成了整数文件协议、脚本解释和独立答复进程的联调。解释器读文件的三项接口由测试替身提供。决定版游戏能否在同一局中看见替换后的文件，仍然未知。没有连接家用设备、安装模组、启动游戏、调用模型或改变生产指令。
+**Windows 已验证文件交换。决定版游戏内的动态读入仍未知。** 本轮隔离单机验证已获准。Windows 窗口服务在重试与重置后仍超时，未安装模组、启动游戏、修改日常配置、调用模型或改变生产指令。窗口探测失败不计入游戏连续启动失败次数。
 
 ## 已经观察到什么
 
@@ -18,9 +18,22 @@
 
 [脚本集成测试](../tests/live_probe_host.py)直接加载本包生成的 4 条 PER 规则和 XS 脚本，使用 [SIM 4628b3e](https://github.com/Halo103109/AOE2_sim/tree/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb) 的 `read_package` 和 `Machine.scan`。只在测试作用域补 `xsOpenFile`、`xsGetFileSize`、`xsReadInt`，把解释器对写入和关闭返回的 `None` 映射为成功，并把解释器输出缓冲区的新字节写入临时文件。正常与断连两组启用了独立 Python 进程。测试让答复进程有时间处理文件，没有测出原生文件锁、磁盘刷新或真实对局延迟。
 
+## Windows 双进程实测
+
+2026-12-29 在目标 Windows 电脑独立临时目录运行 Python 3.11。使用[固定版本](https://github.com/Halo103109/AOE2_BOT/tree/010170fca23631e8c2ae347c8b9055b50f435ec1/live_probe)的 7 个源文件与模板。文件测试仅在该临时目录内创建文件。游戏安装位置和原有日志清单仅用于确认环境。人工文件对端模拟请求、读取新值并写确认。游戏秒由测试构造。这一组既没有启动决定版，也没有解释 PER 或 XS。
+
+| 本机检查 | 已观察结果 | 不能据此推断的内容 |
+| --- | --- | --- |
+| 原有 16 项协议回归 | 全部通过，无跳过 | 决定版实际加载这些脚本 |
+| 席 1、席 8 分别启动新答复器 | 各 22 帧，静态确认 1 次，动态确认 5 次，异常拒绝 5 次。第一个动态请求先写 13 字节，补齐后才出现新答复 | 脚本在同一局会刷新第二文件 |
+| 席 2 断连 | 第一个动态确认后等到答复进程确实退出，再由人工对端写满余下 9 次超时，无旧值复用 | 游戏本身在断连后继续运行 |
+| 读者保持文件打开 | Windows 上有限次替换失败，旧内容不变，无残余临时文件。读者关闭后替换成功 | 游戏的句柄共享方式、占用时长或磁盘刷新频率 |
+
+[进程测试](../tests/test_live_process.py)的 4 个用例与原有 16 个用例分列。三个文件交换报告均为 `native_verified=false`、`model_called=false`、`commands=0`。原测试包为 22,185 字节，SHA-256 为 `20999dfc2cc1173f4dd9a5d0c557576b197581bb50fed1ae9b043fc1d661462d`。该摘要仅适用于上列固定版本经统一 ZIP 标记生成的包。Windows 和 Unix 默认写入的 ZIP 来源系统分别为 0 与 3。固定源码，仅统一为 3 后即可复得相同摘要。新版[打包器](../live_probe/__main__.py)显式设置该字段并统一换行，新增命令后的包必须重新核对摘要。
+
 ## 云端离线复核
 
-在 BOT 仓库根目录，Python 3.11 以上，只使用标准库的部分可以单独运行。第一个命令覆盖 16 项协议与文件测试、7 项建议格式测试和 9 项非阻塞测试。存在 SIM 定义时再做 4 项本席菜单测试，否则这 4 项会标明跳过。第二个命令将必要的 Python 文件和脚本模板打包到新的单文件程序，目标已存在时拒绝覆盖。
+在 BOT 仓库根目录，Python 3.11 以上，只使用标准库的部分可以单独运行。第一个命令覆盖 16 项协议与文件测试、4 项跨进程与占用测试、7 项只读诊断、7 项建议格式测试和 9 项非阻塞测试。存在 SIM 定义时再做 4 项本席菜单测试，否则这 4 项会标明跳过。第二个命令将必要的 Python 文件和脚本模板打包到新的单文件程序，目标已存在时拒绝覆盖。
 
 ```bash
 python3 -B -m unittest discover -s tests -p 'test_live_*.py'
@@ -39,6 +52,36 @@ python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"])
 - `FILE_LOG_ONLY` 与 `DISCONNECT_LOG_ONLY` 只表示文件证据满足协议。报告固定为 `native_verified=false`、`model_called=false`、`commands=0`。仅凭文件无法知道最后一次关闭是否成功，仍需独立核实 Goal 111。
 - [建议边界](../live_probe/shadow.py)独立于打包程序。调用方负责确认合法性并更新队列版本。请求只发本席时代、库存、人口余量、候选和原选项。只接受一个整数 `choice_id`，0 表示弃权。默认 30 游戏秒或 10 墙钟秒，任一到期即丢弃。不会发送原始回执、账号或聊天，也没有发令入口。
 
+## 窗口恢复后怎样定位第一处失败
+
+仅在隔离单机环境使用。先生成全新的 `probe.pyz`，核对摘要和脚本，再用 `prepare` 生成独立目录。只允许本次新生成的 `ABP` 子目录进入本地模组位置。不得覆盖日常 AI 或复用其他局的文件。`$probeDir` 指新会话目录，`$profileDir` 指明确选中的 XS 数据目录。下列命令分阶段运行。答复器显示 `READY` 后才开局。断连试验必须换新会话，单独给 `listen` 加 `--disconnect`。
+
+```powershell
+py -3.11 -I -S -B .\probe.pyz prepare $probeDir --seat 2
+py -3.11 -I -S -B .\probe.pyz listen $probeDir --profile $profileDir --timeout 600
+```
+
+局面与答复器都停止写入后，先看[只读诊断](../live_probe/files.py)，有完整证据再执行归档与读回。诊断报告始终标识 `DIAGNOSTIC_ONLY`。命令成功仅表示诊断运行完毕，保留已校验的帧数、首个异常序号和可观察到的原因。它不会补帧、改令、重试或发布答复。
+
+```powershell
+py -3.11 -I -S -B .\probe.pyz diagnose $probeDir --profile $profileDir
+py -3.11 -I -S -B .\probe.pyz collect $probeDir --profile $profileDir
+py -3.11 -I -S -B .\probe.pyz verify $probeDir
+```
+
+| 诊断 | 下一项有区分力的检查 |
+| --- | --- |
+| `NO_JOURNAL`、`NO_GAME_REQUEST` | 先查答复器是否启动、席位和模组加载，再查文件位置与追加可见时刻 |
+| `STATIC_TIMEOUT` | 第 0 号读入失败。按 `goal109` 区分打开、大小、格式和身份。先查预置回包文件，无需接模型 |
+| `DYNAMIC_TIMEOUT` | 静态读入后某帧超时。查 Python 发布与 `goal109`。错序可能来自旧值，仍需对照实际文件与时钟 |
+| `PUBLISH_INCOMPLETE`、`REPLY_MISMATCH` | 核对共享冲突、发布前后进程中断及额外写入者。保留原件 |
+| `PARTIAL_GAME_FRAME`、`PARTIAL_JOURNAL`、`GAME_TRACE_MISMATCH`、`JOURNAL_MISMATCH` | 先保留文件与日志，检查截断、冲突或持续写入。禁止补造缺失帧 |
+| `UNEXPECTED_ACK`、`FRAME_IDENTITY` | 停止当前试验，复核是否错席、旧值被接受或重放。不得接模型 |
+| `DISCONNECT_INCOMPLETE` | 答复器已经退出，但没有足够的后续帧，不能算断连通过 |
+| `FILE_PAIR_CONSISTENT` | 两个原始文件与本地日志一致。仍要核对脚本实际加载、Goal 111、不同席位和退出后的真实游戏进度 |
+
+[只读诊断测试](../tests/test_live_diagnose.py)在每次调用前后逐字节比较临时目录。结束后只清理有清单、内容相符的本次测试文件，不碰原有日志。保留异常记录和摘要供复核。
+
 ## 如何让模型的迟到回复不影响生产
 
 [调用接口](../live_probe/advisor.py)只使用标准库。它要求每席一个实例，显式注入可信的本地函数。接口本身不读凭据、不访问模型服务、不安装依赖、不下单，也不进入整数探针包。固定输入测试中的函数只返回事先写好的字符串。它的返回值不能写入训练标签或替换策略动作。
@@ -51,4 +94,4 @@ python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"])
 
 ## 下一项有区分力的证据
 
-LINK-01 仅覆盖离线协议。LINK-02 保持暂停，不安排设备操作或补局。将来允许恢复后，按[既定判据](llm-live-probe.md)区分静态读入、同局刷新、答复进程退出及不同席位。若游戏只能看到旧值，就保留离线训练和独立静态玩法，停止依赖该通道的模型改令。LINK-03 已有本地替身测试，尚未把建议通过游戏链路送回。普通整局策略不需要等待该实验。
+LINK-01 仅覆盖离线协议。LINK-02 受窗口服务故障阻塞。窗口可操作后，按[既定判据](llm-live-probe.md)区分静态读入、同局刷新、答复进程退出及不同席位。若游戏只能看到旧值，就保留离线训练和独立静态玩法，停止依赖该通道的模型改令。LINK-03 已有本地替身测试，尚未把建议通过游戏链路送回。普通整局策略不需要等待该实验。
