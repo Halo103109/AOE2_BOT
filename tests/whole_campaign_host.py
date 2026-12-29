@@ -581,3 +581,31 @@ class JointTests(TestCase):
         a, b = collect(300), collect(900)
         self.assertEqual([r[1] for r in a], [r[1] for r in b])
         self.assertNotEqual(a[-1][2].memory, b[-1][2].memory)
+
+    def test_host_record_round_trip_rechecks_formation_and_mixed_acceptance(self):
+        from tempfile import TemporaryDirectory
+        from opening_policy.archive import Registration, publish, restore
+        from opening_policy.batch import Episode
+        from opening_policy.comparison import Conditions, Fixture
+        from opening_policy.features import VERSION
+        from opening_policy.treasury import DIRECT
+        from tests.test_campaign_squads import formation_actor, troops
+        frames = observations({"own": troops()}, {"own": troops()})
+        d = campaign({1: frames}, {1: {}})
+        a = formation_actor()
+        d.players[1] = a.controller(d.players[1].rules, match="fixture", generation=1, seat=1,
+                                    seed=24, ttl=12, save_ticks=20, exclusive=DIRECT)
+        d.game._session.reject.add((0, 1, 8))
+        _, results = run(d)
+        ep = Episode("A", "train", "unresolved", 2, (results[1],))
+        conditions = Conditions("fixture", "rules", "book", "base", "direct", VERSION,
+                                "sample", 2, 1)
+        reg = Registration("test-only", "fixture", Fixture("A", "map", "fixed", False, 24),
+                           conditions, a.version, 1, DIRECT)
+        with TemporaryDirectory() as folder:
+            seal = publish(folder, reg, a, ep)
+            loaded = restore(folder, reg, a, expected=seal)
+        self.assertEqual(ep, loaded)
+        group, = loaded.decisions[0].by_intent()
+        self.assertEqual([(m.action.actor, m.status) for m in group if m.status != "accepted"],
+                         [(8, "rejected")])

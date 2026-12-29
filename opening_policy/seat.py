@@ -11,6 +11,11 @@ from .credit import Wake
 from .menu import Opening, check
 
 
+def stream_seed(root, opening):
+    stream = f"{root}/{opening.generation}/{opening.seat}/{opening.tick}"
+    return int.from_bytes(sha256(stream.encode("ascii")).digest(), "big")
+
+
 @dataclass(frozen=True)
 class Result:
     trace: Trace
@@ -50,8 +55,7 @@ class SeatPolicy:
         value = self.critic(menu.step())
         check(type(value) in (int, float) and isfinite(value), "invalid pre-action critic")
         # Caller assigns a seed per game. A random host UUID must not perturb replay.
-        stream = f"{self.seed}/{menu.generation}/{menu.seat}/{menu.tick}"
-        seed = int.from_bytes(sha256(stream.encode("ascii")).digest(), "big")
+        seed = stream_seed(self.seed, menu)
         trace = choose(menu, self.score, seed=seed, greedy=self.greedy, temperature=self.temperature)
         wake = None if self.greedy else Wake.from_trace(trace, policy=self.version, critic=value)
         return trace, wake
