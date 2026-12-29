@@ -1,0 +1,270 @@
+"""Prefix-conditioned, seat-local choices for a single WHOLE-01 planning beat.
+
+The host remains authoritative. This module sees no World, opponent start,
+full map, raw feedback, rule proposal, or out-of-sight last-command target.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import ceil, dist, floor
+
+from sim import Grid
+from sim.rules import prerequisites, producers
+
+ZERO = (0, 0, 0, 0)
+MAX_PLANS = 3
+
+
+def check(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+@dataclass(frozen=True)
+class Intent:
+    domain: str
+    actor: int
+    verb: str
+    item: str = ""
+    target: int = 0
+    point: tuple[float, float] | None = None
+    cost: tuple[int, int, int, int] = ZERO
+    pop: int = 0
+    tiles: tuple[tuple[int, int], ...] = ()
+    resource: str = ""
+
+    @property
+    def key(self):
+        return self.domain, self.actor, self.verb, self.item, self.target, self.point
+
+
+STOP = Intent("decision", 0, "stop")
+
+
+@dataclass(frozen=True)
+class State:
+    tick: int
+    hz: int
+    age: int
+    civ: str
+    population: int
+    limit: int
+    stock: tuple[int, int, int, int]
+    free_pop: int
+    technologies: tuple[str, ...]
+    # Only currently visible or previously observed economic data.
+    own: tuple
+    resources: tuple
+
+
+@dataclass(frozen=True)
+class Step:
+    state: State
+    prefix: tuple[Intent, ...]
+    available: tuple[int, int, int, int]
+    remaining_pop: int
+    legal: tuple[Intent, ...]
+    blocked: tuple[tuple[Intent, str], ...]
+
+
+def _footprint(point, spec):
+    # Older BOT submodule uses a square width. SIM 4628b3e supports rectangles.
+    return Grid.footprint(point, getattr(spec, "dimensions", spec.footprint))
+
+
+def _known_space(view, types, buildable):
+    """Only tiles offered by a trusted seat-local terrain adapter can be used."""
+    cells = set(buildable)
+    check(all(type(p) is tuple and len(p) == 2 and
+              all(type(n) is int and n >= 0 for n in p) for p in cells), "invalid known buildable tile")
+    for u in (*view.own, *view.visible):
+        if getattr(u, "inside", False):
+            continue
+        spec = types.get(u.kind)
+        if spec and spec.footprint:
+            cells.difference_update(_footprint(u.pos, spec))
+        else:
+            cells.discard((floor(u.pos[0]), floor(u.pos[1])))
+    for _, _, (x, y), amount, *_ in view.resources:
+        if amount > 0:
+            cells.discard((floor(x), floor(y)))
+    return cells
+
+
+def _sites(worker, spec, cells, sight, limit):
+    width, height = getattr(spec, "dimensions", (spec.footprint, spec.footprint))
+    sites = []
+    # Inspect a bounded neighborhood even if the caller already knows most of the map.
+    left, top = worker.pos[0] - width / 2, worker.pos[1] - height / 2
+    for x in range(ceil(left - sight), floor(left + sight) + 1):
+        for y in range(ceil(top - sight), floor(top + sight) + 1):
+            point = x + width / 2, y + height / 2
+            distance = dist(worker.pos, point)
+            if (x, y) in cells and distance <= sight:
+                footprint = _footprint(point, spec)
+                if cells.issuperset(footprint):
+                    sites.append((distance, point, footprint))
+    return sorted(sites)[:limit]
+
+
+def _catalog(view, rules, modes, held, buildable, site_limit):
+    types, techs, _, supplies, aliases, disabled = rules.profile(view.civ, view.techs)
+    disabled = set(disabled) | set(view.disabled) | set(aliases)
+    complete = set(view.techs) | {u.kind for u in view.own if u.finished}
+    queued = [q for u in view.own for q in u.queue]
+    population = view.limit - view.pop - sum(types[q].pop for q in queued if q in types)
+    active = {k for k, mode in modes.items() if mode == "policy"}
+    available = [u for u in view.own if u.id not in held and u.finished and not u.inside]
+    choices = [STOP]
+
+    def unlocked(item):
+        return (item.name not in disabled and item.age <= view.age
+                and prerequisites(item, complete, aliases))
+
+    sites = _known_space(view, types, buildable) if buildable and "construction" in active else set()
+    fields = {u.resource_id for u in view.own if u.resource_id}
+    for u in sorted(available, key=lambda unit: unit.id):
+        kind = types[u.kind]
+        if kind.footprint:
+            if u.queue:
+                continue
+            if "production" in active:
+                trains = [item for item in types.values() if not item.footprint and
+                          item.medium == "land" and u.kind in producers(item, aliases)]
+                if trains:
+                    # Reserving one queue does not reserve resources on other producers.
+                    choices.append(Intent("production", u.id, "wait"))
+                for item in trains:
+                    if unlocked(item):
+                        choices.append(Intent("production", u.id, "train", item.name,
+                                              cost=item.cost, pop=item.pop))
+            if "upgrade" in active:
+                for tech in techs.values():
+                    if (u.kind in producers(tech, aliases) and unlocked(tech)
+                            and tech.name not in view.techs and tech.name not in queued
+                            and (not tech.new_age or tech.age == view.age)):
+                        choices.append(Intent("upgrade", u.id, "research", tech.name, cost=tech.cost))
+            continue
+        if not kind.gathers or kind.medium != "land":
+            continue
+        if "economy" in active:
+            # A nearest known node per resource and worker bounds the branching factor.
+            nearest = {}
+            for uid, resource, point, amount, medium, _ in view.resources:
+                if amount <= 0 or medium != "land" or resource not in kind.gathers or uid in fields:
+                    continue
+                rank = (dist(u.pos, point), uid)
+                if resource not in nearest or rank < nearest[resource]:
+                    nearest[resource] = rank
+            for resource, (_, uid) in nearest.items():
+                if u.order.verb == "gather" and u.order.target == uid:
+                    continue
+                choices.append(Intent("economy", u.id, "gather", target=uid, resource=resource))
+        if "construction" in active:
+            for foundation in view.own:
+                spec = types[foundation.kind]
+                if (not foundation.finished and spec.footprint and spec.medium == "land"
+                        and foundation.kind not in supplies
+                        and not (u.order.verb == "finish" and u.order.target == foundation.id)):
+                    choices.append(Intent("construction", u.id, "finish", target=foundation.id))
+            for spec in types.values():
+                if (not sites or not spec.footprint or spec.name in supplies
+                        or spec.medium != "land" or not unlocked(spec)):
+                    continue
+                for _, point, footprint in _sites(u, spec, sites, kind.sight, site_limit):
+                    choices.append(Intent("construction", u.id, "build", spec.name,
+                                          point=point, cost=spec.cost, tiles=footprint))
+    ordered = tuple(sorted(choices, key=lambda a: a.key))
+    check(len({a.key for a in ordered}) == len(ordered), "duplicate candidate identity")
+    targets = {"gather": {row[0] for row in view.resources}, "finish": {u.id for u in view.own}}
+
+    def work(u):
+        if u.order.target in targets.get(u.order.verb, ()):
+            return u.order.verb, u.order.target
+        return "", 0
+
+    state = State(view.tick, view.hz, view.age, view.civ, view.pop, view.limit,
+                  tuple(view.stock), population, tuple(sorted(view.techs)),
+                  tuple(sorted((u.id, u.kind, u.pos, u.finished, u.inside, tuple(u.queue),
+                                u.cargo, u.cargo_kind, work(u)) for u in view.own)),
+                  tuple(sorted(view.resources)))
+    return state, ordered
+
+@dataclass(frozen=True)
+class Opening:
+    match: str
+    generation: int
+    tick: int
+    seat: int
+    state: State
+    catalog: tuple[Intent, ...]
+
+    @classmethod
+    def from_frame(cls, frame, rules, *, buildable=(), site_limit=2):
+        check(type(site_limit) is int and 1 <= site_limit <= 8, "invalid site limit")
+        beat, view = frame.beat, frame.view
+        check(beat.tick == view.tick, "frame time mismatch")
+        state, catalog = _catalog(view, rules, frame.modes, frame.grants, buildable, site_limit)
+        return cls(beat.match_id, beat.generation, beat.tick, view.owner, state, catalog)
+
+    def step(self, prefix=()):
+        """Rebuild every mask from canonical actions. STOP ends selection, never spends."""
+        prefix = tuple(prefix)
+        check(len(prefix) <= MAX_PLANS, "too many actions")
+        stock, room = self.state.stock, self.state.free_pop
+        actors, tiles, research = set(), set(), set()
+        chosen = []
+
+        def blocked_by(a):
+            if a == STOP:
+                return ""
+            if len(chosen) == MAX_PLANS:
+                return "limit"
+            if a.actor in actors:
+                return "actor"
+            if a.verb == "research" and a.item in research:
+                return "research"
+            if tiles.intersection(a.tiles):
+                return "site"
+            if a.pop and a.pop > room:
+                return "population"
+            if any(need > held for need, held in zip(a.cost, stock, strict=True)):
+                return "stock"
+            return ""
+
+        by_key = {a.key: a for a in self.catalog}
+        for raw in prefix:
+            check(type(raw) is Intent and raw != STOP, "invalid prefix")
+            a = by_key.get(raw.key)
+            check(a is not None and raw == a, "unknown or changed action")
+            reason = blocked_by(a)
+            check(not reason, f"illegal prefix: {reason}")
+            chosen.append(a)
+            actors.add(a.actor)
+            tiles.update(a.tiles)
+            if a.verb == "research":
+                research.add(a.item)
+            room -= a.pop
+            stock = tuple(x - y for x, y in zip(stock, a.cost, strict=True))
+        groups = [(a, blocked_by(a)) for a in self.catalog]
+        return Step(self.state, tuple(chosen), stock, room,
+                    tuple(a for a, reason in groups if not reason),
+                    tuple((a, reason) for a, reason in groups if reason))
+
+    def requests(self, frame, rules, actions, *, ttl, buildable=(), site_limit=2):
+        """Only trusted caller sees the host frame. Never re-score or replace the pick."""
+        from tools.task_model import UnitOrderSpec
+        check(type(ttl) is int and ttl > 0, "invalid TTL")
+        fresh = Opening.from_frame(frame, rules, buildable=buildable, site_limit=site_limit)
+        check(self == fresh, "stale opening")
+        selected = fresh.step(actions).prefix
+        requests = []
+        for idx, a in enumerate(selected):
+            goal = f"opening/{self.tick}/{idx}/{a.verb}"
+            if a.verb == "wait":
+                req = frame.wait(a.domain, a.actor, goal, ttl)
+            else:
+                spec = UnitOrderSpec(a.actor, a.verb, a.target, a.point, a.item)
+                req = frame.claim(a.domain, goal, ttl, spec)
+            requests.append(req)
+        return tuple(requests)

@@ -1,0 +1,87 @@
+void lpWrite(int lpN = 0) {
+    if (xsWriteInt(lpN) == false) { xsSetGoal(111, 2); }
+}
+void lpLog(int lpK = 0, int lpV = 0) {
+    int lpSelf = xsGetGoal(100);
+    xsSetContextPlayer(lpSelf);
+    if (xsCreateFile(true)) {
+        lpWrite(21601);
+        lpWrite(@RUN);
+        lpWrite(lpSelf);
+        lpWrite(xsGetGoal(102));
+        lpWrite(xsGetGoal(103));
+        lpWrite(xsGetGoal(101));
+        lpWrite(lpK);
+        lpWrite(lpV);
+        lpWrite(21602);
+        xsSetContextPlayer(-1);
+        if (xsCloseFile() == false) { xsSetGoal(111, 3); }
+    } else {
+        xsSetContextPlayer(-1);
+        xsSetGoal(111, 1);
+    }
+}
+void lpNext() {
+    xsSetGoal(105, 0);
+    xsSetGoal(102, xsGetGoal(102) + 1);
+}
+void lpRead() {
+    int lpSelf = xsGetGoal(100);
+    int lpQ = xsGetGoal(102);
+    int lpBorn = xsGetGoal(103);
+    if (lpQ == 0) { lpBorn = 0; }
+    xsSetGoal(109, 1);
+    xsSetContextPlayer(lpSelf);
+    if (xsOpenFile("@RX")) {
+        xsSetGoal(109, 2);
+        if (xsGetFileSize() == 36) {
+            int lpHead = xsReadInt();
+            int lpRun = xsReadInt();
+            int lpSeat = xsReadInt();
+            int lpSeq = xsReadInt();
+            int lpSince = xsReadInt();
+            int lpEcho = xsReadInt();
+            int lpKind = xsReadInt();
+            int lpValue = xsReadInt();
+            int lpTail = xsReadInt();
+            xsSetGoal(109, 3);
+            if ((lpHead == 21601) && (lpTail == 21602) && (lpKind == 2) && (lpEcho == lpValue)) {
+                if (lpRun != @RUN) { xsSetGoal(109, 4); }
+                else if (lpSeat != lpSelf) { xsSetGoal(109, 5); }
+                else if (lpSeq != lpQ) { xsSetGoal(109, 6); }
+                else if (lpSince != lpBorn) { xsSetGoal(109, 7); }
+                else if (((lpQ == 0) && (lpValue == 43)) || ((lpQ > 0) && (lpValue >= 1000) && (lpValue <= 31999))) {
+                    xsSetGoal(106, lpValue);
+                    xsSetGoal(109, 0);
+                }
+            }
+        }
+        xsSetContextPlayer(-1);
+        if (xsCloseFile() == false) {
+            xsSetGoal(106, 0);
+            xsSetGoal(111, 4);
+        }
+    } else {
+        xsSetContextPlayer(-1);
+    }
+}
+void lpTick() {
+    int lpNow = xsGetGoal(101);
+    if (xsGetGoal(105) == 0) {
+        xsSetGoal(103, lpNow);
+        xsSetGoal(105, 1);
+        xsSetGoal(109, 9);
+        lpLog(1, 0);
+    } else if (lpNow >= (xsGetGoal(103) + 6)) {
+        lpLog(4, xsGetGoal(109));
+        lpNext();
+    } else {
+        lpRead();
+    }
+}
+void lpAck() {
+    if (xsGetGoal(107) > 0) {
+        lpLog(3, xsGetGoal(107));
+        lpNext();
+    }
+}

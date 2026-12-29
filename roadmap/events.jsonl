@@ -345,3 +345,7 @@
 {"date": "2026-12-29", "id": "LINK-01", "state": "doing", "note": "已准备单机探针草稿并检查替身协议。待原生运行与安装核对，未启动游戏或真实模型。", "evidence": "docs/llm-live-probe.md"}
 {"date": "2026-12-29", "id": "WHOLE-01", "state": "doing", "note": "已核对现有生产权限与任务接口，明确各域执行顺序和反例。待接入整局，尚未取得控制或胜率证据。", "evidence": "docs/rl-whole-game.md"}
 {"date": "2026-12-29", "id": "REG-01", "state": "doing", "note": "已拟定独立常规训练批次、分区与停止条件。下一步接普通对手和断点，未启动新对局或更新权重。", "evidence": "docs/rl-regular-training.md"}
+{"date": "2026-12-29", "id": "LINK-01", "state": "done", "note": "离线脚本解释和独立答复进程核对 22 帧、5 次动态确认、5 次预期拒绝。答复器退出后剩余 9 次超时。文件读接口由测试替身提供。", "evidence": "docs/live-probe-results.md"}
+{"date": "2026-12-29", "id": "LINK-02", "state": "blocked", "note": "用户已暂停实机验证。待明确恢复后再验证原生同局刷新、两个不同席位及断连，不阻塞整局学习。", "evidence": "docs/live-probe-results.md"}
+{"date": "2026-12-29", "id": "LINK-03", "state": "doing", "note": "已通过 7 项本地只记录建议测试，包括过期、错席、重放和菜单变更。未接入 PER 回传或真实模型，保留前置条件。", "evidence": "docs/live-probe-results.md"}
+{"date": "2026-12-29", "id": "WHOLE-02", "state": "doing", "note": "已在固定输入验证调工、建设、生产和研究的同拍预算、条件采样与回执区分。需在修复后宿主验证实际扣款、取消退款及跨拍预留。", "evidence": "docs/opening-policy.md"}

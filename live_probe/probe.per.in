@@ -1,0 +1,38 @@
+(include "@AI.xs")
+(defrule
+    (true)
+=>
+    (up-modify-goal 100 c:= my-player-number)
+    (up-get-fact game-time 0 101)
+)
+(defrule
+    (up-compare-goal 112 c:!= 21907)
+=>
+    (up-modify-goal 112 c:= 21907)
+    (up-modify-goal 102 c:= 0)
+    (up-modify-goal 104 c:= 3)
+    (up-modify-goal 105 c:= 0)
+    (up-modify-goal 106 c:= 0)
+    (up-modify-goal 107 c:= 0)
+    (up-modify-goal 111 c:= 0)
+)
+(defrule
+    (up-compare-goal 100 c:== @P)
+    (up-compare-goal 111 c:== 0)
+    (up-compare-goal 101 g:>= 104)
+    (up-compare-goal 102 c:<= 10)
+=>
+    (up-modify-goal 104 g:= 101)
+    (up-modify-goal 104 c:+ 1)
+    (up-modify-goal 106 c:= 0)
+    (xs-script-call "lpTick")
+)
+(defrule
+    (up-compare-goal 111 c:== 0)
+    (up-compare-goal 106 c:> 0)
+=>
+    (up-modify-goal 107 g:= 106)
+    (up-modify-goal 106 c:= 0)
+    (xs-script-call "lpAck")
+    (up-modify-goal 107 c:= 0)
+)

@@ -4,11 +4,11 @@
 
 **[ROADMAP · 各版本目标与验收进度](ROADMAP.md)**　[独立模拟器](https://github.com/Halo103109/AOE2_sim) · [运行对局与保存数据](docs/project-data.md) · [本机教师库](docs/teacher-library.md) · [模仿训练技能清单](docs/imitation-skills.md) · [进度维护说明](roadmap/README.md) · [模拟器功能验收](docs/sim-completeness.md) · [早期架构与家庭海战案例](docs/simulator-plan.md)。
 
-**[项目方向](docs/ai-direction.md)**　无人格通用版从黑暗时代开始学习整局。π 负责经济、建设、时代与科技、生产、侦察、战略战术、任务中断和恢复。底座承担执行和微操。这是接管目标，当前常规 PPO 的策略权限仍以生产为主。
+**[项目方向](docs/ai-direction.md)**　无人格通用版从黑暗时代开始学习整局。π 负责经济、建设、时代与科技、生产、侦察、战略战术、任务中断和恢复。底座承担执行和微操。这是接管目标，当前常规 PPO 的策略权限仍以生产为主。新[黑暗时代开局菜单](docs/opening-policy.md)已在固定局面核对调工、建造、生产与科技的共同预算和命令仲裁，尚未接入训练。
 
 **[整局 π 与关键技术](docs/rl-whole-game.md)**　[常规对局训练、独立评估与停止条件](docs/rl-regular-training.md) · [历史生产实验](docs/rl-loop.md) · [输入与复现](docs/rl-loop-runtime.md)。先证明同底座同权限的学习增益。π 有自己的标量 critic。独立局面价值 V、行动比较 Q、全局裁判 G 先旁路，隐藏信息不能进入实战。
 
-**[优先实验，单机实时回传](docs/llm-live-probe.md)**　先用[独立探针草稿](docs/llm-live-probe-draft.md)验证 Python 在同局回传新数字，再验证模型建议和一次受限改令。尚无动态回传实机结论。该实验独立于常规训练。保留[价值研究](docs/ab-value.md)、[教师兼容边界](docs/per-xs-compatibility.md)与暂停的[旧经济验证赛](docs/net-080-league.md)。
+**[单机实时回传](docs/llm-live-probe.md)**　[离线探针与测试结果](docs/live-probe-results.md)已覆盖动态整数、非法回复、答复器退出和只记录建议。实机验证已暂停，尚无原生动态回传结论，未接入真实模型。该实验独立于常规训练。保留[价值研究](docs/ab-value.md)、[教师兼容边界](docs/per-xs-compatibility.md)与暂停的[旧经济验证赛](docs/net-080-league.md)。
 
 **[AB-NetK1 战斗候选与 K0 对照](docs/net-075a.md)**　两版都将运行诊断移到日志。K1 增加弓兵避塔、骑兵等攻城掩护、受击反应和安全骚扰。原版和选址保持不变，尚待实机核对。
 
