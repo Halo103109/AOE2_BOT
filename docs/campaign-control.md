@@ -1,6 +1,6 @@
 # 跨拍预算、任务恢复和统一仲裁
 
-2026-12-29 · [原开局菜单](opening-policy.md) · [整局学习](rl-whole-game.md) · [逐席地格观察](campaign-survey.md) · [控制器](../opening_policy/campaign.py) · [桥接层](../opening_policy/bridge.py) · [验收进度](../ROADMAP.md)
+2026-12-29 · [原开局菜单](opening-policy.md) · [整局学习](rl-whole-game.md) · [逐席地格观察](campaign-survey.md) · [临时任务与恢复](campaign-diversions.md) · [控制器](../opening_policy/campaign.py) · [桥接层](../opening_policy/bridge.py) · [验收进度](../ROADMAP.md)
 
 [独立策略头和梯度复核](campaign-network.md)已接入这一接口。覆盖 7 拍固定局面回放，尚无真实学习结论。
 
@@ -37,6 +37,7 @@ player = CampaignPolicy(
     rules, match=game.beat.match_id, generation=game.beat.generation,
     seat=seat, version=policy_version, seed=seed, ttl=lease_ticks,
     save_ticks=reservation_ticks, score=score, critic=critic, exclusive=DIRECT,
+    diversions=True,  # 可选临时任务，默认关闭
 )
 driver = Campaign(game, {seat: player})
 observed = Terrain(buildable=frozenset(visible_land), explore=known_waypoints,
@@ -48,7 +49,7 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 
 [预算模块](../opening_policy/treasury.py)以当拍实际可见库存为准。每席最多一个未支付的研究目标，可以涵盖升时代和其他科技。每种资源的可支配量为扣除本拍已选成本后的余额再减目标成本，下界为零。目标自身可以使用完整余额。选择目标提交时从预留转为支付申请。宿主拒绝支付需从新观测重新决定。已花成本的返还必须有模拟器事件，不能由释放额度推断。
 
-[任务模块](../opening_policy/field.py)只接受本接口发出的、仍与本席代际和授权一致的任务。授权到期的仲裁拍不立刻重抢同一对象，之后按新观测再选。授权过半后可以显式续期。保持和续期不重复执行。暂停仅对可移动或可复工对象开放，已付生产队列不伪装为可暂停。恢复采集和续建需要现存目标。初始建造至少要先确认执行者正在完成同类型、同位置地基。侦察可选本席提供的探路点或撤回点，战术可守卫或选择近期接触点。恢复追击要求当前仍见到目标位置。
+[任务模块](../opening_policy/field.py)只接受本接口发出的、仍与本席代际和授权一致的任务。授权到期的仲裁拍不立刻重抢同一对象，之后按新观测再选。授权过半后可以显式续期。保持和续期不重复执行。暂停仅对可移动或可复工对象开放，已付生产队列不伪装为可暂停。恢复采集和续建需要现存目标。初始建造至少要先确认执行者正在完成同类型、同位置地基。侦察可选本席提供的探路点或撤回点，战术可守卫或选择近期接触点。恢复追击要求原位置当前仍有可见的存活敌人。开启[临时任务](campaign-diversions.md)后，π 可在暂停时选择改采、撤回或回防，随后再次暂停并尝试恢复原任务。
 
 ## 谁可以在 π 没有下单时作决定
 
@@ -82,7 +83,7 @@ records, decisions = driver.step(game.beat, terrain={seat: observed})
 
 ```bash
 python3 -B -m unittest tests.test_campaign_policy tests.test_campaign_squads tests.test_campaign_survey
-python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host","tests.whole_survey_host"])'
+python3 -B -c 'import os,sys,unittest; sys.path.insert(0,os.environ["SIM_ROOT"]); sys.path.append(os.environ["WHOLE_ROOT"]); unittest.main(module=None,argv=["check","tests.test_campaign_policy","tests.whole_campaign_host","tests.whole_settlement_host","tests.whole_survey_host","tests.whole_temporary_host"])'
 ```
 
 [预算与公开视野测试](../tests/test_campaign_policy.py)及[跨拍仲裁测试](../tests/whole_campaign_host.py)提供可复查的输入和具体断言。

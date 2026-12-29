@@ -35,6 +35,8 @@ class Task:
     site: int = 0
     lost: bool = False
     site_identity: tuple = ()
+    detour: Intent | None = None
+    resource_point: tuple | None = None
 
 
 def _observed(view):
@@ -85,8 +87,11 @@ def _recovery(task, worker, own, view, contacts, types, terrain):
         point = site.pos
         a = Intent("construction", a.actor, "finish", target=site_id)
     elif a.verb == "gather":
-        points = [pos for i, _, pos, n, medium, _ in view.resources
-                  if i == a.target and n > 0 and medium == "land"]
+        points = [pos for i, name, pos, n, medium, _ in view.resources
+                  if i == a.target and n > 0 and medium == "land"
+                  and (not a.resource or name == a.resource)
+                  and (task.resource_point is None or pos == task.resource_point)
+                  and not any(u.resource_id == i for u in view.own)]
         if len(points) != 1:
             return replace(task, lost=True), None
         point = points[0]
@@ -96,10 +101,44 @@ def _recovery(task, worker, own, view, contacts, types, terrain):
         point = a.point
     elif a.verb == "assault":
         # Pursuit already involves danger. Require actual current contact on resume.
-        return task, a if any(p == a.point and seen for _, _, p, _, _, seen in contacts) else None
+        return task, a if any(p == a.point and seen and hp > 0
+                              for _, _, p, hp, _, seen in contacts) else None
     else:
         return task, None
     return task, a if _route_open(worker.pos, point, contacts, types, view) else None
+
+
+def _diversions(task, unit, view, contacts, types, terrain):
+    """Offer a cost-free substitute in the current domain. Never nest a second one."""
+    original = task.action
+    if task.lost or task.detour is not None:
+        return
+    if original.domain == "scouting" and original.verb == "move" and original.resource == "explore":
+        for point in terrain.rally:
+            if (point != original.point and dist(unit.pos, point) > .5
+                    and _route_open(unit.pos, point, contacts, types, view)):
+                yield Intent("scouting", unit.id, "move", point=point, resource="withdraw")
+    elif original.domain == "tactics" and original.verb == "assault":
+        bases = [(b.pos, types[b.kind].sight) for b in view.own
+                 if b.kind == "town_center" and b.hp > 0 and b.finished and not b.inside]
+        threats = {p for _, name, p, hp, _, current in contacts
+                   if current and hp > 0 and name in types and types[name].attack
+                   and p != original.point and any(dist(p, base) <= r for base, r in bases)}
+        for point in sorted(threats, key=lambda p: (dist(p, unit.pos), p))[:2]:
+            yield Intent("tactics", unit.id, "assault", point=point, resource="defend")
+    elif original.domain == "economy" and original.verb == "gather":
+        fields = {u.resource_id for u in view.own if u.resource_id}
+        best = {}
+        for uid, resource, point, amount, medium, _ in view.resources:
+            if (medium != "land" or amount <= 0 or uid in fields or uid == original.target
+                    or resource == original.resource or resource not in types[unit.kind].gathers
+                    or not _route_open(unit.pos, point, contacts, types, view)):
+                continue
+            rank = (dist(unit.pos, point), uid)
+            if resource not in best or rank < best[resource]:
+                best[resource] = rank
+        for resource, (_, uid) in sorted(best.items()):
+            yield Intent("economy", unit.id, "gather", target=uid, resource=resource)
 
 
 def _squads(singles, own, known):
@@ -115,7 +154,8 @@ def _squads(singles, own, known):
             t = known[a.actor]
             if t.action.domain not in ("scouting", "tactics"):
                 continue
-            anchor = (t.grant.goal, t.grant.phase, t.action.verb, t.action.point)
+            anchor = (t.grant.goal, t.grant.phase, t.action.verb, t.action.point,
+                      t.detour.point if t.detour else None)
         else:
             anchor = tuple(int(x // 8) for x in own[a.actor].pos)
         key = (a.domain, a.verb, a.point, a.resource, anchor)
@@ -133,7 +173,7 @@ def _squads(singles, own, known):
                 yield replace(group[i], members=members)
 
 
-def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0):
+def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0, diversions=False):
     """Attach visible military moves and changes to the exact previously owned grant."""
     view = frame.view
     own = {u.id: u for u in view.own}
@@ -155,20 +195,33 @@ def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0):
         known[actor] = task
         status.append((actor, task.action.domain, task.action.verb, task.action.item,
                        g.phase, g.expires, task.site, task.lost, resume is not None))
+        if diversions:
+            a, b = task.action, task.detour
+            detail = (b.resource, b.target, b.point) if b else ("", 0, None)
+            status[-1] += (a.resource, a.target, a.point, *detail)
         if "lifecycle" not in active:
             continue
         options = ["continue_current", "yield_to_base"]
         if not task.lost and 0 < g.expires - menu.tick <= ttl // 2:
             options.append("renew")
-        if g.phase == "paused" and resume is not None:
-            recovery[actor] = resume
-            options.append("resume")
-        elif (g.phase == "active" and not task.lost and
+        if g.phase == "paused":
+            if resume is not None:
+                restore = Intent("lifecycle", actor, "resume")
+                extra.append(restore)
+                recovery[restore] = resume
+            if diversions:
+                for target in _diversions(task, u, view, contacts, types, terrain):
+                    alternative = Intent("lifecycle", actor, "resume", target=target.target,
+                                         point=target.point, resource=target.resource)
+                    extra.append(alternative)
+                    recovery[alternative] = target
+        elif (g.phase == "active" and (not task.lost or task.detour is not None) and
               task.action.verb in ("build", "finish", "gather", "move", "assault")
               and (task.action.verb != "build" or task.site)):
             options.append("interrupt_pause")
         for operation in options:
-            extra.append(Intent("lifecycle", actor, operation))
+            extra.append(Intent("lifecycle", actor, operation,
+                                resource=task.detour.resource if task.detour else ""))
     for u in own.values():
         spec = types[u.kind]
         if (u.id in frame.grants or u.id in cooling or u.inside or not u.finished
@@ -188,7 +241,7 @@ def field_menu(menu, frame, rules, terrain, tasks, *, ttl=0):
                 extra.append(Intent("tactics", u.id, "assault", point=point))
     extra += list(_squads(extra, own, known))
     catalog = tuple(sorted([a for a in menu.catalog if a.actor not in cooling] + extra,
-                           key=lambda a: a.key))
+                           key=lambda a: a.ordering))
     check(len(catalog) == len({a.key for a in catalog}), "ambiguous field action")
     state = replace(menu.state, tasks=tuple(sorted(status)), contacts=contacts)
     return replace(menu, state=state, catalog=catalog), known, recovery
@@ -200,7 +253,12 @@ def change(frame, action, known, recovery, *, ttl):
     check(frame.grants.get(action.actor) == grant, "stale capability")
     plan = None
     if action.verb == "resume":
-        a = recovery[action.actor]
+        check(action in recovery, "unapproved destination")
+        a = recovery[action]
+        if action.diversion:
+            check(a.verb in ("move", "gather", "assault") and task.detour is None
+                  and (a.target, a.point, a.resource) == (action.target, action.point, action.resource),
+                  "invalid diversion")
         check(a.verb in ("finish", "gather", "move", "assault") and a.domain == grant.domain,
               "unsafe or paid resume")
         order = UnitOrderSpec(a.actor, a.verb, a.target, a.point, a.item)
@@ -257,4 +315,4 @@ def verify_change(record, request, action, task, resume, previous_verb):
     check(expected is not None and len(replies) == 1, "missing transition command")
     _validate_receipt(record, after, replies[0], expected, pause=pause)
     check(replies[0].accepted, "transition not executed")
-    return Outcome(action, "paused" if pause else "resumed", "free")
+    return Outcome(action, "paused" if pause else "diverted" if action.diversion else "resumed", "free")

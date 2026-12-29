@@ -55,7 +55,7 @@ def budget_menu(base, modes, previous, *, duration):
         extra = (Intent("upgrade", t.actor, "release", t.item),)
     else:
         extra = tuple(replace(a, verb="reserve") for a in targets)
-    catalog = tuple(sorted((*base.catalog, *extra), key=lambda a: a.key))
+    catalog = tuple(sorted((*base.catalog, *extra), key=lambda a: a.ordering))
     return replace(base, catalog=catalog, saving=previous, save_ticks=duration), reason
 
 

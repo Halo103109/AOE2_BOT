@@ -81,9 +81,11 @@ class _Pending:
 
 class CampaignPolicy(SeatPolicy):
     """One active seat. The host must invoke rules_for_beat before arbitration."""
-    def __init__(self, rules, *, save_ticks, exclusive=(), **options):
+    def __init__(self, rules, *, save_ticks, exclusive=(), diversions=False, **options):
         super().__init__(rules, **options)
         check(type(save_ticks) is int and save_ticks > 0, "invalid savings duration")
+        check(type(diversions) is bool, "invalid diversion switch")
+        self.diversions = diversions
         self.save_ticks = save_ticks
         self._exclusive = authority(exclusive)
         self.saving = None
@@ -96,7 +98,8 @@ class CampaignPolicy(SeatPolicy):
         check(all(frame.modes.get(k) == "policy" for k in self._exclusive),
               "exclusive domain unavailable")
         base = Opening.from_frame(frame, self.rules, buildable=terrain.buildable)
-        base, tasks, recovery = field_menu(base, frame, self.rules, terrain, self._tasks, ttl=self.ttl)
+        base, tasks, recovery = field_menu(base, frame, self.rules, terrain, self._tasks,
+                                           ttl=self.ttl, diversions=self.diversions)
         menu, reason = budget_menu(base, frame.modes, self.saving, duration=self.save_ticks)
         menu = replace(menu, state=replace(menu.state, history=self._history, exclusive=self._exclusive))
         return menu, tasks, recovery, reason
@@ -156,7 +159,7 @@ class CampaignPolicy(SeatPolicy):
                 transitions[a] = Outcome(a, status, "no-command")
             elif a.domain == "lifecycle":
                 transitions[a] = verify_change(record, p.changes[a], a, p.known[a.actor],
-                                                p.recovery.get(a.actor), p.previous[a.actor])
+                                                p.recovery.get(a), p.previous[a.actor])
         outcomes = audit(p.trace, record, window=window, transitions=transitions)
         tasks = dict(p.known)
         for row in outcomes:
@@ -167,10 +170,18 @@ class CampaignPolicy(SeatPolicy):
                 tasks.pop(a.actor, None)
             elif a.domain == "lifecycle":
                 task = tasks[a.actor]
-                action = p.recovery[a.actor] if a.verb == "resume" else task.action
-                tasks[a.actor] = replace(task, grant=record.grants[a.actor], action=action)
+                if a.diversion:
+                    task = replace(task, detour=p.recovery[a])
+                elif a.verb == "resume":
+                    task = replace(task, action=p.recovery[a], detour=None)
+                tasks[a.actor] = replace(task, grant=record.grants[a.actor])
             else:
-                tasks[a.actor] = Task(record.grants[a.actor], a)
+                point = None
+                if a.verb == "gather":
+                    points = [r[2] for r in p.trace.opening.state.resources if r[0] == a.target]
+                    check(len(points) == 1, "ambiguous resource identity")
+                    point = points[0]
+                tasks[a.actor] = Task(record.grants[a.actor], a, resource_point=point)
         self._tasks = tasks
         # Only the policy's own previous choices and already observed totals.
         # No host status, order target, payment or privileged result enters this cache.

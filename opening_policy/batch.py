@@ -68,7 +68,7 @@ def _check_episode(ep, reference, schedule, exclusive):
         check(tuple(row.action for row in d.outcomes) == tuple(a for _, a in assignments(trace.actions))
               and menu.step(trace.actions).saving == d.saving, "missing action evidence")
         for row in d.outcomes:
-            expected = STATUS.get(row.action.verb)
+            expected = "diverted" if row.action.diversion else STATUS.get(row.action.verb)
             check((row.status == expected if expected else row.status in ("accepted", "rejected"))
                   and row.payment != "price-mismatch",
                   "incomplete command evidence")

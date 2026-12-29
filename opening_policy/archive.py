@@ -102,6 +102,16 @@ def _check_execution(d, exclusive):
         a = row.action
         if row.status in ("accepted", "rejected"):
             accepted[a.actor] = ((a.verb,), a.domain, row.status == "accepted")
+        elif row.status == "diverted":
+            check(a.diversion and row.payment == "free" and bool(a.target) != (a.point is not None),
+                  "invalid diversion receipt")
+            if a.point is not None:
+                check(a.resource in ("defend", "withdraw"), "wrong diversion purpose")
+                accepted[a.actor] = ((("assault",), "tactics", True) if a.resource == "defend"
+                                     else (("move",), "scouting", True))
+            else:
+                check(a.resource in ("wood", "food", "gold", "stone"), "wrong gathering type")
+                accepted[a.actor] = (("gather",), "economy", True)
         elif row.status == "resumed":
             accepted[a.actor] = (("move", "assault", "gather", "finish"), None, True)
         elif row.status == "paused" and row.payment == "free":

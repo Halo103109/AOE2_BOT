@@ -49,6 +49,18 @@ class Intent:
                   and len(self.actors) == len(set(self.actors)) <= MAX_ACTORS, "invalid squad")
 
     @property
+    def diversion(self):
+        # A bare resume restores the original. An explicit destination is a
+        # temporary same-domain assignment, compiled from the live menu only.
+        return self.domain == "lifecycle" and self.verb == "resume" and (
+            self.point is not None or self.target != 0)
+
+    @property
+    def ordering(self):
+        return (self.domain, self.actor, self.verb, self.item, self.diversion,
+                self.target, self.point or (), self.members)
+
+    @property
     def actors(self):
         return (self.actor, *self.members)
 

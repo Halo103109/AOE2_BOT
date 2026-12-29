@@ -92,8 +92,13 @@ def options(query):
         unit = own.get(a.actor)
         task = tasks.get(a.actor)
         actor_pos = unit[2] if unit else (0., 0.)
-        dest = a.point or targets.get(a.target, actor_pos)
-        foe = contact.get(dest) if a.point else None
+        point, target, purpose = a.point, a.target, a.resource
+        if task and len(task) == 15 and a.verb == "resume" and not a.diversion:
+            # Restoring a task without new parameters still has a destination.
+            # Resolve private handles against this seat's own observed objects.
+            purpose, target, point = task[9:12]
+        dest = point or targets.get(target, actor_pos)
+        foe = contact.get(dest) if point else None
         # Absolute handles are lookup keys only. Include unit counts, composition
         # and geometry so a leader alone is distinguishable from its formation.
         squad = [own[i] for i in a.actors] if unit else []
@@ -101,7 +106,7 @@ def options(query):
         center = tuple(sum(u[2][i] for u in squad) / max(1, n) for i in range(2))
         vec = [
             *_hot(a.domain, DOMAINS), *_hot(a.verb, VERBS), *_hot(a.item, ITEMS),
-            *_hot(a.resource, PURPOSES), *_hot(unit[1] if unit else "", TYPES),
+            *_hot(purpose, PURPOSES), *_hot(unit[1] if unit else "", TYPES),
             *_hot(task[2] if task else "", VERBS), *_cost(a.cost), a.pop / 5,
             actor_pos[0] / 100, actor_pos[1] / 100, dest[0] / 100, dest[1] / 100,
             dist(actor_pos, dest) / 50, hp.get(a.actor, 0) / 100, unit[6] / 10 if unit else 0,
