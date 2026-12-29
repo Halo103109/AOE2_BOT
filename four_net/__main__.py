@@ -13,17 +13,20 @@ from pi_ppo_4628.bridge import output
 from training.loop.protocol import digest, encode, require, sealed
 from training.open_parallel import guard
 
-from . import collect, opponents, plan, runtime
+from . import collect, opponents, plan, runtime, standard
 
 
 def execute(args):
+    if args.action.startswith('standard-'):
+        paths = {k: _safe_path(Path(v)) for k, v in plan.read(args.inputs).items()} if args.inputs else {}
+        return standard.check(plan.read(args.config), paths, inspect=args.action == 'standard-inspect')
     p = plan.protocol(plan.read(args.config))
     if args.action == 'plan':
         return dict(status='PLAN_ONLY', manifest=p, plan=digest(p))
     require(sys.platform == 'linux', 'Linux required')
     if args.action == 'fixture':
-        Budget(plan.ROOT, Limits(workers=1)).room(start=True)
-        return runtime.fixture(p, args.engine)
+        Budget(plan.ROOT, Limits(workers=args.workers)).room(start=True)
+        return runtime.fixture(p, args.engine, workers=args.workers, negative=args.negative_load)
     paths = {k: _safe_path(Path(v)) for k, v in plan.read(args.inputs).items()}
     if args.action == 'inspect':
         from tools import loop_reference
@@ -35,7 +38,7 @@ def execute(args):
                       for name in p['scripts']}
         return dict(status='INSPECTED_ONLY', identities=identities, plan=digest(p),
                     bindings={k: digest(v) for k, v in identities.items()})
-    ex = runtime.bind(p, paths)
+    ex = runtime.bind(p, paths, pi_only=args.pi_only_research)
     pin = digest(ex.p)
     if args.action == 'bind':
         return dict(status='BOUND', manifest=ex.p, manifest_sha256=pin)
@@ -50,18 +53,28 @@ def execute(args):
         budget = Budget(root, limits)
         budget.room(start=True)
         producer._prepare(root, ex.p, create)
-        return ex.execute(args.action, root, budget, args.candidate)
+        # The shared output guard reserves roots containing schedule.json.gz for studies.
+        return ex.execute(args.action, root/'round', budget, args.candidate)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest='action', required=True)
+    for name in ('standard-check', 'standard-inspect'):
+        cmd = commands.add_parser(name, allow_abbrev=False)
+        cmd.add_argument('--config', type=Path, default=standard.DEFAULT)
+        cmd.add_argument('--inputs', type=Path)
     for name in ('plan', 'fixture', 'inspect', 'bind', 'probe', 'sample', 'fit', 'audit', 'evaluate', 'verify'):
         cmd = commands.add_parser(name, allow_abbrev=False)
         if name == 'fixture':
             cmd.add_argument('--engine', type=Path, required=True)
+            cmd.add_argument('--workers', type=int, choices=(1, 2), default=1)
+            cmd.add_argument('--negative-load', action='store_true')
             cmd.set_defaults(config=plan.DEFAULT)
             continue
+        cmd.set_defaults(pi_only_research=False)
+        if name in ('bind', 'probe', 'sample', 'fit', 'audit', 'verify'):
+            cmd.add_argument('--pi-only-research', action='store_true')
         cmd.add_argument('--config', type=Path, default=plan.DEFAULT)
         if name != 'plan':
             cmd.add_argument('--inputs', type=Path, required=True)

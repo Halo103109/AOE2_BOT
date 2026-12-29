@@ -7,14 +7,18 @@ from joint_review import visible
 from pi_audit import verified
 from pi_ppo import parents
 from training.loop import actions, data, identity, observation, representation
-from training.loop.protocol import digest, fingerprint, recorded, require, unseal
-from training.referee_data import tasks
+from training.loop.protocol import digest, fingerprint, require, unseal
+from training.referee_data import seats, tasks
+
+from . import terminal
 
 
 class Policy:
     """A PPO checkpoint also stores unused heads. Never expose their random outputs as V or Q."""
     def __init__(self, model):
-        self.net, self.sha256 = model.net, model.sha256
+        self.net, self.sha256, self.phases = model.net, model.sha256, model.phases
+        require(self.phases in ({'clone'}, {'clone', 'ppo'}) and not self.net.training,
+                'unverified actor phase')
 
     def __deepcopy__(self, memo):
         return self
@@ -23,7 +27,7 @@ class Policy:
         import torch
         representation.validate(state, mask)
         require(set(state) == {'schema', 'tables', 'map', 'choices'} and len(mask) == len(actions.ACTIONS)
-                and all(type(i) is int and i < len(actions.PRODUCTION) for i in state['choices']),
+                and all(type(i) is int and 0 <= i < len(actions.PRODUCTION) for i in state['choices']),
                 'foreign view or menu')
         with torch.inference_mode():
             out = self.net([dict(state=state, mask=mask)], phase='ppo')
@@ -96,10 +100,18 @@ def payments(doc, summary, seat, side):
 def check(doc, summary, recording, actors, options):
     job, body = summary['job'], unseal(doc['snapshot'])
     seat, other = job['seat'], job['against']
+    require(summary['recording'] == digest(recording) and summary['evidence'] == digest(doc)
+            and [seat, other] in ([1, 2], [2, 1]), 'unbound evidence')
+    diagnostic = options['source'] == 'diagnostic'
+    require(options['source'] == 'sim' or diagnostic and job['stage'] == 'probe' and not options['tasks'],
+            'unexpected recording source')
     profile = dict(rules=digest(options['rules']), book=digest(options['book']))
     visible._profile(doc, profile)
     wanted = tasks.expected(job, entries=actors.entries, engine=actors.engine, salt=job['salt'],
-                            stock=options['book']['stock'], period=options['period'], **profile)
+                            stock=options['book']['stock'], period=options['period'], source=options['source'], **profile)
+    if actors.entries[job['opponent']].get('origin') == 'host-diagnostic':
+        require(diagnostic, 'diagnostic host outside fixture')
+        wanted['players'][str(other)]['diagnostic'] = True
     controller = wanted['players'][str(seat)]
     if options['tasks']:
         controller.update(sample=True, stream=options['stream'])
@@ -119,17 +131,23 @@ def check(doc, summary, recording, actors, options):
     hz = job['case']['game']['hz']
     require(next(steps, None) is None and 0 < summary['seconds'] <= job['case']['game']['limit_s']
             and ticks-frame['ticks'] < summary['seconds']*hz <= ticks, 'wrong terminal clock')
-    require(summary['source'] == 'sim' and summary['pool'] == actors.identity and summary['engine'] == actors.engine
+    require(summary['source'] == options['source'] and summary['pool'] == actors.identity and summary['engine'] == actors.engine
             and body['branch'] == summary['match'] and body['session'] == summary['hash']
             and body['version'] == identity.VERSION and body['action_schema'] == actions.ACTIONS_ID
             and body['structured'] == representation.SCHEMA_ID and body['observation'] == observation.SCHEMA
             and body['execution'] == digest([doc['execution'], doc['jobs']])
             and all(j['id'] == i and j['owner'] in (seat, other) for i, j in enumerate(doc['jobs']))
             and set(recording) == set(options['tasks']), 'wrong parent or recording')
+    result = terminal.check(doc, summary)
+    seats.labels(summary, job)
+    if job['stage'] == 'independent':
+        terminal.check_frames(doc, summary)
+    else:
+        require(doc['global_frames'] == [], 'unexpected global frames')
     parents._decisions(doc, summary, controller, actors)
     counts = parents.execution(doc, summary)
     if recording:
-        parents._trajectory(recording, doc, summary, controller, options)
+        parents._trajectory(recording, dict(doc, snapshot=terminal.native(doc)), summary, controller, options)
     starts = [[r['seat'], r['state'], r['mask'], r['x']] for r in doc['decisions'] if r['tick'] == 0]
     opponent = body['players'][str(other)]
     require([r[0] for r in starts] == ([seat] if opponent['kind'] == 'external' else [1, 2]),
@@ -139,8 +157,9 @@ def check(doc, summary, recording, actors, options):
     require(theirs['accepted'] > 0, 'opponent issued no accepted commands')
     if opponent['kind'] == 'external':
         proof = doc['script']
-        info = actors.hosts[opponent['sha256']].receipt['identity']
-        require(proof['program'] == info['seats'][str(other)]['program'] and proof['seat'] == other
+        host = actors.hosts[opponent['sha256']].receipt
+        program = host['program'] if opponent.get('diagnostic') else host['identity']['seats'][str(other)]['program']
+        require(proof['program'] == program and proof['seat'] == other
                 and proof['scans'] == len(body['tape']) == proof['acknowledged'] and proof['steps'] > 0
                 and fingerprint(proof['trace']) and not summary['opponent']['decisions'],
                 'missing script execution')
@@ -151,5 +170,5 @@ def check(doc, summary, recording, actors, options):
         parents._decisions(doc, swapped, opponent, actors)
         parents.execution(doc, swapped)
     return dict(summary=digest(summary), opening=digest([body['specification'], starts]),
-                result=recorded(summary, seat), refused_lines=counts['refused_lines'], subject=mine,
+                result=result, terminal=digest(doc['terminal']), refused_lines=counts['refused_lines'], subject=mine,
                 opponent=theirs, script=doc['script'], snapshot=doc['snapshot']['sha256'])

@@ -12,7 +12,36 @@ from tools import teacher_library
 from .plan import read
 
 
-def program(name, spec, path, game, seat):
+def public_program(game, seat):
+    """The only program available to a pathless diagnostic Factory."""
+    from sim.match import Match
+    from sim.per.host_scenario import load_for_match
+    from sim.per.sources import MappingSource
+    source = MappingSource({
+        'ai/toy.per': b'(include "toy") (defrule (true) => (xs-script-call "Signal") (disable-self)) '
+                      b'(defrule (goal 40 7) => (train villager) (disable-self))',
+        'xs/toy.xs': b'void Signal() { xsSetGoal(40, 7); }',
+    })
+    return load_for_match(source, 'ai/toy.per', Match(**game), seat, per_root='ai', xs_root='xs')
+
+
+class PublicProgramMismatch(ValueError):
+    """Identifies the intended negative fixture failure in the child receipt."""
+
+
+class PublicHost(script_host.Diagnostic):
+    """Serialize the same Factory as a verified host, never a parsed guest program."""
+    @property
+    def factory(self):
+        return self.script
+
+    @property
+    def receipt(self):
+        return dict(schema='ab.loop.diagnostic.v1', program=self.factory.identity['seats']['2']['program'],
+                    training_eligible=False)
+
+
+def program(name, spec, path, game, seat, *, control=False):
     from sim.match import Match
     from sim.per.host import inspect
     from sim.per.host_scenario import load_for_match
@@ -29,9 +58,13 @@ def program(name, spec, path, game, seat):
                 'unregistered library entry')
         entry = 'ai/'+item['stem']+'.per'
         files = {entry: teacher_library.read_entry(path, item)}
+    standard = spec.get('scope') == 'standard-land-1v1'
+    require(not control or standard, 'unregistered difficulty control')
+    level = 'difficulty-hardest' if control else 'difficulty-extreme'
+    maps = ('random-map', 'arabia-map', 'low-resources-start', 'dark-age-start') if standard else ('scenario-map',)
     script = load_for_match(MappingSource(files), entry, Match(**game), seat, per_root='ai', xs_root='xs',
-                            defines=('difficulty-extreme', 'conquest', 'scenario-map', 'tiny-map'))
-    require({d for d in script.defines if d.startswith('difficulty-')} == {'difficulty-extreme'}
+                            defines=(level, 'conquest', *maps, 'tiny-map'))
+    require({d for d in script.defines if d.startswith('difficulty-')} == {level}
             and f'up-player-{seat}' in script.defines and script.rules and fingerprint(script.digest),
             'wrong expanded script seat, rules or difficulty')
     gaps = inspect(script, service=Services)['gaps']
@@ -48,6 +81,10 @@ def identity(p, name, path):
         script = program(name, info, path, game, seat)
         seats[str(seat)] = dict(program=script.digest, defines=sorted(script.defines),
                                 files=digest(dict(script.files)), rules=len(script.rules), xs=bool(script.includes))
+        if info.get('scope') == 'standard-land-1v1':
+            control = program(name, info, path, game, seat, control=True)
+            require(control.digest != script.digest, 'indistinguishable difficulty programs')
+            seats[str(seat)]['hardest_control'] = control.digest
     return dict(name=name, **info, seats=seats, engine=p['engine'], profile=p['profile'],
                 case=digest(p['cases'][0]), auto_gather=False, allow_approximate=False,
                 mode='sim-per-xs', original_game=False)
@@ -56,12 +93,18 @@ def identity(p, name, path):
 @dataclass(frozen=True)
 class Factory:
     """Spawn-safe recipe. Reload and recheck the actual bytes inside each worker."""
-    path: Path
+    path: Path | None
     identity: dict
 
     def __call__(self, *, seat, settings, seed, reverse, rules, book):
         info = self.identity
-        script = program(info['name'], info, self.path, settings, seat)
+        if self.path is None:
+            require(info['name'] == 'public-fixture' and seat == 2, 'unknown diagnostic')
+            script = public_program(settings, seat)
+            if script.digest != info['seats'][str(seat)]['program']:
+                raise PublicProgramMismatch('public fixture program changed')
+        else:
+            script = program(info['name'], info, self.path, settings, seat)
         require(script.digest == info['seats'][str(seat)]['program'], 'script changed after inspection')
         from sim.match import Match
         from sim.per.host_controller import for_match
@@ -75,13 +118,13 @@ def approved(info, path, envelope, pin):
     require(fingerprint(pin), 'missing independent host approval')
     receipt = unseal(envelope, pin)
     key = digest(info)
-    require(receipt['identity'] == info and receipt['package'] == info['package']
+    require(digest(receipt['identity']) == key and receipt['package'] == info['package']
             and receipt['runtime'] == info['engine'] and receipt['difficulty'] == 'extreme',
             'wrong host identity, package, runtime or difficulty')
     require(receipt['xs'] == ('passed' if any(v['xs'] for v in info['seats'].values()) else 'absent'),
             'wrong XS coverage')
     host = pool.Host(receipt, Factory(path, info))
-    host.verify(key, info['engine'], 'castle-push', {pin})
+    host.verify(key, info['engine'], info.get('scope', 'castle-push'), {pin})
     return host
 
 

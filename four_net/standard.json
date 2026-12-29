@@ -1,0 +1,19 @@
+{
+  "schema": "ab.four-net.standard-land.v1",
+  "case": {
+    "name": "standard-land-1v1",
+    "lineup": ["@", "?"],
+    "game": {
+      "teams": [1, 2], "terrain": "open", "ages": [1, 1],
+      "stock": [200, 200, 100, 150], "spacing": 36,
+      "cap": 200, "hz": 2, "interval": 3, "limit_s": 5400
+    }
+  },
+  "stage": "official",
+  "profile": null,
+  "study": null,
+  "reference": null,
+  "heads": {},
+  "hosts": {},
+  "calibration": null
+}

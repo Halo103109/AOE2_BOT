@@ -21,7 +21,10 @@ SCRIPT = ('official', 'immortal', 'rehoboam')
 TRAIN = dict(official=['official'], teachers=['immortal', 'rehoboam'], self=['history'])
 THRESHOLDS = dict(official=95, immortal=90, rehoboam=90)
 DEFAULT = Path(__file__).with_name('prototype.json')
-SCHEMA = 'ab.four-net.v0.1'
+SCHEMA = 'ab.four-net.v0.1/evidence-2'
+CASTLE = 'castle-push/diagnostic-only'
+ROLES = dict(pi='sample-train/greedy-elsewhere', v='own-visible-four-outcomes',
+             q='legal-estimates-only/no-control/no-label', g='new-game-post-hoc-only/no-reward')
 FLAGS = dict(**ppo.FLAGS, automatic_progression=False, deployment=False, backend='sim', original_game=False)
 
 
@@ -111,8 +114,8 @@ def protocol(config):
                 stage=stage, config=config, salt=salt, first=min(sum(seeds.values(), [])), seeds=seeds,
                 jobs=jobs, opponents=TRAIN[stage], budget=budget, terminal=registration.reward(),
                 scripts={k: dict(scripts[k], difficulty='extreme', receipt=hosts.get(k)) for k in names},
-                joint=joint_plan, roles=dict(pi='sample-train/greedy-elsewhere', v='own-visible-four-outcomes',
-                    q='legal-estimates-only/no-control/no-label', g='approved-prefix-post-hoc-only/no-reward'),
+                joint=joint_plan, roles=ROLES, domain=CASTLE, promotion=False,
+                verification=dict(p['verification'], sealed_replay=True, external_acknowledge=True),
                 criteria=dict(strict_percent=THRESHOLDS, min_families=p['limits']['min_families'],
                               unit='opening-family', draws=2000, seed=17, confidence=.95),
                 diagnostic=dict(seed=2789999, salt='ab-235-probe', source='diagnostic'),

@@ -1,5 +1,9 @@
 """Public handwritten frames and optional CPU forwards. No session, fit, scripts or real checkpoints."""
 from contextlib import redirect_stdout
+from copy import deepcopy
+import multiprocessing
+import os
+import sys
 from dataclasses import dataclass
 from importlib.util import find_spec
 from io import StringIO
@@ -10,7 +14,7 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock, patch
 
-from four_net import __main__ as cli, collect, curriculum, evidence, opponents, plan, runtime
+from four_net import __main__ as cli, collect, curriculum, evidence, opponents, plan, referee, runtime, standard, terminal
 from joint_review import sources, visible
 from pi_match import contract
 from pi_ppo import parents
@@ -18,6 +22,7 @@ from tests.test_joint_review import PROFILE, pins, sample
 from training.loop import actions, archive, identity, observation, representation, trace
 from training.loop.protocol import digest, sealed, unseal
 from training.loop.splits import partition
+from training.referee_data import replay, schema
 
 
 def registration(**extra):
@@ -81,7 +86,11 @@ class Registration(unittest.TestCase):
                        dict(reward='use-g'), dict(controller='use-q')]:
             with self.subTest(change=change), self.assertRaises(ValueError):
                 registration(**change)
-        self.assertEqual(runtime.observers(registration(), {})[0], (None, None))
+        with self.assertRaisesRegex(ValueError, 'four verified'):
+            runtime.observers(registration(), {})
+        models, status = runtime.observers(registration(), {}, pi_only=True)
+        self.assertEqual(models, (None, None, None))
+        self.assertEqual(status['mode'], 'pi-only-research')
         with self.assertRaisesRegex(ValueError, 'unregistered'):
             runtime.observers(registration(), dict(q_report=Path('unregistered')))
 
@@ -190,32 +199,36 @@ class Forecasts(unittest.TestCase):
 
 
 class Scoring(unittest.TestCase):
+    candidate = digest('frozen')
+
     @classmethod
     def setUpClass(cls):
         cls.plan = registration(families=40, hosts={'official': digest('approval')})
-        cls.candidate = digest('frozen')
         cls.plan['bindings'] = dict(official=digest('verified'))
 
-    def results(self, p):
+    @classmethod
+    def results(cls, p):
         return [dict(job=j, source='sim', status='win', winners=[2], ending='conquest', engine=p['engine'],
-                     actor=self.candidate, opponent_id=p['bindings'][j['opponent']], subject=dict(target='win'))
+                     actor=cls.candidate, opponent_id=p['bindings'][j['opponent']], subject=dict(target='win'))
                 for j in p['jobs']['test']]
 
     def test_exactly_95_and_timeout_never_count_as_wins(self):
         p, rows = self.plan, self.results(self.plan)
         for r in rows[:4]:
             r.update(ending='score', subject=dict(target='unresolved'))
-        a = curriculum.evaluate(p, rows, self.candidate)
-        self.assertEqual(a, curriculum.evaluate(p, rows, self.candidate))
+        a = curriculum.statistics(p, rows, self.candidate)
+        self.assertEqual(a, curriculum.statistics(p, rows, self.candidate))
         self.assertEqual(a['hold'], ['official/threshold'])
         stats = a['by_opponent']['official']
         self.assertEqual((stats['families'], stats['games'], stats['counts']['timeout']), (40, 80, 4))
         self.assertEqual(stats['win_rate'], .95)
         self.assertLess(stats['ci95'][0], .95)
         rows[3] = self.results(p)[3]
-        self.assertEqual(curriculum.evaluate(p, rows, self.candidate)['status'], 'REVIEW_ONLY')
+        self.assertFalse(curriculum.statistics(p, rows, self.candidate)['hold'])
+        with self.assertRaisesRegex(ValueError, 'four verified'):
+            curriculum.evaluate(p, rows, self.candidate)
         rows[0].update(status='failure')
-        self.assertEqual(curriculum.evaluate(p, rows, self.candidate)['hold'], ['official/execution-failure'])
+        self.assertEqual(curriculum.statistics(p, rows, self.candidate)['hold'], ['official/execution-failure'])
 
     def test_both_teachers_individually_and_old_stage(self):
         p = registration(stage='teachers', families=40, prior=digest('prior'),
@@ -226,25 +239,29 @@ class Scoring(unittest.TestCase):
             bad = [r for r in rows if r['job']['opponent'] == name][:4 if name == 'official' else 8]
             for r in bad:
                 r.update(winners=[1], subject=dict(target='loss'))
-        report = curriculum.evaluate(p, rows, self.candidate)
+        report = curriculum.statistics(p, rows, self.candidate)
         self.assertCountEqual(report['hold'], [k+'/threshold' for k in plan.SCRIPT])
 
     def test_unpaired_foreign_or_relabelled_rows_rejected(self):
         p = self.plan
+        rows = self.results(p)
+        rows[-1] = rows[0]
+        with self.assertRaisesRegex(ValueError, 'slate'):
+            curriculum.statistics(p, rows, self.candidate)
         for change in [dict(actor=p['warm']), dict(source='synthetic'), dict(engine=digest('other')),
                        dict(opponent_id=digest('fake')), dict(job=p['jobs']['train'][0])]:
             rows = self.results(p)
             rows[0].update(change)
             with self.subTest(change=change), self.assertRaises(ValueError):
-                curriculum.evaluate(p, rows, self.candidate)
+                curriculum.statistics(p, rows, self.candidate)
         with self.assertRaises(ValueError):
-            curriculum.evaluate(p, rows[1:], self.candidate)
+            curriculum.statistics(p, rows[1:], self.candidate)
 
     def test_small_slate_and_failures(self):
         p = registration(hosts={'official': digest('approval')})
         p['bindings'] = self.plan['bindings']
         rows = self.results(p)
-        self.assertEqual(curriculum.evaluate(p, rows, self.candidate)['hold'], ['official/small-sample'])
+        self.assertEqual(curriculum.statistics(p, rows, self.candidate)['hold'], ['official/small-sample'])
         rows[0].update(status='draw', ending='conquest', subject=dict(target='draw'), winners=[])
         rows[1].update(status='timeout', ending='timeout', subject=dict(target='unresolved'), winners=[])
         rows[2].update(status='failure', error='ScriptError')
@@ -267,12 +284,14 @@ class Scoring(unittest.TestCase):
             review = archive.write(root/'dev/review.json.gz', dict(protocol=protocol, fit=fit,
                                                                    candidate=candidate, hold=[]))
             archive.write(root/'test/results.json.gz', rows)
-            report = curriculum.evaluate(p, rows, candidate)
+            report = dict(curriculum.statistics(p, rows, candidate), candidate=candidate,
+                          protocol=protocol, results=digest(rows), status='REVIEW_ONLY', promotion=True)
             pin = archive.write(root/'evaluation.json.gz', dict(report, review=review))
             current = registration(stage='teachers', prior=pin, hosts=dict(official=digest('approval'),
                                    immortal=digest('I'), rehoboam=digest('R')))
             current['bindings'] = dict(p['bindings'], immortal=digest('i'), rehoboam=digest('r'))
-            self.assertEqual(curriculum.prior(root, pin, 'official', current)[0], model)
+            with self.assertRaisesRegex(ValueError, 'diagnostic'):
+                curriculum.prior(root, pin, 'official', current)
             for expected, stage, target in [(digest('other'), 'official', current), (pin, 'teachers', current),
                     (pin, 'official', dict(current, bindings=dict(official=digest('fake')))),
                     (pin, 'official', dict(current, seeds=p['seeds']))]:
@@ -286,10 +305,11 @@ class Scoring(unittest.TestCase):
         p['history_model'] = digest('history')
         self.assertEqual({j['opponent'] for j in p['jobs']['train']}, {'history'})
         rows = self.results(dict(p, bindings=dict(p['bindings'], history=p['history_model'])))
-        result = curriculum.evaluate(p, rows, self.candidate)
+        result = curriculum.statistics(p, rows, self.candidate)
         self.assertEqual(set(result['by_opponent']), {'history', *plan.SCRIPT})
         self.assertIsNone(result['by_opponent']['history']['strict_percent'])
-        self.assertEqual(result['status'], 'held')
+        self.assertIn('history/small-sample', result['hold'])
+        self.assertNotIn('status', result)
 
 
 @dataclass
@@ -300,9 +320,11 @@ class Receipt:
     reason: str
 
 
-def parent_fixture(p):
+def parent_fixture(p, limit_s=None):
     """Hands a real Ledger two receipts and one engine-style queued event, without starting a game."""
-    job = p['jobs']['dev'][0]
+    job = deepcopy(p['jobs']['dev'][0])
+    if limit_s is not None:
+        job['case']['game']['limit_s'] = limit_s
     actor, foe, program = map(digest, ('actor', 'external', 'program'))
     entries = dict(behavior=dict(controller=dict(kind='network', sha256=actor), strategy='balanced'),
                    official=dict(controller=dict(kind='external', sha256=foe), strategy='balanced'))
@@ -333,10 +355,22 @@ def parent_fixture(p):
                   [Receipt(7, 'move', True, '')])
     cost = [0, 25, 45, 0]
     ledger.observe(ledger.rows, [dict(event='queued', tick=0, actor=3, item='archer', cost=cost)], [])
+    last = dict(ticks=6, state=digest('world'))
     body.update(branch=match, session=digest('session'), execution=digest([ledger.rows, ledger.jobs]),
-                tape=[dict(ticks=6, forced={}, decisions=digest([row]))])
+                tape=[dict(ticks=6, frame=digest(last), forced={}, decisions=digest([row]))])
     doc = dict(snapshot=sealed(body), decisions=[row], execution=ledger.rows, jobs=ledger.jobs,
                script=dict(seat=2, program=program, trace=digest('script-trace'), steps=5, acknowledged=1, scans=1))
+    game = job['case']['game']
+    players = [dict(side=i, civ='generic', age=3, stock=game['stock'], population_cap=60, techs=[],
+                    controller=dict(type=c['kind'], version=replay.controller_version(c, 'balanced')))
+               for i, c in enumerate(body['players'].values(), 1)]
+    context = dict(map=dict(width=48, height=48), players=players,
+                   rules=dict(hz=2, limit_s=game['limit_s'], victory='conquest', at_time_limit='timeout',
+                              fingerprint=schema.PIN_V4['rules']))
+    doc.update(terminal=dict(snapshot=doc['snapshot']['sha256'], session=body['session'], world=last['state'],
+                             match=match, tick=6, context=context, frame=last,
+                             end=dict(status='win', winners=[1], reason='conquest')), global_frames=[])
+    doc['snapshot'] = terminal.attach(doc['snapshot'], doc['terminal'], [])
     s = dict(job=job, source='sim', status='win', winners=[1], ending='conquest', engine=p['engine'],
              subject=dict(target='win', decisions=1, accepted_trace=digest([[0, buy]]),
                           paid_trace=digest([[0, 3, 'archer', 'train', cost]])),
@@ -361,25 +395,69 @@ class Evidence(unittest.TestCase):
                              (doc['script'], dict(program=digest('other'))), (doc['script'], dict(scans=0)),
                              (s, dict(actor=digest('other'))), (doc['decisions'][0], dict(action=1))]:
             with self.subTest(change=change), patch.dict(part, change), self.assertRaises((TypeError, ValueError)):
-                body = dict(doc['snapshot']['body'], execution=digest([doc['execution'], doc['jobs']]))
-                evidence.check(dict(doc, snapshot=sealed(body)), s, {}, actors, options)
+                body = dict(terminal.native(doc)['body'], execution=digest([doc['execution'], doc['jobs']]))
+                changed = dict(doc, snapshot=sealed(body))
+                changed['terminal'] = dict(doc['terminal'], snapshot=changed['snapshot']['sha256'])
+                changed['snapshot'] = terminal.attach(changed['snapshot'], changed['terminal'], [])
+                evidence.check(changed, dict(s, evidence=digest(changed)), {}, actors, options)
 
-    def test_completed_position_rechecked_without_dispatch(self):
+    def test_resealed_summary_cannot_change_a_fixed_trajectory(self):
         s, doc, actors, opts = parent_fixture(self.plan)
-        with TemporaryDirectory() as tmp, patch.object(collect, 'dispatch') as dispatch, \
-                patch.object(visible, 'forward', return_value=(doc['decisions'][0]['outputs']['pi'], None, None)):
+        for status, cause, winners, a, b in [
+            ('win', 'score', [1], 'unresolved', 'unresolved'), ('timeout', 'timeout', [], 'unresolved', 'unresolved'),
+            ('win', 'conquest', [2], 'loss', 'win'), ('win', 'conquest', [1], 'win', 'draw'),
+            ('win', 'resign', [1], 'win', 'loss'), ('draw', 'conquest', [], 'draw', 'draw')]:
+            bad = dict(s, status=status, ending=cause, winners=winners, subject=dict(s['subject'], target=a),
+                       opponent=dict(s['opponent'], target=b))
+            with self.subTest(cause=cause, winners=winners), self.assertRaises(ValueError):
+                evidence.check(doc, unseal(sealed(bad)), {}, actors, opts)
+        changed = deepcopy(doc)
+        changed['terminal']['end']['winners'] = [2]
+        bad = dict(s, winners=[2], subject=dict(s['subject'], target='loss'),
+                   opponent=dict(s['opponent'], target='win'), evidence=digest(changed))
+        with self.assertRaisesRegex(ValueError, 'final tape'):
+            evidence.check(changed, bad, {}, actors, opts)
+        for change in [dict(tick=5), dict(session=digest('another')), dict(frame=dict(ticks=6)),
+                       dict(world=''), dict(snapshot=digest('older'))]:
+            changed = dict(doc, terminal=dict(doc['terminal'], **change))
+            with self.assertRaises(ValueError):
+                evidence.check(changed, dict(s, evidence=digest(changed)), {}, actors, opts)
+
+    def test_clock_must_reach_the_registered_limit(self):
+        s, doc, actors, opts = parent_fixture(self.plan)
+        s.update(status='timeout', winners=[], ending='timeout')
+        s['subject']['target'] = s['opponent']['target'] = 'unresolved'
+        native = terminal.native(doc)
+        final = doc['terminal']
+        final.update(end=dict(status='timeout', reason='timeout', winners=[]))
+        doc['snapshot'] = terminal.attach(native, final, [])
+        with self.assertRaisesRegex(ValueError, 'clock ending'):
+            evidence.check(doc, dict(s, evidence=digest(doc)), {}, actors, opts)
+        s, doc, actors, opts = parent_fixture(self.plan, limit_s=3)
+        native = terminal.native(doc)
+        for status, reason, display, winners in [('timeout', 'timeout', 'timeout', []),
+                                                  ('win', 'score', 'score', [1]), ('draw', 'time', 'draw', [])]:
+            s.update(status=status, winners=winners, ending=reason)
+            s['subject']['target'] = s['opponent']['target'] = 'unresolved'
+            final = doc['terminal']
+            final['context']['rules']['at_time_limit'] = display
+            final.update(end=dict(status=status, reason=reason, winners=winners))
+            doc['snapshot'] = terminal.attach(native, final, [])
+            result = evidence.check(doc, dict(s, evidence=digest(doc)), {}, actors, opts)
+            self.assertEqual(result['result'], 'unresolved')
+            self.assertEqual(curriculum.counts([s])['timeout'], 1)
+
+    def test_missing_game_or_duplicate_is_never_resumed_as_complete(self):
+        s, doc, actors, opts = parent_fixture(self.plan)
+        with TemporaryDirectory() as tmp:
             root = Path(tmp)
             folder = parents._folder(root, actors, s['job'], opts)
-            s.update(artifact=folder.name)
-            for name, body in [('summary', s), ('evidence', doc), ('recording', {})]:
-                archive.write(folder/(name+'.json.gz'), body)
-            args = root, actors, [s['job']], opts, Mock(), (None, None)
-            first = collect.collect(*args, create=True)
-            self.assertEqual(collect.collect(*args, create=False), first)
-            self.assertEqual(collect.collect(*args, create=True), first)
-            dispatch.assert_not_called()
-            with self.assertRaises(ValueError):
-                collect.collect(root, actors, [s['job']], dict(opts, stream=1), Mock(), (None, None), create=False)
+            archive.write(folder/'receipt.json.gz', dict(summary=digest(s)))
+            for create in (True, False):
+                with self.assertRaisesRegex(ValueError, 'lost completed'):
+                    collect.collect(root, actors, [s['job']], opts, Mock(), None, create=create)
+            with self.assertRaisesRegex(ValueError, 'duplicate'):
+                collect.collect(root, actors, [s['job']]*2, opts, Mock(), None, create=True)
 
     def test_prior_failure_cannot_be_replaced_by_another_seed(self):
         s, _, actors, opts = parent_fixture(self.plan)
@@ -435,13 +513,14 @@ class Stages(unittest.TestCase):
             native.assert_not_called()
             self.assertEqual(ex.execute('audit', root, Mock(), None)['status'], 'audited')
             self.assertNotIn(['candidate'], pools)
-            with self.assertRaisesRegex(ValueError, 'frozen candidate'):
-                ex.execute('evaluate', root, Mock(), p['warm'])
+            with self.assertRaisesRegex(ValueError, 'four verified'):
+                ex.execute('evaluate', root, Mock(), actor)
             self.assertNotIn(['candidate'], pools)
-            report = ex.execute('evaluate', root, Mock(), actor)
-            self.assertEqual(report['hold'], ['official/small-sample'])
             with patch.object(archive, 'write', side_effect=AssertionError):
-                self.assertEqual(ex.execute('verify', root, Mock(), None), report)
+                self.assertEqual(ex.execute('verify', root, Mock(), None)['status'], 'audited')
+            (root/'test').mkdir()
+            with self.assertRaisesRegex(ValueError, 'incomplete independent'):
+                ex.execute('verify', root, Mock(), None)
             self.assertFalse(any(call.kwargs['create'] for call in native.call_args_list))
 
     def test_guard_stops_before_short_fixture(self):
@@ -450,3 +529,204 @@ class Stages(unittest.TestCase):
             code, report = invoke('fixture', '--engine', 'unused')
             self.assertEqual((code, report['status'], report['reason']), (3, 'BLOCKED', 'low-memory'))
             run.assert_not_called()
+
+
+def _import_in_child(factory, pipe):
+    """No engine required. The payload must unpickle before this function can run."""
+    from tools import teacher_audit, teacher_library
+    with pipe:
+        pipe.send((os.getppid(), os.getpid(), factory.identity, teacher_library.__file__, teacher_audit.__file__))
+
+
+class Spawn(unittest.TestCase):
+    def test_factory_import_with_conflicting_top_level_tools(self):
+        ctx = multiprocessing.get_context('spawn')
+        with TemporaryDirectory() as folder:
+            Path(folder, 'tools.py').write_text("raise ImportError('foreign tools imported')\n")
+            sys.path.insert(0, folder)
+            try:
+                for n in (1, 2):
+                    workers = []
+                    for i in range(n):
+                        reader, writer = ctx.Pipe(False)
+                        factory = opponents.Factory(None, dict(name='public-fixture', ordinal=i))
+                        child = ctx.Process(target=_import_in_child, args=(factory, writer))
+                        child.start()
+                        writer.close()
+                        workers.append((child, reader, factory))
+                    for child, reader, factory in workers:
+                        child.join(30)
+                        self.assertEqual(child.exitcode, 0)
+                        with reader:
+                            parent, pid, identity, library, audit = reader.recv()
+                        self.assertEqual((parent, pid, identity), (os.getpid(), child.pid, factory.identity))
+                        for path in (library, audit):
+                            self.assertEqual(Path(path).resolve().parent, plan.ROOT/'tools')
+            finally:
+                sys.path.pop(0)
+
+
+class Boundaries(unittest.TestCase):
+    def test_missing_blocked_or_foreign_heads_never_admit_summary_wins(self):
+        p = registration(families=32, hosts=dict(official=digest('approval')))
+        p['bindings'] = dict(official=digest('verified'))
+        rows = Scoring.results(p)
+        self.assertEqual(len(rows), 64)
+        self.assertFalse(curriculum.statistics(p, rows, Scoring.candidate)['hold'])
+        with self.assertRaises(ValueError):
+            curriculum.evaluate(p, rows, Scoring.candidate)
+        p = registration(families=32, heads=pins(), hosts=p['config']['hosts'])
+        curriculum.domain(p)
+        for change in [dict(domain='standard'), dict(engine=digest('other')), dict(promotion=True),
+                       dict(profile=digest('other')), dict(roles=dict(plan.ROLES, q='control'))]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                curriculum.domain(dict(p, **change))
+        for role in ('pi', 'v', 'q', 'g', 'new_game_g'):
+            status = dict(mode='four-net', pi='VERIFIED', v='VISIBLE_ESTIMATE', q='READ_ONLY', g='POST_HOC_ONLY',
+                          new_game_g='AWAITING_FRAMES', reward_from_g=False, review=digest('review'),
+                          models={k: v['model'] for k, v in p['joint']['pins'].items()})
+            status[role] = 'BLOCKED'
+            with self.subTest(role=role), self.assertRaises(ValueError):
+                curriculum.evaluate(dict(p, heads=status), rows, Scoring.candidate)
+        with self.assertRaises(ValueError):
+            runtime.observers(p, {}, pi_only=True)
+
+    def test_public_invalid_weights_and_no_loose_archive(self):
+        p = registration(heads=pins())
+        synthetic = dict(view='history', architecture='shared', binding=dict(synthetic=True))
+        with self.assertRaisesRegex(ValueError, 'invalid G identity'):
+            referee.Referee(synthetic, dict(model=digest(synthetic)), {})
+        for phase in ('value', 'q'):
+            wrong = dict(schema='ab.loop.structured.v2', width=64, reference=digest('other'),
+                         phases=[phase], tensors={})
+            with self.assertRaises(ValueError):
+                sources.frozen(wrong, phase, digest(wrong))
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/'untrained.json'
+            path.write_text('{"schema":"ab.loop.structured.v2","tensors":{}}')
+            with self.assertRaises((ValueError, KeyError, OSError)):
+                sources.value(path, p['joint'], None)
+            with self.assertRaises((ValueError, KeyError, OSError)):
+                sources.policy(path, p['joint']['pins']['pi'])
+
+    def global_rows(self):
+        p = registration()
+        s, doc, _, _ = parent_fixture(p)
+        job = s['job'] = p['jobs']['test'][0]
+        body = terminal.native(doc)['body']
+        spec = dict(json.loads(body['specification']), seed=job['seed'], reverse=job['reverse'])
+        body.update(family=job['family'], salt=job['salt'], specification=json.dumps(spec))
+        body['players']['1'], body['players']['2'] = body['players']['2'], body['players']['1']
+        players = doc['terminal']['context']['players']
+        players[0]['controller'], players[1]['controller'] = players[1]['controller'], players[0]['controller']
+        s['subject'], s['opponent'] = s['opponent'], s['subject']
+        s['match'] = body['branch'] = identity.match(identity.header(body))
+        raw = sealed(body)
+        doc['terminal'].update(snapshot=raw['sha256'], match=s['match'])
+        n = len(schema.V4.names)
+        grid = [[[0]*schema.GRID for _ in range(schema.GRID)] for _ in schema.V4.channels]
+        players = [dict(side=k, values=[0.]*n, mask=[0]*n, grid=grid, grid_mask=grid) for k in (1, 2)]
+        frame = dict(match_id=s['match'], family=s['job']['family'], split='test', tick=0, hz=2,
+                     sample_reason='opening', players=players, context=doc['terminal']['context'])
+        doc['global_frames'] = [frame]
+        doc['snapshot'] = terminal.attach(raw, doc['terminal'], [frame])
+        return s, doc, frame
+
+    def test_global_rows_are_post_hoc_only_and_bound_to_test_game(self):
+        s, doc, frame = self.global_rows()
+        players = frame['players']
+        terminal.check_frames(doc, s)
+        if find_spec('numpy'):
+            batch = referee.examples(doc, s)
+            self.assertEqual(batch.target.tolist(), [-1])
+            self.assertEqual(batch.meta[0]['sides'], (1, 2))
+        for changed in [[], [frame, frame], [dict(frame, tick=6)], [dict(frame, split='dev')],
+                        [dict(frame, match_id=digest('old'))], [dict(frame, players=players[::-1])],
+                        [dict(frame, label='win')]]:
+            with self.assertRaises(ValueError):
+                terminal.check_frames(dict(doc, global_frames=changed), s)
+
+
+    def g_inputs(self):
+        s, doc, _ = self.global_rows()
+        batch = referee.examples(doc, s)
+        def scale(n):
+            return dict(mean=[0.]*n, std=[1.]*n, seen=[True]*n, low=[0.]*n, high=[1.]*n)
+        n, c = len(schema.V4.names), len(schema.V4.channels)
+        vocab = dict(shared=[[k, [v]] for k, v in batch.shared[0].items()],
+                     own=[[k, sorted({p[k] for p in batch.own[0]})] for k in batch.own[0][0]])
+        spec = dict(names=list(schema.V4.names), channels=list(schema.V4.channels), excluded=[False]*n,
+                    trend=[False]*n, grid_trend=[False]*c, values=scale(n), grid=scale(c), vocab=vocab)
+        return batch, spec
+
+    @unittest.skipUnless(find_spec('numpy'), 'optional NumPy')
+    def test_unknown_controller_and_old_dev_cannot_get_a_new_forecast(self):
+        batch, spec = self.g_inputs()
+        batch.own[0][1]['controller.version'] = digest('unseen')
+        rows, support, probs = referee.predict_frames(batch, spec, None, 1.)
+        self.assertIsNone(probs)
+        self.assertEqual(support, ['unsupported'])
+        self.assertIsNone(rows[0]['probs'])
+        batch.meta[0]['split'] = 'dev'
+        with self.assertRaisesRegex(ValueError, 'unlabeled'):
+            referee.predict_frames(batch, spec, None, 1.)
+
+    @unittest.skipUnless(find_spec('torch') and find_spec('numpy'), 'optional CPU Torch and NumPy')
+    def test_untrained_g_forward_does_not_grant_artifact_acceptance(self):
+        from training.referee_value import inputs, model
+        batch, spec = self.g_inputs()
+        net = model.Referee(inputs.sizes(spec), architecture='shared', width=8, seed=23).eval()
+        rows, support, probs = referee.predict_frames(batch, spec, net, 1.)
+        self.assertEqual(support, ['ok'])
+        self.assertEqual(rows[0]['probs'], probs.tolist()[0])
+        self.assertAlmostEqual(sum(rows[0]['probs']), 1.)
+        loose = model.export(net, view='history', width=8, seed=23, spec=spec,
+                             binding=dict(synthetic=True), trained={})
+        with self.assertRaises(ValueError):
+            referee.Referee(loose, dict(model=digest(loose)), {})
+
+
+class StandardLand(unittest.TestCase):
+    def test_no_implicit_standard_or_castle_transfer(self):
+        code, result = invoke('standard-check')
+        self.assertEqual((code, result['status']), (3, 'BLOCKED'))
+        p = result['manifest']
+        self.assertFalse(p['original_game'] or p['promotion'])
+        self.assertIn('hosts.official', p['missing'])
+        self.assertIn('calibration', p['missing'])
+        self.assertEqual(p['cases'][0]['game']['ages'], [1, 1])
+        self.assertEqual(p['cases'][0]['game']['cap'], 200)
+        self.assertEqual(p['scripts']['official']['scope'], 'standard-land-1v1')
+        self.assertTrue(set(sum(p['seeds'].values(), [])).isdisjoint(sum(registration()['seeds'].values(), [])))
+        cfg = plan.read(standard.DEFAULT)
+        for change in [dict(case=registration()['cases'][0]), dict(profile=contract.ORDERED_PROFILE),
+                       dict(reference=contract.REFERENCE), dict(heads=dict(pi=contract.MODELS['warm'])),
+                       dict(hosts=dict(proxy=digest('proxy')))]:
+            with self.assertRaises(ValueError):
+                standard.registration(dict(cfg, **change))
+
+    def test_branch_observed_and_paid_completed_behavior_required(self):
+        game = plan.read(standard.DEFAULT)['case']['game']
+        programs = dict(program=digest('primary'), hardest_control=digest('control'))
+        identity = dict(seats={'1': programs})
+        def scan(level, program):
+            branch = dict(site=digest('site'), test='difficulty-extreme', tick=2,
+                          observed=level, taken=level == 'extreme')
+            return dict(program=program, seat=1, opening=digest('position'), branch=branch, trace=digest(level),
+                        scans=10, acknowledged=10, helpers=[], approximations=[])
+        issued = [dict(actor=1, verb='gather'), dict(actor=2, verb='train', item='villager')]
+        job = dict(owner=1, actor=2, tick=0, item='villager', verb='train', accepted=True, paid=0,
+                   completed=50, cancelled=None, cost=[50, 0, 0, 0], produced='villager')
+        probe = dict(seat=1, opening=digest('position'), extreme=scan('extreme', programs['program']),
+                     hardest=scan('hardest', programs['hardest_control']),
+                     jobs=[job], totals=dict(delivered=[10, 0, 0, 0]),
+                     execution=[dict(tick=0, seat=1, issued=issued, receipts=[dict(x, accepted=True) for x in issued])])
+        self.assertEqual(standard.behavior(probe, identity, 1, game)['produced'], ['villager'])
+        for part, change in [(probe['hardest']['branch'], dict(taken=True)),
+                             (probe['extreme']['branch'], dict(observed='hardest')),
+                             (probe['hardest'], dict(trace=probe['extreme']['trace'])),
+                             (probe['totals'], dict(delivered=[0]*4)), (job, dict(paid=None)),
+                             (job, dict(cancelled=10)), (job, dict(completed=None)),
+                             (probe['execution'][0]['receipts'][0], dict(accepted=False))]:
+            with self.subTest(change=change), patch.dict(part, change), self.assertRaises(ValueError):
+                standard.behavior(probe, identity, 1, game)

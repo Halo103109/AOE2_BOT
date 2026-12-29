@@ -4,7 +4,7 @@ from collections import Counter
 from training.loop import archive, metrics
 from training.loop.protocol import digest, fingerprint, recorded, require
 
-from .plan import FLAGS, SCHEMA, THRESHOLDS, protocol
+from .plan import CASTLE, FLAGS, ROLES, SCHEMA, THRESHOLDS, protocol
 
 
 def counts(rows):
@@ -19,7 +19,46 @@ def counts(rows):
     return dict(totals)
 
 
-def evaluate(p, rows, candidate):
+def domain(p):
+    """The only loadable head archives in this revision belong to the frozen castle study."""
+    from pi_match import contract
+    from joint_review.plan import registration
+    from training.referee_data import schema
+
+    joint = p['joint']
+    require(set(joint['pins']) == {'pi', 'v', 'q', 'g'} and not joint['blocked_heads'],
+            'four verified heads required')
+    require(p['schema'] == SCHEMA and p['domain'] == CASTLE and p['promotion'] is False
+            and p['roles'] == ROLES and digest(p['cases']) == digest(contract.target()['cases'])
+            and p['reference'] == joint['reference'] == contract.REFERENCE
+            and p['profile'] == joint['profile_order'] == contract.ORDERED_PROFILE
+            and p['study'] == joint['study'] == contract.STUDY
+            and p['simulator'] == joint['simulator'] == schema.PIN_V4 and p['engine'] == schema.V4.build
+            and digest(joint) == digest(registration(**p['config']['heads'])), 'unregistered four-head domain')
+
+
+def bound(p, heads):
+    from .referee import Referee
+    domain(p)
+    status, pins = p.get('heads', {}), p['joint']['pins']
+    require(status.get('mode') == 'four-net' and status['pi'] == 'VERIFIED'
+            and status['v'] == 'VISIBLE_ESTIMATE' and status['q'] == 'READ_ONLY'
+            and status['g'] == 'POST_HOC_ONLY' and status['new_game_g'] == 'AWAITING_FRAMES'
+            and status['reward_from_g'] is False and fingerprint(status['review'])
+            and status['models'] == {k: v['model'] for k, v in pins.items()}
+            and heads and len(heads) == 3 and all(heads), 'missing or blocked head')
+    from training.loop.rich import StructuredScorer
+    v, q, g = heads
+    require(isinstance(v, StructuredScorer) and isinstance(q, StructuredScorer) and isinstance(g, Referee)
+            and not any(h.net.training for h in heads)
+            and v.sha256 == pins['v']['model'] and v.phases == {'value'}
+            and q.sha256 == pins['q']['model'] and q.phases == {'q'}
+            and g.key == pins['g']['model'] and g.report == pins['g']['report']
+            and g.calibration == status['calibration'], 'unbound observer')
+
+
+def statistics(p, rows, candidate):
+    """Threshold arithmetic only. It has no authority to issue an evaluation or a prior."""
     jobs = p['jobs']['test']
     require(not p['missing_hosts'] and fingerprint(candidate) and candidate != p['warm'] and len(rows) == len(jobs)
             and [digest(j) for j in jobs] == [digest(s['job']) for s in rows], 'wrong candidate or slate')
@@ -59,37 +98,94 @@ def evaluate(p, rows, candidate):
                              win_rate=stats['delta'], ci95=[stats['low'], stats['high']],
                              strict_percent=threshold, hold=reasons)
         holds.extend(name+'/'+r for r in reasons)
-    return dict(**FLAGS, schema=SCHEMA, stage=p['stage'], candidate=candidate, protocol=digest(p),
-                results=digest(rows), by_opponent=results, hold=holds,
-                status='held' if holds else 'REVIEW_ONLY')
+    return dict(by_opponent=results, hold=holds)
 
 
-def prior(root, expected, stage, current):
-    """Import an independently pinned earlier evaluation and its exact actor, never optimizer or rows."""
-    report = archive.read(root/'evaluation.json.gz', expected)
-    p = archive.read(root/'pi-ppo.json.gz', report['protocol'])
+def evaluate(p, root, candidate, *, actors=None, options=None, budget=None, heads=None, create=False):
+    """No public route from summary rows to an independent report."""
+    from . import collect, evidence
+    bound(p, heads)
+    require(actors is not None and options and budget and not options['tasks'] and options['stream'] == 0
+            and options['source'] == 'sim' and actors.entries['candidate']['controller']['sha256'] == candidate
+            and set(actors.models) == {candidate} and isinstance(actors.models[candidate], evidence.Policy)
+            and actors.models[candidate].phases == {'clone', 'ppo'} and actors.models[candidate].sha256 == candidate,
+            'independent candidate pool required')
     original = protocol(p['config'])
     require(all(digest(p[k]) == digest(v) for k, v in original.items() if k not in ('warm', 'critic')),
-            'prior schedule or registration changed')
-    require(p['schema'] == SCHEMA and p['stage'] == stage and not p['missing_hosts']
-            and all(digest(p[k]) == digest(current[k]) for k in
-                    ('bot', 'engine', 'simulator', 'profile', 'reference', 'criteria', 'joint', 'reward'))
-            and all(current['scripts'][k] == v for k, v in p['scripts'].items())
-            and all(current['bindings'][k] == v for k, v in p['bindings'].items())
-            and set(sum(p['seeds'].values(), [])).isdisjoint(sum(current['seeds'].values(), [])),
-            'wrong prior stage, version or openings')
-    rows = archive.read(root/'test/results.json.gz', report['results'])
-    result = evaluate(p, rows, report['candidate'])
-    require(result['status'] == 'REVIEW_ONLY' and all(result[k] == report[k] for k in result),
-            'prior independent criteria not met')
-    review = archive.read(root/'dev/review.json.gz', report['review'])
-    fit = archive.read(root/'fit.json.gz', review['fit'])
-    state = archive.read(root/'fit/final.json.gz', fit['checkpoint'])
-    model = state['model']
-    require(review['protocol'] == report['protocol'] and not review['hold'] and not fit['hold']
-            and fit['behavior'] == p['warm'] == state['plan']['initial'] and state['finished']
-            and not state['kl_stop'] and state['plan']['phase'] == 'ppo'
-            and model['reference'] == current['reference'] and model['phases'] == ['clone', 'ppo']
-            and digest(model) == fit['candidate'] == review['candidate'] == report['candidate'],
-            'prior checkpoint identity mismatch')
-    return model, p
+            'independent schedule changed')
+    rows, receipts = collect.collect(root, actors, p['jobs']['test'], options, budget, heads, create=create)
+    stats = statistics(p, rows, candidate)
+    models = dict(p['heads']['models'], pi=candidate)
+    require(len(rows) == len(receipts) and all(
+        r['summary'] == digest(s) and r['result'] == recorded(s, 2) and r['heads'] == models
+        and all(fingerprint(r[k]) for k in ('advice', 'terminal', 'referee'))
+        and r['g_status'] in ('POST_HOC_ONLY', 'BLOCKED') for r, s in zip(receipts, rows, strict=True)),
+        'incomplete four-head evidence')
+    unsupported = sum(r['g_status'] != 'POST_HOC_ONLY' for r in receipts)
+    support = Counter()
+    for r in receipts:
+        support.update(r['g_support'])
+    errors = {}
+    for name in stats['by_opponent']:
+        scored = [(s['job']['family'], r['g_losses']) for s, r in zip(rows, receipts, strict=True)
+                  if s['job']['opponent'] == name and r['g_losses'] is not None and r['g_status'] == 'POST_HOC_ONLY']
+        errors[name] = {k: metrics.paired([dict(family=f, candidate=v[k], baseline=0) for f, v in scored],
+                                          draws=p['criteria']['draws'], seed=p['criteria']['seed'])
+                        for k in ('brier', 'log_loss')} if scored else None
+    status = 'held' if stats['hold'] else 'DIAGNOSTIC_ONLY'
+    if unsupported:
+        status = 'BLOCKED'
+        stats['hold'].append('unsupported-new-game-g')
+    if p['heads']['calibration']['status'] == 'BLOCKED':
+        stats['hold'].append('prefix-g-calibration')
+        status = 'BLOCKED'
+    stats['hold'].extend(['new-domain-calibration-required', 'castle-diagnostic-only'])
+    return dict(**FLAGS, schema=SCHEMA, stage=p['stage'], candidate=candidate, protocol=digest(p),
+                results=digest(rows), receipts=digest(receipts), **stats, models=models, promotion=False,
+                new_game_g=dict(unsupported=unsupported, evaluated=len(rows)-unsupported, reward=False,
+                                support=dict(support), natural_by_opponent=errors),
+                status=status)
+
+
+def prior(root, expected, stage, current, *, paths=None):
+    """Only a complete native verify can import a prior. Never take a candidate from a results table."""
+    from pi_parallel.runner import Budget, Limits
+    from pi_parallel.store import _locked
+    from pi_ppo import __main__ as producer
+    from . import runtime
+
+    require(fingerprint(expected) and current.get('promotion') is True and current.get('domain') != CASTLE
+            and paths and stage in ('official', 'teachers'), 'diagnostic or unbound prior')
+    with _locked(root, 'prior-busy'):
+        folder = root/'round'
+        report = archive.read(folder/'evaluation.json.gz', expected)
+        p = archive.read(root/'pi-ppo.json.gz', report['protocol'])
+        require(p['stage'] == stage and p['promotion'] is True and p['domain'] == current['domain']
+                and report['status'] == 'REVIEW_ONLY' and report['promotion'] is True and not report['hold']
+                and all(digest(p[k]) == digest(current[k]) for k in
+                        ('bot', 'engine', 'simulator', 'profile', 'reference', 'criteria', 'joint', 'reward',
+                         'roles', 'heads', 'torch', 'cases'))
+                and all(current['scripts'][k] == v for k, v in p['scripts'].items())
+                and all(current['bindings'][k] == v for k, v in p['bindings'].items())
+                and set(sum(p['seeds'].values(), [])).isdisjoint(sum(current['seeds'].values(), [])),
+                'wrong prior stage, version or openings')
+        producer._prepare(root, p, False)
+        original = protocol(p['config'])
+        require(original['stage'] == stage and original['promotion'] is True, 'unregistered promotion domain')
+        local = dict(paths)
+        if stage == 'teachers':
+            require(p['config']['prior'] == current['config']['history'], 'unrelated history')
+            local['prior'] = paths['history']
+        ex = runtime.bind(original, local)
+        require(digest(ex.p) == report['protocol'], 'prior input binding changed')
+        budget = Budget(root, Limits(workers=p['workers']))
+        budget.room(start=True)
+        checked = ex.execute('verify', folder, budget, None)
+        require(digest(checked) == expected, 'prior evidence does not reproduce evaluation')
+        review = archive.read(folder/'dev/review.json.gz', checked['review'])
+        fit = archive.read(folder/'fit.json.gz', review['fit'])
+        model = archive.read(folder/'fit/final.json.gz', fit['checkpoint'])['model']
+        require(model['reference'] == current['reference'] and model['phases'] == ['clone', 'ppo']
+                and digest(model) == fit['candidate'] == review['candidate'] == checked['candidate'],
+                'prior checkpoint identity mismatch')
+        return model, p
