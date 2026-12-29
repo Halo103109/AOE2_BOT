@@ -2,6 +2,8 @@
 
 [根目录 ROADMAP](../ROADMAP.md)展示当前状态。每个小目标由一个稳定编号跟踪。[plan.json](plan.json)只写目标、验收条件和依赖，[events.jsonl](events.jsonl)按行追加进展。生成的总览随同两份源数据提交。无需启动游戏、登录或联网。
 
+2026-12-29 起优先看[当前方向](../docs/ai-direction.md)。总览开头的生产说明来自旧模板，用于理解历史基线。0.7.4 置顶跟踪[独立单机回传](../docs/llm-live-probe.md)，不阻塞 0.7.5 的[整局策略](../docs/rl-whole-game.md)和 0.7.6 的[常规训练](../docs/rl-regular-training.md)。待办 PER-01 改接 REG-06。POOL-02 移至 0.8.2，三种正式对手过线后方可进入正式联赛。ROLE-02 在联赛后推进。保留原编号和既往验收记录。
+
 ## 每次接手
 
 在仓库根目录运行，使用 Python 3.11 标准库。
