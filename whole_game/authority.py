@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from sim import Order
+from sim.model import amended
 from tools.task_host_adapter import HostRawSnapshot, IdentityTracker, RawOwnUnitSample
 from tools.task_model import LeaseDirective, LeaseKind
 from training.tasks.schema import CANDIDATE_SLOT_IDS
@@ -18,6 +19,7 @@ class Authority:
         check(modes.keys() <= set(DOMAINS) and all(m in MODES and m != "fallback"
                                                     for m in modes.values()), "invalid-modes")
         self.modes = {d: modes.get(d, "rule") for d in DOMAINS}
+        self.controlled = "policy" in self.modes.values()
         self.tracker = IdentityTracker(match_id, seat)
         self.grants = {}
         self.sequence = 0
@@ -114,7 +116,7 @@ class Proposal:
         del self.grants[actor]
         # The old capability is gone. A compensating hold, if needed,
         # must have its own sequence and must never name another actor.
-        if (grant.domain not in QUEUE and reason in ("expired", "revoke")
+        if (grant.target is not None and grant.domain not in QUEUE and reason in ("expired", "revoke")
                 and self.orders.units[actor].order.verb not in ("idle", "guard")):
             closing = self._rotate(grant, "fallback", "stop-on-release",
                                    expires=self.beat.tick + self.span)
@@ -127,7 +129,9 @@ class Proposal:
             self.events.append(Event("stale-fault", actor, grant=grant))
             return
         self.touched.add(actor)
-        self._hold(self._rotate(grant, "fallback", reason))
+        fallback = self._rotate(grant, "fallback", reason)
+        if grant.target is not None:
+            self._hold(fallback)
 
     def apply(self, requests):
         for req in requests:
@@ -188,8 +192,18 @@ class Proposal:
             grant = self._rotate(old, phase, op, req, end)
             if order is not None:
                 self._write(grant, order)
-            elif op in ("wait", "interrupt_pause"):
+            elif op == "interrupt_pause":
                 self._hold(grant)
+
+    def rule_view(self):
+        """Governor.queue takes the first free producer in observation order."""
+        held = {actor for actor, grant in self.grants.items() if grant.domain in QUEUE}
+        if not held:
+            return self.view
+        # Stable order within each group. Keep real jobs, population, prerequisites,
+        # drop-offs and unload eligibility. Never reorder the policy's own View.
+        own = tuple(sorted(self.view.own, key=lambda unit: unit.id in held))
+        return amended(self.view, own=own)
 
     def merge(self, base):
         """Defend leases even with no wake-up, no new orders, or a paid queue."""

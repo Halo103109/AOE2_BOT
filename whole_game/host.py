@@ -17,6 +17,22 @@ SIM_REVISION = "4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb"
 SIM_SOURCE = "9b296621c2c0248b516ebb423a23cb5c678577c71c0f4871d45b5c16d63170af"
 
 
+class _SeatGovernor(Governor):
+    """Use only the seat's contacts for combat on any policy-enabled seat."""
+
+    def __init__(self, native):
+        # The pinned Decisions.fight indexes opponents even before checking memory.
+        # Give it one non-secret placeholder. Never submit a blind search offset.
+        super().__init__(native.grid.rows, native.rules, native.book, native.name,
+                         native.home, (native.home,), native.cap, native.facing)
+
+    def __call__(self, view):
+        orders = super().__call__(view)
+        recent = {e.pos for e in view.memory if e.owner not in view.allies
+                  and 0 <= view.tick - e.tick < 45 * view.hz}
+        return [o for o in orders if o.verb != "assault" or o.point in recent]
+
+
 def _serials(view):
     return {actor: (count, tick) for actor, count, tick in view.commands}
 
@@ -69,9 +85,10 @@ def _settle(governor, previous, view, proposed, replies):
 
 class WholeGame:
     """Fresh, pinned Governor sessions. Callbacks only receive copies of their SeatFrame."""
-    def __init__(self, config, *, seed, modes=None, book=None):
+    def __init__(self, config, *, seed, modes=None, book=None, reverse=False):
         check(startup.ENGINE == SIM_SOURCE, "unsupported-sim")
-        session = Session.match(config, seed=seed, book=book)
+        check(type(reverse) is bool, "bad-reverse")
+        session = Session.match(config, seed=seed, book=book, reverse=reverse)
         check(all(type(session._native.get(k)) is Governor for k in session.seats)
               and not session._spec["book"].get("systems"), "unsupported-controller-or-systems")
         self._session = session.control(manual=session.seats)
@@ -82,6 +99,9 @@ class WholeGame:
         self._busy = self._failed = False
         self._saved = None
         self._reset(1)
+        for seat, state in self._states.items():
+            if state.controlled:
+                self._governors[seat] = _SeatGovernor(self._governors[seat])
 
     def _reset(self, generation):
         self._beat = Beat(self._match_id, generation, self._session.tick)
@@ -167,7 +187,7 @@ class WholeGame:
         base, commands = {}, {}
         for k, p in plans.items():
             p.apply(requests[k])
-            base[k] = tuple(governors[k](p.view))
+            base[k] = tuple(governors[k](p.rule_view()))
             commands[k] = p.merge(base[k])
             for grant in p.grants.values():
                 span = min(span, grant.expires - beat.tick)
@@ -182,7 +202,7 @@ class WholeGame:
         records = {}
         for k, p in plans.items():
             replies = _resolve(p.view, s.frame(k), commands[k])
-            if p.writes or any(e.blocked for e in p.events):
+            if p.state.controlled:
                 _settle(governors[k], self._governors[k], p.view, base[k], replies)
             modes = p.state.modes.copy()
             for domain, mode in modes.items():

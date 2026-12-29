@@ -467,3 +467,267 @@ class FaultInjection(TestCase):
         with self.assertRaisesRegex(ValueError, "writer"):
             step(g)
         self.assertEqual(g.frame(1).step.index, 0)
+
+
+def early_wave():
+    book = openings()
+    for plan in book["plans"].values():
+        plan["wave"] = 1
+    return book
+
+
+def observed(frame):
+    """Compare policy inputs across matches, normalizing only the fresh match UUID."""
+    beat = replace(frame.beat, match_id="pair")
+    replies = tuple(replace(r, command=replace(
+        r.command, beat=replace(r.command.beat, match_id="pair"))) for r in frame.replies)
+    return replace(frame, beat=beat, replies=replies), frame.view.commands
+
+
+@skipUnless(available, "requires AOE2_sim 4628b3e on PYTHONPATH")
+class HostRegressions(TestCase):
+    def test_no_blind_sweep_even_without_a_claim_preserve_off_and_shadow(self):
+        for mode in ("rule", "shadow", "policy"):
+            with self.subTest(mode=mode):
+                g = game(book=early_wave(), modes={1: {"production": mode}})
+                scout = g.frame(1).view.own[4].id
+                seen = []
+                for _ in range(2):
+                    step(g, lambda f: seen.append(f) or ())
+                frame = seen[1]
+                self.assertFalse(frame.view.visible or frame.view.memory)
+                orders = [r.command.order for r in frame.replies if r.command.order.actor == scout]
+                current = next(u.order for u in frame.view.own if u.id == scout)
+                if mode == "policy":
+                    self.assertEqual(orders, [])
+                    self.assertNotEqual(current.verb, "assault")
+                    self.assertNotIn(scout, {i for i, _, _ in frame.view.commands})
+                else:
+                    self.assertEqual(orders, [current])
+                    self.assertEqual((current.verb, current.point), ("assault", (52, 30.5)))
+                self.assertTrue(any(e["event"] == "spawn" and e.get("owner") == 2
+                                    and e.get("pos") == (52, 34) for e in g._session.referee_events()))
+
+    def test_native_coast_different_hidden_starts_identical_policy_inputs(self):
+        # Two unmodified match layouts. Map widths differ but the seat Views are equal.
+        games = [game(book=early_wave(), terrain="coast", spacing=n) for n in (36, 44)]
+        self.assertEqual([g._session._native[1].opponents for g in games],
+                         [((52, 15),), ((60, 15),)])
+        for _ in range(4):
+            inputs = []
+            for g in games:
+                step(g, lambda f: inputs.append(observed(f)) or (), ticks=2)
+                self.assertFalse(g.frame(1).view.visible or g.frame(1).view.memory)
+            self.assertEqual(*inputs)
+            self.assertEqual(*(g.frame(1) for g in games))
+
+    def test_only_hidden_start_moved_on_same_map_until_real_contact(self):
+        from sim import match
+        layout = match._layout
+
+        def fixture(x):
+            # Vary only the second opening anchor during setup. Session, sight,
+            # both Governors, commands and all physics run without any patches.
+            def shifted(*args):
+                grid, homes = layout(*args)
+                homes[2] = (x, homes[2][1])
+                return grid, homes
+
+            with patch.object(match, "_layout", shifted):
+                return game(book=early_wave())
+
+        near, far = games = fixture(46), fixture(56)
+        self.assertEqual(near._session.terrain, far._session.terrain)
+        self.assertEqual([g.frame(2).view.own[0].pos for g in games], [(46, 34), (56, 34)])
+        for _ in range(11):
+            inputs = []
+            for g in games:
+                self.assertFalse(g.frame(1).view.visible or g.frame(1).view.memory)
+                step(g, lambda f: inputs.append(observed(f)) or (), ticks=2)
+            self.assertEqual(*inputs)
+            self.assertEqual(near.frame(1).orders, far.frame(1).orders)
+            self.assertEqual(near.frame(1).view.commands, far.frame(1).view.commands)
+        self.assertEqual(near.beat.tick, 22)
+        targets = {e.id for e in near.frame(1).view.visible}
+        self.assertTrue(targets)
+        self.assertFalse(far.frame(1).view.visible or far.frame(1).view.memory)
+        for g in games:
+            step(g, ticks=2)
+        attack, = [o for o in near.frame(1).orders if o.verb == "attack"]
+        self.assertIn(attack.target, targets)
+        self.assertFalse(any(o.verb in ("attack", "assault") for o in far.frame(1).orders))
+
+    def test_rejected_is_public_occupied_is_referee_only(self):
+        g = game()
+        tc, worker = g.frame(1).view.own[:2]
+        spec = Spec(worker.id, "build", point=tc.pos, item="house")
+        row = step(g, lambda f: [f.claim("construction", "blocked", 8, spec)])
+        r = reply(row, worker.id)
+        self.assertEqual((r.accepted, r.serial, r.reason, r.receipt.reason),
+                         (False, None, "rejected", "rejected"))
+        seen = []
+        step(g, lambda f: seen.append(f) or ())
+        self.assertEqual(seen[0].replies, row.replies)
+        events = [e for e in g._session.referee_events() if e["event"] == "rejected"
+                  and e["actor"] == worker.id]
+        self.assertEqual([e["reason"] for e in events], ["occupied"])
+
+    def test_rule_rejection_without_a_lease_clears_retry_memory(self):
+        from sim.settlement import Decisions
+        g = game()
+        tc = g.frame(1).view.own[0]
+        # Inject a bad proposal only. The actual kernel rejects the occupied site.
+        original = Decisions.site
+
+        def occupied(decisions, *args):
+            if decisions.view.owner == 1:
+                return tc.pos, set()
+            return original(decisions, *args)
+
+        with patch.object(Decisions, "site", occupied):
+            row = step(g)
+        build, = [r for r in row.replies if r.command.order.verb == "build"]
+        self.assertEqual((build.command.source, build.reason, build.serial), ("rule", "rejected", None))
+        self.assertNotIn(("house", tc.pos), g._governors[1].placements[1])
+        retry = step(g)
+        self.assertTrue(any(r.accepted and r.command.order.verb == "build" for r in retry.replies))
+
+    def _loaded_wait(self):
+        g = game()
+        tc, *_, scout = g.frame(1).view.own
+        step(g, lambda f: [
+            f.claim("production", "pay", 80, Spec(tc.id, "train", item="villager")),
+            f.claim("scouting", "move", 80, scout_order(scout))], ticks=2)
+        g.save()
+        g.reload()
+        before = actor(g, scout.id)
+        self.assertEqual((g.beat.tick, g.beat.generation), (2, 2))
+        self.assertAlmostEqual(before.pos[0], 20.05, places=5)
+        row = step(g, lambda f: [f.wait("production", tc.id, "save", 80),
+                                 f.wait("scouting", scout.id, "keep", 80)], ticks=2)
+        self.assertFalse(any(r.command.order.actor in (scout.id, tc.id) for r in row.replies))
+        self.assertEqual(actor(g, scout.id).order, before.order)
+        self.assertAlmostEqual(actor(g, scout.id).pos[0], 21.6, places=5)
+        self.assertEqual(actor(g, tc.id).queue, ("villager",))
+        self.assertEqual(g.frame(2).view.own[0].queue, ("villager",))
+        return g, tc.id, scout, row
+
+    def test_wait_after_load_keeps_motion_and_paid_villager_exactly_once(self):
+        g, tc, scout, _ = self._loaded_wait()
+        for _ in range(8):
+            row = step(g, ticks=6)
+            self.assertFalse(any(r.command.order.actor in (scout.id, tc) for r in row.replies))
+        view = g.frame(1).view
+        self.assertEqual((g.beat.tick, view.stock[0], actor(g, tc).queue), (52, 150, ()))
+        self.assertEqual(sum(u.kind == "villager" for u in view.own), 4)
+        self.assertEqual(sum(u.kind == "villager" for u in g.frame(2).view.own), 4)
+        events = [e for e in g._session.referee_events() if e["actor"] == tc
+                  and e["event"] in ("queued", "trained")]
+        self.assertEqual([(e["event"], e["tick"]) for e in events], [("queued", 0), ("trained", 50)])
+        self.assertEqual(events[0]["cost"], (50, 0, 0, 0))
+
+    def test_only_explicit_interrupt_pauses_inherited_order_then_resume(self):
+        g, tc, scout, row = self._loaded_wait()
+        uid = scout.id
+        pause = step(g, lambda f: [f.change(row.grants[uid], "interrupt_pause")], ticks=2)
+        self.assertEqual((reply(pause, uid).command.order.verb, reply(pause, uid).serial),
+                         ("guard", (2, 4)))
+        pos = actor(g, uid).pos
+        step(g, ticks=2)
+        self.assertEqual(actor(g, uid).pos, pos)
+        move = PlanCandidate("east", (scout_order(scout),))
+        resume = step(g, lambda f: [f.change(pause.grants[uid], "resume", candidate=move)], ticks=2)
+        self.assertEqual(reply(resume, uid).serial, (3, 8))
+        self.assertGreater(actor(g, uid).pos[0], pos[0])
+        self.assertEqual(actor(g, tc).queue, ("villager",))
+
+    def test_wait_also_keeps_an_already_paid_foundation_in_progress(self):
+        g = game()
+        worker = g.frame(1).view.own[1].id
+        spec = Spec(worker, "build", point=(16, 39), item="house")
+        step(g, lambda f: [f.claim("construction", "house", 50, spec)], ticks=2)
+        g.save()
+        g.reload()
+        order = actor(g, worker).order
+        self.assertEqual(order.verb, "finish")
+        hp = actor(g, order.target).hp
+        row = step(g, lambda f: [f.wait("construction", worker, "keep", 60)], ticks=2)
+        self.assertFalse(any(r.command.order.actor == worker for r in row.replies))
+        self.assertEqual(actor(g, worker).order, order)
+        self.assertGreater(actor(g, order.target).hp, hp)
+        self.assertEqual(g.frame(1).view.stock[1], 175)
+
+    def test_wait_timeout_or_release_has_no_authority_to_stop_prior_order(self):
+        g, _, scout, row = self._loaded_wait()
+        uid = scout.id
+        before = actor(g, uid)
+        fault = step(g, faults={1: [row.grants[uid]]})
+        self.assertGreater(actor(g, uid).pos[0], before.pos[0])
+        self.assertFalse(any(r.command.order.actor == uid for r in fault.replies))
+        released = step(g, lambda f: [f.change(f.grants[uid], "revoke")])
+        self.assertNotIn("stop-on-release", reasons(released))
+        self.assertNotIn(uid, released.grants)
+        self.assertEqual(reply(released, uid).command.source, "rule")
+
+    def test_reserved_first_tc_leaves_second_available_then_immediate_handback(self):
+        book = openings()
+        book["start"].append(["town_center", 0, 8])
+        g = game(book=book)
+        a, b = [u.id for u in g.frame(1).view.own if u.kind == "town_center"]
+        for i in range(5):
+            choose = None if i else lambda f: [f.wait("production", a, "save", 24)]
+            row = step(g, choose, ticks=2)
+            self.assertEqual(g.frame(1).step.index, i + 1)
+            self.assertEqual(g.frame(1).view.own[0].id, a)
+            self.assertEqual((actor(g, a).queue, actor(g, b).queue, g.frame(1).view.stock[0]),
+                             ((), ("villager",), 150))
+            if not i:
+                self.assertEqual((reply(row, b).command.source, reply(row, b).serial),
+                                 ("rule", (1, 0)))
+            else:
+                self.assertIn("reserved", reasons(row))
+        row = step(g, lambda f: [f.change(f.grants[a], "yield_to_base")], ticks=2)
+        self.assertEqual((reply(row, a).command.source, reply(row, a).serial), ("rule", (1, 10)))
+        self.assertEqual((actor(g, a).queue, actor(g, b).queue, g.frame(1).view.stock[0]),
+                         (("villager",), ("villager",), 100))
+        self.assertEqual([(e["actor"], e["tick"]) for e in g._session.referee_events()
+                          if e["event"] == "queued" and e["actor"] in (a, b)], [(b, 0), (a, 10)])
+
+    def test_blocked_house_does_not_poison_governor_retry_memory(self):
+        g = game()
+        worker = g.frame(1).view.own[1].id
+        key = ("house", (12, 34))
+        for i in range(3):
+            choose = None if i else lambda f: [f.wait("construction", worker, "keep", 18)]
+            row = step(g, choose, ticks=2)
+            blocked, = [e.blocked for e in row.events if e.actor == worker and e.blocked]
+            self.assertEqual((blocked.item, blocked.point), key)
+            gov = g._governors[1]
+            self.assertNotIn(key, gov.placements[1])
+            self.assertNotIn(worker, gov.carriers)
+            self.assertNotIn(worker, gov.attempts.leaving)
+        row = step(g, lambda f: [f.change(f.grants[worker], "yield_to_base")], ticks=2)
+        self.assertEqual(reply(row, worker).serial, (1, 6))
+        self.assertEqual(g._governors[1].placements[1][key], 6)
+        self.assertEqual(actor(g, worker).order.verb, "finish")
+
+    def test_reverse_is_strict_mirrors_once_and_replays_both_directions(self):
+        for bad in (None, 0, 1, "false"):
+            with self.assertRaisesRegex(ValueError, "bad-reverse"):
+                WholeGame(CONFIG, seed=17, reverse=bad)
+        for reverse, x in ((False, 16), (True, 52)):
+            g = WholeGame(CONFIG, seed=17, reverse=reverse)
+            baseline = Runner(CONFIG, {k: dict(kind="base") for k in (1, 2)},
+                              seed=17, family="public", salt="whole", reverse=reverse)
+            self.assertIs(g._session._spec["reverse"], reverse)
+            self.assertEqual(g.frame(1).view.own[0].pos, (x, 34))
+            self.assertEqual(g.frame(2).view.own[0].pos, (68 - x, 34))
+            for ticks in (1, 2, 3):
+                baseline.step(ticks=ticks)
+                step(g, ticks=ticks)
+                self.assertEqual(g._session.checksum, baseline.session.checksum)
+            g.save()
+            g.reload()
+            self.assertIs(g._session._spec["reverse"], reverse)
+            self.assertEqual((g.beat.tick, g.frame(1).step.index), (6, 3))
+            self.assertEqual(g._session.checksum, baseline.session.checksum)
