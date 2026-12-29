@@ -10,7 +10,7 @@ from training.loop import actions, data, identity, observation, representation
 from training.loop.protocol import digest, fingerprint, require, unseal
 from training.referee_data import seats, tasks
 
-from . import terminal
+from . import standard, standard_evidence, terminal
 
 
 class Policy:
@@ -50,6 +50,9 @@ def advice(rows, job, match, actor, value, q):
                 'unexpected action authority')
         view = dict(state=r['state'], mask=r['mask'])
         point = visible.decision(view, actor, value, q)
+        if job.get('case', {}).get('name') == standard.SCOPE:
+            # Already rescored against the frozen actor by parents._decisions.
+            point['critic'] = r['outputs']['critic']
         points.append(dict(point, id=r['id'], action=r['action'], support='unmeasured'))
         previous = r
     require(points, 'no actor observations')
@@ -106,7 +109,11 @@ def check(doc, summary, recording, actors, options):
     require(options['source'] == 'sim' or diagnostic and job['stage'] == 'probe' and not options['tasks'],
             'unexpected recording source')
     profile = dict(rules=digest(options['rules']), book=digest(options['book']))
-    visible._profile(doc, profile)
+    land = job['case']['name'] == standard.SCOPE
+    if land:
+        standard_evidence.profile(body, job, actors, options)
+    else:
+        visible._profile(doc, profile)
     wanted = tasks.expected(job, entries=actors.entries, engine=actors.engine, salt=job['salt'],
                             stock=options['book']['stock'], period=options['period'], source=options['source'], **profile)
     if actors.entries[job['opponent']].get('origin') == 'host-diagnostic':
@@ -169,6 +176,9 @@ def check(doc, summary, recording, actors, options):
                        subject=summary['opponent'], opponent=summary['subject'])
         parents._decisions(doc, swapped, opponent, actors)
         parents.execution(doc, swapped)
-    return dict(summary=digest(summary), opening=digest([body['specification'], starts]),
-                result=result, terminal=digest(doc['terminal']), refused_lines=counts['refused_lines'], subject=mine,
-                opponent=theirs, script=doc['script'], snapshot=doc['snapshot']['sha256'])
+    receipt = dict(summary=digest(summary), opening=digest([body['specification'], starts]),
+                   result=result, terminal=digest(doc['terminal']), refused_lines=counts['refused_lines'],
+                   subject=mine, opponent=theirs, script=doc['script'], snapshot=doc['snapshot']['sha256'])
+    if land:
+        receipt['economy'] = standard_evidence.check(doc, summary)
+    return receipt

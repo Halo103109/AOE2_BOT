@@ -2,7 +2,7 @@
 
 [公共配置](../four_net/prototype.json) · [清单与赛程](../four_net/plan.py) · [对手](../four_net/opponents.py) · [采样与回执](../four_net/collect.py) · [验收](../four_net/curriculum.py) · [测试](../tests/test_four_net.py)
 
-**城堡场景仅作诊断，标准整局目前为 BLOCKED。** #237 直接接续 #236 的提交 `746e1ed3e484567200d507ef439eef9eeba531d3`。新归档协议为 `ab.four-net.v0.1/evidence-2`。旧归档缺终局证明，不能改名续跑或充当 prior。没有重采原研究。
+**城堡场景仅作诊断。标准陆图的单头 PPO 研究入口见[独立操作说明](rl-standard-land.md)，默认缺原件仍为 BLOCKED。** #237 直接接续 #236 的提交 `746e1ed3e484567200d507ef439eef9eeba531d3`。新归档协议为 `ab.four-net.v0.1/evidence-2`。旧归档缺终局证明，不能改名续跑或充当 prior。没有重采原研究。
 
 **公开城堡配置为 PLAN_ONLY。** 默认缺少官方脚本的独立宿主验收，V、Q、G 也没有登记验收件。只有 π 有公开的模型身份，仍需原始文件。未在 VPS 上运行对局、训练、真实权重、GPU 或实机。本文运行命令供 Dot 在另获授权的 Linux 环境独验。所有分数只描述这里登记的模拟对手。
 
@@ -122,9 +122,6 @@ python3 -B -m four_net evaluate "${run[@]}" --candidate "$CANDIDATE"
 
 ## 黑暗时代标准陆图 1v1
 
-[独立配置](../four_net/standard.json) 与 [登记检查](../four_net/standard.py) 只做预检，不启动对局。默认运行 `python3 -B -m four_net standard-check` 返回 BLOCKED（退出 3），列出缺项、候选脚本包、规则和独立种子。该配置采用模拟器 open 陆图、双方时代 1、人口上限 200、登记低资源、5400 秒上限。按阶段另分训练、开发、校准、测试族，测试双向。开局资源和脚本地图符号是模拟条件，仍需对照实机。
+#242 接续 #239 的 `3ade7513536a49106a54ab4badd01928eec41f37`。标准域单独绑定官方极限原件、难度对照、独立实机验收、原序开局、研究身份与迁移后的 π。使用 PPO 内置的本席标量 critic，保留独立 V/Q/G 的准入边界。见[登记、分段命令、预算和恢复](rl-standard-land.md)。无标准域四头评估和晋级入口。
 
-1. 另存标准配置，填入新域原序 profile、study、reference、四头各自的验收摘要、hosts 和独立 calibration 摘要。拒绝城堡底座身份。输入路径沿用 engine、profile、game、library 与各脚本名，另加 calibration。未获授权不得读取本地包。
-2. 获授权后用 `python3 -B -m four_net standard-inspect --config "$LAND" --inputs "$INPUTS"` 核对已登记的包与两席编译产物。激活 random-map、arabia-map、low-resources-start、dark-age-start，分别展开 extreme 和 hardest 对照，要求唯一难度符号和无静态缺口。宿主回执的 scopes 需含 `standard-land-1v1`。
-3. `standard-check --config "$LAND" --inputs "$INPUTS"` 核验独立封印的 calibration，绑定新域、案例摘要、引擎、原序 profile、研究、参考、四头摘要和 calibration 族。每个 hosts 项绑定宿主 binding，de 的摘要须等于 real_comparison，含同包、同案例、极限难度、实机记录摘要和通过结果。probes 的摘要须等于 command_trace。两席各需同开局 extreme 与 hardest 的 VM 跟踪，同一分支位置实际读取不同难度、命中与未命中相对照，扫描和确认完整，禁止辅助或近似。极限席还需采集接单、正的 delivered、训练接单及已扣费且未撤销的实际生产完成记录。仅有难度宏、余额、排队或零接单不通过。详见 `standard.behavior` 的字段检查。
-4. 这些检查依赖外部独立留存的证明，不能证明签发方。标准域四头原件读者尚未登记，即使前置证明齐全仍返回 `standard-head-readers-not-registered`。本版不开放标准域训练或晋级，禁止回落到城堡场景、规则替身或宣称原版实机极限成绩。
+两域的 collect 遇到已记录失败时，先只读核对同批已发布的原始证据、录制和已有回执，报告已完胜负、自然平、未决、失败和待跑数。此时不派局、不发布汇总、不把幸存局喂入学习。可继续的完整前缀仍须逐拍复验。
