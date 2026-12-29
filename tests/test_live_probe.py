@@ -79,6 +79,7 @@ class Files(unittest.TestCase):
             self.assertEqual(len(archive.namelist()), 8)
             self.assertTrue(all(p.endswith((".py", ".in")) for p in archive.namelist()))
             self.assertNotIn("live_probe/shadow.py", archive.namelist())
+            self.assertNotIn("live_probe/advisor.py", archive.namelist())
         test = self.bundle.parent / "portable"
         command = [sys.executable, "-I", "-B", str(app)]
         result = subprocess.run(command + ["prepare", str(test), "--seat", "8"],

@@ -59,7 +59,7 @@ class Ticket:
 @dataclass(frozen=True, slots=True)
 class Observation:
     reason: str
-    local_id: int
+    local_id: int | None
     proposed_id: int | None = None
 
 
@@ -86,7 +86,7 @@ class Shadow:
         self.current = None
         self.last_clock = (0, 0)
 
-    def _clock(self, game_s, wall_ns):
+    def clock(self, game_s, wall_ns):
         require(number(game_s) and number(wall_ns, 0, 2**63 - 1), "invalid clock")
         if game_s < self.last_clock[0] or wall_ns < self.last_clock[1]:
             self.current = None
@@ -98,7 +98,7 @@ class Shadow:
                 or wall_ns - self.current.monotonic_ns >= self.wall_ttl * 10**9)
 
     def open(self, menu, *, game_s, wall_ns):
-        self._clock(game_s, wall_ns)
+        self.clock(game_s, wall_ns)
         require(type(menu) is Menu and len(menu.choices) > 1 and menu.free_population > 0,
                 "no live alternative")
         require(self.current is None or self._expired(game_s, wall_ns), "request outstanding")
@@ -110,18 +110,28 @@ class Shadow:
         require(number(generation, self.generation + 1), "stale generation")
         self.generation, self.current, self.last_clock = generation, None, (0, 0)
 
+    def check(self, ticket, live, *, game_s, wall_ns):
+        """Expire on a missing/changed live menu even when there is no reply yet."""
+        require(live is None or type(live) is Menu, "invalid current menu")
+        self.clock(game_s, wall_ns)
+        local = live.default_id if live is not None else None
+        if self.current is None or ticket is not self.current:
+            return Observation("stale", local)
+        if self._expired(game_s, wall_ns):
+            self.current = None
+            return Observation("timeout", local)
+        if live != ticket.menu:
+            self.current = None
+            return Observation("menu_changed", local)
+        return None
+
     def observe(self, ticket, text, live, *, game_s, wall_ns):
         """Return diagnostics only. Foreign or duplicate returns cannot consume a newer ticket."""
         require(type(live) is Menu, "current menu required")
-        self._clock(game_s, wall_ns)
-        if self.current is None or ticket is not self.current:
-            return Observation("stale", live.default_id)
-        expired = self._expired(game_s, wall_ns)
+        rejected = self.check(ticket, live, game_s=game_s, wall_ns=wall_ns)
+        if rejected is not None:
+            return rejected
         self.current = None
-        if expired:
-            return Observation("timeout", live.default_id)
-        if live != ticket.menu:
-            return Observation("menu_changed", live.default_id)
         if text is None:
             return Observation("unavailable", live.default_id)
         try:

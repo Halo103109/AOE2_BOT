@@ -331,3 +331,57 @@ class JointTests(TestCase):
                                   value_target=row.value_target)
             self.assertEqual(estimated.ratio, 1.)
             self.assertEqual(estimated.value, r.wake.critic)
+
+    def test_optional_advice_never_changes_submissions_or_training_record(self):
+        from threading import Event
+        from live_probe.advisor import Advisor
+        from live_probe.protocol import Session
+        from tests.test_live_advisor import ALT, finish
+
+        state = dict(age=2, stock=(120, 160, 90, 20), own=(unit(71, "range"), unit(72, "range")))
+        frames = observations(state, state)
+        plan = {0: [(71, "train", "archer"), (72, "train", "archer")]}
+
+        def probe(ask=None, *, slow=False):
+            d = campaign({1: frames}, {1: plan})
+            p = d.players[1]
+            p.greedy = False
+            sample = p._sample
+            reports = []
+
+            def observed(menu):
+                trace, wake = sample(menu)
+                if ask is not None:
+                    binding = dict(index=1, version=1, tick=0, hz=10, wall_ns=5)
+                    sent = a.poll_trace(trace, request=True, **binding)
+                    self.assertEqual(sent.reason, "sent")
+                    if not slow:
+                        finish(self, a)  # deterministic test timing only
+                    reports.append(a.poll_trace(trace, **binding))
+                return trace, wake
+
+            if ask is not None:
+                a = Advisor(Session(1234567, 1), ask, match="fixture")
+            p._sample = observed
+            records, results = run(d)
+            self.assertIsNotNone(results[1].wake)
+            self.assertEqual(verbs(records[1]), [("policy", 71, "train"), ("policy", 72, "train")])
+            self.assertEqual([o.item for o in d.game._session.calls[0][1]], ["archer", "archer"])
+            if slow:
+                release.set()
+                finish(self, a)
+                self.assertEqual(a.poll(None, game_s=1, wall_ns=6).reason, "menu_changed")
+            return (d.game._session.calls, results[1]), reports
+
+        def disconnect(_):
+            raise ConnectionError("private")
+
+        release = Event()
+        self.addCleanup(release.set)
+        baseline, _ = probe()
+        for ask, status in ((lambda _: ALT, "different"), (lambda _: "43", "invalid"),
+                            (disconnect, "unavailable"), (lambda _: release.wait(5) and ALT, "pending")):
+            outcome, reports = probe(ask, slow=status == "pending")
+            self.assertEqual(outcome, baseline)
+            self.assertEqual([(r.reason, r.local_id, r.proposed_id) for r in reports],
+                             [(status, 1, 2 if status == "different" else None)])

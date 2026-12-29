@@ -8,7 +8,7 @@
 
 **[整局 π 与关键技术](docs/rl-whole-game.md)**　[常规对局训练、独立评估与停止条件](docs/rl-regular-training.md) · [历史生产实验](docs/rl-loop.md) · [输入与复现](docs/rl-loop-runtime.md)。先证明同底座同权限的学习增益。π 有自己的标量 critic。独立局面价值 V、行动比较 Q、全局裁判 G 先旁路，隐藏信息不能进入实战。
 
-**[单机实时回传](docs/llm-live-probe.md)**　[离线探针与测试结果](docs/live-probe-results.md)已覆盖动态整数、非法回复、答复器退出和只记录建议。实机验证已暂停，尚无原生动态回传结论，未接入真实模型。该实验独立于常规训练。保留[价值研究](docs/ab-value.md)、[教师兼容边界](docs/per-xs-compatibility.md)与暂停的[旧经济验证赛](docs/net-080-league.md)。
+**[单机实时回传](docs/llm-live-probe.md)**　[离线探针与测试结果](docs/live-probe-results.md)已覆盖动态整数、非法回复、答复器退出和[非阻塞建议](live_probe/advisor.py)。固定局面下切换建议开关，提交的命令保持一致。实机验证已暂停，尚无原生动态回传结论，未接入真实模型。该实验独立于常规训练。保留[价值研究](docs/ab-value.md)、[教师兼容边界](docs/per-xs-compatibility.md)与暂停的[旧经济验证赛](docs/net-080-league.md)。
 
 **[AB-NetK1 战斗候选与 K0 对照](docs/net-075a.md)**　两版都将运行诊断移到日志。K1 增加弓兵避塔、骑兵等攻城掩护、受击反应和安全骚扰。原版和选址保持不变，尚待实机核对。
 
