@@ -1,8 +1,11 @@
 """Handwritten traces and public rules. No simulator sessions, optimizer, game assets or real weights."""
+from contextlib import contextmanager
 from copy import deepcopy
 from hashlib import sha256
 from importlib.util import find_spec
 import json
+import multiprocessing
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -12,6 +15,7 @@ from unittest.mock import Mock, patch
 
 from four_net import collect, curriculum, evidence, opponents, plan, runtime, standard, standard_domain, terminal
 from four_net import standard_evidence as facts
+from four_net.rechecks import GameBudget
 from pi_match import contract
 from pi_ppo import parents
 from tests.test_four_net import Receipt, invoke, parent_fixture
@@ -416,28 +420,120 @@ class ProofAndRecovery(unittest.TestCase):
         self.assertEqual(facts.holds([dict(economy=dict(subject=dict(effective=True), opponent=proof))]),
                          ['ineffective-economy/opponent'])
 
-    def publish(self, root, actors, jobs, options, budget, *, cached=False):
-        """Only the disk boundary is faked. Cached rows are read without playing any match."""
-        replies = {}
+    @contextmanager
+    def workers(self, *, bad=None):
+        """Linux fork inherits the handwritten play boundary. Use actual dispatch, _one, pipes and archives."""
+        def play(actors, job, options, *, expected=None):
+            outcome = 'loss' if job['reverse'] else 'win'
+            s, doc, inputs, _, _ = parent(job, self.host, outcome=outcome)
+            if expected is not None:
+                self.assertEqual(terminal.native(doc)['body']['tape'], expected)
+            if bad and job == bad[0]:
+                bad[1](s, doc, inputs)
+            return s, doc, inputs
+
+        ctx = multiprocessing.get_context('fork')
+        with patch.object(collect.multiprocessing, 'get_context', return_value=ctx), \
+                patch.object(collect, 'play', play):
+            yield NS(room=lambda *a, **kw: True, limits=NS(workers=1))
+
+    def publish(self, root, actors, jobs, options):
         for j in jobs:
             folder = parents._folder(root, actors, j, options)
-            if cached:
-                s = archive.read(folder/'summary.json.gz')
+            outcome = 'loss' if j['reverse'] else 'win'
+            s, doc, inputs, _, _ = parent(j, self.host, outcome=outcome)
+            s['artifact'] = folder.name
+            archive.write(folder/'evidence.json.gz', doc)
+            archive.write(folder/'recording.json.gz', inputs)
+            archive.write(folder/'summary.json.gz', s)
+
+    def test_worker_quarantines_before_publication_and_stops_original_batch(self):
+        _, _, _, actors, opts = parent(self.jobs[0], self.host)
+        bad = self.jobs[2]
+
+        def corrupt(s, doc, inputs):
+            # All command receipts are still accepted and even the outer hashes match.
+            native = terminal.native(doc)
+            doc['standard']['events'][4]['amount'] = 0
+            doc['terminal']['standard'] = digest(doc['standard'])
+            doc['snapshot'] = terminal.attach(native, doc['terminal'], [])
+            s['evidence'] = digest(doc)
+
+        with TemporaryDirectory() as tmp, self.workers(bad=(bad, corrupt)) as budget:
+            root = Path(tmp)
+            replies = []
+            usage = GameBudget(8, 0)
+            with self.assertRaises(collect.Failed) as exc:
+                collect.collect(root, actors, self.jobs, opts, budget, (None,)*3, create=True,
+                                allowance=usage, acknowledgements=replies)
+            self.assertEqual(usage.used, dict(new=3, replay=0))
+            self.assertEqual([r['status'] for r in replies], ['published', 'published', 'failure'])
+            self.assertTrue(all(r['parent'] == os.getpid() != r['pid'] for r in replies))
+            detail = exc.exception.details
+            self.assertEqual(detail['counts'], dict(win=1, loss=1, draw=0, timeout=0, failure=1))
+            self.assertEqual(detail['pending'], 5)
+            folder = parents._folder(root, actors, bad, opts)
+            failure = archive.read(folder/'failure.json.gz', replies[-1]['failure'])
+            self.assertEqual((failure['error'], failure['phase']), ('ValueError', 'validation'))
+            self.assertEqual(failure['reason'], 'invalid delivery')
+            self.assertEqual(failure['job'], bad)
+            for name in ('summary', 'evidence', 'recording'):
+                path = name+'.json.gz'
+                self.assertFalse((folder/path).exists())
+                obj = archive.read(folder/'quarantine'/path, failure['quarantine'][name])
+                if name == 'evidence':
+                    self.assertEqual(obj['standard']['events'][4]['amount'], 0)
+            self.assertFalse((folder/'receipt.json.gz').exists() or (root/'results.json.gz').exists())
+            self.assertEqual(len(list((root/'games').iterdir())), 3)
+            study = NS(engine=actors.engine, reference=self.p['reference'], **PUBLIC)
+            ex = runtime.Experiment(dict(self.p, warm=PI), study, WARM, None, {}, (None,)*3)
+            with patch.object(ex, 'actors', return_value=actors), \
+                    patch.object(runtime.cycle.Cycle, '_fit', side_effect=AssertionError):
+                for action in ('sample', 'fit'):
+                    with self.assertRaises(collect.Failed) as retry:
+                        ex.execute(action, root, budget, None, max_replay_games=8)
+                    self.assertEqual(retry.exception.details, detail)
+            self.assertFalse((root/'datasets').exists())
+
+    def test_worker_rejects_resealed_scan_payment_production_terminal_and_target(self):
+        job = self.jobs[0]
+        _, _, _, actors, opts = parent(job, self.host)
+
+        def corrupt(s, doc, inputs):
+            native = terminal.native(doc)
+            if fault == 'scan':
+                doc['script']['history'].clear()
+            elif fault == 'payment':
+                doc['standard']['events'][1]['cost'] = [0]*4
+            elif fault == 'production':
+                doc['standard']['events'][-1]['kind_name'] = 'knight'
+            elif fault == 'terminal':
+                doc['terminal']['end']['reason'] = 'time'
+            elif fault == 'target':
+                inputs['ppo'][0][0][0]['reward'] = -1
+                s['recording'] = digest(inputs)
+            doc['terminal']['standard'] = digest(doc['standard'])
+            doc['snapshot'] = terminal.attach(native, doc['terminal'], [])
+            if fault != 'digest':
+                s['evidence'] = digest(doc)
             else:
-                outcome = 'loss' if j['reverse'] else 'win'
-                s, doc, inputs, _, _ = parent(j, self.host, outcome=outcome)
-                s['artifact'] = folder.name
-                archive.write(folder/'evidence.json.gz', doc)
-                archive.write(folder/'recording.json.gz', inputs)
-                archive.write(folder/'summary.json.gz', s)
-            replies[folder.name] = dict(status='verified' if cached else 'published', summary=digest(s))
-        return replies
+                s['evidence'] = digest('foreign')
+
+        for fault in ('scan', 'payment', 'production', 'terminal', 'target', 'digest'):
+            with self.subTest(fault=fault), TemporaryDirectory() as tmp, self.workers(bad=(job, corrupt)) as budget:
+                root = Path(tmp)
+                with self.assertRaises(collect.Failed) as exc:
+                    collect.collect(root, actors, [job], opts, budget, (None,)*3, create=True, max_new_games=1)
+                self.assertEqual(exc.exception.details['counts']['failure'], 1)
+                folder = parents._folder(root, actors, job, opts)
+                self.assertEqual(archive.read(folder/'failure.json.gz')['phase'], 'validation')
+                self.assertFalse((folder/'summary.json.gz').exists())
 
     def test_existing_failure_counts_completed_and_never_replays(self):
         _, _, _, actors, opts = parent(self.jobs[0], self.host)
         with TemporaryDirectory() as tmp, patch.object(collect, 'dispatch', side_effect=AssertionError):
             root = Path(tmp)
-            self.publish(root, actors, self.jobs[:2], opts, None)
+            self.publish(root, actors, self.jobs[:2], opts)
             folder = parents._folder(root, actors, self.jobs[2], opts)
             archive.write(folder/'failure.json.gz', dict(job=self.jobs[2], pool=actors.identity,
                                                          status='failure', error='ScriptError'))
@@ -458,26 +554,164 @@ class ProofAndRecovery(unittest.TestCase):
         ex = runtime.Experiment(dict(self.p, warm=PI), study, WARM, None, {}, (None, None, None))
         with TemporaryDirectory() as tmp, patch.object(ex, 'actors', return_value=actors), \
                 patch.object(evidence.visible, 'forward', return_value=(view, None, None)), \
-                patch.object(collect, 'dispatch', side_effect=self.publish) as dispatch, \
+                self.workers() as budget, \
                 patch.object(runtime.cycle.Cycle, '_fit', return_value=(None, dict(status='held', hold=['fixture']))) as fit:
             root = Path(tmp)
             with self.assertRaisesRegex(guard.Paused, 'budget') as pause:
-                ex.execute('sample', root, Mock(), None, max_new_games=2)
+                ex.execute('sample', root, budget, None, max_new_games=2)
             self.assertEqual(pause.exception.details['pending'], 6)
             self.assertFalse((root/'sample.json.gz').exists() or (root/'results.json.gz').exists())
-            report = ex.execute('sample', root, Mock(), None, max_new_games=6)
+            usage = {}
+            for cap in (0, 1):
+                with self.assertRaisesRegex(guard.Paused, 'replay-game-budget'):
+                    ex.execute('sample', root, budget, None, max_new_games=6, max_replay_games=cap,
+                               accounting=usage)
+                self.assertEqual(usage['game_budget']['replay'], dict(limit=cap, required=2,
+                                 used=0, remaining=cap, reused=0))
+                self.assertEqual(usage['game_budget']['new']['used'], 0)
+            report = ex.execute('sample', root, budget, None, max_new_games=6, max_replay_games=2)
             fit.assert_not_called()
             self.assertEqual(report['stats']['families'], 8)
             self.assertEqual(report['counts'], dict(win=4, loss=4, timeout=0, draw=0, failure=0))
-            self.assertEqual([(call.args[2], call.kwargs.get('cached', False)) for call in dispatch.call_args_list],
-                             [(self.jobs[:2], False), (self.jobs[:2], True), (self.jobs[2:], False)])
+            self.assertEqual(report['game_budget']['new'], dict(limit=6, used=6, remaining=0))
+            self.assertEqual(report['game_budget']['replay']['used'], 2)
+            self.assertEqual(len(report['replay_proofs']), 2)
             folder = parents._folder(root, actors, self.jobs[0], opts)
             point, = archive.read(folder/'advice.json.gz')
             self.assertEqual((point['critic'], point['v'], point['q']), (.25, None, None))
-            report = ex.execute('fit', root, Mock(), None)
+            prior = sealed(dict(report, manifest_sha256=digest(ex.p), promotion=False))
+            with self.assertRaisesRegex(guard.Paused, 'replay-game-budget'):
+                ex.execute('fit', root, budget, None, max_replay_games=7)
+            fit.assert_not_called()
+            report = ex.execute('fit', root, budget, None, max_replay_games=7,
+                                replay_report=prior, replay_pin=prior['sha256'])
+            self.assertEqual(report['game_budget']['replay'], dict(limit=7, used=6, remaining=1,
+                             required=6, reused=2))
+            self.assertEqual(len(report['replay_proofs']), 8)
             self.assertEqual(report['status'], 'held')
             context, ds, stats = fit.call_args.args
             self.assertEqual((context.behavior, ds['reference'], stats['samples']), (PI, self.p['reference'], 8))
             self.assertTrue(fit.call_args.kwargs['create'])
             with self.assertRaisesRegex(ValueError, 'cannot evaluate'):
                 ex.execute('evaluate', root, Mock(), 'anything')
+
+    def test_cli_no_implicit_start_and_independent_pin_for_read_only_reuse(self):
+        job = self.jobs[0]
+        _, doc, _, actors, opts = parent(job, self.host)
+        p = dict(self.p, warm=PI, jobs=dict(train=[job], dev=[]))
+        study = NS(engine=actors.engine, reference=p['reference'], **PUBLIC)
+        ex = runtime.Experiment(p, study, WARM, None, {}, (None,)*3)
+        view = doc['decisions'][0]['outputs']['pi']
+        with TemporaryDirectory() as tmp, patch.object(standard, 'load', return_value=ex), \
+                patch.object(ex, 'actors', return_value=actors), self.workers(), \
+                patch('four_net.__main__.Budget.room', return_value=True), \
+                patch.object(evidence.visible, 'forward', return_value=(view, None, None)), \
+                patch.object(runtime.cycle.Cycle, '_fit', side_effect=AssertionError):
+            root = Path(tmp)
+            inputs, out, report = root/'inputs', root/'out', root/'previous'
+            inputs.write_text('{}')
+            args = ['standard-sample', '--inputs', inputs, '--out', out, '--manifest', digest(p)]
+            for suffix in ([], ['--max-replay-games', 1], ['--max-replay-games', -1]):
+                code, result = invoke(*args, *suffix)
+                self.assertEqual(code, 3)
+                self.assertFalse(out.exists())
+            code, fresh = invoke(*args, '--max-new-games', 1)
+            self.assertEqual(code, 0, fresh.get('reason'))
+            self.assertEqual(fresh['replay_proofs'], {})
+            self.assertEqual(fresh['game_budget']['new']['used'], 1)
+            folder = parents._folder(out/'round', actors, job, opts)
+            # A local seal, including a genuine publication receipt, grants no credit.
+            archive.write(folder/'replay.json.gz', archive.read(folder/'receipt.json.gz'))
+            code, blocked = invoke(*args)
+            self.assertEqual((code, blocked['reason']), (3, 'replay-game-budget-reached'))
+            self.assertEqual(blocked['game_budget']['replay']['used'], 0)
+            code, checked = invoke(*args, '--max-replay-games', 1)
+            self.assertEqual(code, 0, checked.get('reason'))
+            self.assertEqual(set(checked['replay_proofs']), {folder.name})
+            self.assertEqual(checked['game_budget']['replay']['used'], 1)
+            report.write_text(json.dumps(sealed(checked)))
+            reuse = ['--replay-report', report, '--replay-pin', digest(checked)]
+            with patch.object(archive, 'write', side_effect=AssertionError):
+                code, reused = invoke(*args, *reuse)
+                self.assertEqual(code, 0, reused.get('reason'))
+                self.assertEqual(reused['game_budget']['replay'], dict(limit=0, required=0,
+                                 used=0, remaining=0, reused=1))
+            for field in ('summary', 'evidence', 'recording', 'manifest', 'profile', 'schedule', 'version'):
+                changed = deepcopy(checked)
+                changed['replay_proofs'][folder.name][field] = digest('changed')
+                report.write_text(json.dumps(sealed(changed)))
+                for key in (digest(checked), digest(changed)):
+                    code, rejected = invoke(*args, '--max-replay-games', 1, *reuse[:-1], key)
+                    self.assertEqual(code, 3, field)
+                    self.assertFalse(rejected.get('replay_proofs'))
+            report.write_text(json.dumps(sealed(checked)))
+            (folder/'recording.json.gz').write_bytes(b'broken')
+            code, corrupt = invoke(*args, '--max-replay-games', 1, *reuse)
+            self.assertEqual(code, 3)
+            self.assertEqual(corrupt['game_budget']['replay']['used'], 0)
+
+    def test_startup_counts_both_phases_and_rechecks_dynamic_stage(self):
+        train, dev = self.jobs[:1], self.p['jobs']['dev'][:1]
+        _, doc, _, actors, opts = parent(train[0], self.host)
+        greedy = parent(dev[0], self.host)[4]
+        p = dict(self.p, warm=PI, jobs=dict(train=train, dev=dev))
+        study = NS(engine=actors.engine, reference=p['reference'], limits=None, **PUBLIC)
+        ex = runtime.Experiment(p, study, WARM, None, {}, (None,)*3)
+        checkpoint = dict(model=dict(fixture=True))
+        fit = dict(candidate=digest(checkpoint['model']), checkpoint=digest(checkpoint), hold=[], policy_change={})
+        view = doc['decisions'][0]['outputs']['pi']
+        with TemporaryDirectory() as tmp, patch.object(ex, 'actors', return_value=actors), \
+                patch.object(evidence.visible, 'forward', return_value=(view, None, None)), \
+                self.workers() as budget, patch.object(runtime.cycle.Cycle, '_fit', return_value=(checkpoint, fit)) as check, \
+                patch.object(runtime.cycle, '_audit', return_value=dict(hold=[])):
+            root = Path(tmp)
+            ex.execute('sample', root, budget, None, max_new_games=1)
+            archive.write(root/'fit.json.gz', fit)
+            archive.write(root/'fit/final.json.gz', checkpoint)
+            audit = ex.execute('audit', root, budget, None, max_new_games=1, max_replay_games=1)
+            self.assertEqual(audit['status'], 'audited')
+            self.assertEqual(len(audit['replay_proofs']), 1)
+            self.assertEqual(audit['game_budget']['new']['used'], 1)
+            usage = {}
+            check.reset_mock()
+            with self.assertRaisesRegex(guard.Paused, 'replay-game-budget'):
+                ex.execute('verify', root, budget, None, max_replay_games=1, accounting=usage)
+            self.assertEqual(usage['game_budget']['replay'], dict(limit=1, used=0, remaining=1,
+                             required=2, reused=0))
+            check.assert_not_called()
+            previous = sealed(dict(audit, manifest_sha256=digest(p), promotion=False))
+            with patch.object(archive, 'write', side_effect=AssertionError):
+                verified = ex.execute('verify', root, budget, None, max_replay_games=1,
+                                      replay_report=previous, replay_pin=previous['sha256'])
+            self.assertEqual(verified['game_budget']['replay'], dict(limit=1, required=1,
+                             used=1, remaining=0, reused=1))
+            self.assertEqual(len(verified['replay_proofs']), 2)
+            self.assertFalse(check.call_args.kwargs['create'])
+            train_slate = collect.inventory(root, actors, train, opts, budget, create=False)
+            dev_slate = collect.inventory(root/'dev', actors, dev, greedy, budget, create=False)
+            allowance = GameBudget(0, 2)
+            allowance.preflight(train_slate, dev_slate)
+            dev_slate.cached.clear()
+            with self.assertRaisesRegex(ValueError, 'changed games'):
+                allowance.stage(dev_slate)
+            empty = GameBudget(1, 0)
+            empty.preflight(dev_slate)
+            with patch.dict(dev_slate.schedule, pool=digest('different candidate')), \
+                    self.assertRaisesRegex(ValueError, 'changed games'):
+                empty.stage(dev_slate)
+
+    def test_divergence_charges_attempt_without_issuing_credit_or_starting_pending(self):
+        job = self.jobs[0]
+        _, doc, _, actors, opts = parent(job, self.host)
+        view = doc['decisions'][0]['outputs']['pi']
+        with TemporaryDirectory() as tmp, patch.object(evidence.visible, 'forward', return_value=(view, None, None)):
+            root = Path(tmp)
+            with self.workers() as budget, self.assertRaises(collect.BudgetReached):
+                collect.collect(root, actors, self.jobs, opts, budget, (None,)*3, create=True, max_new_games=1)
+            usage = GameBudget(4, 2, manifest=digest(self.p))
+            with self.workers(bad=(job, lambda s, *_: s.update(economy={}))) as budget, \
+                    self.assertRaisesRegex(ValueError, 'failed replay'):
+                collect.collect(root, actors, self.jobs, opts, budget, (None,)*3, create=True, allowance=usage)
+            self.assertEqual(usage.used, dict(new=0, replay=1))
+            self.assertEqual(usage.proofs, {})
+            self.assertEqual(len(list((root/'games').iterdir())), 1)

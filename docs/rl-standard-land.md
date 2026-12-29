@@ -2,11 +2,11 @@
 
 [配置](../four_net/standard.json) · [宿主与登记](../four_net/standard.py) · [研究协议](../four_net/standard_domain.py) · [双方证据](../four_net/standard_evidence.py) · [公开回归](../tests/test_standard_domain.py)
 
-#242 从 #239 的 `3ade7513536a49106a54ab4badd01928eec41f37` 继续。仅开放 **official 阶段的一次 π 与标量价值联合更新**。底座是 SIM 中的 Governor，策略只选本席可见的合法生产菜单。对手是 SIM 宿主执行的官方 Build 188329 PER/XS。成绩应标为模拟脚本对抗，DE 原版实机另验。缺原件、独立宿主证明或新域校准均为 BLOCKED。没有替身、自动训练、实机启动、晋级或挂载操作。
+#248 接续 PR #245 的 `87fa4cc447c1074c6f4138453e1cc31be2a13858`。仅开放 **official 阶段的一次 π 与标量价值联合更新**。底座是 SIM 中的 Governor，策略只选本席可见的合法生产菜单。对手是 SIM 宿主执行的官方 Build 188329 PER/XS。成绩应标为模拟脚本对抗，DE 原版实机另验。缺原件、独立宿主证明或新域校准均为 BLOCKED。没有替身、自动训练、实机启动、晋级或挂载操作。
 
 ## 公开检查
 
-在仓库根目录使用已有 Python。第一条预期退出 3，输出缺项、案例和预留种子。第二条只用公开手写帧、模拟加载接口和临时归档。它检查真实 Ledger、终局读者、PPO 目标、分片、恢复和命令分派，替换实际开局与优化器调用。缺 Torch 跳过可选的只读张量检查。
+在仓库根目录使用已有 Python。第一条预期退出 3，输出缺项、案例和预留种子。第二条只用公开手写帧、模拟加载接口和临时归档。它检查真实 Ledger、终局读者、PPO 目标、分片、恢复和命令分派，只用手写双席数据替换对局和优化器。Linux 下的失败与重放测试用 fork 继承手写入口，实际经过派工、子进程、管道、完整校验和发布。正式入口仍用 spawn。缺 Torch 跳过可选的只读张量检查。
 
 ```bash
 python3 -B -m four_net standard-check
@@ -53,24 +53,54 @@ python3 -B -m four_net standard-bind "${common[@]}"
 
 ## 授权后按阶段执行
 
-`$OUT` 必须是项目、输入、研究与冻结归档之外的独占目录，文件系统支持 flock 和硬链接。只在该步获准后单独调用。N、M 为本次获准新增的局数上限，正整数。平时无需执行下列命令。
+每次调用分别给出新增上限 `--max-new-games` 和复验上限 `--max-replay-games`，均为非负整数，省略按 0。只有 sample、audit 接受新增上限。两种额度不能互借。**最小起步为 1 新局、0 重放**，只能检查采样链。完整训练集需要 8 新局，拟合前必须逐局独立重放。审核另需 8 新局，最终复核需覆盖 16 局。均不含外部原件验收及校准。
+
+`$OUT` 必须是项目、输入、研究与冻结归档之外的独占目录，文件系统支持 flock 和硬链接。每个阶段另行授权。下表示例从空目录开始，假定各阶段一次完成且未触发 hold。已复验的局按[逐局证明](#逐局证明与预算回报)复用。
+
+| 调用 | 新局上限 | 沿用已核回报时重放上限 | 不提供回报时重放上限 |
+| --- | ---: | ---: | ---: |
+| standard-sample | 8 | 0 | 0 |
+| standard-fit | 0 | 8 | 8 |
+| standard-audit | 8 | 0 | 8 |
+| standard-verify | 0 | 8 | 16 |
+| 合计 | 16 | 16 | 32 |
+
+`$FIT_REPORT`、`$AUDIT_REPORT` 为输出目录外分别留存的完整命令 JSON。`$FIT_PIN`、`$AUDIT_PIN` 从独立留存的对应回报取得。下列命令按行分别执行，检查上一阶段状态并获得下一阶段预算后再继续。
 
 ```bash
 run=("${common[@]}" --manifest "$PIN" --out "$OUT")
-python3 -B -m four_net standard-sample "${run[@]}" --max-new-games "$N"
-python3 -B -m four_net standard-fit "${run[@]}"
-python3 -B -m four_net standard-audit "${run[@]}" --max-new-games "$M"
-python3 -B -m four_net standard-verify "${run[@]}"
+python3 -B -m four_net standard-sample "${run[@]}" --max-new-games 8 --max-replay-games 0
+python3 -B -m four_net standard-fit "${run[@]}" --max-replay-games 8 > "$FIT_REPORT"
+python3 -B -m four_net standard-audit "${run[@]}" --max-new-games 8 --max-replay-games 0 \
+  --replay-report "$FIT_REPORT" --replay-pin "$FIT_PIN" > "$AUDIT_REPORT"
+python3 -B -m four_net standard-verify "${run[@]}" --max-replay-games 8 \
+  --replay-report "$AUDIT_REPORT" --replay-pin "$AUDIT_PIN"
 ```
 
 * sample 使用 8 个独立训练族，每族一次，方向交替。仅本席 π 抽样，逐决策复算合法分布、抽样流、标量价值与实际发令。双方回执、原始账本、VM 跟踪、实际世界终因和录制均随局发布。终局绑定原始 snapshot 和最后一帧。自然胜、平、负给 +1、0、−1，沿用 terminal-signed-v1、γ=1、λ=0.95。积分、时间平及超时均保留在分母，PPO 零样本。缺真实交付或实产会保留该局并暂停整批更新。
 * fit 只接受完整的同域分片和本轮真实行为身份。复用 `Cycle._fit` 和原生 AdamW，最多 3 个 epoch，沿用 8 个有标签族、结果对比、未决覆盖、拒单、非零梯度、合法概率变化和 KL 门。检查 fit 的 before/after.critic、policy_change、曲线与 checkpoint。只有获准且通过时才有拟合结果。标量 critic 来自 actor.baseline，独立的四分类 V、Q 和 G 均未接入。
 * audit 在 2 个独立开发族、两个方向，对行为版和更新版各取贪心决策，共 8 局。复用同钟经济、产兵、战损和进攻、防守、撤退、再战、消极与滥产复盘，保留本轮奖励。verify 只读复验已完成的流程。结果为研究记录，测试与校准族不入学习。
-* 清单位于 `$OUT/pi-ppo.json.gz`，批次位于 `$OUT/round`，每局位于 games 下，开发局位于 dev/games 下。预算用尽且仍有缺局时退出 3，原因 new-game-budget-reached，报告已发布、复验、待跑及各结果数。保留原目录，获准后重发同阶段，允许调整单次新增上限。中断仅补未发布且无失败的位置。fit 在 fit/epoch-*、saved-*、final.json.gz 核对原生参数、AdamW 状态、样本链和 epoch 后恢复。已有 failure 时只读盘点本批完局，退出 3，不替换开局。held 退出 4，禁止据此续训或改本轮奖励。
-* **逐拍复验需要另计 CPU 预算。** 每次恢复会先重建本阶段已发布局的整个前缀。正常一次完成各阶段时，fit 重放 8 局，audit 重放 8 局后新增 8 局，verify 重放 16 局。共 16 局新增、32 局等量复验，分次恢复还需加上各次已完成前缀。复验仍加载真实脚本和模型，核对每拍及最终全摘要，不增加训练样本。新增上限不限制复验。未获复验预算时保留原证据，避免重复调用。
+
+## 发布、隔离与恢复
+
+清单位于 `$OUT/pi-ppo.json.gz`，训练与开发批次分别位于 `$OUT/round` 和其下的 `dev`。各批使用自己的 `schedule.json.gz` 和 `games/<artifact>`。worker 先核对原作业和两席身份，逐拍核实扫描确认、发令、实扣、退款、交付、生产、双方库存，再核对终因和末帧、合法菜单、原录制与 PPO 目标。全部通过后才发布原证据、录制和最后的 `summary.json.gz`。有完整记录但经济无效的合法局仍按原规则计入分母并 hold。
+
+校验失败时，原始三份文件保存在局目录的 `quarantine/`，`failure.json.gz` 绑定作业、池、失败阶段、错误类型和各文件的实际摘要。尚未产生完整文件的开局错误只记录失败。收到失败即停止派发，盘点在途结果。原批重启同样只读盘点，保留胜、负、自然平、未决、失败及待跑数，不补局、不出 results 或新分片、不拟合。冲突、残缺或损坏的档案交由独立复核，禁止换种子或覆盖。
+
+新增额度用完仍有缺局时返回 `BLOCKED/new-game-budget-reached`，退出 3。保留原目录和回报，获准后重发同阶段。fit 在 `fit/epoch-*`、`saved-*` 和 `final.json.gz` 核对原生参数、AdamW 状态、样本链和 epoch 后恢复。held 退出 4，禁止据此续训或改本轮奖励。
+
+## 逐局证明与预算回报
+
+* [预算与复验](../four_net/rechecks.py)按一次调用累计。启动时合计本次所需的已发布局，包括 audit、verify 会读取的训练与开发两批。进入每批再对照原计划并逐次检查余额。未获足够重放额度时返回 `BLOCKED/replay-game-budget-reached`，启动预检不花任何局数。零预算恢复仍可核对本地证据，不能启动对局或重放。
+* 查看 `body.game_budget.new` 和 `body.game_budget.replay` 的 `limit`、`used`、`remaining`。子进程成功启动即扣一次，失败或分歧不返还。重放项另列启动预检所需 `required` 和已匹配证明数 `reused`。启动前遭拒的请求不产生重放证明。重放不新增学习样本。
+* 新局发布回执没有复验效力。独立子进程按原清单、原序规则和书、同一脚本和模型重建整局，对比每拍与完整摘要。父进程核对真实管道回执后，才把对应 artifact 的证明写进本次命令回报 `body.replay_proofs`。证明绑定验证版本、原清单摘要（含精确 SIM、BOT、模型、脚本和参数）、实际赛程与控制器（含开发候选）、原序 profile、逐局 summary、evidence 和 recording 摘要。复用时仍读原件并逐局校验，任何错配、损坏或多余证明均阻断。
+* 回报只从标准输出交付，不向对局目录写入信任标记。用 `--replay-report` 指定含证明的上一次完整回报，同时用 `--replay-pin` 指定该回报在可信执行时独立保存的**外层** `sha256`。摘要校验依赖可信来源，不能鉴别签发人。禁止从待验文件临时取值自证。没有独立留存的摘要就省略这两个参数，按全部已发布局申请复验额度。verify 不写归档。
+* 分批示例为首次 sample 给 1 新局、0 重放，第二次给 1 新局、1 重放。沿用第二次回报后，第三次只需再重放第二局。持续逐局恢复且每次带上可信回报，8 局采样需 7 次重放，fit 再重放第 8 局。开发集同理。无证明时，每次都要重放当次读取的整个已发布前缀。中断后若丢失回报，按未获证明重新计算，累计消耗可能高于表中数值。
 
 ## 后续四头接入
 
 独立头需在新域通过各自原件读者，逐项绑定相同 domain、case、engine、原序 profile、study、reference、族分区及其独立模型和报告摘要。V/Q 只能按本席合法 view 旁路复算，G 只能在独立留存局接收原始终局与全局帧并返回支持、拒答、温度及同域误差。不得向动作或奖励回写。四头清单当前返回 BLOCKED。后续还需要独立冻结评估、完整原生核验及晋级证明。保留官方严格大于 95%、两教师分别严格大于 90%、最少 32 个独立族和未决分母。没有开放 teacher、self、prior、history 或 evaluate 命令。
 
 供并行 G 工单对接的接口沿用 `collect.collect(..., heads=(value, q, referee))`。本轮三个位置都传 None。后续标准域专用绑定器须先复核真实归档及同域校准并独立验收，不能直接复用城堡的 `curriculum.domain`。独立 test 才可采集 `global_frames`，通过 `terminal.check_frames(doc, summary)` 后由父进程调用 `referee.score(doc, summary)`。返回值需绑定 model、report、calibration、match、split、seat、frames、terminal、target、rows、support、losses、status 和 reward=false。拒答保留空概率并阻断，未决不计自然误差。该契约不授予任何头权限。
+
+与 PR #246 后续公开契约对接时，按原清单、对局、开局族、方向、控制器与真实席位保留双席记录。每个状态都应能回溯到原始 tick、频率、双方原始状态和采样原因，保留残局、最后一次有效观测、独立终局证据及趋势窗口的有效性掩码。缺帧或缺历史须显式标缺，禁止用重编号、插值或终局标签补作历史。当前标准 train/dev 没有独立 test 全局帧，逐局复验证明不能代替 G 的输入、校准或晋级依据。

@@ -14,6 +14,7 @@ from training.loop.protocol import digest, encode, require, sealed
 from training.open_parallel import guard
 
 from . import collect, opponents, plan, runtime, standard
+from .rechecks import GameBudget
 
 
 def standard_command(args):
@@ -28,18 +29,29 @@ def standard_command(args):
         return standard.check(config, paths, inspect=action == 'inspect', **settings)
     require(sys.platform == 'linux', 'Linux required')
     cap = args.max_new_games
-    require(cap is None or cap > 0, 'invalid game budget')
+    args.accounting = GameBudget(cap, args.max_replay_games).report()
+    require(bool(args.replay_report) == bool(args.replay_pin), 'independent replay report and pin required')
     ex = standard.load(config, paths, **settings)
     if isinstance(ex, dict):
         return ex
     require(digest(ex.p) == args.manifest, 'standard manifest identity mismatch')
-    create = action == 'sample'
-    root = output(args.out, args.inputs, args.config, *paths.values(), create=create)
+    args.accounting.update(manifest_sha256=args.manifest, domain=standard.SCOPE, promotion=False)
+    create = action == 'sample' and bool(cap)
+    inputs = [args.inputs, args.config, *paths.values()]
+    prior = None
+    if args.replay_report:
+        inputs.append(_safe_path(args.replay_report))
+        prior = plan.read(inputs[-1])
+    root = output(args.out, *inputs, create=create)
+    if not root.exists() and action == 'sample':
+        raise guard.Paused('new-game-budget-reached')
     with _locked(root, 'output-busy'):
         budget = Budget(root, Limits(workers=args.workers))
         budget.room(start=True)
         producer._prepare(root, ex.p, create)
-        result = ex.execute(action, root/'round', budget, None, max_new_games=cap)
+        result = ex.execute(action, root/'round', budget, None, max_new_games=cap,
+                            max_replay_games=args.max_replay_games, replay_report=prior,
+                            replay_pin=args.replay_pin, accounting=args.accounting)
         return dict(result, **plan.FLAGS, domain=standard.SCOPE, promotion=False, manifest_sha256=args.manifest)
 
 
@@ -97,8 +109,11 @@ def main(argv=None):
             cmd.add_argument('--manifest', required=True)
             cmd.add_argument('--out', type=Path, required=True)
             cmd.set_defaults(max_new_games=None)
+            cmd.add_argument('--max-replay-games', type=int, default=0)
+            cmd.add_argument('--replay-report', type=Path)
+            cmd.add_argument('--replay-pin')
             if name in ('sample', 'audit'):
-                cmd.add_argument('--max-new-games', type=int, required=True)
+                cmd.add_argument('--max-new-games', type=int, default=0)
     for name in ('plan', 'fixture', 'inspect', 'bind', 'probe', 'sample', 'fit', 'audit', 'evaluate', 'verify'):
         cmd = commands.add_parser(name, allow_abbrev=False)
         if name == 'fixture':
@@ -137,6 +152,7 @@ def main(argv=None):
         result = dict(**plan.FLAGS, status='BLOCKED', reason=reason)
         if isinstance(exc, KeyError):
             result['reason'] = 'missing or invalid input field'
+    result.update(getattr(args, 'accounting', {}))
     print(encode(sealed(result)).decode())
     return {'BLOCKED': 3, 'held': 4}.get(result['status'], 0)
 

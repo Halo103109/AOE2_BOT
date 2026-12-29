@@ -4,6 +4,7 @@ from __future__ import annotations
 import multiprocessing
 import os
 import time
+from dataclasses import dataclass
 
 from pi_ppo import parents
 from pi_ppo.cycle import _commit
@@ -13,6 +14,7 @@ from training.open_parallel import guard
 from training.referee_data import replay, sampling, schema
 
 from . import curriculum, evidence, standard, standard_evidence, terminal
+from .rechecks import GameBudget
 
 
 class Failed(Exception):
@@ -20,15 +22,16 @@ class Failed(Exception):
     def __init__(self, records, pending):
         self.details = dict(counts=curriculum.counts(records), pending=pending,
                             failures=[dict(opponent=s['job']['opponent'], family=s['job']['family'],
-                                           reverse=s['job']['reverse'], error=s['error'])
+                                           reverse=s['job']['reverse'], error=s['error'],
+                                           phase=s.get('phase'), quarantine=s.get('quarantine'))
                                       for s in records if s['status'] == 'failure'])
 
 
 class BudgetReached(guard.Paused):
-    def __init__(self, rows, total, replayed):
+    def __init__(self, rows, total, cached, reused):
         super().__init__('new-game-budget-reached')
         self.details = dict(counts=curriculum.counts(rows), pending=total-len(rows),
-                            replayed=replayed, published=len(rows)-replayed)
+                            replayed=cached-reused, reused=reused, published=len(rows)-cached)
 
 
 def settle(run, seat, tick, proof):
@@ -127,25 +130,25 @@ def _one(parent, root, actors, job, options, cached, reply):
     guard.die_with(parent)
     archive._init_worker()
     folder = parents._folder(root, actors, job, options)
+    phase, raw = 'play', None
     try:
         expected = None
         if cached:
-            stored = archive.read(folder/'summary.json.gz')
-            require(stored['artifact'] == folder.name and digest(stored['job']) == digest(job), 'foreign job')
-            doc = archive.read(folder/'evidence.json.gz', stored['evidence'])
-            recording = archive.read(folder/'recording.json.gz', stored['recording'])
-            evidence.check(doc, stored, recording, actors, options)
+            stored, doc, _ = _read(folder, job, actors, options)
             expected = terminal.native(doc)['body']['tape']
-            del doc, recording
+            del doc
         summary, doc, recording = play(actors, job, options, expected=expected)
+        phase = 'validation'
+        raw = dict(summary=summary, evidence=doc, recording=recording)
         summary['artifact'] = folder.name
-        require(any(a['accepted'] for row in doc['execution'] if row['seat'] == job['against']
-                    for a in row['receipts']), 'no accepted opponent orders')
+        league.verify(actors, [job], [summary])
+        evidence.check(doc, summary, recording, actors, options)
         if cached:
             # The full regenerated hash covers every order, decision, payment,
             # VM acknowledgement, terminal fact, global frame and PPO row.
             require(digest(summary) == digest(stored), 'final state or recording diverged')
         else:
+            phase = 'publication'
             require(archive.write(folder/'evidence.json.gz', doc) == summary['evidence']
                     and archive.write(folder/'recording.json.gz', recording) == summary['recording'],
                     'changed game documents')
@@ -157,14 +160,22 @@ def _one(parent, root, actors, job, options, cached, reply):
         elif cached:
             result = dict(status='diverged', error=type(exc).__name__)
         else:
-            fail = dict(job=job, pool=actors.identity, status='failure', error=type(exc).__name__)
+            fail = dict(job=job, pool=actors.identity, status='failure', error=type(exc).__name__, phase=phase)
+            if phase == 'validation' and type(exc) is ValueError:
+                # Local diagnostics only. Neither the pipe nor the CLI echoes parser or input text.
+                fail['reason'] = str(exc)[:180]
+            if raw is not None:
+                # Keep even inconsistent documents, with their actual digests. Never
+                # install an invalid summary as a resumable game.
+                fail['quarantine'] = {k: archive.write(folder/'quarantine'/(k+'.json.gz'), v)
+                                      for k, v in raw.items()}
             archive.write(folder/'failure.json.gz', fail)
-            result = dict(status='failure', failure=digest(fail))
+            result = dict(status='failure', failure=digest(fail), error=fail['error'], phase=phase)
     reply.send(dict(result, pid=os.getpid(), parent=parent, artifact=folder.name))
     reply.close()
 
 
-def dispatch(root, actors, jobs, options, budget, *, cached=False):
+def dispatch(root, actors, jobs, options, budget, *, cached=False, allowance=None):
     """A short out-of-band acknowledgement binds the parent's read to the actual child."""
     ctx = multiprocessing.get_context('spawn')
     active, pending, replies = {}, list(reversed(jobs)), {}
@@ -179,10 +190,13 @@ def dispatch(root, actors, jobs, options, budget, *, cached=False):
                 folder = parents._folder(root, actors, job, options)
                 with reader:
                     if child.exitcode != 0:
-                        if not cached and not (folder/'summary.json.gz').exists():
-                            archive.write(folder/'failure.json.gz', dict(job=job, pool=actors.identity,
-                                                                       status='failure', error='worker-exit'))
-                        raise ValueError('worker exited without acknowledgement')
+                        if cached or (folder/'summary.json.gz').exists():
+                            raise ValueError('worker exited without acknowledgement')
+                        fail = dict(job=job, pool=actors.identity, status='failure', error='worker-exit')
+                        key = archive.write(folder/'failure.json.gz', fail)
+                        replies[folder.name] = dict(status='failure', failure=key, artifact=folder.name)
+                        pending.clear()
+                        continue
                     result = reader.recv()
                 require(result['pid'] == child.pid and result['parent'] == parent
                         and result['artifact'] == folder.name and folder.name not in replies,
@@ -195,14 +209,23 @@ def dispatch(root, actors, jobs, options, budget, *, cached=False):
                 else:
                     require(result['status'] == ('verified' if cached else 'published'),
                             'cached trajectory failed replay')
+                    if cached and allowance:
+                        allowance.verified(folder.name, result['summary'])
                 replies[folder.name] = result
             budget.room(active)
             while pending and len(active) < budget.limits.workers and budget.room(active, start=True):
+                # A failure may already be on the pipe while the child is exiting.
+                if any(reader.poll() for _, reader in active.values()):
+                    break
+                if allowance:
+                    allowance.check_start(cached)
                 job = pending.pop()
                 reader, writer = ctx.Pipe(duplex=False)
                 args = (parent, root, actors, job, options, cached, writer)
                 child = ctx.Process(target=_one, args=args)
                 child.start()
+                if allowance:
+                    allowance.started(cached)
                 writer.close()
                 child.started = time.monotonic()
                 active[child] = job, reader
@@ -224,15 +247,24 @@ def _read(folder, job, actors, options, expected=None):
     return summary, doc, evidence.check(doc, summary, recording, actors, options)
 
 
-def collect(root, actors, jobs, options, budget, heads, *, create, acknowledgements=None, max_new_games=None):
+@dataclass
+class Slate:
+    schedule: dict
+    pending: list
+    cached: dict
+
+
+def inventory(root, actors, jobs, options, budget, *, create):
+    """Read the entire batch before granting even one worker slot."""
     schedule = dict(jobs=jobs, pool=actors.identity, entries=actors.entries, engine=actors.engine, settings=options)
     require(jobs and len({digest(j) for j in jobs}) == len(jobs), 'empty or duplicate slate')
     allowed = {parents._folder(root, actors, j, options).name for j in jobs}
     require(not (root/'games').exists() or all(d.is_dir() and d.name in allowed for d in (root/'games').iterdir()),
             'extra or duplicate game directory')
-    create = create and not (root/'results.json.gz').exists()
-    _commit(root/'schedule.json.gz', schedule, create)
-    pending, cached, failures = [], [], []
+    scheduled = (root/'schedule.json.gz').exists()
+    if scheduled:
+        _commit(root/'schedule.json.gz', schedule, False)
+    pending, cached, failures = [], {}, []
     for job in jobs:
         folder = parents._folder(root, actors, job, options)
         if (folder/'failure.json.gz').exists():
@@ -240,50 +272,59 @@ def collect(root, actors, jobs, options, budget, heads, *, create, acknowledgeme
             fail = archive.read(folder/'failure.json.gz')
             require(digest(fail['job']) == digest(job) and fail['pool'] == actors.identity
                     and fail['status'] == 'failure', 'unbound failure')
+            if (folder/'quarantine').exists() or 'quarantine' in fail:
+                require(set(fail['quarantine']) == {'summary', 'evidence', 'recording'}, 'incomplete quarantine')
+                for name, key in fail['quarantine'].items():
+                    archive.read(folder/'quarantine'/(name+'.json.gz'), key)
             failures.append(fail)
         elif (folder/'summary.json.gz').exists():
-            cached.append(job)
-        else:
-            require(not any((folder/(name+'.json.gz')).exists() for name in ('receipt', 'advice', 'referee')),
-                    'lost completed game')
-            pending.append(job)
-    if failures:
-        # Inventory only. A failed slate cannot be used, even with valid survivors.
-        # Do not dispatch a replay, publish missing receipts or start another opening.
-        completed = []
-        for job in cached:
             budget.room()
-            folder = parents._folder(root, actors, job, options)
+            require(not (folder/'quarantine').exists(), 'quarantined game published')
             row, _, receipt = _read(folder, job, actors, options)
             path = folder/'receipt.json.gz'
             if path.exists():
                 stored = archive.read(path)
                 require(all(digest(stored[k]) == digest(v) for k, v in receipt.items()),
                         'changed completed game receipt')
-            completed.append(row)
-        raise Failed(completed + failures, len(pending))
+                if 'advice' in stored:
+                    archive.read(folder/'advice.json.gz', stored['advice'])
+            cached[folder.name] = row
+        else:
+            require(not (folder/'quarantine').exists() and not any((folder/(name+'.json.gz')).exists()
+                    for name in ('receipt', 'advice', 'referee', 'evidence', 'recording')), 'lost completed game')
+            pending.append(job)
+    if failures:
+        raise Failed(list(cached.values()) + failures, len(pending))
+    require(scheduled or (create and not cached), 'lost game schedule')
     require(not pending or create, 'missing scheduled game')
-    if max_new_games is not None:
-        require(type(max_new_games) is int and max_new_games > 0, 'invalid game budget')
-    # Check the entire existing prefix before launching any unfinished positions.
-    replies = dispatch(root, actors, cached, options, budget, cached=True) if cached else {}
-    if pending:
-        replies.update(dispatch(root, actors, pending[:max_new_games], options, budget))
-    if acknowledgements is not None:
-        # PIDs are live diagnostics. Do not put them in reproducible archives.
-        acknowledgements.extend(replies.values())
-    rows, receipts, openings = [], [], {}
-    for job in jobs:
+    if (root/'results.json.gz').exists():
+        _commit(root/'results.json.gz', list(cached.values()), False)
+    return Slate(schedule, pending, cached)
+
+
+def collect(root, actors, jobs, options, budget, heads, *, create, acknowledgements=None,
+            max_new_games=None, max_replay_games=0, allowance=None):
+    create = create and not (root/'results.json.gz').exists()
+    slate = inventory(root, actors, jobs, options, budget, create=create)
+    if allowance is None and (jobs[0]['case']['name'] == standard.SCOPE or max_new_games is not None):
+        allowance = GameBudget(max_new_games, max_replay_games)
+    hits = allowance.stage(slate) if allowance else set()
+    cached = slate.cached
+    # Archive JSON is canonically sorted. Run with the original settings and
+    # task order, including nested configuration keys used by the simulator.
+    missing = cached.keys()-hits
+    todo = [job for job in jobs if parents._folder(root, actors, job, options).name in missing]
+    pending = slate.pending[:allowance.remaining('new') if allowance else None]
+    if not pending and slate.pending and not todo:
+        raise BudgetReached(list(cached.values()), len(jobs), len(cached), len(hits))
+    _commit(root/'schedule.json.gz', slate.schedule, create)
+    rows, receipts, openings = {}, {}, {}
+
+    def finish(job, expected):
         budget.room()
         folder = parents._folder(root, actors, job, options)
-        if folder.name not in replies:
-            continue
-        proof = replies[folder.name]
-        if proof['status'] == 'failure':
-            failures.append(archive.read(folder/'failure.json.gz', proof['failure']))
-            continue
         require(not (folder/'failure.json.gz').exists(), 'conflicting job receipts')
-        s, doc, rec = _read(folder, job, actors, options, proof['summary'])
+        s, doc, rec = _read(folder, job, actors, options, expected)
         require(openings.setdefault(job['pair'], rec['opening']) == rec['opening'], 'different paired opening')
         if options['source'] == 'sim':
             actor = actors.models[actors.entries[job['subject']]['controller']['sha256']]
@@ -300,13 +341,36 @@ def collect(root, actors, jobs, options, budget, heads, *, create, acknowledgeme
                 rec['g_support'] = forecast['support']
                 rec['g_losses'] = forecast['losses']
         _commit(folder/'receipt.json.gz', rec, create)
-        rows.append(s)
-        receipts.append(rec)
-    if failures:
-        raise Failed(rows + failures, len(jobs)-len(rows)-len(failures))
-    if max_new_games is not None and len(pending) > max_new_games:
-        require(len(rows) == len(cached)+max_new_games, 'missing game within budget')
-        raise BudgetReached(rows, len(jobs), len(cached))
+        rows[digest(job)] = s
+        receipts[digest(job)] = rec
+
+    def run(batch, cached):
+        replies = dispatch(root, actors, batch, options, budget, cached=cached, allowance=allowance)
+        if acknowledgements is not None:
+            acknowledgements.extend(replies.values())
+        if any(r['status'] == 'failure' for r in replies.values()):
+            # Recount all survivors, including those in flight at the first failure.
+            inventory(root, actors, jobs, options, budget, create=create)
+            raise ValueError('missing worker failure receipt')
+        require(len(replies) == len(batch), 'missing worker acknowledgement')
+        return replies
+
+    # Verify the entire prefix, including derived receipts, before new dispatch.
+    replies = run(todo, True) if todo else {}
+    for key, row in cached.items():
+        expected = digest(row)
+        require(key in hits or replies[key]['summary'] == expected, 'changed replay summary')
+        finish(row['job'], expected)
+    if pending:
+        replies = run(pending, False)
+        for job in pending:
+            key = parents._folder(root, actors, job, options).name
+            finish(job, replies[key]['summary'])
+    if len(pending) < len(slate.pending):
+        raise BudgetReached(rows.values(), len(jobs), len(cached), len(hits))
+    # Parallel interruption can leave holes in the original schedule.
+    rows = [rows[digest(job)] for job in jobs]
+    receipts = [receipts[digest(job)] for job in jobs]
     league.verify(actors, jobs, rows)
     _commit(root/'results.json.gz', rows, create)
     return rows, receipts

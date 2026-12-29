@@ -34,13 +34,13 @@ class Policy:
             return dict(pi=out['logits'].softmax(-1)[0].tolist(), critic=out['critic'][0].item())
 
 
-def advice(rows, job, match, actor, value, q):
-    previous, points = None, []
+def _actor_rows(rows, job, match, actor):
+    previous, counter = None, 0
     for r in rows:
         if r['seat'] != job['seat']:
             continue
-        require(r['match'] == match and r['counter'] == len(points)
-                and r['id'] == digest([match, job['seat'], r['tick'], len(points)])
+        require(r['match'] == match and r['counter'] == counter
+                and r['id'] == digest([match, job['seat'], r['tick'], counter])
                 and r['behavior'] == actor.sha256 and r['source'] == 'sim' and r['forced'] is False
                 and all(r[k] == job[k] for k in ('seed', 'family', 'split'))
                 and (previous is None or r['tick'] > previous['tick']), 'foreign actor decision')
@@ -48,14 +48,21 @@ def advice(rows, job, match, actor, value, q):
         data._legal(r, 'expert')
         require(all(type(i) is int and 0 <= i < len(actions.PRODUCTION) for i in r['state']['choices']),
                 'unexpected action authority')
+        yield r
+        previous = r
+        counter += 1
+    require(counter, 'no actor observations')
+
+
+def advice(rows, job, match, actor, value, q):
+    points = []
+    for r in _actor_rows(rows, job, match, actor):
         view = dict(state=r['state'], mask=r['mask'])
         point = visible.decision(view, actor, value, q)
         if job.get('case', {}).get('name') == standard.SCOPE:
             # Already rescored against the frozen actor by parents._decisions.
             point['critic'] = r['outputs']['critic']
         points.append(dict(point, id=r['id'], action=r['action'], support='unmeasured'))
-        previous = r
-    require(points, 'no actor observations')
     return points
 
 
@@ -181,4 +188,19 @@ def check(doc, summary, recording, actors, options):
                    subject=mine, opponent=theirs, script=doc['script'], snapshot=doc['snapshot']['sha256'])
     if land:
         receipt['economy'] = standard_evidence.check(doc, summary)
+        # A malformed visible history or target must fail before the summary
+        # becomes immutable. No observer predictions or fitting in the worker.
+        actor = actors.models[controller['sha256']]
+        rows = list(_actor_rows(doc['decisions'], job, summary['match'], actor))
+        if recording:
+            (batch, audit), = recording['ppo']
+            stop = doc['terminal']['tick']
+            require(audit['seat'] == seat and audit['stop'] == stop and audit['continuation'] == summary['match']
+                    and all(audit[k] == job[k] for k in ('family', 'seed', 'split'))
+                    and audit['source'] == summary['source'], 'wrong PPO audit')
+            if batch:
+                ends = [r['tick'] for r in rows[1:]] + [stop]
+                require(all(r['elapsed'] == (end-r['tick'])/hz for r, end in zip(batch, ends, strict=True)),
+                        'wrong PPO clock')
+            data._policy_targets(batch, audit, controller['sha256'])
     return receipt
