@@ -1,0 +1,572 @@
+{
+  "campaign": {
+    "games": [
+      {
+        "centers": [
+          [
+            16,
+            34
+          ],
+          [
+            52,
+            34
+          ]
+        ],
+        "commits": 9,
+        "executions": 11,
+        "food": 150,
+        "label": "unresolved",
+        "observed_ns": 1819520749,
+        "payments": [
+          [
+            "paid",
+            [
+              50,
+              0,
+              0,
+              0
+            ],
+            50
+          ]
+        ],
+        "pid": 11,
+        "proof": "6ee77feeb34db0bdeab4adaba4b4a8a59587ee6dd0b2d49aaf9ba58fc3f51169",
+        "reverse": false,
+        "rss": 59035648,
+        "sampled_peak": 59109376,
+        "serial": [
+          [
+            [
+              1,
+              0
+            ],
+            "policy"
+          ]
+        ],
+        "ticks": 54,
+        "worker_ns": 300669057
+      },
+      {
+        "centers": [
+          [
+            52,
+            34
+          ],
+          [
+            16,
+            34
+          ]
+        ],
+        "commits": 9,
+        "executions": 13,
+        "food": 150,
+        "label": "unresolved",
+        "observed_ns": 1616045973,
+        "payments": [
+          [
+            "paid",
+            [
+              50,
+              0,
+              0,
+              0
+            ],
+            50
+          ]
+        ],
+        "pid": 12,
+        "proof": "ffc3f56a22104296126c5ae8a7382e3167deca11b26e712f0072131db9386938",
+        "reverse": true,
+        "rss": 59039744,
+        "sampled_peak": 59142144,
+        "serial": [
+          [
+            [
+              1,
+              0
+            ],
+            "policy"
+          ]
+        ],
+        "ticks": 54,
+        "worker_ns": 290007478
+      }
+    ],
+    "queue_ns": 3479913500,
+    "recovered": 2,
+    "relaunched": 0,
+    "training_eligible": false,
+    "workers": 1
+  },
+  "production_tap": {
+    "completed": 4,
+    "control": "7fee83ce6ea381e248640c89e7b0414a5343396b67198e9b93936f4aa7240b02",
+    "cpu_ns_off": 292713226,
+    "cpu_ns_on": 242041697,
+    "decisions": 10,
+    "observed_ns": 2026043843,
+    "outcome": {
+      "reason": "timeout",
+      "status": "timeout",
+      "winners": []
+    },
+    "paid": 6,
+    "pid": 75,
+    "queue_ns": 2109372449,
+    "rss": 43286528,
+    "sampled_peak": 43331584,
+    "seconds": 63,
+    "ticks": [
+      0,
+      120
+    ],
+    "training_eligible": false,
+    "worker_ns": 1412955126
+  },
+  "proofs": {
+    "attempts/6dc09d7e0f5748d39347602985963184/1.end.json.gz": {
+      "body": {
+        "dispatch": "0208fd681e4b3c2b287db594bc9884b8de17f527fc1b2446f311a08b8c7512fe",
+        "observed_ns": 43657755439133,
+        "pid": 11,
+        "report": {
+          "end": 43657600996677,
+          "job": "9fbda8498c244e7b1073eb0a72c4ac8d5dc9b054de447b66d79f26e8c24b08fd",
+          "receipt": "00670de441e5803d7fa74c3c037ec517f5212a61200eafeebd070052d34a9a29",
+          "recovery": false,
+          "rss": 59035648,
+          "start": 43657300327620
+        },
+        "sampled_peak": 59109376
+      },
+      "file_sha256": "f227260bcb51c14a476c61088c9d9e0befdae10861ed5e9d7ed84bd9761e6b97",
+      "sha256": "59df76f7c5521a3097ee8492d49427b83ae10b5ea931c6cd8f76043b41242e02"
+    },
+    "attempts/6dc09d7e0f5748d39347602985963184/1.start.json.gz": {
+      "body": {
+        "attempt": "6dc09d7e0f5748d39347602985963184",
+        "job": "9fbda8498c244e7b1073eb0a72c4ac8d5dc9b054de447b66d79f26e8c24b08fd",
+        "launch_ns": 43655935918384,
+        "manifest": "123ea758abaef35637a051e2dd464dd2e2db1afacd5b7666e8e5efe0b90e9766",
+        "pid": 11,
+        "position": 1,
+        "run": "41d28da91011920679a3ea4061ae7ebc85a252b787d9a27aa78e6d26e9ef34bc"
+      },
+      "file_sha256": "fefe66172b725bc40425bc2646dd237b21e90640e901f90a279eac6ad9e008d2",
+      "sha256": "0208fd681e4b3c2b287db594bc9884b8de17f527fc1b2446f311a08b8c7512fe"
+    },
+    "attempts/6dc09d7e0f5748d39347602985963184/2.end.json.gz": {
+      "body": {
+        "dispatch": "c65dbdd7a8842fa1e4450d2a2eba00c633b8802af070ca0e634c1df4d536d4e1",
+        "observed_ns": 43659382183630,
+        "pid": 12,
+        "report": {
+          "end": 43659218509071,
+          "job": "59cd2a25bd461682d6023405d5b29cefaee0f78c9874aff131b9ee74b4158acc",
+          "receipt": "051353ed8472a6891b68d2204833b37fb449f2ec2de5a158f885fccacd646f1d",
+          "recovery": false,
+          "rss": 59039744,
+          "start": 43658928501593
+        },
+        "sampled_peak": 59142144
+      },
+      "file_sha256": "e20de57bb0320d508e9fa1d05a517ca4cf5d728327234f008d062b0622c34cd6",
+      "sha256": "497ce81e363f49dadc87168b857e510de68c713deeec35cf12560a5fa90d8e4a"
+    },
+    "attempts/6dc09d7e0f5748d39347602985963184/2.start.json.gz": {
+      "body": {
+        "attempt": "6dc09d7e0f5748d39347602985963184",
+        "job": "59cd2a25bd461682d6023405d5b29cefaee0f78c9874aff131b9ee74b4158acc",
+        "launch_ns": 43657766137657,
+        "manifest": "123ea758abaef35637a051e2dd464dd2e2db1afacd5b7666e8e5efe0b90e9766",
+        "pid": 12,
+        "position": 2,
+        "run": "41d28da91011920679a3ea4061ae7ebc85a252b787d9a27aa78e6d26e9ef34bc"
+      },
+      "file_sha256": "85b21c4147153d789bf0405ebae6ca10665e3d1a9abfe3a9c4ee4f1c7c09eb2a",
+      "sha256": "c65dbdd7a8842fa1e4450d2a2eba00c633b8802af070ca0e634c1df4d536d4e1"
+    },
+    "attempts/6dc09d7e0f5748d39347602985963184/run.json.gz": {
+      "body": {
+        "binding": "2925be6bc8d3bc8b800c01cee21e7975681a725fe78824e9698b074470facf9a",
+        "limits": {
+          "disk_gib": 5.0,
+          "job_minutes": 180.0,
+          "reserve_gib": 1.0,
+          "worker_gib": 2.0,
+          "workers": 1
+        },
+        "todo": [
+          1,
+          2
+        ]
+      },
+      "file_sha256": "bc5338c954255637d0de8c729b35ecd038de7dfc1ec69c0e6e2a55b916cb62ba",
+      "sha256": "41d28da91011920679a3ea4061ae7ebc85a252b787d9a27aa78e6d26e9ef34bc"
+    },
+    "manifest.json.gz": {
+      "body": {
+        "jobs": [
+          {
+            "installed": "c7773196c383351859e950d9cf56becc304297c32171f95c520912e609edd90f",
+            "reverse": false
+          },
+          {
+            "installed": "c7773196c383351859e950d9cf56becc304297c32171f95c520912e609edd90f",
+            "reverse": true
+          }
+        ],
+        "limits": {
+          "disk_gib": 5.0,
+          "job_minutes": 180.0,
+          "reserve_gib": 1.0,
+          "worker_gib": 2.0,
+          "workers": 1
+        },
+        "phase": "probe",
+        "plan": "d54d09fe7154ecd6e388aa561b4fa2888d9a23956af64ab5417332b6d7d2f49d",
+        "schema": "campaign-dispatch-1"
+      },
+      "file_sha256": "352f16660bc3e5dd14e714c62f0d653025fed4d8998037958f8fe289e707cab7",
+      "sha256": "123ea758abaef35637a051e2dd464dd2e2db1afacd5b7666e8e5efe0b90e9766"
+    },
+    "played/1/claim.json.gz": {
+      "body": {
+        "job": "9fbda8498c244e7b1073eb0a72c4ac8d5dc9b054de447b66d79f26e8c24b08fd",
+        "manifest": "123ea758abaef35637a051e2dd464dd2e2db1afacd5b7666e8e5efe0b90e9766",
+        "pid": 11,
+        "position": 1
+      },
+      "file_sha256": "e3a6937fa05ce5d548d3e88fae60aad1f569cd5cfb83e8ec6a3c974ee4b516b9",
+      "sha256": "b1d4ac540103231cdf233f0bc88fe1a59153de6a010db3ab26c0c7b89b34a065"
+    },
+    "played/1/result.json.gz": {
+      "body": {
+        "cause": "timeout",
+        "commands": [
+          [
+            [
+              1,
+              0
+            ],
+            "policy"
+          ]
+        ],
+        "commits": 9,
+        "count": 11,
+        "diagnostic": true,
+        "food": 150,
+        "job": "9fbda8498c244e7b1073eb0a72c4ac8d5dc9b054de447b66d79f26e8c24b08fd",
+        "label": "unresolved",
+        "match": "e3ed60f6fb9c43109811ca9cd4b4b5ce",
+        "owners": [
+          1,
+          2
+        ],
+        "payments": [
+          [
+            "paid",
+            [
+              50,
+              0,
+              0,
+              0
+            ],
+            50
+          ]
+        ],
+        "pid": 11,
+        "placements": [
+          [
+            [
+              "town_center",
+              [
+                16,
+                34
+              ]
+            ],
+            [
+              "villager",
+              [
+                14.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                15.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                16.5,
+                36.5
+              ]
+            ],
+            [
+              "scout",
+              [
+                18.5,
+                33.5
+              ]
+            ]
+          ],
+          [
+            [
+              "town_center",
+              [
+                52,
+                34
+              ]
+            ],
+            [
+              "villager",
+              [
+                53.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                52.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                51.5,
+                36.5
+              ]
+            ],
+            [
+              "scout",
+              [
+                49.5,
+                33.5
+              ]
+            ]
+          ]
+        ],
+        "ticks": 54,
+        "width": 68
+      },
+      "file_sha256": "61ebdb0afcde5999a5cef947ff3b69aa7fea927ab9c60e18546e29d3e36e008a",
+      "sha256": "191da57d7ae68f93370498fd029672a02b6b1745e4631df47750ec1affe00826"
+    },
+    "played/2/claim.json.gz": {
+      "body": {
+        "job": "59cd2a25bd461682d6023405d5b29cefaee0f78c9874aff131b9ee74b4158acc",
+        "manifest": "123ea758abaef35637a051e2dd464dd2e2db1afacd5b7666e8e5efe0b90e9766",
+        "pid": 12,
+        "position": 2
+      },
+      "file_sha256": "54d49198b446e8e8c67a8546362e50914b9cc46a3adf11ff0c4170af7f742e40",
+      "sha256": "eb1adb35ad58a93d13f6ddbbd2e1a5bda1a9dc62ac0fd47d3f1b801397cf62e4"
+    },
+    "played/2/result.json.gz": {
+      "body": {
+        "cause": "timeout",
+        "commands": [
+          [
+            [
+              1,
+              0
+            ],
+            "policy"
+          ]
+        ],
+        "commits": 9,
+        "count": 13,
+        "diagnostic": true,
+        "food": 150,
+        "job": "59cd2a25bd461682d6023405d5b29cefaee0f78c9874aff131b9ee74b4158acc",
+        "label": "unresolved",
+        "match": "7b22f88e6ecc48c697bc7c45defe705d",
+        "owners": [
+          1,
+          2
+        ],
+        "payments": [
+          [
+            "paid",
+            [
+              50,
+              0,
+              0,
+              0
+            ],
+            50
+          ]
+        ],
+        "pid": 12,
+        "placements": [
+          [
+            [
+              "town_center",
+              [
+                52,
+                34
+              ]
+            ],
+            [
+              "villager",
+              [
+                53.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                52.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                51.5,
+                36.5
+              ]
+            ],
+            [
+              "scout",
+              [
+                49.5,
+                33.5
+              ]
+            ]
+          ],
+          [
+            [
+              "town_center",
+              [
+                16,
+                34
+              ]
+            ],
+            [
+              "villager",
+              [
+                14.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                15.5,
+                36.5
+              ]
+            ],
+            [
+              "villager",
+              [
+                16.5,
+                36.5
+              ]
+            ],
+            [
+              "scout",
+              [
+                18.5,
+                33.5
+              ]
+            ]
+          ]
+        ],
+        "ticks": 54,
+        "width": 68
+      },
+      "file_sha256": "012809ff7386f11e8a6200f9dcdefcfbb27cecea64f4d6f7d0382500a5818c4c",
+      "sha256": "3903f230f8b77d4aaff65dd1de661303818ecc93b54ba8d7ea65355939844e0b"
+    },
+    "qualified/1.json.gz": {
+      "body": {
+        "acknowledgement": "59df76f7c5521a3097ee8492d49427b83ae10b5ea931c6cd8f76043b41242e02",
+        "attempt": "6dc09d7e0f5748d39347602985963184",
+        "dispatch": "0208fd681e4b3c2b287db594bc9884b8de17f527fc1b2446f311a08b8c7512fe",
+        "end": 43657600996677,
+        "job": "9fbda8498c244e7b1073eb0a72c4ac8d5dc9b054de447b66d79f26e8c24b08fd",
+        "launch_ns": 43655935918384,
+        "limits": {
+          "disk_gib": 5.0,
+          "job_minutes": 180.0,
+          "reserve_gib": 1.0,
+          "worker_gib": 2.0,
+          "workers": 1
+        },
+        "manifest": "123ea758abaef35637a051e2dd464dd2e2db1afacd5b7666e8e5efe0b90e9766",
+        "observed_ns": 43657755439133,
+        "pid": 11,
+        "position": 1,
+        "receipt": "00670de441e5803d7fa74c3c037ec517f5212a61200eafeebd070052d34a9a29",
+        "recovery": false,
+        "report": "e0fdaa90271e358d087526e68e31ac71a8f63c3ca649a8e1a558e9eb400bf941",
+        "rss": 59035648,
+        "run": "41d28da91011920679a3ea4061ae7ebc85a252b787d9a27aa78e6d26e9ef34bc",
+        "sampled_peak": 59109376,
+        "start": 43657300327620
+      },
+      "file_sha256": "25e2223729eaf1d982fe280fc4ea3233ad26459ae7beac1cb1bf56f018e49858",
+      "sha256": "6ee77feeb34db0bdeab4adaba4b4a8a59587ee6dd0b2d49aaf9ba58fc3f51169"
+    },
+    "qualified/2.json.gz": {
+      "body": {
+        "acknowledgement": "497ce81e363f49dadc87168b857e510de68c713deeec35cf12560a5fa90d8e4a",
+        "attempt": "6dc09d7e0f5748d39347602985963184",
+        "dispatch": "c65dbdd7a8842fa1e4450d2a2eba00c633b8802af070ca0e634c1df4d536d4e1",
+        "end": 43659218509071,
+        "job": "59cd2a25bd461682d6023405d5b29cefaee0f78c9874aff131b9ee74b4158acc",
+        "launch_ns": 43657766137657,
+        "limits": {
+          "disk_gib": 5.0,
+          "job_minutes": 180.0,
+          "reserve_gib": 1.0,
+          "worker_gib": 2.0,
+          "workers": 1
+        },
+        "manifest": "123ea758abaef35637a051e2dd464dd2e2db1afacd5b7666e8e5efe0b90e9766",
+        "observed_ns": 43659382183630,
+        "pid": 12,
+        "position": 2,
+        "receipt": "051353ed8472a6891b68d2204833b37fb449f2ec2de5a158f885fccacd646f1d",
+        "recovery": false,
+        "report": "6718b7815f5234e198d4a3f42fd19dc32a1bc9667f1e969b8f0d247eb9a8079d",
+        "rss": 59039744,
+        "run": "41d28da91011920679a3ea4061ae7ebc85a252b787d9a27aa78e6d26e9ef34bc",
+        "sampled_peak": 59142144,
+        "start": 43658928501593
+      },
+      "file_sha256": "8f9055e47eafb61028513ba67def338dbb58695636278396725987b292ca4803",
+      "sha256": "ffc3f56a22104296126c5ae8a7382e3167deca11b26e712f0072131db9386938"
+    }
+  },
+  "python": "3.12.16",
+  "runtime": {
+    "approved": false,
+    "installation": {
+      "adapter": "e5e5ea2948a3901f760ced3f8849cb6cac3b28e3301c396d5d0ffc543000ee36",
+      "blockers": [],
+      "coordinator": "efc9c490d43d5ae8129908a8b1c7d26eed9f43e4e99427fd42461f2842d8d902",
+      "engine": "9b296621c2c0248b516ebb423a23cb5c678577c71c0f4871d45b5c16d63170af",
+      "host": "5b6f03dc1b54a995eb958669f22615dbd4caa2b168b6c3561cd5678c3fd687ed",
+      "protocol": "ab.whole.v1",
+      "rules": "f78108ffa1e8861df764187050b287775558f6647a0fa1d6cd5e5069215e2fd4"
+    }
+  },
+  "schema": "campaign-public-diagnostic-1",
+  "source": {
+    "behavior_branch_base": "104bbeae22bb2bba74b39a9a512ba3f511b15fed",
+    "coordinator": "baf9d01bdc63e95911eb76fe20dee3447516e35e",
+    "host": "5d5c0cfb1fb50a63b17537a6204e9cc5c4a0d991",
+    "integrated_dependencies": "3e9b8ae47bce148c33fdc05fe6ac8d9686652da6",
+    "sim": "4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb"
+  },
+  "training_eligible": false
+}

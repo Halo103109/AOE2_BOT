@@ -44,6 +44,7 @@ class Installed:
     rules: str
     protocol: str
     blockers: tuple[str, ...]
+    coordinator: str = ""
 
 
 @dataclass(frozen=True)
@@ -87,12 +88,26 @@ def inspect_host():
         issues.append("review-budget-hook")
     if VERSION != "ab.whole.v1":
         issues.append("review-protocol")
+    coordinator = ""
+    try:
+        from land_ppo import resources
+        from pi_parallel import runner, store
+        from training.loop import archive, protocol
+        from training.open_parallel import guard
+
+        signature(resources.ResourceDispatch.__init__).bind(
+            None, None, None, None, None, binding=None, worker=None, verify=None, publish=None)
+        signature(resources.verified).bind(None, None, None, binding=None, verify=None)
+        coordinator = digest([_hash(Path(m.__file__)) for m in
+                              (resources, runner, store, guard, archive, protocol)])
+    except (AttributeError, TypeError, ImportError, ValueError):
+        issues.append("need-resource-dispatch-and-verification")
     rules = Rules.load().fingerprint
     if (getattr(host, "SIM_REVISION", None) != SIM or getattr(host, "SIM_SOURCE", None) != ENGINE
             or startup.ENGINE != ENGINE or rules != RULES):
         issues.append("different-sim-or-rules")
     return Installed(_package(Path(__file__).parent), _package(root), startup.ENGINE, rules,
-                     VERSION, tuple(issues))
+                     VERSION, tuple(issues), coordinator)
 
 
 def _authorize(actual, lookup, expected):

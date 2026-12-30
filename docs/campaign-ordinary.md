@@ -2,7 +2,7 @@
 
 [常规训练与停止条件](rl-regular-training.md) · [逐域接管](campaign-control.md) · [单局接口](../opening_policy/ordinary.py) · [首批模板](../opening_policy/small_batch.py) · [固定回归](../tests/whole_ordinary_host.py)
 
-要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。特性分支现在能在开局前生成配置，在第 0 拍按实际宿主登记一局，逐拍使用原仲裁入口，在局后输出一份训练样本或一条评估结果。宿主用预设观测和回执检查。另有[冻结 SIM 原生短测与独立接线](campaign-integration.md)，只覆盖换边、提交和短时未决等接口。尚未运行正式对局。[独立更新器](campaign-optimizer.md)已在人工封存样例上执行参数更新，未接入旧生产 PPO 调度器。
+要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。[首批入口](../opening_policy/rollout.py)经外部版本核准后，可按登记的 12 个训练槽位和 8 局独立开发顺序执行。它复用原资源调度器，在第 0 拍登记实际局号，逐拍走原仲裁入口，局后将训练和开发分开。[原生短测](campaign-integration.md)核对了镜像、控制、支付、计时和资源恢复。[独立更新器](campaign-optimizer.md)只在人工封存样例上更新过。正式训练和胜率对照仍待独立验收。
 
 ## 先冻结一个有上限的小批次
 
@@ -68,9 +68,9 @@ seal = publish(folder, registration, behavior, closed.result)
 - [模拟器下单](https://github.com/Halo103109/AOE2_sim/blob/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb/sim/world.py#L572-L602)会把采集和攻击目标从本席句柄转换成内部编号。不同席位的 `-1` 可以指不同资源。局后按[本席首次发现顺序](https://github.com/Halo103109/AOE2_sim/blob/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb/sim/world.py#L422-L437)和稳定的接触编号表反向核对，攻击目标死亡后也不依赖可能被清除的当前记忆。事件中 `occupied` 与 `no_landing` 按[会话回执](https://github.com/Halo103109/AOE2_sim/blob/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb/sim/session/core.py#L225-L230)对齐。别的目标或无法映射的编号仍拒绝。
 - 局后映射依赖这版 SIM 对已知资源和接触编号只追加的语义。真实对局仍需核验。内部编号、局后原因、全局事件和另一席视野都不写回本席评分器。早期人工样例只有本席回执。新测试还单独提供了带两个席位映射的替身，覆盖内部编号不同的情况。
 
-## 冻结 SIM 已能换边，宿主仍待修复
+## 镜像与同席对照
 
-[候选宿主](https://github.com/Halo103109/AOE2_BOT/blob/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game/host.py#L70-L82)当前创建 `Session.match` 时未传 `reverse`，默认为正向。预览可正确排出镜像，当前构造函数无法直接按表创建反向局。[早期补丁](whole-game-mirror.patch)仅作为未应用的历史差异保留。后续接入以[修复版宿主、同拍回执及独立验收](campaign-integration.md)为准，不能只套用该差异或改清单标签。
+[旧候选](https://github.com/Halo103109/AOE2_BOT/blob/17db99de3c380cbb05b95301c1a0b166763a8882/whole_game/host.py#L70-L82)未透传 `reverse`，因此保留在拒绝清单中。[修复版宿主](../whole_game/host.py)已显式透传方向。[早期补丁](whole-game-mirror.patch)仅作历史差异保留。正式训练按[修复版宿主、同拍回执及独立验收](campaign-integration.md)办理，不能靠改清单标签实现换边。
 
 按[固定依赖说明](campaign-control.md#离线复核命令)设置两个源码目录。以下命令以预设观测替换模拟，预览检查显式禁止构造真实会话。
 

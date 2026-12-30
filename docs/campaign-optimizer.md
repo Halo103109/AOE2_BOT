@@ -24,7 +24,7 @@
 
 ## 调用和恢复
 
-以下为上游修复通过后的接线示例。`records`、`checkpoints` 是事先建好的独立目录。调用方从外部可信账本取得计划、冻结模型、资源验真函数和有序提交凭据。优化器本身不决定哪些进程或历史版本可信。
+[首批入口](../opening_policy/rollout.py)已接入下列流程。此处保留逐步核对示例。`records`、`checkpoints` 是事先建好的独立目录。调用方从外部可信账本取得计划、冻结模型、资源验真函数和有序提交凭据。优化器本身不决定哪些进程或历史版本可信。
 
 ```python
 from opening_policy import optimizer as opt, snapshots as ck
@@ -77,4 +77,4 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 | 所有唤醒都只有强制动作，或第一拍强制、第二拍有选择且只改 GRU | 全单选无策略变化证据。第二种情况若复用 B 的记忆会误判为零，独立重算确认 2/2 个多选局面变化。 |
 | 相同人工 GRU 批连续执行和换进程读档执行第二步 | 最大差 0.0004579054，平均差 0.0003473495，20/20 个多选前缀、12/12 个有效局面变化。两次的候选权重及新版检查点逐字节一致。 |
 
-实际对局要等 [#261](https://github.com/Halo103109/AOE2_BOT/pull/261) 的可见性、等待与占用反例修复并通过独立验收，接入[真实镜像、唯一时钟及经验证的资源回执](campaign-integration.md)。人工成功不能替这些条件签字。
+[真实镜像、唯一时钟及资源回执](campaign-integration.md)已在公开短场景逐项检查，实际对局仍需独立验收。人工更新结果不能替代真实胜率对照。

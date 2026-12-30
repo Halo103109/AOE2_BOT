@@ -1,0 +1,186 @@
+"""The ordinary-game callback and its parent-side auditor. Never signs a resource receipt."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from re import fullmatch
+
+from pi_parallel.store import _archive, _sync
+from training.loop import archive
+from training.loop.protocol import digest, label, require
+
+from . import archive as records
+from .collection import checksum
+from .comparison import Manifest, Played
+from .integration import Review, open_driver
+from .memory import Recurrent
+from .network import ActorCritic
+from .optimizer import model_ok
+from .ordinary import Trial
+from .small_batch import FirstBatch
+
+
+def describe(episode):
+    """Execution and payment are separate. No reward enters through these counters."""
+    rows = episode.decisions
+    issued = [x for row in rows for x in row.executions if x.source == "policy"]
+    spent = [x for row in rows for x in row.outcomes if x.payment == "paid"]
+    return dict(decisions=len(rows), choices=sum(d.trace.trainable for d in rows),
+                issued=len(issued), accepted=sum(x.accepted for x in issued),
+                paid=len(spent), completed=sum(x.completed is not None for x in spent),
+                cost=[sum(x.cost[k] for x in spent) for k in range(4)])
+
+
+def _join(batch, job, match, manifest):
+    """Reconstruct the exact header from parent inputs, not from an arbitrary archive."""
+    require(type(match) is str and fullmatch("[a-f0-9]{32}", match), "wrong match ID")
+    row = (batch.train if manifest is None else batch.dev)[job["index"]]
+    s = row.slot
+    if manifest is None:
+        return records.Registration(batch.digest, match, s.fixture, s.conditions,
+                                    batch.before, 1, s.exclusive)
+    return manifest
+
+
+def _binding(job, match, ticket):
+    return dict(job=digest(job), match=match, key=ticket.key if type(ticket) is records.Registration
+                else ticket.digest)
+
+
+@dataclass(frozen=True)
+class Native:
+    """Spawn only immutable serialized model inputs and the externally resolved review."""
+    batch: FirstBatch
+    review: Review
+    directory: Path
+    models: dict
+    manifest: Manifest | None
+
+    @classmethod
+    def bind(cls, batch, review, directory, before, *, manifest=None, after=None):
+        model_ok(before)
+        require(type(batch) is FirstBatch and type(review) is Review and batch.build == review.build
+                and batch.before == before.version, "wrong source or behavior")
+        models = {before.version: (type(before), before.export())}
+        if manifest is not None:
+            model_ok(after)
+            require(manifest == batch.evaluation(after.version, expected=batch.digest),
+                    "changed paired development plan")
+            models[after.version] = type(after), after.export()
+        else:
+            require(after is None, "candidate cannot collect training games")
+        return cls(batch, review, directory, models, manifest)
+
+    def lookup(self, installed):
+        return self.review if installed == self.review.installed else None
+
+    def job(self, index, version):
+        b, dev = self.batch, self.manifest
+        rows = b.dev if dev else b.train
+        require(type(index) is int and 0 <= index < len(rows) and version in self.models,
+                "invalid slot or actor")
+        return dict(plan=b.digest, index=index, slot=digest(asdict(rows[index])),
+                    actor=version, evaluation=dev.digest if dev else None)
+
+    def __call__(self, folder, i, job):
+        b, dev = self.batch, self.manifest
+        index, version = job["index"], job["actor"]
+        require(digest(job) == digest(self.job(index, version)), "changed slot")
+        architecture, raw = self.models[version]
+        require(architecture in (ActorCritic, Recurrent), "unknown architecture")
+        model = architecture.restore(raw, expected=version)
+        row = (b.dev if dev else b.train)[index]
+        driver = open_driver(b, row, model, expected=job["plan"], lookup=self.lookup,
+                             manifest=dev, manifest_digest=job["evaluation"])
+        ticket = dev or b.bind_training(index, driver, expected=job["plan"])
+        match = driver.game.beat.match_id
+        binding = _binding(job, match, ticket)
+        archive.write(folder / "registration.json.gz", binding)
+        _sync(folder)
+        saved = _archive(folder, "registration.json.gz", digest(binding))
+        trial = Trial(driver, ticket, build=b.build, expected=saved["key"], lookup=self.lookup)
+        while not trial.step():
+            pass
+        closed = trial.close()
+        end = dict(status=closed.status, winners=closed.winners, cause=closed.cause,
+                   tick=closed.tick, commits=driver.game._session.turn.index)
+        result = dict(match=match, registration=checksum(folder / "registration.json.gz"), end=end)
+        if dev:
+            require(type(closed.result) is Played, "development cannot contain train records")
+            return dict(result, played=asdict(closed.result))
+        seal = records.publish(self.directory, ticket, model, closed.result)
+        _sync(self.directory)
+        return dict(result, seal=asdict(seal), summary=describe(closed.result),
+                    record=checksum(records.location(self.directory, ticket)))
+
+
+class Audit:
+    """No session, no callback to the child. Replay once per exact record and model."""
+    def __init__(self, native, before):
+        self.native, self.before = native, before
+        self.checked = {}
+
+    def __call__(self, folder, i, job, body):
+        b, dev = self.native.batch, self.native.manifest
+        require(digest(job) == digest(self.native.job(job["index"], job["actor"])), "foreign job")
+        match = body["match"]
+        ticket = _join(b, job, match, dev)
+        _archive(folder, "registration.json.gz", digest(_binding(job, match, ticket)))
+        require(checksum(folder / "registration.json.gz") == body["registration"],
+                "changed registration")
+        c, end = ticket.conditions, body["end"]
+        wins, tick, commits = end["winners"], end["tick"], end["commits"]
+        require(type(wins) is list and len(wins) <= 1
+                and all(type(k) is int and k in (1, 2) for k in wins)
+                and type(tick) is type(commits) is int and 0 < commits <= tick <= c.horizon
+                and set(end) == {"status", "winners", "tick", "cause", "commits"},
+                "bad terminal counters")
+        target = label(end["status"], tuple(wins), c.seat, end["cause"])
+        require(target != "unresolved" or (tick == c.horizon and
+                end["cause"] in ("time", "timeout", "score")), "unproven game clock")
+        base = {"match", "end", "registration"}
+        if dev:
+            result = played(b, job, body, dev, target)
+            require(set(body) == base | {"played"} and digest(asdict(result)) == digest(body["played"]),
+                    "foreign or mixed development record")
+        else:
+            require(set(body) == base | {"seal", "record", "summary"}, "unexpected materials")
+            seal = records.Seal(**body["seal"])
+            path = records.location(self.native.directory, ticket)
+            require(seal.key == ticket.key and seal.target == target and seal.end_tick == tick
+                    and seal.wakes == commits and checksum(path) == body["record"],
+                    "changed record or ending")
+            key = digest((ticket.key, asdict(seal), body["record"]))
+            if key not in self.checked:
+                episode = records.restore(self.native.directory, ticket, self.before, expected=seal)
+                self.checked[key] = describe(episode)
+            require(digest(body["summary"]) == digest(self.checked[key]), "changed action statistics")
+        return target
+
+
+def played(batch, job, body, manifest, target):
+    slot = batch.dev[job["index"]].slot
+    return Played(manifest.digest, body["match"], slot.fixture, slot.conditions, job["actor"], target)
+
+
+def sources(groups):
+    """Bind the optimizer to the current independent parent qualifications."""
+    table = {}
+    for group in groups:
+        for row in group.verified():
+            job = group.jobs[row.position-1]
+            native = group.audit.native
+            require(native.manifest is None, "development is never a training source")
+            reg = _join(native.batch, job, row.receipt["match"], None)
+            seal = records.Seal(**row.receipt["seal"])
+            require(reg.key not in table, "duplicate training slot")
+            table[reg.key] = reg, seal, group, row.position, row.qualification
+
+    def verify(reg, seal):
+        previous, original, group, i, qualification = table[reg.key]
+        require(previous == reg and seal == original, "different registration or seal")
+        current = {row.position: row.qualification for row in group.verified()}
+        require(current.get(i) == qualification, "changed resource qualification")
+        return qualification
+
+    return tuple((r, s) for r, s, *_ in table.values()), verify

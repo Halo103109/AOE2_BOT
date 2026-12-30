@@ -232,6 +232,19 @@ def _barrier(before, after, session, active, seat, turn, index, horizon):
           "unexplained barrier duration")
 
 
+def _one_barrier(driver, before, conditions, index, settings):
+    """Common native call for trials and bounded diagnostics. Never issues a ticket."""
+    g, c = driver.game, conditions
+    s, active = g._session, g._session.active
+    check(active == s.seats and c.seat in active, "missing active seat")
+    turn = driver.step(before)
+    check(driver.game is g and g._session is s and not driver.failed
+          and not g._busy and not g._failed and s.manual == s.seats == active
+          and _settings(driver, c.seat) == settings, "changed host during step")
+    _barrier(before, g.beat, s, active, c.seat, turn, index, c.horizon)
+    return turn
+
+
 class Trial:
     """Wrap an already registered driver. A step is exactly one existing barrier."""
     def __init__(self, driver, ticket, *, build, expected, lookup=None, fixture=False):
@@ -292,18 +305,11 @@ class Trial:
         """No manual overrides, no hidden inputs and no retry after uncertain submission."""
         self._check()
         check(not self._session.done, "match ended")
-        s, g, before = self._session, self._game, self._beat
-        active = s.active
-        c = self._identity.conditions
-        check(active == s.seats and c.seat in active, "missing active seat")
         self._closed = True
-        turn = self._driver.step(before)
-        check(self._driver.game is g and g._session is s and not self._driver.failed
-              and not g._busy and not g._failed and s.manual == s.seats == active
-              and _settings(self._driver, c.seat) == self._settings, "changed host during step")
-        _barrier(before, g.beat, s, active, c.seat, turn, len(self._turns) + 1, c.horizon)
+        turn = _one_barrier(self._driver, self._beat, self._identity.conditions,
+                            len(self._turns) + 1, self._settings)
         self._turns.append(turn)
-        self._beat = g.beat
+        self._beat = self._game.beat
         self._closed = False
         return self._session.done
 
