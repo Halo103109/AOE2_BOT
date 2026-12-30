@@ -84,7 +84,7 @@ def capture(session, turns, events):
         tc, = [actor for actor, kind, _ in units if kind == "town_center"]
         orders = [dict(tick=record.beat.tick, actor=tc, serial=r.serial, source=r.command.source,
                        accepted=r.accepted, verb=r.command.order.verb, item=r.command.order.item)
-                  for records, _ in turns for record in (records[seat],)
+                  for records, _ in turns if seat in records for record in (records[seat],)
                   for r in record.replies if r.command.order.actor == tc]
         jobs = [e for e in events if e["actor"] == tc
                 and e["event"] in ("queued", "accepted", "rejected", "trained", "cancelled", "interrupted")]

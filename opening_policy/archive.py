@@ -19,16 +19,17 @@ from .campaign import Decision, Execution
 from .choice import Pick, Trace
 from .comparison import Conditions, Fixture, label
 from .credit import FULL, Wake
+from .endgame import Tail
 from .features import VERSION as VIEW
 from .menu import Intent, Opening, Saving, State, check
 from .seat import stream_seed
 from .treasury import authority
 
-VERSION = "campaign-record-1"
+VERSION = "campaign-record-2"
 MAX_LINE = 16 << 20
 MAX_TOTAL = 512 << 20
 MODELS = {t.__name__: t for t in (State, Intent, Opening, Saving, Pick, Trace, Outcome,
-                                  Execution, Decision, Wake, Fixture, Conditions)}
+                                  Execution, Decision, Wake, Fixture, Conditions, Tail)}
 
 
 @dataclass(frozen=True)
@@ -148,7 +149,8 @@ def _check_execution(d, exclusive):
 def _audit(reg, actor, ep):
     check(reg.model == actor.version and type(ep) is Episode and ep.family == reg.fixture.family
           and type(reg) in (Registration, DiagnosticRegistration)
-          and ep.split == reg.split and 0 < ep.stop_tick <= reg.conditions.horizon,
+          and ep.split == reg.split and 0 < ep.stop_tick <= reg.conditions.horizon
+          and (ep.tail is None or ep.target != "unresolved" or ep.stop_tick == reg.conditions.horizon),
           "wrong model, split, opening or horizon")
     summary = _check_episode(ep, actor, FULL, reg.exclusive)
     check(summary.stream[:4] == (reg.match, reg.generation, reg.conditions.seat, reg.model),
@@ -187,9 +189,13 @@ def restore(root, reg, actor, *, expected):
             d = _unpack(json.loads(raw))
             check(type(d) is Decision and _line(d) == raw, "non-canonical decision")
             decisions.append(d)
-        check(line() == _line(("end", expected.target, expected.end_tick, expected.wakes))
+        raw = line()
+        footer = _unpack(json.loads(raw))
+        check(type(footer) is tuple and len(footer) == 5 and type(footer[-1]) in (Tail, type(None))
+              and raw == _line(("end", expected.target, expected.end_tick, expected.wakes, footer[-1]))
               and src.read(1) == b"" and digest.hexdigest() == expected.digest, "bad seal")
-    episode = Episode(reg.fixture.family, reg.split, expected.target, expected.end_tick, tuple(decisions))
+    episode = Episode(reg.fixture.family, reg.split, expected.target, expected.end_tick,
+                      tuple(decisions), footer[-1])
     _audit(reg, actor, episode)
     return episode
 
@@ -200,7 +206,7 @@ def publish(root, reg, actor, episode):
     path = location(root, reg)
     digest, total = sha256(), 0
     n = len(episode.decisions)
-    end = ("end", episode.target, episode.stop_tick, n)
+    end = ("end", episode.target, episode.stop_tick, n, episode.tail)
     pending = NamedTemporaryFile(dir=path.parent, prefix=".pending-", delete=False)
     try:
         with pending:

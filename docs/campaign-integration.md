@@ -2,7 +2,7 @@
 
 [首批执行入口](../opening_policy/rollout.py) · [资源协调器](../land_ppo/resources.py) · [单局回调](../opening_policy/native.py) · [逐拍核对](../opening_policy/ordinary.py) · [训练合同](campaign-optimizer.md) · [首轮宿主短测证据](campaign-repair-evidence.json)
 
-**当前进度**　两个原 PR 的修复已沿独立分支接入多域候选。冻结 [SIM 4628b3e](https://github.com/Halo103109/AOE2_sim/tree/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb) 上的公开短测通过。正式 12 局训练、8 局开发均未启动，独立验收及登记仍待完成。预检输出 `blockers=[]` 只表示接口和版本匹配，`approved=false` 明示尚未签发外部资格。
+**当前进度**　两个原 PR 的修复已沿独立分支接入多域候选。冻结 [SIM 4628b3e](https://github.com/Halo103109/AOE2_sim/tree/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb) 上的公开短测通过。新增[终局席位收缩](campaign-terminal.md)修复，原批次保持冻结。新版仍需独立验收和新登记。预检输出 `blockers=[]` 只表示接口和版本匹配，`approved=false` 明示尚未签发外部资格。
 
 ## 两项返修的来源
 
@@ -18,7 +18,7 @@
 1. `inspect_host()` 检查冻结引擎和规则、宿主协议、显式 `reverse=False`、`step(beat, wake, *, ticks, faults)` 与预算接口。版本摘要覆盖宿主、多域包和调度、资源、归档所用的关键模块。
 2. `lookup(installed)` 由独立验收登记提供。它按已核对的实际运行目录和提交查找 `Review(installed, bot_commit, host_commit, evidence)`。`evidence` 是已通过回归原件的摘要。找不到、判定未通过、提交来源不明或资格撤回就抛错。外层负责核验提交、依赖和证据本身。目录摘要只能检测文件差异，自己填写一个字符串或测试回调不提供可信来源。
 3. `review = authorize(lookup)` 返回可登记的 `review.build`。将其作为 `first_batch(build=...)` 输入，预存计划、对手、权限、模型、曝光历史与随机流。开局和绑定 `Trial` 时均复核已保存的 build。相同版本的资格可以缓存到本轮可信登记中，无需逐局人工批准。换代码或协议要重新核对。
-4. `ordinary-first-3` 逐项对齐[标准开局](../four_net/standard.json)的双方黑暗时代、人口上限 200、初始资源、2 Hz、3 秒间隔和 5,400 秒时限。独立登记间距和对手。`ordinary-campaign-3` 核对 10,800 拍上限。旧模板未显式声明时使用 SIM 默认人口 100 和 3,000 秒，不能共用检查点或比较清单。
+4. `ordinary-first-3` 逐项对齐[标准开局](../four_net/standard.json)的双方黑暗时代、人口上限 200、初始资源、2 Hz、3 秒间隔和 5,400 秒时限。独立登记间距和对手。`ordinary-campaign-4` 核对 10,800 拍上限和[终局活动席位](campaign-terminal.md)。旧模板未显式声明时使用 SIM 默认人口 100 和 3,000 秒，不能共用检查点或比较清单。
 
 ## 一局只有一个时钟
 
@@ -27,17 +27,17 @@
 ```text
 外层登记一次尝试 → open_driver → 复核实际方向、配置、权重、计时与席位
   → 第 0 拍登记实际局号 → Trial.step → Campaign.step → WholeGame.step
-  → Session.step 一次同时提交两席 → 原路返回两席回执并即时核对
+  → Session.step 一次同时提交全部活动席位 → 原路返回相应回执并即时核对
   → 已结束时 Trial.close 一次 → 训练封存或独立评估
 ```
 
 - `open_driver` 对每个已登记尝试只调用一次构造器，传 `reverse=row.slot.fixture.reverse`。方向错误、种子错配或启动结果未知时不得重试、反向改成正向或重贴标签。入口不做进程锁和预算扣减，这两项由原协调层负责。
-- 每次检查 `turn.index` 只增加 1，`turn.tick`、`Session.tick` 和宿主拍号相同，`turn.time = tick / hz`，局号、代际、席位和两边回执匹配原拍。正常推进至本轮间隔或最早授权到期，真实终局允许更短。活动两席各一份记录，只有本席策略唤醒。提交后若出现缺失、重复、时间不明或错代，立即使当前试验失效，不再调用提交和裁判。
+- 每次检查 `turn.index` 只增加 1，`turn.tick`、`Session.tick` 和宿主拍号相同，`turn.time = tick / hz`，局号、代际、席位和回执匹配原拍。正常推进至本轮间隔或最早授权到期，真实终局允许更短。每个活动席一份记录，仅在本席仍活跃时唤醒策略。双方均已淘汰且仍有投射物时按原时钟空提交。首两局回调须用[同一计数检查](campaign-terminal.md#外部首两局回调)。提交后若出现缺失、重复、时间不明或错代，立即使当前试验失效，不再调用提交和裁判。
 - 外层不要调用 `run.step()`、`game.step()` 或 `Session.step()`。不能用另一套 Runner 并行读取并再推进同局。时钟核对只比较计数和已返回的记录。一次局后裁判读取负责核对支付、目标和结果，不向本席提供全局视野。模型检查点恢复仅针对局后优化器步骤，不支持用旧授权从中局继续发令。
 
 ## 一次登记，分段执行
 
-沿用[首批预排](campaign-ordinary.md)的 `batch`、外部保存的 `plan_pin` 和原始多域行为模型 `behavior`。使用 Linux 私有独立目录与可写的本地文件系统。正式调用放在可导入脚本的主进程保护内。首次与重启传入相同的主目录、外部验收查询、批次摘要、冻结模型及进程数。
+以下仅说明同一已批准版本、同一有效登记内的运行方式。先按[首批预排](campaign-ordinary.md)核对 `batch`、外部保存的 `plan_pin` 和原始多域行为模型 `behavior`。旧版本的批次不得传给新代码。使用 Linux 私有独立目录与可写的本地文件系统。正式调用放在可导入脚本的主进程保护内。首次与重启传入相同的主目录、外部验收查询、批次摘要、冻结模型及进程数。
 
 ```python
 from opening_policy.rollout import run
@@ -105,6 +105,6 @@ python3 -B -m tools.roadmap check
 
 `--output` 要求全新子目录。它会复建协调器，并比较恢复前后每个文件的内容摘要、编号和修改时间。已有目录请直接用 `--verify`，只读核对存档与父端记录。保留复核所用的代码、冻结模拟器和原始目录。二次运行时不要把旧目录当作新诊断或正式数据。
 
-本次回归的宿主、多域与既有测试 338 项，协调器与旧 PPO 测试 71 项，合计 409 项全部通过。上述命令给出最小复核范围。
+此前整合回归的宿主、多域与既有测试 338 项，协调器与旧 PPO 测试 71 项，合计 409 项全部通过。上述命令给出最小复核范围。新增[终局回归](campaign-terminal.md#双向短残局)另行列示。
 
 资源超限的精确边界由[合成故障回归](../tests/test_land_resources.py)验证，未实际消耗 2 GiB 或等待 180 分钟。崩溃、停发和恢复使用真实短进程，数值更新只使用人工小样本。原生产模型、历史 π/V/Q/G 和 DE 均未参与本轮测试。

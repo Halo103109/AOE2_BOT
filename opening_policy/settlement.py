@@ -200,7 +200,7 @@ def _observed_order(event, handles):
             event["event"] == "accepted", reason)
 
 
-def _reconcile(driver, turns, *, diagnostic_events=None):
+def _reconcile(driver, turns, *, diagnostic_events=None, timeline=None):
     """One closed event export for the public payment API and trusted referee."""
     driver._check()
     game = driver.game
@@ -213,11 +213,23 @@ def _reconcile(driver, turns, *, diagnostic_events=None):
     observed = {seat: [] for seat in seats}
     inputs, pending = [], []
     tick = 0
-    for records, decisions in turns:
-        check(set(decisions) == set(seats) and set(seats) <= set(records), "wrong controlled seats")
-        span = records[seats[0]].ticks
+    if timeline is not None:
+        check(len(timeline) == len(turns), "missing submission clock")
+    for index, (records, decisions) in enumerate(turns):
+        controlled = seats
+        if timeline is None:
+            check(set(seats) <= set(records), "wrong controlled seats")
+            span = records[seats[0]].ticks
+        else:
+            start, stop, active = timeline[index]
+            span = stop - start
+            check(start == tick and tuple(sorted(records)) == active
+                  and all(r.beat.tick == start and r.ticks == span for r in records.values()),
+                  "wrong submission evidence")
+            controlled = tuple(k for k in seats if k in active)
+        check(set(decisions) == set(controlled), "wrong controlled seats")
         check(type(span) is int and span > 0, "invalid time interval")
-        for seat in seats:
+        for seat in controlled:
             record, d = records[seat], decisions[seat]
             beat = record.beat
             check((beat.match_id, beat.generation, beat.tick, record.seat, record.ticks) ==

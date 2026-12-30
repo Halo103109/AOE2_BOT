@@ -12,6 +12,7 @@ from training.loop.protocol import digest, label, require
 from . import archive as records, diagnostic
 from .collection import checksum
 from .comparison import Manifest, Played
+from .endgame import Tail
 from .integration import Review, open_driver
 from .memory import Recurrent
 from .network import ActorCritic
@@ -116,6 +117,8 @@ class Native:
         closed = trial.close()
         end = dict(status=closed.status, winners=closed.winners, cause=closed.cause,
                    tick=closed.tick, commits=driver.game._session.turn.index)
+        if closed.tail is not None:
+            end["tail"] = asdict(closed.tail)
         result = dict(match=match, registration=checksum(folder / "registration.json.gz"), end=end)
         if dev:
             require(type(closed.result) is Played, "development cannot contain train records")
@@ -130,6 +133,39 @@ class Native:
                     record=checksum(records.location(self.directory, ticket)))
 
 
+def verified_progress(end, row, *, decisions=None):
+    """Parent / launch gate: validate the clock, outcome and exact number of real wakes."""
+    c, cfg = row.slot.conditions, row.config
+    wins, tick, commits = end["winners"], end["tick"], end["commits"]
+    interval = cfg["interval"] * cfg["hz"]
+    keys = {"status", "winners", "tick", "cause", "commits"}
+    require(type(wins) is list and len(wins) <= 1
+            and all(type(k) is int and k in (1, 2) for k in wins)
+            and type(tick) is type(commits) is int and 0 < commits <= tick <= c.horizon
+            and tick <= commits * interval and set(end) in (keys, keys | {"tail"}),
+            "bad terminal counters")
+    # Pinned sim.match runs conquest without alternate victory systems.
+    target = label(end["status"], tuple(wins), c.seat, end["cause"])
+    require((end["status"] == "timeout" and end["cause"] == "timeout" and tick == c.horizon)
+            or end["cause"] == "conquest", "unproven game clock or cause")
+    wakes = commits
+    if "tail" in end:
+        raw = end["tail"]
+        require(type(raw) is dict and set(raw) == {"interval", "defeats", "steps"}
+                and raw["interval"] == interval and type(raw["defeats"]) is type(raw["steps"]) is list
+                and all(type(d) is list for d in raw["defeats"])
+                and all(type(s) is list and len(s) == 3 and type(s[2]) is list for s in raw["steps"]),
+                "bad closing evidence")
+        tail = Tail(raw["interval"], tuple(map(tuple, raw["defeats"])),
+                    tuple((a, b, tuple(active)) for a, b, active in raw["steps"]))
+        wakes = tail.verify(c.seat, tick, target, commits=commits)
+    else:
+        require(target == "unresolved", "missing defeat evidence")
+    require(decisions is None or (type(decisions) is int and decisions == wakes),
+            "wrong count of policy decisions")
+    return target, wakes
+
+
 class Audit:
     """No session, no callback to the child. Replay once per exact record and model."""
     def __init__(self, native, before):
@@ -137,23 +173,24 @@ class Audit:
         self.checked = {}
 
     def __call__(self, folder, i, job, body):
+        target, ticket, episode = self._materials(folder, job, body)
+        if type(ticket) is records.DiagnosticRegistration:
+            diagnostic.audit(body["diagnostic"], ticket, body["end"], episode)
+        return target
+
+    def _materials(self, folder, job, body):
+        """Common parent checks. These alone never qualify a diagnostic or a worker."""
         b, dev = self.native.batch, self.native.manifest
+        episode = None
         require(digest(job) == digest(self.native.job(job["index"], job["actor"])), "foreign job")
         match = body["match"]
         ticket = _join(b, job, match, dev)
         _archive(folder, "registration.json.gz", digest(_binding(job, match, ticket)))
         require(checksum(folder / "registration.json.gz") == body["registration"],
                 "changed registration")
-        c, end = ticket.conditions, body["end"]
-        wins, tick, commits = end["winners"], end["tick"], end["commits"]
-        require(type(wins) is list and len(wins) <= 1
-                and all(type(k) is int and k in (1, 2) for k in wins)
-                and type(tick) is type(commits) is int and 0 < commits <= tick <= c.horizon
-                and set(end) == {"status", "winners", "tick", "cause", "commits"},
-                "bad terminal counters")
-        target = label(end["status"], tuple(wins), c.seat, end["cause"])
-        require(target != "unresolved" or (tick == c.horizon and
-                end["cause"] in ("time", "timeout", "score")), "unproven game clock")
+        end = body["end"]
+        row = (b.dev if dev else b.train)[job["index"]]
+        target, wakes = verified_progress(end, row)
         base = {"match", "end", "registration"}
         if dev:
             result = played(b, job, body, dev, target)
@@ -166,17 +203,17 @@ class Audit:
             require(set(body) == base | {"seal", "record", "summary"}, "unexpected materials")
             seal = records.Seal(**body["seal"])
             path = records.location(self.native.directory, ticket)
-            require(seal.key == ticket.key and seal.target == target and seal.end_tick == tick
-                    and seal.wakes == commits and checksum(path) == body["record"],
+            require(seal.key == ticket.key and seal.target == target and seal.end_tick == end["tick"]
+                    and type(seal.wakes) is int and seal.wakes == wakes and checksum(path) == body["record"],
                     "changed record or ending")
             key = digest((ticket.key, asdict(seal), body["record"]))
             if short or key not in self.checked:
                 episode = records.restore(self.native.directory, ticket, self.before, expected=seal)
-                if short:
-                    diagnostic.audit(body["diagnostic"], ticket, end, episode)
-                self.checked[key] = describe(episode)
-            require(digest(body["summary"]) == digest(self.checked[key]), "changed action statistics")
-        return target
+                proof = asdict(episode.tail) if episode.tail is not None else None
+                self.checked[key] = digest((describe(episode), proof))
+            require(digest((body["summary"], end.get("tail"))) == self.checked[key],
+                    "changed action statistics or closing evidence")
+        return target, ticket, episode
 
 
 def played(batch, job, body, manifest, target):

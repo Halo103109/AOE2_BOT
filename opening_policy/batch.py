@@ -12,6 +12,7 @@ from math import isclose
 import numpy as np
 
 from .credit import Wake, review
+from .endgame import Tail
 from .menu import assignments, check
 from .memory import Recurrent, checked_frame, sequence
 from .objective import objective, verify_behavior
@@ -25,6 +26,7 @@ class Episode:
     target: str
     stop_tick: int
     decisions: tuple
+    tail: Tail | None = None
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,10 @@ def _check_episode(ep, reference, schedule, exclusive):
                   and row.payment != "price-mismatch",
                   "incomplete command evidence")
             if row.action.verb in ("build", "train", "research"):
+                check(all(t is None or type(t) is int and tick <= t <= ep.stop_tick
+                          for t in (row.completed, row.lost))
+                      and sum(x is not None for x in (row.completed, row.lost, row.refund))
+                      <= int(row.status == "accepted"), "invalid payment endpoint")
                 check((row.status == "accepted" and row.payment == "paid"
                        and row.cost == row.action.cost)
                       or (row.status == "rejected" and row.payment == "not-charged"),
@@ -83,8 +89,12 @@ def _check_episode(ep, reference, schedule, exclusive):
         history = (*history[-3:], (s.tick, s.stock, s.population, len(s.contacts),
                                    tuple((a.domain, a.verb, a.item) for a in trace.actions)))
         wakes.append(w)
-    check(tick == ep.stop_tick, "incomplete clock")
-    return review(wakes, target=ep.target, stop_tick=tick, schedule=schedule)
+    if ep.tail is None:
+        check(tick == ep.stop_tick, "incomplete clock")
+    else:
+        check(type(ep.tail) is Tail, "foreign closing proof")
+        ep.tail.verify(wakes[0].seat, ep.stop_tick, ep.target, decisions=ep.decisions)
+    return review(wakes, target=ep.target, stop_tick=ep.stop_tick, schedule=schedule)
 
 
 def inspect_batch(actor, reference, episodes, *, roster, held_out, schedule, exclusive=(), **settings):

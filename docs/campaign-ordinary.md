@@ -2,9 +2,9 @@
 
 [常规训练与停止条件](rl-regular-training.md) · [逐域接管](campaign-control.md) · [单局接口](../opening_policy/ordinary.py) · [首批模板](../opening_policy/small_batch.py) · [固定回归](../tests/whole_ordinary_host.py)
 
-要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。[首批入口](../opening_policy/rollout.py)经外部版本核准后，可按登记的 12 个训练槽位和 8 局独立开发顺序执行。它复用原资源调度器，在第 0 拍登记实际局号，逐拍走原仲裁入口，局后将训练和开发分开。[原生短测](campaign-integration.md)核对了镜像、控制、支付、计时和资源恢复。[独立更新器](campaign-optimizer.md)只在人工封存样例上更新过。正式训练和胜率对照仍待独立验收。
+要判断 π 学到了什么，需要同一底座、同一权限、同一组开局，比较训练前后的策略。[首批入口](../opening_policy/rollout.py)经外部版本核准后，可按登记的 12 个训练槽位和 8 局独立开发顺序执行。它复用原资源调度器，在第 0 拍登记实际局号，逐拍走原仲裁入口，局后将训练和开发分开。[原生短测](campaign-integration.md)核对了镜像、控制、支付、计时和资源恢复。[独立更新器](campaign-optimizer.md)只在人工封存样例上更新过。旧登记冻结。[终局处理候选](campaign-terminal.md)仍待独立验收和新登记，不能按下表重发已尝试的局。
 
-## 先冻结一个有上限的小批次
+## 冻结的首批模板
 
 [首批模板](../opening_policy/small_batch.py)使用固定版本 SIM 的普通陆图、黑暗时代、两席、本席 1、规则底座 `balanced`、对手 `rush` 或 `boom`。双方均为普通模拟配置。对手以 `sim-governor/` 开头，不取得官方脚本资格。`ordinary-first-3` 已显式采用[标准开局](../four_net/standard.json)的初始资源、人口上限 200、2 Hz、3 秒间隔和 5,400 秒时限，共 10,800 拍。宿主可因授权到期或真实终局缩短推进。
 
@@ -41,7 +41,7 @@ batch = first_batch(
 ## 绑定一局，发送一次，按终局分流
 
 1. 用 `batch.train[index]` 的 `config`、`seed`、`slot.fixture.reverse` 创建已获准的普通宿主。用 `slot.fixture.stream` 给原行为模型创建独立席位控制器。使用相同模式、独占域、时长、采样温度、地图观察和临时任务开关。模式来自 `{1: {k: "policy" for k in (*DIRECT, "lifecycle")}}`。运行时从真实宿主读取规则、开局书、双方计划名、镜像、席位和有效权限。只允许一名策略席参与双人局。[单局接线](campaign-integration.md)强制核对已安装版本和外部验收，已知旧宿主在发局前被拒绝。
-2. 训练用 `batch.bind_training` 将已冻结的槽位与实际局号连接。局号由原宿主产生，绑定前不能发第一拍。将返回的 `registration.key` 记入独立账本。每拍调用一次 `Trial.step()`，它只通过 `Campaign.step` 调用原仲裁入口。跳拍、换席、换控制器、设置改变或提交结果未知时停止。外部不可并行调用 `game.step`。
+2. 训练用 `batch.bind_training` 将已冻结的槽位与实际局号连接。局号由原宿主产生，绑定前不能发第一拍。将返回的 `registration.key` 记入独立账本。每次提交调用一次 `Trial.step()`，它只通过 `Campaign.step` 调用原仲裁入口。[淘汰后继续结算](campaign-terminal.md)，本席退出后不再唤醒策略。跳拍、换席、换控制器、设置改变或提交结果未知时停止。外部不可并行调用 `game.step`。
 3. 终局封闭后只调用一次 `close()`。对训练返回带自然胜负、自然平局或未决标记的 `Episode`，随后按[原模型复算并封存](campaign-archive.md)。评估只返回 `Played`，不交给训练器。没有技术错误时，两条路径都记录原始显示结果、赢家、截止拍和终局原因。
 4. 正式训练须经[资源资格、版本和最终检查点复核](campaign-optimizer.md)，使用 `snapshots.development` 在满足[小批次更新条件](rl-regular-training.md)后调用 `batch.evaluation(candidate.version, expected=saved_plan_digest)`。保存得到的 `Manifest.digest`，分别用两个版本驱动四个开发槽位。将 `Trial(driver, manifest, build=batch.build, expected=saved_manifest_digest, lookup=lookup)` 的 `close().result` 交给[配对统计](campaign-comparison.md)。少一局或有技术故障都不能晋级。失败仍计入启动总预算。
 

@@ -15,13 +15,14 @@ from training.loop.protocol import digest, label
 from .archive import DiagnosticRegistration, Registration, _check_execution
 from .batch import Episode
 from .comparison import Conditions, Fixture, Manifest, Played
+from .endgame import Tail, settle
 from .features import VERSION as VIEW
 from .menu import MAX_ACTORS, MAX_PLANS, check
 from .seat import stream_seed
 from .settlement import FieldReceipt, _reconcile
 from .survey import VERSION as SURVEY
 
-VERSION = "ordinary-campaign-3"
+VERSION = "ordinary-campaign-4"
 
 
 @dataclass(frozen=True)
@@ -161,6 +162,7 @@ class Closed:
     result: Episode | Played
     fields: tuple[FieldReceipt, ...]
     diagnostic: dict | None = None
+    tail: Tail | None = None
 
 
 def _terminal(session, events, turns, conditions):
@@ -173,7 +175,8 @@ def _terminal(session, events, turns, conditions):
     check(type(wins) is tuple and len(wins) <= 1 and all(type(k) is int and k in (1, 2)
           for k in wins) and type(e.get("winners")) in (tuple, list)
           and all(type(k) is int for k in e["winners"])
-          and e.get("actor") == 0 and e["tick"] == t.tick and e.get("status") == t.status
+          and type(e.get("actor")) is int and e["actor"] == 0
+          and e["tick"] == t.tick and e.get("status") == t.status
           and tuple(e["winners"]) == wins, "terminal event mismatch")
     reason = ending(session)
     check("reason" not in e or e["reason"] == reason, "terminal cause mismatch")
@@ -218,8 +221,11 @@ def _barrier(before, after, session, active, seat, turn, index, horizon):
           and 0 < elapsed <= session.interval_ticks and type(turn) is tuple and len(turn) == 2,
           "changed generation or invalid progress")
     records, decisions = turn
-    check(type(records) is type(decisions) is dict and tuple(sorted(records)) == active
-          and tuple(decisions) == (seat,) and decisions[seat].ticks == elapsed,
+    check(type(records) is type(decisions) is dict
+          and all(type(k) is int for k in (*records, *decisions))
+          and tuple(sorted(records)) == active
+          and tuple(decisions) == ((seat,) if seat in active else ())
+          and all(type(d.ticks) is int and d.ticks == elapsed for d in decisions.values()),
           "missing or inconsistent barrier")
     deadline = before.tick + session.interval_ticks
     for key in active:
@@ -237,10 +243,14 @@ def _one_barrier(driver, before, conditions, index, settings):
     """Common native call for trials and bounded diagnostics. Never issues a ticket."""
     g, c = driver.game, conditions
     s, active = g._session, g._session.active
-    check(active == s.seats and c.seat in active, "missing active seat")
+    check(s.manual == s.seats == (1, 2) and s.required == active
+          and (index > 1 or active == s.seats), "missing initial or required seat")
     turn = driver.step(before)
     check(driver.game is g and g._session is s and not driver.failed
-          and not g._busy and not g._failed and s.manual == s.seats == active
+          and not g._busy and not g._failed and s.manual == s.seats == (1, 2)
+          and s.required == s.active and type(s.active) is tuple
+          and all(type(k) is int for k in s.active)
+          and s.active == tuple(k for k in active if k in s.active)
           and _settings(driver, c.seat) == settings, "changed host during step")
     _barrier(before, g.beat, s, active, c.seat, turn, index, c.horizon)
     return turn
@@ -292,7 +302,9 @@ class Trial:
         self._save_ticks = policy.save_ticks if can_save else 0
         self._controllers = policy.score, policy.critic
         self._beat = self._game.beat
-        self._turns = []
+        self._turns, self._timeline = [], []
+        self._active = (1, 2)
+        self._native = not fixture
         self._closed = False
         _clock(self._session, self._beat, 0, c.horizon)
 
@@ -302,7 +314,9 @@ class Trial:
         check(not self._closed, "closed or failed trial")
         check(d.game is g and g._session is s and g.beat == self._beat and s.tick == self._beat.tick
               and s.seats == s.manual == (1, 2) and s.required == s.active
-              and s.turn.index == len(self._turns) and tuple(d.players) == (k,)
+              and type(s.active) is tuple and all(type(key) is int for key in s.active)
+              and s.active == self._active and s.turn.index == len(self._turns) == len(self._timeline)
+              and tuple(d.players) == (k,)
               and d.players[k] is self._policy and _settings(d, k) == self._settings
               and self._controllers == (self._policy.score, self._policy.critic),
               "changed trial or skipped barrier")
@@ -316,7 +330,13 @@ class Trial:
         turn = _one_barrier(self._driver, self._beat, self._identity.conditions,
                             len(self._turns) + 1, self._settings)
         self._turns.append(turn)
+        self._timeline.append((self._beat.tick, self._game.beat.tick, self._active))
+        self._active = self._session.active
         self._beat = self._game.beat
+        if self._native:
+            view = self._session.observe(self._identity.conditions.seat)
+            check(self._active == (() if self._session.done else view.active_players),
+                  "unconfirmed active seats")
         self._closed = False
         return self._session.done
 
@@ -330,11 +350,15 @@ class Trial:
         check(identify(d, build=self._build) == i and _model(self._policy) is self._model,
               "changed game settings")
         t = s.turn
-        diagnostic_events = [] if type(self._ticket) is DiagnosticRegistration else None
-        by_seat, events, fields = _reconcile(d, self._turns, diagnostic_events=diagnostic_events)
+        exported = []
+        by_seat, events, fields = _reconcile(d, self._turns, diagnostic_events=exported,
+                                             timeline=self._timeline)
         check(s.turn == t, "changed terminal turn")
         turn, cause, value = _terminal(s, events, len(self._turns), c)
         decisions = by_seat[c.seat]
+        tail = settle(exported, self._timeline, interval=s.interval_ticks, tick=turn.tick,
+                      seat=c.seat, target=value, decisions=decisions,
+                      survivors=s.observe(c.seat).active_players if self._native else None)
         for row in decisions:
             tr = row.trace
             check(tr.opening.state.exclusive == i.exclusive and tr.opening.seat == c.seat
@@ -346,12 +370,13 @@ class Trial:
                   and tr.seed == stream_seed(f.stream, tr.opening), "changed sampling contract")
             _check_execution(row, i.exclusive)
         diagnostic = None
-        if diagnostic_events is not None:
+        if type(self._ticket) is DiagnosticRegistration:
             from .diagnostic import capture
-            diagnostic = capture(s, self._turns, diagnostic_events)
+            diagnostic = capture(s, self._turns, exported)
         if type(self._ticket) in (Registration, DiagnosticRegistration):
-            result = Episode(f.family, self._ticket.split, value, turn.tick, decisions)
+            result = Episode(f.family, self._ticket.split, value, turn.tick, decisions, tail)
         else:
             result = Played(self._expected, i.match, f, c, i.model, value)
         self._turns.clear()
-        return Closed(t.status, t.winners, cause, t.tick, result, fields, diagnostic)
+        self._timeline.clear()
+        return Closed(t.status, t.winners, cause, t.tick, result, fields, diagnostic, tail)
