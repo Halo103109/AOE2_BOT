@@ -1,6 +1,6 @@
 # 换边、唯一时钟与首批接线
 
-[首批执行入口](../opening_policy/rollout.py) · [资源协调器](../land_ppo/resources.py) · [单局回调](../opening_policy/native.py) · [逐拍核对](../opening_policy/ordinary.py) · [训练合同](campaign-optimizer.md) · [原生短测证据](campaign-repair-evidence.json)
+[首批执行入口](../opening_policy/rollout.py) · [资源协调器](../land_ppo/resources.py) · [单局回调](../opening_policy/native.py) · [逐拍核对](../opening_policy/ordinary.py) · [训练合同](campaign-optimizer.md) · [首轮宿主短测证据](campaign-repair-evidence.json)
 
 **当前进度**　两个原 PR 的修复已沿独立分支接入多域候选。冻结 [SIM 4628b3e](https://github.com/Halo103109/AOE2_sim/tree/4628b3e0da2dc68bb1183a718f8b4e2dc964e8fb) 上的公开短测通过。正式 12 局训练、8 局开发均未启动，独立验收及登记仍待完成。预检输出 `blockers=[]` 只表示接口和版本匹配，`approved=false` 明示尚未签发外部资格。
 
@@ -61,9 +61,19 @@ if __name__ == "__main__":
 - 每次重启均从原件重新验证。旧生产路径检查四份文件。整局训练复算局号登记、封存内容、字节摘要、原模型及支付统计，开发复算配对清单、席位与终局。两条路径都必须具有有效的父端资格。仅有文件、仅有 `end`、错误 PID、活动写进程或孤立轨迹都不能让该位置重新可用。
 - 原始行为模型配合本机可信的父端记录复算。文件摘要用于核对一致性，单靠本地文件无法替代独立验收。公开短测证据标有 `training_eligible=false`，不得当作正式清单、开局曝光、资源授权或训练记录。
 
-## 冻结 SIM 的实测结果
+## 正式回调的独立短测
 
-[原始测量和付款摘要](campaign-repair-evidence.json)保存了本次独立运行的进程、命令、时钟和父端核验链。下表均为公开的 CPU 小场景。外部验收查询未提供，短测直接使用同一 `Group` 子进程入口、`Campaign`、`_one_barrier`、结算器和终局判定器，不签发正式 `Trial`。
+正式模板锁定 5,400 秒时限和外部验收记录。短测使用[固定诊断计划](../opening_policy/diagnostic.py)，两局分别为正向与镜像，均用公开规则对手、种子 17、间距 36 和固定初始化的循环策略。诊断入口不接收已批准计划、任意权重、用户指定种子或任意时限。它不创建 `Review`，不改变正式 12+8 的任何位置。
+
+[短测入口](../tests/native_campaign_dispatch.py)将真实的 `Native` 和 `Audit` 传给 `Group`。子进程执行 `Native.__call__`，开局写入并复读 `registration.json.gz`，逐次调用 `Trial.step`，经 `Trial.close` 和 `records.publish` 封存。父进程核对资源、登记、终局、轨迹摘要和恢复后的决策。诊断另从原有的一次局后裁判读取中提取双席事件，逐笔核对城镇中心的命令来源、受理、扣费、完工与新增单位。策略收不到这份局后材料。
+
+- 正反两局各 27 游戏秒，均为合法时限未决。双方出生布局镜像，策略席和规则席保持原编号。每局每席各有一笔村民付款和一次对应完工，两局共四笔，均无重复。恢复读回两份父端记录，未重新派发。新进程可只读核对原目录。
+- 诊断使用专属任务标记、登记类型、`diagnostic` 分区、归档键和 `.diagnostic.jsonl.gz` 尾缀。登记标明 `training_eligible=false`。`sources`、优化器和正式登记拒绝这些材料。缺失父端记录或轨迹、重复发令、少付、重复扣费、错席、完工单位缺失均有拒绝测试。
+- 正式 `rollout.run` 在预检前和持锁后均使用[共享目录检查](../land_ppo/store.py)。逐层排除自身及其他 Git 工作树，包括 SIM 的普通子目录、工作树文件和失效链接，同时拒绝嵌套的历史归档与其他批次。原批次可用相同身份恢复自己的目录。
+
+## 首轮宿主实测结果
+
+[首轮测量和付款摘要](campaign-repair-evidence.json)来自 [7e13918](https://github.com/Halo103109/AOE2_BOT/commit/7e13918ddd7620c57c9331891978fc4aa2a371f1)。下表保留该版的对照。首轮两向短测只覆盖 `Group`、`Campaign`、`_one_barrier`、结算器与终局判定器。上节补测使用正式单局回调和父端核验。
 
 | 检查 | 旧候选与修复后的可观察事实 |
 |---|---|
@@ -76,7 +86,7 @@ if __name__ == "__main__":
 
 ## 复核命令
 
-在整合候选根目录使用 Python 3.11 以上和 NumPy。`SIM_ROOT` 只暴露冻结版本的 `sim` 包，避免引入另一个仓库的 `tools`。`PROBE_TMP` 使用有足够可用空间的绝对目录。输出隔离单元测试的临时目录要在 Git 工作区外。只有公开短场景使用原生模拟器，没有正式开局或真实拟合。
+在整合候选根目录使用 Python 3.11 以上和 NumPy。`SIM_ROOT` 只暴露冻结版本的 `sim` 包，避免引入另一个仓库的 `tools`。`PROBE_TMP` 使用 Git 工作区与归档之外的绝对目录，保留 5 GiB 磁盘及单工作进程所需额外空间。输出隔离单元测试的临时目录也要在 Git 工作区外。只有公开短场景使用原生模拟器，没有正式开局或真实拟合。
 
 ```bash
 export PYTHONPATH="$SIM_ROOT:$PWD:$PWD/tests"
@@ -85,13 +95,16 @@ python3 -P -B -m opening_policy.integration
 python3 -P -B -m unittest test_whole_game test_command_control test_training_tasks_receipts
 TMPDIR=/tmp python3 -P -B -m unittest tests.test_land_ppo tests.test_land_resources
 TMPDIR="$PROBE_TMP" python3 -P -B -m unittest tests.whole_campaign_collection tests.whole_integration_host tests.native_campaign_dispatch
-TMPDIR="$PROBE_TMP" python3 -P -B -m tests.native_campaign_dispatch
+TMPDIR="$PROBE_TMP" python3 -P -B -m tests.native_campaign_dispatch --output "$PROBE_TMP/fresh-diagnostic"
+TMPDIR="$PROBE_TMP" python3 -P -B -m tests.native_campaign_dispatch --verify "$PROBE_TMP/fresh-diagnostic"
 TMPDIR="$PROBE_TMP" python3 -P -B -m tests.land_ppo_smoke
 python3 -P -B -m land_ppo plan --rounds 2 --opponents rule pressure
 python3 -P -B -m land_ppo run --help
 python3 -B -m tools.roadmap check
 ```
 
-本次整合回归有 336 项宿主、多域与既有回归和 71 项协调器、旧 PPO 回归，共 407 项通过，无跳过。两组分别耗时 50.793 秒和 44.516 秒。上述命令给出最小复核范围。
+`--output` 要求全新子目录。它会复建协调器，并比较恢复前后每个文件的内容摘要、编号和修改时间。已有目录请直接用 `--verify`，只读核对存档与父端记录。保留复核所用的代码、冻结模拟器和原始目录。二次运行时不要把旧目录当作新诊断或正式数据。
+
+本次回归的宿主、多域与既有测试 338 项，协调器与旧 PPO 测试 71 项，合计 409 项全部通过。上述命令给出最小复核范围。
 
 资源超限的精确边界由[合成故障回归](../tests/test_land_resources.py)验证，未实际消耗 2 GiB 或等待 180 分钟。崩溃、停发和恢复使用真实短进程，数值更新只使用人工小样本。原生产模型、历史 π/V/Q/G 和 DE 均未参与本轮测试。

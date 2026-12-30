@@ -12,7 +12,7 @@ from math import ceil, isfinite
 from training.loop.comparison import ending
 from training.loop.protocol import digest, label
 
-from .archive import Registration, _check_execution
+from .archive import DiagnosticRegistration, Registration, _check_execution
 from .batch import Episode
 from .comparison import Conditions, Fixture, Manifest, Played
 from .features import VERSION as VIEW
@@ -160,6 +160,7 @@ class Closed:
     tick: int
     result: Episode | Played
     fields: tuple[FieldReceipt, ...]
+    diagnostic: dict | None = None
 
 
 def _terminal(session, events, turns, conditions):
@@ -255,10 +256,16 @@ class Trial:
 
         check(type(fixture) is bool, "invalid fixture switch")
         if fixture:
-            check(lookup is None and not isinstance(driver.game._session, Session),
+            check(type(ticket) is not DiagnosticRegistration and lookup is None
+                  and not isinstance(driver.game._session, Session),
                   "fixtures cannot drive a real session")
         else:
-            authorize(lookup, expected=build)
+            if type(ticket) is DiagnosticRegistration:
+                from .diagnostic import check_ticket
+                check(lookup is None, "diagnostic cannot use an approval")
+                check_ticket(driver, ticket, build=build, expected=expected)
+            else:
+                authorize(lookup, expected=build)
             check(type(driver) is Campaign and type(driver.game) is WholeGame
                   and type(driver.game._session) is Session, "need the accepted native host")
         identity = identify(driver, build=build)
@@ -269,9 +276,9 @@ class Trial:
         check(self._game.beat.tick == 0 and self._session.tick == 0
               and self._session.turn.index == 0 and not self._session.done
               and identity.generation == 1, "need a fresh match")
-        if type(ticket) is Registration:
+        if type(ticket) in (Registration, DiagnosticRegistration):
             check(not policy.greedy and ticket.key == expected
-                  and ticket == identity.registration(ticket.plan), "wrong training slot")
+                  and vars(ticket) == vars(identity.registration(ticket.plan)), "wrong training slot")
         else:
             check(type(ticket) is Manifest and ticket.digest == expected and c == ticket.conditions
                   and f in ticket.fixtures and identity.model in (ticket.before, ticket.after),
@@ -323,7 +330,8 @@ class Trial:
         check(identify(d, build=self._build) == i and _model(self._policy) is self._model,
               "changed game settings")
         t = s.turn
-        by_seat, events, fields = _reconcile(d, self._turns)
+        diagnostic_events = [] if type(self._ticket) is DiagnosticRegistration else None
+        by_seat, events, fields = _reconcile(d, self._turns, diagnostic_events=diagnostic_events)
         check(s.turn == t, "changed terminal turn")
         turn, cause, value = _terminal(s, events, len(self._turns), c)
         decisions = by_seat[c.seat]
@@ -337,9 +345,13 @@ class Trial:
                   and tr.greedy == self._policy.greedy and tr.temperature == self._policy.temperature
                   and tr.seed == stream_seed(f.stream, tr.opening), "changed sampling contract")
             _check_execution(row, i.exclusive)
-        if type(self._ticket) is Registration:
-            result = Episode(f.family, "train", value, turn.tick, decisions)
+        diagnostic = None
+        if diagnostic_events is not None:
+            from .diagnostic import capture
+            diagnostic = capture(s, self._turns, diagnostic_events)
+        if type(self._ticket) in (Registration, DiagnosticRegistration):
+            result = Episode(f.family, self._ticket.split, value, turn.tick, decisions)
         else:
             result = Played(self._expected, i.match, f, c, i.model, value)
         self._turns.clear()
-        return Closed(t.status, t.winners, cause, t.tick, result, fields)
+        return Closed(t.status, t.winners, cause, t.tick, result, fields, diagnostic)

@@ -368,3 +368,4 @@
 {"date": "2026-12-29", "id": "REG-01", "state": "doing", "note": "普通局按标准资源、人口与时限预排，新增修复版宿主接线和逐次时钟检查。冻结 SIM 两向 4 秒短测核实换边、付费队列与超时未决，人工故障当次停机。旧宿主已拦截，正式训练仍待两项返修与单局接线。", "evidence": "docs/campaign-integration.md"}
 {"date": "2026-12-30", "id": "WHOLE-01", "state": "review", "note": "修复版宿主接入多域候选。冻结 SIM 已核对隐藏敌出生点、读档等待与显式打断、双 TC、同拍支付和真实换边。等待独立验收。", "evidence": "docs/campaign-integration.md"}
 {"date": "2026-12-30", "id": "REG-01", "state": "review", "note": "已接入原协调器和整局单局回调。两向各 27 秒实测各付一次，恢复两份资格且未重发。已测第二次未决停派。正式 12 训与 8 开发待独立验收。", "evidence": "docs/campaign-integration.md"}
+{"date": "2026-12-30", "id": "REG-01", "state": "review", "note": "独立诊断分区已走正式单局回调、封存和父端核验。两向双席核对村民付款、完工与恢复，原位置未重发。新增跨仓库与嵌套归档目录保护。正式训练仍待独验。", "evidence": "docs/campaign-integration.md"}

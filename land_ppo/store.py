@@ -15,13 +15,29 @@ ROUND = re.compile(r'round-([0-9]{6})')
 REGISTRATION = re.compile(r'([0-9]{6})\.json\.gz')
 
 
-def output(path, *inputs, create=False):
+def outside_archives(path, *, extra=()):
+    """Shared read-only path guard. Also reject worktree files and dangling markers."""
     root = _safe_path(path)
     for folder in (root, *root.parents):
-        for marker in ('.git', 'pi-ppo-resume.json.gz', 'land-ppo.json.gz'):
+        for marker in ('.git', 'pi-ppo-resume.json.gz', 'land-ppo.json.gz', *extra):
             require(not (folder/marker).exists() and not (folder/marker).is_symlink(),
                     'choose a separate output outside checkouts and archives')
-    return bridge.output(root, *inputs, create=create)
+    return root
+
+
+def output(path, *inputs, create=False):
+    return bridge.output(outside_archives(path), *inputs, create=create)
+
+
+def campaign_output(path):
+    # The exact output owns its own .pi-owner-* lock. bridge.output rejects this
+    # marker even on legitimate campaign restarts. Preserve all archive exclusions.
+    root = outside_archives(path, extra=bridge._MARKERS)
+    for folder in root.parents:
+        marker = folder/'batch.json.gz'
+        require(not marker.exists() and not marker.is_symlink()
+                and not any(folder.glob('.pi-owner-*')), 'nested campaign or protected study')
+    return root
 
 
 def commit(path, value, create):

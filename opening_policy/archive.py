@@ -47,13 +47,22 @@ class Registration:
               and type(self.generation) is int and self.generation >= 0
               and self.exclusive == authority(self.exclusive), "invalid training registration")
 
+    @property
+    def split(self):
+        return "diagnostic" if type(self) is DiagnosticRegistration else "train"
+
     def header(self):
-        return _line((VERSION, "train", self.plan, self.match, self.fixture, self.conditions,
+        return _line((VERSION, self.split, self.plan, self.match, self.fixture, self.conditions,
                       self.model, self.generation, self.exclusive))
 
     @property
     def key(self):
         return sha256(self.header()).hexdigest()
+
+
+@dataclass(frozen=True)
+class DiagnosticRegistration(Registration):
+    """Distinct type, header and path. Optimizer and development require exact formal types."""
 
 
 @dataclass(frozen=True)
@@ -138,7 +147,8 @@ def _check_execution(d, exclusive):
 
 def _audit(reg, actor, ep):
     check(reg.model == actor.version and type(ep) is Episode and ep.family == reg.fixture.family
-          and ep.split == "train" and 0 < ep.stop_tick <= reg.conditions.horizon,
+          and type(reg) in (Registration, DiagnosticRegistration)
+          and ep.split == reg.split and 0 < ep.stop_tick <= reg.conditions.horizon,
           "wrong model, split, opening or horizon")
     summary = _check_episode(ep, actor, FULL, reg.exclusive)
     check(summary.stream[:4] == (reg.match, reg.generation, reg.conditions.seat, reg.model),
@@ -150,7 +160,8 @@ def _audit(reg, actor, ep):
 
 
 def location(root, reg):
-    return Path(root) / (reg.key + ".jsonl.gz")
+    suffix = ".diagnostic.jsonl.gz" if type(reg) is DiagnosticRegistration else ".jsonl.gz"
+    return Path(root) / (reg.key + suffix)
 
 def restore(root, reg, actor, *, expected):
     """Compare the caller's independently retained seal and re-audit the decisions."""
@@ -178,7 +189,7 @@ def restore(root, reg, actor, *, expected):
             decisions.append(d)
         check(line() == _line(("end", expected.target, expected.end_tick, expected.wakes))
               and src.read(1) == b"" and digest.hexdigest() == expected.digest, "bad seal")
-    episode = Episode(reg.fixture.family, "train", expected.target, expected.end_tick, tuple(decisions))
+    episode = Episode(reg.fixture.family, reg.split, expected.target, expected.end_tick, tuple(decisions))
     _audit(reg, actor, episode)
     return episode
 

@@ -200,7 +200,7 @@ def _observed_order(event, handles):
             event["event"] == "accepted", reason)
 
 
-def _reconcile(driver, turns):
+def _reconcile(driver, turns, *, diagnostic_events=None):
     """One closed event export for the public payment API and trusted referee."""
     driver._check()
     game = driver.game
@@ -263,4 +263,6 @@ def _reconcile(driver, turns):
                          if o.action.verb in PAYMENT and o.status in ("accepted", "rejected")
                          else o for o in decision.outcomes)
         result[seat].append(replace(decision, outcomes=outcomes))
+    if diagnostic_events is not None:
+        diagnostic_events.extend(events)
     return {seat: tuple(rows) for seat, rows in result.items()}, tuple(terminal), tuple(fields)

@@ -90,7 +90,8 @@ def inspect_host():
         issues.append("review-protocol")
     coordinator = ""
     try:
-        from land_ppo import resources
+        from land_ppo import resources, store as land_store
+        from pi_ppo_4628 import bridge as paths
         from pi_parallel import runner, store
         from training.loop import archive, protocol
         from training.open_parallel import guard
@@ -99,7 +100,7 @@ def inspect_host():
             None, None, None, None, None, binding=None, worker=None, verify=None, publish=None)
         signature(resources.verified).bind(None, None, None, binding=None, verify=None)
         coordinator = digest([_hash(Path(m.__file__)) for m in
-                              (resources, runner, store, guard, archive, protocol)])
+                              (resources, land_store, paths, runner, store, guard, archive, protocol)])
     except (AttributeError, TypeError, ImportError, ValueError):
         issues.append("need-resource-dispatch-and-verification")
     rules = Rules.load().fingerprint
@@ -141,6 +142,10 @@ def _request(batch, row, model, expected, manifest, manifest_digest):
     else:
         check(manifest_digest is None and row in batch.train and model.version == batch.before,
               "wrong training entry")
+    return _options(batch, row, dev)
+
+
+def _options(batch, row, dev):
     choice = row.slot.fixture
     modes = {1: {key: "policy" for key in (*DIRECT, "lifecycle")}}
     c = batch.controls
@@ -171,9 +176,16 @@ def open_driver(batch, row, model, *, expected, lookup, manifest=None, manifest_
     from sim.session import Session
     from whole_game.host import WholeGame
 
-    check(type(batch) is FirstBatch and fingerprint(batch.build), "need approved build")
-    authorize(lookup, expected=batch.build)
-    modes, options = _request(batch, row, model, expected, manifest, manifest_digest)
+    from .diagnostic import Diagnostic, check_plan
+
+    if type(batch) is Diagnostic:
+        check(lookup is manifest is manifest_digest is None, "diagnostic has no independent review or dev")
+        check_plan(batch, row, model, expected=expected)
+        modes, options = _options(batch, row, False)
+    else:
+        check(type(batch) is FirstBatch and fingerprint(batch.build), "need approved build")
+        authorize(lookup, expected=batch.build)
+        modes, options = _request(batch, row, model, expected, manifest, manifest_digest)
     game = _construct(WholeGame, row, modes)
     check(type(game) is WholeGame and type(game._session) is Session, "unexpected host")
     return _bind(game, batch, row, model, options)

@@ -9,7 +9,7 @@ from pi_parallel.store import _archive, _sync
 from training.loop import archive
 from training.loop.protocol import digest, label, require
 
-from . import archive as records
+from . import archive as records, diagnostic
 from .collection import checksum
 from .comparison import Manifest, Played
 from .integration import Review, open_driver
@@ -37,21 +37,23 @@ def _join(batch, job, match, manifest):
     row = (batch.train if manifest is None else batch.dev)[job["index"]]
     s = row.slot
     if manifest is None:
-        return records.Registration(batch.digest, match, s.fixture, s.conditions,
-                                    batch.before, 1, s.exclusive)
+        cls = records.DiagnosticRegistration if type(batch) is diagnostic.Diagnostic else records.Registration
+        return cls(batch.digest, match, s.fixture, s.conditions, batch.before, 1, s.exclusive)
     return manifest
 
 
 def _binding(job, match, ticket):
-    return dict(job=digest(job), match=match, key=ticket.key if type(ticket) is records.Registration
-                else ticket.digest)
+    result = dict(job=digest(job), match=match, key=ticket.digest if type(ticket) is Manifest else ticket.key)
+    if type(ticket) is records.DiagnosticRegistration:
+        result["training_eligible"] = False
+    return result
 
 
 @dataclass(frozen=True)
 class Native:
     """Spawn only immutable serialized model inputs and the externally resolved review."""
-    batch: FirstBatch
-    review: Review
+    batch: FirstBatch | diagnostic.Diagnostic
+    review: Review | None
     directory: Path
     models: dict
     manifest: Manifest | None
@@ -71,16 +73,25 @@ class Native:
             require(after is None, "candidate cannot collect training games")
         return cls(batch, review, directory, models, manifest)
 
+    @classmethod
+    def short_pair(cls, directory):
+        batch, actor = diagnostic.fixed()
+        return cls(batch, None, directory, {actor.version: (type(actor), actor.export())}, None), actor
+
     def lookup(self, installed):
-        return self.review if installed == self.review.installed else None
+        return self.review if self.review and installed == self.review.installed else None
 
     def job(self, index, version):
         b, dev = self.batch, self.manifest
         rows = b.dev if dev else b.train
         require(type(index) is int and 0 <= index < len(rows) and version in self.models,
                 "invalid slot or actor")
-        return dict(plan=b.digest, index=index, slot=digest(asdict(rows[index])),
-                    actor=version, evaluation=dev.digest if dev else None)
+        job = dict(plan=b.digest, index=index, slot=digest(asdict(rows[index])),
+                   actor=version, evaluation=dev.digest if dev else None)
+        if type(b) is diagnostic.Diagnostic:
+            require(self.review is dev is None, "diagnostic cannot be approved")
+            job["training_eligible"] = False
+        return job
 
     def __call__(self, folder, i, job):
         b, dev = self.batch, self.manifest
@@ -90,7 +101,8 @@ class Native:
         require(architecture in (ActorCritic, Recurrent), "unknown architecture")
         model = architecture.restore(raw, expected=version)
         row = (b.dev if dev else b.train)[index]
-        driver = open_driver(b, row, model, expected=job["plan"], lookup=self.lookup,
+        lookup = None if type(b) is diagnostic.Diagnostic else self.lookup
+        driver = open_driver(b, row, model, expected=job["plan"], lookup=lookup,
                              manifest=dev, manifest_digest=job["evaluation"])
         ticket = dev or b.bind_training(index, driver, expected=job["plan"])
         match = driver.game.beat.match_id
@@ -98,7 +110,7 @@ class Native:
         archive.write(folder / "registration.json.gz", binding)
         _sync(folder)
         saved = _archive(folder, "registration.json.gz", digest(binding))
-        trial = Trial(driver, ticket, build=b.build, expected=saved["key"], lookup=self.lookup)
+        trial = Trial(driver, ticket, build=b.build, expected=saved["key"], lookup=lookup)
         while not trial.step():
             pass
         closed = trial.close()
@@ -108,6 +120,10 @@ class Native:
         if dev:
             require(type(closed.result) is Played, "development cannot contain train records")
             return dict(result, played=asdict(closed.result))
+        if type(ticket) is records.DiagnosticRegistration:
+            require(closed.diagnostic is not None, "missing post-game diagnostic")
+            result["diagnostic"] = closed.diagnostic
+            self.directory.mkdir(mode=0o700, exist_ok=True)
         seal = records.publish(self.directory, ticket, model, closed.result)
         _sync(self.directory)
         return dict(result, seal=asdict(seal), summary=describe(closed.result),
@@ -144,6 +160,9 @@ class Audit:
             require(set(body) == base | {"played"} and digest(asdict(result)) == digest(body["played"]),
                     "foreign or mixed development record")
         else:
+            short = type(ticket) is records.DiagnosticRegistration
+            if short:
+                base.add("diagnostic")
             require(set(body) == base | {"seal", "record", "summary"}, "unexpected materials")
             seal = records.Seal(**body["seal"])
             path = records.location(self.native.directory, ticket)
@@ -151,8 +170,10 @@ class Audit:
                     and seal.wakes == commits and checksum(path) == body["record"],
                     "changed record or ending")
             key = digest((ticket.key, asdict(seal), body["record"]))
-            if key not in self.checked:
+            if short or key not in self.checked:
                 episode = records.restore(self.native.directory, ticket, self.before, expected=seal)
+                if short:
+                    diagnostic.audit(body["diagnostic"], ticket, end, episode)
                 self.checked[key] = describe(episode)
             require(digest(body["summary"]) == digest(self.checked[key]), "changed action statistics")
         return target
@@ -170,7 +191,8 @@ def sources(groups):
         for row in group.verified():
             job = group.jobs[row.position-1]
             native = group.audit.native
-            require(native.manifest is None, "development is never a training source")
+            require(type(native.batch) is FirstBatch and native.manifest is None,
+                    "diagnostics and development are never training sources")
             reg = _join(native.batch, job, row.receipt["match"], None)
             seal = records.Seal(**row.receipt["seal"])
             require(reg.key not in table, "duplicate training slot")

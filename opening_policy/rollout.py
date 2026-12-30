@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict
 from pathlib import Path
 
-from pi_match.runtime import _safe_path
+from land_ppo.store import campaign_output
 from pi_parallel.runner import Budget, Limits
 from pi_parallel.store import PROJECT, _archive, _authorized, _directory, _owner, _sync
 from training.loop import archive
@@ -156,7 +156,7 @@ def run(output, batch, before, *, expected, lookup, workers=2, through="developm
     """
     require(through in ("first", "collect", "development") and Path(output).is_absolute()
             and (progress is None or callable(progress)), "invalid campaign invocation")
-    root = _safe_path(output)
+    root = campaign_output(output)
     require(not root.is_relative_to(PROJECT) and not PROJECT.is_relative_to(root)
             and not {p.casefold() for p in root.parts}.intersection((".git", "rl-loop", "rl-loop-parallel")),
             "use a private campaign output outside the checkout and historical archives")
@@ -167,6 +167,7 @@ def run(output, batch, before, *, expected, lookup, workers=2, through="developm
                         release=asdict(review), limits=asdict(limits), update=asdict(settings),
                         numeric=optimizer.NUMERIC, optimizer=optimizer.VERSION, reward=REWARD)
     with _authorized(root, expected, bind=True):
+        require(campaign_output(root) == root, "changed campaign path")
         if not (root / "batch.json.gz").exists():
             require({p.name for p in root.iterdir()} == {_owner(root, expected)},
                     "HOLD: missing original batch registration")

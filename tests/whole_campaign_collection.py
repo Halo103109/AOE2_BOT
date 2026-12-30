@@ -110,6 +110,42 @@ class Recovery(TestCase):
         with self.assertRaisesRegex(ValueError, "wrong source"):
             Native.bind(plan, None, self.root, self.model)
 
+    def test_campaign_refuses_other_checkouts_and_ancestor_archives_before_registration(self):
+        from land_ppo.store import campaign_output
+        # This root is deliberately outside all Git checkouts. Other diagnostics can use
+        # the larger filesystem for real resource limits without weakening this assertion.
+        with TemporaryDirectory(dir="/tmp") as tmp:
+            root = Path(tmp).resolve()
+            safe = root / "clean" / "results"
+            self.assertEqual(campaign_output(safe), safe)
+            self.assertFalse(safe.exists())
+            cases = (".git", "git-file", "dangling-git", "land-ppo.json.gz", "pi-ppo-resume.json.gz",
+                     "pi-ppo.json.gz", "g-run.json.gz", "protocol.json.gz", "batch.json.gz",
+                     ".pi-owner-previous")
+            for i, marker in enumerate(cases):
+                with self.subTest(marker=marker):
+                    parent = root / str(i)
+                    parent.mkdir()
+                    if marker == ".git":
+                        (parent / marker).mkdir()
+                    elif marker == "git-file":
+                        (parent / ".git").write_text("gitdir: ../other")
+                    elif marker == "dangling-git":
+                        (parent / ".git").symlink_to(parent / "missing")
+                    else:
+                        (parent / marker).touch()
+                    output = parent / "ordinary-name" / "next"
+                    with patch("opening_policy.rollout._preflight",
+                               side_effect=AssertionError("passed output guard")):
+                        with self.assertRaisesRegex(ValueError, "separate output|nested campaign"):
+                            run(output, None, None, expected=None, lookup=None)
+                    self.assertFalse(output.parent.exists())
+            # The original lock/registration in the exact output is needed for a restart.
+            safe.mkdir(parents=True)
+            (safe / ".pi-owner-original").mkdir()
+            (safe / "batch.json.gz").touch()
+            self.assertEqual(campaign_output(safe), safe)
+
     def test_fixture_updates_resume_only_from_complete_external_stamps(self):
         pairs = samples.synthetic(self.root, self.model)
         contract = opt.Contract.fixtures(pairs)
