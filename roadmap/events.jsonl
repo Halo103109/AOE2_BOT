@@ -369,3 +369,4 @@
 {"date": "2026-12-30", "id": "WHOLE-01", "state": "review", "note": "修复版宿主接入多域候选。冻结 SIM 已核对隐藏敌出生点、读档等待与显式打断、双 TC、同拍支付和真实换边。等待独立验收。", "evidence": "docs/campaign-integration.md"}
 {"date": "2026-12-30", "id": "REG-01", "state": "review", "note": "已接入原协调器和整局单局回调。两向各 27 秒实测各付一次，恢复两份资格且未重发。已测第二次未决停派。正式 12 训与 8 开发待独立验收。", "evidence": "docs/campaign-integration.md"}
 {"date": "2026-12-30", "id": "REG-01", "state": "review", "note": "独立诊断分区已走正式单局回调、封存和父端核验。两向双席核对村民付款、完工与恢复，原位置未重发。新增跨仓库与嵌套归档目录保护。正式训练仍待独验。", "evidence": "docs/campaign-integration.md"}
+{"date": "2026-12-30", "id": "REG-01", "state": "review", "note": "新版首批排除历史明地和取整造成的同源布局。保留原种子、开发、对手和方向，只更换五个冲突训练槽。先核对几何和新版本，再按原入口开训。", "evidence": "docs/campaign-ordinary.md"}

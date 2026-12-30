@@ -320,6 +320,40 @@ class Ordinary(TestCase):
             bind(d)
         self.assertFalse(d.game._session.calls)
 
+    def test_frozen_land_geometry_and_registered_aliases_without_sessions(self):
+        from unittest.mock import patch
+        from sim.session import Session
+        from opening_policy import small_batch as sb
+        from opening_policy.treasury import FARM_MIXED
+        from training.loop.protocol import digest
+
+        args = dict(build=BUILD, before=digest("fixture"), seed=100, stream=200,
+                    resample_seed=5, ttl=24, save_ticks=180, exclusive=FARM_MIXED,
+                    diversions=True, survey=True)
+        def prior(s):
+            return ((digest(("map-1v1", "open", s, None)), digest(("other-parent", s))),)
+
+        with patch.object(Session, "_start", side_effect=AssertionError("no games")) as start:
+            for a, b in ((27, 28), (31, 32), (35, 36), (39, 40), (43, 44), (47, 48)):
+                self.assertEqual(sb._geometry(a), sb._geometry(b))
+            self.assertNotEqual(sb._geometry(29), sb._geometry(30))
+            self.assertNotEqual(sb._geometry(37), sb._geometry(38))
+            plan = sb.first_batch(**args, exposed=prior(27)+prior(30)+prior(36))
+            rows = plan.train+plan.dev[::2]
+            self.assertEqual([r.spacing for r in rows],
+                             [26, 29, 43, 33, 45, 41, 38, 37, 25, 47, 42, 32, 34, 39])
+            self.assertEqual(len({sb._geometry(r.spacing) for r in rows}), 14)
+            self.assertEqual([r.seed for r in rows], list(range(100, 114)))
+            self.assertEqual([r.slot.fixture.stream for r in rows], list(range(200, 214)))
+            for spacing in (31, 40, 44, 48):
+                with self.assertRaisesRegex(ValueError, "exposed ordinary layout alias"):
+                    sb.first_batch(**args, exposed=prior(spacing))
+            for spacing in (28, 30, 35, 36, 40, 31):
+                with patch.object(sb, "TRAIN", (("rush", spacing, 38),) + sb.TRAIN[1:]):
+                    with self.assertRaisesRegex(ValueError, "reserved ordinary layout"):
+                        sb.first_batch(**args, exposed=())
+            start.assert_not_called()
+
     def test_first_batch_is_predeclared_without_sessions(self):
         from collections import Counter
         from unittest.mock import patch

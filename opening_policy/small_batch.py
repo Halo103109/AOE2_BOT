@@ -12,8 +12,10 @@ from .treasury import DIRECT, FARM_MIXED, authority
 
 # A plain default map is not re-rolled by changing only the supply seed.
 # Each tuple is (ordinary Governor plan, forward spacing, reverse spacing).
-TRAIN = (("rush", 35, 38), ("boom", 36, 37), ("rush", 43, 30),
-         ("boom", 33, 40), ("rush", 31, 42), ("boom", 41, 32))
+TRAIN = (("rush", 26, 38), ("boom", 29, 37), ("rush", 43, 25),
+         ("boom", 33, 47), ("rush", 45, 42), ("boom", 41, 32))
+# screen-pilot-v3, open-study-v1/v2 and the previous standard land studies.
+RESERVED_OPEN_SPACINGS = (27, 30, 36)
 DEV = (("rush", 34), ("boom", 39))
 
 
@@ -23,6 +25,34 @@ def _config(opponent, spacing):
     return dict(teams=[1, 2], ages=[1, 1], terrain="open", stock=[200, 200, 100, 150],
                 cap=200, hz=2, interval=3, limit_s=5400, spacing=spacing,
                 strategies=["balanced", opponent])
+
+
+def _geometry(spacing):
+    """Canonical pre-mirror homes and dimensions from the frozen SIM. No Session or World."""
+    from sim import match
+
+    cfg = match.Match(**_config("balanced", spacing))
+    grid, homes = match._layout(cfg, False)
+    return grid.width, grid.height, tuple(sorted(homes.items()))
+
+
+def _check_geometries(rows, exposed):
+    # For this two-seat plain map the width is 2*(ceil(spacing/2)+16).
+    # Equal width requires equal or adjacent input spacing. Keep original
+    # family keys compatible and also check any physically identical alias.
+    from sim import match
+
+    check(not match.openings().get("landscape"), "need plain map without generated terrain")
+    known = {family for family, _ in exposed}
+    used = {_geometry(s) for s in RESERVED_OPEN_SPACINGS}
+    for r in rows:
+        s = r.spacing
+        view = _geometry(s)
+        check(view not in used, "repeated or reserved ordinary layout")
+        used.add(view)
+        for other in (s - 1, s + 1):
+            if other >= 25 and digest(("map-1v1", "open", other, None)) in known:
+                check(view != _geometry(other), "exposed ordinary layout alias")
 
 
 @dataclass(frozen=True)
@@ -58,7 +88,7 @@ class FirstBatch:
 
     @property
     def digest(self):
-        return digest(("ordinary-first-2", asdict(self)))
+        return digest(("ordinary-first-3", asdict(self)))
 
     def bind_training(self, index, driver, *, expected):
         check(expected == self.digest and type(index) is int and 0 <= index < len(self.train),
@@ -110,6 +140,7 @@ def first_batch(*, build, before, seed, stream, resample_seed, exposed, ttl, sav
         check(f.family not in families and f.opening not in openings, "repeated or exposed opening")
         families.add(f.family)
         openings.add(f.opening)
+    _check_geometries((*train, *dev[::2]), exposed)
     for a, b in zip(dev[::2], dev[1::2], strict=True):
         check(replace(a.slot.fixture, reverse=True) == b.slot.fixture, "mismatched mirrors")
     tc, dc = train[0].slot.conditions, dev[0].slot.conditions
