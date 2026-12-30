@@ -108,3 +108,9 @@ def publish(root, a, job, opts):
     archive.write(folder/'recording.json.gz', recording)
     archive.write(folder/'summary.json.gz', s)
     return parents._check(root, a, job, opts, publish=True)
+
+
+def worker(root, p, opts, i, job):
+    """Spawn-safe handwriting only. Exercise the real parent and its sidecars."""
+    _, receipt = publish(root, actors(p), job, opts)
+    return dict(job=digest(job), receipt=digest(receipt), recovery=False)

@@ -65,4 +65,38 @@ python3 -B -m land_ppo verify "${run[@]}" --rounds 2
 - 根目录沿用共享保护标记 `pi-ppo.json.gz`，完整内容必须匹配独立协议。先原子发布 `registration/NNNNNN.json.gz` 的全套逐轮赛程链和 `ceilings/NNNNNN.json.gz` 的累计预算，再允许首个 worker 启动。
 - `round-NNNNNN/` 和其 `dev/` 保存 schedule、results 和 games。每局按顺序发布 evidence、recording、summary 和 receipt。保留原生 snapshot、可见决策和动作、双席账本、伤害事件、终局、行为版本、开局族与分区，以及同局开局和终局前每个整分钟的裁判帧。全局数据只用于旁路。分时代统计按发出决策时的可见时代归属，首次交战按双方之间首次正伤害计，未触发留空。
 - 每轮 sample 和 datasets/ppo 绑定原始分片，support 记录付款、分层、效率与各局诊断。fit 目录保留逐 epoch 状态、保存回执与 final，fit.json.gz 记录检查结果。review 和根下 receipts 串联开发结论、上一轮、候选及真正延续的检查点。留存命令回报用于独立对照。
-- `verify` 只读重查整段历史，包括模型重评分、原始录制与分片一致性、优化器和开发复盘。正常复核不重打整局。中断留下逐局证据且缺最终收据时，按同一任务逐拍复验已有 tape，核对已有字节后仅补缺件。尚无首份完整证据的任务从同一开局重试。已完成 epoch 不重复更新，未落盘的进度从最后一次持久检查点恢复。
+- `verify` 只读重查整段历史，包括模型重评分、原始录制与分片一致性、优化器和开发复盘。正常复核不重打整局。中断留下部分逐局证据且缺工作进程 receipt 时，按同一任务逐拍复验已有 tape，核对已有字节后仅补缺件。尚无首份完整证据的任务从同一开局重试。已完成 epoch 不重复更新，未落盘的进度从最后一次持久检查点恢复。
+
+## 子进程收据与恢复
+
+每局沿用原有四份材料。工作进程的 `receipt.json.gz` 证明轨迹与内容，只有协调器签收后的 `qualified/I.json.gz` 才能把位置 I 计为完成。训练和开发各自从 1 编号。协调器复用 `pi_parallel.runner.Coordinator` 的原队列、信号、实时预算和退出方式。
+
+1. `attempts/<id>/run.json.gz` 固定当前清单、完整有序任务、待办和限额。协调器在 spawn 前记时，拿到实际 PID 后先持久化 `I.start.json.gz`，再经该子进程的专用管道授权。子进程持有 `workers/I` 目录锁，并在父进程消失时退出。恢复若仍有写者会暂停。
+2. 子进程正常退出后，协调器核验回报 PID，保存原始 `I.end.json.gz`。对工作进程自报和父进程采样的峰值 RSS 分别执行 2 GiB 上限，对单局回调和从派发至父端收报的两段时长分别执行 180 分钟上限。边界值可接受。时间用单调纳秒，RSS 用字节，未采到现场样本时父端采样峰值为 0，子进程的正值峰值仍必需。取样和回报均无法替代运行时守卫。
+3. 父端从原材料独立复核该局。原 receipt 绑定 summary，后者绑定 evidence 和 recording。只有全部检查成功才持久化单局资格，绑定赛程摘要、位置、任务、尝试、PID、派发与回报摘要、原 receipt、限额及实测值。每次 `run` 和 `verify` 都从原文件重算并比对。合格位置不重放、不重发。整次尝试的 `resources.json.gz` 仅用于诊断，单局资格逐局生效。
+4. 超限、完整四件缺少资格、资格缺报告、错误清单、错父局、重复或篡改都会暂停整批，命令退出 3。此处 HOLD 不消耗新的开局，不进入拟合或改变胜负。若只有中断的部分材料且未留下完成报告，待旧写锁释放，沿原路径复核 tape 后补缺。若四件已齐，严禁重跑、按当前机器补测、删除坏档或从四件自动补签。旧档缺实际 PID 与最终资格时同样暂停。先对照独立保存的原始归档、清单和命令回报，在独立副本复核完整原件。没有可信原件则记录为未覆盖。摘要可以检出错配和局部重封，若所有材料和锚点均被替换，单靠本目录无法证明来源。
+
+### 接入另一种单局宿主
+
+[resources.py](../land_ppo/resources.py) 接受受信任的 Python 回调，命令行不加载外部代码。调用者持有输出目录排他锁，传入当前清单的 SHA-256 作为 `binding`，以每局完整材料算出的收据作为 `receipt`。保留自己的原始材料与验证规则，不需要构造生产菜单轨迹。以下是集成示意。
+
+```python
+from land_ppo.resources import ResourceDispatch, verified
+
+prior = verified(root, jobs, budget.limits, binding=binding, verify=verify)
+require(set(prior) == complete_positions(), 'HOLD: unqualified materials')
+ResourceDispatch(root, jobs, budget, set(prior), binding=binding,
+                 worker=worker, verify=verify, publish=publish).run()
+accepted = verified(root, jobs, budget.limits, binding=binding, verify=verify)
+require(set(accepted) == complete_positions() == set(range(1, len(jobs)+1)), 'unfinished slate')
+```
+
+- `worker(i, job)` 必须可由 spawn 序列化，持久化本局材料后只返回 `dict(job=digest(job), receipt=key, recovery=False)`，恢复时按实填写布尔值。
+- `verify(i, job)` 只在父端执行，须从自己的不可变原件独立核验并返回收据 SHA-256，可重复调用。单独使用 `qualify(report, *, job, receipt, limits, observed_ns)` 时，两个摘要必须独立提供，原始报告字段严格为 job、receipt、recovery、start、end、rss。该纯函数校验报告，完整派发链由队列与 `verified` 检查。
+- `publish(i, job, qualification)` 可省略，在资格落盘后调用。若抛出 `runner.ParentFailed`，原队列停止新增、等待已启动的其他单局收尾，再向调用者报告失败。恢复前应先依据全部合格原件重算批次停止条件。不可依赖回调恰好执行一次。
+- 单局回调验证和已有档案的检查只消耗 CPU。公共回归用手写材料演练失败条件。以下可选探针需冻结 SIM 4628b3e，临时盘满足原 5 GiB 余量，在工作盘选择独立临时目录。探针以单个 spawn 进程运行内置 rule 对 pressure，两次相同 63 模拟秒短场景仅切换 G 采样，核对决策、命令、付款、完工、终局和资源收据。计时是单次样本，不代表整局性能或学习收益。
+
+```bash
+PYTHONPATH=tests python3 -B -m unittest tests.test_land_ppo tests.test_land_resources
+TMPDIR="$PROBE_TMP" PYTHONPATH="$SIM:tests" python3 -B -m tests.land_ppo_smoke
+```

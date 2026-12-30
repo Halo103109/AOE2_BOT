@@ -2,6 +2,7 @@
 from collections import Counter
 from contextlib import ExitStack, redirect_stdout
 from copy import deepcopy
+from functools import partial
 from io import StringIO
 import json
 from pathlib import Path
@@ -222,11 +223,12 @@ class Gates(unittest.TestCase):
 class Restart(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.p = dict(plan.protocol(device='cpu'), warm=fixture.KEY)
+        self.p = dict(plan.protocol(device='cpu', workers=1), warm=fixture.KEY)
         self.actors = fixture.actors(self.p)
         study = NS(**fixture.PUBLIC, engine=self.p['engine'], id=self.p['study'], reference=self.p['reference'],
                    limits=league.Limits(), pool=lambda _: self.actors)
-        self.ex = cycle.Cycle(self.root, study, fixture.WARM, self.p, NS(room=lambda: True))
+        budget = cli.Budget(self.root, cli.Limits(workers=1))
+        self.ex = cycle.Cycle(self.root, study, fixture.WARM, self.p, budget)
 
     def test_registered_budget_chain_and_mixed_archive(self):
         attempts = plan.schedules(self.p, 2)
@@ -307,15 +309,23 @@ class Restart(unittest.TestCase):
         self.enterContext(patch.object(collect, '_play', side_effect=AssertionError('no simulator')))
         done = []
 
-        def handwrite(dispatch):
-            for i, j in enumerate(dispatch.jobs, 1):
-                if i not in dispatch.store.done:
-                    self.assertNotIn(j['seed'], done)
-                    fixture.publish(dispatch.root, dispatch.actors, j, dispatch.opts)
-                    done.append(j['seed'])
-                    if len(done) == 4:
-                        raise KeyboardInterrupt
+        original = collect.Dispatch.run
 
+        def published(i, job, qualification):
+            self.assertEqual(qualification['position'], i)
+            self.assertNotIn(job['seed'], done)
+            done.append(job['seed'])
+            if len(done) == 4:
+                raise KeyboardInterrupt
+
+        def handwrite(dispatch):
+            dispatch.worker = partial(fixture.worker, dispatch.root, self.p, dispatch.opts)
+            dispatch.publish = published
+            original(dispatch)
+
+        # Keep this fixture independent of the test volume's free capacity.
+        self.enterContext(patch.object(self.ex.budget, 'room', return_value=True))
+        self.enterContext(patch('pi_parallel.runner.POLL', .01))
         with patch.object(collect.Dispatch, 'run', handwrite):
             with self.assertRaises(KeyboardInterrupt):
                 self.ex.execute('run', 1)

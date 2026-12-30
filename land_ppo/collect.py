@@ -1,20 +1,15 @@
 """One Runner per scheduled job. Only an interrupted publication can require tape recovery."""
-import multiprocessing
-import os
-import resource
+from functools import partial
 import time
-from types import SimpleNamespace
 
 from four_net import standard_evidence, terminal
-from pi_parallel import runner
-from pi_parallel.store import POSITIONS, TEMP, _sync
+from pi_parallel.store import TEMP, _directory, _file, _sync
 from pi_ppo import parents
 from training.loop import archive, data, games, league
 from training.loop.protocol import digest, require, unseal
-from training.open_parallel import guard
 from training.referee_data import replay, sampling
 
-from . import domain, evidence
+from . import domain, evidence, resources
 
 PARTS = ('evidence.json.gz', 'recording.json.gz', 'summary.json.gz', 'receipt.json.gz')
 
@@ -67,10 +62,13 @@ def _play(actors, job, opts, expected):
 
 
 def _prefix(folder):
-    if not folder.exists():
+    if not folder.exists() and not folder.is_symlink():
         return 0
+    _directory(folder)
     names = {f.name for f in folder.iterdir() if not TEMP.fullmatch(f.name)}
     require(names == set(PARTS[:len(names)]), 'unexpected or incomplete game prefix')
+    for name in names:
+        _file(folder/name)
     return len(names)
 
 
@@ -99,63 +97,33 @@ def _publish(root, actors, job, opts):
     return dict(job=digest(job), receipt=digest(receipt), recovery=bool(n))
 
 
-def _worker(parent, root, actors, job, opts, reply):
-    guard.die_with(parent)
-    archive._init_worker()
-    started = time.monotonic_ns()
-    result = _publish(root, actors, job, opts)
-    reply.send(dict(result,
-                    start=started, end=time.monotonic_ns(), rss=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024))
-    reply.close()
+def _one(root, actors, opts, i, job):
+    return _publish(root, actors, job, opts)
 
 
-class Dispatch(runner.Coordinator):
-    """Use the native bounded queue, signal handling and budget. Spawn safely after CUDA init."""
+def _verify(root, actors, opts, i, job):
+    folder = parents._folder(root, actors, job, opts)
+    require(_prefix(folder) == len(PARTS), 'HOLD: missing published evidence')
+    # The native receipt pins the summary, which pins the recording and evidence.
+    # Recompute all three links, not just the worker's receipt hash.
+    _, receipt = parents._check(root, actors, job, opts)
+    return digest(receipt)
+
+
+def _schedule(actors, jobs, opts):
+    return dict(jobs=jobs, pool=actors.identity, entries=actors.entries, engine=actors.engine, settings=opts)
+
+
+class Dispatch(resources.ResourceDispatch):
     def __init__(self, root, actors, jobs, opts, budget, done):
-        self.root, self.actors, self.jobs, self.opts = root, actors, jobs, opts
-        self.pipes = {}
-        store = SimpleNamespace(attempts=root/'attempts', binding=digest([actors.identity, jobs, opts]),
-                                done=done | {i for i in POSITIONS if i > len(jobs)})
-        store.attempts.mkdir(exist_ok=True)
-        super().__init__(store, budget, lambda event: None)
-
-    def _start(self, i):
-        ctx = multiprocessing.get_context('spawn')
-        reader, writer = ctx.Pipe(duplex=False)
-        args = os.getpid(), self.root, self.actors, self.jobs[i-1], self.opts, writer
-        child = ctx.Process(target=_worker, args=args)
-        child.start()
-        writer.close()
-        child.started = time.monotonic()
-        self.active[i], self.pipes[i] = child, reader
-
-    def _reap(self, i, *, abort=None):
-        child = self.active[i]
-        if not abort and child.exitcode is None:
-            return
-        child.join()
-        del self.active[i]
-        with self.pipes.pop(i) as reader:
-            if abort:
-                return
-            if child.exitcode:
-                raise runner.ParentFailed(f'worker failed at position {i}')
-            reply = reader.recv()
-        job = self.jobs[i-1]
-        require(reply['job'] == digest(job), 'wrong worker acknowledgement')
-        folder = parents._folder(self.root, self.actors, job, self.opts)
-        archive.read(folder/PARTS[-1], reply['receipt'])
-        self.budget.observe(reply['start'], reply['end'])
-        archive.write(self.attempt/f'{i}.end.json.gz', reply)
-        if reply['rss'] > self.budget.limits.worker_gib*guard.GIB:
-            raise guard.Paused('worker-rss')
-        if reply['end']-reply['start'] > self.budget.limits.job_minutes*60*1e9:
-            raise guard.Paused('job-timeout')
+        self.actors, self.opts = actors, opts
+        super().__init__(root, jobs, budget, done, binding=digest(_schedule(actors, jobs, opts)),
+                         worker=partial(_one, root, actors, opts), verify=partial(_verify, root, actors, opts))
 
 
 def prepare(root, actors, jobs, opts, budget, *, create):
     """Check the entire existing slate before authorizing any work on missing positions."""
-    schedule = dict(jobs=jobs, pool=actors.identity, entries=actors.entries, engine=actors.engine, settings=opts)
+    schedule = _schedule(actors, jobs, opts)
     path = root/'schedule.json.gz'
     if not path.exists():
         require(create and not (root/'games').exists() and not (root/'results.json.gz').exists(),
@@ -165,7 +133,15 @@ def prepare(root, actors, jobs, opts, budget, *, create):
     folders = [parents._folder(root, actors, j, opts) for j in jobs]
     require(len(set(folders)) == len(jobs) and len(jobs) in (8, 12)
             and set((root/'games').glob('*')) <= set(folders), 'foreign game')
-    done = {i for i, folder in enumerate(folders, 1) if _prefix(folder) == len(PARTS)}
+
+    def checked():
+        records = resources.verified(root, jobs, budget.limits, binding=digest(schedule),
+                                     verify=partial(_verify, root, actors, opts))
+        complete = {i for i, folder in enumerate(folders, 1) if _prefix(folder) == len(PARTS)}
+        require(complete == set(records), 'HOLD: published game without matching resource qualification')
+        return complete
+
+    done = checked()
     if len(done) < len(jobs):
         require(create and not (root/'results.json.gz').exists(), 'missing published game')
         for i in sorted(done):
@@ -173,4 +149,4 @@ def prepare(root, actors, jobs, opts, budget, *, create):
             row, _ = parents._check(root, actors, jobs[i-1], opts)
             evidence.diagnostics(root, actors, [row], opts, budget)
         Dispatch(root, actors, jobs, opts, budget, done).run()
-        require(all(_prefix(folder) == len(PARTS) for folder in folders), 'unfinished slate')
+        require(len(checked()) == len(jobs), 'unfinished slate')
